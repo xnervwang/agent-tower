@@ -299,12 +299,14 @@ async function run(t) {
     log.scrollTop = below + 2;
     return { fits: true, text: box.querySelector('.bubble').textContent, bar: getComputedStyle(box).borderLeftColor, fill: getComputedStyle(box).backgroundColor };
   });
-  const pinned = past && past.fits ? await until(() => yf.evaluate(() => {
+  /* A copy of an earlier message may be pinned already, in a narrower log, so the pin is read once it shows this one. */
+  const pinNow = () => yf.evaluate(() => {
     const p = document.getElementById('pinned');
     return p && !p.hidden && p.getClientRects().length && p.classList.contains('peer')
       ? { text: p.querySelector('.pinned-text').textContent, bar: getComputedStyle(p).borderLeftColor, fill: getComputedStyle(p).backgroundColor,
         image: getComputedStyle(p).backgroundImage, color: p.dataset.peerColor || '' } : null;
-  }), 5000) : null;
+  });
+  const pinned = past && past.fits ? (await until(async () => { const p = await pinNow(); return p && p.text === past.text ? p : null; }, 5000)) || await pinNow() : null;
   check(!!pinned && pinned.text === past.text && pinned.bar === past.bar && pinned.color === 'red' && pinned.image.includes(past.fill) && /^rgb\(/.test(pinned.fill),
     "scrolled past Release work's message, the copy pinned over the log has its red bar and its grey fill over the page's background", { past, pinned });
   await picture('mc6-message-pinned', { features: ['message from another conversation', 'pinned prompt'],

@@ -32,7 +32,8 @@
  *   workers    its `claude -p` workers: kind 'worker', with `sessionId` and `state` (busy, shell or idle)
  *   sessions   its `claude --bg` sessions, running and ended: kind 'session', with `state` (working,
  *              blocked, done, failed, stopped, died), `detail`, `needs`, `tokens`, `task`, `result`, `costUsd` (null
- *              until known), `endMs` and `ended`
+ *              until known), `costPending` (true while the engine still waits for the cost of one that ended), `endMs`
+ *              and `ended`
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
  *   subagents  also the background subagents that ended with a report: `ended` true, `status` and `summary`
@@ -112,7 +113,7 @@ function sessionOf(b, stops, ended) {
   const e = entryOf('session', { id: b.id, title: b.title, startMs: b.since }, ended ? { signals: false, engine: false } : stops);
   const state = SESSION_STATES.includes(b.state) ? b.state : ended ? 'done' : 'working';
   return { ...e, state, detail: str(b.detail, 300), needs: str(b.needs, 300), tokens: num(b.tokens), task: str(b.task, MAX_TEXT), result: str(b.result, MAX_TEXT),
-    costUsd: money(b.costUsd), endMs: ended ? num(b.endedAt) : 0, ended };
+    costUsd: money(b.costUsd), costPending: ended && money(b.costUsd) === null && b.costPending === true, endMs: ended ? num(b.endedAt) : 0, ended };
 }
 
 /* A Codex subagent of the conversation's subagents(). */

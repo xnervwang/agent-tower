@@ -368,6 +368,7 @@
  *     destination: string, where: string, file: string
  *   },
  *   choices?: Array<{ id: string, label: string, description?: string }>,
+ *   plan?: string,
  *   heading?: string,
  *   title?: string,
  *   url?: string
@@ -395,6 +396,12 @@
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it.
+ * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
+ * call brought none, with `path` the file the program keeps it in. `summary` is then the question Claude Code's plan
+ * card asks ("Accept this plan?", "Exit plan mode?" without a plan), and `choices` its answers, also taken by
+ * respondPermission() in place of a decision: acceptAuto or acceptEdits, acceptManual, and deny, which keeps the model
+ * planning, with the words given with it as its feedback. The conversation waits for such a request with waitingKind
+ * 'plan'.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -407,7 +414,10 @@
  *                    working toward the conversation's goal, each such turn one of its own. `effort` is the
  *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
  *                    a turn that has to start the program comes once the program has said both, or after a short
- *                    wait without them.
+ *                    wait without them. Claude Code's unsolicited turn says what began it, when the program says, as
+ *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'peer' (another
+ *                    conversation's message) or 'scheduled' (a scheduled prompt), the `origin` of the synthetic
+ *                    userMessage that follows.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
@@ -438,7 +448,11 @@
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none.
- *   toolResult       `display` is what the page draws of the result beyond its text. Codex's image generation gives
+ *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
+ *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
+ *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
+ *                    it rather than by what the program told the model.
+ *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
@@ -452,7 +466,9 @@
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
- *                    or 'failed' / 'cancelled'.
+ *                    or 'failed' / 'cancelled'. Claude Code's 'completed' carries `trigger`, 'manual' for /compact or
+ *                    'auto', and `preTokens` and `postTokens`, the context's tokens before and after it, when the
+ *                    program says them.
  *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own. `permission.subagent`, `question.subagent` and `toolCall.subagent` name the
@@ -498,14 +514,22 @@
  *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
  *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
+ *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
+ *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
+ *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
+ *                    program names them, `status` 'failed' for what it wrote to stderr; 'promptBlocked' is a message a
+ *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
+ *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
+ *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
- *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number } |
+ *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number,
+ *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
@@ -521,7 +545,8 @@
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
- *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
+ *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
+ *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
@@ -634,6 +659,8 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
+ *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
@@ -642,10 +669,13 @@
  *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
  *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `autoCompactAt` is the token
  *                    count at which the agent compacts, 0 when it does not; 'deferred' categories are not loaded and not
- *                    counted; a 'part' is counted in another category already (the work plan's injections, in
- *                    Messages), with `count` injections of `chars` characters since `since` ('start' or
- *                    'compaction'), and the chat page shows it apart from the others. With { estimate: true }
+ *                    counted. A 'part' category is a share of another one, which the total already counts: the work
+ *                    plan plugin's notes (in Messages), with `count` and `chars`, how many there are and how long, and
+ *                    `since`, where the count begins ('compaction', 'start' or 'limit'); the chat page shows it apart
+ *                    from the others. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
+ *   waitingKind      what a waiting conversation waits for: 'permission' a tool call's approval, 'question' an
+ *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`.
  *   waitingInput     optional (Claude Code): while a permission prompt or a question waits, what the call is about: its
  *                    command, its file, its address or pattern, or the question asked; '' otherwise.
  *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
@@ -678,7 +708,7 @@
  *                    does not know.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question', waitingInput?: string, turnRunning?: boolean,
+ *   waitingKind: '' | 'permission' | 'question' | 'plan', waitingInput?: string, turnRunning?: boolean,
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],

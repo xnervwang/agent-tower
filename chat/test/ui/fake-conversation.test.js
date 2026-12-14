@@ -8,6 +8,15 @@ const assert = require('node:assert/strict');
 const { createFakeConversation, streamText, demoTurns } = require('./fake-conversation');
 const vm = require('../../src/ui/view-model');
 
+/* Until the turn has reached a step that waits, its last event of `type` ('permission', 'question'): the steps before
+   it take their own time. */
+const reached = async (c, type) => {
+  for (const end = Date.now() + 5000; Date.now() < end; await new Promise((r) => setTimeout(r, 10))) {
+    const last = c.events[c.events.length - 1];
+    if (last && last.type === type) return;
+  }
+};
+
 test('plays a scripted turn wrapped in turnStart, userMessage and turnEnd', async () => {
   const c = createFakeConversation({ turns: [[...streamText('Hello there', 4)]], now: () => 1000 });
   const seen = [];
@@ -27,7 +36,7 @@ test('plays a scripted turn wrapped in turnStart, userMessage and turnEnd', asyn
 test('waits at a permission request until respond, and queues sends meanwhile', async () => {
   const c = createFakeConversation({ turns: demoTurns() });
   await c.send('fix it');
-  await new Promise((r) => setTimeout(r, 30));
+  await reached(c, 'permission');
   assert.equal(c.busy, true);
   assert.equal(c.events[c.events.length - 1].type, 'permission');
   await c.send('then this');
@@ -44,7 +53,8 @@ test('waits at a permission request until respond, and queues sends meanwhile', 
 test('abort ends the turn as aborted, even at a permission request', async () => {
   const c = createFakeConversation({ turns: demoTurns() });
   await c.send('fix it');
-  await new Promise((r) => setTimeout(r, 30));
+  await reached(c, 'permission');
+  assert.equal(c.events[c.events.length - 1].type, 'permission');
   c.abort();
   await c.idle();
   const last = c.events[c.events.length - 1];
@@ -57,7 +67,7 @@ test('a scripted question waits for respondQuestion, and abort ends a long wait 
   const c = createFakeConversation({ turns: [] });
   c.script([{ type: 'question', requestId: 'q-1', message: 'Which?', schema: { type: 'object', properties: { a: { type: 'string' } } } }, ...streamText('ok')]);
   await c.send('ask me');
-  await new Promise((r) => setTimeout(r, 20));
+  await reached(c, 'question');
   assert.equal(c.events[c.events.length - 1].type, 'question');
   assert.equal(c.respondQuestion('nope', { action: 'accept' }), false, 'no such question');
   assert.equal(c.respondQuestion('q-1', { action: 'accept', content: { a: 'x' } }), true);
@@ -84,10 +94,10 @@ test('a function step gets the answer to each request and plays the steps it ret
     null,
   ]);
   await c.send('go');
-  await new Promise((r) => setTimeout(r, 20));
-  c.respond('p-1', 'allowOnce');
-  await new Promise((r) => setTimeout(r, 20));
-  c.respondQuestion('q-1', { action: 'accept', content: { a: 'blue' } });
+  await reached(c, 'permission');
+  assert.equal(c.respond('p-1', 'allowOnce'), true);
+  await reached(c, 'question');
+  assert.equal(c.respondQuestion('q-1', { action: 'accept', content: { a: 'blue' } }), true);
   await c.idle();
   assert.equal(c.events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), 'allowOnce blue');
   assert.equal(c.events[c.events.length - 1].reason, 'endTurn');

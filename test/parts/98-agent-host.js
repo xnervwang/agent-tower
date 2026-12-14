@@ -122,6 +122,33 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   eq([fake.answers.length, seen2.map((e) => e.type).join(' ')], [1, 'permissionSettled text turnEnd'], 'the engine gets the answer once, and the turn ends in the window that answered');
   eq(c2.respondPermission(permission.requestId, 'deny'), false, 'a request already answered is not answered again');
 
+  /* A window starts a conversation's program before its first message where the engine's conversation can. */
+  {
+    const before = fake.live.get(c2.id).started;
+    eq(typeof c2.start, 'function', "the window's conversation offers start() where the engine's has it");
+    await c2.start();
+    eq(fake.live.get(c2.id).started - before, 1, "and start() reaches the engine's conversation in the host");
+  }
+
+  /* A plan to review is said as one, in the window's fields, in state.json and in the host's list. */
+  {
+    const seenP = [];
+    const offP = c2.on((ev) => seenP.push(ev));
+    const planned = c2.send('askplan');
+    const asking = await until(() => seenP.find((e) => e.type === 'permission'));
+    await until(() => c2.waitingKind === 'plan', 2000);
+    const rowP = await until(() => { try { const s = JSON.parse(fs.readFileSync(stateFile, 'utf8')); const r = s.conversations[`opencode:${c2.id}`]; return r && r.state === 'waiting' && r.waitingFor && r.waitingFor.tool === 'ExitPlanMode' ? r : null; } catch (_) { return null; } }, 3000);
+    const api = host.moduleApi();
+    const listed = api.conversations().find((r) => r.id === c2.id);
+    const tabled = api.sessions().find((r) => r.sessionId === c2.id);
+    eq([c2.status, c2.waitingKind, rowP && rowP.waitingFor, listed && listed.waitingFor, tabled && tabled.waitingFor],
+      ['waiting', 'plan', { kind: 'plan', tool: 'ExitPlanMode' }, { kind: 'plan', tool: 'ExitPlanMode' }, { kind: 'plan' }],
+      'a conversation that waits for its plan to be reviewed says so through the host, not as a permission');
+    c2.respondPermission(asking.requestId, 'allowOnce');
+    await planned;
+    offP();
+  }
+
   /* The connection drops in the middle of a reply: the window connects again and gets the rest, nothing twice. */
   {
     const seen = [];
@@ -163,6 +190,43 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const c3c = await w2.session(c3.id);
     eq((await c3c.history()).filter((e) => e.type === 'turnEnd').length, 4, 'and it opens again from the engine\'s record, all four turns');
     c3c.dispose();
+  }
+  /* What ended with something for the agent map: a claude --bg session, and a subagent with its report. The host keeps
+     them for a window that attaches again, the twenty latest, and a record made again from the engine's history has
+     them too. */
+  {
+    const c6 = await w2.createSession(base, {});
+    await c6.history();
+    const ends = [
+      { type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'running', state: 'working' },
+      { type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'done', state: 'done', costPending: true },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'running' },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'done', summary: 'REPORT-OK' },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'done' },
+      { type: 'subagent', childId: 'toolu_2', title: 'Count', status: 'running' },
+      { type: 'subagent', childId: 'toolu_2', title: 'Count', status: 'done' },
+      { type: 'background', id: 'call_7', kind: 'shell', title: 'npm test', status: 'running' },
+      { type: 'background', id: 'call_7', kind: 'shell', title: 'npm test', status: 'done' },
+    ];
+    await c6.send(`emit ${JSON.stringify(ends)}`);
+    await c6.history();
+    const said = (e) => [e.type, e.kind || e.childId, e.status, e.summary || ''].join(':');
+    eq(c6.workLeft().map(said), ['background:session:done:', 'subagent:toolu_1:done:REPORT-OK'],
+      'a window that attaches again gets the claude --bg session that ended and the subagent that handed back a report, even after a later end without one; '
+      + 'a subagent without a report and a command that ended are gone');
+    eq(c6.workLeft()[0].costPending, true, 'the session\'s end comes whole, as the engine gave it');
+    await c6.send(`emit ${JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ type: 'background', id: `s${i}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done' })))}`);
+    await c6.history();
+    const left = c6.workLeft();
+    eq([left.length, left[0].id, left[19].id], [20, 's5', 's24'], 'at most the twenty latest ends are kept, the oldest first');
+    await c6.send('unpend');
+    c6.dispose();
+    await until(() => !host.records.has(`opencode:${c6.id}`), 3000);
+    const c6b = await w2.session(c6.id);
+    await c6b.history();
+    const again = c6b.workLeft().filter((e) => e.type === 'background');
+    eq([again.length, again[0].id, again[19].id], [20, 's5', 's24'], 'a record made again from the engine\'s history keeps them the same way, as after the host starts again');
+    c6b.dispose();
   }
   {
     fake.engine.reportsPending = false;

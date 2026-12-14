@@ -166,12 +166,12 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.equal(P.denyWords('  Use yarn  '), 'Use yarn');
   assert.equal(P.denyWords(undefined), '');
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
-  assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{AGENT\} what to do instead`;/);
+  assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
   assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.denyWords\(entry\.denyBox\.value\) : '';/);
+  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
   assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
@@ -270,9 +270,9 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
-  assert.match(PAGE, /button\('allowSession', 'Allow in this project', ''\),/);
+  assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
 
 test('what the request says allowSession grants comes to the page with the request', () => {
@@ -282,4 +282,60 @@ test('what the request says allowSession grants comes to the page with the reque
   const req = s.items.find((it) => it.kind === 'permission').request;
   assert.deepEqual([req.allowRules, req.allowMode], [allowRules, { mode: 'acceptEdits', destination: 'session' }]);
   assert.equal(P.allowLabel(req).text, 'Allow npm test * in this project (just you)', 'rules come before the mode');
+});
+
+test("a plan to review is headed by its card's question, keeps the deny box under keep planning, and sends its comments with it", () => {
+  const open = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan\n\nStep one' }, false);
+  assert.deepEqual([open.label, open.tool, open.what, open.desc, open.headed], ['Accept this plan?', '', '', 'Select text in the plan to add comments', true]);
+  const empty = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Exit plan mode?', plan: '' }, false);
+  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', '']);
+  assert.equal(P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' }, true).label, 'Permission', 'an answered one is a row as any other');
+
+  const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: ' Keep it ' }, { selectedText: 'x', comment: '  ' }];
+  assert.equal(P.planFeedback('Smaller steps', notes), 'Smaller steps\n\nComments on the plan:\n[Re: "Step one"] Do it last\n[Re: "the cache"] Keep it');
+  assert.equal(P.planFeedback('', notes.slice(0, 1)), 'Comments on the plan:\n[Re: "Step one"] Do it last');
+  assert.equal(P.planFeedback(' words ', []), 'words', 'without comments, only the words');
+  assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
+
+  assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
+  assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
+  assert.match(PAGE, /'Send feedback and keep planning'/);
+  assert.match(CSS, /\.plan-note-btn \{/);
+});
+
+test("a Claude Code request's answers are in the words of Claude Code's panel: Yes, Yes and what it grants, No", () => {
+  const cc = (req) => P.allowLabel(req, 'Claude Code').text;
+  assert.equal(cc({ allowMode: { mode: 'acceptEdits', destination: 'session' } }), 'Yes, allow all edits and deletes this session');
+  assert.equal(cc({ allowRules: [{ tool: 'Bash', content: 'npm test:*', destination: 'localSettings' }] }), 'Yes, allow npm test * for this project (just you)');
+  assert.equal(cc({ allowRules: [{ tool: 'Bash', content: 'ls', destination: 'userSettings' }, { tool: 'Read', destination: 'userSettings' }] }), 'Yes, allow ls and Read for all projects');
+  assert.equal(cc({ allowDirectories: [{ path: '/home/u/work/other', destination: 'session' }], allowMode: { mode: 'acceptEdits', destination: 'session' } }),
+    'Yes, allow access to …/work/other/ for this session, and all edits and deletes this session');
+  assert.equal(P.allowLabel({}, 'Claude Code'), null, 'nothing named: the page writes its own words');
+  assert.equal(P.allowLabel({ allowMode: { mode: 'acceptEdits', destination: 'session' } }).text, 'Allow all edits and deletes for this session', 'other agents keep theirs');
+  assert.match(PAGE, /button\('allowOnce', ccWords \? 'Yes' : 'Allow once', 'primary'\)/);
+  assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\)/);
+  assert.match(PAGE, /button\('deny', ccWords \? 'No' : 'Deny', ''\)/);
+  assert.match(PAGE, /const CLAUDE_ALWAYS = "Yes, and don't ask again";/);
+});
+
+test('a plan request whose plan has no card shows the plan in the request, where its text takes comments', () => {
+  assert.match(PAGE, /paintAskPlan\(entry, req, decided\);\n\s*paintPlanNotes\(entry, req, decided\);/);
+  assert.match(PAGE, /const shown = !decided && typeof req\.plan === 'string' && !!req\.plan\.trim\(\) && !carded;/);
+  assert.match(PAGE, /attachNotes\(entry, entry\.askPlanBox\);/);
+  assert.match(PAGE, /attachNotes\(entry, box\);/, "and a plan card's own text as before");
+  assert.match(CSS, /\.ask-plan-box \.ask-plan \{[^}]*max-height: 300px;/);
+});
+
+test("on a Claude Code request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
+  assert.match(PAGE, /if \(entry && AGENT === 'Claude Code' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+});
+
+test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {
+  const cc = (allowSession) => P.allowLabel({ kind: 'edit', tool: 'Edit', allowSession }, 'Claude Code');
+  assert.deepEqual(cc({ label: 'all edits and deletes this session', rules: [], directories: [], mode: 'acceptEdits', destination: 'session', where: 'this session', file: '' }),
+    { text: 'Yes, allow all edits and deletes this session', title: 'this session' });
+  assert.equal(cc({ label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).text,
+    'Yes, allow Bash(npm test *) for this project (just you)');
+  assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });
+  assert.equal(P.allowLabel({ allowSession: { label: 'x' } }), null, 'other agents read their own fields');
 });

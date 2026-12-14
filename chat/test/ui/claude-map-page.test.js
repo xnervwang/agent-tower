@@ -39,7 +39,7 @@ test("a Claude Code conversation's pill counts its work as Claude Code Plus does
 
 test("a Codex conversation's pill counts all the subagents Codex keeps as agents, as Codex Plus does", () => {
   assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '2 agents');
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 command');
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
 });
 
 test('the pill\'s dot: ended work runs nothing, a scheduled prompt that will be delivered is orange', () => {
@@ -60,6 +60,9 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
   assert.deepEqual(C.sessionMeta(session({ needs: 'approve Write: notes.txt' }), ago), ['waiting for you', 'for 3m', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'stopped', endMs: 5, costUsd: 0.0557 }), ago), ['stopped', '3m ago', '$0.06', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null }), () => 'now'), ['done', 'just now', 'c00adc6b'], 'no cost until it is known');
+  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'no cost yet', 'c00adc6b'],
+    'while the engine still waits for the cost, the card says so where the cost goes');
+  assert.deepEqual(C.sessionMeta(session({ tokens: 306, costPending: true }), ago), ['running', 'for 3m', '306 tokens', 'c00adc6b'], 'one that runs has no cost to wait for');
   assert.deepEqual(['working', 'blocked', 'done', 'stopped', 'failed', 'died'].map((s) => C.sessionDot(session({ state: s, ended: !['working', 'blocked'].includes(s) }))),
     ['working', 'timer', 'idle', 'failed', 'failed', 'failed']);
   assert.equal(C.sessionDot(session({ needs: 'approve' })), 'timer');

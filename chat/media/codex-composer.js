@@ -31,22 +31,21 @@
     return { start: at - m[2].length - 1, end: at, query: m[2] };
   }
 
-  /* Skills matching a query, best first: name or title starting with it, then containing it, then its description;
-     alike ones by their title, as Codex's list sorts them. */
+  /* Skills matching a query by their name alone, as Codex's list matches them, ranked as it ranks them: a name that
+     starts with it first, those Codex comes with after the others, the shorter name before the longer, and alike ones
+     in the order Codex lists them. */
   function filterSkills(skills, query, limit = 60) {
     const q = String(query || '').toLowerCase();
     const list = Array.isArray(skills) ? skills.filter((s) => s && typeof s.name === 'string' && s.name) : [];
     const score = (s) => {
       if (!q) return 0;
       const n = s.name.toLowerCase();
-      const t = String(s.title || '').toLowerCase();
-      if (n.startsWith(q) || t.startsWith(q)) return 0;
-      if (n.includes(q) || t.includes(q)) return 1;
-      return String(s.description || '').toLowerCase().includes(q) ? 2 : -1;
+      if (n.startsWith(q)) return 0;
+      return n.includes(q) ? 1 : -1;
     };
-    const title = (s) => String(s.title || s.name);
+    const builtIn = (s) => (s.source === 'Built-in' ? 1 : 0);
     return list.map((s, i) => [score(s), i, s]).filter((x) => x[0] >= 0)
-      .sort((a, b) => a[0] - b[0] || title(a[2]).localeCompare(title(b[2]), 'en', { sensitivity: 'base' }) || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
+      .sort((a, b) => a[0] - b[0] || builtIn(a[2]) - builtIn(b[2]) || a[2].name.length - b[2].name.length || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
   /* Whether `token` stands in `text` as a word of its own: followed by the end, a space or a punctuation mark. */
@@ -84,15 +83,38 @@
     return (Array.isArray(picked) ? picked : []).filter((m) => m && m.name).map((m) => ({ token: tokenOf(m), rel: m.name, path: m.path }));
   }
 
-  /* The "+" menu's rows: the Add group (images, when the conversation takes them) and the Plugins group. */
-  function plusItems({ images = false, plugins = [] } = {}) {
+  /*
+   * The "+" menu's rows, as Codex's composer has them: the Add group (Files and folders, where the conversation takes
+   * files, else Images; Goal; Plan mode), the Plugins group, and Files, whose row starts a search for files. `adds` says
+   * which of the Add group's the page offers: { files, goal, plan, planOn }.
+   */
+  function plusItems({ images = false, plugins = [], adds = null } = {}) {
+    const a = adds && typeof adds === 'object' ? adds : {};
     const out = [];
-    if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
+    if (a.files) out.push({ kind: 'action', id: 'files', group: 'Add', name: 'Files and folders', description: '', icon: 'attach' });
+    else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
+    if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
+    if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
     for (const p of Array.isArray(plugins) ? plugins : []) {
       if (p && p.mention && p.name) out.push({ kind: 'plugin', group: 'Plugins', name: p.name, description: p.description || '', icon: 'extensions', mention: p.mention });
     }
+    if (a.files) out.push({ kind: 'action', id: 'search', group: 'Files', name: 'Type to search for files', description: '', icon: 'search', hint: true });
     return out;
   }
+
+  /*
+   * The "@" menu's rows: the "+" menu's, as Codex's composer opens the same menu for @. With words typed after the @,
+   * the Add and Plugins rows whose name holds them, then the files found, under Files; without words no files, the
+   * Files group only saying to type (filesHint).
+   */
+  function atItems(plus, query, files) {
+    const q = String(query || '').toLowerCase();
+    const head = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files' && (!q || String(it.name || '').toLowerCase().includes(q)));
+    if (!q) return head;
+    return [...head, ...(Array.isArray(files) ? files : []).filter((f) => f && f.path).map((f) => ({ ...f, file: true, group: 'Files' }))];
+  }
+  /* What the "@" menu's Files group says while it lists no file. */
+  const filesHint = (query, loading) => (!String(query || '') ? 'Type to search for files' : loading ? 'Looking for files…' : 'No files match');
 
   /* Text and caret after putting `insert` at `token` (a span of the text): with a space after it unless one follows,
      and a space before it when the text before it does not end in one. */
@@ -300,9 +322,15 @@
       const items = filterSkills(skills || [], token.query).map((s) => ({ kind: 'skill', ...s }));
       return { items, loading: skills === null, error: skills === null ? '' : skillsError };
     }
+    const adds = () => (typeof deps.adds === 'function' ? deps.adds() : null);
     function plusMenu() {
       if (plugins === null) askPlugins();
-      return { items: plusItems({ images: deps.images(), plugins: plugins || [] }), loading: plugins === null };
+      return { items: plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), loading: plugins === null };
+    }
+    /* The "@" menu's rows for `query`, with the files found for it (null while they are looked for). */
+    function atMenuItems(query, files) {
+      if (plugins === null) askPlugins();
+      return atItems(plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), query, files);
     }
 
     /* The rows of an open `$`, "+" or /approve menu ({ kind, items, index, token, loading, error }), drawn as chat.js
@@ -322,18 +350,24 @@
         });
         return out;
       }
-      const q = menu.kind === 'skill' ? menu.token.query : '';
+      const q = menu.kind === 'skill' || menu.kind === 'at' ? menu.token.query : '';
+      const grouped = menu.kind === 'plus' || menu.kind === 'at';
       menu.items.forEach((it, i) => {
-        if (menu.kind === 'plus' && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
-        const row = el('div', `menu-item ${menu.kind === 'skill' ? 'skill' : 'plus'}${i === menu.index ? ' active' : ''}`);
+        if (grouped && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
+        const row = el('div', `menu-item ${menu.kind === 'skill' ? 'skill' : 'plus'}${i === menu.index ? ' active' : ''}${it.hint ? ' cx-menu-hint' : ''}`);
         row.dataset.index = String(i);
         row.setAttribute('role', 'option');
-        if (menu.kind === 'skill') {
+        if (it.file) row.append(icon(it.folder ? 'folder' : 'file'), deps.matchName('', it.name, q), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+        else if (menu.kind === 'skill') {
           row.append(icon('package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''), el('span', 'menu-source', it.source || ''));
           row.title = `$${it.mention.name}${it.description ? `\n${it.description}` : ''}`;
-        } else row.append(icon(it.icon || 'add'), deps.matchName('', it.name, ''), el('span', 'menu-desc', it.description || ''));
+        } else if (it.hint) row.append(el('span', 'menu-name', it.name));
+        else row.append(icon(it.icon || 'add'), deps.matchName('', it.name, menu.kind === 'at' ? q : ''), el('span', 'menu-desc', it.description || ''));
         out.push(row);
       });
+      if (menu.kind === 'at' && !menu.items.some((it) => it.file)) {
+        out.push(el('div', 'model-group-label', 'Files'), el('div', 'menu-empty cx-menu-hint', filesHint(menu.token.query, menu.loading)));
+      }
       if (menu.kind === 'plus' && menu.loading) {
         out.push(el('div', 'model-group-label', 'Plugins'), el('div', 'menu-empty', 'Loading plugins…'));
       }
@@ -350,9 +384,34 @@
         if (it && it.reviewId) api.postMessage({ type: 'codexApproveDenied', reviewId: it.reviewId });
         return null;
       }
+      /* A file found by the "@" menu goes in as chat.js puts one, @<path>, a folder as @<folder>/, and is picked there. */
+      if (it.file) {
+        const token = it.folder ? `@${it.rel}/` : `@${it.rel}`;
+        if (typeof deps.pickFile === 'function') deps.pickFile({ path: it.path, rel: it.rel, name: it.name, ...(it.folder ? { token, folder: true } : {}) });
+        return insertAt(text, menu.token, token);
+      }
+      /* From the "@" menu an action takes the @ and the words after it out of the box. */
+      const bare = menu.kind === 'at' && menu.token
+        ? { text: text.slice(0, menu.token.start) + text.slice(menu.token.end).replace(/^ /, ''), caret: menu.token.start } : null;
       if (it.kind === 'action') {
+        /* Files in the "+" menu: an @ at the caret, whose menu then searches the words typed after it. */
+        if (it.id === 'search') {
+          const at = menu.token ? menu.token.start : text.length;
+          const head = text.slice(0, at);
+          const lead = head && !/\s$/.test(head) ? ' ' : '';
+          setTimeout(() => deps.input.dispatchEvent(new Event('input')), 0);
+          return { text: `${head}${lead}@${text.slice(menu.token ? menu.token.end : at)}`, caret: at + lead.length + 1 };
+        }
         if (it.id === 'images') deps.attachImages();
-        return null;
+        else if (it.id === 'files' && typeof deps.pickFiles === 'function') deps.pickFiles();
+        else if (it.id === 'goal' && typeof deps.setGoal === 'function') deps.setGoal();
+        else if (it.id === 'plan' && typeof deps.togglePlan === 'function') deps.togglePlan();
+        return bare;
+      }
+      if (menu.kind === 'at' && it.mention) {
+        const m = it.mention;
+        if (!picked.some((x) => x.kind === m.kind && x.path === m.path)) picked.push({ kind: m.kind, name: m.name, path: m.path });
+        return insertAt(text, menu.token, tokenOf(m));
       }
       const m = it.mention;
       if (!m) return null;
@@ -665,7 +724,7 @@
     }
 
     /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
-       automatic review. */
+       automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item));
@@ -674,7 +733,7 @@
       if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
-      placeFolds(entries);
+      placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -721,6 +780,14 @@
       if (statusBox) statusBox.remove();
       statusBox = null;
     }
+    /* Esc closes the box, as Codex's own /status closes, before the page takes it to stop a turn. */
+    if (typeof document === 'object' && document) document.addEventListener('keydown', (e) => {
+      if (!statusBox || e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeStatus();
+      deps.input.focus();
+    }, true);
     function showStatus(m) {
       closeStatus();
       const box = el('div', 'cx-status');
@@ -859,10 +926,11 @@
       dollarToken,
       skillMenu,
       plusMenu,
+      atItems: atMenuItems,
       rows,
       accept,
-      /* The menus this part draws in chat.js's list. */
-      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve',
+      /* The menus this part draws in chat.js's list; the "@" menu is the "+" menu's, with the files found. */
+      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'at',
       speedRows,
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
          for me shows. */
@@ -930,6 +998,14 @@
     };
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, create };
+  /* The message box with a message from another conversation added for the user to send, as Codex's own page adds one
+     (chat/src/host/engine-source.js deliver): at the end of what the box holds, after a space unless it is empty or ends in
+     one. */
+  function heldText(had, text) {
+    const h = String(had || ''), t = String(text || '');
+    return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
+  }
+
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
 }));

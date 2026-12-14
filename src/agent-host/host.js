@@ -63,6 +63,9 @@
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   stopBackground { key, id }            { ok, said }: stops one item of what the conversation left running
+ *   start { key }                         true once the conversation's program runs, where its engine's conversation
+ *                                         has start() (the snap's `starts`), so that it says its mode, commands and
+ *                                         model before the first message; false where it has none
  *   queued { key }                        the messages the conversation's program keeps queued, where its engine's
  *                                         conversation can take them back (the snap's `takesBack`): [{ messageId,
  *                                         text, attachments }]
@@ -111,6 +114,8 @@ const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
+const { KINDS: WAIT_KINDS } = require('../wait-reason');
+const { familyToLetGo } = require('./unshown');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -118,6 +123,8 @@ const HELLO_MS = 10000;
 const LOCK_WAIT_MS = 10000;
 const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
+/* How many ended claude --bg sessions and subagents with a report a record keeps for the windows that attach. */
+const MAX_ENDED_WORK = 20;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 
@@ -256,9 +263,11 @@ function createHost(deps) {
   /* No turn runs: the conversation is idle, or it waits only for the answer to a question its reply left
      (turnRunning false, as Codex's has it). */
   const turnOver = (conv) => conv.status === 'idle' || conv.turnRunning === false;
-  /* What a waiting conversation waits for; `afterTurn` marks the wait for a question its reply left. */
+  /* What a waiting conversation waits for, as the engine names it (src/wait-reason.js KINDS; a permission otherwise);
+     `afterTurn` marks the wait for a question its reply left. */
+  const kindOf = (conv) => (WAIT_KINDS.includes(conv.waitingKind) ? conv.waitingKind : '');
   const waitingOf = (conv) => {
-    const w = { kind: conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(conv.waitingTool || '') };
+    const w = { kind: kindOf(conv) || 'permission', tool: String(conv.waitingTool || '') };
     if (conv.turnRunning === false) w.afterTurn = true;
     /* What the call is about (its command, file, address or pattern), where the engine's conversation says. */
     if (typeof conv.waitingInput === 'string' && conv.waitingInput) w.input = conv.waitingInput.slice(0, 300);
@@ -272,7 +281,7 @@ function createHost(deps) {
       title: String(c.title || ''),
       status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
       waitingTool: String(c.waitingTool || ''),
-      waitingKind: c.waitingKind === 'question' || c.waitingKind === 'permission' ? c.waitingKind : '',
+      waitingKind: kindOf(c),
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,
@@ -295,6 +304,8 @@ function createHost(deps) {
       ...(typeof c.runsUnasked === 'function' ? { unasked: read(() => { const v = c.runsUnasked(); return v === true || v === false ? v : null; }, null) } : {}),
       /* Whether the engine's conversation can stop what it left running (stopBackground()). */
       ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
+      /* Whether it can start its program before a message (start()). */
+      ...(typeof c.start === 'function' ? { starts: true } : {}),
       /* Whether it can take a queued message back or send it at once, and what its program lets it do now. */
       ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
@@ -377,18 +388,37 @@ function createHost(deps) {
 
   /* `rec.work` keeps the latest event of each piece of work that still runs, and the latest pending event, whole: a
      window that attaches gets them (attach's `work`), as no later event repeats them and a reload of the conversation
-     starts its ring again from the engine's record. */
+     starts its ring again from the engine's record. It also keeps the end of each claude --bg session and of each
+     subagent that handed back a report, the MAX_ENDED_WORK latest, which the agent map goes on showing (as the session
+     manager keeps them, chat/src/host/session-manager.js). */
   function track(rec, ev) {
     if (ev.type === 'background') {
       const k = `command:${ev.id}`;
-      if (ev.status === 'running') { rec.background.set(k, { kind: 'command', label: String(ev.title || '') }); rec.work.set(k, ev); } else { rec.background.delete(k); rec.work.delete(k); }
+      if (ev.status === 'running') { rec.background.set(k, { kind: 'command', label: String(ev.title || '') }); rec.work.set(k, ev); } else {
+        rec.background.delete(k);
+        if (ev.kind === 'session') keepEnded(rec, k, ev); else rec.work.delete(k);
+      }
     } else if (ev.type === 'subagent') {
       const k = `subagent:${ev.childId}`;
       if (ev.status === 'running') {
         if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') });
         rec.work.set(k, ev);
-      } else { rec.background.delete(k); rec.work.delete(k); }
+      } else {
+        rec.background.delete(k);
+        /* An end without a report leaves the report an earlier end gave. */
+        if (typeof ev.summary === 'string' && ev.summary.trim()) keepEnded(rec, k, ev);
+        else if (!endedWork(rec.work.get(k))) rec.work.delete(k);
+      }
     } else if (ev.type === 'pending') { rec.pending = pendingItems(ev); rec.work.set('pending', ev); }
+  }
+  /* Whether a kept event is the end of a piece of work, which track() keeps. */
+  const endedWork = (ev) => !!ev && (ev.type === 'background' || ev.type === 'subagent') && ev.status !== 'running';
+  /* Keeps ended event `ev` under `k` as the newest, dropping the oldest ended ones past MAX_ENDED_WORK. */
+  function keepEnded(rec, k, ev) {
+    rec.work.delete(k);
+    rec.work.set(k, ev);
+    const ended = [...rec.work.entries()].filter(([, x]) => endedWork(x));
+    for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
   function onEvent(rec, ev) {
@@ -652,6 +682,8 @@ function createHost(deps) {
       if (!e || !Array.isArray(e.remoteCalls) || !e.remoteCalls.includes(name) || typeof e[name] !== 'function') {
         throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
       }
+      /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
+      if (name === 'deleteTemporary') for (const rec of familyToLetGo(records, String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0], busy)) { log(`closing ${rec.key}: it is being deleted and no window shows it`); closeRecord(rec); }
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
       return r === undefined ? null : r;
     },
@@ -733,6 +765,12 @@ function createHost(deps) {
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
+    },
+    async start(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.start !== 'function') return false;
+      try { await rec.conv.start(); } finally { pushSnap(rec); }
+      return true;
     },
     async stopBackground(p) {
       const rec = recordOrThrow(p && p.key);
@@ -952,7 +990,7 @@ function createHost(deps) {
   function parts() {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
-        send: (key, text) => handlers.send({ key, text }), actions, runsUnasked: deps.runsUnasked, now, log });
+        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log });
     }
     return moduleParts;
   }

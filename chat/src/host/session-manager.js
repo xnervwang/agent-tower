@@ -21,6 +21,7 @@
 const { EventEmitter } = require('events');
 const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
+const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -84,7 +85,8 @@ function stateOfInfo(info) {
 const kindOfInfo = (info) => {
   if (!info || stateOfInfo(info) !== 'waiting') return '';
   const w = info.waitingFor;
-  return (w && w.kind === 'question') || info.waitingKind === 'question' ? 'question' : 'permission';
+  if (w && WAIT_KINDS.includes(w.kind)) return w.kind;
+  return WAIT_KINDS.includes(info.waitingKind) ? info.waitingKind : 'permission';
 };
 const toolOfInfo = (info) => {
   if (!info) return '';
@@ -122,7 +124,7 @@ const failureOf = (err) => {
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
    and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
-   doing or waits for, its tokens, task, result and cost. */
+   doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
@@ -133,6 +135,7 @@ function detailsOf(kind, ev) {
   if (text(ev.outcome, 40)) out.outcome = text(ev.outcome, 40);
   if (num(ev.tokens)) out.tokens = num(ev.tokens);
   if (amount(ev.costUsd) !== null) out.costUsd = amount(ev.costUsd);
+  else if (ev.costPending === true) out.costPending = true;
   if (num(ev.endedAt)) out.endedAt = num(ev.endedAt);
   return out;
 }
@@ -213,7 +216,10 @@ function createSessionManager(deps) {
     if (e.scheduled.length) out.scheduled = e.scheduled.map((x) => ({ ...x }));
     /* `afterTurn`: the turn is over and the conversation waits for the answer to a question its reply left, which needs
        no turn running and no process kept for it. */
-    if (e.state === 'waiting') out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' }) : { kind: 'permission', tool: e.waitingTool || '' };
+    if (e.state === 'waiting') {
+      out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
+        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : { kind: 'permission', tool: e.waitingTool || '' };
+    }
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
     else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
@@ -288,9 +294,12 @@ function createSessionManager(deps) {
         }
         break;
       }
-      case 'permission':
-        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind: 'permission' });
-        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = 'permission'; break;
+      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review. */
+      case 'permission': {
+        const kind = ev.request && typeof ev.request.plan === 'string' ? 'plan' : 'permission';
+        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind });
+        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = kind; break;
+      }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
          that asks to approve a tool's call (`approval`) waits as a permission request for that tool. */
       case 'question': {
@@ -405,8 +414,9 @@ function createSessionManager(deps) {
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
       /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
-         repeats the work it left running. The host's own account of it (workLeft()) is taken where there is one,
-         else the events it gave so far (conversation.saved). */
+         repeats the work it left running, nor the claude --bg sessions and the subagents with a report that ended. The
+         host's own account of them (workLeft()) is taken where there is one, else the events it gave so far
+         (conversation.saved). */
       if (conversation.engine === 'claude') {
         let kept = null;
         try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }

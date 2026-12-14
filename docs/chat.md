@@ -20,9 +20,9 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus.
 
-By default, a new chat tab opens in an editor group that already has chat tabs, or in the first group if none has chat tabs. Agent Tower does not create or lock a group by default. If you turn on `agentTower.chat.lockEditorGroups` (off by default), Agent Tower first looks for a group containing only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group.
+With `agentTower.chat.lockEditorGroups` on by default, Agent Tower looks first for an editor group with only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group. It opens the new chat tab in that group and locks the group so files you open go to other groups. If you turn the setting off, Agent Tower opens the new tab in a group that already has chat tabs, or in the first group if none has chat tabs, without creating or locking a group.
 
-With `agentTower.chat.lockEditorGroups` on, Agent Tower locks the group it uses for the new tab so files you open go to other groups. Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
+Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
 
 Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
 
@@ -41,7 +41,7 @@ The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation 
 
 Opening a different conversation in the view closes the previous one just as closing its chat tab would. With `agentTower.chat.runInBackground` on (the default), a turn it was running goes on. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
 
-To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation leaves the view and stays in the Conversations sidebar, and with `agentTower.chat.runInBackground` on, a turn it was running goes on. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
+To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation leaves the view and stays in the Conversations sidebar, and with `agentTower.chat.runInBackground` on, a turn it was running goes on. The empty view lists **Chats**, the three conversations active last, with **View all** for the whole list, and a message box whose message starts a conversation in the view.
 
 The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view or switching the side bar to another view leaves its conversation running; showing it again shows the conversation.
 
@@ -102,6 +102,17 @@ With `agentTower.chat.claude.usePythonEnvironment` on (the default), Agent Tower
 
 Agent Tower sets `CLAUDE_CODE_SESSION_NAME` to the conversation's title so Claude Code's record of the running session carries that name. Naming the session does not change the conversation's title. A new conversation takes the first line of its first message as its title before `claude` starts.
 
+A Claude Code conversation also shows what Claude Code's panel shows beside the chat:
+
+| What you see | What it is |
+| --- | --- |
+| `+N −M` beside the message box's buttons | The lines the conversation's file tools (Edit, Write, MultiEdit, NotebookEdit) added and removed. Click it to open the changed files in a multi-file diff named `Changes: <title>`, each as it was before the conversation first changed it and as it is now. Changes made only by shell commands are left out. Once files change again, **Show Latest Changes** in the diff's title bar counts them again |
+| A red clock beside the permission mode | The prompt cache has gone cold. Hover over it for how long the session has been idle and how many tokens the next message writes to the cache again. While the cache is warm, the model button's tooltip says how many minutes it has left |
+| `/status`, `/sandbox`, `/skills`, `/plugin` | Claude Code's Status, Sandbox, Skills and Plugins dialogs, read from `claude`: its version, session, provider, model, MCP servers and settings errors; the sandbox's mode, fallback, excluded commands and restrictions; each skill's source, size and state; the installed, built-in and available plugins and the marketplaces. They only show these; each says where to change them |
+| **Make auto mode your default permission mode?** over the message box | Claude Code's offer, when it makes one. **Yes** switches the conversation to auto mode and makes auto mode the default in your user settings. After either answer the offer does not come back |
+| A card with **Continue** and **Stop** | Auto mode runs on Claude Code's built-in classifier and asks whether to go on. **Stop** ends the turn |
+| `Auto mode: …` on a call's row | The reason auto mode's classifier gave for refusing that call |
+
 ## What a Codex conversation shows
 
 A Codex conversation also shows what Codex reports that has no counterpart in the other agents:
@@ -123,7 +134,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | A permission request with more answers than three | Codex's own answers, in its order. `Yes, and don't ask again for commands that start with …` adds a rule to Codex's settings. Keys 1 to 9 pick an answer |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
-| The context ring | The share of the window in use is written beside it. Hover over it for the window and where its size comes from (the `agentTower.chat.codex.contextWindow` setting, `model_context_window` in a config.toml, or Codex's default), where Codex compacts, and this conversation's tokens; click it to keep that box open, with **Compact now** in it. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
+| The context ring | The share of the window in use is written beside it. Hover over it for the window and where its size comes from (the `agentTower.chat.codex.contextWindow` setting, `model_context_window` in a config.toml, or Codex's default), where Codex compacts, and this conversation's tokens; click it to compact the conversation, as Codex's own meter does. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
 | The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started. Under **Background processes** are the commands Codex still runs after their turn: on a card, **Stop all background terminals** stops every one of them, and **Stop** stops that one |
 | No stop button with only background commands left | The stop button and Esc stop a turn. Commands Codex left running go on until you stop them in the Agent map |
 | `Worked for …` | The rows of automatic review in a turn, folded once the turn is over. It says how many actions were denied. Click it to show the rows |
@@ -184,7 +195,9 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
 | `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000. 0 leaves Codex's own setting |
 | `agentTower.chat.codex.disabledSkills` | `[]` | Skills Codex leaves out of its list and does not run, named as `Plugin-name:skill-name` for a plugin's skill |
-| `agentTower.chat.codex.followUpQueueMode` | `queue` | Follow-up behavior: a message sent while a Codex turn runs waits in Codex's queue (`queue`) or joins the turn (`steer`); Ctrl+Enter, or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one |
+| `agentTower.chat.codex.followUpQueueMode` | `queue` | Follow-up behavior: a message sent while a Codex turn runs waits in Codex's queue (`queue`) or joins the turn (`steer`, and `interrupt`, which Codex's own page reads as `steer`); Ctrl+Enter, or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one |
+| `agentTower.chat.codex.composerEnterBehavior` | `enter` | What Enter does in a Codex conversation's message box: `enter`, Enter sends; `cmdIfMultiline`, Enter sends one line and Ctrl+Enter (Cmd+Enter on macOS) a message of several; `cmdAlways`, Ctrl+Enter sends. Until set, Codex conversations follow `agentTower.chat.useCtrlEnterToSend` |
+| `agentTower.chat.codex.commentCodeLens` | `true` | Shows **Implement with Codex** above each TODO comment in a file while Codex's program is found; it starts a Codex conversation in the sidebar that implements the comment |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | Where `/review` runs: in the current conversation when Codex can (`inline`) or in a review conversation of its own (`detached`) |
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or you allow a permission request, so that the agent works with the text you see |
@@ -199,7 +212,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentTower.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentTower.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
-| `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well |
+| `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well; with `sidebar`, the Codex button is **Open Codex Sidebar**. **Open Codex** follows it too |
+| `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the front of its figures |
@@ -216,12 +230,14 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its agent map and counts them on the background pill |
 | `agentTower.chat.backgroundSessions` | `true` | Lists the `claude --bg` sessions and `claude -p` workers a Claude Code conversation started in its agent map and counts them on the background pill |
-| `agentTower.chat.lockEditorGroups` | `false` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
-| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working", `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
+| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working" (in a Claude Code conversation, to Claude Code's own words), `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
+| `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes, and says in the status bar how many. Off, they stay closed |
+| `agentTower.chat.reopenClosedSessionShortcut` | `true` | Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last. Off, the key is VS Code's Reopen Closed Editor |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
 | `agentTower.chat.runInBackground` | `true` | Runs OpenCode, Claude Code and Codex conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
@@ -252,9 +268,14 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | --- | --- |
 | **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** (also the button with the Codex mark in an editor's title bar, once Codex's program has been found) | Starts a conversation with that agent |
-| **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows, in a chat tab) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
+| **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view, but for Codex's; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows, in a chat tab) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
 | **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Tower Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
 | **Open the Chat Sidebar** (also the button with the OpenCode mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`) | Shows the [sidebar](#open-a-conversation-in-the-sidebar) with the conversation it holds |
+| **New Codex Conversation in the Sidebar** (also Ctrl+N, Cmd+N on macOS, in the message box of a Codex chat tab) | Starts a Codex conversation in the sidebar; the tab stays as it is. In a Codex tab outside its message box, and in the sidebar showing a Codex conversation, Ctrl+N is VS Code's |
+| **Open Codex** | Starts a Codex conversation where `agentTower.chat.tabBarButton` says: in the sidebar with `sidebar`, else in a tab |
+| **Open Codex Sidebar** (the button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`) | Shows the sidebar with its Codex conversation, or starts one there |
+| **Add File to Conversation** (a file tab's right-click menu) | Adds the whole file to the message box of the chat page in front, as an @-reference |
+| **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar and asks it to implement the comment and remove it |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
 | **Show Conversation History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
@@ -298,6 +319,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Add Cell to Conversation** | In a notebook cell's title bar: adds the cell's number, its notebook, its source and what it printed to the message box; for a cell that failed, asks to fix it |
 | **Resolve Merge Conflicts** | In the title bar of a file with merge conflicts, and on the Merge Changes group of the Source Control view: asks the agent to resolve the conflicts in those files. Finish or close an open merge editor first |
 | **Allow Once**, **Allow in This Project**, **Deny** | In the diff a permission request opens for a file edit, answers that request |
+| **Review Session Changes** | Opens the changes of the Claude Code conversation in the active chat tab, as its `+N −M` does |
+| **Show Latest Changes** | In the title bar of a Claude Code conversation's changes, opens them again as they are now |
 | **Accept Change at Cursor**, **Reject Change at Cursor** | In the diff of a Claude Code request to edit a file, keeps the change at the cursor or puts the file's lines back in its place |
 
 ## See also

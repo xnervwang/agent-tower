@@ -16,6 +16,9 @@
  * a label on those that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and
  * a click outside the box close it. Hovering a row shows its Archive button in place of its time.
  *
+ * A Codex page's header opens it as Codex's Recent chats: across the page under the header, "Search recent chats" in
+ * its field, and only Codex's conversations, each row its title and its time.
+ *
  * The logic that needs no DOM is exported for the tests (require) and is window.ChatHistoryLogic in the page; the box
  * is window.ChatHistory. The script needs src/page/session-row.js loaded before it.
  */
@@ -37,11 +40,14 @@
     return words.every((w) => text.includes(w));
   }
 
-  /* The rows of `list` (the host's historyRows) that `query` keeps, in their order. */
-  function shown(list, query) {
+  /* The rows of `list` (the host's historyRows) that `query` keeps, in their order. With `own`, only those of the page's
+     own agent (the source of list.self's row), as a Codex page's Recent chats lists Codex's chats. */
+  function shown(list, query, own = false) {
     const labels = {};
     for (const s of (list && list.sources) || []) labels[s.id] = s.label;
-    return ((list && list.rows) || []).filter((r) => r && matches(r, query, labels));
+    const rows = ((list && list.rows) || []).filter((r) => r && matches(r, query, labels));
+    const self = own && list && list.self ? ((list && list.rows) || []).find((r) => r && r.id === list.self) : null;
+    return self ? rows.filter((r) => r.s === self.s) : rows;
   }
 
   /* The line under the search field: how many conversations run, and how many wait for the user when any do. */
@@ -118,6 +124,8 @@
   let list = null;
   let at = -1;
   let opened = false;
+  /* Open as a Codex page's Recent chats (open's `recent`). */
+  let recent = false;
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const labels = () => { const out = {}; for (const s of (list && list.sources) || []) out[s.id] = s.label; return out; };
   const logoOf = (sourceId) => { const l = list && list.logos && list.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
@@ -152,14 +160,15 @@
   }
 
   function draw() {
-    const rows = list ? L.shown(list, input.value) : [];
+    const rows = list ? L.shown(list, input.value, recent) : [];
     const seen = new Set();
     let i = 0;
     for (const row of rows) {
       seen.add(row.key);
       let r = cache.get(row.key);
       if (!r) { r = painter.makeRow(); cache.set(row.key, r); }
-      painter.fillRow(r, row, 'history');
+      /* Codex's Recent chats says "just now" of a conversation active this minute. */
+      painter.fillRow(r, recent && row.time === 'now' ? { ...row, time: 'just now' } : row, 'history');
       const there = listEl.children[i];
       if (there !== r) listEl.insertBefore(r, there || null);
       i++;
@@ -175,7 +184,16 @@
 
   /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar; 'bottom' just above the message
      box, whose history button opened it, its right edge at the box's. */
-  function place(where) {
+  function place(where, top) {
+    box.classList.toggle('hl-recent', recent);
+    box.style.top = recent && top > 0 ? `${top}px` : '';
+    if (recent) {
+      box.classList.remove('hl-bottom');
+      box.style.bottom = '';
+      box.style.right = '';
+      box.style.maxHeight = `${Math.max(160, Math.min(480, window.innerHeight - 16 - (top > 0 ? top : 8)))}px`;
+      return;
+    }
     const dock = document.getElementById('bottom');
     const above = where === 'bottom' && dock ? Math.max(8, Math.round(window.innerHeight - dock.getBoundingClientRect().top + 8)) : 0;
     const form = above ? document.getElementById('composer') : null;
@@ -186,8 +204,14 @@
     box.style.maxHeight = `${Math.max(160, Math.min(480, window.innerHeight - 16 - above))}px`;
   }
 
-  function open(where) {
-    place(where);
+  /* `opts.recent` opens it as a Codex page's Recent chats, its top at `opts.top`. */
+  function open(where, opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    if (!opened) recent = o.recent === true;
+    input.placeholder = recent ? 'Search recent chats' : 'Search conversations';
+    input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search conversations by title or agent');
+    box.setAttribute('aria-label', recent ? 'Recent chats' : 'Conversation history');
+    place(where, Number(o.top) || 0);
     if (!opened) {
       opened = true;
       box.hidden = false;
@@ -242,14 +266,14 @@
     if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn'))) return;
     close();
   }, true);
-  window.addEventListener('resize', () => { if (opened) place(box.classList.contains('hl-bottom') ? 'bottom' : 'top'); });
+  window.addEventListener('resize', () => { if (opened) place(box.classList.contains('hl-bottom') ? 'bottom' : 'top', parseInt(box.style.top, 10) || 0); });
 
   window.addEventListener('message', (ev) => {
     const m = ev.data;
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'historyShow') {
       if (m.toggle === true && opened) close();
-      else open(m.at === 'bottom' ? 'bottom' : 'top');
+      else { if (!opened) recent = false; open(m.at === 'bottom' ? 'bottom' : 'top'); }
     } else if (m.type === 'historyRows' && m.list && typeof m.list === 'object') {
       list = m.list;
       if (opened) draw();

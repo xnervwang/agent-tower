@@ -33,9 +33,17 @@ test('`$` opens the skill list at the start or after a space, and the words type
   assert.deepEqual(CX.dollarToken('use $ima', 8), { start: 4, end: 8, query: 'ima' });
   assert.equal(CX.dollarToken('costs 5$', 8), null, 'a dollar sign inside a word is not a skill');
   assert.equal(CX.dollarToken('$imagegen now', 13), null, 'not once a space follows');
-  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['agent-work-plan:maintain', 'demo', 'imagegen'], 'all of them, by their title as Codex sorts them');
-  assert.deepEqual(CX.filterSkills(SKILLS, 'image').map((s) => s.name), ['imagegen'], 'by its name or title');
-  assert.deepEqual(CX.filterSkills(SKILLS, 'plan').map((s) => s.name), ['agent-work-plan:maintain', 'demo'], 'the name first, then the description');
+  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['demo', 'agent-work-plan:maintain', 'imagegen'], 'all of them, Codex\'s own last, the shorter name first');
+  assert.deepEqual(CX.filterSkills(SKILLS, 'image').map((s) => s.name), ['imagegen'], 'by its name');
+  assert.deepEqual(CX.filterSkills(SKILLS, 'plan').map((s) => s.name), ['agent-work-plan:maintain'], 'not by the description, as Codex matches');
+  assert.deepEqual(CX.filterSkills([{ name: 'x1', title: 'Image Tool', mention: { kind: 'skill', name: 'x1', path: '/x' } }], 'tool'), [], 'nor by the title');
+  const more = [{ name: 'review-agent', mention: { kind: 'skill', name: 'review-agent', path: '/r' } }, { name: 'agent-work-plan:retitle', mention: { kind: 'skill', name: 'agent-work-plan:retitle', path: '/t' } },
+    { name: 'agent', mention: { kind: 'skill', name: 'agent', path: '/a' } }];
+  assert.deepEqual(CX.filterSkills(more, 'agent').map((s) => s.name), ['agent', 'agent-work-plan:retitle', 'review-agent'], 'a name that starts with it first');
+  /* The six `$w` lists on Codex's page: the plugin's by the length of their names, Codex's own after them. */
+  const wp = (n) => ({ name: `agent-work-plan:${n}`, source: 'From Agent Work Plan', mention: { kind: 'skill', name: `agent-work-plan:${n}`, path: `/p/${n}` } });
+  const listed = [wp('maintain'), wp('messages'), wp('retitle'), { name: 'review-agent', source: 'Built-in', mention: { kind: 'skill', name: 'review-agent', path: '/b' } }, wp('skill-search'), wp('supervisor')];
+  assert.deepEqual(CX.filterSkills(listed, 'w').map((s) => s.name.split(':').pop()), ['retitle', 'maintain', 'messages', 'supervisor', 'skill-search', 'review-agent']);
 });
 
 test('a picked skill is written as $<name> and a plugin as @<name>, and each still in the text goes with the message', () => {
@@ -54,6 +62,39 @@ test('the "+" menu has Images when the conversation takes them, then its Plugins
   const plugins = [{ name: 'Work plan', description: 'A tree of what is left', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://wp@m' } }, { name: 'No mention' }];
   assert.deepEqual(CX.plusItems({ images: true, plugins }).map((i) => [i.group, i.kind, i.name]), [['Add', 'action', 'Images'], ['Plugins', 'plugin', 'Work plan']]);
   assert.deepEqual(CX.plusItems({ images: false, plugins: [] }), []);
+});
+
+test('the "+" menu has Codex\'s Add group, Files and folders, Goal and Plan mode, then Plugins, then Files to search', () => {
+  const plugins = [{ name: 'Work plan', description: 'A tree of what is left', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://wp@m' } }];
+  const items = CX.plusItems({ images: true, plugins, adds: { files: true, goal: true, plan: true, planOn: false } });
+  assert.deepEqual(items.map((i) => [i.group, i.name, i.description]), [['Add', 'Files and folders', ''], ['Add', 'Goal', 'Set a goal to keep pursuing'],
+    ['Add', 'Plan mode', 'Turn plan mode on'], ['Plugins', 'Work plan', 'A tree of what is left'], ['Files', 'Type to search for files', '']]);
+  assert.equal(CX.plusItems({ plugins, adds: { plan: true, planOn: true } }).find((i) => i.id === 'plan').description, 'Turn plan mode off');
+  assert.deepEqual(CX.plusItems({ images: true, plugins: [], adds: { files: false, goal: true } }).map((i) => i.name), ['Images', 'Goal'], 'Images where it takes no files');
+});
+
+test('"@" opens the "+" menu: without words its Files group says to type; with words the matching rows, then the files found', () => {
+  const plus = CX.plusItems({ plugins: [{ name: 'Work plan', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://wp@m' } }], adds: { files: true, goal: true, plan: true } });
+  assert.deepEqual(CX.atItems(plus, '', [{ name: 'a.py', rel: 'a.py', path: '/w/a.py' }]).map((i) => i.name), ['Files and folders', 'Goal', 'Plan mode', 'Work plan'], 'no file without words');
+  assert.equal(CX.filesHint('', false), 'Type to search for files');
+  const found = CX.atItems(plus, 'pla', [{ name: 'plan.md', rel: 'docs/plan.md', path: '/w/docs/plan.md' }]);
+  assert.deepEqual(found.map((i) => [i.group, i.name, !!i.file]), [['Add', 'Plan mode', false], ['Plugins', 'Work plan', false], ['Files', 'plan.md', true]]);
+  assert.equal(found[2].rel, 'docs/plan.md', 'a file keeps what chat.js picks it by');
+  assert.deepEqual([CX.filesHint('pla', true), CX.filesHint('pla', false)], ['Looking for files…', 'No files match']);
+});
+
+test('a pick from the "@" menu: a file goes in as @<path> and is picked by chat.js, an action takes the @ and its words out', () => {
+  const files = [], did = [];
+  const cx = CX.create({ api: { postMessage() {} }, el: () => ({}), icon: () => ({}), images: () => true, pickFile: (f) => files.push(f), setGoal: () => did.push('goal'),
+    togglePlan: () => did.push('plan'), pickFiles: () => did.push('files'), input: { dispatchEvent() {} } });
+  const at = { kind: 'at', token: { start: 4, end: 7, query: 'pl' } };
+  assert.deepEqual(cx.accept(at, { file: true, name: 'plan.md', rel: 'docs/plan.md', path: '/w/docs/plan.md' }, 'Fix @pl'), { text: 'Fix @docs/plan.md ', caret: 18 });
+  assert.deepEqual(files, [{ path: '/w/docs/plan.md', rel: 'docs/plan.md', name: 'plan.md' }]);
+  assert.deepEqual(cx.accept(at, { kind: 'action', id: 'goal' }, 'Fix @pl now'), { text: 'Fix now', caret: 4 });
+  assert.deepEqual(cx.accept({ kind: 'plus', token: { start: 3, end: 3, query: '' } }, { kind: 'action', id: 'plan' }, 'Fix'), null, 'from "+" the box is left as it is');
+  cx.accept({ kind: 'plus', token: { start: 3, end: 3, query: '' } }, { kind: 'action', id: 'files' }, 'Fix');
+  assert.deepEqual(did, ['goal', 'plan', 'files']);
+  assert.deepEqual(cx.accept({ kind: 'plus', token: { start: 3, end: 3, query: '' } }, { kind: 'action', id: 'search' }, 'Fix'), { text: 'Fix @', caret: 5 }, 'Files starts an @ search at the caret');
 });
 
 test('/status writes Session/Chat, Context and each window with what is left and when it resets, as Codex does', () => {
@@ -89,7 +130,8 @@ test('the Share feedback dialog can be sent once a kind is picked and its detail
 test('chat.js makes the part on a Codex page only and draws its rows in the / and @ list', () => {
   assert.match(PAGE, /const CX = AGENT === 'Codex' && window\.CodexComposer \? window\.CodexComposer\.create\(/);
   assert.match(PAGE, /if \(CX && CX\.owns\(menu\.kind\)\) rows\.push\(\.\.\.CX\.rows\(menu\)\);/);
-  assert.deepEqual(['skill', 'plus', 'approve', 'slash', 'at'].map((k) => CX.create({ api: { postMessage() {} }, el: () => ({}), icon: () => ({}) }).owns(k)), [true, true, true, false, false]);
+  assert.deepEqual(['skill', 'plus', 'approve', 'slash', 'at'].map((k) => CX.create({ api: { postMessage() {} }, el: () => ({}), icon: () => ({}) }).owns(k)), [true, true, true, false, true],
+    'the @ list too, which on a Codex page is the "+" menu');
   assert.match(PAGE, /const dollar = CX \? CX\.dollarToken\(text, caret\) : null;/);
   assert.match(PAGE, /const mentions = CX \? CX\.take\(text\) : \[\];\n {4}if \(mentions\.length\) msg\.mentions = mentions;/, 'the mentions go with the message');
   assert.match(PAGE, /if \(CX && CX\.handles\(m\.type\)\) \{ CX\.onMessage\(m\); return; \}/);

@@ -227,8 +227,8 @@ async function branchesIn(cwd) {
   return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
 }
 
-/* Codex's page's questions about the goal. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal', resume: 'Resume paused goal?', resumeGo: 'Resume goal' });
+/* Codex's page's question before a goal takes the place of another. */
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -239,6 +239,9 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const codexFiles = require('../host/codex-files');
+const { followUpModeOf } = require('../host/codex-settings');
+const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -459,7 +462,9 @@ function ownColor(value) {
 }
 
 function modelForPage(m) {
-  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0 };
+  /* `description`, where the engine gives one, is the line the model list shows under its name. */
+  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
+    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}) };
 }
 
 class ChatPanel {
@@ -573,10 +578,15 @@ class ChatPanel {
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
        takes, and the mentions a message carries. */
     this.codexComposer = opts.codexComposer && typeof opts.codexComposer.onMessage === 'function' ? opts.codexComposer : null;
+    /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
+       (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
+    this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
     this.prefillSeq = 0;
+    /* The text in the page's message box as the page last saved it (src/host/kept-drafts.js). */
+    this.keptDraft = '';
     this.detachedTimer = null;
     /* True while the conversation's compact() is asked (compactNow). */
     this.compacting = false;
@@ -604,6 +614,7 @@ class ChatPanel {
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
+    this.log = log;
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
@@ -688,7 +699,11 @@ ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
+<link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-messages.css')}">
+<link rel="stylesheet" href="${media('codex-chrome.css')}">
+<link rel="stylesheet" href="${media('claude-extras.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -741,8 +756,13 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-messages.js')}"></script>
+<script src="${media('codex-cmds.js')}"></script>
+<script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
+<script src="${media('codex-timeline.js')}"></script>
+<script src="${media('claude-extras.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -756,6 +776,29 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('history-list.js')}"></script>
 </body>
 </html>`;
+  }
+
+  /* A Claude Code conversation's program starts once its page is up, as Claude Code's panel starts it when it opens:
+     the program then says the mode it runs in, its slash commands and its model before the first message (the
+     conversation's startProgram(), src/host/model-choice.js). Once per panel; a page hidden since it was restored has
+     not loaded and starts nothing. */
+  startProgram() {
+    const c = this.conversation;
+    if (this.programStarted || typeof c.startProgram !== 'function') return;
+    this.programStarted = true;
+    Promise.resolve().then(() => c.startProgram()).then(() => this.startedModel())
+      .catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+
+  /* Once the program runs, the model it applies names the model pill before the first message has named one. */
+  startedModel() {
+    if (this.disposed || (this.state.model && this.state.model.id)) return;
+    let id = '';
+    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    if (!id) return;
+    const known = (this.models || []).find((m) => m && m.id === id);
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
+    if (this.ready) this.postModels();
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
@@ -777,16 +820,16 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
+      try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
+    }
     /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
     if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
-    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
-       resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
-       paused while the page is open (its bar's Pause, or the model) is not. */
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
+       about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
       const g = ev.goal;
       if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
-      else if (g && this.ready && !this.goalSeen) this.askResumeGoal(g);
-      if (this.ready) this.goalSeen = true;
     }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
@@ -810,6 +853,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const now = this.now();
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
+    /* A message a hook blocked before the model saw it goes back into an empty message box, as Claude Code's panel
+       gives it back. */
+    const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+    if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
        Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
@@ -1387,7 +1434,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.view && typeof this.view.workingVerbs === 'function') {
       let verbs = [];
       try { verbs = this.view.workingVerbs(this.conversation && this.conversation.engine); } catch (_) { verbs = []; }
-      this.post({ type: 'verbs', verbs: (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100) });
+      /* The words listed, apart, and their mode: a Claude Code page adds them to Claude Code's own words in 'append'. */
+      let listed = null;
+      try { listed = typeof this.view.workingList === 'function' ? this.view.workingList(this.conversation && this.conversation.engine) : null; } catch (_) { listed = null; }
+      const words = (list) => (Array.isArray(list) ? list : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
+      const own = listed && (listed.mode === 'append' || listed.mode === 'replace') ? { mode: listed.mode, listed: words(listed.verbs) } : null;
+      this.post({ type: 'verbs', verbs: words(verbs), ...(own && own.listed.length ? own : {}) });
     }
   }
 
@@ -1435,6 +1487,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   async openFile(ref, line, col) {
+    if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
@@ -1554,6 +1607,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || this.disposed) return;
     if (this.onPage) { try { this.onPage(); } catch (_) { /* the caller's */ } }
+    if (this.conversation && this.conversation.engine === 'codex' && codexFiles.onMessage(this, msg)) return;
     switch (msg.type) {
       case 'alive':
         break;
@@ -1572,6 +1626,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
+      case 'draftKept':
+        this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
@@ -1590,7 +1647,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postReadOnly();
         this.postParent();
         this.readClaudeQueue();
-        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
+        this.startProgram();
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
@@ -1674,6 +1731,14 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
         break;
+      case 'openPlan':
+        codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
+        break;
+      case 'openChanges': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
+        if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
+        break;
+      }
       case 'saveImage':
         this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
         break;
@@ -1921,6 +1986,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
+        if (this.claudeExtras) this.claudeExtras.onMessage(msg);
         break;
     }
   }
@@ -1987,16 +2053,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     await c.setGoal({ objective: text, status: 'active' });
   }
 
-  /* Once per page, for a conversation whose goal is paused: Codex's own page asks whether to resume it. */
-  askResumeGoal(goal) {
-    if (this.goalAsked || !goal || goal.status !== 'paused' || typeof this.conversation.resumeGoal !== 'function') return;
-    this.goalAsked = true;
-    const w = this.vscode.window;
-    if (!w || typeof w.showInformationMessage !== 'function') return;
-    Promise.resolve(w.showInformationMessage(GOAL_ASKS.resume, { modal: true, detail: String(goal.objective || '') }, GOAL_ASKS.resumeGo))
-      .then((pick) => (pick === GOAL_ASKS.resumeGo ? this.conversation.resumeGoal() : undefined)).catch((err) => this.showError(err));
-  }
-
   agentName() {
     const e = this.conversation && this.conversation.engine;
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
@@ -2045,7 +2101,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   followUpMode() {
-    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+    try { return followUpModeOf(this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode')); } catch (_) { return 'queue'; }
   }
 
   /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */
@@ -2227,10 +2283,11 @@ function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
 }
 
-/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
+   conversation that did not open (src/host/resume-failed.js). */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf };

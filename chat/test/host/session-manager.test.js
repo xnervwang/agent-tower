@@ -205,6 +205,20 @@ test('two permission requests: waiting until both are settled', async () => {
   assert.strictEqual(manager.snapshot(A).activity, 'working');
 });
 
+test('a request that carries a plan waits for the plan to be reviewed, and a saved wait keeps its kind', async () => {
+  const { manager, made } = setup({ infos: { [B]: { id: B, cwd: '/w', status: 'waiting', waitingFor: { kind: 'plan' } } } });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't', at: 1 });
+  c.fire({ type: 'permission', requestId: 'p1', request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' });
+  c.fire({ type: 'permission', requestId: 'p2', request: { tool: 'bash' } });
+  c.fire({ type: 'permissionSettled', requestId: 'p2', decision: 'deny' });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' }, 'once the later request is answered, the plan is what it waits for again');
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'plan' });
+});
+
 test('a reply the user is looking at and an aborted turn do not mark the conversation unseen', async () => {
   const looking = setup({ looking: true });
   await looking.manager.open(A);
@@ -660,6 +674,21 @@ test('Claude Code\'s detached commands, workers and claude --bg sessions keep th
   assert.deepStrictEqual(manager.snapshot(A).ended.map((b) => b.costUsd), [0.06], 'a later event of an ended session updates it in place');
 });
 
+test('an ended claude --bg session says the engine still waits for its cost until the cost comes or the engine gives up', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  const ended = (o) => c.fire({ type: 'background', id: 'c00adc6b', kind: 'session', title: 'bg', status: 'done', state: 'done', endedAt: 140, at: 141, ...o });
+  ended({ costPending: true });
+  const kept = () => manager.snapshot(A).ended.map((b) => [b.costPending === true, 'costUsd' in b ? b.costUsd : null]);
+  assert.deepStrictEqual(kept(), [[true, null]], 'while the engine waits, the session has no cost and says so');
+  ended({ costUsd: 0.04, costPending: true });
+  assert.deepStrictEqual(kept(), [[false, 0.04]], 'a cost puts an end to the wait, whatever else the event says');
+  ended({ costPending: true });
+  ended({});
+  assert.deepStrictEqual(kept(), [[false, null]], 'an event with neither says no cost will come');
+});
+
 test('a session that ends without having been heard of running is kept too, and at most twenty are', async () => {
   const { manager, made } = setup();
   await manager.open(A);
@@ -783,4 +812,19 @@ test('a waiting permission says what its call is about: the engine\'s waitingInp
   assert.strictEqual(manager.snapshot(A).waitingFor, undefined);
   await manager.open(B);
   assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'permission', tool: 'Bash', input: 'make deploy' }, "and a conversation opened while it waits, from the backend's row");
+});
+
+test("the host's account also gives the claude --bg sessions and the subagents with a report that ended, which the map keeps", async () => {
+  const work = [{ type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'done', state: 'done', result: 'BG-DONE', costPending: true, endedAt: 40, at: 41 },
+    { type: 'subagent', childId: 'toolu_1', title: 'Look for the bug', status: 'done', summary: 'REPORT-OK', at: 42 }];
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = 'claude'; c.saved = { events: [] }; c.workLeft = () => work; return c; },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.background, s.ended.map((b) => [b.kind, b.id, b.state || b.status, b.result || b.summary, b.costPending === true])],
+    ['stopped', [], [['session', 'aa11bb22', 'done', 'BG-DONE', true], ['subagent', 'toolu_1', 'done', 'REPORT-OK', false]]],
+    'both are listed as ended, the session still waiting for its cost, and nothing runs');
 });

@@ -52,7 +52,7 @@ test('the key that does the other follow-up behaviour, only while a turn runs in
   assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, { ...on, running: false }), false, 'not while idle');
   assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true }, { ...on, queue: false }), false, 'nor for another agent');
   assert.equal(T.reverseKey({ key: 'Enter', ctrlKey: true, isComposing: true }, on), false);
-  assert.match(PAGE, /T\.reverseKey\(e, \{ ctrlEnter: composerSet\.ctrlEnter, running: !!head && head\.status !== 'idle', queue: caps\.queue \}\)\) \{\n\s*e\.preventDefault\(\);\n\s*submit\(\{ reverse: true \}\);/);
+  assert.match(PAGE, /T\.reverseKey\(e, \{ ctrlEnter: CC \? CC\.reverseShift\(composerSet\.ctrlEnter\) : composerSet\.ctrlEnter, running: !!head && head\.status !== 'idle', queue: caps\.queue \}\)\) \{\n\s*e\.preventDefault\(\);\n\s*submit\(\{ reverse: true \}\);/);
   assert.match(PAGE, /if \(how && how\.reverse === true\) msg\.reverse = true;/);
 });
 

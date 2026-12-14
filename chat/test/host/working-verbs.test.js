@@ -44,3 +44,13 @@ test("a Claude Code conversation takes Claude Code's spinnerVerbs while Agent To
     assert.deepEqual(W.verbsFor({ engine: 'claude', claudeSetting: () => { throw new Error('unreadable'); } }), ['Working']);
   } finally { fs.rmSync(config, { recursive: true, force: true }); }
 });
+
+test('listedFor gives only the words listed with their mode, for a Claude Code page to add to its own', () => {
+  assert.deepEqual(W.listedFor({ setting: { mode: 'append', verbs: ['Pondering', ' Pondering '] } }), { mode: 'append', verbs: ['Pondering'] });
+  assert.deepEqual(W.listedFor({ setting: { mode: 'replace', verbs: ['Only'] } }), { mode: 'replace', verbs: ['Only'] });
+  assert.equal(W.listedFor({ setting: { mode: 'append', verbs: [] } }), null, 'none listed');
+  assert.deepEqual(W.listedFor({ setting: null, engine: 'claude', claudeSetting: () => ({ mode: 'append', verbs: ['Herding cats'] }) }), { mode: 'append', verbs: ['Herding cats'] },
+    "Claude Code's own setting while Agent Tower's lists none");
+  assert.equal(W.listedFor({ setting: null, engine: 'codex', claudeSetting: () => ({ mode: 'append', verbs: ['x'] }) }), null);
+  assert.deepEqual(W.verbsFor({ setting: { mode: 'append', verbs: ['Pondering'] } }), ['Working', 'Pondering'], 'the combined list stays as it was');
+});

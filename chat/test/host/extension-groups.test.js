@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Where a new chat tab goes among the window's editor groups (agentTower.chat.lockEditorGroups, chat/src/host/chat-group.js
- * placeChat): off, the first group, as before the setting; on, a group of its own beside the file, which is locked once
- * the tab is in it.
+ * placeChat): on, as by default, a group of its own beside the file, which is locked once the tab is in it; off, the first
+ * group, with nothing locked.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -38,7 +38,7 @@ const context = {
   extension: { packageJSON: { version: '0.0.1' } },
 };
 
-test('lockEditorGroups: off, a new conversation opens in the first group; on, beside the file, in a group then locked', async () => {
+test('lockEditorGroups: off, a new conversation opens in the first group; on, as by default, beside the file, in a group then locked', async () => {
   extension.activate(context);
   control.setTabs([{ label: 'a.txt', input: new vscode.TabInputText(vscode.Uri.file('/w/a.txt')) }]);
   const opened = [];
@@ -53,12 +53,13 @@ test('lockEditorGroups: off, a new conversation opens in the first group; on, be
     g.activeTab = g.tabs[g.tabs.length - 1];
   };
   const locks = () => control.state.commands.filter(([c]) => c === 'workbench.action.lockEditorGroup').length;
+  control.setConfig('agentTower.chat.lockEditorGroups', false);
   await control.state.handlers['agentTower.chat.newConversation']();
-  assert.deepStrictEqual([opened.pop(), locks()], [1, 0], 'off by default: into the first group, beside the file, and no lock');
+  assert.deepStrictEqual([opened.pop(), locks()], [1, 0], 'off: into the first group, beside the file, and no lock');
   control.groups[0].tabs = control.groups[0].tabs.filter((t) => !(t.input instanceof vscode.TabInputCustom));
-  control.setConfig('agentTower.chat.lockEditorGroups', true);
+  control.setConfig('agentTower.chat.lockEditorGroups', undefined);
   await control.state.handlers['agentTower.chat.newConversation']();
-  assert.deepStrictEqual([opened.pop(), locks()], [vscode.ViewColumn.Beside, 1], 'on: a new group beside the file, locked');
+  assert.deepStrictEqual([opened.pop(), locks()], [vscode.ViewColumn.Beside, 1], 'on by default: a new group beside the file, locked');
   await control.state.handlers['agentTower.chat.newConversation']();
   assert.deepStrictEqual([opened.pop(), locks()], [2, 2], 'the next one joins that group of chats, locked again, which leaves a locked group locked');
 });

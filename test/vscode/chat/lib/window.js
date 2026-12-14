@@ -112,19 +112,34 @@ async function open({ exe, profile, env, playwright, log, size = '1600x1000', tr
 }
 
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame
-   with `selector` may be one the user cannot see. */
+   with `selector` may be one the user cannot see. When the editor area shows more than one such page, as chat tabs in
+   two editor groups do, the one in the active group is taken; otherwise the first one on screen. */
 async function frameWith(page, selector, ms = 30000) {
-  const shown = async (f) => {
+  const placed = async (f) => {
     let top = f;
     while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
     const el = top.parentFrame() ? await top.frameElement() : null;
-    return !el || await el.isVisible();
+    if (!el) return { shown: true, box: null };
+    return { shown: await el.isVisible(), box: await el.boundingBox() };
   };
+  const boxOf = (css) => page.locator(css).first().boundingBox().catch(() => null);
+  const holds = (outer, b) => !!outer && !!b && b.x + b.width / 2 >= outer.x && b.x + b.width / 2 <= outer.x + outer.width
+    && b.y + b.height / 2 >= outer.y && b.y + b.height / 2 <= outer.y + outer.height;
   return until(async () => {
+    const found = [];
     for (const f of page.frames()) {
-      try { if (await f.$(selector) && await shown(f)) return f; } catch (_) { /* detached */ }
+      try {
+        if (!(await f.$(selector))) continue;
+        const p = await placed(f);
+        if (p.shown) found.push({ f, box: p.box });
+      } catch (_) { /* detached */ }
     }
-    return null;
+    if (found.length < 2) return found.length ? found[0].f : null;
+    const editor = await boxOf('#workbench\\.parts\\.editor');
+    const inEditor = found.filter((x) => holds(editor, x.box));
+    if (inEditor.length < 2) return found[0].f;
+    const active = await boxOf('#workbench\\.parts\\.editor .editor-group-container.active');
+    return (inEditor.find((x) => holds(active, x.box)) || found[0]).f;
   }, ms, 300);
 }
 

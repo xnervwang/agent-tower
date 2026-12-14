@@ -71,6 +71,24 @@ module.exports = async ({ eq, tmp, root }) => {
       eq(S.storeKey('opencode-plus', 'ses_B'), S.keyOf('opencode', 'ses_B'), 'storeKey() gives the key the file keeps a conversation under');
       store.dispose();
     }
+
+    /* The supervisors' table, as the supervisors service has migrate() rewrite it on each pass */
+    {
+      const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+      const dir = tmp('source-ids-supervisors');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, table.FILE), JSON.stringify({ version: table.VERSION, stewards: {
+        'opencode-plus:ses_SUP': { manages: ['opencode-plus:ses_A'], names: { 'opencode-plus:ses_A': 'Old name' }, since: { 'opencode-plus:ses_A': 100 }, at: 1, title: 'Old title' },
+        'opencode:ses_SUP': { manages: ['opencode:ses_A'], names: { 'opencode:ses_A': 'New name' }, since: { 'opencode:ses_A': 200 }, at: 2, title: 'New title' },
+      } }));
+      const moved = table.migrate(dir, { now: 5000 });
+      const raw = fs.readFileSync(path.join(dir, table.FILE), 'utf8');
+      const sup = JSON.parse(raw).stewards['opencode:ses_SUP'] || {};
+      const read = table.read(dir)['opencode:ses_SUP'] || {};
+      eq([moved, raw.includes('opencode-plus:'), Object.keys(JSON.parse(raw).stewards), sup.manages, sup.names, read.title, read.since, table.migrate(dir, { now: 6000 })],
+        [true, false, ['opencode:ses_SUP'], ['opencode:ses_A'], { 'opencode:ses_A': 'New name' }, 'New title', { 'opencode:ses_A': 100 }, false],
+        'once the new id is in use, migrate() writes the table under it alone: of two entries for one supervisor the one under the new key is kept, with the earlier start time, and a second pass has nothing to write');
+    }
   } finally {
     try { fs.unlinkSync(file); } catch (_) { /* gone */ }
     process.env.AGENT_WORK_PLAN_HOME = before;

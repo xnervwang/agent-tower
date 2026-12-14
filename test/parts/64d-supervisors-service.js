@@ -257,6 +257,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       clock = Date.now();
       w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Fix the build' });
       table.setManaged(SUP, [M], { [M]: 'Fix the build' }, { dir: w.dir, now: 1 });
+      /* The window's first pass makes the supervisor the conversation's lead, a new lead term; a request the Python
+         wrote under the term before would be refused as written under another lead. */
+      await w.svc.pass();
       const hooks = path.join(tmp('sup-service-hooks'), 'hooks');
       fs.mkdirSync(hooks, { recursive: true });
       for (const sub of ['hooks', 'claude']) {

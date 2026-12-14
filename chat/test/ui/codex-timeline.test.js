@@ -1,0 +1,331 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js and the page around it): each
+ * call's row in Codex's words, a turn's time as Worked for writes it, what a turn's Worked for holds, the groups of
+ * calls next to each other and their words, the runs of calls to one MCP tool, the lines between messages far apart in
+ * time and the time under a reply; and that the page loads the file and calls it on a Codex page only.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const CT = require('../../media/codex-timeline.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const COMPOSER = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
+
+const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+const itemsOf = (events, at = 1000) => vm.reduceAll(events, codex(), at).items;
+const tools = (items) => items.filter((it) => it.kind === 'tool');
+const shell = (id, command, actions, at = 2) => ({ type: 'toolCall', id, name: 'shell', input: { command, ...(actions ? { commandActions: actions } : {}) }, at });
+const done = (id, at = 3, content = 'ok') => ({ type: 'toolResult', id, content, isError: false, at });
+const mcp = (id, tool = 'change_row', at = 2) => ({ type: 'toolCall', id, name: `work_plan_${tool}`, input: { row: '1' }, at,
+  mcp: { server: 'work_plan', tool, serverTitle: 'Work Plan', toolTitle: tool === 'change_row' ? 'Change a work plan row' : 'Add a work plan row' } });
+
+test('a turn\'s time is written as Codex writes how long it worked: whole seconds rounded down, units that are not zero', () => {
+  assert.deepEqual([0, 999, 1000, 59999, 126800, 120000, 3605000, 90061000].map(CT.durationText),
+    ['0s', '0s', '1s', '59s', '2m 6s', '2m', '1h 5s', '1d 1h 1m 1s']);
+});
+
+test('a command is named without the shell it was handed to: Codex\'s own parse first, else the line unwrapped', () => {
+  assert.equal(CT.unwrapShell("/bin/bash -lc 'ls -la'"), 'ls -la');
+  assert.equal(CT.unwrapShell('bash -c "echo \\"hi\\""'), 'echo "hi"');
+  assert.equal(CT.unwrapShell("/bin/zsh -lc 'echo '\\''x'\\'''"), "echo 'x'");
+  assert.equal(CT.unwrapShell('python3 x.py'), 'python3 x.py');
+  assert.equal(CT.shellCommand(JSON.stringify({ command: "/bin/bash -lc 'touch a'", commandActions: [{ type: 'unknown', command: 'touch a' }] })), 'touch a');
+  assert.equal(CT.shellCommand({ command: 'x', commandActions: [{ type: 'unknown', command: 'git status' }, { type: 'unknown', command: 'git diff' }] }), 'git status && git diff');
+  assert.equal(CT.shellCommand({ command: "/bin/bash -lc 'sleep 30; echo imported'" }), 'sleep 30; echo imported');
+});
+
+test('a command\'s row says Ran, Running … for, Started background terminal with or Stopped, as Codex\'s page does', () => {
+  const items = itemsOf([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', `/bin/bash -lc 'python3 -c "print(1)"'`, [{ type: 'unknown', command: 'python3 -c "print(1)"' }]), done('c1'),
+    shell('c2', "/bin/bash -lc 'touch a'", [{ type: 'unknown', command: 'touch a' }], 4),
+    shell('c3', "/bin/bash -lc 'sleep 30; echo imported'", [{ type: 'unknown', command: 'sleep 30; echo imported' }], 5),
+  ]);
+  const [ran, waiting, left] = tools(items);
+  assert.deepEqual(CT.callWords(ran), { name: 'Ran', summary: 'python3 -c "print(1)"', icon: 'terminal' });
+  assert.deepEqual(CT.callWords(waiting, { now: 7400 }), { name: 'Running', summary: 'touch a', icon: 'terminal', after: 'for 7s' }, 'counted from the call\'s start, rounded down');
+  assert.deepEqual(CT.callWords(left, { background: true }), { name: 'Started background terminal with', summary: 'sleep 30; echo imported', icon: 'terminal' });
+  assert.equal(CT.callWords({ ...ran, state: 'aborted' }).name, 'Stopped');
+  assert.equal(CT.callWords({ ...ran, state: 'error' }).name, 'Ran', 'a failed command still says what it ran; its card says how it ended');
+  assert.equal(CT.clockName('shell'), 'exec_command', 'the working line names a command as Codex does');
+  assert.equal(CT.clockName('apply_patch'), 'apply_patch');
+});
+
+test('reading, listing and searching commands, web searches and file changes are named in Codex\'s words', () => {
+  const items = itemsOf([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('r1', 'cat report.py', [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }]), done('r1'),
+    shell('l1', 'ls no-such-folder-here', [{ type: 'listFiles', command: 'ls no-such-folder-here', path: 'no-such-folder-here' }]),
+    shell('s1', 'rg total src', [{ type: 'search', command: 'rg total src', query: 'total', path: 'src' }]),
+    { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'python decimal quantize' }, at: 4 }, done('w1', 5),
+    { type: 'toolCall', id: 'w2', name: 'websearch', input: { query: 'rounding' }, at: 6 },
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+def over_budget():\n*** End Patch', path: 'budget.py' }, at: 7 },
+    { type: 'toolCall', id: 'p2', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@\n-a\n+b\n*** End Patch', path: 'report.py' }, at: 8 },
+  ]);
+  const words = tools(items).map((it) => { const w = CT.callWords(it); return `${w.name}|${w.summary}`; });
+  assert.deepEqual(words, ['Read|report.py', 'Listed|files in no-such-folder-here', 'Searched|for total in src',
+    'Searched the web|for python decimal quantize', 'Searching the web|for rounding', 'Created file|', 'Edited file|']);
+  assert.equal(CT.callWords(tools(itemsOf([mcp('m1')]))[0]), null, 'an MCP call keeps its server and tool words');
+});
+
+test('a reasoning row is titled by its summary\'s own heading', () => {
+  assert.equal(CT.reasoningTitle('**Writing the summary**\n\nThe file goes next to the project.'), 'Writing the summary');
+  assert.equal(CT.reasoningTitle('No heading here.'), 'Thinking');
+});
+
+const TURN = [
+  { type: 'userMessage', text: 'Add a budget check.', at: 1000 },
+  { type: 'turnStart', turnId: 't1', at: 1000 },
+  { type: 'reasoning', delta: '**Reading the report code**', at: 1100 },
+  { type: 'toolCall', id: 'u1', name: 'todowrite', input: { todos: [{ content: 'Read report.py', status: 'in_progress' }] }, at: 1200 }, done('u1', 1200),
+  { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'python decimal quantize rounding half up' }, at: 1300 }, done('w1', 1400),
+  shell('r1', 'cat report.py', [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }], 1500), done('r1', 1600),
+  { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+x\n*** End Patch', path: 'budget.py' }, at: 1700 }, done('p1', 1800, 'budget.py'),
+  { type: 'text', delta: 'Added budget.py.', at: 1900 },
+  { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 127800 },
+];
+
+test('a turn a hook made go on keeps the reply before the hook\'s feedback out of its Worked for', () => {
+  const items = itemsOf([
+    { type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', 'a', null, 2), done('c1', 3), { type: 'text', delta: 'Added budget.py.', at: 4 },
+    { type: 'userMessage', text: 'Stop hook: run the tests.', synthetic: true, hook: true, at: 5 },
+    shell('c2', 'b', null, 6), done('c2', 7), { type: 'text', delta: 'The check works.', at: 8 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 9 },
+  ]);
+  const f = [...CT.workFolds(items).values()][0];
+  const shown = items.filter((it) => it.kind === 'text' && !f.ids.includes(it.id)).map((it) => it.text);
+  assert.deepEqual(shown, ['Added budget.py.', 'The check works.']);
+  assert.equal(f.ids.length, 2, 'the two commands');
+});
+
+test('an ended turn folds its work under Worked for, its reply and what it proposes or changed left out', () => {
+  const items = itemsOf(TURN);
+  const folds = CT.workFolds(items);
+  assert.equal(folds.size, 1);
+  const f = folds.get(items.find((it) => it.kind === 'figures').turn);
+  const kinds = f.ids.map((id) => items.find((it) => it.id === id).kind);
+  assert.deepEqual(kinds, ['reasoning', 'tool', 'tool', 'tool', 'tool'], 'the reasoning and the calls; not your message, the reply or the figures');
+  assert.equal(f.before, items.find((it) => it.kind === 'reasoning').id);
+  assert.equal(CT.workedWords(f).label, 'Worked for 2m 6s');
+  const running = itemsOf(TURN.slice(0, -1));
+  assert.equal(CT.workFolds(running).size, 0, 'a turn still running shows its rows');
+  const plan = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:1', status: 'done', text: '1. x', at: 1850 }, ...TURN.slice(-2)]);
+  const pf = [...CT.workFolds(plan).values()][0];
+  assert.ok(!pf.ids.some((id) => plan.find((it) => it.id === id).kind === 'other'), 'a proposed plan stays out of the fold');
+  const reviewed = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'item/autoApprovalReview/completed', title: 'Command declined by auto-review: rm -rf build', id: 'rev:1', status: 'failed', detail: '{"action":"x"}', at: 1850 }, ...TURN.slice(-2)]);
+  const rf = [...CT.workFolds(reviewed).values()][0];
+  assert.equal(rf.denied, 1);
+  assert.equal(CT.workedWords(rf).denied, '1 denied action');
+  assert.ok(rf.ids.includes(reviewed.find((it) => it.kind === 'other').id), "automatic review's row folds into the turn's Worked for");
+  assert.equal(CT.otherDetailShown(reviewed.find((it) => it.kind === 'other')), false, "automatic review's record is not shown");
+  assert.equal(CT.otherDetailShown({ otherKind: 'warning' }), true);
+});
+
+test('calls next to each other are one group, named as Codex names what they did; a reasoning row or a plan update does not part them', () => {
+  const items = itemsOf(TURN);
+  const groups = CT.activityGroups(items);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].label, 'Edited a file, read files, searched the web');
+  assert.deepEqual(groups[0].calls.map((id) => items.find((it) => it.id === id).name), ['websearch', 'shell', 'apply_patch']);
+  assert.ok(groups[0].ids.includes(items.find((it) => it.name === 'todowrite').id) === false, 'a plan update before the first call is not in the group');
+  const one = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'python3 x.py'), done('c1')]);
+  assert.deepEqual(CT.activityGroups(one), [], 'one command stands by itself');
+  const read = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('r1', 'cat SKILL.md', [{ type: 'read', command: 'cat SKILL.md', name: 'SKILL.md', path: '/c/plugins/cache/x/skills/maintain/SKILL.md' }]), done('r1'),
+    { type: 'reasoning', delta: '**Next**', at: 4 }, { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'raw', at: 4 }]);
+  assert.deepEqual(CT.activityGroups(read), [], 'so does one read, a reasoning row after it held by nothing');
+  assert.deepEqual(CT.callWords(tools(read)[0]), { name: 'Read', summary: 'Maintain skill', icon: 'book' }, "a skill's definition is named by the skill");
+  const mcpOnly = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1')]);
+  assert.equal(CT.activityGroups(mcpOnly)[0].label, 'Used Work Plan integration');
+  const mixed = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), shell('c1', 'ls -la x', null, 3), done('c1', 4), shell('c2', 'git status', null, 5), done('c2', 6)]);
+  assert.equal(CT.activityGroups(mixed)[0].label, 'Used Work Plan integration, ran commands');
+  const raw = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'a'), done('c1'), { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'x', at: 4 }, shell('c2', 'b', null, 5), done('c2', 6)]);
+  assert.equal(CT.activityGroups(raw).length, 1, "raw reasoning does not part a group, as Codex's page shows none");
+  const parted = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'a'), done('c1'), { type: 'text', delta: 'Next.', at: 4, phase: 'commentary' }, shell('c2', 'b', null, 5), done('c2', 6)]);
+  assert.deepEqual(CT.activityGroups(parted), [], 'a reply between two commands leaves each by itself');
+});
+
+test('calls to one MCP tool one after another are one line with their count', () => {
+  const items = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), mcp('m2', 'change_row', 4), done('m2', 5), mcp('m3', 'change_row', 6), done('m3', 7), mcp('m4', 'add_row', 8), done('m4', 9)]);
+  const runs = CT.repeatRuns(items);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].label, 'Change a work plan row');
+  assert.equal(runs[0].count, 3);
+  assert.equal(runs[0].ids.length, 3);
+  assert.equal(CT.activityGroups(items)[0].label, 'Used Work Plan integration');
+});
+
+test('the line between messages far apart in time and the time under a reply read as Codex\'s page writes them', () => {
+  const now = new Date(2026, 11, 13, 22, 30).getTime();
+  const parts = (d) => { const p = CT.dayParts(d.getTime(), now); return p.day + p.rest; };
+  assert.equal(parts(new Date(2026, 11, 13, 9, 5)), 'Today 9:05 AM');
+  assert.equal(parts(new Date(2026, 11, 12, 22, 10)), 'Yesterday 10:10 PM');
+  assert.equal(parts(new Date(2026, 11, 9, 0, 1)), 'Wednesday 12:01 AM');
+  assert.equal(parts(new Date(2026, 10, 10, 1, 45)), 'Tue, Nov 10 at 1:45 AM');
+  assert.equal(parts(new Date(2025, 10, 10, 13, 45)), 'Nov 10, 2025 at 1:45 PM');
+  assert.equal(CT.replyTime(new Date(2026, 11, 13, 5, 8).getTime(), now), '5:08 AM');
+  assert.equal(CT.replyTime(new Date(2026, 10, 19, 18, 3).getTime(), now), 'Nov 19, 6:03 PM');
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const items = [
+    { id: 'u1', kind: 'user', at: at(12, 22, 10) },
+    { id: 'x1', kind: 'text', at: at(12, 22, 11) },
+    { id: 'u2', kind: 'user', at: at(12, 22, 40) },
+    { id: 'x2', kind: 'text', at: at(12, 22, 41) },
+    { id: 'u3', kind: 'user', at: at(13, 9, 0) },
+    { id: 'x3', kind: 'text', at: at(13, 9, 30) },
+    { id: 'x4', kind: 'text', at: at(13, 9, 45) },
+  ];
+  const lines = CT.daySeparators(items, now);
+  assert.deepEqual([...lines.keys()], ['u1', 'u3', 'x4'], 'the first message, one an hour after a reply, and a reply over ten minutes after the reply before it');
+  assert.equal(lines.get('u1').day, 'Yesterday');
+});
+
+test('the page loads codex-timeline.js and its styles, and draws with it on a Codex page only', () => {
+  const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+  const html = chat.panel.webview.html;
+  chat.dispose();
+  assert.match(html, /<link rel="stylesheet" href="[^"]*media\/codex-timeline\.css">/);
+  assert.ok(html.indexOf('media/codex-timeline.js') > 0 && html.indexOf('media/codex-timeline.js') < html.indexOf('media/chat.js'), 'before chat.js');
+  assert.match(PAGE, /const CT = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
+  assert.match(PAGE, /if \(CT\) CT\.paintTool\(entry, item\);\n        break;/);
+  assert.match(PAGE, /if \(CT\) CT\.paintTimeline\(\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintOther\(entry, item\);/);
+  assert.match(PAGE, /name: CT \? CT\.clockName\(e\.item\.name\) : e\.item\.name/);
+  assert.match(PAGE, /ownFolds: \(\) => !!CT/);
+  assert.match(COMPOSER, /placeFolds\(typeof deps\.ownFolds === 'function' && deps\.ownFolds\(\) \? \[\] : entries\);/, "the automatic review fold gives way to the turn's");
+  assert.match(CSS, /^body\.cx-tl #log \.tl::before,\nbody\.cx-tl #log \.tl::after \{\n  display: none;/m);
+  assert.match(CSS, /\.cx-work-out,\n\.cx-group-out,\n\.cx-rep-out \{\n  display: none !important;/);
+});
+
+test("a request's answers are laid out as on Codex's page: Deny, Allow once, and every answer but Deny under its ⌄, numbered", () => {
+  const b = CT.requestButtons([{ id: 'accept', label: 'Allow once' }, { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }]);
+  assert.equal(b.allow.id, 'accept');
+  assert.equal(b.deny.id, 'decline');
+  assert.deepEqual(b.menu.map((c) => `${c.key} ${c.label}`), ['1 Allow once', '2 Allow similar commands', '4 Deny and stop the turn'], 'each keeps the number its key answers it by');
+  const common = CT.requestButtons([{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow in this project' }, { id: 'deny', label: 'Deny' }]);
+  assert.deepEqual([common.allow.id, common.deny.id], ['allowOnce', 'deny']);
+  assert.equal(CT.headedRequest({ heading: 'Internet access', title: 'Connect to the internet?', summary: 'network' }), true, 'a request headed by its heading and question draws no summary');
+  assert.equal(CT.headedRequest({ heading: 'Terminal', title: 'Write the summary next to the project.', command: 'touch a' }), false, "a command's request shows its command");
+});
+
+test('a model change and a rerouted request are lines across the log with their tip', () => {
+  assert.deepEqual(CT.dividerOf({ otherKind: 'modelChanged', title: 'Model changed from GPT-6.2 Sol to GPT-5.5.' }), { text: 'Model changed from GPT-6.2 Sol to GPT-5.5.', tip: CT.MODEL_CHANGE_TIP });
+  assert.equal(CT.MODEL_CHANGE_TIP, 'Switching models mid-chat may affect response quality and compact context');
+  assert.deepEqual(CT.dividerOf({ otherKind: 'model/rerouted', title: 'Your request was routed to GPT-5.2.', text: 'Heads up, your request was re-routed.' }),
+    { text: 'Your request was routed to GPT-5.2.', tip: 'Heads up, your request was re-routed.' });
+  assert.equal(CT.dividerOf({ otherKind: 'warning', title: 'x' }), null);
+});
+
+test('on a Codex page a waiting request takes the message box\'s place, and its keys are Codex\'s', () => {
+  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
+  assert.match(PAGE, /menuOpen: \(\) => !!menu/);
+  assert.match(CSS, /body\.cx-tl\.cx-request-open #composer \{\n  display: none;/);
+  assert.match(CSS, /body\.cx-tl \.cx-asking \.q-self,/, 'the line counting down to the agent answering by itself is not drawn');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action: 'decline', values: \{\} \}\);/, 'Skip answers with nothing');
+  assert.match(SRC, /if \(entry\.cxDeny && !entry\.cxDeny\.hidden\) \{ e\.preventDefault\(\); entry\.cxDeny\.click\(\); return; \}/, 'Esc denies');
+});
+
+test("a plan's Open shows it in an editor tab, and Implement this plan? offers Codex's page's three answers", async () => {
+  const H = require('../../src/host/codex-timeline');
+  const opened = [];
+  const fake = { workspace: { openTextDocument: async (o) => ({ ...o, uri: 'untitled:1' }) }, window: { showTextDocument: async (doc, o) => { opened.push([doc.language, doc.content, o.preview]); } } };
+  assert.equal(await H.openPlan(fake, '# Dry-run\n1. Add a flag'), true);
+  assert.deepEqual(opened, [['markdown', '# Dry-run\n1. Add a flag', true]]);
+  assert.equal(await H.openPlan(fake, '  '), false, 'an empty plan opens nothing');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /case 'openPlan':\n {8}codexTimeline\.openPlan\(this\.vscode, msg\.text\)\.catch\(\(err\) => this\.showError\(err\)\);/);
+  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' },
+    "the words of Codex's page, which names ChatGPT in the box");
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /yes\.addEventListener\('click', \(\) => yesOld\.click\(\)\);/, 'Yes answers through the question\'s own Yes');
+  assert.match(SRC, /noOld\.click\(\);\n {8}const input = document\.getElementById\('input'\);/, 'the words go as the next message once the plan is declined');
+  assert.match(CSS, /body\.cx-tl #implementAsk > \.implement-q,\nbody\.cx-tl #implementAsk > \.implement-yes,\nbody\.cx-tl #implementAsk > \.implement-no \{\n  display: none;/);
+});
+
+test("a compaction, a sub-agent and what a Codex conversation left running are named in Codex's words", () => {
+  assert.deepEqual(['running', 'completed', 'failed'].map((status) => CT.compactionWords({ status })), ['Compacting context', 'Context automatically compacted', 'Compaction interrupted']);
+  assert.equal(CT.compactionWords({ status: 'completed', trigger: 'manual' }), 'Context compacted');
+  assert.deepEqual(['running', 'done', 'failed', 'stopped'].map((status) => CT.childLine({ title: 'Verify totals', status })),
+    ['Verify totals started working', 'Verify totals finished', 'Verify totals failed', 'Verify totals stopped']);
+  assert.equal(CT.childLine({ status: 'done' }), 'Agent finished');
+  const items = itemsOf([{ type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, shell('c1', 'a', null, 2), done('c1', 3),
+    { type: 'compaction', status: 'completed', trigger: 'auto', at: 4 }, { type: 'text', delta: 'Done.', at: 5 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 6 }]);
+  const compaction = items.find((it) => it.kind === 'compaction');
+  if (compaction && compaction.turn != null) assert.ok([...CT.workFolds(items).values()][0].ids.includes(compaction.id), "a compaction folds into the turn's Worked for, as Codex's page lists it");
+  assert.match(PAGE, /command: AGENT === 'Codex' \? 'background terminal' : 'background command'/);
+  assert.match(PAGE, /if \(CT\) CT\.pillTip\(bgSum, PILL_TITLE\[dot\]\);/);
+  const CMP = require('../../media/composer.js');
+  const map = (o) => ({ shown: true, subagents: [], detached: [], background: [], runs: [], codexExec: [], wakeups: [], ...o });
+  assert.equal(CMP.mapSummary(map({ background: [{}, {}] }), 'Codex'), '2 terminals');
+  assert.equal(CMP.mapSummary(map({ background: [{}] })), '1 command', "the other agents' pill reads as before");
+});
+
+test("a review's prompt is drawn as the message of yours it answers, and a hook's feedback on the right with its label under it", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /entry\.el\.classList\.toggle\('cx-review-bubble', !!prompt\);/);
+  assert.match(SRC, /const hook = String\(\(entry\.item && entry\.item\.label\) \|\| ''\) === 'Hook feedback';/);
+  assert.match(CSS, /body\.cx-tl #log \.review-start\.cx-review-bubble > \.compaction-line,/, "the review's line gives way to its prompt");
+  assert.match(CSS, /body\.cx-tl #log details\.aside\.cx-hook \{\n  padding: 6px 0;\n  text-align: right;/);
+});
+
+test("a file change's card numbers its lines from each hunk, by file, and highlights them in the file's language", () => {
+  const items = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'toolCall', id: 'p1', name: 'apply_patch', at: 2,
+    input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@ -10,3 +10,4 @@\n a\n-b\n+c\n+d\n e\n*** Add File: budget.py\n+x\n+y\n*** End Patch' } }]);
+  const files = CT.diffFiles(tools(items)[0].change);
+  assert.deepEqual(files.map((f) => [f.name, f.added, f.removed, f.rows.map((r) => `${r.k}${r.n}`).join(' ')]),
+    [['report.py', 2, 1, ' 10 -11 +11 +12  13'], ['budget.py', 2, 0, '+1 +2']], "an added or kept line has its new number, a removed one its old");
+  assert.deepEqual(['src/budget.py', 'Makefile', 'a/b.tsx', 'x.unknown'].map(CT.langOf), ['python', 'makefile', 'typescript', '']);
+});
+
+test("View changes opens the turn's files in a Codex Diff tab, each against what it was before the turn", async () => {
+  const H = require('../../src/host/codex-timeline');
+  const diff = ['diff --git a/r.py b/r.py', '--- a/r.py', '+++ b/r.py', '@@ -2,3 +2,4 @@', ' b', '-c', ' d', '+e', '+f',
+    'diff --git a/n.py b/n.py', 'new file mode 100644', '--- /dev/null', '+++ b/n.py', '@@ -0,0 +1,2 @@', '+x', '+y'].join('\n');
+  assert.deepEqual(H.parseDiff(diff).map((f) => [f.from, f.to, f.kind, f.hunks.length]), [['r.py', 'r.py', 'update', 1], ['n.py', 'n.py', 'add', 1]]);
+  const disk = { '/w/r.py': 'a\nb\nd\ne\nf\ng', '/w/n.py': 'x\ny' };
+  assert.deepEqual(H.changesOf(diff, '/w', (f) => (f in disk ? disk[f] : null)), [{ label: '/w/r.py', before: 'a\nb\nc\nd\ng', after: null }, { label: '/w/n.py', before: undefined, after: null }],
+    'a file is shown on disk against what the diff undoes from it; one the turn added has no left side');
+  assert.deepEqual(H.changesOf(diff, '/w', (f) => (f === '/w/r.py' ? 'changed\nsince' : disk[f]))[0], { label: '/w/r.py', before: 'b\nc\nd', after: 'b\nd\ne\nf' },
+    "once the file changed since, both sides are the diff's own lines");
+  const calls = [];
+  const providers = [];
+  const fake = {
+    Uri: { file: (p) => ({ scheme: 'file', path: p }), from: (o) => ({ ...o }) },
+    workspace: { registerTextDocumentContentProvider: (scheme, p) => { providers.push([scheme, p]); return { dispose() {} }; } },
+    commands: { executeCommand: async (...a) => { calls.push(a); } },
+  };
+  assert.equal(await H.openChanges(fake, { diff: 'diff --git a/gone.py b/gone.py\ndeleted file mode 100644\n--- a/gone.py\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-z', cwd: '/w' }), true);
+  assert.equal(calls[0][0], 'vscode.changes');
+  assert.equal(calls[0][1], 'Codex Diff');
+  const [[label, left, right]] = calls[0][2];
+  assert.deepEqual([label.path, left.scheme, left.path, right], ['/w/gone.py', H.SCHEME, '/w/gone.py', undefined], 'a deleted file has no right side, and its left is named as the file itself');
+  assert.equal(providers[0][1].provideTextDocumentContent(left), 'z', "the left side's text is served from the diff");
+  assert.equal(await H.openChanges(fake, { diff: '', cwd: '/w' }), false, 'nothing to show opens nothing');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /case 'openChanges': \{\n {8}const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'other'\);/);
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'openChanges', itemId: entry\.item\.id \}\);\n {6}\}, true\);/, 'View changes is caught before the card opens its own diff');
+});
+
+test("the rows a Codex page draws in Codex's words have their tips drawn over the page, not the browser's", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /function tip\(node, text\) \{\n {6}if \(!node\) return;\n {6}node\.removeAttribute\('title'\);/);
+  assert.ok((SRC.match(/tip\(entry\.head, entry\.head\.getAttribute\('title'\)/g) || []).length >= 2, "a call's row and an other row move their tips");
+  assert.match(SRC, /document\.addEventListener\('mouseover', \(e\) => \{/);
+  assert.match(CSS, /\.cx-tip \{\n  position: fixed;/);
+  assert.match(PAGE, /parentBar\.querySelector\('\.parent-title'\)\.textContent = p\.title \|\| '';\n {4}if \(CT\) CT\.paintParent\(parentBar\);/, "a sub-agent's tab heads its log with its own name, as Codex's page");
+});

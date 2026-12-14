@@ -53,22 +53,26 @@ function seenLater(planDir, pids, { pid = process.pid, now = Date.now(), alive =
 
 /*
  * `dirs` is [{ sourceId, planDir }]. Returns key (JSON of [sourceId, sessionId]) -> [{ pid, name }] for the windows
- * other than this process that show it.
+ * other than this process that show it. The map's `names` is pid -> name of every window whose entry is current, this
+ * process's among them, for telling which window an extension host belongs to.
  */
 function elsewhere(dirs, { self = process.pid, now = Date.now(), alive = alivePid } = {}) {
   const out = new Map();
+  const names = new Map();
+  out.names = names;
   for (const { sourceId, planDir } of dirs || []) {
     if (!planDir) continue;
     const dir = path.join(planDir, WINDOWS_DIR);
-    let names = [];
-    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { continue; }
-    for (const n of names) {
+    let files = [];
+    try { files = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { continue; }
+    for (const n of files) {
       const pid = Number(n.slice(0, -5));
-      if (pid === self) continue;
       let d;
       try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
-      if (!d || typeof d !== 'object' || !(now - d.at < STALE_MS) || !Array.isArray(d.sessions) || !drawn(d, now) || !alive(pid)) continue;
+      if (!d || typeof d !== 'object' || !(now - d.at < STALE_MS) || !alive(pid)) continue;
       const where = { pid, name: typeof d.name === 'string' ? d.name.slice(0, 120) : '' };
+      if (!names.has(pid) || (!names.get(pid) && where.name)) names.set(pid, where.name);
+      if (pid === self || !Array.isArray(d.sessions) || !drawn(d, now)) continue;
       for (const id of d.sessions) {
         if (typeof id !== 'string' || !id) continue;
         const k = JSON.stringify([String(sourceId), id]);

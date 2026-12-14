@@ -37,6 +37,7 @@ const COPIED = Object.freeze([
   'src/sources.js',
   'src/title-marks.js',
   'src/envelope.js',
+  'src/process-lines.js',
   'src/wait-reason.js',
   'src/messages.js',
   'src/message-line.js',
@@ -53,12 +54,19 @@ const COPIED = Object.freeze([
   /* What engine-source.js and module-api.js require for a rename's record of who set the title. */
   'chat/src/host/rename-record.js',
   'chat/src/host/title-record.js',
+  /* The model file a Codex conversation's change gets while no window shows it (host-model-change.js). */
+  'chat/src/host/model-file.js',
+  /* What engine-source.js and module-api.js require for the Codex conversations not open in a window, and what
+     engine-source.js requires for their title records. */
+  'chat/src/host/codex-listed.js',
+  'chat/src/host/codex-titles.js',
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
   'chat/media/codex-settings.js',
-  /* The work plan's share of a Claude Code conversation's context, which the host loads beside the Claude engine. */
-  'chat/src/claude-workplan/injections.js',
+  /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
+     context) the host loads beside the Claude engine. */
+  'chat/src/claude-workplan',
 ]);
 const MANIFEST = 'MANIFEST.json';
 

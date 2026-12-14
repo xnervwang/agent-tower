@@ -37,6 +37,7 @@
  */
 const path = require('path');
 const brand = require('../brand');
+const { createCodexChrome } = require('./codex-chrome');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -181,6 +182,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const has = (name) => { const e = codex(); return !!(e && typeof e[name] === 'function'); };
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let disposed = false;
+  /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
+     submenu (src/host/codex-chrome.js). */
+  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log });
   const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
@@ -470,7 +474,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (!tier || (speeds && Array.isArray(speeds.tiers) && speeds.tiers.some((t) => t.id === tier))) setSpeed(tier);
         return true;
       }
-      return false;
+      return chrome.onMessage(msg);
     },
     dispose() {
       disposed = true;

@@ -15,6 +15,7 @@
  *   "askreply"     ends with an empty `pending` event, its reply leaving a question: the turn ends with waitingFor
  *                  'question', and the conversation waits for the answer with turnRunning false
  *   "call <json>"  a toolCall event of { name, input } as the JSON gives them, as an agent reports a call it makes
+ *   "emit <json>"  each event of the JSON array as it is, in the turn
  *   anything else  one reply naming the text
  *
  * Every event a conversation emits goes into its record, which history() gives back when it opens again.
@@ -35,7 +36,7 @@ function createFakeEngine({ reportsPending = true } = {}) {
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
       history: async () => rec.events.slice(),
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
-      setModel: async () => {}, checkBackground() {},
+      setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },
       respondPermission(requestId, decision) {
         const a = asks.get(requestId);
@@ -63,6 +64,12 @@ function createFakeEngine({ reportsPending = true } = {}) {
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
+          } else if (cmd === 'askplan') {
+            const requestId = `p${n}`;
+            c.status = 'waiting'; c.waitingTool = 'ExitPlanMode'; c.waitingKind = 'plan';
+            const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } }); });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+            emit({ type: 'text', delta: ok ? 'accepted' : 'kept planning' });
           } else if (m) {
             for (let i = 0; i < Number(m[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
           } else if (cmd === 'pend') {
@@ -84,6 +91,8 @@ function createFakeEngine({ reportsPending = true } = {}) {
             const ended = { type: 'turnEnd', turnId, reason: 'endTurn', waitingFor: 'question', at: Date.now() };
             emit(ended);
             return ended;
+          } else if (cmd.startsWith('emit ')) {
+            for (const ev of JSON.parse(cmd.slice(5))) emit({ at: Date.now(), ...ev });
           } else if (cmd.startsWith('call ')) {
             const call = JSON.parse(cmd.slice(5));
             emit({ type: 'toolCall', id: `call${n}`, name: call.name, input: call.input || {}, at: Date.now() });

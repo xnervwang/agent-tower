@@ -15,7 +15,9 @@
  * steps below, saving a screenshot of each to <out>/shots with a look.json that shared/test/vscode/LOOK.md explains.
  * `fake` (the default) puts chat/test/vscode/fake-backend.js behind the chat's OpenCode engine; `opencode` uses the
  * real backend with the OpenCode at --opencode and the AWS profile given with --aws-profile (AWS_PROFILE when it is
- * left out), for a run against a real model. With OpenCode 2 the page's mode and effort pickers are switched and the
+ * left out), for a run against a real model. Either way the window runs with a home of its own; with the real backend
+ * that home's AWS config names the profile, and its credential_process reads the profile's credentials from the real
+ * home and hands them only to the SDK that asks (awsHome() below). With OpenCode 2 the page's mode and effort pickers are switched and the
  * next turns checked against what OpenCode recorded, a subagent's session stays out of the list and the turn OpenCode
  * starts after the subagent finishes shows in the page, the model adds a row to the work plan with the plugin's tool
  * and Agent Tower's Work plan view shows it, and with the token mode switched to Interface the next message gets no
@@ -44,9 +46,8 @@
  * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js). On the fake backend too, one of the chat's conversations supervises another: it calls
- * supervise_list and supervise_relay, the test plays the Claude Code Plus window that takes the request and has Agent
- * Tower confirm it with the chat, and the other conversation shows it as a message its supervisor sent for the user
- * (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
+ * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
+ * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
@@ -158,12 +159,41 @@ const stepFilter = require('./lib/steps');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
+/*
+ * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
+ * the region of --aws-region and a credential_process that reads the profile's credentials as the real home has them
+ * and prints them in the process credential format, to the SDK that asked and nowhere else. The command runs with the
+ * real home (os.homedir() of this script) and without this run's AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE; it is
+ * AWS CLI 2's `aws configure export-credentials` where that CLI is on PATH, else the same through botocore. The
+ * window's own credentials file does not exist, so nothing else of the real home is read. Returns the variables that
+ * name the two files.
+ */
+function awsHome(home, { profile, region }) {
+  const dir = path.join(home, '.aws');
+  fs.mkdirSync(dir, { recursive: true });
+  const realHome = os.homedir();
+  const win = process.platform === 'win32';
+  const q = (s) => (win ? `"${String(s).replace(/"/g, '""')}"` : `'${String(s).replace(/'/g, "'\\''")}'`);
+  const aws = cp.spawnSync('aws', ['--version'], { encoding: 'utf8', shell: win });
+  const read = /aws-cli\/2\./.test(`${aws.stdout || ''}${aws.stderr || ''}`)
+    ? `aws configure export-credentials --profile ${q(profile)} --format process`
+    : `${win ? 'python' : 'python3'} -c ${q('import json, sys, botocore.session; c = botocore.session.Session(profile=sys.argv[1]).get_credentials(); '
+      + 'f = c.get_frozen_credentials(); e = getattr(c, "_expiry_time", None); out = dict(Version=1, AccessKeyId=f.access_key, '
+      + 'SecretAccessKey=f.secret_key, SessionToken=f.token); out.update(Expiration=e.isoformat()) if e else None; print(json.dumps(out))')} ${q(profile)}`;
+  const command = win
+    ? `cmd /c "set AWS_CONFIG_FILE=&& set AWS_SHARED_CREDENTIALS_FILE=&& set HOME=${realHome}&& set USERPROFILE=${realHome}&& ${read}"`
+    : `env -u AWS_CONFIG_FILE -u AWS_SHARED_CREDENTIALS_FILE HOME=${q(realHome)} ${read}`;
+  const config = path.join(dir, 'config');
+  fs.writeFileSync(config, `[profile ${profile}]\nregion = ${region}\ncredential_process = ${command}\n`, { mode: 0o600 });
+  return { AWS_CONFIG_FILE: config, AWS_SHARED_CREDENTIALS_FILE: path.join(dir, 'credentials') };
+}
+
 /* VS Code's environment: none of the variables that would send the install to the VS Code running this script. A home
    given stands on Windows for the profile folders too, which Node's os.homedir() and the AppData lookups read there. */
 function cleanEnv(home, extra) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
-  /* With a home of its own the window finds Claude Code Plus's folder in it, which the supervisors step writes to. */
+  /* With a home of its own the window keeps Claude Code's folder in it too. */
   if (home) delete env.CLAUDE_CONFIG_DIR;
   const homes = !home ? {} : process.platform === 'win32'
     ? { HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') }
@@ -271,9 +301,10 @@ async function main() {
   }
 
   /*
-   * The real backend signs in with the AWS profile of --aws-profile, given through the extension's own settings, so that
-   * run keeps the real home (the profile's credential_process reads it); OpenCode's data, config, state and cache
-   * folders all go under <out>/xdg, away from the user's own OpenCode. The fake one gets a home of its own.
+   * Both backends give the window a home of its own. The real one signs in with the AWS profile of --aws-profile, given
+   * through the extension's own settings, from a config in that home whose credential_process reads the profile's
+   * credentials in the real home (awsHome()); OpenCode's data, config, state and cache folders all go under <out>/xdg,
+   * away from the user's own OpenCode.
    */
   const real = BACKEND !== 'fake';
   if (real) emptyGitRepo(p.folder);
@@ -291,9 +322,9 @@ async function main() {
     if (STEWARD_RUN && line < 2) throw new Error('--steward needs OpenCode 2: the handoff is a tool of the work plan plugin');
   }
   const planLog = path.join(OUT, 'plugin.jsonl');
-  /* CODEX_HOME is the run's own in both backends, the real one keeping the real home included: a codex on PATH, and
-     Codex's work plan plugin the window may install, then see only this run's folder. */
-  const env = cleanEnv(real ? '' : p.home, {
+  /* CODEX_HOME is the run's own: a codex on PATH, and Codex's work plan plugin the window may install, then see only
+     this run's folder. */
+  const env = cleanEnv(p.home, {
     AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
     ...(real ? {} : { AGENT_TOWER_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
@@ -301,8 +332,11 @@ async function main() {
        the real ones; Restricted Mode's run keeps the plain fake. */
     ...(real || RESTRICTED ? {} : { AGENT_TOWER_CHAT_FAKE_DEMO: '1' }),
   });
-  if (real) for (const k of Object.keys(env)) if (/^AWS_/.test(k)) delete env[k];
-  if (!real && process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
+  if (real) {
+    for (const k of Object.keys(env)) if (/^AWS_/.test(k)) delete env[k];
+    Object.assign(env, awsHome(p.home, AWS));
+  }
+  if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
   for (const ext of [vsix, ...neighbours]) {
@@ -2732,9 +2766,12 @@ async function main() {
     }
 
     if (step('split')) {
-      // 8. With a split to the right in front, a new conversation still opens in the main editor area.
-      await call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat");
+      // 8. With a split to the right in front, a new conversation opens in a group of its own beside it, which is locked
+      // (agentTower.chat.lockEditorGroups, on by default): a file opened from there goes to another group, and the next
+      // conversation joins the first. With the setting off, conversations open in the main editor area and no split is added.
+      const split = () => call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat");
         if (chats.length) await vscode.window.tabGroups.close(chats);
+        for (const g of vscode.window.tabGroups.all.filter((x) => x.viewColumn > 2)) await vscode.window.tabGroups.close(g);
         global.__splitLeft = await vscode.workspace.openTextDocument({ content: "" });
         await vscode.window.showTextDocument(global.__splitLeft, { viewColumn: vscode.ViewColumn.One, preview: false });
         global.__splitRight = await vscode.workspace.openTextDocument({ content: "" });
@@ -2742,21 +2779,54 @@ async function main() {
         return true;`);
       const layout = () => call(`return { groups: vscode.window.tabGroups.all.length, active: vscode.window.tabGroups.activeTabGroup.viewColumn,
         chat: vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.isActive && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map(() => g.viewColumn)) };`);
+      const chatsIn = (column) => call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === arg);
+        return g ? g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length : 0;`, column);
+      const newConversation = () => call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      const showRight = () => call('await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false }); return true;');
+
+      // 8a. On, as by default.
+      await split();
       const before8 = await layout();
       check(before8.groups === 2 && before8.active === 2, 'the window has a split to the right, and it is the active group', before8);
-      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      await newConversation();
       const first8 = await until(async () => { const l = await layout(); return l.chat.length ? l : null; }, 30000);
-      check(!!first8 && first8.groups === 2 && first8.chat[0] === 1, 'a new conversation opens in the main editor area, and no split is added', first8);
-      await call('await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false }); return true;');
-      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
-      const chatsLeft = () => call(`return vscode.window.tabGroups.all.find((g) => g.viewColumn === 1).tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
-      const second8 = await until(async () => { const n = await chatsLeft(); return n === 2 ? n : null; }, 30000);
+      check(!!first8 && first8.groups === 3 && first8.chat[0] === 3, 'a new conversation opens in a group of its own beside the split in front', first8);
+      const file8 = await call(`const d = await vscode.workspace.openTextDocument({ content: "" });
+        await vscode.window.showTextDocument(d, { preview: false });
+        global.__splitFile = d;
+        return { column: vscode.window.tabGroups.activeTabGroup.viewColumn, groups: vscode.window.tabGroups.all.length };`);
+      check(!!file8 && file8.column !== 3 && file8.groups === 3, 'that group is locked: a file opened from it goes to another group', file8);
+      await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === global.__splitFile.uri.toString());
+        if (t) await vscode.window.tabGroups.close(t);
+        return true;`);
+      await showRight();
+      await newConversation();
+      const second8 = await until(async () => ((await chatsIn(3)) === 2 ? 2 : null), 30000);
       const after8 = await layout();
-      check(second8 === 2 && after8.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8, after8 });
+      check(second8 === 2 && after8.groups === 3, 'with the split in front again, the next conversation joins the first in that group', { second8, after8 });
+      await page.mouse.move(800, 600);
+      await shot('08-chat-group', { features: ['conversations open in a locked editor group of their own'],
+        expect: 'Three editor groups side by side. The left and the middle one each have an untitled text tab; the right one has two chat tabs and a lock in its title bar, and the chat tab in front shows an empty conversation.',
+        part: '#workbench\\.parts\\.editor' });
+
+      // 8b. Off.
+      await setting('agentTower.chat.lockEditorGroups', false);
+      await split();
+      const before8b = await layout();
+      check(before8b.groups === 2 && before8b.active === 2, 'with the setting off, the window has the split to the right again, in front', before8b);
+      await newConversation();
+      const first8b = await until(async () => { const l = await layout(); return l.chat.length ? l : null; }, 30000);
+      check(!!first8b && first8b.groups === 2 && first8b.chat[0] === 1, 'then a new conversation opens in the main editor area, and no split is added', first8b);
+      await showRight();
+      await newConversation();
+      const second8b = await until(async () => ((await chatsIn(1)) === 2 ? 2 : null), 30000);
+      const after8b = await layout();
+      check(second8b === 2 && after8b.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8b, after8b });
       await page.mouse.move(800, 600);
       await shot('08-main-editor-area', { features: ['conversations open in the main editor area'],
         expect: 'Two editor groups side by side. The left one is the main editor area, with an untitled text tab and two chat tabs; the chat tab in front shows an empty conversation. The right one has only an untitled text tab.',
         part: '#workbench\\.parts\\.editor' });
+      await setting('agentTower.chat.lockEditorGroups', undefined);
     }
 
     if (step('tab-switch')) {

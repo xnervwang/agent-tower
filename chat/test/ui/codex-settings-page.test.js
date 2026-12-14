@@ -17,7 +17,32 @@ const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.css'), 'utf8');
 
 test('the sections are those of Codex\'s settings page that Agent Tower draws', () => {
-  assert.deepEqual(S.SECTIONS.map((s) => s.label), ['Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins', 'Usage & billing']);
+  assert.deepEqual(S.SECTIONS.map((s) => s.label), ['General', 'Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins', 'Usage & billing']);
+  assert.equal(S.SECTIONS.find((s) => s.id === 'plugins').subtitle, 'Manage plugins, skills, and MCPs', 'as Codex\'s Plugins says');
+});
+
+test('General has Codex\'s rows, Send message its three ways', () => {
+  assert.deepEqual(S.SEND_CHOICES.map((c) => c.label), ['Enter', 'Ctrl + Enter for multiline prompts', 'Ctrl + Enter always']);
+  const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.js'), 'utf8');
+  for (const words of ['App language', 'Auto detect', 'Review delivery', 'Show context usage', 'Send message', 'Follow-up behavior', "'Composer'"]) assert.ok(page.includes(words), words);
+});
+
+test('MCP servers and Plugins count the plugins installed, the servers and the marketplaces in their tabs, and search by name', () => {
+  const mcp = { servers: [{ name: 'a', configured: true }, { name: 'b', configured: true }, { name: 'wp', configured: false }] };
+  const plugins = { plugins: [{ id: 'wp@m1', installed: true, marketplace: 'm1' }, { id: 'x@m1', installed: false, marketplace: 'm1' }, { id: 'y@m2', marketplace: 'm2' }] };
+  assert.deepEqual(S.tabCounts(mcp, plugins), { plugins: 1, mcps: 2, marketplace: 2 });
+  assert.deepEqual(S.tabCounts(null, null), { plugins: null, mcps: null, marketplace: null }, 'none before its section is read');
+  assert.equal(S.matchesQuery('work', 'Work plan', ''), true);
+  assert.equal(S.matchesQuery('work tree', 'Work plan', 'A tree of what is left'), true, 'every word, in any of them');
+  assert.equal(S.matchesQuery('docs', 'Work plan'), false);
+  assert.equal(S.matchesQuery('', 'anything'), true);
+});
+
+test('Hooks folds each source into one line with its count and its issues', () => {
+  assert.deepEqual(S.hookLine({ hooks: new Array(11).fill({}), review: 11 }), { count: '11 hooks', issues: '1 issue' });
+  assert.deepEqual(S.hookLine({ hooks: [{}], review: 0 }), { count: '1 hook', issues: '' });
+  assert.equal(S.HOOKS_DOCS, 'https://developers.openai.com/codex/hooks');
+  assert.match(CSS, /#nav \{[^}]*position: sticky;/, 'the sections stay in view while the page scrolls');
 });
 
 test('hooks go under their plugin, then the user\'s config and the projects\', with the ones waiting for trust counted', () => {

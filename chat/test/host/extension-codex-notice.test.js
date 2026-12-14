@@ -72,6 +72,8 @@ test('no Codex: the session list says nothing of it until a Codex conversation i
   assert.strictEqual(codex.sessionsNotice(), null, 'a list read in the background says nothing of Codex');
   assert.strictEqual(told, 0);
 
+  /* With a folder open, as a Codex conversation is started with none only to be refused for want of one. */
+  vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(HOME), name: 'home', index: 0 }];
   await codex.runSessionAction('create', [], { where: 'tab' });
   assert.ok(control.state.said.some((s) => /^Codex is not installed/.test(s.message)), 'starting one fails, saying why');
   const notice = await until(() => codex.sessionsNotice());

@@ -383,7 +383,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'import importlib.util',
       `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
       'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'print(json.dumps(m.resume_said({"outcome": "submitted", "ticked": True}, "Main", "Go on.")))',
+      'print(json.dumps(m.resume_said({"outcome": "submitted", "ticked": True}, "Go on.")))',
     ].join('\n'));
     eq([opened.code, opened.out.split('\n')[0], resumed[0].endsWith('It is now ticked for you in the Supervisor panel. You are its lead supervisor.')],
       [0, 'Opened: a new conversation was started and its first message sent. It is now ticked for you in the Supervisor panel. You are its lead supervisor.', true],
@@ -395,7 +395,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'import importlib.util',
       `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
       'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      `r = lambda room: m.resume_said({"outcome": "submitted", "ticked": True, "madeRoom": room}, "Main", "")[0]`,
+      `r = lambda room: m.resume_said({"outcome": "submitted", "ticked": True, "madeRoom": room}, "")[0]`,
       `print(json.dumps([r({"key": "${NOBODY}"}), r({"key": 7, "title": "Old notes"}), r("${NOBODY}")]))`,
     ].join('\n'));
     const tail = 'It is now ticked for you in the Supervisor panel.';
@@ -415,8 +415,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'import importlib.util',
       `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
       'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'print(json.dumps([m.resume_said({"outcome": "submitted", "ticked": False}, "Main", "Go on.")[0],',
-      '  m.resume_said({"outcome": "submitted"}, "Main", "Go on.")[0]]))',
+      'print(json.dumps([m.resume_said({"outcome": "submitted", "ticked": False}, "Go on.")[0],',
+      '  m.resume_said({"outcome": "submitted"}, "Go on.")[0]]))',
     ].join('\n'));
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
       + 'Act on the reason in brackets, then run --take for this one; for a full list, untick another with --drop first.'
@@ -425,8 +425,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
-        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was sent as the user's message.${notTicked('')}`,
-          'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was sent as the user\'s message.']],
+        [`Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message.${notTicked('')}`,
+          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.']],
       'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
   }
 
