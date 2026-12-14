@@ -176,7 +176,7 @@ test("once a Claude Code conversation's program runs, the model it applies names
   const C = require('../../media/composer.js');
   const fams = C.modelFamilies([{ id: 'claude/claude-haiku-5-5', name: 'Haiku 5.5', description: 'Fastest for quick answers' }], () => 'Anthropic');
   assert.equal(fams[0].families[0].variants[0].description, 'Fastest for quick answers');
-  assert.match(PAGE, /modelRow\(`model-row\$\{v\.description \? ' described' : ''\}`, f\.name, v\.description \|\| \(v\.geo \? v\.label : ''\)/);
+  assert.match(PAGE, /const words = v\.description \? C\.modelWords\(f\.name, v\.description\) : \{ name: f\.name, details: v\.geo \? v\.label : '' \};\s*box\.append\(modelRow\(`model-row\$\{v\.description \? ' described' : ''\}`, words\.name, words\.details/);
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
 });
 
@@ -205,4 +205,11 @@ test("the panel sends the listed words apart with their mode, which a Claude Cod
   assert.deepEqual(sent, { type: 'verbs', verbs: ['Working', 'Herding'], mode: 'append', listed: ['Herding'] });
   chat.dispose();
   assert.match(PAGE, /verbsOwn = \(m\.mode === 'append' \|\| m\.mode === 'replace'\) && listed\.length \? \{ mode: m\.mode, listed \} : null;/);
+});
+
+test("the Other row of Claude Code's question card is a text box, and once it is the answer the answered card keeps it", () => {
+  assert.match(CSS, /\.q-option input:not\(\.q-other\) \{\s*appearance: none;/, 'the round and square boxes leave the own-answer box alone');
+  assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\):not\(\.q-other\)\) \{\s*display: none;/);
+  assert.match(CSS, /\.question\.settled \.q-other-row:has\(input:checked\) \.q-other \{\s*opacity: 1;\s*font-weight: 600;/);
+  assert.match(PAGE, /entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\.q-other\)'\)\.length/, 'Show all options counts the choices left out, not the box');
 });

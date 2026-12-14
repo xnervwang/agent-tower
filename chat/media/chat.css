@@ -1530,7 +1530,8 @@ body.vscode-high-contrast .exit-code {
   column-gap: 8px;
   row-gap: 0;
 }
-.q-option input {
+/* The own-answer box of Claude Code's Other row (.q-other) is a text box, not one of these. */
+.q-option input:not(.q-other) {
   grid-row: span 2;
   align-self: center;
 }
@@ -1545,7 +1546,7 @@ body.vscode-high-contrast .exit-code {
   content: none;
 }
 /* Claude Code's size: 16px inside a 1.5px border. */
-.q-option input {
+.q-option input:not(.q-other) {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
@@ -1692,8 +1693,13 @@ body.vscode-high-contrast .exit-code {
 
 /* An answered question shows only the choices picked, like Claude Code's panel; Show all options brings back the
    others. */
-.question.settled:not(.q-all) .q-option:has(input:not(:checked):not([data-bool])) {
+.question.settled:not(.q-all) .q-option:has(input:not(:checked):not([data-bool]):not(.q-other)) {
   display: none;
+}
+/* Claude Code's Other row, when it is the answer, shows the words given as a picked choice shows its name. */
+.question.settled .q-other-row:has(input:checked) .q-other {
+  opacity: 1;
+  font-weight: 600;
 }
 .q-show-all {
   margin: 4px 0 0 8px;

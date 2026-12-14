@@ -3219,7 +3219,7 @@
     entry.el.className = `question q-async${answered ? ' settled tl decision-answered' : ''}${answered && entry.allOptions ? ' q-all' : ''}`;
     entry.result.className = `perm-result decision-${answered ? 'answered' : 'none'}`;
     if (!answered) entry.result.textContent = '';
-    const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked)').length : 0;
+    const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked):not(.q-other)').length : 0;
     entry.allBtn.hidden = !unpicked;
     entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
   }
@@ -4039,7 +4039,7 @@
           put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           dockAsk(entry, !decided);
         }
-        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool])').length : 0;
+        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
         entry.allBtn.hidden = !unpicked;
         entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
         entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
@@ -6358,7 +6358,8 @@
     if (f.variants.length === 1) {
       const v = f.variants[0];
       /* A model the agent describes has its line under its name, as in Claude Code's model list. */
-      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, f.name, v.description || (v.geo ? v.label : ''), { modelId: v.id }, v.id === current));
+      const words = v.description ? C.modelWords(f.name, v.description) : { name: f.name, details: v.geo ? v.label : '' };
+      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, words.name, words.details, { modelId: v.id }, v.id === current));
       return box;
     }
     const open = !!query || modelOpen.has(f.key);

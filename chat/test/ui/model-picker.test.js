@@ -48,3 +48,14 @@ test('the filter matches names, ids and geographies, and keeps only the matching
   assert.deepEqual(only('nothing like this'), []);
   assert.equal(C.filterModelFamilies(families(), '  ').length, 2, 'an empty filter keeps everything');
 });
+
+test("a model's description reads as Claude Code's model list reads it: the details under the name, the version in the name", () => {
+  const w = (name, description) => { const r = C.modelWords(name, description); return [r.name, r.details]; };
+  assert.deepEqual(w('Haiku 4.5', 'Haiku 4.5 · Fastest for quick answers'), ['Haiku 4.5', 'Fastest for quick answers']);
+  assert.deepEqual(w('Opus', 'Opus 4.6 · Legacy'), ['Opus 4.6', 'Legacy'], 'the head adds a version to the name');
+  assert.deepEqual(w('Sonnet 4.6 (1M context)', 'Sonnet 4.6 (1M context) · Legacy'), ['Sonnet 4.6 (1M context)', 'Legacy']);
+  assert.deepEqual(w('Default', 'Use the default model (currently Opus 5.5)'), ['Default', 'Use the default model (currently Opus 5.5)'], 'no head: the line as it is');
+  assert.deepEqual(w('Opus 4.6 (1M context)', 'Opus 4.6 for long sessions'), ['Opus 4.6 (1M context)', 'Opus 4.6 for long sessions']);
+  assert.deepEqual(w('Max', 'Costs $3 · per million'), ['Max', 'Costs $3 · per million'], 'a head with a price is not a name');
+  assert.deepEqual(w('Fable 5', 'Custom model · claude-fable-5'), ['Fable 5', 'Custom model · claude-fable-5'], 'a head that is another name stays');
+});
