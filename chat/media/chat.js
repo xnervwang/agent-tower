@@ -4164,6 +4164,8 @@
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'msg-actions-icon');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
@@ -6591,6 +6593,8 @@
     if (!DRAWN_ICONS[name]) return icon(name);
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'mode-icon');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
