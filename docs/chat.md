@@ -81,7 +81,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 
 | What you see | What it is |
 | --- | --- |
-| A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review of …` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
+| A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review approved` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
 | `Proposed plan`, `Codex asks` | The plan Codex proposes in plan mode, and the questions in a reply. Both start open; answer a question in your next message |
 | `Changed <n> files` with its counts | What the whole turn changed. Click it to see the diff, file by file |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
@@ -93,7 +93,12 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
 | The context ring | The share of the window in use is written beside it. Hover over it for the window, where Codex compacts, and this conversation's tokens; click it to keep that box open, with **Compact now** in it. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
-| The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started |
+| The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started. Under **Background processes** are the commands Codex still runs after their turn: on a card, **Stop all background terminals** stops every one of them, and **Stop** stops that one |
+| No stop button with only background commands left | The stop button and Esc stop a turn. Commands Codex left running go on until you stop them in the Agent map |
+| `Worked for …` | The rows of automatic review in a turn, folded once the turn is over. It says how many actions were denied. Click it to show the rows |
+| `/approve` | While automatic review has denied an action in this conversation: pick one to let Codex try it once more, still through automatic review. Nothing runs by itself |
+| `Want fewer approval prompts?` | After your third approval by hand. **Approve for me** switches the conversation to that mode; **Keep manual approvals** hides the suggestion in every conversation |
+| `Action required` | An MCP server asks you to open a page. **Open link** opens it in your browser, https pages only, and becomes **Continue**, which tells Codex you are done; **Not now** declines |
 | The goal bar above the message box | The conversation's goal: `Pursuing goal`, `Paused goal`, `Goal stalled`, `Goal limited` or `Goal achieved`, its objective, and the time spent on it, or while a goal with a token budget runs, the tokens used of it. Its buttons clear, pause or resume the goal, and edit it, which asks for the objective with the current one filled in |
 | `$` in the message box | A list of the skills Codex has on, each with where it comes from: Built-in, From a plugin, Project or Local file. A skill you pick is written as `$<name>` and goes with the message |
 | **Plugins** in the **+** menu | The plugins Codex loads. Picking one writes `@<name>` and mentions the plugin in the message |
@@ -103,6 +108,8 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | `/fast`, `/ultrafast`, **Speed** in the model list | With a ChatGPT or Amazon Bedrock sign-in, the speeds Codex offers the model. Picking one writes it to Codex's config.toml, and the open conversations use it from their next turn; picking it again goes back to standard speed |
 | `/persistent` | Persistent mode, while Codex offers a model with the Persistent effort: the conversation moves to such a model, on that effort |
 | A banner over the message box | The conversation's model is retiring. **Switch now** moves the conversation to the model Codex names in its place |
+| `This content can’t be shown` over the message box | Codex stopped the turn for a cybersecurity request. **Give feedback** opens `/feedback`, **Learn more** OpenAI's page about it |
+| `Chat ended as a precaution` in place of the message box | Codex ended the conversation as a precaution. **Start new chat** opens a new Codex conversation |
 | A suggestion card | A connector or plugin Codex suggests, with why. Its button opens the page where you connect or install it; **Continue** tells Codex you did, **Not now** that you did not |
 | **Usage & billing** in Codex Settings | With a ChatGPT sign-in, what each limit has left and when it resets, the plan with **View plans**, the credits, the usage resets with **Use reset**, and Codex's token counts. The charts and histories of ChatGPT's website are not here |
 
