@@ -12,13 +12,15 @@ body.plan-preview {
   padding: 0 24px 48px;
   overflow: auto;
 }
+/* The banner in the colours of VS Code's widgets, as the Claude Code panel's preview has it. */
 #banner {
   max-width: 860px;
-  margin: 16px auto 8px;
+  margin: 16px auto;
   padding: 8px 12px;
-  border: 1px solid var(--vscode-focusBorder);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--vscode-focusBorder) 12%, transparent);
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background);
+  color: var(--vscode-editor-foreground);
 }
 /* Comments off in place: the banner keeps its room. */
 #banner.kept {
@@ -54,5 +56,5 @@ body.plan-preview {
   font: inherit;
 }
 body.vscode-high-contrast #banner {
-  background: none;
+  border-color: var(--vscode-contrastBorder);
 }
