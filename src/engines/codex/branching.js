@@ -7,6 +7,7 @@
  * Going on from one turn of a Codex conversation, as Codex's own panel does it.
  *
  * Engine methods (src/engines/contract.js names them where the chat pages already use them):
+ *   forkSession(id), canFork()   a copy of the whole conversation, as Codex's "Branch chat": Promise of { id, cwd, title }
  *   forkBefore(id, messageId), canForkBefore()   a new conversation with the history before the user message
  *                                                `messageId` (a replayed userMessage's), by thread/fork's beforeTurnId:
  *                                                Promise of { id, cwd, title }
@@ -26,7 +27,6 @@
  * are ("forked history still references it"); thread/revert keeps the files on disk as they are.
  */
 const { readWhole } = require('./history-read');
-const { MODE_SETTINGS } = require('./conversation');
 const { EngineError } = require('../contract');
 
 /* Codex's panel numbers a fork "<title> (n)", n from 2, the whole at most TITLE_MAX characters. */
@@ -73,21 +73,15 @@ function create(api) {
     return turn;
   }
 
-  /* The approval settings of the open conversation `id` in a mode of its own: a fork takes them, as Codex's panel
-     gives a fork the source's when it opens it; Codex would give it config.toml's. */
-  const modeSettingsOf = (id) => {
-    const open = api.open.get(id);
-    const m = open && typeof open.options === 'function' ? ((open.options() || []).find((o) => o && o.id === 'mode') || {}).value : '';
-    return MODE_SETTINGS[m] || null;
-  };
   /* thread/fork of `id` at `at` ({ lastTurnId } or { beforeTurnId }), named after the source as Codex's panel names a
-     fork: { id, cwd, title }. */
+     fork: { id, cwd, title }. The fork runs with the source's model, effort and approval mode (index.js forkParams):
+     Codex would give it config.toml's. */
   async function fork(s, id, at, { title = '', cwd = '' } = {}) {
-    const config = await api.openConfig(s, await api.modelOf(s, id));
-    const r = await s.request('thread/fork', { threadId: id, ...at, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}), ...(modeSettingsOf(id) || {}) });
+    const r = await s.request('thread/fork', { threadId: id, ...at, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(await api.forkParams(s, id)) });
     const t = (r && r.thread) || {};
     const newId = String(t.id || '');
     if (!newId) throw new Error('Codex did not return the new conversation.');
+    api.noteFork(newId, r && r.model);
     let source = title;
     if (!source) {
       try { const h = await s.request('thread/read', { threadId: id, includeTurns: false }); source = String((h && h.thread && (h.thread.name || h.thread.preview)) || '').split('\n')[0]; } catch (_) { /* untitled */ }
@@ -113,6 +107,12 @@ function create(api) {
 
   return {
     engine: {
+      canFork: () => true,
+      async forkSession(id) {
+        const s = await api.server();
+        const open = api.open.get(id);
+        return fork(s, id, {}, { title: open ? open.title : '', cwd: open ? open.cwd : '' });
+      },
       canForkBefore: () => true,
       async forkBefore(id, messageId) {
         const s = await api.server();

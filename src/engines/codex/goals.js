@@ -21,8 +21,12 @@
  *   pauseGoal(id), resumeGoal(id)   Promise of the Goal after making it paused or active
  *   clearGoal(id)             Promise of whether there was a goal to clear
  * Each conversation gets goal() (its Goal as last known, null before the first read or without one), readGoal(),
- * onGoal(fn) (fn(goal) each time the goal changes; returns a function that stops it), pauseGoal(), resumeGoal() and
- * clearGoal(). A listed row gets a `goal` field when its conversation has one, the Goal with its objective cut to
+ * onGoal(fn) (fn(goal) each time the goal changes; returns a function that stops it), setGoal(wish), pauseGoal(),
+ * resumeGoal() and clearGoal(), and sends a `goal` event { type: 'goal', goal } (the Goal, or null once it is cleared)
+ * each time its goal changes, for a page drawing the goal's bar through the conversation host. Codex's panel edits a
+ * goal with setGoal({ objective, status: 'active' }), which makes a paused one active again. As Codex's panel does, a
+ * stop of the conversation's turn pauses its active goal first (aborting), since Codex would otherwise start the next
+ * turn toward it at once. A listed row gets a `goal` field when its conversation has one, the Goal with its objective cut to
  * OBJECTIVE_LISTED characters.
  *
  * Goal: { status, objective, tokensUsed, tokenBudget (null without a budget), timeUsedSeconds, createdAt, updatedAt
@@ -253,8 +257,12 @@ function create(api) {
     engine,
     conversation(conv) {
       const id = conv.id;
+      let l = listeners.get(id);
+      if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }
+      l.fns.add((goal) => { if (typeof conv._emit === 'function') conv._emit({ type: 'goal', goal }); });
       readAndNote(conv._server, id).catch((e) => { if (e.code !== 'unsupported') log(`thread/goal/get ${id}: ${messageOf(e)}`); });
       return {
+        setGoal: (wish) => engine.setGoal(id, wish),
         goal() { const e = known.get(id); return e ? e.goal : null; },
         readGoal: () => readAndNote(conv._server, id),
         onGoal(fn) {
@@ -267,6 +275,12 @@ function create(api) {
         resumeGoal: () => engine.resumeGoal(id),
         clearGoal: () => engine.clearGoal(id),
       };
+    },
+    /* The user stops `conv`'s turn: its active goal is paused first. */
+    async aborting(conv) {
+      const e = known.get(String(conv.id));
+      if (!e || !e.goal || e.goal.status !== 'active') return;
+      await setGoal(String(conv.id), { status: 'paused' }, 'paused').catch((err) => log(`pausing the goal of ${conv.id} before the stop: ${messageOf(err)}`));
     },
     onNotification(method, p) {
       const id = String((p && p.threadId) || '');

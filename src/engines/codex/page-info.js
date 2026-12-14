@@ -216,8 +216,16 @@ function rolloutFigures(file) {
   return turns;
 }
 
-/* The figures of each turn of a Codex Thread (thread/read), from its rollout. */
-const turnFiguresOf = (thread) => rolloutFigures(thread && thread.path);
+/* The figures of each turn of a Codex Thread (thread/read), from its rollout; a fork's turns taken over from its source
+   from the source's rollout, `sourcePath`, which forked.js adds to the thread. */
+function turnFiguresOf(thread) {
+  const own = rolloutFigures(thread && thread.path);
+  if (!thread || typeof thread.sourcePath !== 'string' || !thread.sourcePath) return own;
+  const base = rolloutFigures(thread.sourcePath);
+  if (!base.size) return own;
+  const out = Object.assign(new Map([...base, ...own]), { last: own.last || base.last });
+  return out;
+}
 
 /* The key of the window kept for `model` opened with model_context_window `sent` (0 for none given). */
 const windowKey = (model, sent) => `${String(model || '').replace(/^codex\//, '')}|${n(sent) || ''}`;
