@@ -163,7 +163,7 @@ test('Implement with Codex in a workspace of several folders starts in the folde
   assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/repo/lib' }, { engine: 'codex', where: 'sidebar' }],
     'the folder the file is in when the lens is clicked; a file in none starts where New Conversation would');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '' \} = \{\}\) \{/);
+  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '' \} = \{\}\) \{/);
   assert.match(index, /backend\.createSession\(inFolder \|\| newFolder\(engine, vscode\.workspace\.workspaceFolders, os\.homedir\(\)\), opts\)/, 'index.js starts the conversation there');
   c.dispose();
 });

@@ -223,6 +223,16 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       none.dispose();
     });
 
+    await section('Codex\'s default model and the model a new conversation runs', async () => {
+      eq(await efforts.defaultChoice(), { model: 'gpt-test', effort: 'medium' }, 'the model model/list marks as its default, at its default effort');
+      const r = await efforts.newConversationModel({ cwd: '/w' });
+      eq([r.model, r.effort, r.def], ['codex/gpt-test', 'medium', { model: 'gpt-test', effort: 'medium' }], 'with none named and none in config.toml, the default at its effort');
+      eq(r.models.map((m) => [m.id, m.name, m.efforts.join(','), m.defaultEffort]), [['codex/gpt-test', 'GPT Test', 'low,medium,high', 'medium'],
+        ['codex/gpt-other', 'GPT Other', '', 'low'], ['codex/gpt-mini', 'GPT Mini', 'low,medium', 'low']], 'the models Codex lists with their efforts');
+      const named = await efforts.newConversationModel({ cwd: '/w', model: 'codex/gpt-mini' });
+      eq([named.model, named.effort], ['codex/gpt-mini', 'low'], 'the setting\'s model at its own default effort');
+    });
+
     await section('the mode a new conversation starts with', async () => {
       const modeOf = (c) => ((c.options() || []).find((o) => o.id === 'mode') || {}).value;
       /* The approval settings thread/start asked for: Ask for approval's ask on request, Full access's never. */

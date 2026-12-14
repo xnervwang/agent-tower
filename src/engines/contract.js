@@ -120,6 +120,10 @@
  *   listModels()               Promise<ModelInfo[]>. For Claude Code and Codex, `providerId` is the engine's id and `id`
  *                              `<engine id>/<model>`; OpenCode's ids are its own `<provider>/<model>`.
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
+ *   defaultChoice(), newConversationModel({ cwd?, model? })   optional (Codex, src/engines/codex/page-info.js, among its
+ *                              remoteCalls): the model model/list marks as its default with its default effort, as
+ *                              { model, effort } or null; and what a new conversation in `cwd` runs, { model, effort,
+ *                              models: [{ id, name, efforts, defaultEffort }], def }, for a page that starts one
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started

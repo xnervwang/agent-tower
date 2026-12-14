@@ -901,7 +901,9 @@
       if (!entry.cxChild) {
         entry.cxChild = el('div', 'cx-child-line');
         entry.cxChildIcon = el('span', 'cx-row-icon');
-        entry.cxChildIcon.append(icon('hubot'));
+        /* The sub-agent's dot, as Codex's page marks the line (media/codex-dots.js); without its id, the robot. */
+        const D = typeof self !== 'undefined' ? self.CodexDots : null;
+        entry.cxChildIcon.append(D && child && child.childId ? D.dotEl(document, child.childId, 14) : icon('hubot'));
         entry.cxChildWords = el('span', 'cx-child-words');
         entry.cxChild.append(entry.cxChildIcon, entry.cxChildWords);
         entry.el.prepend(entry.cxChild);

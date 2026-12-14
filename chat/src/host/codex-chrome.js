@@ -17,6 +17,9 @@
  *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
  *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
  *                        conversation's options, model or turn change it
+ *   Reset to default     the effort box's: Codex's default slider, the model and effort pairs of it Codex lists
+ *                        (media/codex-chrome.js defaultSet), and the model Codex marks as its default with its default
+ *                        effort (the engine's defaultChoice()), sent once the page has loaded
  *
  * A pick on the slider of such an effort comes as 'cxChromeEffortPick' { value }: the page's own setOption sets only an
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
@@ -24,12 +27,12 @@
  *
  * The page asks with 'cxChromeCopyLink', 'cxChromeShortcuts', 'cxChromePick' and 'cxChromeMcp' { seq }, and hears
  * 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }
- * and 'cxChromeEffort' { effort } ('' for none).
+ * 'cxChromeEffort' { effort } ('' for none) and 'cxChromeDefault' { set: ['model:effort'], model, effort }.
  */
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
-const { GIVEN_EFFORTS } = require('../../media/codex-chrome.js');
+const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
 
 const MAX_PICKED = 50;
 /* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
@@ -147,12 +150,24 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     } catch (_) { offConv = null; }
   }
 
+  /* Codex's default slider and default model, for the effort box's Reset to default. */
+  async function sendDefault() {
+    const e = codex();
+    if (!e || typeof e.listModels !== 'function' || typeof e.defaultChoice !== 'function') return;
+    try {
+      const [models, def] = await Promise.all([e.listModels(), e.defaultChoice()]);
+      const set = defaultSet((Array.isArray(models) ? models : []).filter((m) => m && typeof m.id === 'string').map((m) => ({ id: m.id, efforts: Array.isArray(m.efforts) ? m.efforts : [] })));
+      say({ type: 'cxChromeDefault', set, model: str(def && def.model), effort: str(def && def.effort, MAX_EFFORT) });
+    } catch (err) { log(`Codex's default model: ${messageOf(err)}`); }
+  }
+
   return {
     /* The page has loaded, maybe again: it has no effort yet. */
     ready() {
       effortSent = null;
       followEffort();
       sendEffort();
+      sendDefault();
     },
     dispose() {
       disposed = true;

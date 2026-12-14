@@ -238,40 +238,113 @@
 }
 
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
-   conversation will switch to, Switch now and dismiss. */
+   conversation will switch to, Switch now and dismiss. In a row while the banner is 434 pixels wide or more; in a
+   narrower one, as in the sidebar, the icon over the words, Switch now across the whole width under them, and dismiss
+   in the top right corner, with the type a little larger, as Codex's banner stacks itself. */
+.cx-upgrade-wrap {
+  container: cx-upgrade / inline-size;
+  margin-bottom: 8px;
+}
 .cx-upgrade {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 8px;
-  padding: 8px 12px;
+  padding: 16px;
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--vscode-editorWidget-background, var(--vscode-input-background));
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
 }
-.cx-upgrade > .codicon {
+.cx-upgrade-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.cx-upgrade-visual {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 32px;
   color: var(--vscode-textLink-foreground);
 }
 .cx-upgrade-text {
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  overflow-wrap: break-word;
 }
 .cx-upgrade-title {
   font-weight: 600;
 }
 .cx-upgrade-desc {
-  font-size: 0.92em;
   color: var(--muted);
 }
-.cx-upgrade button.primary {
+.cx-upgrade-acts {
   flex: none;
-  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cx-upgrade-acts button.primary {
+  height: 36px;
+  min-width: 70px;
+  padding: 0 16px;
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+.cx-upgrade-x {
+  flex: none;
+}
+@container cx-upgrade (max-width: 433.98px) {
+  .cx-upgrade {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cx-upgrade-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .cx-upgrade-visual {
+    align-self: flex-start;
+    width: auto;
+  }
+  .cx-upgrade-title {
+    font-size: 15px;
+  }
+  .cx-upgrade-desc {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .cx-upgrade-acts {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 12px;
+    width: 100%;
+  }
+  .cx-upgrade-acts button.primary {
+    height: 40px;
+    min-width: 0;
+    font-size: 15px;
+  }
+  .cx-upgrade-x {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
 }
 
 /* A connector or plugin Codex suggests: why, above the buttons. */
