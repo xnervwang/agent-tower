@@ -16,12 +16,18 @@
  * A reply's figures are its context in use with the window it is out of (both or neither: a share needs its window),
  * the conversation's cost so far when the reply ended, and what its turn cost. A reply with none of them is not kept.
  *
- * One small file per conversation in `dir`, { v: 1, replies: [[uuid, context, window, cost, turnCost], ...] }, oldest
- * first, a figure it lacks being null, replaced whole through a temporary file. A file that is missing, cut short or of
- * another shape reads as empty. The file is read again just before each write, so two windows showing one conversation
- * lose nothing to each other short of writing in the same instant. A file keeps the newest MAX_REPLIES replies, dropping
- * the oldest first; when a new file makes more than MAX_FILES, the ones changed longest ago are deleted. Deleting the
- * conversation deletes its file (index.js deleteSession).
+ * A copy of a conversation (fork.js) has its last record stamped with the time of the copy, as Claude Code's panel
+ * writes it, so that the conversation list puts the copy first; the reply that record ends would then show that time,
+ * and the time from its message to then. So a copy's file also keeps the time that record has in the original, by its
+ * uuid in the copy, and the replay shows the reply at that time (history.js). A copy of a copy takes the times the
+ * copy kept for the records it copies.
+ *
+ * One small file per conversation in `dir`, { v: 1, replies: [[uuid, context, window, cost, turnCost], ...],
+ * times?: [[uuid, ms], ...] }, oldest first, a figure it lacks being null, replaced whole through a temporary file. A file
+ * that is missing, cut short or of another shape reads as empty. The file is read again just before each write, so two
+ * windows showing one conversation lose nothing to each other short of writing in the same instant. A file keeps the
+ * newest MAX_REPLIES replies and times, dropping the oldest first; when a new file makes more than MAX_FILES, the ones
+ * changed longest ago are deleted. Deleting the conversation deletes its file (index.js deleteSession).
  */
 const fs = require('fs');
 const path = require('path');
@@ -51,15 +57,38 @@ function rowOf(f) {
 /* A row read from a file, checked as rowOf() makes it. */
 const cleanRow = (r) => (Array.isArray(r) ? rowOf({ id: r[0], contextUsed: r[1], contextWindow: r[2], costUsd: r[3], turnCostUsd: r[4] }) : null);
 
+/* A file's content, null for anything that is not such a file. */
+function load(file) {
+  if (!file) return null;
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
+  return data && typeof data === 'object' && Array.isArray(data.replies) ? data : null;
+}
+
 /** The rows kept in a file, oldest first; [] for anything that is not such a file. */
 function read(file) {
-  if (!file) return [];
-  let data;
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return []; }
-  if (!data || typeof data !== 'object' || !Array.isArray(data.replies)) return [];
+  const data = load(file);
   const out = [];
-  for (const r of data.replies) { const c = cleanRow(r); if (c) out.push(c); }
+  for (const r of data ? data.replies : []) { const c = cleanRow(r); if (c) out.push(c); }
   return out;
+}
+
+/** The times kept in a file for a copy's records, a Map of uuid to ms, oldest first; empty when it has none. */
+function readTimes(file) {
+  const data = load(file);
+  const out = new Map();
+  for (const t of data && Array.isArray(data.times) ? data.times : []) {
+    if (Array.isArray(t) && typeof t[0] === 'string' && ID.test(t[0]) && num(t[1]) > 0) out.set(t[0].toLowerCase(), t[1]);
+  }
+  return out;
+}
+
+/* Writes a file of `rows` and `times` (a Map), each cut to its newest `max`; `times` only when there are any. */
+function write(file, rows, times, max) {
+  const keep = Math.max(1, max);
+  const body = { v: 1, replies: rows.slice(-keep) };
+  if (times && times.size) body.times = [...times].slice(-keep);
+  writeAtomic(file, JSON.stringify(body));
 }
 
 /* Deletes the conversation files changed longest ago until at most `max` are left, never `spare`. */
@@ -91,7 +120,7 @@ function keep(dir, id, f, { max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   all.delete(row[0]);
   all.set(row[0], row);
   fs.mkdirSync(dir, { recursive: true });
-  writeAtomic(file, JSON.stringify({ v: 1, replies: [...all.values()].slice(-Math.max(1, max)) }));
+  write(file, [...all.values()], readTimes(file), max);
   if (!existed) prune(dir, maxFiles, file);
   return true;
 }
@@ -101,19 +130,30 @@ const figuresOf = (r) => ({ contextUsed: r[1], contextWindow: r[2], costUsd: r[3
 
 /*
  * Gives conversation `to` the replies of conversation `from` that `rows` (a Map of uuid to uuid) maps, under their new
- * uuids, after the ones it has; whether its file was written.
+ * uuids, after the ones it has, and the times `from` kept for the records it maps. `times`, a Map of a uuid in `to` to
+ * ms, gives the time a record of the copy had where it was copied from, for those `from` kept none for; whether the
+ * file was written.
  */
-function copy(dir, from, to, rows, { max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
+function copy(dir, from, to, rows, { times = null, max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   const file = fileOf(dir, to);
   if (!file || !(rows instanceof Map)) return false;
   const lower = new Map([...rows].map(([k, v]) => [String(k).toLowerCase(), String(v).toLowerCase()]));
-  const moved = read(fileOf(dir, from)).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
-  if (!moved.length) return false;
+  const source = fileOf(dir, from);
+  const moved = read(source).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
+  const timed = new Map();
+  for (const [k, ms] of readTimes(source)) if (lower.has(k) && ID.test(lower.get(k))) timed.set(lower.get(k), ms);
+  for (const [k, ms] of times instanceof Map ? times : []) {
+    const key = String(k).toLowerCase();
+    if (ID.test(key) && num(ms) > 0 && !timed.has(key)) timed.set(key, ms);
+  }
+  if (!moved.length && !timed.size) return false;
   const existed = fs.existsSync(file);
   const all = new Map(read(file).map((r) => [r[0], r]));
   for (const r of moved) all.set(r[0], r);
+  const at = readTimes(file);
+  for (const [k, ms] of timed) at.set(k, ms);
   fs.mkdirSync(dir, { recursive: true });
-  writeAtomic(file, JSON.stringify({ v: 1, replies: [...all.values()].slice(-Math.max(1, max)) }));
+  write(file, [...all.values()], at, max);
   if (!existed) prune(dir, maxFiles, file);
   return true;
 }
@@ -121,9 +161,12 @@ function copy(dir, from, to, rows, { max = MAX_REPLIES, maxFiles = MAX_FILES } =
 /*
  * The engine's store, its files in `dir` ('' keeps nothing):
  *   of(ids)          the replies kept for the conversations `ids`, a Map of uuid to { contextUsed, contextWindow,
- *                    costUsd, turnCostUsd }, each null when not kept
+ *                    costUsd, turnCostUsd }, each null when not kept, and `at`, the time a copy's record had in the
+ *                    original, for the records it was kept for (with no figures when only that was kept)
  *   keep(id, f)      keeps reply f, { id: uuid, contextUsed, contextWindow, costUsd, turnCostUsd }, for conversation id
- *   copy(from, to, rows)   gives a copy `to` the replies of `from` it holds, `rows` mapping their uuids to the copy's
+ *   copy(from, to, rows, times)   gives a copy `to` the replies of `from` it holds and their times, `rows` mapping
+ *                    their uuids to the copy's, and `times` (optional, a Map of the copy's uuid to ms) the time a record
+ *                    the copy stamped had in `from`
  *   forget(id)       deletes conversation id's file
  *   measure(id)      { path, files: 1, bytes } for its file, null when it has none
  */
@@ -132,11 +175,15 @@ function create({ dir = '', log = () => {} } = {}) {
   return {
     of(ids) {
       const out = new Map();
-      for (const id of Array.isArray(ids) ? ids : [ids]) for (const r of read(fileOf(dir, id))) out.set(r[0], figuresOf(r));
+      for (const id of Array.isArray(ids) ? ids : [ids]) {
+        const file = fileOf(dir, id);
+        for (const r of read(file)) out.set(r[0], figuresOf(r));
+        for (const [k, ms] of readTimes(file)) out.set(k, { ...(out.get(k) || { contextUsed: null, contextWindow: null, costUsd: null, turnCostUsd: null }), at: ms });
+      }
       return out;
     },
     keep(id, f) { try { return keep(dir, id, f); } catch (e) { say(e); return false; } },
-    copy(from, to, rows) { try { return copy(dir, from, to, rows); } catch (e) { say(e); return false; } },
+    copy(from, to, rows, times) { try { return copy(dir, from, to, rows, { times }); } catch (e) { say(e); return false; } },
     forget(id) {
       const file = fileOf(dir, id);
       if (!file) return;
@@ -150,4 +197,4 @@ function create({ dir = '', log = () => {} } = {}) {
   };
 }
 
-module.exports = { create, read, keep, copy, prune, rowOf, fileOf, DIR, MAX_REPLIES, MAX_FILES };
+module.exports = { create, read, readTimes, keep, copy, prune, rowOf, fileOf, DIR, MAX_REPLIES, MAX_FILES };

@@ -506,7 +506,8 @@ function createEngine(ctx = {}) {
    * whole conversation is copied as it is now: as far as a rewind no message has followed yet went back, else to its
    * last message. A copy from before the first message is a new conversation. The copy's title is the original's with
    * " (fork)" after it, or with `takesPlace`, for a copy that takes the original's place (a rewind), the original's
-   * own; it keeps the model, effort and mode chosen for the original, and the figures under the replies it copies.
+   * own; it keeps the model, effort and mode chosen for the original, and the figures under the replies it copies, with
+   * the time its last record had in the original, which its transcript gives as the time of the copy (reply-figures.js).
    * The copy's `copiedFrom` is { sessionId, records }: the original's id, and the uuid in the copy of each record it
    * copied, by the original's uuid, for what a page keeps by record (a bookmark under a turn named after its message);
    * its `copyNotice`, when there is one, is what Claude Code's panel says as a warning when the copy's plan could not be
@@ -534,7 +535,7 @@ function createEngine(ctx = {}) {
     let c;
     if (written) {
       sent.add(written.id);
-      figures.copy(id, written.id, written.rows);
+      figures.copy(id, written.id, written.rows, written.times);
       const cs = sessions.summarize(written.file);
       c = make(cwd, { sessionId: written.id, since: cs ? cs.lastActiveAt : 0, ...base });
       c.copiedFrom = { sessionId: id, records: Object.fromEntries(written.rows) };
@@ -891,7 +892,7 @@ function createEngine(ctx = {}) {
     },
     userMessages: async (id) => {
       const file = fileOf(id);
-      return file ? sessions.userMessagesOf(file) : [];
+      return file ? sessions.userMessagesOf(file, { figures: figures.of([id]) }) : [];
     },
     listModels: async () => {
       const kept = readModels();
