@@ -304,7 +304,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
 
   /* ---------- attach(): the calls against a stand-in program and command line ---------- */
   {
-    const st = { hooks: [], rules: [], memory: { auto_memory: { enabled: true, toggleable: true, status: 'on' }, auto_dream: { shown: true, enabled: false, toggleable: true, status: 'off', detail: '' } }, origin: work, lag: 0 };
+    const st = { hooks: [], rules: [], memory: { auto_memory: { enabled: true, toggleable: true, status: 'on' }, auto_dream: { shown: true, enabled: false, toggleable: true, status: 'off', detail: '' } }, origin: work, lag: 0, sources: 'user,project,local' };
     let reads = 0;
     const asks = [];
     const ask = async (sub) => {
@@ -312,6 +312,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
       if (sub === 'get_hooks_listing') { reads++; return { hooks: reads > st.lag ? st.hooks.map((h) => ({ ...h, type: h.config.type, editable: { matcher: h.matcher, config: h.config } })) : [], events: [], eventCatalog: catalog, policy }; }
       if (sub === 'list_permission_rules') return { state: { rules: st.rules.slice(), workspaceDirectories: [], originalCwd: st.origin, managedOnly: false } };
       if (sub === 'get_memory_dialog') return { files: [], folders: [], ...JSON.parse(JSON.stringify(st.memory)) };
+      if (sub === 'get_sandbox_dialog') return { setting_sources: st.sources };
       return {};
     };
     const runs = [];
@@ -371,6 +372,14 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     const movedRule = await rejection(c.addPermissionRules(['Read'], 'allow', 'projectSettings'));
     eq(words(movedRule), ['moved', 'This session moved to another folder, like a worktree, so nothing changed. Start a new session in the folder whose rules you want to change.'], 'nor project or local rules');
     st.origin = work;
+    st.sources = 'user';
+    const runsBefore = runs.length;
+    const notRead = await rejection(c.editHook({ op: 'add', source: 'localSettings', event: 'Stop', matcher: '', hook }));
+    const notReadRule = await rejection(c.removePermissionRule('Read', 'allow', 'projectSettings'));
+    const userStill = await c.editHook({ op: 'add', source: 'userSettings', event: 'Stop', matcher: 'u', hook });
+    eq([words(notRead), words(notReadRule), runs.length - runsBefore, userStill.hooks.some((x) => x.matcher === 'u')], [['not-read', C.NOT_READ], ['not-read', C.NOT_READ], 1, true],
+      'a session that reads the user\'s settings alone changes no project or local hooks or rules, in the words of the panel\'s Sandbox dialog, but still the user\'s');
+    st.sources = 'user,project,local';
 
     const r1 = await c.addPermissionRules(['Bash(make *)'], 'allow', 'localSettings');
     const ruleRun = runs[runs.length - 1];

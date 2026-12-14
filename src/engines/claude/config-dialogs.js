@@ -64,6 +64,9 @@ const RULE_READ_ONLY = Object.freeze({ cliArg: 'Not saved in a settings file.', 
 /* What the panel says when a subcommand was stopped before it said whether it saved the edit, by why it was stopped. */
 const UNCONFIRMED = Object.freeze({ output: "Claude Code's reply was too large to confirm", timeout: 'Claude Code took too long to confirm',
   unexpected: 'Claude Code stopped unexpectedly before it could confirm' });
+/* What the panel's Sandbox dialog says when the session reads no settings of this folder (it started where the folder is
+   not trusted, with --setting-sources=user): an edit of the project or local settings would not apply. */
+const NOT_READ = "This session doesn't read this folder's settings, so changes here wouldn't apply. You can set them in your own settings (~/.claude/settings.json). If you trust this folder later, start a new session.";
 const MEMORY_PENDING = "Saved to your user settings, but this session still shows the previous value. A project or managed setting may be overriding it, or the session hasn't picked the change up yet.";
 /* The words of the panel's host for a memory file it will not read, write or delete. */
 const MEMORY_WORDS = Object.freeze({
@@ -717,8 +720,9 @@ async function folderMoved({ source, cwd, original }) {
  *                                       something of it
  *   memoryFileToOpen(row)               Promise of { path, created } of a CLAUDE.md of memoryOf() for a page to open
  *   memoryFolderToOpen(row)             Promise of { path } or { path, missing, notice } of a memory folder
- * A call the panel would not make rejects with `code` 'invalid' (and kind 'refused'); one of a session that moved to
- * another folder with 'moved'.
+ * A call the panel would not make rejects with `code` 'invalid' (and kind 'refused'); an edit of the project or local
+ * settings in a session that does not read them ('not-read'), or of one that moved to another folder ('moved'), is
+ * refused before anything is written.
  */
 function attach(c, { ask, queued, launch, run, configHome = () => '', log = () => {}, tries, every } = {}) {
   const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code did not answer.') });
@@ -731,7 +735,15 @@ function attach(c, { ask, queued, launch, run, configHome = () => '', log = () =
   };
   const edit = async (subcommand, input) => runSubcommand({ launch: await launch(), run, cwd: c.cwd, subcommand, input });
   const stateOf = async () => { const r = await ask('list_permission_rules'); return r && plain(r.state) ? r.state : {}; };
+  /* Whether the session reads settings file `source`, as the program says of its setting sources in get_sandbox_dialog. */
+  const reads = async (source) => {
+    let s;
+    try { s = (await ask('get_sandbox_dialog') || {}).setting_sources; } catch (_) { return true; }
+    return typeof s !== 'string' || s.split(',').includes(source === 'projectSettings' ? 'project' : 'local');
+  };
   const guard = async (source, what, original) => {
+    if (source === 'userSettings') return;
+    if (!(await reads(source))) throw refused(NOT_READ, 'not-read');
     let o = original;
     if (o === undefined) {
       try { o = text((await stateOf()).originalCwd); } catch (e) { log(`the session's folder could not be read, so the ${what} are changed without that check: ${(e && e.message) || e}`); return; }
@@ -744,7 +756,7 @@ function attach(c, { ask, queued, launch, run, configHome = () => '', log = () =
     const e = hookEditOf(raw);
     if (!e) throw refused('Not a hook edit.', 'invalid');
     const before = await ask('get_hooks_listing');
-    if (e.source !== 'userSettings') await guard(e.source, 'hooks');
+    await guard(e.source, 'hooks');
     const r = await edit('edit-hook', e);
     if (r.failed) {
       const said = saidOf(r, 'the hook');
@@ -808,6 +820,6 @@ function attach(c, { ask, queued, launch, run, configHome = () => '', log = () =
 }
 
 module.exports = { attach, hooksOf, hookEditOf, hookKey, hookWritten, hookUnchanged, hookShows, hookWords, hookRefusalWords, hookRefusalOf, hookSettled, hookNotices,
-  rulesOf, ruleAddOf, ruleRemoveOf, rulesAdded, storedOf, rulesSettled, memoryOf, memoryShows, memorySettled, stampModified, indexLinks, memoryFolderOf, readMemory, writeMemory,
+  NOT_READ, rulesOf, ruleAddOf, ruleRemoveOf, rulesAdded, storedOf, rulesSettled, memoryOf, memoryShows, memorySettled, stampModified, indexLinks, memoryFolderOf, readMemory, writeMemory,
   deleteMemory, instructionsFileOf, memoryFolderToOpen, runSubcommand, saidOf, codeOf, folderMoved, versionOf, sameVersion, CALLS, SETTINGS, HOOK_TYPES, HOOK_BADGES, RULE_SOURCES,
   MEMORY_SETTINGS, MEMORY_WORDS, MEMORY_PENDING };
