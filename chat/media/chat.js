@@ -5591,6 +5591,8 @@
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
+      /* Claude Code's fourth answer: the box for what to do instead, after the three. */
+      if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const row = ask && ask.el.classList.contains('q-one') ? ask.form.querySelectorAll('.q-option')[Number(e.key) - 1] : null;

@@ -321,3 +321,7 @@ test('a plan request whose plan has no card shows the plan in the request, where
   assert.match(PAGE, /attachNotes\(entry, box\);/, "and a plan card's own text as before");
   assert.match(CSS, /\.ask-plan-box \.ask-plan \{[^}]*max-height: 300px;/);
 });
+
+test("on a Claude Code request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
+  assert.match(PAGE, /if \(entry && AGENT === 'Claude Code' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+});
