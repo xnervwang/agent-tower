@@ -1195,3 +1195,7 @@ body.cx-tl.cx-prose #log .code pre {
 body.cx-tl.cx-prose .cx-where {
   display: none !important;
 }
+/* A proposed plan's code blocks are not drawn there, its inline code is, as Codex's page draws a plan there. */
+body.cx-tl.cx-prose #log .plan-card .code {
+  display: none;
+}

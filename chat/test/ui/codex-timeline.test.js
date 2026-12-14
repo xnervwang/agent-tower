@@ -1749,4 +1749,6 @@ test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and
   assert.match(CSS, /body\.cx-tl\.cx-prose #log \.code pre \{\n  white-space: pre-wrap;/, 'and breaks its long lines');
   assert.match(CSS, /body\.cx-tl\.cx-prose \.cx-where \{\n  display: none !important;\n\}/, 'nor is Work locally over the message box');
   assert.match(PAGE, /addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/, "chat.js's Wrap button the stylesheet puts away");
+  assert.match(CSS, /body\.cx-tl\.cx-prose #log \.plan-card \.code \{\n  display: none;\n\}/, "nor a proposed plan's code blocks");
+  assert.match(PAGE, /entry\.el = el\('div', 'plan-card tl'\);/, "the plan's card chat.js draws");
 });
