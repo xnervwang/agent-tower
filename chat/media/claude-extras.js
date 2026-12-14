@@ -1284,6 +1284,15 @@
       if (onClick) b.addEventListener('click', onClick);
       return b;
     };
+    /* A link to a web address, which the host opens. VS Code's webview ignores a click a script made, and the browser
+       would then load the address in place of the page, so every click is taken here; the chat page keeps a taken
+       click from reaching VS Code's own handler, which would open the address a second time. */
+    const webLink = (a, url) => {
+      a.href = url;
+      a.title = url;
+      a.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(url); });
+      return a;
+    };
     const section = (title) => {
       const s = el('section', 'cl-section');
       if (title) s.append(el('h3', 'cl-section-title', title));
@@ -2161,9 +2170,7 @@
         if (v.canEdit) out.push(button('cl-action cl-hook-add', 'Add hook', () => { Object.assign(h, { view: 'add', row: null, form: null, error: '', problem: '', notice: '', said: '' }); paintDialog(); }));
         const foot = el('div', 'cl-hook-foot');
         if (v.hint && v.groups.length) foot.append(el('p', 'cl-help', v.hint));
-        const more = el('a', 'cl-link', 'Learn more about hooks');
-        more.href = HOOKS_DOCS;
-        foot.append(more);
+        foot.append(webLink(el('a', 'cl-link', 'Learn more about hooks'), HOOKS_DOCS));
         out.push(foot);
       }
       if (h.box) out.push(drawBox({ ...h.box, actions: h.box.actions }, () => { h.box = null; paintDialog(); }));
@@ -2594,11 +2601,8 @@
           const repo = p.scopeFor === a.id ? '' : a.link.repo;
           const line = el('div', 'cl-plugin-from', `${repo ? 'GitHub:' : 'Source:'} `);
           const link = el('a', 'cl-link', `${repo || a.link.href}${repo && a.link.sha ? `\u00a0·\u00a0${a.link.sha}` : ''}`);
-          /* One link to the address itself, as the panel has it. VS Code's webview opens a clicked link in the
-             browser itself (it does not wait for the page), so the page adds no click of its own: that would open it
-             twice. */
-          link.href = a.link.href;
-          link.title = a.link.href;
+          /* One link to the address itself, as the panel has it. */
+          webLink(link, a.link.href);
           link.classList.add('cl-source-link');
           line.append(link);
           if (a.link.folder) line.append(document.createTextNode(` · ${a.link.folder}`));
@@ -2671,10 +2675,7 @@
           if (m.source) {
             const src = el('div', 'cl-market-source', m.link ? m.prefix : m.source);
             if (m.link) {
-              const a = el('a', 'cl-link cl-source-link', m.link.text);
-              a.href = m.link.href;
-              a.title = m.link.href;
-              src.append(a);
+              src.append(webLink(el('a', 'cl-link cl-source-link', m.link.text), m.link.href));
             }
             li.append(src);
           }

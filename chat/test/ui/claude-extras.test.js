@@ -909,7 +909,7 @@ test('/rewind\'s list says how long ago each message was sent, as the panel\'s l
 
 /* ---------- the Plugins dialog's source links, boxes, Built-in tab and Marketplaces tab, as the panel has them ---------- */
 
-test('a source link is one link to its address, which VS Code\'s webview opens as it opens the panel\'s', () => {
+test('a source link is one link to its address; a click on it, a script\'s too, stays in the page and asks the host to open it once', () => {
   const p = openWith('plugins', MARKET_ROWS);
   const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sub@claude-plugins-official');
   const links = row.querySelectorAll('.cl-link');
@@ -917,8 +917,22 @@ test('a source link is one link to its address, which VS Code\'s webview opens a
   assert.equal(links[0].href, `https://github.com/owner/tools/tree/${SHA}`);
   assert.equal(links[0].title, `https://github.com/owner/tools/tree/${SHA}`);
   assert.ok(links[0].classList.contains('cl-source-link'));
-  const ev = links[0].fire('click');
-  assert.deepEqual([ev.defaultPrevented, p.links], [false, []], 'the page adds no opening of its own, which would open it a second time');
+  const ev = links[0].fire('click', { isTrusted: false });
+  assert.deepEqual([ev.defaultPrevented, p.links], [true, [`https://github.com/owner/tools/tree/${SHA}`]], 'not followed, so the webview stays on the page; opened by the host, once');
+});
+
+test('a marketplace\'s source link and the Hooks dialog\'s Learn more link are taken by the page and opened by the host once each', () => {
+  const p = openWith('plugins', MARKET_ROWS);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  const market = byClass(p.box(), 'cl-source-link');
+  assert.equal(market.href, 'https://github.com/anthropics/claude-plugins-official');
+  assert.equal(market.fire('click', { isTrusted: false }).defaultPrevented, true);
+  p.cl.closeDialog();
+  const h = openWith('hooks', { canEdit: false, hooks: [], events: [], eventCatalog: [], notices: [], errors: [] });
+  const more = h.box().querySelectorAll('.cl-link').find((a) => a.textContent === 'Learn more about hooks');
+  assert.equal(more.href, 'https://code.claude.com/docs/en/hooks');
+  assert.equal(more.fire('click').defaultPrevented, true);
+  assert.deepEqual([p.links, h.links], [['https://github.com/anthropics/claude-plugins-official'], ['https://code.claude.com/docs/en/hooks']]);
 });
 
 test('a box\'s answers: the main one filled, one that removes in red, two side by side', () => {
