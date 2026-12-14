@@ -38,6 +38,11 @@ test("the newest running instance's conversations of the engine asked for", () =
   assert.equal(hostConversations({ instancesDir: dir, engine: '', readStates, alive }).length, 3, 'every engine without one asked for');
 });
 
+test('the time of the last reply comes along when the host gives one', () => {
+  const dir = instances({ a: state(8, 1, { 'opencode:r': { engine: 'opencode', id: 'r', state: 'stopped', lastReplyAt: 1234 }, 'opencode:n': { engine: 'opencode', id: 'n', state: 'working', lastReplyAt: 0 } }) });
+  assert.deepEqual(hostConversations({ instancesDir: dir, engine: 'opencode', readStates, alive: () => true }), [{ id: 'r', state: 'stopped', lastReplyAt: 1234 }, { id: 'n', state: 'working' }]);
+});
+
 test('no running instance, a missing folder, a broken file or a failing reader give none', () => {
   const dir = instances({ a: state(5, 100, { 'opencode:s': { engine: 'opencode', id: 's', state: 'working' } }), b: '{not json' });
   assert.deepEqual(hostConversations({ instancesDir: dir, engine: 'opencode', readStates, alive: () => false }), []);

@@ -473,9 +473,10 @@ function create(host, opts = {}) {
     : openHereFor(sourceId, sessionId, row, true));
 
   /* ── Closing and reopening a conversation for another extension (docs/protocol.md) ── */
-  /* What a close would cut short; '' when nothing. */
+  /* What a close would cut short; '' when nothing, as for a conversation that goes on with no page of it here
+     (`outlivesPage`). */
   const busyOf = (c) => {
-    if (!c || c.running === false) return '';
+    if (!c || c.running === false || c.outlivesPage === true) return '';
     const a = sources.ACTIVITIES.includes(c.activity) ? c.activity : sources.activityOfState(c.state);
     return a === 'working' ? 'it is working' : a === 'background' ? 'it is running background work' : a === 'waiting' ? 'it is waiting for an answer' : '';
   };

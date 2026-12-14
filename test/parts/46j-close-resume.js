@@ -78,9 +78,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['c-background', { state: 'idle', activity: 'background' }],
     ['c-waiting', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } }],
     ['c-stopped', { state: 'working', activity: 'working', running: false }],
+    ['c-outlives', { state: 'working', activity: 'working', outlivesPage: true }],
     ['r-here', STOPPED], ['r-open', STOPPED], ['r-blank', STOPPED], ['r-text', STOPPED], ['r-slow', STOPPED], ['r-term', STOPPED], ['r-arch', STOPPED],
   ]);
-  const shown = new Set(['c-idle', 'c-idle2', 'c-sidebar', 'c-hangs', 'c-working', 'c-working2', 'c-background', 'c-waiting', 'c-stopped', 'r-here']);
+  const shown = new Set(['c-idle', 'c-idle2', 'c-sidebar', 'c-hangs', 'c-working', 'c-working2', 'c-background', 'c-waiting', 'c-stopped', 'c-outlives', 'r-here']);
   const takes = new Set(), calls = [], typed = [];
   const changed = new vscode.EventEmitter();
   const rows = () => [...list].map(([id, c]) => Object.assign({ sessionId: id, title: `Task ${id}`, cwd: ws, running: true, lastActiveAt: at, createdAt: at - 3600e3 }, c,
@@ -123,6 +124,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a conversation that is working, running background work or waiting for an answer is not closed unless confirmed');
     eq([await close('c-working', { confirmed: true }), closesOf('c-working').length], [{ outcome: 'closed', reason: '' }, 1], 'with confirmed: true it is closed');
     eq(await close('c-stopped'), { outcome: 'closed', reason: '' }, 'a conversation that is not running counts as at rest, whatever its activity says');
+    eq([await close('c-outlives'), closesOf('c-outlives').length], [{ outcome: 'closed', reason: '' }, 1],
+      'a working conversation that goes on with no page of it (outlivesPage) is closed without confirming: closing it ends nothing');
     eq(await close('c-sidebar'), { outcome: 'refused', reason: 'it is shown in the sidebar here, and only an editor tab can be closed' },
       'when the source declines, as for a conversation shown only in its sidebar, the outcome is refused with the source\'s reason');
     eq(await b.api.closeConversation({ sourceId: 'opencode-plus', sessionId: 'o-1' }), { outcome: 'refused', reason: 'OpenCode cannot close conversations from here' },
