@@ -92,3 +92,12 @@ test('the page draws the label in the reply\'s action row and Sent as goal from 
   assert.match(INDEX, /typeof inner\.achievedGoal === 'function'/);
   assert.match(INDEX, /events = \[\.\.\.\(Array\.isArray\(events\) \? events : \[\]\), \{ type: 'goal', achieved \}\];/);
 });
+
+test('the engine contract states the shapes the page reads: the goal mark of a message, the goal event and what was achieved', () => {
+  const CONTRACT = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'contract.js'), 'utf8');
+  assert.match(CONTRACT, /\{ type: 'userMessage', text: string, at: number, [^}]*goal\?: true \}/);
+  assert.match(CONTRACT, /\{ type: 'goal', goal: Goal \| null, achieved\?: Achievement \}/);
+  assert.match(CONTRACT, /@typedef \{\{ objective: string, tokensUsed: number, tokenBudget: number \| null, timeUsedSeconds: number, at: number, turnId: string \}\} Achievement/);
+  assert.match(CONTRACT, /achievedGoal\?\(\): Achievement \| null \| Promise<Achievement \| null>,/);
+  assert.match(CONTRACT, /'resume' while it is\n \* paused, blocked or at the usage limit/);
+});
