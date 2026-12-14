@@ -163,6 +163,8 @@ In the Command Palette, you see `Agent Plus: ` before each command title, as in 
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
+| **Archive Conversation** | Archives the conversation of the active chat tab, as Archive on its row in the session list does; the tab stays open |
+| **Set Goal...** | Gives the Codex conversation in the active chat tab a goal to work toward on its own |
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
 | **Resume Goal** | Lets Codex work toward that goal again |
 | **Clear Goal** | Removes that goal |
