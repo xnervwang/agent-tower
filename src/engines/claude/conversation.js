@@ -1768,8 +1768,6 @@ function createConversation(opts) {
   };
   conv.running = () => !!proc;
   conv.pid = () => (proc ? proc.pid : 0);
-  /* The program that runs only this conversation, for the conversation host (contract.js): none while it is not running. */
-  conv.processId = () => (proc && Number.isInteger(proc.pid) ? proc.pid : null);
   conv.channel = () => pick(channelsOf(), channel).name;
 
   if (existing) {
