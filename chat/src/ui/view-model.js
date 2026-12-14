@@ -701,6 +701,8 @@ function endTurn(s, ev, at) {
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures);
+  const hookRuns = hookRunsOf(ev.hookRuns);
+  if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
   return settle({ ...s, turn: null, retry: null, lastAt: at });
 }
@@ -1105,8 +1107,27 @@ function addAside(s, aside, at) {
 
 const OTHER_STATES = { running: 'running', done: 'done', failed: 'error' };
 
+/* The hook runs a turn ended with (Codex's turnEnd.hookRuns): [{ id, eventName, source, status, statusMessage, entries:
+   [{ kind, text }], durationMs }], at most HOOK_RUNS, each text at most HOOK_TEXT characters. */
+const HOOK_RUNS = 200;
+const HOOK_TEXT = 4000;
+function hookRunsOf(list) {
+  const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+  return (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object').slice(0, HOOK_RUNS).map((r) => ({
+    id: str(r.id, 200), eventName: str(r.eventName, 100), source: str(r.source, 1024),
+    status: ['completed', 'blocked', 'failed', 'stopped'].includes(r.status) ? r.status : 'completed',
+    statusMessage: typeof r.statusMessage === 'string' ? r.statusMessage.slice(0, HOOK_TEXT) : null,
+    entries: (Array.isArray(r.entries) ? r.entries : []).filter((e) => e && typeof e.text === 'string').slice(0, 20)
+      .map((e) => ({ kind: ['warning', 'stop', 'feedback', 'context', 'error'].includes(e.kind) ? e.kind : 'context', text: e.text.slice(0, HOOK_TEXT) })),
+    durationMs: typeof r.durationMs === 'number' && isFinite(r.durationMs) && r.durationMs >= 0 ? r.durationMs : 0,
+  }));
+}
+
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
+  /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
+     warning above the message box and in Hook stats. */
+  if (otherKind === 'hook/completed') return s;
   const title = oneLine(ev.title || otherKind || 'Event', 300);
   if (!title) return s;
   const state = OTHER_STATES[ev.status] || 'done';

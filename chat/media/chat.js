@@ -775,8 +775,9 @@
   /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
      the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
      knows the folder of. */
-  function copyMenuRows(hasFolder) {
+  function copyMenuRows(hasFolder, hasHooks) {
     return [
+      ...(hasHooks ? [{ id: 'hooks', label: 'Hook stats', title: 'The hook runs of this turn: how many ran, were blocked or failed, and what each said', icon: 'pulse' }] : []),
       { id: 'reply-md', label: 'Copy as Markdown', title: 'Copy this reply as the Markdown the agent wrote' },
       { id: 'reply-text', label: 'Copy as plain text', title: 'Copy this reply as it reads, without its Markdown' },
       { id: 'conv-md', label: 'Copy conversation as Markdown', title: 'Copy your messages and the replies of the whole conversation as Markdown' },
@@ -1896,6 +1897,7 @@
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
+    if (style === 'cwd') { createCwd(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1936,6 +1938,7 @@
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
+    if (entry.cwd) { fillCwd(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1981,6 +1984,33 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* The notice of a conversation whose working folder is gone: a line with its title and what Codex does now, in the
+     notice colour, or the warning colour when it could not move on; a click on a folder copies it. */
+  function createCwd(entry) {
+    entry.cwd = true;
+    entry.el = el('div', 'cwd-notice');
+    entry.label = el('span', 'cwd-title');
+    entry.body = el('span', 'cwd-text');
+    entry.el.append(icon('folder'), entry.label, entry.body);
+  }
+  function fillCwd(entry, item) {
+    const n = O.cwdNotice(item);
+    entry.el.className = `cwd-notice${n.warn ? ' cwd-warning' : ''}`;
+    put(entry.label, n.title);
+    entry.body.replaceChildren(...n.parts.map((p) => {
+      if (!p.path) return document.createTextNode(p.text);
+      const b = el('button', 'cwd-path', p.path);
+      b.type = 'button';
+      b.title = `Copy ${p.path}`;
+      b.addEventListener('click', () => {
+        api.postMessage({ type: 'copy', text: p.path });
+        b.classList.add('copied');
+        setTimeout(() => b.classList.remove('copied'), 1200);
+      });
+      return b;
+    }));
+  }
+
   /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
   function createForked(entry) {
     entry.forked = true;
@@ -2216,6 +2246,110 @@
     placeholder();
     if (goalMode) input.focus();
   }
+  /* The hook runs a turn ended with (its figures item's hookRuns), [] for a turn without them. */
+  function turnHookRuns(turn) {
+    if (turn == null) return [];
+    const fig = ordered.find((e) => e.item && e.item.kind === 'figures' && e.item.turn === turn);
+    return fig && Array.isArray(fig.item.hookRuns) ? fig.item.hookRuns : [];
+  }
+  /* The warnings the latest turn's hooks gave (O.hookWarnings), above the message box as on Codex's own page, once that
+     turn has ended and until another starts: each on its line, with the turn's Hook stats and Dismiss hook warning,
+     which hides them for that turn. */
+  let hookBanner = null;
+  const hookDismissed = new Set();
+  function paintHookWarning() {
+    /* A message of yours that no turn has taken yet starts the next one. */
+    let latest = null;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const it = ordered[i].item;
+      if (!it) continue;
+      if (it.kind === 'user' && it.turn == null) break;
+      if (it.turn != null) { latest = it.turn; break; }
+    }
+    const ended = latest != null && ordered.some((e) => e.item && e.item.kind === 'figures' && e.item.turn === latest);
+    const turn = ended && !hookDismissed.has(latest) ? latest : null;
+    const runs = turn != null ? turnHookRuns(turn) : [];
+    const warnings = O.hookWarnings(runs);
+    const st = warnings.length ? O.hookStats(runs) : null;
+    if (!st) { if (hookBanner) hookBanner.hidden = true; return; }
+    if (!hookBanner) {
+      hookBanner = el('div', 'hook-banner');
+      hookBanner.setAttribute('role', 'status');
+      const stats = el('button', 'chip-act hook-stats-btn');
+      stats.type = 'button';
+      stats.title = 'Hook stats';
+      stats.setAttribute('aria-label', 'Hook stats');
+      stats.append(icon('pulse'));
+      stats.addEventListener('click', () => openHookStats(turnHookRuns(hookBanner.dataset.turn)));
+      const dismiss = el('button', 'chip-act hook-dismiss');
+      dismiss.type = 'button';
+      dismiss.title = 'Dismiss hook warning';
+      dismiss.setAttribute('aria-label', 'Dismiss hook warning');
+      dismiss.append(icon('close'));
+      dismiss.addEventListener('click', () => { if (hookBanner.dataset.turn) hookDismissed.add(hookBanner.dataset.turn); hookBanner.hidden = true; });
+      const acts = el('div', 'hook-acts');
+      acts.append(stats, dismiss);
+      hookBanner.append(icon('warning'), el('div', 'hook-text'), acts);
+      $('queued').before(hookBanner);
+    }
+    hookBanner.dataset.turn = turn;
+    hookBanner.querySelector('.hook-text').replaceChildren(...warnings.map((w) => el('p', 'hook-line', w)));
+    hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
+    hookBanner.hidden = false;
+  }
+  /* Hook stats of a turn (O.hookStats): Runs, Blocked and Failed, then its Run history, each run opening to what it
+     said. Esc, Close or a click outside the box closes it. */
+  let hookBox = null;
+  function openHookStats(runs) {
+    const st = O.hookStats(runs);
+    if (!st) return;
+    if (!hookBox) {
+      const cover = el('div', 'goal-edit-cover hook-cover');
+      const box = el('div', 'goal-edit hook-box');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Hook stats');
+      const close = el('button', 'secondary hook-close', 'Close');
+      close.type = 'button';
+      const counts = el('div', 'hook-counts');
+      const list = el('ul', 'hook-list');
+      const row = el('div', 'edit-actions');
+      row.append(close);
+      box.append(el('div', 'goal-edit-title', 'Hook stats'), counts, el('div', 'hook-history', 'Run history'), list, row);
+      cover.append(box);
+      document.body.append(cover);
+      const shut = () => { cover.hidden = true; input.focus(); };
+      close.addEventListener('click', shut);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
+      window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
+      hookBox = { cover, counts, list, close };
+    }
+    hookBox.counts.replaceChildren(...[['Runs', st.runs], ['Blocked', st.blocked], ['Failed', st.failed]].map(([k, v]) => {
+      const c = el('div', 'hook-count');
+      c.append(el('span', 'hook-count-k', k), el('span', 'hook-count-n', String(v)));
+      return c;
+    }));
+    hookBox.list.replaceChildren(...st.rows.map((r) => {
+      const li = el('li');
+      const d = el('details', `hook-run hook-${r.state}`);
+      const sum = el('summary');
+      sum.append(el('span', 'hook-status', r.status), el('span', 'hook-event', r.eventName), el('span', 'hook-source', r.source));
+      const body = el('div', 'hook-said');
+      if (r.statusMessage) body.append(el('p', 'hook-message', r.statusMessage));
+      for (const o of r.said) {
+        const part = el('div', 'hook-out');
+        part.append(el('span', 'hook-kind', o.kind), el('p', `hook-out-text${o.error ? ' hook-error' : ''}`, o.text));
+        body.append(part);
+      }
+      if (r.silent) body.append(el('p', 'hook-message', r.silent));
+      d.append(sum, body);
+      li.append(d);
+      return li;
+    }));
+    hookBox.cover.hidden = false;
+    hookBox.close.focus();
+  }
+
   /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
      sets it as the goal and makes it active. Esc or a click outside the box cancels. */
   let goalEdit = null;
@@ -2717,7 +2851,7 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
-      host.moreBtn = actButton('reply-more', 'ellipsis', 'More ways to copy');
+      host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
       host.moreBtn.setAttribute('aria-haspopup', 'menu');
       host.moreBtn.setAttribute('aria-expanded', 'false');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
@@ -2745,13 +2879,14 @@
     }
     copyMenu.host = host;
     copyMenu.btn = btn;
-    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true).map((r) => {
+    const hooked = !!O.hookStats(turnHookRuns(host.item && host.item.turn));
+    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true, hooked).map((r) => {
       const row = el('button', 'menu-item');
       row.type = 'button';
       row.setAttribute('role', 'menuitem');
       row.dataset.copy = r.id;
       row.title = r.title;
-      row.append(icon('copy'), el('span', 'menu-name', r.label));
+      row.append(icon(r.icon || 'copy'), el('span', 'menu-name', r.label));
       return row;
     }));
     copyMenu.hidden = false;
@@ -2775,6 +2910,7 @@
   function copyFrom(host, what) {
     const item = host.item || {};
     if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
       : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
     api.postMessage({ type: 'copy', text });
@@ -6256,6 +6392,7 @@
       resetting = true;
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       drawnOnce = true;
+      paintHookWarning();
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -6274,6 +6411,8 @@
       if (m.head) applyHead(m.head);
       if (wasAtBottom) scheduleEnd();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
+      /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
+      if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
     } else if (m.type === 'earlier') {
       earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
