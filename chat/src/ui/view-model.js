@@ -902,10 +902,13 @@ function onSubagent(s, ev, at) {
   const childId = typeof ev.childId === 'string' ? ev.childId : '';
   if (!childId) return s;
   const before = s.children[childId] || { childId, title: '', status: 'running', error: '', toolId: '', host: null, entries: [], dropped: 0, last: '', since: at };
+  /* A step of its own (`event`) leaves a subagent that has ended as it ended: Claude Code sends the last steps of a
+     subagent it stopped after its end. */
+  const late = !!ev.event && before.status !== 'running';
   let c = {
     ...before,
     title: typeof ev.title === 'string' && ev.title ? ev.title : before.title,
-    status: ['running', 'done', 'stopped', 'failed'].includes(ev.status) ? ev.status : before.status,
+    status: !late && ['running', 'done', 'stopped', 'failed'].includes(ev.status) ? ev.status : before.status,
     error: typeof ev.error === 'string' ? ev.error : before.error,
   };
   c.ended = c.status === 'running' ? 0 : before.ended || at;
