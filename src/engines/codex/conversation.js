@@ -432,6 +432,20 @@ function createConversation(opts) {
     echoed.add(c);
     while (echoed.size > ECHOED_KEPT) echoed.delete(echoed.values().next().value);
   };
+  /* The clientUserMessageIds of the messages whose turn Codex has started: a message leaves the queue as its turn
+     starts, and a list of the queue Codex answers after that, read before it, does not put it back. The list Codex's
+     change asks for comes a round trip later, and on a slow machine after the turn is over. */
+  const dequeued = new Set();
+  function leftQueue(c) {
+    dequeued.delete(c);
+    dequeued.add(c);
+    while (dequeued.size > ECHOED_KEPT) dequeued.delete(dequeued.values().next().value);
+    const gone = listed.filter((q) => q.clientId === c);
+    if (!gone.length) return;
+    listed = listed.filter((q) => q.clientId !== c);
+    for (const q of gone) inputs.delete(q.id);
+    emitQueue();
+  }
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
@@ -825,7 +839,7 @@ function createConversation(opts) {
         const r = await (await live()).request('thread/queue/list', { threadId: id });
         const data = r && Array.isArray(r.data) ? r.data : [];
         inputs.clear();
-        const next = data.filter((q) => q && q.id).map((q) => {
+        const next = data.filter((q) => q && q.id && !dequeued.has(String(q.clientUserMessageId || ''))).map((q) => {
           inputs.set(String(q.id), Array.isArray(q.input) ? q.input : []);
           const u = userInputOf(q.input);
           return { id: String(q.id), clientId: String(q.clientUserMessageId || ''), text: u.text, attachments: attachmentsOf(Array.isArray(q.input) ? q.input : []) };
@@ -1369,6 +1383,7 @@ function createConversation(opts) {
     if (method === 'thread/queue/changed') { refreshQueue(); return; }
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'userMessage' && p.item.clientId) {
       queuedStarted(p.item, posMs(p.startedAtMs) || posMs(p.completedAtMs) || now());
+      leftQueue(String(p.item.clientId));
     }
     if ((method === 'item/started' || method === 'item/completed') && p.item) {
       const key = String(p.item.id || '');

@@ -52,6 +52,7 @@
 const fs = require('fs');
 const path = require('path');
 const names = require('./plugin-names');
+const replaceFile = require('./replace-file');
 
 /* The kinds Codex's Share feedback dialog offers in VS Code, in its order, with its words. */
 const FEEDBACK_KINDS = Object.freeze([
@@ -185,11 +186,18 @@ function memoryConfigOf(config) {
 
 const readOr = (file, fallback) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { if (e && e.code === 'ENOENT') return fallback; throw e; } };
 
+/* Written beside `file` and put in its place, with Windows' brief refusals of the rename tried again; a copy that could
+   not be put in place is removed. */
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  try {
+    replaceFile.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* not there */ }
+    throw e;
+  }
 }
 
 function overridden(r) {
