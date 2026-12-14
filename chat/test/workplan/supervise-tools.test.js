@@ -199,15 +199,15 @@ test('supervise_list and supervise_peek run the shared Python, and supervise_lis
   const seenFile = path.join(env.data, `opencode-plus__${SUP}.steward-seen`);
   fs.rmSync(seenFile, { force: true });
   const list = (await f.tool('supervise_list').execute({}, ctx)).content;
-  assert.match(list, /^You are the supervisor of 3 conversations the user picked for you in the Supervisor panel \(1 Claude Code, 1 Codex Plus, 1 OpenCode Agent Plus\)/, 'Claude Code first, then the other agents by name');
+  assert.match(list, /^You are the supervisor of 3 conversations the user picked for you in the Supervisor panel \(1 Claude Code, 1 Codex, 1 OpenCode\)/, 'Claude Code first, then the other agents by name');
   assert.match(list, /supervise_relay/);
-  for (const line of [`- "Docs pass" (${OC}, OpenCode Agent Plus): lead;`, `- "Port the parser" (${CX}, Codex Plus): lead;`, `- "Release work" (${CC}): observer (lead: "Release lead");`]) {
+  for (const line of [`- "Docs pass" (${OC}, OpenCode): lead;`, `- "Port the parser" (${CX}, Codex): lead;`, `- "Release work" (${CC}): observer (lead: "Release lead");`]) {
     assert.ok(list.includes(line), line);
   }
   assert.equal(fs.existsSync(seenFile), false, 'supervise_list records nothing');
   const peek = (await f.tool('supervise_peek').execute({ key: OC }, ctx)).content.split('\n');
   assert.deepEqual([peek[0], peek[1], peek.slice(peek.indexOf('latest reply:') + 1).join('\n')],
-    ['source: OpenCode Agent Plus', 'title: "Docs pass"; who set it is not recorded.', 'The docs pass is done.']);
+    ['source: OpenCode', 'title: "Docs pass"; who set it is not recorded.', 'The docs pass is done.']);
   assert.equal((await f.tool('supervise_peek').execute({ key: CX }, ctx)).content.split('\n').pop(), 'The parser is ported.');
   assert.deepEqual((await f.tool('supervise_peek').execute({ key: OC, said: true }, ctx)).content.split('\n'), ['2026-12-01 10:00:00 UTC:', '  Write the docs for the flag.']);
   assert.match((await f.tool('supervise_peek').execute({ key: 'not a key' }, ctx)).content, /^Not done: not a key is neither a Claude Code session id nor a key/);

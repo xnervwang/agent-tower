@@ -19,13 +19,13 @@ in the folder of Claude Code's plans (steward_table.claude_plans()). The words t
 supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's
 conversation. With --list it gives the whole list whatever the last turn saw and records nothing.
 
-Claude Code Plus's Supervisor panel keeps who manages whom in stewards.json in this plugin's data directory
-(src/stewards.js in the extension).
+Agent Tower's Supervisor panel keeps who manages whom in stewards.json in its supervisors folder
+(src/supervisors/table.js).
 
 Each managed conversation gets one line: its state from Claude Code's session records, what its plan has in progress,
 whether it has background work running, and how many questions it has for the user. The line ends with the model and
-effort it uses next. Background work is what Claude Code Plus's windows last found (WORKING_FILE, written by
-extension.js), used only while the window that wrote it still runs. Then what changed since the steward's previous turn,
+effort it uses next. Background work is what a window last wrote in WORKING_FILE, used only while that window still
+runs. Then what changed since the steward's previous turn,
 kept in <steward>.steward-seen in the plugin's data directory, the steward named by steward_table.file_name().
 
 Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Tower's
@@ -50,8 +50,7 @@ kept in TOLD_DIR/<file name>.json in the plugin's data directory, replaced with 
 its title (the line about a change of lead names that title as the one before), the lead's term, the note under "tell"
 in stewards.json last shown, and the compaction it followed.
 
-A running steward keeps following the steward skill it loaded, even after an update of Claude Code Plus brings a new
-one. The seen file keeps a short hash of the skill the steward was last told about. When the hash differs, or the seen
+A running steward keeps following the steward skill it loaded, even after an update of Agent Tower brings a new one. The seen file keeps a short hash of the skill the steward was last told about. When the hash differs, or the seen
 file is from a build that kept none, the turn also gives SKILL_CHANGED, which tells it to load the skill again.
 """
 
@@ -100,7 +99,7 @@ STOPPED = "not running"
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 RELAY = os.path.join(HOOKS, "steward-relay.py")
 # Where each agent's plugin keeps the supervisor skill: Claude Code's and Codex's beside the hooks folder
-# (<plugin>/skills/), OpenCode Agent Plus's one folder further up, beside the folder that holds the hooks. A skill is
+# (<plugin>/skills/), OpenCode's one folder further up, beside the folder that holds the hooks. A skill is
 # named after its folder, and an older plugin shipped this one as "steward".
 SKILLS = [os.path.join(os.path.dirname(HOOKS), "skills", name, "SKILL.md") for name in ("supervisor", "steward")] \
     + [os.path.join(os.path.dirname(os.path.dirname(HOOKS)), "skills", "supervisor", "SKILL.md")]
@@ -170,8 +169,8 @@ def states():
 
 
 def background(directory):
-    """Session ids with background work running, from the set a Claude Code Plus window wrote; empty when no running
-    window wrote one."""
+    """Session ids with background work running, from the set a window wrote; empty when no running window wrote
+    one."""
     try:
         with open(os.path.join(directory, WORKING_FILE), encoding="utf-8") as fh:
             d = json.load(fh)
@@ -214,8 +213,8 @@ def managed_by(table, sid):
 
 
 def lead_open(directory, lead):
-    """Whether a VS Code window shows steward `lead` now: by Claude Code Plus's window entries for a Claude Code
-    conversation, by Agent Tower's attention files for another agent's conversation."""
+    """Whether a VS Code window shows steward `lead` now: by Agent Tower's window entries for a Claude Code
+    conversation, by its attention files for another agent's conversation."""
     if steward_table.is_other(lead):
         return agent_states.shown(lead)
     return steward_table.shown(steward_table.open_windows(directory), lead)
@@ -232,12 +231,12 @@ def watched(lead, table, open_now=True, sid=""):
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
              % handoff_command()) if here and not steward_table.is_other(lead) else \
         "say in your reply where it seems to belong, so the user decides."
-    return ("Your lead supervisor is %s. It watches this conversation for the user through %s: it reads your work plan and "
-            "latest reply, and speaks for the user by %s messages here, which come as the user's own. Each such message "
-            "starts with the line %s. %s %s If a message plainly belongs elsewhere (meant for another conversation, "
-            "unrelated to the work here, or better done by another one), do not start background work for it here: %s"
-            % (steward_table.name_of(table, lead), "Claude Code Plus" if here else "Claude Code Plus and Agent Tower",
-               "typing" if here else "sending", FIRST_LINE_KEY if steward_table.is_other(lead) else FIRST_LINE, DECISIONS,
+    return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
+            "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "
+            "such message starts with the line %s. %s %s If a message plainly belongs elsewhere (meant for another "
+            "conversation, unrelated to the work here, or better done by another one), do not start background work for it "
+            "here: %s"
+            % (steward_table.name_of(table, lead), FIRST_LINE_KEY if steward_table.is_other(lead) else FIRST_LINE, DECISIONS,
                "Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where "
                "it sees them." if open_now else
                "It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the "

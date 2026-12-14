@@ -425,8 +425,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
-        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user's message.${notTicked('')}`,
-          'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user\'s message.']],
+        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was sent as the user's message.${notTicked('')}`,
+          'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was sent as the user\'s message.']],
       'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
   }
 

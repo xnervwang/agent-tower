@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The supervisor skill on what Claude Code Plus reports: a message queued because its panel did not answer, and the
- * notices for a queued message given up or whose delivery is unclear, a conversation that has stopped with rows in progress,
+ * The supervisor skill on what Agent Tower reports: no queue for a message, and the notices for a message whose delivery
+ * is unclear, a conversation that has stopped with rows in progress,
  * a turn the user started by typing in a conversation directly, and a conversation idle while a row waits on something
  * outside it that nothing watches.
  */
@@ -23,7 +23,7 @@ module.exports = async ({ eq, root }) => {
   const notices = flat((skill.split(/^## Notices$/m)[1] || '').split(/^## /m)[0]);
   eq([['"Queued, not sent yet:"', 'exits 0', 'Do not send it again by any means', 'When a newer message replaces it',
     '"This message replaces your earlier one, which the panel had not taken yet"', 'after 30 minutes, you get a notice']
-    .filter((x) => !step7.includes(x)),
+    .filter((x) => step7.includes(x)),
   ['the message you sent" and says the message "was not sent"', 'Send it again if it still applies',
     '"it is unclear whether the message you sent"', 'send the message again only if it is missing',
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
@@ -36,6 +36,6 @@ module.exports = async ({ eq, root }) => {
     '"Supervisor notice from OpenCode Agent Plus, not a message from the user"', '(opencode:<session id>)', 'lists only background commands and subagents', 'it cannot see detached commands or `opencode run` there']
     .filter((x) => !notices.includes(x))],
   [[], [], []],
-  'the supervisor skill covers a queued message and the notices about it, a conversation stopped with rows in progress, a turn '
+  'the supervisor skill says nothing of a queued message, and covers the notices about a message, a conversation stopped with rows in progress, a turn '
     + 'the user typed into a conversation directly, and a conversation idle while a row waits on something nothing watches');
 };

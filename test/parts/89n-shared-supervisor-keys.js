@@ -86,8 +86,8 @@ import steward_table as t
 table = t.read(sys.argv[1])
 print(json.dumps([sorted(table), t.lead_of(table, "${M}"), t.role_of(table, "${LEAD}", "${M}"), t.term_of(table, "${M}"), table.version,
   t.stewards_of(table, "${CXM}"), t.allowed("${CXM}"), t.label_of("${CXM}"), list(t.OTHER_SOURCES)]))`, [d]),
-    [[LEAD], LEAD, 'lead', 2, 4, [LEAD], true, 'Codex Plus', ['opencode', 'opencode-plus', 'codex']],
-    'a version 4 table reads as before, and a Codex conversation on its list is one a supervisor manages, labelled Codex Plus');
+    [[LEAD], LEAD, 'lead', 2, 4, [LEAD], true, 'Codex', ['opencode', 'opencode-plus', 'codex']],
+    'a version 4 table reads as before, and a Codex conversation on its list is one a supervisor manages, labelled Codex');
   }
 
   {

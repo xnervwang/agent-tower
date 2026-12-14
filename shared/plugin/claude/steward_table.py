@@ -27,8 +27,8 @@ conversation, whose session id keeps its case (src/steward-keys.js, the same pat
 another agent's conversation too: a key of "stewards", the lead, "was", "pending.to" and "tell.from" of a lead entry,
 and the steward of a ticket may each be either form. A version 4 table, which names only Claude Code stewards, reads as
 it always did. "paths" gives the plan file of each other agent's conversation, as the panel recorded it when the
-conversation was ticked; these hooks cannot ask Agent Tower where it is. A table Agent Tower writes, while Claude Code Plus
-is not installed, has a path for each Claude Code conversation too (plan_path()).
+conversation was ticked; these hooks cannot ask Agent Tower where it is. A table Agent Tower writes has a path for each
+Claude Code conversation too (plan_path()).
 
 A Windows file name cannot hold a colon, so a file kept for a conversation or a steward is named by file_name(key): a
 bare id as it is, and any other key with its colon made "__". A source id has no underscore, so the first "__" is
@@ -52,7 +52,7 @@ import supervisor_line
 
 STEWARDS_FILE = "stewards.json"
 WINDOWS_DIR = "windows"
-# Claude Code Plus rewrites a window's entry once a minute while the window is open.
+# Agent Tower rewrites a window's entry while the window is open (shared/host/window-entries.js).
 WINDOW_STALE_SECONDS = 120
 MAX_MANAGED = 100
 MAX_NAME = 200
@@ -61,7 +61,7 @@ KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$
 # OpenCode's conversations carry either of its two ids, "opencode" or the earlier "opencode-plus" (source_ids.py).
 OTHER_SOURCES = source_ids.OPENCODE_IDS + ("codex",)
 NEW_IN_5 = ("codex",)
-LABELS = dict({k: "OpenCode Agent Plus" for k in source_ids.OPENCODE_IDS}, codex="Codex Plus")
+LABELS = dict({k: "OpenCode" for k in source_ids.OPENCODE_IDS}, codex="Codex", **{CLAUDE: "Claude Code"})
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 # A Claude Code session id as Claude Code's plan_agent.SESSION_ID matches it.
 CLAUDE_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$")
@@ -90,8 +90,7 @@ def claude_plans(data=None):
 def plan_path(table, key, plans):
     """The plan file of conversation `key`: where the table recorded it, else for a Claude Code conversation its plan in
     `plans`, the folder of Claude Code's plans; "" for another agent's conversation the table has no path for. Agent
-    Tower records the path of every conversation it puts on a list; Claude Code Plus records one only for other agents'
-    conversations, whose plans it cannot find otherwise."""
+    Tower records the path of every conversation it puts on a list."""
     k = managed_id(key)
     if not k:
         return ""
@@ -137,7 +136,7 @@ def file_name(key):
 
 def kept_path(directory, key, suffix):
     """The path of the file kept for `key`: in `directory`, named by file_name() and `suffix`. A file named with the
-    other of OpenCode's ids (source_ids.file_names()), written before OpenCode Agent Plus moved to the id in use or by
+    other of OpenCode's ids (source_ids.file_names()), written before OpenCode moved to the id in use or by
     an older build, is renamed to the path above on the first lookup, unless a file is already there. If the rename
     fails, the file's present path is given."""
     name = file_name(key)
@@ -344,7 +343,7 @@ READ_WAIT_SECONDS = 0.2
 def read_whole(path):
     """Parse `path` as JSON; None when it is missing or does not parse. On Windows a read can fail, or find no file at all, at the moment
     a window renames the new file over the old one, and the window holds the lock directory <path>.lock all through it
-    (src/file-lock.js in Claude Code Plus); so a read that fails is tried again while the lock is there, for up to
+    (src/supervisors/lock.js in Agent Tower); so a read that fails is tried again while the lock is there, for up to
     READ_WAIT_SECONDS, and once more after it goes."""
     until = time.monotonic() + READ_WAIT_SECONDS
     free = 0
@@ -403,7 +402,7 @@ def stewards_of(table, sid):
 
 
 def open_windows(directory):
-    """The open windows' entries, as Claude Code Plus writes them: name, folders and the conversations shown."""
+    """The open windows' entries, as Agent Tower writes them: name, folders and the conversations shown."""
     out = []
     folder = os.path.join(directory, WINDOWS_DIR)
     try:
@@ -475,7 +474,7 @@ def title_of(table, key):
 
 
 def sender_of(text):
-    """(steward key, title) named by the first line of `text`, the line Claude Code Plus puts on a steward's message
+    """(steward key, title) named by the first line of `text`, the line Agent Tower puts on a steward's message
     (supervisor_line.py), or None."""
     got = supervisor_line.sender_of(text)
     return (got["key"], got["title"]) if got else None
