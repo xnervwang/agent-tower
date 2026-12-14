@@ -425,14 +425,15 @@
   }
 
   /* The parts of the second line of a claude --bg session's card: its state, for how long it has run or how long ago it
-     ended (with `ago(ms)`), its tokens while it runs and its cost once ended, and its id. */
+     ended (with `ago(ms)`), its tokens while it runs and its cost once ended ("no cost yet" while the engine still
+     waits for it, nothing once no cost will come), and its id. */
   function sessionMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const state = !t.ended && t.needs ? SESSION_WORDS.blocked : SESSION_WORDS[t.state] || String(t.state || '');
     const since = (ms, word, fresh) => { if (!(ms > 0)) return ''; const a = ago(ms); return a === 'now' ? fresh : word(a); };
     const when = t.ended ? since(t.endMs, (a) => `${a} ago`, 'just now') : since(t.startMs, (a) => `for ${a}`, 'just started');
     const tokens = !t.ended && t.tokens > 0 ? `${t.tokens < 1000 ? t.tokens : `${Math.round(t.tokens / 1000)}k`} tokens` : '';
-    const cost = t.ended && typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : '';
+    const cost = !t.ended ? '' : typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : t.costPending === true ? 'no cost yet' : '';
     return [state, when, tokens, cost, String(t.id || '')].filter(Boolean);
   }
 

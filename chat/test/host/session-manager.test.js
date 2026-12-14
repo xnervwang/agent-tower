@@ -660,6 +660,21 @@ test('Claude Code\'s detached commands, workers and claude --bg sessions keep th
   assert.deepStrictEqual(manager.snapshot(A).ended.map((b) => b.costUsd), [0.06], 'a later event of an ended session updates it in place');
 });
 
+test('an ended claude --bg session says the engine still waits for its cost until the cost comes or the engine gives up', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  const ended = (o) => c.fire({ type: 'background', id: 'c00adc6b', kind: 'session', title: 'bg', status: 'done', state: 'done', endedAt: 140, at: 141, ...o });
+  ended({ costPending: true });
+  const kept = () => manager.snapshot(A).ended.map((b) => [b.costPending === true, 'costUsd' in b ? b.costUsd : null]);
+  assert.deepStrictEqual(kept(), [[true, null]], 'while the engine waits, the session has no cost and says so');
+  ended({ costUsd: 0.04, costPending: true });
+  assert.deepStrictEqual(kept(), [[false, 0.04]], 'a cost puts an end to the wait, whatever else the event says');
+  ended({ costPending: true });
+  ended({});
+  assert.deepStrictEqual(kept(), [[false, null]], 'an event with neither says no cost will come');
+});
+
 test('a session that ends without having been heard of running is kept too, and at most twenty are', async () => {
   const { manager, made } = setup();
   await manager.open(A);
