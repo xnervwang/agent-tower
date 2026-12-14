@@ -25,11 +25,12 @@
  *                                the module cannot load a new list, the one it already has
  *   rewindModes(id)              Promise of what a rewind of it can take back: 'both', 'code', 'conversation'; [] when
  *                                its engine cannot rewind or the call fails
- *   rewindStage(id, messageId, opts?), rewindCommit(id), rewindClear(id), canRewind(id)
+ *   rewindStage(id, messageId, opts?), rewindCommit(id, opts?), rewindClear(id), canRewind(id)
  *                                rewinding to before a user message, opts.mode saying what goes back (contract.js):
- *                                stage lists the files ({ messageId, tracked, files, restored? }, OpenCode's having put
- *                                them back already), commit carries it out and resolves undefined or the new
- *                                conversation it goes on in ({ id }), clear undoes stage
+ *                                stage lists the files ({ messageId, tracked, files, restored?, modes? }, OpenCode's
+ *                                having put them back already), commit carries it out, in opts.mode when given, and
+ *                                resolves undefined or the new conversation it goes on in ({ id, warning? }), clear
+ *                                undoes stage
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
@@ -171,7 +172,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
       return typeof b.canRewind === 'function' && b.canRewind(id) === true ? ['conversation'] : [];
     }).then((l) => (Array.isArray(l) ? l : []), () => []),
     rewindStage: (id, messageId, opts) => (opts ? call('rewindStage', id, messageId, opts) : call('rewindStage', id, messageId)),
-    rewindCommit: (id) => call('rewindCommit', id),
+    rewindCommit: (id, opts) => (opts ? call('rewindCommit', id, opts) : call('rewindCommit', id)),
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),
     mcpList: () => call('mcpList'),
