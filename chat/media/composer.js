@@ -239,11 +239,13 @@
 
   /* What Esc does: close the open box, else close the list, else close the list of your messages, else stop a
      running turn. Null when there is nothing to do. */
-  function escapeAction({ box = false, menu = false, outline = false, status = 'idle' } = {}) {
+  /* `stops` false (agentTower.chat.escapeStops off): Esc only closes, as Claude Code's panel with
+     claudeCode.escapeStopsClaude off; the Stop button stops the turn. */
+  function escapeAction({ box = false, menu = false, outline = false, status = 'idle', stops = true } = {}) {
     if (box) return 'closeBox';
     if (menu) return 'closeMenu';
     if (outline) return 'closeOutline';
-    return status && status !== 'idle' ? 'abort' : null;
+    return stops !== false && status && status !== 'idle' ? 'abort' : null;
   }
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a

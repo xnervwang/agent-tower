@@ -1,0 +1,48 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for agentTower.chat.escapeStops: on, Esc stops a running turn; off, as Claude Code's panel with
+ * claudeCode.escapeStopsClaude off, Esc only closes menus and boxes and a request's hint no longer names it.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+
+test('Esc stops a running turn unless the setting is off; it closes what is open either way', () => {
+  assert.equal(C.escapeAction({ status: 'running' }), 'abort');
+  assert.equal(C.escapeAction({ status: 'running', stops: false }), null);
+  assert.equal(C.escapeAction({ status: 'running', stops: false, menu: true }), 'closeMenu');
+  assert.equal(C.escapeAction({ status: 'running', stops: false, box: true }), 'closeBox');
+  assert.equal(C.escapeAction({ status: 'idle' }), null);
+});
+
+test('the setting goes from package.json through the panel to the page\'s Esc and a request\'s hint', () => {
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
+  assert.equal(props['agentTower.chat.escapeStops'].default, true);
+  assert.match(HOST, /escapeStops: cfg\(\)\.get\('escapeStops'\) !== false/);
+  assert.match(HOST, /\['useCtrlEnterToSend', 'escapeStops', 'attachOpenFile', 'attachSelection'\]/, 'a change reaches the open pages');
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
+    listModels: async () => [], respond() {}, composer: () => ({ escapeStops: false }) });
+  try {
+    chat.postComposer();
+    assert.equal(panel.posted.filter((m) => m.type === 'composer').pop().escapeStops, false);
+  } finally { chat.dispose(); }
+  assert.match(PAGE, /stops: composerSet\.escapeStops !== false \}\);/);
+  assert.match(PAGE, /const escHint = \(\) => \(composerSet\.escapeStops !== false \? ' · Esc stops the turn' : ''\);/);
+  assert.equal((PAGE.match(/to answer\$\{escHint\(\)\}/g) || []).length, 2, 'both hints');
+});

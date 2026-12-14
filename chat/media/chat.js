@@ -1187,6 +1187,8 @@
   const images = [];
   const selections = [];
   let picked = [];
+  /* The end of a request's hint: Esc stops the turn, unless agentTower.chat.escapeStops is off. */
+  const escHint = () => (composerSet.escapeStops !== false ? ' · Esc stops the turn' : '');
   /* The message Up and Down brought back into the box: its place among sentTexts() (-1 for none). */
   const recall = { at: -1, draft: '' };
   /* Your own messages in this conversation, oldest first, for Up and Down. */
@@ -2400,7 +2402,7 @@
       return b;
     });
     entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
-    put(entry.hint, `Press 1 to ${list.length} to answer · Esc stops the turn`);
+    put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
 
   /* ---------- questions that ask to approve a tool's call, or that the agent answers itself (media/asks.js) ---------- */
@@ -2426,7 +2428,7 @@
     });
     entry.actions.append(...entry.decide);
     const n = entry.decide.length;
-    entry.hint = el('div', 'prompt-hint', `Press ${n === 2 ? '1 or 2' : `1 to ${n}`} to answer · Esc stops the turn`);
+    entry.hint = el('div', 'prompt-hint', `Press ${n === 2 ? '1 or 2' : `1 to ${n}`} to answer${escHint()}`);
     entry.result = el('div', 'perm-result');
     entry.el.append(meta, entry.heading, entry.desc, entry.actions, entry.hint, entry.result);
   }
@@ -5005,7 +5007,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle' });
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false });
       if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
@@ -6461,7 +6463,7 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
-      composerSet = { ctrlEnter: m.ctrlEnter === true, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
+      composerSet = { ctrlEnter: m.ctrlEnter === true, escapeStops: m.escapeStops !== false, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false };
       placeholder();
       renderAttachments();
     } else if (m.type === 'note') {

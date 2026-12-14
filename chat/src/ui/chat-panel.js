@@ -960,7 +960,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   postComposer() {
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
