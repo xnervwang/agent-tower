@@ -27,6 +27,8 @@ module.exports = async ({ eq, tmp, root }) => {
     parent_tool_use_id: parent, session_id: S, ...(meta ? { tool_use_result: meta } : {}) });
   const result = () => ({ type: 'result', subtype: 'success', stop_reason: 'end_turn', total_cost_usd: 0, usage: {}, session_id: S });
   const pendings = (evs) => evs.filter((e) => e.type === 'pending').map((e) => e.items);
+  /* A scheduled prompt's item without the fields other checks look at. */
+  const brief = (i) => (i.kind === 'wakeUp' ? { kind: i.kind, until: i.until, label: i.label } : { kind: i.kind, until: i.until, label: i.label, firedAt: i.firedAt, armed: i.armed });
   const of = (evs, type) => evs.filter((e) => e.type === type).map((e) => { const x = { ...e }; delete x.at; return x; });
 
   /* A command run in the background, from the call to its task's end */
@@ -137,15 +139,17 @@ module.exports = async ({ eq, tmp, root }) => {
       answer('c2', 'Scheduled recurring job j2.', { id: 'j2', recurring: true, durable: false, nextFireAt: at(1) + 20000, maxAgeMs: 30 * 86400000 }),
       result(),
     ]);
-    eq(pendings(evs).pop(), [{ kind: 'loop', until: at(1) + 20000, label: 'Poll the queue' }, { kind: 'timer', until: at(10), label: 'Check the build' },
+    eq(pendings(evs).pop(), [
+      { kind: 'loop', until: at(1) + 20000, label: 'Poll the queue', id: 'j2', prompt: 'Poll the queue', cron: '* * * * *', recurring: true, durable: false, firedAt: 0, armed: true },
+      { kind: 'timer', until: at(10), label: 'Check the build', id: 'j1', prompt: 'Check the build\nand report', cron: '0 0 1 1 *', recurring: false, durable: false, firedAt: 0, armed: true },
       { kind: 'wakeUp', until: at(20), label: 'waiting on the deploy' }],
     'a one-shot CronCreate is a timer, a recurring one a loop and ScheduleWakeup a wake-up, each with its time, by when it is due');
     evs = feedAll(m, [call('w2', 'ScheduleWakeup', { delaySeconds: 900, prompt: 'Look again', reason: '' }), answer('w2', 'Next wakeup scheduled.', { scheduledFor: at(25) })]);
     eq(pendings(evs).pop().filter((i) => i.kind === 'wakeUp'), [{ kind: 'wakeUp', until: at(25), label: 'Look again' }], 'a later wake-up replaces the earlier one');
     clock = at(1) + 20000;
     evs = feedAll(m, [{ type: 'command_lifecycle', command_uuid: 'x1', state: 'started', wakeup_source: 'schedule_wakeup', session_id: S }]);
-    eq(pendings(evs).pop()[0], { kind: 'loop', until: at(2) + 20000, label: 'Poll the queue' },
-      'once a recurring prompt fires, its next time is the next match of its cron expression, shifted as the program shifted the first');
+    eq(brief(pendings(evs).pop()[0]), { kind: 'loop', until: at(2) + 20000, label: 'Poll the queue', firedAt: at(1) + 20000, armed: true },
+      'once a recurring prompt fires, its next time is the next match of its cron expression, shifted as the program shifted the first, and it says when it fired');
     clock = at(10);
     evs = feedAll(m, [{ type: 'command_lifecycle', command_uuid: 'x2', state: 'started', wakeup_source: 'schedule_wakeup', session_id: S }]);
     eq(pendings(evs).pop().map((i) => i.kind), ['loop', 'wakeUp'], 'a one-shot prompt that fires is no longer pending');
@@ -168,14 +172,14 @@ module.exports = async ({ eq, tmp, root }) => {
         { id: 'j8', cron: '17 3 * * *', humanSchedule: 'Every day at 3:17 AM', prompt: 'Nightly', recurring: true, nextFireAt: at(600) },
       ] }),
     ]);
-    eq(pendings(evs).pop(), [{ kind: 'wakeUp', until: at(3), label: 'the deploy' }, { kind: 'loop', until: at(600), label: 'Nightly' }],
+    eq(pendings(evs).pop().map(brief), [{ kind: 'wakeUp', until: at(3), label: 'the deploy' }, { kind: 'loop', until: at(600), label: 'Nightly', firedAt: 0, armed: true }],
       'CronList\'s answer is the whole list: the wake-up keeps its kind and label, and a job made before is added');
-    eq(pendings(listed.processEnded()).pop(), [{ kind: 'loop', until: at(600), label: 'Nightly' }],
-      'when the process exits, only the prompt CronList gave without durable: false stays, since the program takes it up again');
+    eq(pendings(listed.processEnded()).pop().map(brief), [{ kind: 'loop', until: at(600), label: 'Nightly', firedAt: 0, armed: false }],
+      'when the process exits, only the prompt CronList gave without durable: false stays, since the program takes it up again, and nothing delivers it meanwhile');
     const plain = mapper();
     const fromText = feedAll(plain, [call('c8', 'CronCreate', { cron: '* * * * *', prompt: 'Tick', recurring: true }),
       answer('c8', 'Scheduled recurring job 0a1b2c3d (Every minute). Next run: Dec 1 10:01am. Session-only (not written to disk, dies when Claude exits).')]);
-    eq(pendings(fromText).pop(), [{ kind: 'loop', until: at(1), label: 'Tick' }], 'without the program\'s account of the call, its text gives the job and the cron expression its time');
+    eq(pendings(fromText).pop().map(brief), [{ kind: 'loop', until: at(1), label: 'Tick', firedAt: 0, armed: true }], 'without the program\'s account of the call, its text gives the job and the cron expression its time');
     const stale = mapper();
     feedAll(stale, [call('c9', 'CronCreate', { cron: '0 0 1 1 *', prompt: 'Once', recurring: false }), answer('c9', 'ok', { id: 'j9', recurring: false, nextFireAt: at(5) })]);
     clock = at(5) + B.STALE_MS + 1000;
@@ -240,7 +244,8 @@ module.exports = async ({ eq, tmp, root }) => {
       answer('bs1', 'Starting background service…\nbackgrounded · 1a2b3c4d\n  claude attach 1a2b3c4d    open in this terminal'),
       result(),
     ]);
-    eq([of(evs, 'background'), pendings(evs).pop()], [[{ type: 'background', id: '1a2b3c4d', kind: 'session', title: 'Write the nightly digest', status: 'running', state: 'working', toolId: 'bs1', tokens: 80 }],
+    eq([of(evs, 'background'), pendings(evs).pop()], [[{ type: 'background', id: '1a2b3c4d', kind: 'session', title: 'Write the nightly digest', status: 'running', state: 'working', toolId: 'bs1',
+      startedAt: T0, task: 'Write the nightly digest\nfrom the logs', detail: 'Reading', tokens: 80 }],
       [{ kind: 'subagent', label: 'Write the nightly digest' }]], 'a session the Bash call started runs under its job id, titled by its prompt, and is pending');
     eq(m.watching(), true, 'the mapper asks to be checked while the session runs');
     job('1a2b3c4d', { state: 'blocked', needs: 'Allow Bash: rm -rf build?', tokens: 120, name: 'nightly-digest', sessionId: 'f1e2d3c4-0000-4000-8000-000000000001', linkScanPath: transcript, updatedAt: new Date(T0).toISOString() });
@@ -319,7 +324,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const m = M.createMapper({ now });
     m.startTurn('t1');
     const evs = feedAll(m, [sys('init', { cwd, model: 'claude-x', tools: [] }), result()]);
-    eq(pendings(evs).pop(), [{ kind: 'loop', until: T0 + 60000, label: 'Mine' }], 'a conversation that starts again lists the durable prompt it scheduled before');
+    eq(pendings(evs).pop(), [{ kind: 'loop', until: T0 + 60000, label: 'Mine', id: 'd1', prompt: 'Mine', cron: '* * * * *', recurring: true, durable: true, firedAt: 0, armed: true }],
+      'a conversation that starts again lists the durable prompt it scheduled before');
     clock = T0;
   }
 };
