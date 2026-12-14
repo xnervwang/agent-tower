@@ -77,8 +77,9 @@ function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000, 
 
 /*
  * deps: d (dirs.js dirs()), version; client (more fields of the hello's `client`: the window's build and when it
- * loaded, handoff.js); start() (optional: without it a host that does not answer is an error); init(hello, direct)
- * (optional); shouldReconnect(); log; connectMs (20 s), reconnectMs (2 s).
+ * loaded, handoff.js); start() (optional: without it a host that does not answer is an error); mayStart() (optional:
+ * while it says no, a host that does not answer is an error with code 'notRunning' at once, and none is started);
+ * init(hello, direct) (optional); shouldReconnect(); log; connectMs (20 s), reconnectMs (2 s).
  */
 function createClient(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -160,7 +161,10 @@ function createClient(deps) {
         } catch (e) {
           if (got) { try { got.sock.destroy(); } catch (_) { /* gone */ } }
           if (!GONE.has(e && e.code) || Date.now() > until) throw e;
-          if (deps.start && (!startedAt || Date.now() - startedAt >= START_AGAIN_MS)) {
+          const may = !deps.mayStart || deps.mayStart();
+          /* One that is stopping still answers: it is waited for before saying that none runs. */
+          if (!may && !(e && e.code === 'stopping')) throw fail('notRunning', 'no conversation host runs, and none is started now');
+          if (may && deps.start && (!startedAt || Date.now() - startedAt >= START_AGAIN_MS)) {
             startedAt = Date.now();
             try { await deps.start(); } catch (err) { log(`starting the conversation host: ${err.message}`); }
           } else if (!deps.start) throw e;
