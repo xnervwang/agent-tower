@@ -568,7 +568,8 @@ function connectHost(options = {}) {
 
   /*
    * What the window reads by itself, on its timers and each time its lists are drawn: the session list, the engines'
-   * programs, OpenCode's folders and the session records of a backend that keeps its own. Once the user has stopped the
+   * programs, OpenCode's folders, the session records of a backend that keeps its own, and the import of an engine's
+   * archive, sections and pins into the session list (null until its engine runs). Once the user has stopped the
    * host (Stop Background Conversations), such a read starts no host: with none running, or only the one that is
    * stopping, it gives the answer it got last (`none` before any), and the user's next request of a conversation
    * starts the next host. A host another window started meanwhile is used again.
@@ -587,6 +588,7 @@ function connectHost(options = {}) {
     return r;
   }
   const READ_CALLS = new Set(['dataPaths', 'sessionStore']);
+  const READ_ENGINE_CALLS = new Set(['importSessions']);
 
   async function session(id, opts = {}) {
     const sid = String(id || '');
@@ -752,7 +754,10 @@ function connectHost(options = {}) {
     const remote = (k) => {
       if (typeof k !== 'string') return undefined;
       const cp = caps();
-      if (Array.isArray(cp.remoteCalls) && cp.remoteCalls.includes(k)) return (...args) => request('engineCall', { engine: eid, name: k, args: plain(args) });
+      if (Array.isArray(cp.remoteCalls) && cp.remoteCalls.includes(k)) {
+        return READ_ENGINE_CALLS.has(k) ? (...args) => read('engineCall', { engine: eid, name: k, args: plain(args) }, null)
+          : (...args) => request('engineCall', { engine: eid, name: k, args: plain(args) });
+      }
       if (Array.isArray(cp.remoteEvents) && cp.remoteEvents.includes(k)) {
         return (fn) => {
           const key = `${eid}:${k}`;
