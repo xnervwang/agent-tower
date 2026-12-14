@@ -38,12 +38,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => pend.length >= 2);
     eq(pend[1], [{ kind: 'command', label: 'sleep 600' }, { kind: 'timer', label: 'a reminder' }],
       'an item another part of the engine gives is added, and the changed list is sent again while the conversation is idle');
-    fs.writeFileSync(terminals, '');
+    /* One change at a time: a check reads the background terminals and then the parts, so with both changed at once it
+       could send the list with only one of them left out. */
     extraItems.delete(conv.id);
     await until(() => pend.length >= 3);
+    eq(pend[2], [{ kind: 'command', label: 'sleep 600' }], 'an item the part no longer gives leaves the list');
+    fs.writeFileSync(terminals, '');
+    await until(() => pend.length >= 4);
     const count = pend.length;
     await wait(200);
-    eq([pend[2], pend.length === count], [[], true], 'once nothing is left the list is sent empty, and not again while it stays the same');
+    eq([pend[3], pend.length === count], [[], true], 'once nothing is left the list is sent empty, and not again while it stays the same');
   } finally {
     await engine.dispose();
     features.splice(features.indexOf(part), 1);
