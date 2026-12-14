@@ -10,7 +10,7 @@
  * sent as Codex's page sends it; what /status shows (account.js statusInfo); the model provider named in the account rows
  * and the information box when it takes no OpenAI sign-in; a skill or plugin picked in the message box going with the
  * message; Show Status saying how far the work plan plugin is taken over; and the skill list beside the plans written,
- * as Codex Plus writes it, only once the conversation has had a turn, and judged again as that turn ends. The changes are
+ * only once the conversation has had a turn, and judged again as that turn ends. The changes are
  * read again from an engine started afresh, as after a reload.
  */
 const fs = require('fs');
@@ -110,7 +110,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       account.providerOf({}), account.providerOf(null)], [
       { id: 'made', name: 'Made-up model', region: '' }, { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' },
       { id: 'openai', name: 'OpenAI (ChatGPT sign-in or an API key)', region: '' }, null],
-    'the provider is config.toml\'s name for it, else Codex Plus\'s, with its region');
+    'the provider is config.toml\'s name for it, else the name Codex knows it by, with its region');
     const rows = (st) => account.viewOf({ state: { read: true, ...st } }).rows.map((r) => `${r.label}: ${r.value}`);
     eq([rows({ account: null, requiresOpenaiAuth: false, provider: { id: 'made', name: 'Made-up model', region: '' } }),
       rows({ account: { type: 'amazonBedrock' }, provider: { id: 'amazon-bedrock', name: 'Amazon Bedrock', region: 'us-west-2' } }),
@@ -326,7 +326,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w');
       id = conv.id;
       await engine._writeSkillList(id);
-      eq(fs.existsSync(fileOf(id)), false, 'before the first turn no list is written, so the first message gets no note of the search, as with Codex Plus');
+      eq(fs.existsSync(fileOf(id)), false, 'before the first turn no list is written, so the first message gets no note of the search');
       fs.writeFileSync(rollout, `${catalog}\n`);
       await conv.send('hi');
       for (let i = 0; i < 300 && !(read(id) && /last gave the model/.test(read(id).why)); i++) await wait(10);
