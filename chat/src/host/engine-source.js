@@ -203,6 +203,14 @@ function goalMarks(goal) {
   };
 }
 
+/* A row's leftRunning as counts, or null without any. */
+function leftOf(v) {
+  if (!v || typeof v !== 'object') return null;
+  const n = (x) => Math.max(0, Math.floor(Number(x) || 0));
+  const out = { detached: n(v.detached), codexExec: n(v.codexExec) };
+  return out.detached + out.codexExec > 0 ? out : null;
+}
+
 /* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
    Conversation among the row's actions. */
 function toSession(row, here, { goal = null, fork = false } = {}) {
@@ -219,6 +227,12 @@ function toSession(row, here, { goal = null, fork = false } = {}) {
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
   /* The agent's own unread mark, which only the agent clears (noteSeen). */
   if (row.unseen === true) out.unseen = true;
+  /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
+  const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
+  if (hover.length) out.hover = hover;
+  /* What one not open here left running: commands it detached and codex exec runs it started. */
+  const left = leftOf(row.leftRunning);
+  if (left) out.leftRunning = left;
   const marks = goalMarks(goal || row.goal);
   if (marks) out.badges = [marks.badge];
   const actions = [...(fork ? [FORK_OWN.id] : []), ...(marks ? marks.actions : [])];
@@ -243,6 +257,9 @@ function toSession(row, here, { goal = null, fork = false } = {}) {
     /* Another process runs it: the engine's list says so, and this window cannot drive it. */
     out.activity = row.status === 'waiting' ? 'waiting' : 'working';
     if (row.waitingFor && row.waitingFor.kind) out.waitingFor = { kind: row.waitingFor.kind === 'question' ? 'question' : 'permission' };
+  } else if (left && left.detached + left.codexExec > 0) {
+    /* No turn runs, but something it started still does: the list draws the green ring. */
+    out.activity = 'background';
   } else {
     out.activity = 'stopped';
     out.running = false;
