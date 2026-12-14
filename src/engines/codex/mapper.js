@@ -383,6 +383,8 @@ const hookTextOf = (item) => (item.fragments || []).map((f) => f && f.text).filt
 
 /* What Codex has that the page has no event of its own for, as `other` rows (src/engines/codex/native.js). */
 const native = require('./native');
+/* The row of a live turn's changes Codex sent none for (src/engines/codex/turn-changes.js). */
+const { createTurnChanges } = require('./turn-changes');
 
 /* A turn of a chain another turn began: a review's own turn, which runs inside the turn that asked for it, or the next
    turn of an active goal, which Codex starts after the turn before it has ended. */
@@ -398,10 +400,13 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
  * a turn. Without it the conversation gives them all.
  *
  * A turn's turnEnd lists its hook runs as `hookRuns` (native.js), each that finished in it, in order, the ones whose
- * output is no row of their own too: Codex's own page keeps them for the turn's Hook stats.
+ * output is no row of their own too: Codex's own page keeps them for the turn's Hook stats. A turn whose applied file
+ * changes Codex sent no turn/diff/updated for ends with the row a replay gives it, its paths relative to `cwd()`, the
+ * conversation's folder (turn-changes.js).
  */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null } = {}) {
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '' } = {}) {
   const tracker = native.createTracker();
+  const turnChanges = createTurnChanges();
   const streamed = new Set();
   /* Reasoning items whose summary is streaming, and those whose own text streamed as the reasoning for want of one. */
   const summarized = new Set();
@@ -439,6 +444,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   function onItem(item, phase, at, itemTurn = '') {
     if (!item || !item.id) return;
     const id = String(item.id);
+    if (phase === 'completed') turnChanges.item(item, itemTurn || turnId);
     switch (item.type) {
       /* A message of questions for the user whose text only lists them is their row alone. */
       case 'agentMessage':
@@ -528,6 +534,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (reason === 'error') ev.error = errorOf(turn.error);
         const runs = tracker.hookRuns(ev.turnId);
         if (runs.length) ev.hookRuns = runs;
+        const changed = turnChanges.end(ev.turnId, cwd(), at);
+        if (changed) emit(changed);
         turnId = '';
         streamed.clear();
         phases.clear();
@@ -579,6 +587,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       default: {
         const evs = tracker.notice(method, p || {}, at);
         if (!evs) return false;
+        if (method === 'turn/diff/updated' && evs.length) turnChanges.given((p && p.turnId) || turnId);
         for (const ev of evs) emit(ev);
         return true;
       }
