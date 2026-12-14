@@ -20,8 +20,17 @@
  *                             (prompt-cache.js), or null before the first model call
  *   statusInfo()              Promise of { sections, mcpServers, settingsErrors } (get_status, mcp_status and the
  *                             errors get_settings names in the settings files), or { error }
- *   sandboxInfo()             Promise of the sandbox's settings (get_sandbox_dialog), or { error }
+ *   sandboxInfo()             Promise of the sandbox's settings and what may be changed in them (get_sandbox_dialog,
+ *                             program-dialogs.js sandboxDialogOf), or { error }
  *   skillsInfo()              Promise of { skills } (get_skills_dialog), or { error }
+ *   setSandboxSetting(edit)   Promise of sandboxInfo()'s answer once the sandbox dialog shows `edit`, one of { mode },
+ *                             { allowUnsandboxedCommands }, { excludeCommand } (program-dialogs.js); with `pending`,
+ *                             `unconfirmed` and the panel's `notice` when it does not show it yet; rejects with the
+ *                             panel's or the program's words when the edit is not offered or not saved
+ *   setSkillState(name, state)  the same for a skill's state (on, name-only, user-invocable-only, off): Promise of
+ *                             skillsInfo()'s answer
+ *   restartProgram()          ends the conversation's program and starts it again, as the panel's Restart Claude does,
+ *                             for a program that could not load its plugins again; refused while a turn runs
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available } from the answer to
  *                             initialize, or null before it
  *   answerAutoDefault(choice) the user's answer to the offer to make auto mode the default: 'accept' switches the
@@ -37,7 +46,12 @@
  * call, as the call's result says. The fields go to a window through the conversation host as remoteFields, the calls
  * as remoteCalls (src/engines/contract.js).
  *
- * The engine adds listPlugins({ cwd, channel, available }) (program-dialogs.js) and setUserDialogs(kinds): the dialog
+ * The engine adds listPlugins({ cwd, channel, available, dataSizeOf }) (program-dialogs.js), whose row of Agent
+ * Tower's own work plan plugin says `workPlan: true`; installPlugin({ id, scope, cwd, channel }),
+ * uninstallPlugin({ id, scope, keepData, cwd, channel }) and setPluginEnabled({ id, enabled, scope, cwd, channel })
+ * (plugin-ops.js), each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
+ * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
+ * reloadPlugins(), which tells them only; and setUserDialogs(kinds): the dialog
  * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds), so that a
  * program never waits on a dialog no page shows. Every program starts with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING
  * unless its environment sets it, as Claude Code's panel starts it, so that the program keeps the file checkpoints the
@@ -51,6 +65,7 @@ const { cleanEnv } = require('./launch');
 const { createSessionChanges } = require('./session-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
+const ops = require('./plugin-ops');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -59,7 +74,9 @@ const ANSWER_READ_MS = 30000;
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode']);
-const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog']);
+const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
+  'setSandboxSetting', 'setSkillState', 'restartProgram']);
+const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'reloadPlugins', 'setUserDialogs']);
 
 /* The reason auto mode's classifier gave in a refused call's result `text`, or null when the result is not one. */
 function blockedReason(text) {
@@ -79,8 +96,10 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
  *   channels()         the engine's channels
  *   env                the extension's environment
  *   program()          Promise of the program a channel that names none starts
+ *   conversations()    the conversations open in the engine, whose programs a plugin change is told to
+ *   run                runs a command line (plugin-ops.js runCommand, the default), for the plugins' and the dialogs' writes
  */
-function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '' } = {}) {
+function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand } = {}) {
   const states = new WeakMap();
   /* The dialog kinds the pages draw. */
   let userDialogs = [];
@@ -123,6 +142,43 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     return s.proto;
   };
   const ask = async (c, subtype, fields = {}) => (await asker(c)).request(subtype, fields, { timeout: dialogs.ASK_MS });
+  /* How a command line of channel `name`'s program is started: launch(args) of launchOf(). */
+  const launcher = async (name) => {
+    const ch = pick(channels(), name);
+    const own = ch.program ? '' : await program().catch(() => '');
+    return (args) => launchOf(ch, { program: own, args, baseEnv: cleanEnv(env) });
+  };
+  /* One settings edit of `c` at a time, as the panel queues them. */
+  const queued = (c, fn) => {
+    const s = stateOf(c);
+    const next = (s.edits || Promise.resolve()).then(fn, fn);
+    s.edits = next.catch(() => {});
+    return next;
+  };
+  /* Tells every program that runs to load its plugins again; { told, failed }. */
+  const reloadAll = async () => {
+    const live = [];
+    for (const c of conversations()) { const s = states.get(c); if (s && s.proto && !s.proto.closed) live.push([c, s.proto]); }
+    const done = await Promise.all(live.map(([c, proto]) => ops.reloadProgram((sub, fields, o) => proto.request(sub, fields, o)).then(() => true, (e) => {
+      log(`the program of ${c.id} did not load its plugins again: ${(e && e.message) || e}`);
+      return false;
+    })));
+    return { told: done.length, failed: done.filter((x) => !x).length };
+  };
+  const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '' } = {}) => {
+    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel) });
+    for (const p of r.installed) if (p.id === ops.WORK_PLAN) p.workPlan = true;
+    return r;
+  };
+  /* A plugin write `fn(launch, cwd)` of the Plugins dialog, then the programs told and the plugins listed again. */
+  const pluginWrite = async (o, fn) => {
+    const opts = o && typeof o === 'object' ? o : {};
+    const cwd = typeof opts.cwd === 'string' && opts.cwd ? opts.cwd : process.cwd();
+    const channel = typeof opts.channel === 'string' ? opts.channel : '';
+    await fn(await launcher(channel), cwd, opts);
+    const reload = opts.reload === false ? null : await reloadAll();
+    return { ...(await listOf({ cwd, channel })), reload };
+  };
 
   const feed = (c, msg) => {
     const s = stateOf(c);
@@ -183,8 +239,42 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
           return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp), settingsErrors: dialogs.settingsErrorsOf(set) };
         } catch (e) { return errorOf(e); }
       };
-      c.sandboxInfo = async () => { try { return dialogs.sandboxOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
+      c.sandboxInfo = async () => { try { return dialogs.sandboxDialogOf(await ask(c, 'get_sandbox_dialog')) || errorOf(); } catch (e) { return errorOf(e); } };
       c.skillsInfo = async () => { try { return { skills: dialogs.skillsOf(await ask(c, 'get_skills_dialog')) }; } catch (e) { return errorOf(e); } };
+      c.setSandboxSetting = (edit) => queued(c, async () => {
+        const e = dialogs.sandboxEditOf(edit);
+        if (!e) throw ops.refused('Not a sandbox settings edit.', 'invalid');
+        const before = await ask(c, 'get_sandbox_dialog');
+        const why = dialogs.sandboxRefusal(before || {}, e);
+        if (why) throw ops.refused(why, 'locked');
+        const sources = before && typeof before.setting_sources === 'string' ? before.setting_sources : undefined;
+        if (sources !== undefined && !dialogs.SOURCES.test(sources)) throw ops.refused("Claude Code reported setting sources this extension doesn't know, so the change wasn't saved.");
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, rootArgs: sources !== undefined ? [`--setting-sources=${sources}`] : [],
+          subcommand: 'edit-sandbox-settings', input: e, what: 'the sandbox setting' });
+        const read = await dialogs.readUntil(() => ask(c, 'get_sandbox_dialog'), (d) => dialogs.sandboxShows(d, e));
+        return dialogs.settled(dialogs.sandboxDialogOf(read.value), { shown: read.shown, unconfirmed: done.unconfirmed }, 'value');
+      });
+      c.setSkillState = (name, state) => queued(c, async () => {
+        const n = typeof name === 'string' ? name : '';
+        if (!n || n.length > 500 || !dialogs.SKILL_STATES.includes(state)) throw ops.refused('Not a skill state edit.', 'invalid');
+        const before = await ask(c, 'get_skills_dialog');
+        const row = (before && Array.isArray(before.skills) ? before.skills : []).find((x) => x && x.name === n);
+        if (!row) throw ops.refused(`This session has no skill named ${n}.`, 'invalid');
+        const lock = dialogs.skillLockOf(row);
+        if (lock) throw ops.refused(lock, 'locked');
+        const handles = dialogs.skillHandlesOf(row.handles);
+        if (handles === null) throw ops.refused('Not a skill state edit.', 'invalid');
+        const done = await dialogs.runEdit({ launch: await launcher(c.channel()), run, cwd: c.cwd, subcommand: 'edit-skill-overrides',
+          input: { name: n, state, ...(handles ? { handles } : {}) }, what: 'the skill state' });
+        const read = await dialogs.readUntil(() => ask(c, 'get_skills_dialog'), (d) => !!d && Array.isArray(d.skills) && d.skills.some((x) => x && x.name === n && x.state === state));
+        return dialogs.settled({ skills: dialogs.skillsOf(read.value) }, { shown: read.shown, unconfirmed: done.unconfirmed }, 'state');
+      });
+      c.restartProgram = async () => {
+        if (c.status !== 'idle') throw ops.refused('Claude is working in this conversation. Restart it once the turn has ended.', 'busy');
+        if (typeof c.running === 'function' && c.running()) { c.stop(); await c.stopped(); }
+        await c.start();
+        return true;
+      };
       c.autoMode = () => {
         const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
         if (!info) return null;
@@ -216,18 +306,18 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     },
     /* The engine's own calls, and their names for its remoteCalls. */
     engineCalls: {
-      listPlugins: async ({ cwd = '', channel = '', available = false } = {}) => {
-        const ch = pick(channels(), channel);
-        const own = ch.program ? '' : await program().catch(() => '');
-        return dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, launch: (args) => launchOf(ch, { program: own, args, baseEnv: cleanEnv(env) }) });
-      },
+      listPlugins: (o) => listOf(o || {}),
+      installPlugin: (o) => pluginWrite(o, (launch, cwd, x) => ops.installPlugin({ launch, run, cwd, id: x.id, scope: x.scope === undefined ? 'user' : x.scope })),
+      uninstallPlugin: (o) => pluginWrite(o, (launch, cwd, x) => ops.uninstallPlugin({ launch, run, cwd, id: x.id, scope: x.scope, keepData: x.keepData === true })),
+      setPluginEnabled: (o) => pluginWrite(o, (launch, cwd, x) => ops.setPluginEnabled({ launch, run, cwd, id: x.id, enabled: x.enabled, scope: x.scope })),
+      reloadPlugins: () => reloadAll(),
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];
         return userDialogs.slice();
       },
     },
-    callNames: ['listPlugins', 'setUserDialogs'],
+    callNames: ENGINE_CALLS.slice(),
   };
 }
 
-module.exports = { createExtras, blockedReason, CHECKPOINTS_VAR, FIELDS, CALLS };
+module.exports = { createExtras, blockedReason, CHECKPOINTS_VAR, FIELDS, CALLS, ENGINE_CALLS };
