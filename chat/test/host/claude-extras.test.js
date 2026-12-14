@@ -428,7 +428,9 @@ test('a CLAUDE.md or a memory opens in the editor, and Restart Claude saves the 
   assert.deepEqual(shown.map((x) => x[0]), [claudeMd, memory]);
   assert.deepEqual(calls.filter((c) => c[0] === 'readMemoryFile').map((c) => c[1].path), [memory], 'a memory is read first, which checks the dialog lists it');
   assert.deepEqual(s.vscode.rec.commands.filter((c) => c[0] === 'revealFileInOS').map((c) => c[1].fsPath), [dir]);
-  assert.deepEqual(s.vscode.rec.infos.slice(-1)[0], ['Claude reads CLAUDE.md when a session starts. After editing, restart Claude to apply changes to the current session.', 'Restart Claude']);
+  assert.deepEqual(s.vscode.rec.infos.filter((x) => /^Claude reads/.test(x[0])),
+    [['Claude reads instruction files when a session starts. After editing, restart Claude to apply changes to the current session.', 'Restart Claude']],
+    'a memory other than the index opens with no note');
   pick('Restart Claude');
   await settle();
   assert.deepEqual(saved, [claudeMd], 'only the memory files opened from the dialog are saved');
@@ -449,6 +451,15 @@ test('a CLAUDE.md or a memory opens in the editor, and Restart Claude saves the 
   assert.deepEqual(saved, []);
   assert.deepEqual(s.posted('note').map((m) => m.text), [`${claudeMd} changed on disk after it was opened and was not saved, so Claude restarted with the file as last saved.`]);
   assert.deepEqual(calls.filter((c) => c[0] === 'restartProgram').length, 2);
+  /* The memory index, which the session reads when it starts: opened in the editor, and saved from the dialog. */
+  const notes = [];
+  s.vscode.window.showInformationMessage = async (m, ...items) => { notes.push([m.replace(/^\[[^\]]*\]\s*/, ''), ...items]); return undefined; };
+  s.chat.onMessage({ type: 'claudeOp', seq: 5, kind: 'memoryOpen', row: { name: 'MEMORY.md', path: memory } });
+  s.chat.onMessage({ type: 'claudeOp', seq: 6, kind: 'memoryWrite', row: { name: 'MEMORY.md', path: memory }, content: '- note\n', version: 'v1' });
+  s.chat.onMessage({ type: 'claudeOp', seq: 7, kind: 'memoryWrite', row: { name: 'note', path: memory }, content: 'note\n', version: 'v1' });
+  await settle();
+  assert.deepEqual(notes.sort(), [['Claude reads its memory index when a session starts. After editing, restart Claude to apply changes to the current session.', 'Restart Claude'],
+    ['Claude reads its memory index when a session starts. Restart Claude to apply changes to the current session.', 'Restart Claude']]);
   s.extras.dispose();
 });
 

@@ -300,7 +300,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'ruleRemove': own('removePermissionRule'); return conv.removePermissionRule(str(m.rule, RULE_MAX), str(m.behavior, 10), str(m.source, 40));
       case 'memorySetting': own('setMemorySetting'); return conv.setMemorySetting(str(m.setting, 40), m.enabled === true);
       case 'memoryRead': own('readMemoryFile'); return conv.readMemoryFile(rowOf(m.row));
-      case 'memoryWrite': own('writeMemoryFile'); return conv.writeMemoryFile(rowOf(m.row), str(m.content, MEMORY_MAX + 1), m.version);
+      case 'memoryWrite': {
+        own('writeMemoryFile');
+        const row = rowOf(m.row);
+        const r = await conv.writeMemoryFile(row, str(m.content, MEMORY_MAX + 1), m.version);
+        if (isIndex(row)) restartNotice('its memory index', 'Restart Claude');
+        return r;
+      }
       case 'memoryDelete': own('deleteMemoryFile'); return conv.deleteMemoryFile(rowOf(m.row), m.version);
       case 'memoryOpen': {
         /* A memory of the list: read first, which checks it is one the dialog lists, then shown in the editor. */
@@ -308,14 +314,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const row = rowOf(m.row);
         await conv.readMemoryFile(row);
         await openMemory(row.path);
+        if (isIndex(row)) restartNotice('its memory index', 'After editing, restart Claude');
         return { path: row.path };
       }
       case 'instructionsOpen': {
         own('memoryFileToOpen');
-        const row = rowOf(m.row);
-        const r = await conv.memoryFileToOpen(row);
+        const r = await conv.memoryFileToOpen(rowOf(m.row));
         await openMemory(r.path);
-        afterInstructions(str(row.label, 200) || path.basename(r.path));
+        restartNotice('instruction files', 'After editing, restart Claude');
         return r;
       }
       case 'memoryFolderOpen': {
@@ -368,10 +374,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     }
     if (changed.length) throw new Error(`${changed.join(', ')} changed on disk after it was opened and was not saved`);
   }
-  /* As Claude Code's panel does after opening a CLAUDE.md: says the session reads it when it starts, and on Restart
-     Claude saves the opened memory files and restarts the program. */
-  function afterInstructions(label) {
-    Promise.resolve(noticeTime.info(vscode, `Claude reads ${label} when a session starts. After editing, restart Claude to apply changes to the current session.`, 'Restart Claude'))
+  /* The memory index, which the session reads when it starts, as the other memories are not. */
+  const isIndex = (row) => row.name === 'MEMORY.md';
+  /* As Claude Code's panel does after an instruction file or the memory index is opened, and after the index is saved:
+     says the session reads it when it starts, and on Restart Claude saves the opened memory files and restarts the
+     program. */
+  function restartNotice(what, lead) {
+    Promise.resolve(noticeTime.info(vscode, `Claude reads ${what} when a session starts. ${lead} to apply changes to the current session.`, 'Restart Claude'))
       .then(async (pick) => {
         if (pick !== 'Restart Claude' || disposed) return;
         try { await saveOpened(); } catch (e) { say({ type: 'note', text: `${messageOf(e)}, so Claude restarted with the file as last saved.` }); }
