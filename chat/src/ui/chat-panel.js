@@ -396,6 +396,12 @@ class ChatPanel {
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
     this.readOnly = readOnlyOf(opts.readOnly);
+    /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
+       same way, with that sentence and no Retry. */
+    if (!this.readOnly) {
+      const own = readOnlyOf({ text: this.read('readOnly', '') });
+      if (own) this.readOnly = { ...own, child: true };
+    }
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
@@ -1298,7 +1304,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.sendReset();
         this.postRecent();
         this.postReadOnly();
+        this.postParent();
         break;
+      /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
+      case 'openParent': {
+        const p = this.parentOf();
+        if (!p || !this.links) break;
+        Promise.resolve().then(() => this.links.open(ownId.current(), p.id)).catch((err) => this.showError(err));
+        break;
+      }
       case 'retry':
         if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
@@ -1319,8 +1333,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.state.status !== 'idle') {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         }
+        /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
+          .then((r) => { if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message))); })
           .catch((err) => this.showError(err));
         break;
       }
@@ -1665,6 +1681,18 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   postReadOnly() {
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
+  /* The conversation that started this one, { id, title }, when it is a sub-agent's (the conversation's parent()). */
+  parentOf() {
+    const p = this.read('parent', null);
+    return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200) } : null;
+  }
+
+  postParent() {
+    const parent = this.parentOf();
+    if (this.ready && parent) this.post({ type: 'parent', parent, open: !!this.links });
   }
 
   showError(err) {

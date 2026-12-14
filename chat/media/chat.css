@@ -4228,6 +4228,38 @@ details.reasoning.aside > summary .label {
 /* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
    theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
    empty page's invitation to ask is left out. */
+/* A sub-agent's tab: a line above the log with a back arrow to the conversation that started it (chat.js applyParent). */
+.parent-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 8px 16px 0;
+}
+.parent-bar[hidden] {
+  display: none;
+}
+.parent-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+.parent-back:hover:not(:disabled) {
+  background: var(--pill);
+}
+.parent-label {
+  flex: none;
+  color: var(--muted);
+}
+.parent-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .held-bar {
   flex: none;
   display: flex;

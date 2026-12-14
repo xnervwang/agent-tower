@@ -21,7 +21,8 @@
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
- *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }; each carries the extension
+ *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
+ *               open }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
@@ -432,8 +433,13 @@
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
     const described = text(r.description).trim();
-    return { label: 'Allow', tool: `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
-      desc: command ? described || (detail !== command ? detail : '') : '', detail: !command && detail !== summary ? detail : '' };
+    /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
+       detail is not said again when it is that question. */
+    const asked = text(r.title).trim();
+    const headed = text(r.heading).trim();
+    const again = (d) => !!asked && d.trim() === asked;
+    return { label: headed || 'Allow', tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
+      desc: command ? described || (detail !== command && !again(detail) ? detail : '') : '', detail: !command && detail !== summary && !again(detail) ? detail : '' };
   }
   /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
      only the reasons that tell something, such as which part of a pipe needs approval. */
@@ -444,7 +450,7 @@
     const r = req && typeof req === 'object' ? req : {};
     const described = text(r.description).trim();
     const detail = text(r.detail).trim();
-    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || ANY_COMMAND_REASON.test(detail)) return '';
+    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || detail === text(r.title).trim() || ANY_COMMAND_REASON.test(detail)) return '';
     return detail;
   }
 
@@ -2928,10 +2934,13 @@
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
-        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. */
-        const grant = decided ? null : P.allowLabel(req);
-        put(entry.decide[1], grant ? grant.text : 'Allow in this project');
-        entry.decide[1].title = grant ? grant.title : '';
+        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
+           an agent lists itself (paintChoices) keep their own words. */
+        if (!entry.choiceKey) {
+          const grant = decided ? null : P.allowLabel(req);
+          put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+          entry.decide[1].title = grant ? grant.title : '';
+        }
         paintDeny(entry);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
@@ -4965,6 +4974,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (childNote) input.placeholder = childNote;
     const more = [];
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
@@ -5696,6 +5706,7 @@
      asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
      extension builds the page anew once the conversation opens here. */
   let heldBar = null;
+  let childNote = '';
   function applyReadOnly(m) {
     if (!heldBar) {
       heldBar = el('div', 'held-bar');
@@ -5715,7 +5726,33 @@
     document.body.classList.add('read-only');
     form.inert = true;
     form.setAttribute('aria-disabled', 'true');
-    form.title = 'This conversation is open elsewhere, so this tab only shows its history.';
+    form.title = m.child === true ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    /* A sub-agent's box says why it sends nothing, in its place for the words. */
+    childNote = m.child === true ? String(m.text || '') : '';
+    placeholder();
+  }
+
+  /* 'parent' { parent: { id, title }, open }: a sub-agent's tab has a line above the log with a back arrow to the
+     conversation that started it, as Codex's own page has; a click opens that conversation. */
+  let parentBar = null;
+  function applyParent(m) {
+    const p = m.parent && typeof m.parent === 'object' ? m.parent : null;
+    if (!p) { if (parentBar) parentBar.hidden = true; return; }
+    if (!parentBar) {
+      parentBar = el('div', 'parent-bar');
+      parentBar.id = 'parentBar';
+      const back = el('button', 'parent-back');
+      back.type = 'button';
+      back.append(icon('arrow-left'), el('span', 'parent-label', 'Parent chat'), el('span', 'parent-title'));
+      back.addEventListener('click', () => api.postMessage({ type: 'openParent' }));
+      parentBar.append(back);
+      document.body.insertBefore(parentBar, $('middle'));
+    }
+    parentBar.hidden = false;
+    const back = parentBar.querySelector('.parent-back');
+    back.disabled = m.open !== true;
+    back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
+    parentBar.querySelector('.parent-title').textContent = p.title || '';
   }
 
   /* ---------- messages from the extension ---------- */
@@ -5803,6 +5840,8 @@
       showNote(typeof m.text === 'string' ? m.text : '');
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+    } else if (m.type === 'parent') {
+      applyParent(m);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
