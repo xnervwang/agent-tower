@@ -32,9 +32,11 @@ const service = require('./service');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
-const { SELF } = require('../dependents');
+const brand = require('../../chat/src/brand');
 
 const CONTEXT = 'agentTower.supervisorsKept';
+/* The id of this extension, which the sources of its own chat pages give as theirs. */
+const SELF = `${brand.publisher}.${brand.packageName}`;
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
