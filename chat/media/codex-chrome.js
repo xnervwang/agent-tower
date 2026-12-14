@@ -181,6 +181,28 @@
     return { kind: 'model', stops: list.map((v) => ({ model: slug, effort: v, name: effortName(v) })), at: Math.max(0, list.indexOf(effort)) };
   }
 
+  /*
+   * Persistent as Codex's slider draws it, apart from the track: of a model's slider `s` (sliderOf), { track, persistent,
+   * on, at }: the stops of the track (all but Persistent), Persistent's stop or null, whether it is `effort`, and the
+   * track's stop in use (its last while Persistent is). Codex's default slider has no Persistent.
+   */
+  function persistentApart(s, effort) {
+    const stops = s && Array.isArray(s.stops) ? s.stops : [];
+    if (!s || s.kind !== 'model') return { track: stops, persistent: null, on: false, at: s ? s.at : 0 };
+    const persistent = stops.find((x) => x && x.effort === 'persistent') || null;
+    const track = stops.filter((x) => x && x.effort !== 'persistent');
+    const on = !!persistent && effort === 'persistent';
+    return { track, persistent, on, at: on ? Math.max(0, track.length - 1) : Math.max(0, track.findIndex((x) => x.effort === effort)) };
+  }
+  /* Where a second click on Persistent goes, as on Codex's slider: the effort it was picked from while the track has it,
+     else the track's last stop. */
+  function persistentBack(track, from) {
+    const list = Array.isArray(track) ? track : [];
+    return list.find((x) => x && x.effort === from) || list[list.length - 1] || null;
+  }
+  /* Codex's infinity mark on Persistent's button. */
+  const PERSISTENT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8c-1.2-1.6-2.3-2.6-3.6-2.6a2.6 2.6 0 0 0 0 5.2C5.7 10.6 6.8 9.6 8 8zm0 0c1.2 1.6 2.3 2.6 3.6 2.6a2.6 2.6 0 0 0 0-5.2C10.3 5.4 9.2 6.4 8 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
 
@@ -693,6 +715,8 @@
     }
     /* A reset under way: once the model is the one reset to, its effort is set too. */
     let pendingReset = null;
+    /* The effort Persistent was picked from, where its button goes back to. */
+    let persistentFrom = '';
     function followReset(e) {
       const r = pendingReset;
       if (!r) return;
@@ -711,29 +735,34 @@
       if (picked === null && defaults.set.length) picked = !defaults.set.includes(`${current}:${e.value}`);
       const s = e.given ? { kind: 'model', stops: e.values.map((v) => ({ model: current, effort: v.value, name: effortName(v.value) })), at: Math.max(0, e.values.findIndex((v) => v.value === e.value)) }
         : sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: e.value, picked: picked === true, efforts: e.values.map((v) => v.value) });
-      const n = s.stops.length;
-      const at = s.at;
+      /* Persistent is apart from the track, as on Codex's slider (persistentApart). */
+      const apart = persistentApart(s, e.value);
+      const stops = apart.track;
+      const n = stops.length;
+      const at = apart.at;
+      const all = n + (apart.persistent ? 1 : 0);
       const top = el('div', `cx-effort-head${s.kind === 'default' ? ' cx-effort-pair' : ''}`);
       if (s.kind === 'default') {
         const pair = el('span', 'cx-effort-pair-words');
         pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', 'cx-effort-pair-effort', ` ${effortName(e.value)}`));
         top.append(pair);
-      } else top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      } else top.append(el('span', `cx-effort-name${apart.on ? ' cx-orbit' : ''}`, effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
       const reset = resetButton(e);
       if (reset) top.append(reset);
       const track = el('div', 'cx-effort-track');
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(n));
-      track.setAttribute('aria-valuenow', String(at + 1));
+      track.setAttribute('aria-valuemax', String(all));
+      const place = apart.on ? all : at + 1;
+      track.setAttribute('aria-valuenow', String(place));
       const said = s.kind === 'default' ? s.stops[at].name : `${modelName ? `${modelName} ` : ''}${effortName(e.value)}`;
-      track.setAttribute('aria-label', `${said}, ${at + 1} of ${n}. Use Left and Right arrow keys to adjust power`);
+      track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
       track.tabIndex = 0;
       const fill = el('span', 'cx-effort-fill');
       fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
       track.append(fill);
-      s.stops.forEach((v, i) => {
-        const b = el('button', `effort-step cx-effort-stop${i === at ? ' current' : ''}`);
+      stops.forEach((v, i) => {
+        const b = el('button', `effort-step cx-effort-stop${i === at && !apart.on ? ' current' : ''}`);
         b.type = 'button';
         b.dataset.effort = v.effort;
         b.dataset.model = v.model;
@@ -748,10 +777,12 @@
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
+      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
-        pick(s.stops[Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
+        if (apart.on && k.key === 'ArrowRight') return;
+        pick(stops[apart.on ? n - 1 : Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
       });
       /* The stops are picked here, before the page's own handler, which sets only an effort of the model in use. */
       if (e.given || s.kind === 'default') {
@@ -762,12 +793,32 @@
           pick(s.stops.find((x) => x.model === b.dataset.model && x.effort === b.dataset.effort));
         });
       }
+      /* Persistent's button: a click goes to Persistent, and again back to the effort it came from (persistentBack). */
+      let row = track;
+      if (apart.persistent) {
+        row = el('div', `cx-effort-row${apart.on ? ' orbit' : ''}`);
+        const b = el('button', `cx-effort-persistent${apart.on ? ' current' : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitemcheckbox');
+        b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
+        b.setAttribute('aria-label', effortName('persistent'));
+        b.innerHTML = PERSISTENT_MARK;
+        /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
+        b.addEventListener('click', (c) => {
+          c.stopPropagation();
+          track.focus({ preventScroll: true });
+          if (apart.on) { pick(persistentBack(stops, persistentFrom)); return; }
+          persistentFrom = e.value;
+          pick(apart.persistent);
+        });
+        row.append(track, b);
+      }
       box.classList.add('cx-effort');
       /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
          Codex's slider. */
       const had = document.activeElement;
-      const focused = !!had && box.contains(had) && had.classList.contains('cx-effort-track');
-      box.replaceChildren(top, track);
+      const focused = !!had && box.contains(had) && (had.classList.contains('cx-effort-track') || had.classList.contains('cx-effort-persistent'));
+      box.replaceChildren(top, row);
       if (focused) track.focus({ preventScroll: true });
       return true;
     }
@@ -924,6 +975,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
 }));

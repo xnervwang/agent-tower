@@ -47,15 +47,19 @@
  *
  * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
- * 'codexEnter' { behavior }.
+ * 'codexEnter' { behavior } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
-const { pluginsForPage, mentionsOf } = require('./codex-composer');
+const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
+const { serverForPage } = require('./codex-chrome');
+const { initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS } = require('../../../src/engines/codex/review-init');
 /* The approval mode menu's question and Learn more, as a Codex page's own menu has them. */
 const CHROME = require('../../media/codex-chrome.js');
+/* The most MCP servers the home page's MCP list shows. */
+const MAX_SERVERS = 100;
 
 const COMMANDS = Object.freeze({
   newInSidebar: `${brand.prefix}.newCodexConversationInSidebar`,
@@ -314,8 +318,10 @@ function createCodexCmds(deps) {
     return { info: on('infoButton'), sound: { shown: !!(deps.sound && typeof deps.sound.set === 'function') && on('chimeButton'), on: chimes } };
   }
   /* The home page's asks: Codex's plugins for the window's folder (homePlugins), the files for the words after an @
-     (homeFiles), IDE context turned on or off (homeIde), the chimes muted or not (homeSound) and a value of its
-     information box copied (homeCopy). Resolves with the answer to post, or null. */
+     (homeFiles), IDE context turned on or off (homeIde), the chimes muted or not (homeSound), a value of its
+     information box copied (homeCopy), and its slash menu's Feedback (homeFeedback: { open: true } for the dialog's
+     kinds, else the report to send), MCP (homeMcp), Status (homeStatus) and Init (homeInit, with what the page picked).
+     Resolves with the answer to post, or null. */
   async function homeAsk(m) {
     const seq = Number(m && m.seq) || 0;
     if (m && m.type === 'homePlugins') {
@@ -343,6 +349,69 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeCopy' && typeof m.text === 'string' && vscode.env && vscode.env.clipboard) {
       try { await vscode.env.clipboard.writeText(m.text.slice(0, 2000)); } catch (err) { log(`codex commands: copying: ${(err && err.message) || err}`); }
     }
+    if (m && m.type === 'homeFeedback') return m.open === true ? { type: 'homeFeedbackOpen', kinds: await feedbackKinds() } : { type: 'homeFeedbackDone', ...(await homeFeedback(m)) };
+    if (m && m.type === 'homeMcp') return { type: 'homeMcp', seq, ...(await homeMcp()) };
+    if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus()) };
+    if (m && m.type === 'homeInit') return homeInit(m);
+    return null;
+  }
+  /* The kinds of the home page's Share feedback dialog: Codex's, else the six its page has. */
+  async function feedbackKinds() {
+    const e = codexEngine();
+    try {
+      const list = e && typeof e.feedbackKinds === 'function' ? await e.feedbackKinds() : null;
+      const kinds = (Array.isArray(list) ? list : []).filter((k) => k && typeof k.id === 'string' && k.id && typeof k.label === 'string' && k.label)
+        .map((k) => ({ id: k.id.slice(0, 40), label: k.label.slice(0, 80) }));
+      return kinds.length ? kinds : FEEDBACK_KINDS.map((k) => ({ ...k }));
+    } catch (_) { return FEEDBACK_KINDS.map((k) => ({ ...k })); }
+  }
+  /* The home page's Share feedback, sent as a conversation's page sends it once the user says yes to sending it to
+     OpenAI, with no conversation: the report and, with includeLogs, Codex's logs. */
+  async function homeFeedback(m) {
+    const fields = feedbackOf(m, await feedbackKinds());
+    if (fields.error) return { ok: false, error: fields.error };
+    const e = codexEngine();
+    if (!e || typeof e.sendFeedback !== 'function') return { ok: false, error: 'Codex has not started yet.' };
+    const what = fields.includeLogs ? 'your report and Codex\'s diagnostic logs' : 'your report';
+    const yes = await vscode.window.showWarningMessage('Send this feedback to OpenAI?', { modal: true, detail: `Codex sends ${what} to OpenAI, where they can be used to improve Codex.` }, SEND);
+    if (yes !== SEND) return { ok: false, cancelled: true };
+    try {
+      const r = await e.sendFeedback({ cwd: homeFolder(), ...fields });
+      const id = r && typeof r.feedbackId === 'string' ? r.feedbackId.slice(0, 200) : '';
+      return { ok: true, said: id ? `Feedback sent to OpenAI. Its ID is ${id}.` : 'Feedback sent to OpenAI.' };
+    } catch (err) {
+      log(`codex commands: the home page's feedback: ${(err && err.message) || err}`);
+      return { ok: false, error: String((err && err.message) || err).slice(0, 400) };
+    }
+  }
+  /* The home page's MCP list: Codex's MCP servers for the window's folder by name, each on or off and how it signs in. */
+  async function homeMcp() {
+    const e = codexEngine();
+    if (!e || typeof e.mcpServers !== 'function') return { servers: [], error: 'Codex has not started in this window' };
+    try {
+      const r = await e.mcpServers({ cwd: homeFolder() });
+      const servers = (r && Array.isArray(r.servers) ? r.servers : []).map(serverForPage).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_SERVERS);
+      return { servers };
+    } catch (err) {
+      log(`codex commands: the home page's MCP servers: ${(err && err.message) || err}`);
+      return { servers: [], error: String((err && err.message) || err).slice(0, 400) };
+    }
+  }
+  /* The home page's /status: what Codex's /status shows with no conversation, the account's rate limits. */
+  async function homeStatus() {
+    const e = codexEngine();
+    if (!e || typeof e.statusInfo !== 'function') return { error: 'Codex has not started yet.' };
+    try { return { status: statusForPage(await e.statusInfo('')), now: Date.now() }; } catch (err) { return { error: String((err && err.message) || err).slice(0, 400) }; }
+  }
+  /* The home page's /init: with an AGENTS.md in the window's folder already, nothing is sent and the page says so; else a
+     new conversation is sent Codex's request to write one, with what the home page picked, as Codex's home page submits
+     its composer with that request in place of its words. */
+  async function homeInit(m) {
+    const folder = homeFolder();
+    if (!initOffered(folder, os.homedir())) return null;
+    if (hasAgentsFile(folder)) return { type: 'homeToast', text: INIT_EXISTS };
+    const o = m && typeof m === 'object' ? m : {};
+    await startInSidebar({ text: INIT_PROMPT, mode: o.mode, plan: o.plan === true, files: o.files, model: o.model, effort: o.effort, ide: typeof o.ide === 'boolean' ? o.ide : null, mentions: o.mentions });
     return null;
   }
   /* The home page follows IDE context turned on another chat page at once, as Codex's does. */
@@ -379,7 +448,8 @@ function createCodexCmds(deps) {
     let ide = null;
     try { ide = deps.ideContext && typeof deps.ideContext.on === 'function' ? deps.ideContext.on() !== false : null; } catch (_) { ide = null; }
     return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
-      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}), tools: homeTools() };
+      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}), tools: homeTools(),
+      init: initOffered(cwd, os.homedir()) };
   }
   /* newConversationModel()'s answer as the home page takes it, every field checked. */
   function modelForPage(m) {
@@ -559,7 +629,13 @@ function createCodexCmds(deps) {
       const inner = composer ? { onMessage: composer.onMessage, dispose: composer.dispose } : null;
       const own = {
         onMessage(msg) {
-          if (msg && msg.type === 'codexCmdsReady') { tellEnter(me); return true; }
+          /* Once loaded, the page hears its Enter and where it is: Codex's page takes the background of where it is,
+             the editor's in a tab and the side bar's in the sidebar. */
+          if (msg && msg.type === 'codexCmdsReady') {
+            tellEnter(me);
+            try { post({ type: 'codexPlace', where: inSidebar() ? 'sidebar' : 'tab' }); } catch (_) { /* the page is gone */ }
+            return true;
+          }
           if (msg && msg.type === 'codexComposerFocus') { focus(msg.on === true); return true; }
           return inner && typeof inner.onMessage === 'function' ? inner.onMessage(msg) : false;
         },
