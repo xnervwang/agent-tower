@@ -37,6 +37,7 @@ const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
+const { createTempRetry, waitText } = require('./temp-retry');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -596,6 +597,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      complete again, or its source first lists it. */
   const tempSeenHere = new Set();
   let tempTimer = null, tempDeleting = null;
+  const tempRetry = createTempRetry({ now });
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
   const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
   /* sourceId -> Set of its temporary session ids, from the store. */
@@ -650,6 +652,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!r || !r.temp) return;
     setTemp([[r.sourceId, r.sessionId]], null);
     tempSeenHere.delete(key);
+    tempRetry.clear(key);
     say(`session list: "${r.title || r.sessionId}" is kept as an ordinary conversation`);
     schedule(0);
   }
@@ -657,6 +660,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const r = rows.get(key);
     if (!r || !r.temp) return;
     const at = now();
+    tempRetry.clear(key);
     setTemp([[r.sourceId, r.sessionId]], Object.assign({}, r.temp, { closedAt: r.temp.closedAt || at, deleteAt: at }));
     r.temp = Object.assign({}, r.temp, { closedAt: r.temp.closedAt || at, deleteAt: at });
     deleteDueTemps().catch((err) => say(`session list: deleting a temporary conversation: ${(err && err.message) || err}`));
@@ -724,7 +728,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function armTempTimer() {
     if (tempTimer) { clearTimeout(tempTimer); tempTimer = null; }
     if (closed) return;
-    const next = [...rows.values()].filter((r) => r.temp && r.temp.deleteAt > 0).reduce((m, r) => Math.min(m, r.temp.deleteAt), Infinity);
+    const next = [...rows.values()].filter((r) => r.temp && r.temp.deleteAt > 0).reduce((m, r) => Math.min(m, Math.max(r.temp.deleteAt, tempRetry.at(r.key))), Infinity);
     if (!Number.isFinite(next)) return;
     tempTimer = setTimeout(() => { tempTimer = null; schedule(0); }, Math.min(Math.max(0, next - now()) + 50, 2 ** 31 - 1));
     if (tempTimer.unref) tempTimer.unref();
@@ -735,7 +739,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function deleteDueTemps() {
     if (tempDeleting) return tempDeleting;
     if (closed || (host.trusted && !host.trusted())) return Promise.resolve({ ran: false });
-    const due = [...rows.values()].filter((r) => r.temp && r.temp.deleteAt > 0 && r.temp.deleteAt <= now() && !openNow(r));
+    const due = [...rows.values()].filter((r) => r.temp && r.temp.deleteAt > 0 && r.temp.deleteAt <= now() && !openNow(r) && !tempRetry.waiting(r.key));
     if (!due.length) return Promise.resolve({ ran: false });
     const release = sweepLock();
     if (!release) { schedule(5000); return Promise.resolve({ ran: false }); }
@@ -751,8 +755,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), { temporary: true });
         for (const res of results) {
           const r = rows.get(keyOf(e.id, res.sessionId)) || {};
-          if (res.outcome === 'done') { tempSeenHere.delete(keyOf(e.id, res.sessionId)); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
-          else left.push(`"${r.title || res.sessionId}" (${res.reason || res.outcome})`);
+          if (res.outcome === 'done') { tempSeenHere.delete(keyOf(e.id, res.sessionId)); tempRetry.clear(keyOf(e.id, res.sessionId)); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
+          else left.push(`"${r.title || res.sessionId}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(keyOf(e.id, res.sessionId)))})`);
         }
         dropDeleted(e, results);
       }
@@ -761,7 +765,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } finally { release(); }
     if (deleted.length) say(`session list: deleted temporary conversation${deleted.length === 1 ? '' : 's'} ${deleted.map((t) => `"${t}"`).join(', ')}`);
     if (left.length) say(`session list: temporary conversation${left.length === 1 ? '' : 's'} left for the next try: ${left.join(', ')}`);
-    schedule(0);
+    /* A refresh right away only when something went; the next try waits for its time (temp-retry.js). */
+    if (deleted.length) schedule(0); else armTempTimer();
     return { ran: true, deleted: deleted.length, left: left.length };
   }
 
