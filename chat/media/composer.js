@@ -12,6 +12,9 @@
   else root.ChatComposer = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   /* A command being typed: `/` at the very start of the input and no space before the caret. */
+  /* The most commands the slash menu lists for one query. */
+  const COMMANDS_SHOWN = 300;
+
   function slashToken(text, caret) {
     const t = String(text || '');
     const at = typeof caret === 'number' ? caret : t.length;
@@ -21,8 +24,9 @@
     return { start: 0, end: at, query: head.slice(1) };
   }
 
-  /* Commands matching a query, best first: name prefix, then name substring, then description substring. */
-  function filterCommands(commands, query, limit = 30) {
+  /* Commands matching a query, best first: name prefix, then name substring, then description substring; the menu
+     scrolls through all of them, as Claude Code's panel lists every command. */
+  function filterCommands(commands, query, limit = COMMANDS_SHOWN) {
     const q = String(query || '').toLowerCase();
     const list = Array.isArray(commands) ? commands.filter((c) => c && typeof c.name === 'string') : [];
     const score = (c) => {
@@ -558,6 +562,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { COMMANDS_SHOWN, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));

@@ -136,6 +136,8 @@
  */
 const path = require('path');
 const fs = require('fs');
+/* The most commands kept for an agent's slash menu before its program lists them. */
+const KNOWN_COMMANDS = 300;
 /* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
@@ -421,6 +423,10 @@ class ChatPanel {
     this.lastKey = '';
     this.options = this.readOptions();
     this.commands = this.read('commands', []);
+    /* Before its program lists them (Claude Code does once it runs), the commands its agent listed last, so that the
+       slash menu has them from the start, as Claude Code's panel: `commandsStore` { get(engine), set(engine, list) }. */
+    this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
+    if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
@@ -687,6 +693,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     if (ev && ev.type === 'commands') {
       this.commands = Array.isArray(ev.commands) ? ev.commands : [];
+      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS)); } catch (_) { /* not kept */ } }
       if (this.ready) this.postCommands();
       return;
     }
@@ -1106,6 +1113,14 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
+  /* The commands the store keeps for this conversation's agent, [] for none. */
+  knownCommands() {
+    let list = [];
+    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode') : []; } catch (_) { list = []; }
+    return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
+      .map((c) => ({ name: c.name, description: String(c.description || '') }));
+  }
+
   read(name, fallback) {
     try {
       const v = typeof this.conversation[name] === 'function' ? this.conversation[name]() : fallback;

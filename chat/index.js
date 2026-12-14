@@ -507,6 +507,8 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
+  /* The slash commands each agent listed last (ChatPanel's commandsStore), under this key and the engine's id. */
+  const COMMANDS_KEY = 'chat.knownCommands';
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
@@ -662,6 +664,7 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
       /* Slash commands the host runs for this tab. */
