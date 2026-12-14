@@ -50,6 +50,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - `,` and `.` go to your previous and next message while no text field has the focus.
 - Up and Down in an empty message box bring back the messages you sent in the conversation. Change one and it goes as a new message.
 - Shift+Tab in the message box moves the permission mode on to the next one.
+- Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
 - In the `/` list, Enter runs the command you moved to with the arrow keys, or one of the page's own that you typed in full; otherwise it sends what you typed. Tab puts the highlighted command in the box.
 - `@` lists files and folders. A folder goes in as `@<folder>/`. Files git ignores are left out while `agentTower.chat.respectGitIgnore` is on.
 - A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**.

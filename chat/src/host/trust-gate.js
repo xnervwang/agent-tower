@@ -69,7 +69,8 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
       return undefined;
     },
   };
-  subs.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false, webviewOptions: { retainContextWhenHidden: true } }));
+  /* enableFindWidget: Ctrl+F (Cmd+F) finds words in the conversation, as Claude Code's panel does. */
+  subs.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false, webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true } }));
 
   /* The same for the sidebar's views: view -> [disposables] while one shows the Restricted Mode page. */
   let realView = null;
