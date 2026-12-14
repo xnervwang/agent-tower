@@ -6,7 +6,7 @@
 /*
  * What only a window can do, asked of the windows connected to the conversation host (wire.js): closing a chat tab,
  * bringing one to the front, opening a conversation in a window, putting a draft on a plan row or a message in a
- * conversation's box, archiving. A window says which of these it takes with the request `windowActions { names }`;
+ * conversation's box, archiving, changing the model of a conversation a window shows. A window says which of these it takes with the request `windowActions { names }`;
  * the host then sends it the notification `windowAction { id, name, args }`, and the window answers with the request
  * `windowResult { id, result }`.
  *
@@ -23,7 +23,7 @@ const crypto = require('crypto');
 
 const ACTION_MS = 60000;
 /* The names a window may take. */
-const NAMES = Object.freeze(['close', 'reveal', 'openHere', 'draft', 'deliver', 'archive', 'temporary']);
+const NAMES = Object.freeze(['close', 'reveal', 'openHere', 'draft', 'deliver', 'archive', 'temporary', 'setModel']);
 const NO_WINDOW = Object.freeze({ outcome: 'noWindow', reason: 'no VS Code window is connected to the conversation host' });
 const NOT_HERE = 'notHere';
 

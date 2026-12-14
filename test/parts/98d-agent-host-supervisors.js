@@ -105,6 +105,29 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r4 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Never asked for.', term }));
     eq(r4 && r4.outcome, 'refused', 'a request the supervisor made no call for is refused');
 
+    /* A model change: the window that shows the conversation makes it, as its chat tab would; with none, the host. */
+    const askModel = async (model) => {
+      const at = Date.now();
+      h.host.records.get(`opencode:${S}`).conv.lastUserAt = at;
+      await until(() => (svc.sessions().find((c) => c.key === kS) || {}).lastUserAt === at);
+      await h.api.send(`opencode:${S}`, `call ${JSON.stringify({ name: 'supervise_model', input: { key: kC, model } })}`);
+      const id = crypto.randomUUID();
+      fs.writeFileSync(path.join(svc.dir, 'relay', `${id}.v4.json`), JSON.stringify({ id, action: 'model', to: kC, text: '', model, effort: '', at: Date.now(), seq: 1,
+        steward: kS, term, caller: kS, via: 'tool', call: { tool: 'supervise_model', text: '', key: kC, model, effort: '' } }));
+      return resultOf(svc.dir, id);
+    };
+    const shownModel = [];
+    const w = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100, actions: {
+      setModel: (a) => { shownModel.push([a.sessionId, a.model, a.by && a.by.key]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: 'Fake', from: { model: 'fake/model', effort: '' } }; },
+    } });
+    await w.running();
+    const m1 = await askModel('fake/other');
+    eq([m1 && m1.outcome, m1 && m1.label, shownModel], ['set', 'Fake', [[C, 'fake/other', kS]]], 'a window that shows the conversation changes its model, and says how it went');
+    w.dispose();
+    await until(() => h.api.windows() === 0);
+    const m2 = await askModel('fake/model');
+    eq([m2 && m2.outcome, shownModel.length], ['unchanged', 1], 'with no window the host does it, and says when the conversation uses that model already');
+
     await h.host.close({});
     eq(owner.holder(owner.fileOf(shared)), null, 'a host that closes hands everything back');
   }

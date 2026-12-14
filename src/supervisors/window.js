@@ -253,6 +253,10 @@ function create(deps) {
     draft: ({ sourceId, sessionId, row, text, from }) => call('answerDraft', { sourceId, sessionId, row, text, from }, no('this window has no Answer view')),
     deliver: ({ sourceId, sessionId, text }) => (shownHere(sourceId, sessionId) ? call('deliver', { sourceId, sessionId, text }, no('nothing in this window delivers it')) : notHere('this window does not show it')),
     archive: async ({ sourceId, sessionIds }) => ({ outcome: 'done', reason: '', results: await call('archive', { sourceId, sessionIds }, []) }),
+    /* As the chat tab's own picker does, so the tab shows the new model and the user is told here. */
+    setModel: ({ sourceId, sessionId, model, effort, by }) => (shownHere(sourceId, sessionId)
+      ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
+      : notHere('this window does not show it')),
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }

@@ -25,8 +25,9 @@
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`)
  *   setModel(hostKey, { model, effort })
- *                          the result shape of src/set-model.js resultOf(); for a conversation the host does not have
- *                          open, the choice is kept for when it opens (the backend's keepSupervisorChoice)
+ *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
+ *                          model and effort already; for a conversation the host does not have open, the choice is kept
+ *                          for when it opens (the backend's keepSupervisorChoice)
  *   rename(hostKey, title) { outcome: 'done' } or 'refused' with a reason
  *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
  *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
@@ -196,7 +197,7 @@ function createModuleApi(inner) {
       const id = key.slice(key.indexOf(':') + 1);
       if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');
       const kept = await Promise.resolve(b.keepSupervisorChoice(id, { model: want, effort: level })).catch(() => false);
-      return kept ? out('kept', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
+      return kept ? out('set', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
     }
     const conv = rec.conv;
     const from = { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : '', effort: effortOf(conv) };
@@ -207,8 +208,11 @@ function createModuleApi(inner) {
       const mine = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && require('../engines/index').engineOfModel(m) === rec.engine);
       const found = mine.find((m) => m.id === want) || mine.find((m) => m.invokeId === want || m.id.endsWith(`/${want}`)) || mine.find((m) => String(m.name || '').toLowerCase() === want.toLowerCase());
       if (!found) return out('refused', `${LABELS[rec.engine] || rec.engine} has no model named "${want}"`, { from });
-      try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
       label = String(found.name || found.id);
+      if (found.id === from.model && (!level || level === from.effort)) return out('unchanged', '', { model: from.model, effort: from.effort, label, from });
+      if (found.id !== from.model) { try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); } }
+    } else if (level === from.effort) {
+      return out('unchanged', '', { model: from.model, effort: from.effort, from });
     }
     if (level) {
       const opt = (() => { try { return (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); } catch (_) { return null; } })();
@@ -219,7 +223,7 @@ function createModuleApi(inner) {
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
-    return out('submitted', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
+    return out('set', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
   }
 
   async function rename(hostKey, title) {

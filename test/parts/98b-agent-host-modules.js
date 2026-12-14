@@ -80,7 +80,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   eq(await api.rename(`opencode:${id}`, '  a  new   name '), { outcome: 'done', reason: '' }, 'rename() renames through the engine');
   eq(fake.records.get(id).title, 'a new name', 'with the spaces of the title folded');
   const m = await api.setModel(`opencode:${id}`, { model: 'fake/model' });
-  eq([m.outcome, m.model, m.from.model], ['submitted', 'fake/model', 'fake/model'], 'setModel() sets a model the engine lists');
+  eq([m.outcome, m.model, m.from.model], ['unchanged', 'fake/model', 'fake/model'], 'setModel() answers unchanged for the model the conversation uses already');
   eq((await api.setModel(`opencode:${id}`, { model: 'nope' })).outcome, 'refused', 'and refuses one it does not');
 
   /* ── Window actions ── */
