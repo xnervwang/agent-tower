@@ -10,6 +10,8 @@
  * for each turn (chat.js workingVerb).
  *
  *   verbsFor({ setting, engine, claudeSetting })   the words, built-in ones first; claudeSetting() reads Claude Code's
+ *   listedFor({ setting, engine, claudeSetting })  only the words listed and their mode, { mode, verbs }, or null: a
+ *                                                  Claude Code page adds them to Claude Code's own words in 'append'
  *   claudeSetting(config)                          spinnerVerbs in <config>/settings.json, or null
  */
 const fs = require('fs');
@@ -28,9 +30,16 @@ function clean(v) {
   return verbs.length ? { mode: v.mode === 'replace' ? 'replace' : 'append', verbs } : null;
 }
 
-function verbsFor({ setting, engine, claudeSetting = () => null } = {}) {
+/* The words the settings list and how they combine, { mode, verbs }, or null when they list none: the setting's, or
+   for a Claude Code conversation Claude Code's own when the setting lists none. */
+function listedFor({ setting, engine, claudeSetting = () => null } = {}) {
   let v = clean(setting);
   if (!v && engine === 'claude') { try { v = clean(claudeSetting()); } catch (_) { v = null; } }
+  return v;
+}
+
+function verbsFor(opts = {}) {
+  const v = listedFor(opts);
   if (!v) return BUILT_IN.slice();
   return v.mode === 'replace' ? v.verbs : [...new Set([...BUILT_IN, ...v.verbs])];
 }
@@ -39,4 +48,4 @@ function claudeSetting(config) {
   try { return JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).spinnerVerbs || null; } catch (_) { return null; }
 }
 
-module.exports = { verbsFor, claudeSetting, clean, BUILT_IN, MAX_VERBS, MAX_LENGTH };
+module.exports = { verbsFor, listedFor, claudeSetting, clean, BUILT_IN, MAX_VERBS, MAX_LENGTH };

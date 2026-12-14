@@ -1363,8 +1363,10 @@
   let sideFrame = 0;
   /* Focus view and the pinned prompt, as the extension's settings have them; `toggle` shows the Focus button. */
   let view = { focus: false, pin: true, toggle: false };
-  /* The words of the working line (verbs). */
+  /* The words of the working line (verbs), and apart from them the words the settings list with their mode
+     ({ mode, listed }, null when the host sends none), which a Claude Code page combines with Claude Code's own. */
   let verbs = [];
+  let verbsOwn = null;
   /* The conversation the right-click menu acts on (menuOf). */
   let menuSession = '';
   /* The right-click menu's items follow what it is opened on: a link, a link to a file, or words selected in a reply. VS
@@ -5940,10 +5942,16 @@
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
       const word = P.workingVerb(verbs, head.turnStartedAt);
-      /* A Claude Code turn reads as Claude Code's panel has it, with no clock: one of Claude Code's own verbs while the
-         settings list no words (claudeVerb), else the word picked from them. */
+      /* A Claude Code turn reads as Claude Code's panel has it, with no clock: one of Claude Code's own verbs, with the
+         words the settings list added to them in 'append' mode, as Claude Code adds its spinnerVerbs (claudeVerb), or
+         one of those words alone in 'replace' mode. A host that sends the words only combined: the word picked from
+         them once they list any. */
       const listed = verbs.some((w) => w !== 'Working');
-      const lead = AGENT === 'Claude Code' ? (listed ? `${word}…` : claudeVerb(head.turnStartedAt))
+      const ccLead = () => {
+        if (verbsOwn) return verbsOwn.mode === 'replace' ? `${P.workingVerb(verbsOwn.listed, head.turnStartedAt)}…` : claudeVerb(head.turnStartedAt, verbsOwn.listed);
+        return listed ? `${word}…` : claudeVerb(head.turnStartedAt);
+      };
+      const lead = AGENT === 'Claude Code' ? ccLead()
         : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
       statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
@@ -5961,8 +5969,13 @@
     'Wrangling'];
   let verbTurn = null;
   let verbWord = '';
-  function claudeVerb(turnAt) {
-    if (verbTurn !== turnAt || !verbWord) { verbTurn = turnAt; verbWord = CLAUDE_VERBS[Math.floor(Math.random() * CLAUDE_VERBS.length)]; }
+  /* `extra` are words the settings add to Claude Code's own ('append'). */
+  function claudeVerb(turnAt, extra = []) {
+    if (verbTurn !== turnAt || !verbWord) {
+      const pool = extra.length ? [...new Set([...CLAUDE_VERBS, ...extra])] : CLAUDE_VERBS;
+      verbTurn = turnAt;
+      verbWord = pool[Math.floor(Math.random() * pool.length)];
+    }
     return `${verbWord}…`;
   }
 
@@ -7578,6 +7591,8 @@
       }
     } else if (m.type === 'verbs') {
       verbs = (Array.isArray(m.verbs) ? m.verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
+      const listed = (Array.isArray(m.listed) ? m.listed : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
+      verbsOwn = (m.mode === 'append' || m.mode === 'replace') && listed.length ? { mode: m.mode, listed } : null;
       renderStatus();
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */

@@ -1336,7 +1336,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.view && typeof this.view.workingVerbs === 'function') {
       let verbs = [];
       try { verbs = this.view.workingVerbs(this.conversation && this.conversation.engine); } catch (_) { verbs = []; }
-      this.post({ type: 'verbs', verbs: (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100) });
+      /* The words listed, apart, and their mode: a Claude Code page adds them to Claude Code's own words in 'append'. */
+      let listed = null;
+      try { listed = typeof this.view.workingList === 'function' ? this.view.workingList(this.conversation && this.conversation.engine) : null; } catch (_) { listed = null; }
+      const words = (list) => (Array.isArray(list) ? list : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
+      const own = listed && (listed.mode === 'append' || listed.mode === 'replace') ? { mode: listed.mode, listed: words(listed.verbs) } : null;
+      this.post({ type: 'verbs', verbs: words(verbs), ...(own && own.listed.length ? own : {}) });
     }
   }
 
