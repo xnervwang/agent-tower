@@ -1116,7 +1116,7 @@
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
-    openMenu: (m) => { menu = m; renderMenu(); },
+    openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
   let fileSeq = 0;
@@ -4918,6 +4918,7 @@
 
   function renderStatus() {
     if (view.focus) tickFocusLines();
+    if (CX) CX.tickTimeline();
     if (!head || head.status === 'idle') {
       /* Questions the agent left in its reply wait for the next message once the turn is over. */
       const asked = !!head && head.asking > 0;

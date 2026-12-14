@@ -324,3 +324,58 @@ test('chat.js lets the part open /approve\'s list and pick from it', () => {
   assert.match(PAGE, /openMenu: \(m\) => \{ menu = m; renderMenu\(\); \},/);
   assert.match(PAGE, /if \(CX && CX\.owns\(menu\.kind\)\) \{\n {6}const put = CX\.accept\(menu, it, input\.value\);/);
 });
+
+const RUN = (id, turn, at, extra = {}) => ({ id, kind: 'tool', turn, at, doneAt: at + 500, state: 'done', ...extra });
+const REVIEW = (id, turn, at, extra = {}) => ({ id, kind: 'other', otherKind: 'item/autoApprovalReview/completed', turn, at, doneAt: at + 200, state: 'done', title: 'Auto-review approved', ...extra });
+
+test('a turn\'s rows of automatic review fold into one line in front of the first, which counts what it denied', () => {
+  const items = [{ id: 'u1', kind: 'user', turn: 't1', at: 1000 }, RUN('c1', 't1', 1500), REVIEW('r1', 't1', 1600),
+    REVIEW('r2', 't1', 2000, { state: 'error', title: "Command declined by auto-review: /bin/bash -lc 'rm -rf /var/tmp/ledger-cache'" }),
+    REVIEW('r3', 't1', 2500, { state: 'error', title: 'Auto-review timed out' }), { id: 'x1', kind: 'text', turn: 't1', at: 4000 },
+    { id: 'u2', kind: 'user', turn: 't2', at: 9000 }, RUN('c2', 't2', 9100)];
+  const folds = CX.reviewFolds(items);
+  assert.deepEqual([...folds.keys()], ['t1'], 'only a turn with such rows');
+  assert.deepEqual(folds.get('t1'), { turn: 't1', before: 'r1', ids: ['r1', 'r2', 'r3'], denied: 1, startAt: 1000, endAt: 4000 });
+  const secs = (ms) => `${Math.round(ms / 1000)}s`;
+  assert.deepEqual(CX.foldWords(folds.get('t1'), false, 0, secs), { label: 'Worked for 3s', denied: '1 denied action',
+    tip: 'Auto-review denied 1 action. View the action and why it was denied.' });
+  assert.equal(CX.foldWords({ ...folds.get('t1'), denied: 2 }, true, 8000, secs).label, 'Working for 7s', 'while the turn runs');
+  assert.equal(CX.foldWords({ ...folds.get('t1'), denied: 2 }, false, 0, secs).denied, '2 denied actions');
+  assert.equal(CX.foldWords({ ...folds.get('t1'), denied: 0 }, false, 0, secs).denied, '');
+});
+
+test('the fold is open while its turn runs, folded once it is over, and a click opens and folds it', () => {
+  const log = el('div', 'log');
+  const items = [{ id: 'u1', kind: 'user', turn: 't1', at: 1000 }, RUN('c1', 't1', 1500), REVIEW('r1', 't1', 1600, { state: 'running', doneAt: null, title: 'Auto-reviewing' })];
+  const entries = items.map((it) => { const e = entryOf(it); log.append(e.el); return e; });
+  let busy = true;
+  const { part } = makePart({ entries: () => entries, busy: () => busy, now: () => 4000, secs: (ms) => `${Math.round(ms / 1000)}s` });
+  part.paintTimeline();
+  const line = log.children[2];
+  assert.equal(line.classList.contains('cx-worked'), true, 'the line goes in front of the first review row');
+  assert.equal(line.textContent.startsWith('Working for 3s'), true);
+  assert.equal(entries[2].el.classList.contains('cx-review-out'), false, 'open while the turn runs');
+  assert.equal(line.getAttribute('aria-expanded'), 'true');
+  items[2] = REVIEW('r1', 't1', 1600);
+  entries[2].item = items[2];
+  busy = false;
+  part.tickTimeline();
+  assert.equal(entries[2].el.classList.contains('cx-review-out'), true, 'folded once the turn is over');
+  assert.equal(line.textContent.startsWith('Worked for 1s'), true);
+  assert.equal(entries[1].el.classList.contains('cx-review-out'), false, 'a call of the turn stays');
+  line.click();
+  assert.equal(entries[2].el.classList.contains('cx-review-out'), false, 'a click opens it');
+  line.click();
+  assert.equal(entries[2].el.classList.contains('cx-review-out'), true, 'another folds it');
+  part.paintTimeline();
+  assert.equal(log.all((c) => c.classList.contains('cx-worked')).length, 1, 'one line per turn');
+  entries.splice(2, 1);
+  log.children.splice(log.children.indexOf(line), 1);
+  part.paintTimeline();
+  assert.equal(log.all((c) => c.classList.contains('cx-worked')).length, 0, 'gone with its rows');
+});
+
+test('chat.js tells the part whether a turn runs and asks it to tick with the status line', () => {
+  assert.match(PAGE, /busy: \(\) => !!head && head\.status !== 'idle', now: \(\) => hostNow\(\), secs: seconds,/);
+  assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(view\.focus\) tickFocusLines\(\);\n {4}if \(CX\) CX\.tickTimeline\(\);/);
+});

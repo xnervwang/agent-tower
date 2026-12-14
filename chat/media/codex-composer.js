@@ -8,8 +8,8 @@
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
  * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
  * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
- * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, and
- * the list of /approve. The host's side is
+ * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, the
+ * list of /approve, and the rows of automatic review folded into each turn's Worked for. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -211,6 +211,48 @@
       else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = { kind: it.otherKind, item: it };
     }
     return out;
+  }
+
+  /* Automatic review's rows of a turn (src/engines/codex/approvals.js reviewOf), folded into a line in front of the
+     first of them as Codex's panel folds them into the turn's Worked for: by turn, { turn, before (the id of the first
+     row), ids, denied (how many actions it denied), startAt, endAt (when the turn's rows began and last ended) }.
+     `items` are the log's items in order. */
+  const REVIEW_KIND = /^item\/autoApprovalReview\//;
+  const DENIED_TITLE = /^(Command|File change) declined by auto-review\b|^Auto-review denied\b/;
+  const isReview = (it) => !!it && it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || ''));
+  function reviewFolds(items) {
+    const out = new Map();
+    const span = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.turn == null) continue;
+      const t = span.get(it.turn) || { startAt: Infinity, endAt: 0 };
+      if (it.at) t.startAt = Math.min(t.startAt, it.at);
+      t.endAt = Math.max(t.endAt, it.doneAt || it.at || 0);
+      span.set(it.turn, t);
+      if (!isReview(it)) continue;
+      let f = out.get(it.turn);
+      if (!f) { f = { turn: it.turn, before: it.id, ids: [], denied: 0 }; out.set(it.turn, f); }
+      f.ids.push(it.id);
+      if (it.state === 'error' && DENIED_TITLE.test(String(it.title || ''))) f.denied += 1;
+    }
+    for (const [turn, f] of out) {
+      const t = span.get(turn);
+      f.startAt = Number.isFinite(t.startAt) ? t.startAt : 0;
+      f.endAt = t.endAt;
+    }
+    return out;
+  }
+  /* What a fold's line says, as Codex's panel words it: Working for while its turn runs, Worked for once it is over,
+     and how many actions automatic review denied, with the line's tooltip. `secs` writes a span of milliseconds. */
+  function foldWords(f, running, now, secs) {
+    const n = f.denied;
+    const time = f.startAt ? secs(Math.max(0, (running ? now : f.endAt) - f.startAt)) : '';
+    return {
+      label: time ? `${running ? 'Working' : 'Worked'} for ${time}` : running ? 'Working' : 'Worked',
+      denied: n ? `${n} denied action${n === 1 ? '' : 's'}` : '',
+      tip: !n ? '' : n === 1 ? 'Auto-review denied 1 action. View the action and why it was denied.'
+        : `Auto-review denied ${n} actions. View the actions and why they were denied.`,
+    };
   }
 
   /* What /approve's list says above the denied actions, in Codex's words. */
@@ -540,7 +582,80 @@
       stopBox = box;
     }
 
-    /* What the log's rows say beyond each row: the stop banner, and its row folded away meanwhile. */
+    /* ---- automatic review's rows, folded into Worked for ---- */
+
+    /* A turn's fold line goes in front of its first review row. It is open while the turn runs and folded once it is
+       over, as Codex's panel folds a turn's work, until the user opens or folds it; the rows it holds show only while it
+       is open. */
+    const foldOf = new Map();
+    const opened = new Map();
+    let busyWas = null;
+    const busyNow = () => (typeof deps.busy === 'function' ? !!deps.busy() : false);
+    const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+    const secsOf = (ms) => (typeof deps.secs === 'function' ? deps.secs(ms) : `${Math.round(ms / 1000)}s`);
+    function foldRow(turn) {
+      const r = { turn, el: el('div', 'cx-worked tl') };
+      r.el.setAttribute('role', 'button');
+      r.el.tabIndex = 0;
+      r.label = el('span', 'cx-worked-label');
+      r.chev = el('span', 'chev');
+      r.denied = el('span', 'cx-worked-denied');
+      r.deniedWords = el('span', '');
+      r.denied.append(icon('circle-slash'), r.deniedWords);
+      r.el.append(r.label, r.chev, r.denied);
+      const toggle = () => { opened.set(turn, !r.open); paintTimeline(); };
+      r.el.addEventListener('click', toggle);
+      r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      return r;
+    }
+    function paintFold(r) {
+      const w = foldWords(r.fold, r.running, now(), secsOf);
+      const cls = `cx-worked tl${r.open ? ' open' : ''}${r.running ? ' running' : ''}`;
+      if (r.el.className !== cls) r.el.className = cls;
+      if (r.label.textContent !== w.label) r.label.textContent = w.label;
+      r.denied.hidden = !w.denied;
+      if (r.deniedWords.textContent !== w.denied) r.deniedWords.textContent = w.denied;
+      r.el.title = w.tip || (r.open ? 'Fold automatic review away' : 'Show what automatic review did');
+      r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+    }
+    function placeFolds(entries) {
+      const items = entries.map((e) => e && e.item);
+      const folds = reviewFolds(items);
+      const byId = new Map();
+      let last = null;
+      for (const e of entries) {
+        if (!e || !e.item) continue;
+        byId.set(e.item.id, e);
+        if (e.item.turn != null) last = e.item.turn;
+      }
+      const busy = busyNow();
+      busyWas = busy;
+      for (const [turn, r] of foldOf) {
+        if (folds.has(turn)) continue;
+        r.el.remove();
+        foldOf.delete(turn);
+      }
+      for (const [turn, f] of folds) {
+        const anchor = byId.get(f.before);
+        if (!anchor || !anchor.el) continue;
+        let r = foldOf.get(turn);
+        if (!r) { r = foldRow(turn); foldOf.set(turn, r); }
+        r.fold = f;
+        r.running = busy && turn === last;
+        r.open = opened.has(turn) ? opened.get(turn) : r.running;
+        paintFold(r);
+        if (anchor.el.previousElementSibling !== r.el) anchor.el.before(r.el);
+        for (const id of f.ids) { const e = byId.get(id); if (e && e.el) e.el.classList.toggle('cx-review-out', !r.open); }
+      }
+    }
+    /* Each second while a turn runs: the time on its fold, and the folds again once the conversation is idle. */
+    function tickTimeline() {
+      if (busyWas !== null && busyNow() !== busyWas) { paintTimeline(); return; }
+      for (const r of foldOf.values()) if (r.running) paintFold(r);
+    }
+
+    /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
+       automatic review. */
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item));
@@ -549,6 +664,7 @@
       if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
+      placeFolds(entries);
     }
 
     /* ---- the /status box ---- */
@@ -713,6 +829,7 @@
       createOther,
       fillOther,
       paintTimeline,
+      tickTimeline,
       createSuggestion,
       fillSuggestion,
       openFirst,
@@ -761,5 +878,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, create };
 }));
