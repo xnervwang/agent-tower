@@ -4580,6 +4580,12 @@ body[data-off~="replyDuration"] .figures.only-dur {
 }
 /* agentTower.chat.conversationNavigation, agentTower.chat.infoButton, agentTower.chat.chimeButton and
    agentTower.chat.contextMeter: chat.js shows and hides these with `hidden`, which this outranks. */
+body[data-off~="contextShare"] .figures .fig.contextShare,
+body[data-off~="cost"] .figures .fig.cost,
+body[data-off~="modelName"] .figures .fig.modelName,
+body[data-off~="subAgentTags"] .from-sub,
+body[data-off~="focusViewButton"] #focusBtn,
+body[data-off~="viewFilter"] #subBtn,
 body[data-off~="conversationNavigation"] #rail,
 body[data-off~="conversationNavigation"] #outline,
 body[data-off~="infoButton"] #infoBtn,

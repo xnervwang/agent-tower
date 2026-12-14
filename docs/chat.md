@@ -153,6 +153,12 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the front of its figures |
+| `agentTower.chat.contextShare` | `true` | Shows the share of the context window among a turn's figures, such as `ctx 5%` |
+| `agentTower.chat.cost` | `true` | Shows the cost among a turn's figures, such as `cost $0.19` |
+| `agentTower.chat.modelName` | `true` | Shows the model and effort among a turn's figures |
+| `agentTower.chat.subAgentTags` | `true` | Shows the name of the subagent a row came from beside the row |
+| `agentTower.chat.focusViewButton` | `true` | Shows the **Focus** button in the message box's toolbar; Ctrl+Alt+F works either way |
+| `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar |

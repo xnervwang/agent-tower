@@ -983,28 +983,43 @@
     return true;
   }
 
+  /* The setting that turns each of a turn's figures after its duration off: the share of the context, the cost, and
+     the model with its effort (view-model figuresText writes them in that order). */
+  const FIGURE_PARTS = Object.freeze([[/^ctx /, 'contextShare'], [/^cost /, 'cost']]);
+  const figurePart = (s) => { const f = FIGURE_PARTS.find(([re]) => re.test(s)); return f ? f[1] : 'modelName'; };
+
   /* A turn's figures (view-model figuresText) into `el`: the duration, when the text begins with it, in a span of its
-     own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. */
-  function figuresInto(el, item) {
+     own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. Each other
+     figure is a span of its own, and those whose setting `off` names are left out, so that no separator is left over. */
+  function figuresInto(el, item, off = []) {
     const text = String((item && item.text) || '');
     el.textContent = '';
     el.classList.remove('only-dur');
     const m = item && item.durationMs >= 1000 ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
-    if (!m) { el.textContent = text; return; }
     const doc = el.ownerDocument;
-    const dur = doc.createElement('span');
-    dur.className = 'dur';
-    dur.textContent = m[1];
-    el.appendChild(dur);
-    const rest = text.slice(m[0].length);
-    if (!rest) { el.classList.add('only-dur'); return; }
-    const sep = doc.createElement('span');
-    sep.className = 'dur-sep';
-    sep.textContent = m[2];
-    el.append(sep, doc.createTextNode(rest));
+    const rest = m ? text.slice(m[0].length) : text;
+    const parts = rest ? rest.split(' \u00b7 ').filter((p) => !off.includes(figurePart(p))) : [];
+    if (m) {
+      const dur = doc.createElement('span');
+      dur.className = 'dur';
+      dur.textContent = m[1];
+      el.appendChild(dur);
+      if (!parts.length) { el.classList.add('only-dur'); return; }
+      const sep = doc.createElement('span');
+      sep.className = 'dur-sep';
+      sep.textContent = ' \u00b7 ';
+      el.appendChild(sep);
+    }
+    parts.forEach((p, i) => {
+      if (i) el.appendChild(doc.createTextNode(' \u00b7 '));
+      const s = doc.createElement('span');
+      s.className = `fig ${figurePart(p)}`;
+      s.textContent = p;
+      el.appendChild(s);
+    });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, figurePart, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1117,6 +1132,8 @@
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
+  /* The parts of the page a setting turns off, as the last 'parts' message named them. */
+  const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */
   const ordered = [];
   /* For each turn, the latest row that is neither the user's message nor the figures; the figures are drawn on it. */
@@ -3261,7 +3278,7 @@
         break;
       }
       case 'figures': {
-        P.figuresInto(entry.el, item);
+        P.figuresInto(entry.el, item, partsOff());
         const parts = [];
         if (item.turnCostUsd != null) parts.push(`This turn: $${item.turnCostUsd.toFixed(item.turnCostUsd < 0.01 ? 3 : 2)}`);
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
@@ -6553,6 +6570,9 @@
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */
       document.body.dataset.off = (Array.isArray(m.off) ? m.off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)).join(' ');
+      /* The figures are written again without those turned off; with the subagent filter off every row shows. */
+      for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
+      if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

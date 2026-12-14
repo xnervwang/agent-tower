@@ -66,6 +66,12 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.contextMeter` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextShare` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.cost` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.modelName` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.subAgentTags` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.focusViewButton` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.viewFilter` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
