@@ -49,6 +49,7 @@ const MAC = process.platform === 'darwin';
 const WINDOWS = process.platform === 'win32';
 /* The key of Focus the Message Box and Back to the Editor: Cmd+Esc on macOS, Ctrl+Esc on Linux. */
 const FOCUS_KEY = process.platform === 'darwin' ? 'Meta+Escape' : 'Control+Escape';
+const FOCUS_NAME = FOCUS_KEY.replace('Escape', 'Esc');
 const MOD = MAC ? 'Meta' : 'Control';
 
 async function run(ctx) {
@@ -197,6 +198,8 @@ async function run(ctx) {
   fs.rmSync(target, { force: true });
   await f.fill('#input', real ? 'Use your write tool to create the file auto-edit.txt in the current folder, with the single word OTTER as its whole content. Do not run any command.'
     : 'Fix the failing test.');
+  /* A file an earlier step left open would go with the message, and the fake backend answers a file by reading it. */
+  if (await f.evaluate(() => { const c = document.getElementById('ctxPill'); return !!c && !c.hidden && c.classList.contains('on'); })) await f.click('#ctxDrop');
   let asked = 0;
   const n11c = await userCount(f);
   await f.press('#input', 'Enter');
@@ -308,7 +311,7 @@ async function run(ctx) {
     return null;
   };
   const focused = await until(async () => ((await activeChat()) ? focusedBox() : null), 15000);
-  check(!!focused, `${WINDOWS ? 'Focus the Message Box' : 'Meta+Esc in the editor'} moves to the message box of the chat tab in front`);
+  check(!!focused, `${WINDOWS ? 'Focus the Message Box' : `${FOCUS_NAME} in the editor`} moves to the message box of the chat tab in front`);
   const inFront = () => call('const e = vscode.window.activeTextEditor; const t = vscode.window.tabGroups.activeTabGroup.activeTab; return { editor: e ? e.document.uri.fsPath : "", tab: t ? t.label : "", text: !!t && t.input instanceof vscode.TabInputText };');
   const isBack = async () => { const a = await inFront(); return a.text && a.editor && path.relative(a.editor, notes) === '' ? a : null; };
   /* VS Code takes a moment to note that the text editor lost the focus; pressed before it has, the key focuses the box
@@ -321,7 +324,7 @@ async function run(ctx) {
     await viaUi('agentTower.chat.blurInput', () => press(FOCUS_KEY, 'agentTower.chat.blurInput'));
     backInEditor = await until(isBack, 15000);
   }
-  check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : 'Meta+Esc again'} goes back to the editor`, backInEditor || await inFront());
+  check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : `${FOCUS_NAME} again`} goes back to the editor`, backInEditor || await inFront());
   await openFile(notes, { beside: false, keep: false, sel: [0, 0, 0, 5] });
   await sleep(400);
   await viaUi('agentTower.chat.insertAtMention', () => press('Alt+k', 'agentTower.chat.insertAtMention'));
@@ -361,10 +364,9 @@ async function run(ctx) {
   await call(`const u = (p) => vscode.Uri.file(p);
     await vscode.commands.executeCommand("agentTower.chat.addToConversation", u(arg.a), [u(arg.a), u(arg.b)]);
     await vscode.commands.executeCommand("agentTower.chat.addToConversation", u(arg.dir), [u(arg.dir)]); return true;`, { a: notes, b: codeword, dir: path.join(folder, 'src') });
-  const both = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /@notes\.txt\b/.test(v) && /@codeword\.txt\b/.test(v) ? v : null; }), 10000);
-  const folderSaid = (await told()).some((w) => /A folder cannot be added/.test(w));
-  check(!!both && folderSaid, 'several files picked in the Explorer go in together; a folder is refused with a message saying why', { both, folderSaid });
-  /* Clears the refusal's notification, which would otherwise show in the pictures of the next steps. */
+  const both = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /@notes\.txt\b/.test(v) && /@codeword\.txt\b/.test(v) && /@src\/(\s|$)/.test(v) ? v : null; }), 10000);
+  check(!!both, 'several files picked in the Explorer go in together, and a folder goes in as @src/', { box: both || await inputOf(f) });
+  /* Closes the Explorer and any notification, which would otherwise show in the pictures of the next steps. */
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
   await clearBox(f);
 
