@@ -2063,6 +2063,11 @@ body.one-subagent .sub-out {
 .att-card.opens, .att-card.zoomable {
   cursor: pointer;
 }
+/* A picture sent as a web address: a card in the link colour, which opens it in the browser. */
+a.att-card.image-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
 .att-card.opens:hover, .att-card.zoomable:hover {
   background: var(--vscode-list-hoverBackground);
 }
