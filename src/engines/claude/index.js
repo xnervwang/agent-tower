@@ -283,11 +283,15 @@ function createEngine(ctx = {}) {
       watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
     }
   };
-  /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp). */
+  /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
+     look at a time each. */
+  const catching = new Set();
   const catchUp = () => {
     for (const c of open.values()) {
-      if (typeof c.catchUp !== 'function' || c.status !== 'idle') continue;
-      c.catchUp().then((n) => { if (n) { log(`${n} turn(s) another process added to ${c.id} are shown`); changed({ sessionId: c.id }); } }, () => {});
+      if (typeof c.catchUp !== 'function' || c.status !== 'idle' || catching.has(c.id)) continue;
+      catching.add(c.id);
+      c.catchUp().then((n) => { if (n) { log(`${n} turn(s) another process added to ${c.id} are shown`); changed({ sessionId: c.id }); } }, () => {})
+        .finally(() => catching.delete(c.id));
     }
   };
 

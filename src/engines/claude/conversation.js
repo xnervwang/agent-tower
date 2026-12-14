@@ -70,8 +70,10 @@ const sessions = require('./sessions');
 const INIT_TIMEOUT_MS = 60000;
 /* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
 const SETTINGS_WAIT_MS = 5000;
-/* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. */
-const ANNOUNCE_WAIT_MS = 1500;
+/* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. A
+   program can take two seconds and more to answer initialize and get_settings; the page shows the conversation busy
+   meanwhile (setStatus), so the wait costs nothing but the turn's start. */
+const ANNOUNCE_WAIT_MS = 10000;
 const STOP_WAIT_MS = 10000;
 const EXIT_WAIT_MS = 3000;
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
