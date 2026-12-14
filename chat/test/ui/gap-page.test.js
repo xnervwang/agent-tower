@@ -667,8 +667,8 @@ test('files dropped from the Explorer or an editor tab become @ references in th
 });
 
 test('an answered question shows only the picked choices until Show all options', () => {
-  assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\)\) \{\s*display: none;/,
-    'unpicked choices are hidden; a yes-or-no checkbox left unticked stays');
+  assert.match(CSS, /\.question\.settled:not\(\.q-all\) \.q-option:has\(input:not\(:checked\):not\(\[data-bool\]\):not\(\.q-other\)\) \{\s*display: none;/,
+    'unpicked choices are hidden; a yes-or-no checkbox left unticked stays, and so does a picked Other row with its text box');
   assert.match(PAGE, /entry\.allBtn = el\('button', 'q-show-all'\);/);
   assert.match(PAGE, /entry\.allBtn\.hidden = !unpicked;/, 'the button shows only when a choice is hidden');
   assert.match(PAGE, /entry\.allOptions \? 'Show only the answer' : 'Show all options'/);
