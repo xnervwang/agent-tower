@@ -635,6 +635,8 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
+ *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).

@@ -126,7 +126,7 @@ function withModelChoice(inner, deps) {
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, Persistent mode, stopping every command it left running, and the actions automatic review denied and
      approving one for a retry. Absent when the engine's conversation has none. */
-  for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
+  for (const name of ['info', 'start', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
     'stopDetached', 'removeWakeup', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
     'approveDenied']) {

@@ -453,6 +453,9 @@ function connectHost(options = {}) {
         await p.live();
         return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* Starts the conversation's program before its first message, where its engine's conversation can (the snap's
+         `starts`). */
+      ...(p.snap.starts ? { async start() { await p.live(); await c.request('start', { key: p.key }); } } : {}),
       /* Stops one item of what the conversation left running, where its engine's conversation can (the snap's `stops`):
          { ok, said }. */
       ...(p.snap.stops ? { async stopBackground(id) {

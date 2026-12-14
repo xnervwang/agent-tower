@@ -33,7 +33,7 @@ function createFakeEngine({ reportsPending = true } = {}) {
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
       history: async () => rec.events.slice(),
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
-      setModel: async () => {}, checkBackground() {},
+      setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },
       respondPermission(requestId, decision) {
         const a = asks.get(requestId);

@@ -505,6 +505,7 @@ class ChatPanel {
     };
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
+    this.log = log;
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
@@ -651,6 +652,16 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('history-list.js')}"></script>
 </body>
 </html>`;
+  }
+
+  /* A Claude Code conversation's program starts once its page is up, as Claude Code's panel starts it when it opens:
+     the program then says the mode it runs in, its slash commands and its model before the first message. Once per
+     panel; a page hidden since it was restored has not loaded and starts nothing. */
+  startProgram() {
+    const c = this.conversation;
+    if (this.programStarted || c.engine !== 'claude' || typeof c.start !== 'function') return;
+    this.programStarted = true;
+    Promise.resolve().then(() => c.start()).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
@@ -1444,6 +1455,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
+        this.startProgram();
         if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */

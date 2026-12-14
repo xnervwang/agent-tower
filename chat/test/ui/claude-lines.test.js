@@ -58,3 +58,29 @@ test("the slash menu's plan and editor commands name the conversation's agent", 
   assert.match(PAGE, /`Stop telling \$\{AGENT\} the state of the editor with each message`/);
   assert.doesNotMatch(PAGE, /'Turn plan mode on: Codex works out/);
 });
+
+test("a Claude Code conversation's program starts once its page is up, once; other agents' do not", async () => {
+  const make = (engine) => {
+    const c = { engine, started: 0, on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+      attachments: () => ({ images: false, files: false, selection: false }), start: async () => { c.started++; } };
+    return c;
+  };
+  const open = async (conversation) => {
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => true });
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    chat.dispose();
+  };
+  const claude = make('claude');
+  await open(claude);
+  assert.equal(claude.started, 1, 'started once, though the page came up twice');
+  const codex = make('codex');
+  await open(codex);
+  assert.equal(codex.started, 0);
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const inner = make('claude');
+  const facade = withModelChoice(inner, { choose: async () => null });
+  assert.equal(typeof facade.start, 'function', 'the model-choice facade passes start() on');
+});
