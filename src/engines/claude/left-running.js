@@ -39,6 +39,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { claudeRecordElsewhere } = require('./machine');
 
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_KEY = Buffer.from('CLAUDE_CODE_SESSION_ID=', 'latin1');
@@ -294,7 +295,8 @@ const internal = (command) => String(command).split(/\s+/).slice(1).some((w) => 
 
 const isWorkerRecord = (r) => !!r && /^sdk-/.test(r.entrypoint || '') && r.kind !== 'bg' && SESSION.test(r.sessionId || '');
 
-/* The session records of Claude Code folder `home` whose process runs now with the record's start time, by pid. */
+/* The session records of Claude Code folder `home` whose process runs now with the record's start time, by pid. A
+   record another machine sharing the home folder wrote names a pid of that machine, and is not one of them. */
 function liveRecords(home, procs) {
   const out = new Map();
   let names = [];
@@ -302,7 +304,7 @@ function liveRecords(home, procs) {
   for (const n of names) {
     let d;
     try { d = JSON.parse(fs.readFileSync(path.join(home, 'sessions', n), 'utf8')); } catch (_) { continue; }
-    if (!d || !Number.isInteger(d.pid) || d.pid <= 1) continue;
+    if (!d || !Number.isInteger(d.pid) || d.pid <= 1 || claudeRecordElsewhere(d.pidDomain)) continue;
     const p = procs.get(d.pid);
     if (!p || p.state === 'Z' || p.state === 'X') continue;
     if (d.procStart !== undefined && d.procStart !== null && d.procStart !== '' && String(d.procStart) !== String(p.start)) continue;
