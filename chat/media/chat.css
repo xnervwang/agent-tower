@@ -5822,7 +5822,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button[da
   border-color: transparent;
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.primary {
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.primary,
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:first-child {
   border-color: var(--at-main-button-fill);
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
@@ -6023,10 +6024,22 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
   font-size: var(--small);
 }
 .page-ask .ask-warn {
+  display: flex;
+  gap: 8px;
   margin: 0 0 8px;
   padding: 6px 10px;
-  border-left: 2px solid var(--vscode-editorWarning-foreground, #cca700);
+  border: 1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 45%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 12%, transparent);
   color: var(--at-ink-read);
+}
+.page-ask .ask-warn::before {
+  content: '\ea6c';
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--vscode-editorWarning-foreground, #cca700);
 }
 .page-ask .ask-answers {
   display: flex;
