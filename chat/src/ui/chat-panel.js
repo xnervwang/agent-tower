@@ -417,9 +417,11 @@ class ChatPanel {
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
     const iconDir = vscode.Uri.joinPath(this.extensionUri, ...CODICONS);
     const hlDir = vscode.Uri.joinPath(this.extensionUri, ...HIGHLIGHT);
+    /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
+    this.rowsDir = vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page');
     webview.options = {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir],
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), mdDir, iconDir, hlDir, this.rowsDir],
     };
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
@@ -460,6 +462,7 @@ class ChatPanel {
 
   html(webview, mdDir, iconDir, hlDir) {
     const media = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.extensionUri, 'media', name));
+    const rows = (name) => webview.asWebviewUri(this.vscode.Uri.joinPath(this.rowsDir || this.vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page'), name));
     const mdFile = path.join(mdDir.fsPath || '', 'markdown-it.umd.min.js');
     const md = mdDir.fsPath && fs.existsSync(mdFile)
       ? `<script src="${webview.asWebviewUri(this.vscode.Uri.joinPath(mdDir, 'markdown-it.umd.min.js'))}"></script>`
@@ -498,6 +501,8 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
+<link rel="stylesheet" href="${rows('session-row.css')}">
+<link rel="stylesheet" href="${media('history-list.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -559,6 +564,8 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
+<script src="${rows('session-row.js')}"></script>
+<script src="${media('history-list.js')}"></script>
 </body>
 </html>`;
   }

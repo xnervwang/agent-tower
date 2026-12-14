@@ -12,6 +12,7 @@
  *   src/host/chat-editor.js       a chat tab is the custom editor agentTower.chat.chat of agenttowerchat-session:/<session id>
  *   src/host/chat-group.js        the editor group a conversation opens in
  *   src/host/chat-sidebar.js      the chat page in the side bar, one conversation of any agent at a time
+ *   src/host/history-list.js      the list of conversations a chat page opens over itself, also from the sidebar's title bar
  *   src/host/session-manager.js   the conversations open in this window, one window each (src/host/locks.js)
  *   src/host/provider-config.js   the settings OpenCode starts with, the Bedrock API key
  *   src/host/models.js            the models OpenCode offers, and the picker
@@ -75,6 +76,7 @@ const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
+const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIcons } = require('./src/host/logo');
 const marks = require('./src/shared/title-marks');
@@ -618,8 +620,9 @@ function start(context, log, gate, channel, core) {
       },
       runPageCommand: (name, text) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
-        /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
-        if (name === 'history') return pickConversation();
+        /* The history list above the message box, which the history button also opens and closes; without the
+           session list's rows, the Command Palette's Open Conversation. */
+        if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
@@ -698,6 +701,7 @@ function start(context, log, gate, channel, core) {
     });
     chats.add(chat);
     links.settingChanged();
+    const historyPage = history.attach(panel.webview, { where: () => (panel.inSidebar === true ? 'sidebar' : 'tab'), self: () => entry.id });
     /* The chat tab in front is the one the editor's commands add to. */
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); } };
     noteFront();
@@ -719,7 +723,7 @@ function start(context, log, gate, channel, core) {
       if (ev && ev.type === 'turnStart' && typeof ev.modelId === 'string' && ev.modelId) follow(ev.modelId);
       if (ev && ev.type === 'turnEnd') models.list().then(() => follow(conv.modelName), () => {});
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); chats.delete(chat); links.settingChanged(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); chats.delete(chat); links.settingChanged(); });
     return chat;
   }
 
@@ -1213,15 +1217,15 @@ function start(context, log, gate, channel, core) {
   }
   const recentConversations = (except) => folderConversations().then((l) => l.filter((r) => r.id !== except).slice(0, 5)).catch(() => []);
 
-  /* The Command Palette's Open Conversation. */
-  async function pickConversation() {
+  /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
+  async function pickConversation(where = 'tab') {
     let list;
     try { list = await folderConversations(); } catch (e) { fail('The conversations could not be listed', e); return false; }
     if (!list.length) { noticeTime.info(vscode, 'No conversations of this folder yet.'); return false; }
     const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
     const pick = await vscode.window.showQuickPick(list.map((r) => ({ label: r.title, description: [r.agent, when(r.at)].filter(Boolean).join(' · '), id: r.id })),
       { title: 'Open a conversation', matchOnDescription: true, placeHolder: 'Type to filter by title or agent' });
-    return pick ? openSession(pick.id) : false;
+    return pick ? openSession(pick.id, where) : false;
   }
 
   const activeTab = () => { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; };
@@ -1303,9 +1307,15 @@ function start(context, log, gate, channel, core) {
     log,
   });
   gate.useEditor(editor);
-  /* The chat page in the side bar opens its conversations through the same editor. */
+  /* The history list of the chat pages (src/host/history-list.js): the session list's rows; a pick opens the
+     conversation as a chat page does, in the sidebar for the sidebar's page. */
+  const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where), log });
+  subs.push(history);
+  /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
+     the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log });
+    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log,
+    history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview) => history.attach(webview, { where: () => 'sidebar' }) } });
   subs.push(sidebar);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
@@ -1377,6 +1387,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
+    /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
+       session list's rows, Open Conversation, which opens the one picked in the sidebar. */
+    vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
+      await sidebar.show();
+      const webview = sidebar.webview();
+      if (webview && history.available()) return history.show(webview, { at: 'top' });
+      return pickConversation('sidebar');
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
       return id ? openSession(id) : pickConversation();

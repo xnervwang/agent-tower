@@ -1,0 +1,54 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The history list's box (history-list.js), over the chat page or the sidebar's empty page. Its rows are the session
+   list's (src/page/session-row.css); what they take from the Conversations view's own page is set here, inside the box.
+   The box is a widget of VS Code's kind: the quick input's colours, an 8 px corner and the widget shadow. */
+.hl-root {
+  --hl-bg: var(--vscode-quickInput-background, var(--vscode-editorWidget-background, var(--vscode-sideBar-background)));
+  position: fixed; z-index: 60; top: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; box-sizing: border-box;
+  max-height: 480px; padding: 4px; border-radius: 8px; background: var(--hl-bg); color: var(--vscode-quickInput-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, #00000059);
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px); user-select: none;
+}
+.hl-root[hidden] { display: none; }
+.hl-root.hl-bottom { top: auto; }
+.hl-root .sl-hidden { display: none !important; }
+.hl-root svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.hl-root .sl-logo-img { width: 16px; height: 16px; flex-shrink: 0; object-fit: contain; }
+
+.hl-search { position: relative; display: flex; flex: none; }
+.hl-search svg.sl-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; opacity: .6; pointer-events: none; }
+.hl-input {
+  flex: 1; min-width: 0; box-sizing: border-box; height: 28px; padding: 4px 8px 4px 28px; border-radius: 6px; outline: none;
+  font-family: inherit; font-size: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+}
+.hl-input:focus { border-color: var(--vscode-focusBorder); }
+.hl-input::placeholder { color: var(--vscode-input-placeholderForeground); }
+
+.hl-head { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 8px 8px 4px; font-size: .85em; }
+.hl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: .4px; opacity: .7; }
+.hl-count { flex: none; opacity: .7; font-variant-numeric: tabular-nums; }
+
+.hl-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 0 0 4px; }
+.hl-empty { padding: 12px 8px; opacity: .65; text-align: center; }
+.hl-empty[hidden] { display: none; }
+
+/* What a row takes from the Conversations view: the colour under its dot's ring and the background its dimmed title
+   is mixed with are the box's, not the side bar's. */
+.hl-root .sl-dot {
+  --sl-ring: 0 0 0 1.5px var(--sl-row-bg, transparent), 0 0 0 1.5px var(--hl-bg);
+  --sl-under: linear-gradient(var(--sl-row-bg, transparent), var(--sl-row-bg, transparent)), var(--hl-bg);
+}
+.hl-root .sl-row.sl-elsewhere .sl-title, .hl-root .sl-row.sl-elsewhere .sl-time { color: color-mix(in srgb, var(--vscode-foreground) var(--sl-dim), var(--hl-bg)); }
+.hl-root .sl-row.sl-hl { --sl-row-bg: var(--vscode-quickInputList-focusBackground, var(--vscode-list-hoverBackground)); }
+.hl-root .sl-row.sl-hl:not(:hover) { color: var(--vscode-quickInputList-focusForeground, inherit); }
+
+/* What a row waits for, or that it runs, before its time: the red and green of the dots, faint, behind the text. */
+.hl-tag { flex: none; font-size: .8em; line-height: 16px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
+.hl-tag[hidden] { display: none; }
+.hl-tag.hl-wait { background: color-mix(in srgb, #ef4444 24%, transparent); }
+.hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }
+.vscode-high-contrast .hl-tag, .vscode-high-contrast-light .hl-tag { border: 1px solid var(--vscode-contrastBorder); }

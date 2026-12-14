@@ -1,0 +1,90 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The page's side of the history list (media/history-list.js): the search, the line of counts, the label on a row
+ * that waits or runs, the keys that move along the rows, and how the box keeps the page's own keys and clicks.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const L = require('../../media/history-list');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'history-list.css'), 'utf8');
+const list = {
+  rows: [
+    { key: 'a', s: 'codex', title: 'Import bank statements', runs: true },
+    { key: 'b', s: 'claude-code', title: 'Budget check', needs: true, wait: 'Needs approval' },
+    { key: 'c', s: 'opencode-plus', title: 'Import notes (fork)' },
+    { key: 'd', s: 'acme', title: 'Untitled' },
+  ],
+  sources: [{ id: 'codex', label: 'Codex' }, { id: 'claude-code', label: 'Claude Code' }, { id: 'opencode-plus', label: 'OpenCode' }],
+  running: 1, waiting: 1,
+};
+const keys = (q) => L.shown(list, q).map((r) => r.key);
+
+test('the search keeps the rows whose title and agent hold every word typed, in any case, in their order', () => {
+  assert.deepEqual(keys(''), ['a', 'b', 'c', 'd'], 'nothing typed keeps every row');
+  assert.deepEqual(keys('   '), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(keys('import'), ['a', 'c'], 'a word of the title');
+  assert.deepEqual(keys('IMPORT bank'), ['a'], 'every word, in any case');
+  assert.deepEqual(keys('claude'), ['b'], 'the agent\'s name');
+  assert.deepEqual(keys('code budget'), ['b'], 'the agent and the title together');
+  assert.deepEqual(keys('opencode import'), ['c']);
+  assert.deepEqual(keys('acme'), ['d'], 'an agent without a name in the list is matched by its id');
+  assert.deepEqual(keys('nothing like it'), []);
+  assert.deepEqual(L.shown(null, ''), []);
+});
+
+test('the line under the search says how many run, and how many wait for you when any do', () => {
+  assert.equal(L.countWords(list), '1 in progress · 1 needs you');
+  assert.equal(L.countWords({ running: 0, waiting: 0 }), '0 in progress');
+  assert.equal(L.countWords({ running: 3, waiting: 2 }), '3 in progress · 2 need you');
+  assert.equal(L.countWords(null), '0 in progress');
+});
+
+test('a row that waits for you says what for, one that runs says so, and the others say nothing', () => {
+  assert.deepEqual(L.labelOf(list.rows[1]), { text: 'Needs approval', kind: 'wait' });
+  assert.deepEqual(L.labelOf(list.rows[0]), { text: 'Running', kind: 'run' });
+  assert.deepEqual(L.labelOf({ runs: true, needs: true, wait: 'Needs input' }), { text: 'Needs input', kind: 'wait' }, 'waiting comes before running');
+  assert.deepEqual(L.labelOf(list.rows[2]), { text: '', kind: '' });
+  assert.deepEqual(L.labelOf(null), { text: '', kind: '' });
+});
+
+test('Down from no row marks the first and Up the last; the mark stops at either end', () => {
+  assert.equal(L.step(-1, 1, 4), 0);
+  assert.equal(L.step(-1, -1, 4), 3);
+  assert.equal(L.step(0, 1, 4), 1);
+  assert.equal(L.step(3, 1, 4), 3);
+  assert.equal(L.step(0, -1, 4), 0);
+  assert.equal(L.step(9, 1, 4), 0, 'a mark past the rows left starts again');
+  assert.equal(L.step(0, 1, 0), -1, 'no rows, no mark');
+});
+
+test('the box: Esc closes it before the page takes Esc to stop a turn, its keys stay its own, and the history button is not a click outside', () => {
+  assert.match(PAGE, /document\.addEventListener\('keydown', \(e\) => \{\n    if \(opened && e\.key === 'Escape' && !e\.isComposing\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); close\(\); \}\n  \}, true\);/,
+    'Esc is taken in the capture phase while the box is open');
+  assert.match(PAGE, /box\.addEventListener\('keydown', \(e\) => \{\n[^\n]*\n    e\.stopPropagation\(\);/, 'a key in the box does not reach the page');
+  assert.match(PAGE, /e\.key === 'Enter'\) \{ e\.preventDefault\(\); pick\(rowsShown\(\)\[at >= 0 \? at : 0\]\); \}/, 'Enter opens the row marked, or the first');
+  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button leaves the closing to the button');
+  assert.match(PAGE, /input\.focus\(\);\n    input\.select\(\);/, 'the search field has the focus once the box opens');
+  assert.match(PAGE, /acts: \['archive'\],\n    draggable: false,/, 'a row has only the Archive button, and is not dragged');
+  assert.match(PAGE, /window\.ChatVsCodeApi/, 'the page\'s VS Code API is shared, as a page may acquire it only once');
+  assert.match(PAGE, /send\(\{ type: 'historyReady' \}\);\n\}\(\)\);\s*$/, 'the host hears when the list\'s script has loaded');
+});
+
+test('the box\'s look: theme colours only, the corners and the spaces of the chat pages', () => {
+  const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const colours = (rules.match(/#[0-9a-fA-F]{3,8}\b/g) || []);
+  assert.deepEqual([...new Set(colours)].sort(), ['#00000059', '#22c55e', '#ef4444'], 'only the dots\' red and green, and a shadow behind the theme\'s');
+  for (const r of rules.match(/border-radius: [^;]+/g) || []) assert.match(r, /border-radius: (6|8)px/, r);
+  for (const p of rules.match(/(?:^|[;{\s])(?:padding|gap|top|left|right): [^;]+/g) || []) {
+    /* 28 px clears the search field's icon; 1 px between rows is the session list's own. */
+    for (const v of p.split(':')[1].match(/\d+px/g) || []) assert.ok(['0px', '4px', '8px', '12px', '16px', '24px', '28px'].includes(v) || p.trim() === 'gap: 1px', `${p.trim()}: ${v}`);
+  }
+});
