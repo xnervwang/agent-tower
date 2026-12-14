@@ -106,6 +106,8 @@ const failureOf = (err) => {
  *                                 conversation's unsent() lists them, are the messages it has not given OpenCode, kept
  *                                 for the next window that opens it to send (src/host/unsent.js). Called only from
  *                                 disposeAll
+ *   unseen(id)                    optional: whether the conversation had a reply nobody had looked at when this window
+ *                                 last had it open, which it opens with
  *   now(), log(line)              optional
  */
 function createSessionManager(deps) {
@@ -117,6 +119,7 @@ function createSessionManager(deps) {
   const changed = emitter();
   const fire = (id) => changed.fire({ sessionId: id });
   const looking = (id) => { try { return deps.isLooking ? deps.isLooking(id) === true : false; } catch (_) { return false; } };
+  const wasUnseen = (id) => { try { return typeof deps.unseen === 'function' && deps.unseen(id) === true; } catch (_) { return false; } };
 
   function snapshot(e) {
     const out = {
@@ -263,7 +266,7 @@ function createSessionManager(deps) {
       if (!info) throw new Error('there is no such conversation');
       const e = {
         id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), detached: 0,
-        state: stateOfInfo(info), waitingTool: toolOfInfo(info), waitingKind: kindOfInfo(info), unseen: false,
+        state: stateOfInfo(info), waitingTool: toolOfInfo(info), waitingKind: kindOfInfo(info), unseen: wasUnseen(id),
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),

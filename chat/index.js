@@ -98,6 +98,7 @@ const { createStewards } = require('./src/host/steward');
 const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
+const { createUnseenRecord } = require('./src/host/unseen-record');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -416,8 +417,11 @@ function start(context, log, gate, channel, core) {
   const interrupted = createInterrupted({ store: () => path.join(context.globalStorageUri.fsPath, 'interrupted-turns'), log });
   const unsent = createUnsent({ store: () => path.join(context.globalStorageUri.fsPath, 'unsent-messages'), log });
   unsent.prune();
+  /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
+  const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   manager = createSessionManager({
+    unseen: (id) => unseenRecord.has(id),
     locks,
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
@@ -464,6 +468,7 @@ function start(context, log, gate, channel, core) {
     log,
   });
   subs.push(manager);
+  subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s) unseenRecord.note(s.sessionId, s.unseen === true); }));
   modelChanges = createSetModel({
     manager,
     models: () => models.list().then(() => models.shown()),
@@ -1174,7 +1179,8 @@ function start(context, log, gate, channel, core) {
    */
   async function loadRestored() {
     const all = vscode.workspace.getConfiguration(brand.prefix).get('loadRestoredTabs', false) === true;
-    const waiting = (t) => ap.isChatTab(t) && unsent.has(ap.sessionOfUri(t.input.uri));
+    /* Also those with a reply nobody had looked at, so that their tabs carry the envelope again. */
+    const waiting = (t) => ap.isChatTab(t) && (unsent.has(ap.sessionOfUri(t.input.uri)) || unseenRecord.has(ap.sessionOfUri(t.input.uri)));
     if (!all && !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => !t.isActive && waiting(t)))) return 0;
     loadingTabs = true;
     let n = 0;
@@ -1184,7 +1190,10 @@ function start(context, log, gate, channel, core) {
     } finally {
       loadingTabs = false;
     }
-    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them'}`);
+    /* While the tabs were brought forward none counted as seen; the one in front now is. */
+    const front = activeTab();
+    if (n && ap.isChatTab(front) && vscode.window.state.focused) manager.seen(ap.sessionOfUri(front.input.uri));
+    if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
     return n;
   }
   const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
@@ -1295,7 +1304,9 @@ function start(context, log, gate, channel, core) {
      open here: read clears the reply nobody had looked at and the tab's mark, unread puts the envelope on the tab. */
   const seenInList = (ids, seen) => {
     for (const id of Array.isArray(ids) ? ids : []) {
-      if (typeof id !== 'string' || !manager.has(id)) continue;
+      if (typeof id !== 'string') continue;
+      if (seen) unseenRecord.note(id, false);
+      if (!manager.has(id)) continue;
       if (seen) { manager.seen(id); unreadMarks.clear(id); } else unreadMarks.mark(id);
     }
   };
@@ -1327,6 +1338,8 @@ function start(context, log, gate, channel, core) {
       if (left.length) setImmediate(() => { if (manager.has(id)) resendUnsent(id, left); });
     },
     focus: (id) => { if (link) link.focus(id); },
+    /* A tab the loading of restored tabs brings forward for a moment is not looked at. */
+    loading: () => loadingTabs,
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
     heldPage: (panel, held) => showHeld(panel, held),
