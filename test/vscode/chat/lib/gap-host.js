@@ -368,6 +368,21 @@ async function run(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
   await clearBox(f);
 
+  // 11g2. Add File to Conversation from a file tab's context menu: the whole file, as Codex's Add File to Codex Chat.
+  await openFile(notes, { beside: false, keep: false });
+  const fileTab = page.locator('.tabs-container .tab', { hasText: 'notes.txt' }).first();
+  const tabShown = await fileTab.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+  if (tabShown) await fileTab.click({ button: 'right' });
+  const item3 = page.locator('.monaco-menu .action-label', { hasText: 'Add File to Conversation' }).first();
+  const inMenu3 = tabShown && await item3.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+  if (inMenu3) await shot('host-07b-tab-menu', { features: ['add file to conversation'], settle: 200,
+    expect: 'The notes.txt editor tab is right-clicked; its context menu lists "Add File to Conversation".' });
+  if (inMenu3) await viaUi('agentTower.chat.addFileToConversation', () => item3.click()); else await page.keyboard.press('Escape');
+  f = await chatPage();
+  const fromTab = inMenu3 && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
+  check(!!fromTab, 'a file tab\'s Add File to Conversation puts @notes.txt in the box of the chat tab in front', { tabShown, inMenu3, box: f && await inputOf(f) });
+  await clearBox(f);
+
   // 11h. Fix with Agent Tower among the quick fixes of a JSON error: a draft after the text already in the box.
   const broken = path.join(folder, 'broken.json');
   fs.writeFileSync(broken, '{\n  "a": 1\n  "b": 2\n}\n');

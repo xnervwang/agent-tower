@@ -1,0 +1,481 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Codex's commands, keys and settings around its panel (src/host/codex-cmds.js), as Codex's own extension has them:
+ * New Codex Conversation in the Sidebar, Open Codex and Open Codex Sidebar by agentTower.chat.tabBarButton, Ctrl+N in a
+ * Codex tab's message box, Add File to Conversation on a file tab, Implement with Codex over TODO comments, the three
+ * Enter behaviors, openOnStartup, the chat tabs reopened after VS Code dropped them, Persistent mode's Sleeping and the
+ * sidebar's home page; and the package.json entries that hold them.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cmds = require('../../src/host/codex-cmds');
+const page = require('../../media/codex-cmds');
+const { followUpModeOf, codexSettings } = require('../../src/host/codex-settings');
+const { createTabRecord } = require('../../src/host/tab-record');
+const { createHistoryList } = require('../../src/host/history-list');
+const sidebarMod = require('../../src/host/chat-sidebar');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+const settle = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+
+class Emitter {
+  constructor() { this.fns = new Set(); this.event = (fn) => { this.fns.add(fn); return { dispose: () => this.fns.delete(fn) }; }; }
+  fire(v) { for (const fn of [...this.fns]) fn(v); }
+  dispose() { this.fns.clear(); }
+}
+
+/* A VS Code with what the module uses; `config` holds the agentTower.chat settings by key, `own` those the user set. */
+function fakeVscode({ config = {}, own = null } = {}) {
+  const st = { commands: {}, context: {}, lenses: [], config, tabs: new Emitter(), conf: new Emitter(), trust: new Emitter(), activeTab: undefined, executed: [] };
+  const vscode = {
+    EventEmitter: Emitter,
+    CodeLens: class { constructor(range, command) { this.range = range; this.command = command; } },
+    Range: class { constructor(a, b) { this.start = a; this.end = b; } },
+    commands: {
+      registerCommand: (id, fn) => { st.commands[id] = fn; return { dispose: () => { delete st.commands[id]; } }; },
+      executeCommand: async (id, ...a) => { st.executed.push([id, ...a]); if (id === 'setContext') st.context[a[0]] = a[1]; return st.commands[id] ? st.commands[id](...a) : undefined; },
+    },
+    languages: { registerCodeLensProvider: (sel, p) => { st.lenses.push({ sel, p }); return { dispose() {} }; } },
+    window: { tabGroups: { get activeTabGroup() { return { activeTab: st.activeTab }; }, onDidChangeTabs: st.tabs.event }, activeTextEditor: undefined },
+    workspace: {
+      isTrusted: true,
+      getConfiguration: () => ({
+        get: (k, d) => (k in st.config ? st.config[k] : d),
+        ...(own ? { inspect: (k) => ({ globalValue: own[k] }) } : {}),
+      }),
+      getWorkspaceFolder: (uri) => ({ uri: { fsPath: path.dirname(uri.fsPath) } }),
+      onDidChangeConfiguration: st.conf.event,
+      onDidGrantWorkspaceTrust: st.trust.event,
+    },
+  };
+  return { vscode, st };
+}
+
+function make({ config, own, found = true, sidebarShows = '', engines = {} } = {}) {
+  const { vscode, st } = fakeVscode({ config, own });
+  const made = [], delivered = [], composed = [], shown = [];
+  const open = new Set();
+  const opened = new Emitter();
+  const look = new Emitter();
+  let current = sidebarShows;
+  const sidebar = { current: () => current, show: async () => { shown.push(current); }, onDidChangeLook: look.event, set: (id) => { current = id; look.fire(); } };
+  let n = 0;
+  const c = cmds.createCodexCmds({
+    vscode, log: () => {}, sidebar,
+    newConversationId: async (o) => { made.push(o); const id = `new-${++n}`; engines[id] = o.engine || 'opencode'; return id; },
+    manager: { has: (id) => open.has(id), onDidChange: opened.event },
+    deliver: (id, text) => delivered.push([id, text]),
+    toFrontChat: async (fn) => { fn({ compose: (o) => composed.push(o) }); return true; },
+    refsOfFiles: (paths) => ({ refs: paths.map((p) => ({ token: `@${path.basename(p)}`, path: p })), note: '' }),
+    isChatTab: (t) => !!t && t.chat === true,
+    sessionOfUri: (u) => u.id,
+    engineOf: (id) => engines[id] || 'opencode',
+    codexFound: () => found,
+  });
+  const openNow = (id) => { open.add(id); opened.fire(); };
+  return { c, st, vscode, made, delivered, composed, shown, sidebar, openNow, engines };
+}
+
+test('the TODO comments Codex\'s extension finds: line comments of four kinds and block comments, outside strings', () => {
+  const text = [
+    '// TODO: parse the header',
+    'x = "// TODO not this one"',
+    '# todo- handle tabs',
+    '-- TODO read the rows',
+    '/* TODO close the file */',
+    '/**',
+    ' * TODO: a JSDoc one',
+    ' */',
+    '// TODOS are not TODO comments',
+    'const s = `# TODO inside a template`;',
+    '// a TODO later in the line is not one',
+  ].join('\n');
+  const got = cmds.todoComments(text);
+  assert.deepEqual(got.map((x) => x.body), ['parse the header', 'handle tabs', 'read the rows', 'close the file', 'a JSDoc one']);
+  assert.equal(got[0].index, 0);
+  assert.equal(text.slice(got[2].index, got[2].index + 2), '--');
+});
+
+test('Implement with Codex sends Codex\'s own request, word for word', () => {
+  assert.equal(cmds.todoPrompt({ file: '/w/a.py', line: 3, comment: '  parse it  ' }), `Please implement the code as described by the comment on /w/a.py:3
+
+The comment is:
+parse it
+
+Replace the comment with your implementation.
+Optimize for speed. Don't over-explore or over-check your work other than what is absolutely necessary to implement the comment.
+Once you are done, remove the comment.`);
+});
+
+test('the CodeLens is over each TODO comment while Codex is found, the setting on and the workspace trusted', async () => {
+  const { c, st } = make({ found: true });
+  assert.equal(st.lenses.length, 1);
+  assert.deepEqual(st.lenses[0].sel, { scheme: 'file' });
+  const p = st.lenses[0].p;
+  const text = 'a = 1\n  // TODO: make it two\n';
+  const doc = { uri: { scheme: 'file', fsPath: '/w/a.js' }, getText: () => text, positionAt: (i) => ({ line: text.slice(0, i).split('\n').length - 1, character: i - text.lastIndexOf('\n', i - 1) - 1 }) };
+  const got = p.provideCodeLenses(doc, { isCancellationRequested: false });
+  assert.equal(got.length, 1);
+  assert.equal(got[0].command.title, 'Implement with Codex');
+  assert.equal(got[0].command.command, 'agentTower.chat.implementTodo');
+  assert.deepEqual(got[0].command.arguments, [{ fileName: '/w/a.js', cwd: '/w', line: 2, comment: 'make it two' }]);
+  st.config['codex.commentCodeLens'] = false;
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'the setting turns it off');
+  st.config['codex.commentCodeLens'] = true;
+  assert.equal(p.provideCodeLenses({ ...doc, uri: { scheme: 'untitled', fsPath: '/w/a.js' } }).length, 0, 'only files');
+  c.dispose();
+  const off = make({ found: null });
+  assert.deepEqual(off.st.lenses[0].p.provideCodeLenses(doc), [], 'not before Codex is found');
+  off.c.dispose();
+});
+
+test('Implement with Codex starts a Codex conversation in the sidebar and sends the request once it is open', async () => {
+  const { c, st, made, delivered, openNow } = make();
+  const run = st.commands['agentTower.chat.implementTodo']({ fileName: '/w/a.js', line: 2, comment: 'make it two' });
+  await settle();
+  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar' }]);
+  assert.deepEqual(delivered, [], 'not before it is open');
+  openNow('new-1');
+  assert.equal(await run, true);
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0][0], 'new-1');
+  assert.match(delivered[0][1], /^Please implement the code as described by the comment on \/w\/a\.js:2\n/);
+  assert.equal(await st.commands['agentTower.chat.implementTodo']({}), false, 'nothing to implement');
+  c.dispose();
+});
+
+test('New Codex Conversation in the Sidebar, Open Codex by the tab bar setting, and Open Codex Sidebar', async () => {
+  const { c, st, made, shown, sidebar, engines } = make();
+  assert.equal(await st.commands['agentTower.chat.newCodexConversationInSidebar'](), true);
+  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' });
+  assert.equal(await st.commands['agentTower.chat.openCodex'](), true);
+  assert.deepEqual(made.pop(), { engine: 'codex', where: 'tab' }, 'tab bar button tab: a tab');
+  st.config.tabBarButton = 'sidebar';
+  await st.commands['agentTower.chat.openCodex']();
+  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' }, 'sidebar: the sidebar');
+  engines['ses-oc'] = 'opencode';
+  sidebar.set('ses-oc');
+  await st.commands['agentTower.chat.openCodexSidebar']();
+  assert.deepEqual(made.pop(), { engine: 'codex', where: 'sidebar' }, 'the sidebar holds no Codex conversation: one starts there');
+  engines['ses-cx'] = 'codex';
+  sidebar.set('ses-cx');
+  await st.commands['agentTower.chat.openCodexSidebar']();
+  assert.equal(made.length, 0, 'it holds one: no new one');
+  assert.deepEqual(shown, ['ses-cx'], 'the sidebar is shown with it');
+  c.dispose();
+});
+
+test('the context keys of Ctrl+N: a Codex tab in front, its message box focused, a Codex conversation in the sidebar', async () => {
+  const { c, st, sidebar, engines } = make();
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexTabInFront'], false);
+  assert.equal(st.context['agentTower.chat.codexComposerFocus'], false);
+  assert.equal(st.context['agentTower.chat.sidebarCodex'], false);
+  engines['ses-cx'] = 'codex';
+  engines['ses-oc'] = 'opencode';
+  st.activeTab = { chat: true, input: { uri: { id: 'ses-cx' } } };
+  st.tabs.fire();
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexTabInFront'], true);
+  st.activeTab = { chat: true, input: { uri: { id: 'ses-oc' } } };
+  st.tabs.fire();
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexTabInFront'], false, 'an OpenCode tab');
+  sidebar.set('ses-cx');
+  await settle();
+  assert.equal(st.context['agentTower.chat.sidebarCodex'], true);
+
+  const posted = [];
+  const composerMsgs = [];
+  const composer = { onMessage: (m) => { composerMsgs.push(m.type); return true; }, pageCommands: () => ['x'], dispose() { composerMsgs.push('disposed'); } };
+  const tab = c.page(composer, { panel: { inSidebar: false, active: true }, post: (m) => posted.push(m) });
+  const side = c.page(null, { panel: { inSidebar: true, active: true }, post: () => {} });
+  assert.deepEqual(tab.pageCommands(), ['x'], 'the composer part still answers');
+  side.onMessage({ type: 'codexComposerFocus', on: true });
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexComposerFocus'], false, 'the sidebar\'s box does not count');
+  tab.onMessage({ type: 'codexComposerFocus', on: true });
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexComposerFocus'], true);
+  tab.onMessage({ type: 'codexSkills' });
+  assert.deepEqual(composerMsgs, ['codexSkills'], 'other messages go to the composer part');
+  tab.dispose();
+  await settle();
+  assert.equal(st.context['agentTower.chat.codexComposerFocus'], false, 'a page that goes lets the focus go');
+  assert.deepEqual(composerMsgs, ['codexSkills', 'disposed']);
+  c.dispose();
+});
+
+test('the page hears the Enter behavior when it loads and again when a setting changes', async () => {
+  const { c, st } = make({ config: { useCtrlEnterToSend: true } });
+  const posted = [];
+  const p = c.page(null, { panel: { inSidebar: false, active: true }, post: (m) => posted.push(m) });
+  p.onMessage({ type: 'codexCmdsReady' });
+  assert.deepEqual(posted.pop(), { type: 'codexEnter', behavior: 'cmdAlways' }, 'unset, the Ctrl+Enter setting of every page');
+  st.config.useCtrlEnterToSend = false;
+  st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.useCtrlEnterToSend' });
+  assert.deepEqual(posted.pop(), { type: 'codexEnter', behavior: 'enter' });
+  p.dispose();
+  c.dispose();
+});
+
+test('enterBehavior: Codex\'s setting once the user set it, else agentTower.chat.useCtrlEnterToSend', () => {
+  const conf = (values, own) => ({ get: (k) => values[k], inspect: (k) => ({ globalValue: own[k] }) });
+  assert.equal(cmds.enterBehavior(conf({ 'codex.composerEnterBehavior': 'enter' }, {})), 'enter');
+  assert.equal(cmds.enterBehavior(conf({ 'codex.composerEnterBehavior': 'enter', useCtrlEnterToSend: true }, {})), 'cmdAlways', 'the default does not count as set');
+  assert.equal(cmds.enterBehavior(conf({ useCtrlEnterToSend: true }, { 'codex.composerEnterBehavior': 'cmdIfMultiline' })), 'cmdIfMultiline');
+  assert.equal(cmds.enterBehavior(conf({}, { 'codex.composerEnterBehavior': 'bogus' })), 'enter');
+});
+
+test('Add File to Conversation puts the file of the tab right-clicked in the chat page in front', async () => {
+  const { c, st, composed } = make();
+  assert.equal(await st.commands['agentTower.chat.addFileToConversation']({ scheme: 'file', fsPath: '/w/b.py' }, { groupId: 1 }), true);
+  assert.deepEqual(composed, [{ refs: [{ token: '@b.py', path: '/w/b.py' }] }]);
+  assert.equal(await st.commands['agentTower.chat.addFileToConversation']({ scheme: 'untitled', fsPath: 'Untitled-1' }), false);
+  c.dispose();
+});
+
+test('the session list says Codex is missing once Codex is the agent of new conversations, a Codex model is set, or Codex kept conversations here', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-codex-wanted-'));
+  const before = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = path.join(home, 'codex');
+  try {
+    const { c, st } = make();
+    assert.equal(c.codexWanted(), false);
+    st.config.engine = 'codex';
+    assert.equal(c.codexWanted(), true);
+    st.config.engine = 'opencode';
+    st.config.model = 'codex/gpt-test';
+    assert.equal(c.codexWanted(), true);
+    c.dispose();
+    fs.mkdirSync(path.join(home, 'codex', 'sessions'), { recursive: true });
+    const again = make();
+    assert.equal(again.c.codexWanted(), true, 'Codex kept conversations on this machine');
+    again.c.dispose();
+  } finally {
+    if (before === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = before;
+  }
+});
+
+test('agentTower.chat.openOnStartup shows the sidebar once, as the window starts', async () => {
+  const on = make({ config: { openOnStartup: true } });
+  await settle();
+  assert.equal(on.shown.length, 1);
+  on.c.dispose();
+  const off = make();
+  await settle();
+  assert.equal(off.shown.length, 0);
+  off.c.dispose();
+});
+
+test('agentTower.chat.codex.followUpQueueMode: interrupt is steer, as Codex\'s own page reads it', () => {
+  assert.equal(followUpModeOf('interrupt'), 'steer');
+  assert.equal(followUpModeOf('steer'), 'steer');
+  assert.equal(followUpModeOf('queue'), 'queue');
+  assert.equal(followUpModeOf(undefined), 'queue');
+  const vscode = { workspace: { isTrusted: true, getConfiguration: () => ({ get: (k, d) => (k === 'codex.followUpQueueMode' ? 'interrupt' : d) }) } };
+  assert.equal(codexSettings(vscode).followUpQueueMode, 'steer');
+  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(panel, /followUpModeOf\(this\.vscode\.workspace\.getConfiguration\('agentTower\.chat'\)\.get\('codex\.followUpQueueMode'\)\)/);
+});
+
+test('with agentTower.chat.reopenDroppedTabs off, the record of the chat tabs starts and no dropped tab opens; the status bar words', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-dropped-'));
+  const file = path.join(dir, 'chat-tabs.json');
+  fs.writeFileSync(file, JSON.stringify({ format: 1, at: Date.now(), tabs: [{ sessionId: 'ses_aaaaaaaaaaaaaaaaaaaaaaaaaa', title: 'A', viewColumn: 1 }] }));
+  const reopened = [];
+  const r = createTabRecord({ file, tabs: () => [], reopen: async (t) => { reopened.push(t.sessionId); }, onDidChangeTabs: () => ({ dispose() {} }) });
+  assert.deepEqual(await r.restore({ reopen: false }), []);
+  assert.deepEqual(reopened, []);
+  r.dispose();
+  const again = createTabRecord({ file: path.join(dir, 'none.json'), tabs: () => [], reopen: async () => {}, onDidChangeTabs: () => ({ dispose() {} }) });
+  assert.deepEqual(await again.restore(), [], 'by default it reopens what was dropped');
+  again.dispose();
+  assert.equal(cmds.droppedNote(1), 'Reopened 1 conversation tab VS Code did not restore');
+  assert.equal(cmds.droppedNote(3), 'Reopened 3 conversation tabs VS Code did not restore');
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /tabRecord\.restore\(\{ reopen: vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('reopenDroppedTabs'\) !== false \}\)/);
+  assert.match(index, /setStatusBarMessage\(droppedNote\(opened\.length\), 10000\)/);
+});
+
+test('the sidebar\'s home page: the conversations active last, View all, and a message box that starts one with its text', async () => {
+  const html = sidebarMod.emptyPage('n0nce', { csp: 'vscode-resource:', head: '', tail: '' });
+  for (const words of ['Chats', 'View all', 'placeholder="Do anything"', 'id="start"', 'id="homeInput"', "type: 'start', text: box.value", "type: 'historyPick', key: r.key", '.slice(0, 3)']) assert.ok(html.includes(words), words);
+  assert.ok(!html.includes(sidebarMod.HINT), 'with the list, no hint');
+  assert.ok(sidebarMod.emptyPage('n0nce').includes(sidebarMod.HINT), 'without the list, the hint of how to open one in the view');
+
+  const views = {};
+  const vscode = {
+    version: '1.110.0', EventEmitter: Emitter,
+    commands: { executeCommand: async () => {} },
+  };
+  const started = [], attached = [];
+  const s = sidebarMod.createChatSidebar({ vscode, editor: { resolveCustomEditor: async () => {} }, uriOf: (id) => ({ id }), tabOf: () => null,
+    start: (o) => { started.push(o); }, history: { parts: () => ({ roots: [], csp: 'x', head: '', tail: '' }), attach: (w, o) => { attached.push(o); return { dispose() {} }; } } });
+  const heard = new Set();
+  const view = { visible: true, description: '', webview: { options: {}, html: '', onDidReceiveMessage: (fn) => { heard.add(fn); return { dispose: () => heard.delete(fn) }; } },
+    onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }), show() {} };
+  views.v = view;
+  s.provider.resolveWebviewView(view);
+  assert.deepEqual(attached, [{ always: true }], 'the list gives the home page its rows while closed');
+  for (const fn of heard) fn({ type: 'start', text: 'Look at the tests' });
+  await settle();
+  assert.deepEqual(started, [{ text: 'Look at the tests' }]);
+  s.dispose();
+});
+
+test('a page attached with always gets the history rows at once and as they change, the list open or not', async () => {
+  const changed = new Emitter();
+  let rows = [{ key: 'a', id: 'a', s: 'x', title: 'A' }];
+  const core = { sessionHistory: { snapshot: () => ({ rows, total: rows.length }), onDidChange: changed.event } };
+  const h = createHistoryList({ core });
+  const mk = () => { const fns = new Set(); return { posted: [], fns, postMessage(m) { this.posted.push(m); return Promise.resolve(true); }, onDidReceiveMessage(fn) { fns.add(fn); return { dispose() {} }; } }; };
+  const home = mk(), other = mk();
+  h.attach(home, { always: true });
+  h.attach(other);
+  for (const w of [home, other]) for (const fn of w.fns) fn({ type: 'historyReady' });
+  await settle();
+  assert.deepEqual(home.posted.map((m) => m.type), ['historyRows']);
+  assert.deepEqual(other.posted, [], 'a page whose list is closed gets nothing');
+  rows = [...rows, { key: 'b', id: 'b', s: 'x', title: 'B' }];
+  changed.fire();
+  await settle();
+  assert.equal(home.posted.length, 2);
+  assert.equal(home.posted[1].list.total, 2);
+  for (const fn of home.fns) fn({ type: 'historyClose' });
+  rows = [rows[0]];
+  changed.fire();
+  await settle();
+  assert.equal(home.posted.length, 3, 'still after its list was closed');
+  h.dispose();
+});
+
+test('the page\'s part: Enter\'s three behaviors, the key that reverses the follow-up, and Sleeping in a Persistent turn', () => {
+  assert.equal(page.sendsWithCtrl('enter', 'a\nb', true), false);
+  assert.equal(page.sendsWithCtrl('cmdAlways', 'a', false), true);
+  assert.equal(page.sendsWithCtrl('cmdIfMultiline', 'one line', true), false, 'one line: Enter sends');
+  assert.equal(page.sendsWithCtrl('cmdIfMultiline', 'two\nlines', false), true, 'more: Ctrl+Enter sends');
+  assert.equal(page.sendsWithCtrl('', 'x', true), true, 'before the host said: the page\'s own');
+  assert.equal(page.reverseWithShift('enter', true), false);
+  assert.equal(page.reverseWithShift('cmdIfMultiline', false), true);
+  assert.equal(page.reverseWithShift('cmdAlways', false), true);
+  assert.equal(page.reverseWithShift('', true), true);
+
+  const sleep = { item: { kind: 'tool', name: 'sleep', state: 'running', at: 1000, input: '{\n  "durationMs": 300000\n}' } };
+  const before = { item: { kind: 'text', id: 't' } };
+  assert.deepEqual(page.sleepOf([before, sleep], { busy: true, effort: 'persistent' }), { at: 1000, durationMs: 300000 });
+  assert.equal(page.sleepOf([before, sleep], { busy: true, effort: 'high' }), null, 'only in Persistent mode');
+  assert.equal(page.sleepOf([before, sleep], { busy: false, effort: 'persistent' }), null, 'only while the turn runs');
+  assert.equal(page.sleepOf([sleep, before], { busy: true, effort: 'persistent' }), null, 'only when the sleep is the last item');
+  assert.equal(page.sleepOf([{ item: { ...sleep.item, state: 'done' } }], { busy: true, effort: 'persistent' }), null);
+  const secs = (ms) => `${Math.round(ms / 1000)}s`;
+  assert.equal(page.sleepWords({ at: 1000, durationMs: 30000 }, 1000 + 12300, secs), 'Sleeping 18s', 'the whole seconds left, rounded up');
+  assert.equal(page.sleepWords({ at: 1000, durationMs: 0 }, 5000, secs), 'Sleeping');
+  assert.equal(page.WAKE_PLACEHOLDER, 'Send a message to wake Codex up');
+  assert.match(page.sendKeyWords('cmdIfMultiline', false).hint, /^Enter to send one line, Ctrl\+Enter to send several/);
+  assert.equal(page.sendKeyWords('', false), null);
+});
+
+test('the page\'s part tells the host of its message box\'s focus, and takes the behavior it hears', () => {
+  const posted = [];
+  const listeners = {};
+  const form = { addEventListener: (k, fn) => { listeners[k] = fn; }, contains: (n) => n === 'inside' };
+  let repaints = 0;
+  const entries = [];
+  const cc = page.create({ api: { postMessage: (m) => posted.push(m) }, form, input: {}, busy: () => true, effort: () => 'persistent', entries: () => entries, now: () => 6000, secs: (ms) => `${ms / 1000}s`, repaint: () => { repaints++; } });
+  assert.deepEqual(posted, [{ type: 'codexCmdsReady' }]);
+  listeners.focusin();
+  listeners.focusout({ relatedTarget: 'inside' });
+  listeners.focusout({ relatedTarget: null });
+  assert.deepEqual(posted.slice(1), [{ type: 'codexComposerFocus', on: true }, { type: 'codexComposerFocus', on: false }]);
+  assert.equal(cc.handles('codexEnter'), true);
+  cc.onMessage({ type: 'codexEnter', behavior: 'cmdIfMultiline' });
+  assert.equal(repaints, 1);
+  assert.equal(cc.sendCtrl(false, 'a\nb'), true);
+  assert.equal(cc.reverseShift(false), true);
+  assert.equal(cc.status(), '');
+  entries.push({ item: { kind: 'tool', name: 'sleep', state: 'running', at: 1000, input: '{"durationMs":60000}' } });
+  assert.equal(cc.status(), 'Sleeping 55s');
+  assert.equal(repaints, 2, 'falling asleep redraws the placeholder');
+  const input = { title: 'Enter to send, Shift+Enter for a new line; @ for workspace files', placeholder: 'Codex is working…' };
+  const send = { title: 'Send (Enter)' };
+  cc.placeholder(input, send, false);
+  assert.equal(input.placeholder, 'Send a message to wake Codex up');
+  assert.equal(input.title, 'Enter to send one line, Ctrl+Enter to send several; Shift+Enter for a new line; @ for workspace files');
+  assert.equal(send.title, 'Send (Enter; Ctrl+Enter for several lines)');
+});
+
+test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key, the placeholder and the status line', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(src, /const CC = AGENT === 'Codex' && window\.CodexCmds \? window\.CodexCmds\.create\(/);
+  assert.match(src, /if \(CC && CC\.handles\(m\.type\)\) \{ CC\.onMessage\(m\); return; \}/);
+  assert.match(src, /ctrlEnter: CC \? CC\.reverseShift\(composerSet\.ctrlEnter\) : composerSet\.ctrlEnter/);
+  assert.match(src, /ctrlEnter: CC \? CC\.sendCtrl\(composerSet\.ctrlEnter, input\.value\) : composerSet\.ctrlEnter/);
+  assert.match(src, /if \(CC\) CC\.placeholder\(input, sendBtn, mac\);/);
+  assert.match(src, /const asleep = CC \? CC\.status\(\) : '';/);
+  const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.ok(panel.indexOf("media('codex-cmds.js')") > panel.indexOf("media('codex-composer.js')") && panel.indexOf("media('codex-cmds.js')") < panel.indexOf("media('composer.js')"), 'loaded before chat.js');
+});
+
+test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the settings and the .rules language', () => {
+  const c = PKG.contributes;
+  const command = (id) => c.commands.find((x) => x.command === id);
+  for (const [id, title] of [['agentTower.chat.newCodexConversationInSidebar', 'New Codex Conversation in the Sidebar'], ['agentTower.chat.openCodex', 'Open Codex'],
+    ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Conversation'], ['agentTower.chat.implementTodo', 'Implement with Codex']]) {
+    assert.equal(command(id) && command(id).title, title, id);
+  }
+  const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
+  assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'isWorkspaceTrusted');
+  assert.equal(palette('agentTower.chat.openCodex').when, 'isWorkspaceTrusted');
+  for (const id of ['agentTower.chat.openCodexSidebar', 'agentTower.chat.addFileToConversation', 'agentTower.chat.implementTodo']) assert.equal(palette(id).when, 'false', id);
+  const tabMenu = c.menus['editor/title/context'].find((m) => m.command === 'agentTower.chat.addFileToConversation');
+  assert.match(tabMenu.when, /resourceScheme == file/);
+  const title = c.menus['editor/title'];
+  const codexTab = title.find((m) => m.command === 'agentTower.chat.newCodexConversation');
+  const codexSide = title.find((m) => m.command === 'agentTower.chat.openCodexSidebar');
+  assert.match(codexTab.when, /config\.agentTower\.chat\.tabBarButton != 'sidebar'/, 'the tab button is not shown with sidebar');
+  assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
+
+  const keys = c.keybindings;
+  const ctrlN = keys.filter((k) => k.key === 'ctrl+n');
+  const codex = ctrlN.find((k) => k.command === 'agentTower.chat.newCodexConversationInSidebar');
+  assert.equal(codex.mac, 'cmd+n');
+  assert.match(codex.when, /^isWorkspaceTrusted && agentTower\.chat\.codexComposerFocus && activeCustomEditorId == 'agentTower\.chat\.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus$/);
+  const fromPage = ctrlN.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
+  assert.match(fromPage.find((k) => k.args.where === 'tab').when, / && !agentTower\.chat\.codexTabInFront$/);
+  assert.match(fromPage.find((k) => k.args.where === 'sidebar').when, / && !agentTower\.chat\.sidebarCodex$/);
+  const reopen = keys.find((k) => k.command === 'agentTower.reopenClosedConversation');
+  assert.equal(reopen.when, 'agentTower.lastClosedWasConversation && config.agentTower.chat.reopenClosedSessionShortcut');
+
+  const props = c.configuration.properties;
+  assert.deepEqual(['agentTower.chat.reopenDroppedTabs', 'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.codex.commentCodeLens', 'agentTower.chat.openOnStartup']
+    .map((k) => [k, props[k] && props[k].type, props[k] && props[k].default]),
+  [['agentTower.chat.reopenDroppedTabs', 'boolean', true], ['agentTower.chat.reopenClosedSessionShortcut', 'boolean', true], ['agentTower.chat.codex.commentCodeLens', 'boolean', true], ['agentTower.chat.openOnStartup', 'boolean', false]]);
+  assert.deepEqual(props['agentTower.chat.codex.composerEnterBehavior'].enum, ['enter', 'cmdIfMultiline', 'cmdAlways']);
+  assert.deepEqual(props['agentTower.chat.codex.followUpQueueMode'].enum, ['queue', 'steer', 'interrupt']);
+
+  assert.deepEqual(c.languages, [{ id: 'codex-rules', aliases: ['Codex Rules'], filenamePatterns: ['**/rules/*.rules'], configuration: './chat/syntaxes/codex-rules.configuration.json' }]);
+  assert.deepEqual(c.grammars, [{ language: 'codex-rules', scopeName: 'source.codex-rules', path: './chat/syntaxes/codex-rules.tmLanguage.json' }]);
+  const grammar = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.grammars[0].path), 'utf8'));
+  assert.equal(grammar.scopeName, 'source.codex-rules');
+  assert.deepEqual(grammar.patterns, [{ include: 'source.python' }]);
+  const conf = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.languages[0].configuration), 'utf8'));
+  assert.equal(conf.comments.lineComment, '#');
+});
+
+test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home page, the program found and the missing-program row', () => {
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /const cxComposer = conv\.engine === 'codex' \? codexCmds\.page\(createCodexComposer\(/);
+  assert.match(index, /start: \(o\) => codexCmds\.startInSidebar\(\{ text: \(o && o\.text\) \|\| '' \}\)/);
+  assert.match(index, /attach: \(webview, o\) => history\.attach\(webview, \{ where: \(\) => 'sidebar', always: !!\(o && o\.always\) \}\)/);
+  assert.match(index, /codexFoundNow = found === true; codexCmds\.foundChanged\(\);/);
+  assert.match(index, /missingNoted: \(engine\) => engine !== 'codex' \|\| codexUsed \|\| codexCmds\.codexWanted\(\)/);
+});

@@ -28,6 +28,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.composerEnterBehavior` | `enter` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.contextUsageThreshold` | `0` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.escapeStops` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.respectGitIgnore` | `true` | [Chat pages](chat.md#settings) |
@@ -62,6 +63,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tabBarButton` | `tab` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.openOnStartup` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.timestamps` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.turnFigures` | `true` | [Chat pages](chat.md#settings) |
@@ -81,6 +83,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.backgroundSessions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.reopenDroppedTabs` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.reopenClosedSessionShortcut` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.commentCodeLens` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentTower.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
@@ -120,10 +125,15 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **Agent Tower: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
-| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, in a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
+| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, in a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
+| **New Codex Conversation in the Sidebar** | yes | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Chat pages](chat.md#commands) |
+| **Open Codex** | yes | | [Chat pages](chat.md#commands) |
+| **Open Codex Sidebar** | no | The button with the Codex mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
+| **Add File to Conversation** | no | A file tab's right-click menu | [Chat pages](chat.md#commands) |
+| **Implement with Codex** | no | The link above a TODO comment in a file | [Chat pages](chat.md#commands) |
 | **Show Conversation History** | yes | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |

@@ -231,6 +231,7 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const { followUpModeOf } = require('../host/codex-settings');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -658,6 +659,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-cmds.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 ${md}
@@ -1887,7 +1889,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   followUpMode() {
-    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+    try { return followUpModeOf(this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode')); } catch (_) { return 'queue'; }
   }
 
   /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */

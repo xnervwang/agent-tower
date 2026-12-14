@@ -1,0 +1,10 @@
+{
+  "name": "Codex Rules",
+  "scopeName": "source.codex-rules",
+  "comment": "Codex's command rules are Starlark, whose syntax is Python's: the grammar is VS Code's own for Python.",
+  "patterns": [
+    {
+      "include": "source.python"
+    }
+  ]
+}

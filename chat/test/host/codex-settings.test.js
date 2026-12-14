@@ -83,6 +83,8 @@ test('the follow-up behaviour, where /review runs and the reader\'s time zone go
   assert.equal(s.reviewDelivery, 'detached');
   assert.equal(s.timeZone, 'America/Los_Angeles');
   values['codex.followUpQueueMode'] = 'interrupt';
+  assert.equal(codexSettings(vscode).followUpQueueMode, 'steer', 'interrupt is steer, as Codex\'s own page reads it');
+  values['codex.followUpQueueMode'] = 'elsewhere';
   values['codex.reviewDelivery'] = 'elsewhere';
   const t = codexSettings(vscode);
   assert.deepEqual([t.followUpQueueMode, t.reviewDelivery, 'timeZone' in t], ['queue', 'inline', false], 'anything else is the default, and no zone without one');

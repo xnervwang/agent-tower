@@ -130,6 +130,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
 const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
@@ -713,8 +714,8 @@ function start(context, log, gate, channel, core) {
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
-    const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
-      onCommands: () => chat.postCommands(), memo }) : null;
+    const cxComposer = conv.engine === 'codex' ? codexCmds.page(createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
+      onCommands: () => chat.postCommands(), memo }), { panel, post: (m) => chat.post(m) }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -1554,9 +1555,15 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log,
-    history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview) => history.attach(webview, { where: () => 'sidebar' }) } });
+    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ text: (o && o.text) || '' }), log,
+    history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
+  /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
+  let codexFoundNow = null;
+  const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text) => deliverHere(id, text), toFrontChat,
+    refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
+    engineOf: engineOfId, codexFound: () => codexFoundNow });
+  subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
@@ -1584,7 +1591,9 @@ function start(context, log, gate, channel, core) {
     log }));
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) return;
-    tabRecord.restore().catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
+    tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
+      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
@@ -2220,7 +2229,11 @@ function start(context, log, gate, channel, core) {
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
-        programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
+        programFound: (engine, found) => {
+          if (engine !== 'codex') return;
+          Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
+          if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
+        },
         restored: (id) => restoredTab(id), load: (id) => loadTab(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
@@ -2252,8 +2265,11 @@ function start(context, log, gate, channel, core) {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
-        missingNoted: (engine) => engine !== 'codex' || codexUsed,
-        onDidChangeMissingNoted: (fn) => codexUsedChanged.event(fn),
+        missingNoted: (engine) => engine !== 'codex' || codexUsed || codexCmds.codexWanted(),
+        onDidChangeMissingNoted: (fn) => {
+          const both = [codexUsedChanged.event(fn), codexCmds.onDidChangeWanted(fn)];
+          return { dispose() { for (const d of both) d.dispose(); } };
+        },
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;

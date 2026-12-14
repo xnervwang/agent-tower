@@ -21,6 +21,9 @@
  *                                           box; with `toggle`, close it when it is open
  *                 historyRows { list }      the rows: the core's snapshot, with `self` the page's own conversation
  *
+ * The sidebar's home page (src/host/chat-sidebar.js) attaches with `always`: it gets the rows from the start and whenever
+ * they change, open or not, for the conversations active last that it lists itself.
+ *
  * A pick in the sidebar shows the conversation in the sidebar and one in a tab opens it in a tab, both as the chat
  * pages open a conversation (openSession in index.js), which brings it forward where this window already shows it. A
  * conversation of a source the chat pages do not open, or one shown here by another extension, is opened by the session
@@ -95,7 +98,7 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
     try {
       changes = f0.onDidChange(() => {
         snap = null;
-        for (const p of pages) if (p.open) sendRows(p);
+        for (const p of pages) if (p.open || p.always) sendRows(p);
       });
     } catch (_) { changes = null; }
   }
@@ -117,6 +120,7 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
         p.ready = true;
         p.open = false;
         p.posted = '';
+        if (p.always) sendRows(p);
         if (p.show) showIn(p);
         break;
       case 'historyOpen':
@@ -145,11 +149,12 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
     available: () => !!feed() && !!snapshot(),
     /*
      * Gives the list of the page in `webview` its rows. `where()` is 'sidebar' for the sidebar's page, `self()` the page's
-     * own conversation or ''. Returns { dispose }, for when the page goes.
+     * own conversation or ''; with `always` the page gets them while its list is closed too. Returns { dispose }, for
+     * when the page goes.
      */
-    attach(webview, { where = () => 'tab', self = () => '' } = {}) {
+    attach(webview, { where = () => 'tab', self = () => '', always = false } = {}) {
       if (!webview || typeof webview.onDidReceiveMessage !== 'function') return { dispose() {} };
-      const p = { webview, where, self, ready: false, open: false, show: null, posted: '', sub: null };
+      const p = { webview, where, self, always: always === true, ready: false, open: false, show: null, posted: '', sub: null };
       p.sub = webview.onDidReceiveMessage((msg) => receive(p, msg));
       pages.add(p);
       const asked = pending.get(webview);
