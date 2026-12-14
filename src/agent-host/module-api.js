@@ -25,9 +25,12 @@
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`)
  *   setModel(hostKey, { model, effort })
- *                          the result shape of src/set-model.js resultOf(); for a conversation the host does not have
- *                          open, the choice is kept for when it opens (the backend's keepSupervisorChoice)
- *   rename(hostKey, title) { outcome: 'done' } or 'refused' with a reason
+ *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
+ *                          model and effort already; for a conversation the host does not have open, the choice is kept
+ *                          for when it opens (the backend's keepSupervisorChoice)
+ *   rename(hostKey, title, { by, steward })
+ *                          { outcome: 'done' } or 'refused' with a reason; it first records who set the title beside
+ *                          the plan (chat/src/host/rename-record.js), `by` 'user' or 'supervisor' with its key
  *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
  *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
  *                          event so far as plain events, with `full`; null when the host does not have it open
@@ -187,7 +190,12 @@ function createModuleApi(inner) {
   };
 
   async function setModel(hostKey, { model = '', effort = '' } = {}) {
-    const out = (outcome, reason, extra = {}) => Object.assign({ outcome, reason, model: '', effort: '', label: '', from: { model: '', effort: '' } }, extra);
+    /* Model ids as the conversation's agent names them: Claude Code's and Codex's without the engine's prefix. */
+    const named = (v) => { const s = String(v || ''), e = String(hostKey || '').split(':')[0]; return e && e !== 'opencode' && s.startsWith(`${e}/`) ? s.slice(e.length + 1) : s; };
+    const out = (outcome, reason, extra = {}) => {
+      const r = Object.assign({ outcome, reason, model: '', effort: '', label: '', from: { model: '', effort: '' } }, extra);
+      return Object.assign(r, { model: named(r.model), from: { model: named(r.from.model), effort: r.from.effort } });
+    };
     const want = String(model || '').trim(), level = String(effort || '').trim();
     const key = String(hostKey || '');
     const rec = inner.records.get(key);
@@ -196,7 +204,7 @@ function createModuleApi(inner) {
       const id = key.slice(key.indexOf(':') + 1);
       if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');
       const kept = await Promise.resolve(b.keepSupervisorChoice(id, { model: want, effort: level })).catch(() => false);
-      return kept ? out('kept', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
+      return kept ? out('set', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
     }
     const conv = rec.conv;
     const from = { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : '', effort: effortOf(conv) };
@@ -207,8 +215,11 @@ function createModuleApi(inner) {
       const mine = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && require('../engines/index').engineOfModel(m) === rec.engine);
       const found = mine.find((m) => m.id === want) || mine.find((m) => m.invokeId === want || m.id.endsWith(`/${want}`)) || mine.find((m) => String(m.name || '').toLowerCase() === want.toLowerCase());
       if (!found) return out('refused', `${LABELS[rec.engine] || rec.engine} has no model named "${want}"`, { from });
-      try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
       label = String(found.name || found.id);
+      if (found.id === from.model && (!level || level === from.effort)) return out('unchanged', '', { model: from.model, effort: from.effort, label, from });
+      if (found.id !== from.model) { try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); } }
+    } else if (level === from.effort) {
+      return out('unchanged', '', { model: from.model, effort: from.effort, from });
     }
     if (level) {
       const opt = (() => { try { return (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); } catch (_) { return null; } })();
@@ -219,18 +230,30 @@ function createModuleApi(inner) {
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
-    return out('submitted', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
+    return out('set', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
   }
 
-  async function rename(hostKey, title) {
+  /* The title records beside the plans of each engine's conversations (chat/src/host/title-record.js). */
+  const records = new Map();
+  const recordsOf = (engine) => {
+    if (!records.has(engine)) {
+      const { createTitleRecords } = require('../../chat/src/host/title-record');
+      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planOf(engine, id)) }));
+    }
+    return records.get(engine);
+  };
+
+  async function rename(hostKey, title, { by = 'user', steward = '' } = {}) {
     const key = String(hostKey || '');
-    const id = key.slice(key.indexOf(':') + 1);
+    const engine = key.slice(0, key.indexOf(':')), id = key.slice(key.indexOf(':') + 1);
     const b = inner.backend();
     const t = String(title || '').replace(/\s+/g, ' ').trim();
     if (!t) return { outcome: 'refused', reason: 'the title is empty' };
     if (!b || typeof b.renameSession !== 'function') return { outcome: 'refused', reason: 'its agent cannot rename a conversation' };
-    try { await b.renameSession(id, t); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
-    return { outcome: 'done', reason: '' };
+    try {
+      if (!planOf(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
+      return await require('../../chat/src/host/rename-record').renameRecorded(recordsOf(engine), id, t, { by, steward }, (i, x) => b.renameSession(i, x));
+    } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
   }
 
   function events(hostKey, since = 0) {

@@ -13,7 +13,7 @@ user, and the text it wrote after the user's last message, without tool calls, t
 gives the user's latest messages in that conversation instead, oldest first, each with its time: what was typed into it,
 also while a turn ran, and not messages from other sessions or notices, nor a message another conversation sent through
 Agent Tower, whose first line says so (messaging.is_message). A message a supervisor sent there is marked with the
-supervisor's name: one sent for the user, whose first line Claude Code Plus writes (supervisor_line.py), and a lead's
+supervisor's name: one sent for the user, whose first line Agent Tower writes (supervisor_line.py), and a lead's
 hand-over note or a new lead's first message (LEAD_LINE). A supervisor checks a handoff against them. Nothing is
 written.
 

@@ -102,9 +102,38 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await h.api.send(`opencode:${S}`, relayCall(kC, 'Build check', 'rename'));
     const r3 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Build check', action: 'rename', term }));
     eq([r3 && r3.outcome, h.fake.records.get(C).title], ['submitted', 'Build check'], 'a rename is carried out through the engine');
+    const titleFile = require(path.join(root, 'chat', 'src', 'workplan')).planPath(C).replace(/\.json$/, '.title.json');
+    const recorded = (() => { try { const r = JSON.parse(fs.readFileSync(titleFile, 'utf8')); return [r.title, r.by, r.steward]; } catch (e) { return e.code; } })();
+    await h.api.send(`opencode:${S}`, relayCall(kC, 'Build checks again', 'rename'));
+    const r3b = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Build checks again', action: 'rename', term }));
+    eq([recorded, r3b && r3b.outcome, /a supervisor renamed it/.test((r3b && r3b.reason) || ''), h.fake.records.get(C).title],
+      [['Build check', 'supervisor', kS], 'refused', true, 'Build check'], 'the host records who set the title, and a supervisor does not rename it again within a day');
 
     const r4 = await resultOf(svc.dir, writeRelay(svc.dir, { asker: kS, to: kC, text: 'Never asked for.', term }));
     eq(r4 && r4.outcome, 'refused', 'a request the supervisor made no call for is refused');
+
+    /* A model change: the window that shows the conversation makes it, as its chat tab would; with none, the host. */
+    const askModel = async (model) => {
+      const at = Date.now();
+      h.host.records.get(`opencode:${S}`).conv.lastUserAt = at;
+      await until(() => (svc.sessions().find((c) => c.key === kS) || {}).lastUserAt === at);
+      await h.api.send(`opencode:${S}`, `call ${JSON.stringify({ name: 'supervise_model', input: { key: kC, model } })}`);
+      const id = crypto.randomUUID();
+      fs.writeFileSync(path.join(svc.dir, 'relay', `${id}.v4.json`), JSON.stringify({ id, action: 'model', to: kC, text: '', model, effort: '', at: Date.now(), seq: 1,
+        steward: kS, term, caller: kS, via: 'tool', call: { tool: 'supervise_model', text: '', key: kC, model, effort: '' } }));
+      return resultOf(svc.dir, id);
+    };
+    const shownModel = [];
+    const w = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100, actions: {
+      setModel: (a) => { shownModel.push([a.sessionId, a.model, a.by && a.by.key]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: 'Fake', from: { model: 'fake/model', effort: '' } }; },
+    } });
+    await w.running();
+    const m1 = await askModel('fake/other');
+    eq([m1 && m1.outcome, m1 && m1.label, shownModel], ['set', 'Fake', [[C, 'fake/other', kS]]], 'a window that shows the conversation changes its model, and says how it went');
+    w.dispose();
+    await until(() => h.api.windows() === 0);
+    const m2 = await askModel('fake/model');
+    eq([m2 && m2.outcome, shownModel.length], ['unchanged', 1], 'with no window the host does it, and says when the conversation uses that model already');
 
     await h.host.close({});
     eq(owner.holder(owner.fileOf(shared)), null, 'a host that closes hands everything back');
@@ -167,6 +196,36 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([wd.outcome, wr.outcome, delivered, revealed], ['submitted', 'shown', [[C, 'Into its box.']], [C]],
       'what only a window can do, the host asks of the window whose registered source shows the conversation');
     delivered.length = 0;
+
+    /* A conversation the host has just started, for a supervisor's --open: the window's source takes it once it has
+       listed it, so the window reads the list again before it tries again. */
+    {
+      b.vscode.workspace.workspaceFolders = [{ uri: { fsPath: base } }];
+      const fresh = 'ses_fresh0001', got = [];
+      let listed = false;
+      b.api.registerSource({ protocol: 1, id: 'later-source', label: 'Later', features: ['sessions', 'openHere'],
+        listConversations: async () => [], listSessions: async () => { listed = true; return { sessions: [], cursor: null }; },
+        openHere: async (sessionId) => { got.push([sessionId, listed]); return listed; } });
+      const r = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: base }, {});
+      const other = await h.api.windowAction('openHere', { sourceId: 'later-source', sessionId: fresh, folder: path.join(base, 'elsewhere') }, {});
+      eq([r.outcome, got, other.outcome], ['opened', [[fresh, false], [fresh, true]], 'noWindow'],
+        'the window opens a conversation its source had not listed yet on the next try, and only when its first folder is the folder asked for');
+      b.vscode.workspace.workspaceFolders = [];
+    }
+
+    /* A supervisor's model change the host asks of the window: done by the source of a conversation this window shows,
+       left to another window for one it does not. */
+    {
+      const changed = [];
+      b.api.registerSource({ protocol: 1, id: 'model-source', label: 'Models', features: ['shows', 'setModel'], listConversations: async () => [],
+        shows: (sessionId) => sessionId === 'ses_shown0001',
+        setModel: async (sessionId, a) => { changed.push([sessionId, a.model, a.by && a.by.key, a.shown]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: 'Model B', from: { model: 'model-a', effort: '' } }; } });
+      const by = { key: kS, title: 'Supervisor' };
+      const shown = await h.api.windowAction('setModel', { sourceId: 'model-source', sessionId: 'ses_shown0001', model: 'model-b', effort: '', by }, {});
+      const other = await h.api.windowAction('setModel', { sourceId: 'model-source', sessionId: 'ses_other0001', model: 'model-b', effort: '', by }, {});
+      eq([shown.outcome, shown.label, changed, other.outcome], ['set', 'Model B', [['ses_shown0001', 'model-b', kS, true]], 'noWindow'],
+        'the window changes the model of a conversation it shows through its source, as its chat tab would, and leaves one it does not show');
+    }
 
     b.control.state.config['agentTower.chat.runInBackground'] = false;
     await sup.step();

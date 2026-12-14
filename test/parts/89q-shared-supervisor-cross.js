@@ -246,7 +246,7 @@ print(json.dumps(out))`;
       const other = c.key.includes(':');
       eq([sent.outcome, sent.said, sent.ok, run.seen[0] && [run.seen[0].caller, run.seen[0].steward, run.seen[0].via, run.seen[0].call, run.seen[0].to], run.checked[0],
         sup.asked.slice(asked)[0]],
-      ['submitted', other ? 'Sent: it reached the conversation as the user\'s message.' : 'Sent: it was typed into the conversation\'s message input and sent as the user\'s message.', true,
+      ['submitted', 'Sent: it reached the conversation as the user\'s message.', true,
         [c.sup, c.sup, 'tool', { tool: 'supervise_relay', text: asText, to: c.key, action: 'send', asked: false }, c.key],
         { action: 'send', how: 'confirmRequest', yes: true }, [sessionId, 'relay']],
       `${c.name}: request_relay names the supervisor's key as caller, with via tool and the call as given; the window confirms it through confirmRequest() with the supervisor's agent, and the function returns its answer`);

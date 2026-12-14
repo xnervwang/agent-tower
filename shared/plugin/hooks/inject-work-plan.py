@@ -92,8 +92,8 @@ TITLE_HINT = ("Rename this conversation with the retitle skill when its title is
 def managed(path, payload):
     """Whether a lead supervisor manages this conversation: by the supervisors' table where the plugin has
     steward_table.py, otherwise by the <session id>.steward.json an extension keeps beside the plan (the chat pages
-    write one for an OpenCode conversation, naming the lead). For Claude Code the table is in the plan's folder; another agent's plugin, which has
-    steward_table.py for its supervisor tools, reads Claude Code Plus's table under its own key and then the
+    write one for an OpenCode conversation, naming the lead). The table is in Agent Tower's supervisors folder; another
+    agent's plugin, which has steward_table.py for its supervisor tools, reads it under its own key and then the
     .steward.json. False when neither names a lead or neither can be read."""
     import plan_agent
     session = str(payload.get("session_id") or "")
@@ -104,7 +104,8 @@ def managed(path, payload):
     try:
         if steward_table is not None and plan_agent.SOURCE_ID == steward_table.CLAUDE:
             key = steward_table.managed_id(session)
-            return bool(key) and bool(steward_table.stewards_of(steward_table.read(os.path.dirname(path)), key))
+            table = steward_table.read(steward_table.supervisors_dir(os.path.dirname(path)))
+            return bool(key) and bool(steward_table.stewards_of(table, key))
         if steward_table is not None:
             key = steward_table.managed_id("%s:%s" % (plan_agent.SOURCE_ID, session))
             if key and steward_table.stewards_of(steward_table.read(steward_table.supervisors_dir()), key):

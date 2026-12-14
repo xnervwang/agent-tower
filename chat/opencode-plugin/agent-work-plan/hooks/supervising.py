@@ -11,7 +11,7 @@ as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them
 "codex:<thread>" or "opencode:<session id>".
 
 Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():
-Claude Code Plus's plugin data directory, or Agent Tower's supervisors folder while Claude Code Plus is not installed),
+Agent Tower's supervisors folder),
 which a window of the extension keeping the table takes by renaming it and answers with <id>.result.json. The request has the fields steward-relay.py writes, plus three: `caller`, the caller's key, the same
 as `steward`; `via`; and `call`, the tool's or the command's parameters with their defaults filled in, which the window
 passes to Agent Tower's confirmRequest() for a caller that is not a Claude Code conversation.
@@ -57,7 +57,7 @@ OPS = ("take", "drop", "all", "new")
 SWITCH_VALUES = ("on", "off")
 
 SAID = {
-    "submitted": "Sent: it was typed into the conversation's message input and sent as the user's message.",
+    "submitted": "Sent: it reached the conversation as the user's message.",
     "notReceived": "Not sent",
     "uncertain": "Unclear whether it was sent",
     "refused": "Not sent",
@@ -65,7 +65,6 @@ SAID = {
     "queued": "Queued, not sent yet",
 }
 DROPPED = "This message replaces your earlier one, which the panel had not taken yet: %s."
-SENT_OTHER = "Sent: it reached the conversation as the user's message."
 DRAFTED = "Not sent: the text was left in the conversation's message input as a draft."
 TICKED = " It is now ticked for you in the Supervisor panel."
 # Printed before a rename or a title suggestion that comes less than 30 minutes after this supervisor's last one.
@@ -76,7 +75,7 @@ SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the
                  "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
 SUGGEST_FIRST_TOOL = " Once the user agrees, rename it with supervise_relay, action rename and asked true."
 # A window of an older build shows the conversation but leaves a <id>.v4.json request alone.
-OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Claude Code Plus, which does '
+OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Agent Tower, which does '
              "not take requests from this one. Ask the user to reload that window.")
 UNTAKEN_SHOWING = "no VS Code window that shows that conversation took the request."
 UNTAKEN_RESUME = " If no window has it open, --resume opens it."
@@ -652,7 +651,7 @@ def _said(result, kind):
             if local.get("recordError"):
                 lines.append("Your titling record could not be written (%s)." % local["recordError"])
         if outcome == "submitted":
-            head = "Renamed." if action == "rename" else SENT_OTHER if steward_table.is_other(key) else SAID["submitted"]
+            head = "Renamed." if action == "rename" else SAID["submitted"]
             lines.append(head + (TICKED if result.get("ticked") is True else ""))
             dropped = [d for d in result.get("dropped") or [] if isinstance(d, str)]
             if dropped:

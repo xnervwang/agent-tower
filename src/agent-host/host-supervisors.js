@@ -17,7 +17,8 @@
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the host lets go of it
  *   resume             the host opens it and hands it the message; a window whose first folder is its folder shows it
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way
- *   model              the conversation's own model and effort
+ *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
+ *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
  *
  * start() begins the passes (PASS_MS) and the relay folder's watch; stop() ends them, waits for what it carries out to
@@ -111,6 +112,15 @@ function createHostSupervisors(api, deps) {
     return r.outcome === 'noWindow' ? no('no VS Code window is open to show the draft') : r;
   }
 
+  /* A window showing the conversation answers as src/set-model.js does; none does it when no window shows it. */
+  async function setModel(k, a = {}) {
+    const p = parse(k);
+    const args = { sourceId: p.sourceId, sessionId: p.sessionId, model: String(a.model || ''), effort: String(a.effort || ''), by: a.by || {} };
+    const r = await api.windowAction('setModel', args, { key: hostKey(k) }).catch(() => null);
+    if (r && typeof r.outcome === 'string' && r.outcome !== 'noWindow' && r.outcome !== 'notHere') return r;
+    return api.setModel(hostKey(k), a);
+  }
+
   async function archive(asker, list) {
     const bySource = new Map();
     for (const k of list) { const p = parse(k); if (p) (bySource.get(p.sourceId) || bySource.set(p.sourceId, []).get(p.sourceId)).push(p.sessionId); }
@@ -131,9 +141,8 @@ function createHostSupervisors(api, deps) {
       sessions: () => api.sessions(),
       actsFor: (k) => running && ours(k),
       deliver: (k, text) => (ours(k) ? api.deliver(hostKey(k), text) : Promise.resolve(no('its agent does not run in the conversation host'))),
-      rename: (k, title) => api.rename(hostKey(k), title),
-      close, resume, open, draft, archive,
-      setModel: (k, a) => api.setModel(hostKey(k), a || {}),
+      rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
+      close, resume, open, draft, archive, setModel,
       confirm: (...a) => deps.checks.confirm(...a),
     });
   }

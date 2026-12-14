@@ -374,6 +374,28 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(calls, [['open', CX_OTHER, 'sidebar'], ['create', 'claude', 'sidebar']], 'with where sidebar the conversation opens or starts in the sidebar');
     await codex.runSessionAction('rename', [CX], { title: '  Parser   fix ', by: 'user' });
     eq(calls.filter((c) => c[0] === 'rename'), [['rename', CX, 'Parser fix']], 'rename gives the backend the title with its spaces tidied');
+    {
+      /* With the title records: who set the title is written beside the plan first, and a supervisor's rename meets
+         their rules. */
+      const { createTitleRecords } = require(path.join(root, 'chat', 'src', 'host', 'title-record.js'));
+      const dir = tmp('engine-source-titles');
+      const records = createTitleRecords({ dir: () => dir });
+      const made = createEngineSource(AGENTS.find((a) => a.engine === 'claude'), { ...deps, records });
+      const rec = made.source;
+      calls.length = 0;
+      const read = () => { const r = records.read(CC); return r && [r.title, r.by, r.steward]; };
+      const r1 = await rec.runSessionAction('rename', [CC], { title: 'Night desk notes', by: 'user' });
+      const was1 = read();
+      const r2 = await rec.runSessionAction('rename', [CC], { title: 'Docs pass', by: 'supervisor', steward: CX });
+      records.write(CC, { title: 'Night desk notes', by: 'supervisor', at: Date.now() - 25 * 3600000, steward: CX });
+      const r3 = await rec.runSessionAction('rename', [CC], { title: 'Docs pass', by: 'supervisor', steward: CX });
+      const r4 = await rec.runSessionAction('rename', [CC], { title: 'Release checks', by: 'supervisor', steward: CX });
+      eq([r1.results[0].outcome, was1, r2.results[0].outcome, /the user named this conversation/.test(r2.results[0].reason), r3.results[0].outcome, read(),
+        r4.results[0].outcome, /a supervisor renamed it/.test(r4.results[0].reason), calls.filter((c) => c[0] === 'rename').map((c) => c[2])],
+      ['done', ['Night desk notes', 'user', ''], 'refused', true, 'done', ['Docs pass', 'supervisor', CX], 'refused', true, ['Night desk notes', 'Docs pass']],
+      'a rename records who set the title; a supervisor\'s does not replace the user\'s title, nor come within a day of the last');
+      made.dispose();
+    }
     const del = await codex.runSessionAction('delete', [CX, CX_OTHER], {});
     eq([del.results.map((x) => x.outcome), calls.filter((c) => c[0] === 'delete')], [['refused', 'done'], [['delete', CX_OTHER]]],
       'delete refuses a conversation open here and deletes one that is not');

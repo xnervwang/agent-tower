@@ -76,6 +76,15 @@ test('a conversation on the agent\'s default model and without an effort option 
   assert.equal('choices' in empty.read(), false, 'with no list the file has no choices');
 });
 
+test('a model reported without the context suffix the picker\'s id has is named as the picker names it, an exact id first', (t) => {
+  const long = { id: 'claude/global.anthropic.claude-opus-5-5[1m]', name: 'Opus 5.5' };
+  const s = setup(t, [A, long]);
+  s.files.write(ID, conversation('claude/global.anthropic.claude-opus-5-5', '', []));
+  const both = setup(t, [{ id: 'claude/us.model-x[1m]', name: 'Model X (1M context)' }, { id: 'claude/us.model-x', name: 'Model X' }]);
+  both.files.write(ID, conversation('claude/us.model-x', '', []));
+  assert.deepEqual([s.read().label, both.read().label], ['Opus 5.5', 'Model X']);
+});
+
 test('at most 200 choices; past 200 models, no choices', (t) => {
   const many = [...Array(250)].map((_, i) => ({ id: `p/m${i}`, name: `M ${i}`.padEnd(300, 'x') }));
   const s = setup(t, [many[0], ...many.slice(0, MAX_CHOICES)]);

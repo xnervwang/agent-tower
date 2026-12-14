@@ -13,6 +13,10 @@
  *              is no longer asked: its lead only
  *   done       a turn ended: the supervisor whose message started it (`started`), and every supervisor whose own plan
  *              has an open row waiting on the conversation
+ *   typed      the same for a turn the user started by typing in the conversation after the supervisor's last message,
+ *              with the first line the user typed (the reply file's `said`): its lead only, and only when its own plan
+ *              waits on the conversation or the conversation asks or asked the user something; the supervisor whose
+ *              message started an earlier turn is not told of it
  *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user and no background work: its
  *              lead only, once per stop
@@ -30,7 +34,7 @@
  *                      `activity` one of working, background, waiting, stopped; `plan` the plan file, `open` whether a
  *                      window shows the conversation
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
- *   started(key)       the supervisor whose message started the conversation's latest turn, or ''
+ *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
  *   now(), log(line)
  *
@@ -42,6 +46,7 @@ const { writeAtomic } = require('../files');
 const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
+const supervisorLine = require('../supervisor-line');
 
 const NOTICES_DIR = 'steward-notices';
 const GIVEN_FILE = 'steward-questions.json';
@@ -53,6 +58,7 @@ const MAX_DOING = 2;
 const MAX_ROWS = 5;
 const MAX_ASK = 300;
 const REPLY_LINES = 3;
+const MAX_SAID = 200;
 const BUSY = new Set(['working', 'background']);
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
@@ -102,6 +108,18 @@ function replyOf(file, since) {
   return d.reply.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, REPLY_LINES).map((l) => clip(l, 200));
 }
 
+/* The user's own message that started the conversation's latest turn, { text, at }, when it came after `after`: the last
+   of the reply file's `said`, unless that is a supervisor's message. null when there is none, or the reply file is not
+   of a turn that ended at `since` or later. */
+function typedOf(file, since, after) {
+  const d = file ? readJson(file.replace(/\.json$/, '.reply.json')) : null;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.said) || !(Number(d.at) >= Math.floor(since / 1000) * 1000)) return null;
+  const last = d.said[d.said.length - 1];
+  const text = last && typeof last.text === 'string' ? last.text : '';
+  if (!text.trim() || supervisorLine.senderOf(text) || !(Number(last.at) > after)) return null;
+  return { text, at: Number(last.at) };
+}
+
 function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -109,6 +127,12 @@ function create(deps) {
   const pending = new Map(), sentAt = new Map(), told = new Map();
   let first = true;
 
+  /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
+  const startedOf = (k) => {
+    let e = '';
+    try { e = deps.started(k); } catch (_) { e = ''; }
+    return e && typeof e === 'object' ? { s: String(e.s || ''), at: Number(e.at) || 0 } : { s: String(e || ''), at: 0 };
+  };
   const toldFile = (s) => path.join(deps.dir, NOTICES_DIR, keys.fileNameOf(s) + '.json');
   const toldOf = (s) => {
     if (!told.has(s)) {
@@ -169,9 +193,17 @@ function create(deps) {
           if (cur === 'waiting' && lead) out.push({ id: k, what: 'waiting' });
           else if (BUSY.has(was) && (cur === 'stopped' || cur === 'background') && (was === 'working' || cur === 'stopped')) {
             const what = was === 'background' && cur === 'stopped' ? 'unwoken' : 'done';
-            if (deps.started(k) === s || waited.has(k)) {
-              const p = plan(k), since = Number(c.lastActiveAt) || 0;
-              const said = what === 'done' && p.brief && p.brief.at >= since - 60000 ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) };
+            const by = startedOf(k);
+            const p = plan(k), since = Number(c.lastActiveAt) || 0;
+            /* A turn the user typed after the supervisor's last message is not the one that message started. */
+            const typed = what === 'done' ? typedOf(c.plan, since - 60000, by.at) : null;
+            const userTyped = !!typed || (what === 'done' && by.s === s && Number(c.lastUserAt) > by.at);
+            const said = what === 'done' && p.brief && p.brief.at >= since - 60000 ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) };
+            if (typed && lead && (waited.has(k) || p.asks.length || (mine.asked[k] || []).length)) {
+              const first = (typed.text.split(/\r?\n/).find((l) => l.trim()) || '').replace(/\s+/g, ' ').trim();
+              out.push(Object.assign({ id: k, what: 'typed', said: first.length > MAX_SAID ? first.slice(0, MAX_SAID) + '...' : first },
+                p.brief && p.brief.at >= typed.at ? { status: p.brief.status } : { reply: replyOf(c.plan, since - 60000) }));
+            } else if ((by.s === s && !userTyped) || waited.has(k)) {
               out.push(Object.assign({ id: k, what }, what === 'done' ? said : {}));
             }
           }
@@ -256,6 +288,6 @@ function create(deps) {
   return { pass, pending: () => pending };
 }
 
-const STATE = new Set(['done', 'waiting', 'unwoken']);
+const STATE = new Set(['done', 'typed', 'waiting', 'unwoken']);
 
-module.exports = { create, planOf, replyOf, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { create, planOf, replyOf, typedOf, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

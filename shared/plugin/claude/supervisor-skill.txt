@@ -500,10 +500,6 @@ in parentheses, and says Agent Tower passed it on. The handoff is not a message 
 as the user's own words"). As with any handoff, check the user's own words in that conversation with `steward-peek.py
 --said` and the key (see Handoffs).
 
-Agent Tower's chat page turns a conversation's title or session id in your reply into a link that opens that
-conversation, whichever agent it belongs to. Name the conversation by its title in quotes, with its key, and write no
-link of your own.
-
 === notices-peek
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
 notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
@@ -525,9 +521,6 @@ Judge what the row waits for from its title and note; if they do not say, read t
 send nothing, do not tell the user and reply `[[quiet]]`.
 
 === closed-rows-peek
-You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
-or has only background work left running. For a turn you started, you still get the "finished its turn." line. `steward-peek.py`
-with the conversation's session id shows its latest reply.
 
 === handoff-said
 1. Find the user's own words in that conversation:
@@ -608,3 +601,62 @@ say that this is an alarm, not a message from the user, and state what to check.
 Run `steward-relay.py --model <session id or key> <model id or ''> [--effort <effort>] --said-at <time>`. For
 `--said-at`, give the time of the user's message asking for the change, as `steward-peek.py --said <your session id>`
 prints it. The script refuses the change without `--said-at`.
+
+=== classifier-intro
+After you pass on an approval, check whether the receiving conversation's permission classifier blocked the action, as
+the next paragraph describes. Claude Code's classifier sees the line Agent Tower puts first in the relayed message,
+which says the supervisor sent it for the user. For some actions, such as widening access or permissions, adding sign-in
+credentials or tokens, or deleting something, the classifier may reject the relayed approval and block the action as
+unauthorized access. The classifier's check prevents one session from passing itself off as the user; do not try to get
+around it.
+
+=== step6
+6. Agent Tower puts a line with your title and session id before every message you send. That line says that you
+   sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
+   (step 3), add no prefix of your own.
+
+=== link
+- Agent Tower's chat page turns a conversation's title or session id in your reply into a link that opens that
+  conversation, whichever agent it belongs to. Name the conversation by its title in quotes, with its key, and write
+  no link of your own.
+
+=== hand-over-note
+Agent Tower sends the note with a first line naming you and the new lead, and from then on you observe the
+conversation. If you do not hand it over within 10 minutes, the other supervisor leads it all the same. The same notice
+comes when the user moved the conversation to another supervisor in the Supervisor panel; hand it over the same way.
+
+=== notices-intro
+Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
+conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
+conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
+conversation while the turn ran.
+
+=== queued
+
+=== idle-notice
+In "Conversations you manage changed:", a line can say that an OpenCode conversation "has been idle for <N> minutes,
+since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the
+conversation.
+
+Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
+minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the
+conversation starts something that watches, the row stops waiting or starts waiting on the user.
+
+The line names the conversation "<title>" (opencode:<session id>) and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
+Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
+there.
+
+=== typed-notice
+In "Conversations you manage changed:", a line that says a conversation "finished a turn the user started by
+typing in it directly, not through you" replaces that turn's "finished its turn." line. You get it only if a row of your
+own plan names the conversation or the conversation has a question waiting for the user. The line includes the first
+line the user typed. "Its plan says:" gives the `doing`, `progress` and `next` of its plan. If its plan has nothing
+newer than that message, "Its reply began:" gives the first lines of its reply.
+
+=== closed-rows
+
+=== two-processes
+
+=== alarm-notices
+Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
+new question for the user, or finishes a turn you started (see Notices).

@@ -20,6 +20,8 @@ const MESSAGE = 'python3 ~/.claude/plugins/marketplaces/agent-tower/agent-work-p
 const CX = 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const OC = 'opencode:ses_0000000000TARGET00000001';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
+/* OC as steward_table.managed_id() gives it: with OpenCode's id in use. */
+const OC_KEY = `${require('../../src/shared/source-ids').canonical('opencode')}:ses_0000000000TARGET00000001`;
 
 test('shell words: quotes, backslashes, operators and here-document delimiters', () => {
   assert.deepEqual(lineWords(`a 'b c' "d \\"e\\"" f\\ g`).segments, [['a', 'b c', 'd "e"', 'f g']]);
@@ -70,10 +72,27 @@ test('steward-relay.py: close, open, resume and handoff, which the script writes
   assert.deepEqual(r(`${RELAY} --confirmed ${CX} <<'EOF'\nx\nEOF`), [], '--confirmed without --close');
 });
 
+test('steward-relay.py: draft and archive, with the conversations named as the script reads their keys', () => {
+  const r = (cmd) => relayRequests(cmd);
+  const up = CC.toUpperCase();
+  assert.deepEqual(r(`${RELAY} --draft ${CX} 2.1 <<'EOF'\n  Use option B.\nEOF`), [{ kind: 'draft', text: 'Use option B.', fields: { to: CX, row: '2.1' } }]);
+  assert.deepEqual(r(`${RELAY} --draft ${up} 3 /data/dir <<'EOF'\nYes.\nEOF`), [{ kind: 'draft', text: 'Yes.', fields: { to: CC, row: '3' } }],
+    'an id in upper case, and the data directory');
+  assert.deepEqual(r(`${RELAY} --archive ${CX} ${up} opencode-plus:ses_0000000000TARGET00000001 ${CX}`),
+    [{ kind: 'archive', text: '', fields: { ids: `${CX} ${CC} ${OC_KEY}` } }], 'keys in their form in use, each once');
+  assert.deepEqual(r(`${RELAY} --archive ${CC} /data/dir`), [{ kind: 'archive', text: '', fields: { ids: CC } }]);
+  assert.deepEqual(r(`${RELAY} --archive <<'EOF'\n${CC}\n${CX}\nEOF`), [{ kind: 'archive', text: '', fields: { ids: `${CC} ${CX}` } }], 'named on standard input');
+  for (const args of [['--draft', CX], ['--draft', CX, 'two'], ['--draft', 'Docs pass', '2'], ['--draft', CX, '2', '/a', '/b'], ['--archive'],
+    ['--archive', 'Docs pass'], ['--archive', CX, '--close'], ['--archive', CX, '--confirmed']]) {
+    assert.equal(relayRequest(args, 'text\n'), null, args.join(' '));
+  }
+  assert.equal(relayRequest(['--archive'], null), null, 'nothing named, and standard input from elsewhere');
+});
+
 test('steward-relay.py: forms that write no such request, or that the script refuses', () => {
   for (const args of [
-    ['--archive', CX], ['--handoff', CX],
-    ['--windows'], ['--draft', CX, '2'], ['--suggest-title', CX], ['--transfer', CC, CX],
+    ['--handoff', CX],
+    ['--windows'], ['--suggest-title', CX], ['--transfer', CC, CX],
     ['--model', CX, 'sonnet'], ['--rename', '--take', CX], ['--all', 'maybe'], ['--ask', CX], [CX, '--said-at', 'x'],
     [CX, '/a', '/b'],
   ]) assert.equal(relayRequest(args, 'text\n'), null, args.join(' '));
@@ -152,6 +171,11 @@ test('a Claude Code supervisor\'s steward-relay.py commands confirm the requests
   assert.equal(await ask('handoff', 'This belongs to the docs.', {}), true, 'a handoff');
   assert.equal(await ask('open', 'Look at the logs.', { folder: '/work/app', temp: false }), true, 'an open');
   assert.equal(await t.checks.madeRequest(CC, 'resume', '', { to: CX, at: t.clock.at, via: 'tool' }), false, 'a resume is never a tool\'s');
+  t.conv.call('Bash', { command: `${RELAY} --draft ${CX} 2 <<'EOF'\nUse option B.\nEOF\n${RELAY} --archive ${OC} ${CX}` });
+  assert.equal(await ask('draft', 'Use option B.', { to: CX, row: '3' }), false, 'a draft for another row');
+  assert.equal(await ask('draft', 'Use option B.', { to: CX, row: '2' }), true, 'a draft');
+  assert.equal(await ask('archive', '', { ids: `${CX} ${OC_KEY}` }), false, 'the conversations in another order');
+  assert.equal(await ask('archive', '', { ids: `${OC_KEY} ${CX}` }), true, 'an archive');
 });
 
 test('a Codex supervisor\'s requests come from the work plan server\'s supervise tools', async () => {

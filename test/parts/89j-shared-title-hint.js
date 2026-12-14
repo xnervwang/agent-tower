@@ -38,10 +38,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
       fs.writeFileSync(file, JSON.stringify({ nodes }));
       return { data, file, write: (p) => fs.writeFileSync(file, JSON.stringify({ nodes: p })), side: (s) => file.replace(/\.json$/, s) };
     };
+    /* The supervisors' table is in Agent Tower's supervisors folder, not beside the plans. */
+    const supervisors = tmp(`hint-supervisors-${agent}`);
     const inject = (p) => {
       const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), p.data],
         { input: JSON.stringify({ session_id: SID, [turn]: `t${++n}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8',
-          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', AGENT_TOWER_SUPERVISORS: supervisors } });
       if (r.status !== 0) return `exit ${r.status}: ${r.stderr.slice(-300)}`;
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return r.stdout.trim() ? 'not JSON' : ''; }
     };
@@ -97,14 +99,22 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([text.length <= 6000, HINT.test(text)], [true, true], `${agent}: the reminder fits within the injection's 6000 characters`);
     }
     if (agent === 'claude') {
-      const p = fresh('managed', nodes());
-      fs.writeFileSync(path.join(p.data, 'stewards.json'), JSON.stringify({ version: 4,
+      const table = JSON.stringify({ version: 4,
         stewards: { [LEAD]: { manages: [SID], at: 1, title: 'Lead', names: { [SID]: 'Fix the build' } } },
-        leads: { [SID]: { lead: LEAD, term: 1, at: 1, why: 'first' } } }));
+        leads: { [SID]: { lead: LEAD, term: 1, at: 1, why: 'first' } } });
+      const beside = fresh('beside', nodes());
+      fs.writeFileSync(path.join(beside.data, 'stewards.json'), table);
+      inject(beside);
+      fs.writeFileSync(beside.side('.compacted'), iso(now));
+      const besideAfter = inject(beside);
+      const p = fresh('managed', nodes());
+      fs.writeFileSync(path.join(supervisors, 'stewards.json'), table);
       inject(p);
       fs.writeFileSync(p.side('.compacted'), iso(now));
       const after = inject(p);
-      eq([/work plan/.test(after), HINT.test(after)], [true, false], 'claude: a conversation with a lead supervisor gets no title reminder');
+      fs.unlinkSync(path.join(supervisors, 'stewards.json'));
+      eq([/work plan/.test(after), HINT.test(after), HINT.test(besideAfter)], [true, false, true],
+        'claude: a conversation with a lead supervisor in the supervisors folder gets no title reminder; a table beside the plans is not read');
     }
   }
 

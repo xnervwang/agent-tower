@@ -70,8 +70,12 @@ function choicesOf(models, model, efforts) {
   return out.length > MAX_CHOICES ? [] : out;
 }
 
+/* The picker's name for `model`. A conversation can report its model without the context-size suffix the picker's id
+   has ("[1m]"), or with one the picker's id has not: the same model then. */
+const bare = (id) => String(id || '').replace(/\[[^\]]*\]$/, '');
 const labelOf = (models, model) => {
-  const m = (Array.isArray(models) ? models : []).find((x) => x && x.id && (fullId(x) === model || x.id === model));
+  const list = (Array.isArray(models) ? models : []).filter((x) => x && x.id);
+  const m = list.find((x) => fullId(x) === model || x.id === model) || list.find((x) => bare(fullId(x)) === bare(model) || bare(x.id) === bare(model));
   return text((m && (m.name || m.id)) || model);
 };
 

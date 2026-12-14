@@ -294,8 +294,8 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     const typed = c.key.includes(':') ? m.codex.typed : m.cc.typed;
     const first = m.taker.seen[1];
     assert.deepEqual([first.caller, first.via, first.call], [OC_KEY, 'tool', { tool: 'supervise_relay', text: said, to: c.key, action: 'send', asked: false }]);
-    assert.deepEqual([none, ok, off, elsewhere], [`Not sent: ${NO_RECORD}`, c.key.includes(':') ? "Sent: it reached the conversation as the user's message."
-      : "Sent: it was typed into the conversation's message input and sent as the user's message.", `Not sent: ${NO_RECORD}`, `Not sent: ${NO_RECORD}`]);
+    assert.deepEqual([none, ok, off, elsewhere], [`Not sent: ${NO_RECORD}`, "Sent: it reached the conversation as the user's message.",
+      `Not sent: ${NO_RECORD}`, `Not sent: ${NO_RECORD}`]);
     assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', false], ['confirmRequest', true], ['confirmRequest', false], ['confirmRequest', false]]);
     assert.deepEqual(typed, [[split(c.key)[1], `Sent by the supervisor "OpenCode supervisor" (${OC_KEY}) for the user:\n${said}`]],
       'passed on once, its first line naming the supervisor by its opencode key');

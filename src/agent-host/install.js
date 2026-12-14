@@ -49,6 +49,9 @@ const COPIED = Object.freeze([
   'chat/src/host/engine-source.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
   'chat/src/host/peer-inbound.js',
+  /* What engine-source.js and module-api.js require for a rename's record of who set the title. */
+  'chat/src/host/rename-record.js',
+  'chat/src/host/title-record.js',
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',

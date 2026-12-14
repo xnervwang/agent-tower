@@ -227,7 +227,7 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
-    started: (k) => { const e = lastSent.get(k); return e ? e.s : ''; },
+    started: (k) => lastSent.get(k) || '',
     send: async (s, text) => { const r = await notice(s, text); return !!r && r.outcome === 'submitted'; },
   });
 

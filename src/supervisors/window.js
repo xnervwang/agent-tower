@@ -41,6 +41,9 @@ const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
 const ACTION_MS = 60000;
+/* How often, and how far apart, a window tries again to open a conversation the host asks it to show. */
+const OPEN_TRIES = 5;
+const OPEN_RETRY_MS = 1000;
 
 const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
@@ -93,7 +96,7 @@ function create(deps) {
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
-        supervises: (c && c.supervises === true) || had.supervises === true,
+        supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
@@ -255,12 +258,25 @@ function create(deps) {
       if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       if (shownHere(sourceId, sessionId)) return { outcome: 'shown', reason: '' };
       const source = host.registry.get(sourceId);
-      const opened = source ? await Promise.resolve(sources.call(source, 'openHere', [sessionId], false)).catch(() => false) : false;
+      if (!source) return notHere('this window could not open it');
+      const openIt = () => Promise.resolve(sources.call(source, 'openHere', [sessionId], false)).catch(() => false);
+      /* A source takes only a conversation it has listed, and one the host has just started is not in its list yet: the
+         list is read again before each further try. */
+      let opened = await openIt();
+      for (let i = 0; opened !== true && i < OPEN_TRIES; i++) {
+        if (i) await sleep(OPEN_RETRY_MS);
+        await Promise.resolve(sources.call(source, 'listSessions', [{ folders: folders(), cursor: null, limit: 200 }], null)).catch(() => null);
+        opened = await openIt();
+      }
       return opened === true ? { outcome: 'opened', reason: '' } : notHere('this window could not open it');
     },
     draft: ({ sourceId, sessionId, row, text, from }) => call('answerDraft', { sourceId, sessionId, row, text, from }, no('this window has no Answer view')),
     deliver: ({ sourceId, sessionId, text }) => (shownHere(sourceId, sessionId) ? call('deliver', { sourceId, sessionId, text }, no('nothing in this window delivers it')) : notHere('this window does not show it')),
     archive: async ({ sourceId, sessionIds }) => ({ outcome: 'done', reason: '', results: await call('archive', { sourceId, sessionIds }, []) }),
+    /* As the chat tab's own picker does, so the tab shows the new model and the user is told here. */
+    setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
+      ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
+      : notHere('this window does not show it')),
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }

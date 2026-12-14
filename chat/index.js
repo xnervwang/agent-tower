@@ -1399,10 +1399,17 @@ function start(context, log, gate, channel, core) {
      here, else the one this extension last recorded beside its plan (src/host/title-record.js). */
   const recordedTitle = (id) => { try { const r = titleRecords.read(id); return r && r.title ? plainTitle(r.title) : ''; } catch (_) { return ''; } };
   const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || recordedTitle(id) || ''; };
+  /* Where another program has a Claude Code or Codex conversation open, as its list last said: for refusing its
+     rename requests (src/host/retitle.js). */
+  const openedElsewhere = new Map();
   /* Claude Code's and Codex's rows as their list read them (src/host/engine-source.js noted). */
   const noteRows = (rows) => {
     const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
     for (const r of list) if (typeof r.title === 'string' && r.title.trim()) titles.set(r.id, r.title);
+    for (const r of list) {
+      const e = Array.isArray(r.elsewhere) ? r.elsewhere.find((x) => x && typeof x.label === 'string' && x.label) : null;
+      if (e) openedElsewhere.set(r.id, e.label); else openedElsewhere.delete(r.id);
+    }
     manager.update(list.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
     editor.retitleFailed();
   };
@@ -2074,7 +2081,8 @@ function start(context, log, gate, channel, core) {
   }) };
   for (const a of engineAgents.AGENTS) {
     retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
-      rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title), log });
+      rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title),
+      elsewhere: (id) => openedElsewhere.get(id) || '', log });
   }
   const retitles = {
     track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
@@ -2174,6 +2182,7 @@ function start(context, log, gate, channel, core) {
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
+        records: titleRecords,
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
