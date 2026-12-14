@@ -121,11 +121,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       evs.length = 0;
       end = conv.send('mcp-approval');
-      await until(() => evs.some((e) => e.type === 'question'));
-      const m = evs.find((e) => e.type === 'question');
-      eq([m.approval, m.blocking, conv.status, conv.waitingKind, conv.waitingTool], [{ tool: 'mcp__docs__search' }, undefined, 'waiting', 'permission', 'mcp__docs__search'],
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const m = evs.find((e) => e.type === 'permission');
+      eq([m.request.tool, m.request.choices.map((c) => c.id), conv.status, conv.waitingKind, conv.waitingTool], ['mcp__docs__search', ['accept', 'decline'], 'waiting', 'permission', 'mcp__docs__search'],
         'Codex asking to approve an MCP tool\'s call is waiting for a permission, named as Codex\'s hooks name the tool');
-      conv.respondQuestion(m.requestId, { action: 'accept', content: {} });
+      conv.respondPermission(m.requestId, 'accept');
       await end;
       eq(replyOf(evs), 'The tool call was accept.', 'and accepting it approves the call');
       conv.dispose();
