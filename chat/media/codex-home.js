@@ -22,12 +22,19 @@
  *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
  *                          offer; while the model and effort are a
  *                          pair of Codex's default slider and the choice is not explicit, the pair in one line and a
- *                          stop per pair of that slider (codex-chrome.js sliderOf)
+ *                          stop per pair of that slider (codex-chrome.js sliderOf); Persistent, for a model that takes
+ *                          it, a round button after the track, which goes back to the effort it came from when clicked
+ *                          again (codex-chrome.js persistentApart)
  *   IDE context            what every chat page shares (homeIde), drawn only while it is on, as on Codex's home page:
  *                          a click turns it off and /ide on again; Codex's two-line hover; turned on or off on another
  *                          chat page, it follows at once (homeIdeState)
- *   "/"                    at the start of the box, the rows of Codex's slash menu the page has: Goal, IDE context and
- *                          Plan mode, with Codex's words, the ones whose name holds the words after the "/"
+ *   "/"                    at the start of the box, the rows of Codex's home page's slash menu, with its words, the ones
+ *                          whose name holds the words after the "/": Feedback (the Share feedback dialog, sent by the
+ *                          host once the user says yes, homeFeedback), Goal, IDE context, Init where the host says the
+ *                          folder takes one and no goal is set (homeInit: the host says AGENTS.md is there already, or
+ *                          starts a conversation with Codex's request to write it, with what the page picked), MCP (the
+ *                          servers' list, homeMcp), Plan mode and Status (Codex's /status box without a conversation,
+ *                          homeStatus); a note the host gives shows at the top of the page (homeToast)
  *   the information and    after the approval mode, as on a conversation's page: the information button opens a box
  *   chime buttons          saying no conversation is started in the page yet, its rows copied with a click
  *                          (homeCopy); the chime button mutes and unmutes the chimes every chat page shares
@@ -86,16 +93,41 @@
     const was = list.find((x) => x && x.id === from) || null;
     return { model: m.id, effort: chromeOf().pickEffort({ from: was, effort, to: m }) };
   }
-  /* The rows of Codex's slash menu the home page has, in its words, for the words after the "/": those whose name holds
-     them. */
-  function slashRows(query, { ide = true, plan = false } = {}) {
+  /*
+   * The rows of Codex's slash menu the home page has, in its words and its order, for the words after the "/": those
+   * whose name holds them. Init only where Codex's home page offers it: in a folder of a project (`init`, as the host
+   * says) and without a goal. MCP opens a list of its own.
+   */
+  function slashRows(query, { ide = true, plan = false, goal = false, init = false } = {}) {
     const q = String(query || '').toLowerCase();
     return [
+      { id: 'feedback', name: 'Feedback', description: 'Send feedback about this chat', icon: 'feedback' },
       { id: 'goal', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' },
       { id: 'ide', name: 'IDE context', description: chromeOf().ideSlashWords(ide), icon: 'code' },
+      ...(init && !goal ? [{ id: 'init', name: 'Init', description: 'Create an AGENTS.md file with instructions for Codex', icon: 'doc' }] : []),
+      { id: 'mcp', name: 'MCP', description: 'Show MCP server status', icon: 'server', submenu: true },
       { id: 'plan', name: 'Plan mode', description: plan ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'bulb' },
+      { id: 'status', name: 'Status', description: 'Show chat ID, context usage, and rate limits', icon: 'status' },
     ].filter((r) => !q || r.name.toLowerCase().replace(/\s+/g, '').includes(q.replace(/\s+/g, '')) || r.id.includes(q)).map((r) => ({ ...r, kind: 'slash', group: '' }));
   }
+  /* The MCP list's rows, as Codex's home page lists its servers: each by name, on or off, and how it signs in, none to
+     pick; a row saying it is loading, could not load or there are none. */
+  function mcpRows(m) {
+    if (!m) return [{ id: 'loading', label: 'Loading MCP status…' }];
+    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status' }];
+    const list = (Array.isArray(m.servers) ? m.servers : []).filter((s) => s && s.name);
+    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured' }];
+    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: String(s.name), description: String(s.state || ''), secondary: String(s.how || '') }));
+  }
+  /* The home page's /status rows: Codex's /status without the conversation's, as Codex's home page shows it. */
+  function homeStatusRows(st, now) {
+    return composerOf().statusRows(st, now).filter((r) => !(r.kind === 'text' && /^Session/.test(r.label) && !r.value));
+  }
+  /* How long a note stays at the top of the page, as Codex's notes stay. */
+  const TOAST_MS = 4000;
+  /* The Share feedback dialog's words, as Codex's has them in VS Code. */
+  const FEEDBACK_WORDS = Object.freeze({ title: 'Share feedback', details: 'Share details (required)', logs: 'Include ChatGPT diagnostic logs',
+    fine: 'Your feedback can be used to improve ChatGPT.', learn: 'Learn more', submit: 'Submit', close: 'Close dialog' });
   /* The "/" being typed at the start of the box, up to the caret with no space. */
   function slashToken(text, caret) {
     const t = String(text || '');
@@ -112,6 +144,8 @@
      back to it once they are on their own line. */
   const ROW_KEEP = 8;
   const ROW_AGAIN = 16;
+  /* The room between the information and chime buttons, as between Codex's controls (the page's CSS). */
+  const TOOLS_GAP = 5;
   /* The model button's words, as a conversation's pill has them: "5.5 High". */
   function modelLabel(info, model, effort) {
     const known = ((info && info.models) || []).find((x) => x && x.id === model) || null;
@@ -229,7 +263,9 @@
          composer measures it between its two groups: the gap, and what the model's box has beyond its words (its slot
          past 1px); none once either shows only its icon. */
       const room = () => {
-        let n = gapEl.getBoundingClientRect().width;
+        /* The TOOLS_GAP between the two buttons in the row is not counted against it, so that they go to their line and
+           come back at the widths Codex's composer moves them. */
+        let n = gapEl.getBoundingClientRect().width + (soundBtn.parentElement === tools && !infoBtn.hidden && !soundBtn.hidden ? TOOLS_GAP : 0);
         for (const b of [modelBtn, ideBtn]) {
           const fit = b && !b.hidden ? fitOf(b) : null;
           const slot = fit ? fit.querySelector('.home-fit-slot') : null;
@@ -318,9 +354,166 @@
       show(anchor, '', above, true);
     }
 
+    /* ---- the slash menu's MCP, Status, Feedback, and the page's notes ---- */
+    let mcpSeq = 0;
+    /* MCP's list over the message box: `m` the host's answer, or null while it loads; nothing in it to pick. */
+    function openMcp(m) {
+      closePop(false);
+      for (const r of mcpRows(m)) {
+        const row = node('div', `home-mcp-row${r.description || r.secondary ? '' : ' home-mcp-note'}`);
+        row.setAttribute('role', 'menuitem');
+        row.setAttribute('aria-disabled', 'true');
+        const line = node('div', 'home-mcp-line');
+        line.append(node('span', 'home-mcp-name', r.label));
+        if (r.description) line.append(node('span', 'home-mcp-state', r.description));
+        row.append(line);
+        if (r.secondary) row.append(node('div', 'home-mcp-auth', r.secondary));
+        pop.append(row);
+      }
+      show(null, 'home-menu home-mcp', true, false);
+      place(form, true);
+    }
+    /* Status's box over the message box: Codex's /status without a conversation; Close or Esc closes it. */
+    let statusBox = null;
+    function closeStatus() { if (statusBox) { statusBox.remove(); statusBox = null; } }
+    function showStatus(m) {
+      closeStatus();
+      const b = node('div', 'home-status');
+      b.setAttribute('role', 'dialog');
+      b.setAttribute('aria-label', 'Status');
+      const head = node('div', 'home-status-head');
+      const close = node('button', 'home-status-close', 'Close');
+      close.type = 'button';
+      close.addEventListener('click', () => { closeStatus(); box.focus(); });
+      head.append(node('span', 'home-status-title', 'Status'), close);
+      const body = node('div', 'home-status-rows');
+      if (m.error) body.append(node('div', 'home-status-value', `Codex could not be asked: ${m.error}`));
+      else {
+        for (const r of homeStatusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())) {
+          if (r.kind === 'section') { body.append(node('div', 'home-status-section', r.label)); continue; }
+          const value = node('div', `home-status-value${r.warn ? ' warn' : ''}`, `${r.value}${r.detail ? ` ${r.detail}` : ''}`);
+          if (r.title) value.title = r.title;
+          body.append(node('div', 'home-status-label', r.label), value);
+        }
+      }
+      b.append(head, body);
+      form.prepend(b);
+      statusBox = b;
+    }
+    /* The Share feedback dialog, as Codex's home page has it: a kind, the details it requires, whether Codex's logs go
+       with them, and Submit, which the host asks about once more before anything is sent. */
+    let dialog = null;
+    function closeFeedback() { if (dialog) { dialog.cover.remove(); dialog = null; box.focus(); } }
+    function openFeedback(m) {
+      closeFeedback();
+      closePop(false);
+      const W = FEEDBACK_WORDS;
+      const kinds = (Array.isArray(m.kinds) ? m.kinds : []).filter((k) => k && k.id && k.label);
+      const cover = node('div', 'home-cover');
+      const d = node('div', 'home-dialog');
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('aria-modal', 'true');
+      d.setAttribute('aria-label', W.title);
+      const head = node('div', 'home-dialog-head');
+      const x = node('button', 'home-dialog-x');
+      x.type = 'button';
+      x.setAttribute('aria-label', W.close);
+      x.title = W.close;
+      x.append(svg('close'));
+      head.append(node('span', 'home-dialog-title', W.title), x);
+      const chips = node('div', 'home-kinds');
+      chips.setAttribute('role', 'radiogroup');
+      const text = node('textarea', 'home-details');
+      text.placeholder = W.details;
+      text.setAttribute('aria-label', W.details);
+      text.rows = 5;
+      const logs = node('label', 'home-logs');
+      const tick = node('input');
+      tick.type = 'checkbox';
+      tick.checked = true;
+      logs.append(tick, node('span', '', W.logs));
+      const fine = node('div', 'home-fine', `${W.fine} `);
+      const learn = node('button', 'home-learn', W.learn);
+      learn.type = 'button';
+      learn.addEventListener('click', () => api.postMessage({ type: 'homeLearn', what: 'feedback' }));
+      fine.append(learn, '.');
+      const error = node('div', 'home-dialog-error');
+      const submit = node('button', 'home-submit', W.submit);
+      submit.type = 'button';
+      const foot = node('div', 'home-dialog-foot');
+      foot.append(submit);
+      d.append(head, chips, text, logs, node('div', 'home-rule'), fine, error, foot);
+      cover.append(d);
+      document.body.append(cover);
+      dialog = { cover, kind: '', busy: false };
+      const draw = () => {
+        submit.disabled = dialog.busy || !composerOf().feedbackReady(dialog.kind, text.value);
+        for (const c of chips.children) {
+          const on = c.dataset.kind === dialog.kind;
+          c.setAttribute('aria-checked', on ? 'true' : 'false');
+          c.classList.toggle('on', on);
+          c.firstChild.replaceWith(svg(on ? 'check' : 'plus'));
+        }
+      };
+      for (const k of kinds) {
+        const c = node('button', 'home-kind');
+        c.type = 'button';
+        c.dataset.kind = k.id;
+        c.setAttribute('role', 'radio');
+        c.append(svg('plus'), node('span', '', k.label));
+        c.addEventListener('click', () => { dialog.kind = dialog.kind === k.id ? '' : k.id; draw(); });
+        chips.append(c);
+      }
+      submit.addEventListener('click', () => {
+        if (!dialog || dialog.busy || !composerOf().feedbackReady(dialog.kind, text.value)) return;
+        dialog.busy = true;
+        error.textContent = '';
+        draw();
+        api.postMessage({ type: 'homeFeedback', classification: dialog.kind, reason: text.value, includeLogs: tick.checked });
+      });
+      x.addEventListener('click', closeFeedback);
+      text.addEventListener('input', draw);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover && !dialog.busy) closeFeedback(); });
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dialog.busy) { e.preventDefault(); e.stopPropagation(); closeFeedback(); } });
+      dialog.done = (r) => {
+        dialog.busy = false;
+        if (r.ok) { closeFeedback(); if (r.said) toast(r.said); return; }
+        error.textContent = r.cancelled ? '' : String(r.error || '');
+        draw();
+      };
+      draw();
+      text.focus();
+    }
+    function feedbackDone(m) { if (dialog && dialog.done) dialog.done(m); else if (m.ok && m.said) toast(m.said); }
+    /* A note at the top of the page, as Codex's home page gives one, gone after TOAST_MS or with its ×. */
+    let toastBox = null;
+    let toastTimer = 0;
+    function toast(text) {
+      if (toastBox) toastBox.remove();
+      clearTimeout(toastTimer);
+      const t = node('div', 'home-toast');
+      t.setAttribute('role', 'status');
+      const x = node('button', 'home-toast-x');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Dismiss');
+      x.append(svg('close'));
+      const gone = () => { clearTimeout(toastTimer); if (toastBox === t) toastBox = null; t.remove(); };
+      x.addEventListener('click', gone);
+      t.append(svg('info'), node('span', 'home-toast-text', String(text).slice(0, 400)), x);
+      document.body.append(t);
+      toastBox = t;
+      toastTimer = setTimeout(gone, TOAST_MS);
+    }
+    document.addEventListener('keydown', (e) => {
+      if (!statusBox || e.key !== 'Escape' || e.isComposing || dialog) return;
+      e.preventDefault();
+      closeStatus();
+      box.focus();
+    });
+
     /* ---- the "+" and "@" menu ---- */
     const askPlugins = () => { if (H.plugins === null && !H.askedPlugins) { H.askedPlugins = true; api.postMessage({ type: 'homePlugins', seq: ++seq }); } };
-    const iconOf = (it) => (it.file ? (it.folder ? 'folder' : 'file') : it.kind === 'plugin' ? 'plug' : it.id === 'files' ? 'clip' : it.id === 'goal' ? 'target' : it.id === 'plan' ? 'bulb' : it.id === 'ide' ? 'code' : '');
+    const iconOf = (it) => (it.file ? (it.folder ? 'folder' : 'file') : it.kind === 'plugin' ? 'plug' : it.kind === 'slash' && it.icon ? it.icon : it.id === 'files' ? 'clip' : it.id === 'goal' ? 'target' : it.id === 'plan' ? 'bulb' : it.id === 'ide' ? 'code' : '');
     function drawMenu() {
       if (!menu) return;
       pop.replaceChildren();
@@ -338,6 +531,8 @@
         else if (it.description) words.append(node('span', 'home-desc', it.description));
         if (it.hint) b.append(words);
         else b.append(svg(iconOf(it)), words);
+        /* MCP opens a list of its own, as its row's arrow says. */
+        if (it.submenu) b.append(node('span', 'home-sub', '›'));
         b.addEventListener('mousedown', (e) => e.preventDefault());
         b.addEventListener('click', () => accept(it));
         pop.append(b);
@@ -368,7 +563,7 @@
       drawMenu();
     }
     function openSlash(token) {
-      const items = slashRows(token.query, { ide: H.ide === true, plan: H.plan });
+      const items = slashRows(token.query, { ide: H.ide === true, plan: H.plan, goal: H.goal, init: !!(H.codex && H.codex.init) });
       if (!items.length) { if (menu) closePop(false); return; }
       const index = menu && menu.kind === 'slash' ? Math.min(menu.index, items.length - 1) : 0;
       if (!menu || menu.kind !== 'slash') { closePop(false); show(null, 'home-menu', true, false); }
@@ -386,10 +581,15 @@
       closePop(false);
       const text = box.value;
       if (it.kind === 'slash') {
-        if (m && m.kind === 'slash') put({ text: text.slice(m.token.end).replace(/^ /, ''), caret: 0 });
+        /* MCP keeps the "/" in the box while its list is open, as Codex's does; the others take the command out. */
+        if (m && m.kind === 'slash') put(it.id === 'mcp' ? { text: `/${text.slice(m.token.end)}`, caret: 1 } : { text: text.slice(m.token.end).replace(/^ /, ''), caret: 0 });
         if (it.id === 'goal') { H.goal = true; paint(); }
         else if (it.id === 'plan') { H.plan = !H.plan; paint(); }
         else if (it.id === 'ide') setIde(H.ide !== true);
+        else if (it.id === 'feedback') api.postMessage({ type: 'homeFeedback', open: true });
+        else if (it.id === 'status') api.postMessage({ type: 'homeStatus' });
+        else if (it.id === 'mcp') { openMcp(null); api.postMessage({ type: 'homeMcp', seq: ++mcpSeq }); return; }
+        else if (it.id === 'init') { const { goal, ...picked } = picksOf(H, box.value); api.postMessage({ type: 'homeInit', ...picked }); }
         box.focus();
         return;
       }
@@ -466,7 +666,7 @@
       sub.type = 'button';
       sub.setAttribute('aria-label', 'Select model');
       if (s.kind === 'default') sub.append(node('span', 'home-pair-model', CH.shortName(names[slug] || slug)), node('span', 'home-pair-effort', ` ${CH.effortName(H.effort)}`), ' ›');
-      else { head.append(node('span', 'home-effort-name', CH.effortName(H.effort))); sub.textContent = `${CH.modelShort(H.model, known)} ›`; }
+      else { head.append(node('span', `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : ''}`, CH.effortName(H.effort))); sub.textContent = `${CH.modelShort(H.model, known)} ›`; }
       sub.addEventListener('click', () => { listOpen = !listOpen; drawModel(); place(modelBtn, true); });
       head.append(sub);
       if (CH.resetShown(set, { model: H.model, effort: H.effort, picked: explicit })) {
@@ -488,16 +688,21 @@
         });
         head.append(reset);
       }
-      const n = s.stops.length || 1;
-      const at = s.at;
+      /* Persistent is apart from the track, as on Codex's slider (codex-chrome.js persistentApart). */
+      const apart = CH.persistentApart(s, H.effort);
+      const stops = apart.track;
+      const n = stops.length || 1;
+      const at = apart.at;
+      const all = stops.length + (apart.persistent ? 1 : 0) || 1;
+      const place = apart.on ? all : at + 1;
       const track = node('div', 'home-effort-track');
       track.setAttribute('role', 'slider');
       track.tabIndex = 0;
       track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(n));
-      track.setAttribute('aria-valuenow', String(at + 1));
+      track.setAttribute('aria-valuemax', String(all));
+      track.setAttribute('aria-valuenow', String(place));
       const said = s.kind === 'default' ? s.stops[at].name : `${CH.modelShort(H.model, known)} ${CH.effortName(H.effort)}`;
-      track.setAttribute('aria-label', `${said}, ${at + 1} of ${n}. Use Left and Right arrow keys to adjust power`);
+      track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
       const fill = node('span', 'home-effort-fill');
       fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
       track.append(fill);
@@ -512,8 +717,8 @@
         paint();
         drawModel();
       };
-      s.stops.forEach((v, i) => {
-        const b = node('button', `home-effort-stop${i === at ? ' current' : ''}`);
+      stops.forEach((v, i) => {
+        const b = node('button', `home-effort-stop${i === at && !apart.on ? ' current' : ''}`);
         b.type = 'button';
         b.dataset.effort = v.effort;
         b.dataset.model = v.model;
@@ -522,14 +727,35 @@
         b.addEventListener('click', () => pick(v));
         track.append(b);
       });
+      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
-        pick(s.stops[Math.max(0, Math.min(s.stops.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
+        if (!(apart.on && k.key === 'ArrowRight')) pick(stops[apart.on ? stops.length - 1 : Math.max(0, Math.min(stops.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
         const t = pop.querySelector('.home-effort-track');
         if (t) t.focus();
       });
-      pop.append(head, track);
+      /* Persistent's button: a click goes to Persistent, and again back to the effort it came from. */
+      let row = track;
+      if (apart.persistent) {
+        row = node('div', `home-effort-row${apart.on ? ' orbit' : ''}`);
+        const b = node('button', `home-effort-persistent${apart.on ? ' current' : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitemcheckbox');
+        b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
+        b.setAttribute('aria-label', CH.effortName('persistent'));
+        b.innerHTML = CH.PERSISTENT_MARK;
+        /* The slider keeps the focus, so that the arrow keys go on along the track, as on Codex's slider. */
+        const refocus = () => { const t = pop.querySelector('.home-effort-track'); if (t) t.focus(); };
+        b.addEventListener('click', () => {
+          if (apart.on) { pick(CH.persistentBack(stops, H.persistentFrom)); refocus(); return; }
+          H.persistentFrom = H.effort;
+          pick(apart.persistent);
+          refocus();
+        });
+        row.append(track, b);
+      }
+      pop.append(head, row);
       if (listOpen) {
         const list = node('div', 'home-model-list');
         list.setAttribute('role', 'listbox');
@@ -645,6 +871,8 @@
     document.addEventListener('mousedown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !(popFor && popFor.contains(e.target)) && e.target !== box) closePop(false); }, true);
     box.addEventListener('input', onInput);
     box.addEventListener('click', onInput);
+    /* The caret moved back into a "/" or an "@" by the keys opens its menu again, as in Codex's composer. */
+    box.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) onInput(); });
     /* While a menu is open, the keys move in it: Up, Down, Enter or Tab to pick, Esc to close. */
     document.addEventListener('keydown', (e) => {
       if (pop.hidden) return;
@@ -686,7 +914,8 @@
     function onMessage(m) {
       if (!m || typeof m.type !== 'string') return false;
       if (m.type === 'homeCodex') {
-        H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true, model: m.model && typeof m.model === 'object' ? m.model : null } : null;
+        H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true, model: m.model && typeof m.model === 'object' ? m.model : null,
+          init: m.init === true } : null;
         if (H.codex && !H.codex.modes.some((x) => x.value === H.mode)) H.mode = typeof m.mode === 'string' ? m.mode : '';
         const info = modelInfo();
         if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
@@ -715,6 +944,11 @@
       }
       if (m.type === 'homeIdeState' && H.codex && typeof m.on === 'boolean') { H.ide = m.on; paint(); return true; }
       if (m.type === 'homeTools' && H.codex) { toolsFrom(m); paint(); return true; }
+      if (m.type === 'homeMcp' && H.codex) { if (m.seq === mcpSeq && popFor === null && pop.classList.contains('home-mcp')) openMcp(m); return true; }
+      if (m.type === 'homeStatus' && H.codex) { showStatus(m); return true; }
+      if (m.type === 'homeFeedbackOpen' && H.codex) { openFeedback(m); return true; }
+      if (m.type === 'homeFeedbackDone') { feedbackDone(m); return true; }
+      if (m.type === 'homeToast' && typeof m.text === 'string') { toast(m.text); return true; }
       return false;
     }
 
@@ -733,5 +967,6 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, plusRows, atToken, namedIn, pickModel, slashRows, slashToken, INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
+  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, plusRows, atToken, namedIn, pickModel, slashRows, slashToken, mcpRows, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
+    INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
 }));
