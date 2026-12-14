@@ -592,6 +592,10 @@
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
  *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
+ *   stopAllBackground optional (Codex, among its remoteCalls): stops every command the conversation left running at once,
+ *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
+ *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
+ *                    stops them all when no turn runs.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
@@ -616,6 +620,7 @@
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
+ *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
