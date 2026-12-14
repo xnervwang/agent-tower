@@ -274,19 +274,22 @@ async function run(ctx) {
   //      file and back to the message box each time; a file only opened beside the chat, never in front, does not go.
   const takesFiles = await f.evaluate(() => /@ for files/.test(document.getElementById('input').placeholder));
   const codeword = path.join(folder, 'codeword.txt');
-  /* The text editor in front, '' while the focus is elsewhere, such as in the chat tab. */
+  /* The file of the text editor VS Code reports in front, '' for none. */
   const editorNow = () => call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : "";');
   /* Opens `file` as openFile() does, with the focus going to it, then goes back to the message box with Focus the
      Message Box (Ctrl+Esc), which has VS Code bring the chat tab forward and give it the focus; resolves to whether the
-     file was in front, and whether no text editor is now and the chat's message box has the focus. A click into the page
-     is not used: VS Code learns that a webview gained the focus by polling it every 250 ms, and a click that soon after
-     the file took the focus can fall between two polls, which leaves the file in front. */
+     file was the text editor in front, and whether the chat tab is in front again with the focus in its message box.
+     A click into the page is not used: VS Code learns that a webview gained the focus by polling it every 250 ms, and a
+     click that soon after the file took the focus can fall between two polls, which leaves the file's tab in front.
+     VS Code's activeTextEditor is not waited on either: back in the chat it may stay the file, and what goes with a
+     message does not depend on it. */
   const visitFile = async (file, opts) => {
     await openFile(file, { ...opts, keep: false });
     const was = await until(async () => { const p = await editorNow(); return p && path.relative(p, file) === '' ? p : null; }, 10000);
     await call('await vscode.commands.executeCommand("agentTower.chat.focusInput"); return true;');
+    const conv = await f.evaluate(() => document.body.dataset.conversation || '');
     const inBox = () => f.evaluate(() => document.hasFocus() && document.activeElement === document.getElementById('input'));
-    const back = await until(async () => ((await editorNow()) === '' && await inBox() ? true : null), 10000);
+    const back = await until(async () => (conv && (await activeChat()) === conv && await inBox() ? true : null), 10000);
     /* What the window and the pages hold, for a failure's record. */
     const own = await f.evaluate(() => ({ conv: document.body.dataset.conversation || '', has: document.hasFocus(),
       act: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '' })).catch((e) => String(e));
