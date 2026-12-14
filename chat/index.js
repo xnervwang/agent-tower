@@ -1862,7 +1862,9 @@ function start(context, log, gate, channel, core) {
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
     open: (id, where) => openSession(id, where),
-    create: (where, opts) => newConversationId({ ...opts, where }),
+    /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
+       temporary one under this source's id. */
+    create: (where, opts) => newConversationId({ ...opts, engine: 'opencode', where }),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,

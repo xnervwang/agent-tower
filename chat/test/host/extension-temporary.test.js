@@ -163,3 +163,19 @@ test('a temporary conversation from the create action to its deletion', async ()
   assert.ok(control.state.log.some((l) => l.includes(`deleted temporary conversation ${id}`)), 'the log says what went');
   assert.deepStrictEqual(core.added, [], 'the window did not call addTemporary');
 });
+
+test('the OpenCode source starts an OpenCode conversation whatever New Conversation would start, so a temporary one is OpenCode\'s', async () => {
+  const source = core.sources[0];
+  control.state.config['agentTower.chat.model'] = 'claude/sonnet';
+  control.state.config['agentTower.chat.engine'] = 'claude';
+  try {
+    const from = control.state.progress.length;
+    const made = await source.runSessionAction('create', [], { where: 'tab', temporary: true });
+    const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
+    assert.strictEqual(title, 'Starting a new OpenCode conversation', 'not the Claude Code conversation the settings would start');
+    assert.match(made.results[0].sessionId, /^ses_[0-9a-f]+$/, 'answered with an OpenCode id, which Agent Tower registers under this source');
+  } finally {
+    delete control.state.config['agentTower.chat.model'];
+    control.state.config['agentTower.chat.engine'] = 'opencode';
+  }
+});
