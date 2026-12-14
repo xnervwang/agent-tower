@@ -1142,6 +1142,22 @@ test("a conversation's first message says Starting chat the moment it shows, unt
     { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }]), { head: () => ({ status: 'idle' }), now: () => 5010 });
   later.paint();
   assert.equal(label(later), null);
+  /* The line taken away for a moment (a drawing that found the turn not running) and drawn again: it goes on counting
+     from when it first came. */
+  let gst = 'working';
+  let glt = 100;
+  const gone = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 30000 }, { type: 'turnStart', turnId: 't1', at: 30010 }], codex(), 1000).items,
+    { head: () => ({ status: gst }), now: () => 30000, clock: () => glt });
+  gone.paint();
+  assert.equal(label(gone), 'Starting chat');
+  glt = 300;
+  gst = 'idle';
+  gone.paint();
+  assert.equal(label(gone), null, 'taken away');
+  gst = 'working';
+  glt = 540;
+  gone.paint();
+  assert.equal(label(gone), 'Thinking', 'drawn again 440 ms on, Thinking, not Starting chat over again');
   /* The host's time as the page reckons it falls back 700 ms meanwhile (it moves with each message the host sends): the
      line counts on the page's own clock. */
   let host = 20000;

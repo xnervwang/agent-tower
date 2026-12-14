@@ -1937,20 +1937,27 @@
        message waits for its turn (`waiting`) and STARTING_MS on from the message, then Thinking in its place, as Codex's
        page says Starting chat with the message while it creates the chat and Thinking once the turn is in progress.
        Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
-    function paintThink(entries, { thinking, liveTitle, first, firstAt, waiting }) {
+    /* When this page first drew the line for the conversation's first message: { id, since }. */
+    let firstStart = null;
+    function paintThink(entries, { thinking, liveTitle, first, firstAt, firstId, waiting }) {
       clearTimeout(thinkTimer);
       if (!thinking) {
         if (thinkLine) { shine(thinkLine.label, false); thinkLine.el.remove(); thinkLine = null; }
         return;
       }
       const fresh = !thinkLine;
-      /* The time the line counts from, on the page's own clock: the message's, as long ago as the host's time says it
-         was sent, so that a log drawn again does not start over; the page's estimate of the host's time moves with each
-         message the host sends, so it only says how long ago, once. */
+      /* The time the line counts from, on the page's own clock: the first time this page drew the line for the
+         conversation's first message (`firstId`), kept, so that a line drawn again does not start over; else the
+         message's, as long ago as the host's time says it was sent (a page opened since). The page's estimate of the
+         host's time moves with each message the host sends, so it only says how long ago, once. */
       if (fresh) {
         thinkLine = thinkRow();
-        const ago = first && typeof firstAt === 'number' ? Math.max(0, now() - firstAt) : 0;
-        thinkLine.since = clock() - ago;
+        if (first && firstId != null && firstStart && firstStart.id === firstId) thinkLine.since = firstStart.since;
+        else {
+          const ago = first && typeof firstAt === 'number' ? Math.max(0, now() - firstAt) : 0;
+          thinkLine.since = clock() - ago;
+          if (first && firstId != null) firstStart = { id: firstId, since: thinkLine.since };
+        }
         thinkLine.first = !!first;
       }
       const lastEl = [...entries].reverse().map((e) => e.el).find((n) => n.parentNode);
@@ -2250,7 +2257,7 @@
       const recount = [...counts].filter(([id, n]) => (galleryCounts.get(id) || 1) !== n).map(([id]) => id);
       galleryCounts = counts;
       for (const id of recount) { const e = byId.get(id); if (e && e.head) paintTool(e, e.item); }
-      paintThink(entries, { thinking, liveTitle, first, firstAt, waiting });
+      paintThink(entries, { thinking, liveTitle, first, firstAt, firstId: first && users[0] ? users[0].id : null, waiting });
       /* The summary of reasoning the live line says is not drawn as a row as well. */
       const kept = (liveGroup || thinking) ? '' : live;
       lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
