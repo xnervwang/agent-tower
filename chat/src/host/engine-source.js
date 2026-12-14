@@ -18,9 +18,10 @@
  *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
- *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion), its work plan
- *                  and wake-up in the plan folder among them; once Codex has deleted it, those files go too (src/workplan
- *                  removeThreadPlan). One the engine refuses because another process holds it is refused rather than
+ *   deletion       what deleting a Codex or Claude Code conversation removes, for the confirmation (describeDeletion):
+ *                  for Codex its work plan and wake-up in the plan folder among them, and once Codex has deleted it,
+ *                  those files go too (src/workplan removeThreadPlan); for Claude Code what its engine deletes besides
+ *                  the transcript. One the engine refuses because another process holds it is refused rather than
  *                  failed
  *   notice         'sessionsNotice', for Codex: the row above the session list while its program is not found, saying
  *                  how to install it, with buttons for Codex's extension and the channels setting; gone once it is found
@@ -673,9 +674,8 @@ function createEngineSource(agent, deps) {
     };
     accountChanged = () => changed.fire();
   }
-  /* Codex's own read marks, its archive, sections and pins, and what deleting a conversation removes, when its engine
-     keeps them (markSeen(), importSessions(), describeDeletion()). The engine is looked up when asked, as for Account &
-     usage. */
+  /* Codex's own read marks, its archive, sections and pins, when its engine keeps them (markSeen(), importSessions()).
+     The engine is looked up when asked, as for Account & usage. */
   /* What the list marks read or unread reaches this window's tabs of the conversations open here (deps.seenInList):
      their own unread mark, which only the source clears, and the envelope after their tab's title. */
   const seenHere = (ids, seen) => {
@@ -702,13 +702,18 @@ function createEngineSource(agent, deps) {
       const folders = args && Array.isArray(args.folders) ? args.folders : (deps.folders ? deps.folders() : []);
       return Promise.resolve().then(() => e.importSessions({ folders })).catch(() => null);
     };
-    /* The engine is given the plan folder, so that it lists the conversation's plan and wake-up there, which the delete
-       action removes. */
+  }
+  /* What deleting a conversation removes, for the confirmation, as its engine says. The Codex engine is given the plan
+     folder, so that it lists the conversation's plan and wake-up there, which the delete action removes; the Claude Code
+     engine finds the work plan's files for itself. */
+  if (deps.backend && typeof deps.backend.engine === 'function' && (agent.engine === 'codex' || agent.engine === 'claude')) {
     source.describeDeletion = (sessionIds) => {
-      const e = engine();
+      let e = null;
+      try { e = deps.backend.engine(agent.engine); } catch (_) { e = null; }
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
       if (!e || typeof e.describeDeletion !== 'function' || !ids.length) return Promise.resolve([]);
-      return Promise.resolve().then(() => e.describeDeletion(ids, { planDir: planDir() })).then((r) => (Array.isArray(r) ? r : []), (err) => {
+      const opts = agent.engine === 'codex' ? [{ planDir: planDir() }] : [];
+      return Promise.resolve().then(() => e.describeDeletion(ids, ...opts)).then((r) => (Array.isArray(r) ? r : []), (err) => {
         log(`what deleting removes: ${(err && err.message) || err}`);
         return [];
       });
