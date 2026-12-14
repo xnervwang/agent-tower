@@ -1155,8 +1155,8 @@ function start(context, log, gate, channel, core) {
    * its engine's rewindModes() offer (src/engines/contract.js). One mode: the engine stages it, the user confirms, and
    * the page is redrawn from the history the engine then returns; OpenCode's staging has put the files back already,
    * which Cancel undoes. More than one (Claude Code's): the user picks Code and conversation, Conversation only or Code
-   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is.
-   * Resolves whether something was rewound.
+   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is,
+   * and 'conversation' Rewind session to here, which asks nothing. Resolves whether something was rewound.
    */
   const rewindsRunning = new Set();
   async function rewindTo(id, chat, target, how = {}) {
@@ -1167,6 +1167,9 @@ function start(context, log, gate, channel, core) {
       const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
       if (!mid) throw new Error(`${engineLabel(id)}'s copy of the conversation does not have this message, so nothing was rewound.`);
       if (how && how.mode === 'code') return await rewindCode(id, e, chat, target, mid);
+      /* Rewind session to here: the conversation goes back to before the message with nothing to confirm, as in Claude
+         Code's panel; the files stay. */
+      if (how && how.mode === 'conversation') return await rewound(id, e, chat, target, mid, 'conversation', await backend.rewindStage(id, mid, { mode: 'conversation' }));
       const modes = await backend.rewindModes(id);
       if (modes.length > 1) return await rewindChoosing(id, e, chat, target, mid, modes);
       const mode = modes[0] || 'conversation';
@@ -1229,7 +1232,8 @@ function start(context, log, gate, channel, core) {
      or for 'code' the conversation as it was, which the engine gives Claude Code's line that the code went back. An
      engine that goes on in a new conversation (commit gives its id) has that one open in place of this one, its
      message in the box, and its word on files it left alone (`warning`) shown as a warning, as Claude Code's panel
-     shows it. `named` commits in `mode` rather than the mode staged. */
+     shows it; the conversation it went on from, which keeps the later messages, is archived, as the choice's words
+     say (src/host/rewind.js). `named` commits in `mode` rather than the mode staged. */
   async function rewound(id, e, chat, target, mid, mode, staged, named = false) {
     const r = await (named ? backend.rewindCommit(id, { mode }) : backend.rewindCommit(id));
     if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
@@ -1239,6 +1243,9 @@ function start(context, log, gate, channel, core) {
       const inSidebar = sidebar.current() === id;
       if ((await openSession(r.id, inSidebar ? 'sidebar' : 'tab')) && !inSidebar) await closeShown(id);
       if (typeof r.warning === 'string' && r.warning) warn(r.warning);
+      const agent = engineAgents.AGENTS.find((a) => a.engine === backend.engineOf(id));
+      const kept = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      log(`the conversation ${id} the rewind went on from: ${kept.outcome}${kept.reason ? ` (${kept.reason})` : ''}`);
       return true;
     }
     if (mode === 'code') {
