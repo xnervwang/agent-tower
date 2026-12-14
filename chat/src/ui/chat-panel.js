@@ -770,6 +770,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('codex-messages.js')}"></script>
 <script src="${media('codex-cmds.js')}"></script>
+<script src="${media('codex-dots.js')}"></script>
 <script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>

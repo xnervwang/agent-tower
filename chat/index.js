@@ -1530,15 +1530,17 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
   }));
 
-  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '' } = {}) {
+  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '' } = {}) {
     let s;
-    const model = named();
+    /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
+    const model = pickedModel || named();
     const ofModel = model ? engineOfModel(model) : '';
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
     const engine = asked || newEngine();
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
+    if (pickedModel && pickedEffort && ofModel === engine) opts.effort = pickedEffort;
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
@@ -1703,7 +1705,7 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), log,
+    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
@@ -1711,7 +1713,7 @@ function start(context, log, gate, channel, core) {
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
-    engineOf: engineOfId, codexFound: () => codexFoundNow });
+    engineOf: engineOfId, codexFound: () => codexFoundNow, newModel: () => named(), findFiles: (q) => files.search(q), ideContext });
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');

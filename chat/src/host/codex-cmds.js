@@ -34,11 +34,15 @@
  *                                           is the agent of new conversations, a model setting names a Codex model, or
  *                                           Codex has kept conversations on this machine (its CODEX_HOME's sessions)
  *   the sidebar's home page                 while Codex is the agent of new conversations, the home page has Codex's
- *                                           composer buttons (home()): the approval mode the conversation it starts
- *                                           gets, "+" with Files and folders and Plan mode. What it picked goes to the
- *                                           conversation before its first message (startInSidebar): the mode and plan
- *                                           mode as the conversation's own settings, the files with the message, an
- *                                           image as an image
+ *                                           composer buttons (home(), media/codex-home.js): the approval mode the
+ *                                           conversation it starts gets, "+" and "@" with Files and folders, Goal, Plan
+ *                                           mode, Codex's plugins for the window's folder and the folder's files
+ *                                           (homeAsk), the model and effort it runs, and IDE context. What it picked
+ *                                           goes to the conversation (startInSidebar): the model and effort as it
+ *                                           starts, the mode and plan mode as its own settings before its first
+ *                                           message, which carries the files (an image as an image), the plugins named
+ *                                           in it and, while IDE context is on, the editor's state; with Goal the words
+ *                                           are the conversation's goal, not a message
  *
  * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
@@ -48,6 +52,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
+const { pluginsForPage, mentionsOf } = require('./codex-composer');
 /* The approval mode menu's question and Learn more, as a Codex page's own menu has them. */
 const CHROME = require('../../media/codex-chrome.js');
 
@@ -193,6 +198,9 @@ function enterBehavior(config) {
  *   newEngine()             optional: the agent New Conversation starts ('codex', 'claude', 'opencode')
  *   codexEngine()           optional: Codex's engine, or null while it has not started
  *   conversationOf(id)      optional: the conversation `id` open in this window, or null
+ *   newModel()              optional: the model the setting names for new conversations ('codex/…' or '')
+ *   findFiles(query)        optional: Promise of the window's files for an @ ([{ path, rel, name, folder? }])
+ *   ideContext              optional: the IDE context switch every chat page shares, { on(), set(on), text(cwd) }
  */
 function createCodexCmds(deps) {
   const { vscode } = deps;
@@ -256,8 +264,9 @@ function createCodexCmds(deps) {
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
    * message; `files`, absolute paths that go with it, which send it with no text.
    */
-  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [] } = {}) {
-    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}) });
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [] } = {}) {
+    const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
+    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}), ...asked });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
@@ -265,10 +274,56 @@ function createCodexCmds(deps) {
     if (!words.trim() && !paths.length && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
     if (settings.mode || settings.plan) await setUp(id, settings);
+    /* With Goal the words are the conversation's goal, which Codex then works toward. */
+    if (goal === true && words.trim()) {
+      try {
+        const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+        if (e && typeof e.setGoal === 'function') await e.setGoal(id, { objective: words.trim(), status: 'active' });
+      } catch (e) { log(`codex commands: setting the goal of ${id} failed: ${(e && e.message) || e}`); }
+      return id;
+    }
     if (!words.trim() && !paths.length) return id;
-    const extra = attachmentsOf(paths);
-    try { if (extra) deps.deliver(id, words, extra); else deps.deliver(id, words); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
+    const extra = { ...(attachmentsOf(paths) || {}) };
+    const named = mentionsOf(mentions);
+    if (named.length) extra.mentions = named;
+    const context = ide === true ? ideText(folder) : '';
+    if (context) extra.ideContext = context;
+    try { if (Object.keys(extra).length) deps.deliver(id, words, extra); else deps.deliver(id, words); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
     return id;
+  }
+  /* The editor's state as Codex is told it, for a message from the home page while IDE context is on. */
+  function ideText(folder) {
+    const ic = deps.ideContext;
+    if (!ic || typeof ic.text !== 'function') return '';
+    const folders = vscode.workspace.workspaceFolders || [];
+    const cwd = folder || (folders[0] && folders[0].uri ? folders[0].uri.fsPath : '');
+    try { return String(ic.text(cwd) || ''); } catch (_) { return ''; }
+  }
+  const homeFolder = () => { const folders = vscode.workspace.workspaceFolders || []; return folders[0] && folders[0].uri ? folders[0].uri.fsPath : ''; };
+  const codexEngine = () => { try { return typeof deps.codexEngine === 'function' ? deps.codexEngine() : null; } catch (_) { return null; } };
+  /* The home page's asks: Codex's plugins for the window's folder (homePlugins), the files for the words after an @
+     (homeFiles), and IDE context turned on or off (homeIde). Resolves with the answer to post, or null. */
+  async function homeAsk(m) {
+    const seq = Number(m && m.seq) || 0;
+    if (m && m.type === 'homePlugins') {
+      const e = codexEngine();
+      if (!e || typeof e.pluginList !== 'function') return { type: 'homePlugins', seq, plugins: [] };
+      try { const r = await e.pluginList({ cwd: homeFolder() }); return { type: 'homePlugins', seq, plugins: pluginsForPage(r && r.plugins) }; } catch (err) {
+        log(`codex commands: the home page's plugins: ${(err && err.message) || err}`);
+        return { type: 'homePlugins', seq, plugins: [] };
+      }
+    }
+    if (m && m.type === 'homeFiles' && typeof m.query === 'string') {
+      const query = m.query.slice(0, 200);
+      let files = [];
+      try { files = typeof deps.findFiles === 'function' ? await deps.findFiles(query) : []; } catch (err) { log(`codex commands: the home page's files: ${(err && err.message) || err}`); }
+      return { type: 'homeFiles', seq, query, files: (Array.isArray(files) ? files : []).filter((f) => f && typeof f.path === 'string').slice(0, 50)
+        .map((f) => ({ path: f.path, rel: String(f.rel || f.name || ''), name: String(f.name || path.basename(f.path)), ...(f.folder ? { folder: true } : {}) })) };
+    }
+    if (m && m.type === 'homeIde' && typeof m.on === 'boolean' && deps.ideContext && typeof deps.ideContext.set === 'function') {
+      try { await deps.ideContext.set(m.on); } catch (err) { log(`codex commands: IDE context: ${(err && err.message) || err}`); }
+    }
+    return null;
   }
   /* What the sidebar's home page draws of Codex's composer, while Codex is the agent of new conversations: the approval
      modes and the one a new conversation gets, with the menu's question and Learn more. Null otherwise. */
@@ -284,7 +339,27 @@ function createCodexCmds(deps) {
       if (e && typeof e.newConversationMode === 'function') given = await e.newConversationMode({ cwd });
     } catch (err) { log(`codex commands: the mode of a new conversation: ${(err && err.message) || err}`); }
     const modes = given && Array.isArray(given.modes) ? given.modes.filter((m) => m && typeof m.value === 'string').map((m) => ({ value: m.value, name: String(m.name || m.value), description: String(m.description || '') })) : [];
-    return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN };
+    /* The model and effort the new conversation runs, the models Codex lists, and Codex's default. */
+    let model = null;
+    try {
+      const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+      const named = typeof deps.newModel === 'function' ? String(deps.newModel() || '') : '';
+      if (e && typeof e.newConversationModel === 'function') model = await e.newConversationModel({ cwd, model: /^codex\//.test(named) ? named : '' });
+    } catch (err) { log(`codex commands: the model of a new conversation: ${(err && err.message) || err}`); }
+    let ide = null;
+    try { ide = deps.ideContext && typeof deps.ideContext.on === 'function' ? deps.ideContext.on() !== false : null; } catch (_) { ide = null; }
+    return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
+      ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(ide !== null ? { ide } : {}) };
+  }
+  /* newConversationModel()'s answer as the home page takes it, every field checked. */
+  function modelForPage(m) {
+    const word = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+    return {
+      model: word(m.model), effort: word(m.effort, 40),
+      models: (Array.isArray(m.models) ? m.models : []).filter((x) => x && typeof x.id === 'string').slice(0, 200)
+        .map((x) => ({ id: word(x.id), name: word(x.name) || word(x.id), efforts: (Array.isArray(x.efforts) ? x.efforts : []).filter((v) => typeof v === 'string').slice(0, 12).map((v) => v.slice(0, 40)), defaultEffort: word(x.defaultEffort, 40) })),
+      def: m.def && typeof m.def.model === 'string' ? { model: word(m.def.model), effort: word(m.def.effort, 40) } : null,
+    };
   }
   const newInSidebar = () => startInSidebar({ engine: 'codex' }).then((id) => !!id);
   const tabBarButton = () => { try { return String(config().get('tabBarButton') || 'tab'); } catch (_) { return 'tab'; } };
@@ -472,6 +547,7 @@ function createCodexCmds(deps) {
     },
     startInSidebar,
     home,
+    homeAsk,
     codexWanted,
     onDidChangeWanted: wantedChanged.event,
     /* Called when it is learnt whether Codex's program is there: the CodeLens follows. */
