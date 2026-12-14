@@ -26,7 +26,7 @@
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
  *                            Codex's "Open config.toml" does before it opens the file
  *   signOut(o)               account/logout; the account part (account.js) hears account/updated and reads again
- *   serviceTiers(o)          the speeds Codex offers the conversation's model (model/list's serviceTiers, read with the
+ *   serviceTiers(o)          the speeds Codex offers the conversation's model, or o.model's (model/list's serviceTiers, read with the
  *                            hidden models as Codex's page reads them) and the one in use: config.toml's service_tier (the
  *                            profile's when one is in use), "default" being standard speed, else the model's
  *                            defaultServiceTier. Codex's page offers speeds only for a ChatGPT or Amazon Bedrock sign-in.
@@ -441,7 +441,7 @@ function create(api) {
       const r = await s.request('model/list', { includeHidden: true, cursor: null, limit: 100 });
       const list = (r && Array.isArray(r.data)) ? r.data : [];
       const conv = threadId ? api.open.get(threadId) : null;
-      const want = (conv && String(conv.getModel() || '').replace(/^codex\//, '')) || str(config.model);
+      const want = str(o.model).replace(/^codex\//, '') || (conv && String(conv.getModel() || '').replace(/^codex\//, '')) || str(config.model);
       const m = (want ? list.find((x) => x && (x.model === want || x.id === want)) : null) || (want ? null : list.find((x) => x && x.isDefault)) || null;
       const defaultTier = m ? str(m.defaultServiceTier) || null : null;
       const selected = saved ? (saved === STANDARD_TIER ? null : saved) : defaultTier;

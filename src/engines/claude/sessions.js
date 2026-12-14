@@ -738,7 +738,8 @@ function copyNotes(id, places, here = null, { env = process.env, platform = proc
       const pid = Number(n.slice(0, -5));
       if (!here.pids.includes(pid) && !own(pid, here.pids)) continue;
       const rec = parse((() => { try { return fs.readFileSync(path.join(dir, n), 'utf8'); } catch (_) { return ''; } })());
-      if (rec && rec.sessionId === id && Number(rec.startedAt) > 0) { self = { key: 'here', cwd: typeof rec.cwd === 'string' && rec.cwd ? rec.cwd : here.cwd, startedAt: Number(rec.startedAt) }; break; }
+      /* Another machine's process with one of these pids may have written over the record of this window's. */
+      if (rec && rec.sessionId === id && !claudeRecordElsewhere(rec.pidDomain, { platform }) && Number(rec.startedAt) > 0) { self = { key: 'here', cwd: typeof rec.cwd === 'string' && rec.cwd ? rec.cwd : here.cwd, startedAt: Number(rec.startedAt) }; break; }
     }
   }
   const copies = copiesOf(id, [...others.map((p) => ({ key: p.pid, cwd: p.cwd, startedAt: p.startedAt })), ...(self ? [self] : [])], { env, platform });
@@ -884,7 +885,8 @@ const byStart = (list) => list.slice().sort((a, b) => (a.startedAt || Infinity) 
 /*
  * Calls `onChange()` when the processes that have conversations open in the Claude Code folder of `env` change: a
  * record of the sessions folder is written or removed (fs.watch, where it works), or a process that has a record stops
- * or starts, which the folder is read for every `everyMs`. Returns { dispose }.
+ * or starts, which the folder is read for every `everyMs`. The process of another machine's record (one sharing this
+ * home folder) runs there: a local process with its pid starting or stopping changes nothing. Returns { dispose }.
  */
 function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAlive } = {}) {
   const dir = path.join(claudeDir(env), 'sessions');
@@ -895,7 +897,7 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
       let rec = null;
       try { rec = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { rec = null; }
       const pid = Number(n.slice(0, -5));
-      return `${n}:${rec && typeof rec.sessionId === 'string' ? rec.sessionId : ''}:${rec && rec.status ? rec.status : ''}:${alive(pid) ? 1 : 0}`;
+      return `${n}:${rec && typeof rec.sessionId === 'string' ? rec.sessionId : ''}:${rec && rec.status ? rec.status : ''}:${rec && claudeRecordElsewhere(rec.pidDomain) ? 'away' : alive(pid) ? 1 : 0}`;
     }).join('|');
   };
   let seen = look();

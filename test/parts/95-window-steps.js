@@ -33,6 +33,9 @@ module.exports = ({ eq, tmp, root }) => {
   eq([/inputs:\s*\n\s+os:[\s\S]*options:\s*\[all,\s*ubuntu-latest,\s*macos-latest,\s*windows-latest\]/.test(yml), /\n\s+steps:\s*\n\s+description:/.test(yml),
     /os:[^\n]*\["ubuntu-latest",\s*"macos-latest",\s*"windows-latest"\]/.test(yml), /AGENT_TOWER_UI_STEPS:\s*\$\{\{\s*inputs\.steps\s*\}\}/.test(yml)],
   [true, true, true, true], 'the workflow runs on all three systems, and by hand on one, with the steps an expression names');
+  const windowJobs = yml.split(/\n  (?=[\w-]+:\n)/).filter((job) => /node test\/vscode\//.test(job));
+  eq([windowJobs.length, windowJobs.filter((job) => !/\n    timeout-minutes: \d+\n/.test(job)).map((job) => job.split(':')[0])], [2, []],
+    'each window test job has a timeout of its own, so one that stops moving ends well before GitHub\'s six hours');
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
   const release = workflow('release.yml');
   eq([/schedule:\n(\s+#.*\n)?\s+- cron: '\d+ \d+ \* \* \*'/.test(yml), /\n  push:\n(\s+#.*\n)?\s+branches: \['ci\/\*\*'\]\n/.test(yml),
