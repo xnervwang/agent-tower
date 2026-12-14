@@ -82,7 +82,8 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
  * deps:
  *   dir(id)             the plans folder of conversation `id`
  *   models(current)     the models the picker shows now, `current` kept among them (src/host/models.js shown)
- *   told(id, change, record)  optional: called when a window shows the conversation and its `change` has `told: false`
+ *   told(id, change, record, title)  optional: called when a window shows the conversation and its `change` has
+ *                       `told: false`; `title` is the conversation's own title, for when nothing else names it yet
  *   as(id)              optional: { agent, prefix } for a conversation of another agent: its source id, and the prefix
  *                       of its model ids in the picker ('codex/'); null for this extension's own
  *   now(), log(line)
@@ -163,7 +164,9 @@ function createModelFiles(deps) {
     if (rec.change && rec.change.told === false) {
       const { told, ...rest } = rec.change;
       rec.change = rest;
-      try { if (typeof deps.told === 'function') deps.told(id, rest, rec); } catch (_) { /* not told */ }
+      let title = '';
+      try { title = typeof conv.title === 'string' ? conv.title : ''; } catch (_) { title = ''; }
+      try { if (typeof deps.told === 'function') deps.told(id, rest, rec, title); } catch (_) { /* not told */ }
     }
     return put(id, rec);
   }

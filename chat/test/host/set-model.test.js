@@ -205,3 +205,23 @@ test('a Codex conversation takes its models named as Codex does, and an effort a
   assert.deepEqual([yes.outcome, yes.model, yes.effort, yes.from], ['set', 'gpt-5.1', 'minimal', { model: 'gpt-5.1-codex', effort: 'high' }],
     'the answer names the models as Codex does');
 });
+
+test('the notice of a change kept while no window showed the conversation names it by its own title when the window has none yet', async (t) => {
+  const TH = '01a20000-0000-7000-8000-0000000e0005';
+  const CX = { id: 'codex/gpt-5.1-codex', invokeId: 'gpt-5.1-codex', name: 'GPT-5.1 Codex', providerId: 'codex', efforts: ['low', 'high'] };
+  const CY = { id: 'codex/gpt-5.1', invokeId: 'gpt-5.1', name: 'GPT-5.1', providerId: 'codex', efforts: ['low', 'high'] };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let s = null;
+  const files = createModelFiles({ dir: () => dir, models: () => [CX, CY], now: () => 1765555200000, as: () => ({ agent: 'codex', prefix: 'codex/' }),
+    told: (id, change, rec, title) => s.told(id, change, rec, title) });
+  files.writeKept(TH, { model: CX.id, effort: 'high' }, null);
+  const notices = [];
+  s = createSetModel({ manager: { get: () => null }, models: async () => [CX, CY], engineOf: () => 'codex', files, keep: async () => true,
+    title: () => '', notify: (text) => notices.push(text), language: () => 'en', now: () => 1765555300000, log: () => {} });
+  assert.equal((await s.setModel(TH, { model: 'gpt-5.1', effort: 'low', by: BY })).outcome, 'set');
+  const conv = { modelName: CY.id, title: 'Import bank statements', options: () => [{ id: 'effort', value: 'low', values: [{ value: 'low' }, { value: 'high' }] }], on: () => () => {} };
+  files.write(TH, conv);
+  assert.deepEqual(notices, ['Supervisor "Codex lead" changed the model of "Import bank statements" to GPT-5.1, effort low, as you asked.'],
+    'the conversation\'s title, not its id');
+});

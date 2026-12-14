@@ -75,10 +75,16 @@ function createSetModel(deps) {
   const now = deps.now || Date.now;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const lang = () => { try { return deps.language ? deps.language() : 'en'; } catch (_) { return 'en'; } };
-  const titleOf = (id) => { try { return String((deps.title && deps.title(id)) || '') || id; } catch (_) { return id; } };
+  /* The conversation's title for the notice: the window's, else `hint` (the conversation's own, as it opens, before the
+     window has it), else its id. */
+  const titleOf = (id, hint) => {
+    let t = '';
+    try { t = String((deps.title && deps.title(id)) || ''); } catch (_) { t = ''; }
+    return t || String(hint || '').trim() || id;
+  };
 
-  function tell(id, by, rec) {
-    const words = noticeText(lang(), { supervisor: by.title || by.key, conversation: titleOf(id), label: rec.label || rec.model, effort: rec.effort });
+  function tell(id, by, rec, hint) {
+    const words = noticeText(lang(), { supervisor: by.title || by.key, conversation: titleOf(id, hint), label: rec.label || rec.model, effort: rec.effort });
     try { if (deps.notify) deps.notify(words); } catch (_) { /* not shown */ }
   }
 
@@ -173,7 +179,7 @@ function createSetModel(deps) {
     return answer('set', 'no window shows the conversation; it uses this from when it opens', rec, from);
   }
 
-  return { setModel, told: (id, change, rec) => tell(id, { key: change.by, title: change.byTitle }, rec) };
+  return { setModel, told: (id, change, rec, title) => tell(id, { key: change.by, title: change.byTitle }, rec, title) };
 }
 
 module.exports = { createSetModel, noticeText, languageOf };
