@@ -11,7 +11,9 @@
  *   { format: 1, at, lastUserAt, said: [{ text, at }], reply }
  *
  * `said` is the user's latest messages, oldest first; `reply` is the text the conversation wrote after its latest
- * message (no reasoning, no tool output), its parts joined by a blank line and cut to its last MAX_REPLY_CHARS. Text a
+ * message (no reasoning, no tool output), its parts joined by a blank line and cut to its last MAX_REPLY_CHARS. A part
+ * ends at a tool call, reasoning, a new turn or text added for the model within the turn (a hook's prompt that keeps it
+ * going), so two messages the model wrote either side of one are not run together. Text a
  * plugin added for the model (a synthetic userMessage) is not the user's, nor is a message another conversation sent
  * through Agent Tower or Claude Code's SendMessage (view-model.js senderOf), Claude Code's word that a background task
  * ended, or a supervisor's notice or hand-off (src/notices.js), which starts a new reply but stays out of `said` and
@@ -43,7 +45,7 @@ function createReplyState() {
     take(ev) {
       if (!ev || typeof ev !== 'object') return false;
       if (ev.type === 'userMessage') {
-        if (ev.synthetic === true) return false;
+        if (ev.synthetic === true) { st.joinNext = true; return false; }
         const at = Number(ev.at) || 0;
         const text = String(ev.text || '');
         if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text)) {

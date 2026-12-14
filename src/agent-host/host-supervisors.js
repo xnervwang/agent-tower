@@ -15,9 +15,12 @@
  *   send, notices      the host's deliver(): not while the conversation waits for an approval or an answer. A supervisor's
  *                      message to one no window shows has a window whose first folder is its folder show it first
  *   rename             the engine renames it
- *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the host lets go of it
- *   resume             the host opens it, unless it has it open already, and hands it the message; a window whose first
- *                      folder is its folder shows it. Refused only while a window shows it
+ *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
+ *                      on in the host, its turn and background work too, until the host lets go of it as of any
+ *                      conversation no window shows (host.js review)
+ *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
+ *                      message; a window whose first folder is its folder shows it. Refused only while a window shows
+ *                      it, naming that window
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way,
  *                      only while a window has `folder` as its first folder
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
@@ -86,7 +89,6 @@ function createHostSupervisors(api, deps) {
       return { outcome: 'busy', reason: r.state === 'waiting' ? 'it is waiting for the user' : r.state === 'background' ? 'its background work still runs' : 'it is at work' };
     }
     await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, { key: hk }).catch(() => null);
-    api.close(hk, { abort: confirmed === true });
     return { outcome: 'closed', reason: '' };
   }
 
@@ -221,6 +223,8 @@ function createHostSupervisors(api, deps) {
   return {
     dir,
     service: () => svc,
+    /* For tests: what a supervisor's close and resume requests do here. */
+    requests: { close, resume },
     step,
     pass,
     running: () => running,
