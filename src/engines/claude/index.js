@@ -103,10 +103,10 @@ function createEngine(ctx = {}) {
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
   let found = null;
-  /* The engine's part of Account & usage (account.js). */
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
   const followers = new Map();
-  const account = createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
+  /* The engine's part of Account & usage (account.js). */
+  const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
