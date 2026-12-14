@@ -112,6 +112,8 @@ test('the red block floats at the top in the middle, as wide as its words, as Co
   for (const want of ['background: color-mix(in srgb, var(--vscode-editorError-foreground) 8%, var(--vscode-editor-background));',
     'border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);', 'color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);',
     'box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);']) assert.ok(light.includes(want), `light and high contrast: ${want}`);
+  assert.ok(rule('body.vscode-light .held-bar.held-error .held-retry,\nbody.vscode-high-contrast .held-bar.held-error .held-retry')
+    .includes('border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);'), "light and high contrast: Retry's edge the theme's words at 8%");
   const hcDark = rule('body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error');
   for (const want of ['background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));',
     'color: color-mix(in srgb, var(--vscode-editorError-foreground) 75%, white);']) assert.ok(hcDark.includes(want), `dark high contrast: ${want}`);
