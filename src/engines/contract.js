@@ -544,6 +544,9 @@
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none.
+ *   toolCall         Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
+ *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
+ *                    page tells two tools of one name in different namespaces apart by it.
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
@@ -654,7 +657,7 @@
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
- *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
+ *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
