@@ -106,15 +106,16 @@ test('notices and hand-offs stay out of what the user said in the latest-reply f
   assert.deepEqual([body.said.map((x) => x.text), body.lastUserAt, body.reply], [['Mine.'], 10, 'second']);
 });
 
-test('the page plays no chime for a turn a notice started, and draws the notice as an ordinary message with its words', () => {
+test('the page plays no chime for a turn a notice started, and draws the notice as a line naming who sent it', () => {
   let s = vm.initialState();
   let t = 1000;
   const step = (ev) => { t += 10; s = vm.reduce(s, ev, t); };
   step({ type: 'turnStart', turnId: 't1' });
   step({ type: 'userMessage', text: NOTICES[0][1] });
   assert.equal(vm.head(s).byMessage, true);
-  const item = s.items.filter((i) => i.kind === 'user').pop();
-  assert.deepEqual([item.text, item.supervisor, item.sender], [NOTICES[0][1], undefined, undefined]);
+  const item = s.items.filter((i) => i.kind === 'aside').pop();
+  assert.deepEqual([item.label, item.text], ['Supervisor notice from Claude Code Plus', '"Docs pass" is waiting for you.']);
+  assert.equal(s.items.some((i) => i.kind === 'user'), false, 'and not as a message of the user');
   step({ type: 'turnEnd', turnId: 't1', reason: 'endTurn' });
   step({ type: 'turnStart', turnId: 't2' });
   step({ type: 'userMessage', text: 'What changed?' });
