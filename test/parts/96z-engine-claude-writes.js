@@ -15,7 +15,6 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
-const SID = '7d6c5b4a-3e2f-4a1b-9c8d-0e1f2a3b4c5d';
 
 /*
  * The stand-in for `claude` run as a command line: the state it reads and writes is the JSON file FAKE_STATE
