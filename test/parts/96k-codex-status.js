@@ -220,17 +220,23 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     try { eq((await alone.show()).filter((l) => l.startsWith('Codex')), [], 'without the chat pages Show Status has no Codex lines'); }
     finally { alone.close(); }
     const es = require(path.join(root, 'src', 'engine-status.js'));
-    eq(await es.engineLines({ engine: () => ({ statusRows() { return this === undefined ? ['no this'] : ['Codex one', 7, 'Codex two\nCodex three']; } }) }),
-      ['Codex one', 'Codex two', 'Codex three'], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
+    eq(es.ENGINES.map((e) => [e.id, e.label]), [['claude', 'Claude Code'], ['codex', 'Codex']], 'Claude Code\'s engine and Codex\'s, in that order');
+    const noClaude = 'Claude Code: the chat pages run no Claude Code engine in this window';
+    const codexOnly = (stub) => (id) => (id === 'codex' ? stub : null);
+    eq(await es.engineLines({ engine: codexOnly({ statusRows() { return this === undefined ? ['no this'] : ['Codex one', 7, 'Codex two\nCodex three']; } }) }),
+      [noClaude, 'Codex one', 'Codex two', 'Codex three'], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
     const asked = [];
-    eq(await es.engineLines({ engine: () => ({ statusRows: () => ['Codex program: /bin/codex (on PATH)'] }),
-      lines(id) { asked.push([id, this !== undefined]); return Promise.resolve(['Codex work plan: one', 3, 'Codex plans: /p\nmore']); } }),
-    ['Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more'], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
-    eq(asked, [['codex', true]], 'asked once, with the engine\'s id, as the part\'s method');
-    eq(await es.engineLines({ engine: () => null, started: () => true, lines: () => ['Codex work plan: kept'] }),
-      ['Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept'], 'they come with no engine loaded as well');
+    eq(await es.engineLines({ engine: codexOnly({ statusRows: () => ['Codex program: /bin/codex (on PATH)'] }),
+      lines(id) { asked.push([id, this !== undefined]); return Promise.resolve(id === 'codex' ? ['Codex work plan: one', 3, 'Codex plans: /p\nmore'] : []); } }),
+    [noClaude, 'Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more'], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
+    eq(asked, [['claude', true], ['codex', true]], 'asked once for each engine, with its id, as the part\'s method');
+    eq(await es.engineLines({ engine: () => null, started: () => true, lines: (id) => (id === 'codex' ? ['Codex work plan: kept'] : []) }),
+      [noClaude, 'Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept'], 'they come with no engine loaded as well');
     eq(await es.engineLines({ engine: () => null, lines: () => new Promise(() => {}) }, { waitMs: 30 }),
-      ['Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms'],
+      [noClaude, 'Claude Code: the chat pages gave no status of their own: no answer within 30 ms',
+        'Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms'],
       'lines that do not come in time give a line saying so');
+    eq(await es.engineLines({ engine: (id) => ({ statusRows: () => (id === 'claude' ? ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)'] : ['Codex program: /bin/codex (on PATH)']) }) }),
+      ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)', 'Codex program: /bin/codex (on PATH)'], 'Claude Code\'s lines come before Codex\'s');
   }
 };

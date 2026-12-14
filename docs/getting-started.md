@@ -47,6 +47,7 @@ Run **Agent Tower: Show Status** to see the report in the **Agent Tower** output
 - Conversation in front
 - Each registered agent, with the extension that registers it and where its plans are
 - Project shown in the **Conversations** sidebar, and whether the sidebar archives and deletes conversations on its own in this window
+- For Claude Code: the claude program, where it was found, and whether its version is the one Agent Tower was checked with, a newer one or one to update
 - For Codex: the codex program, each channel's app-server, the work plan plugin in each `CODEX_HOME`, wake-ups and commands left running, then who looks after the work plan plugin, what to fix first, the Python for its hooks and the plans folder
 
 

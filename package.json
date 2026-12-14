@@ -1349,6 +1349,11 @@
           "default": true,
           "markdownDescription": "When on (the default), an effort you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default effort in its user settings instead; Max is not saved there, since Claude Code does not keep it."
         },
+        "agentTower.chat.claude.usePythonEnvironment": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When on (the default), Claude Code conversations that start or open again run in the Python environment the Python extension has selected for their folder, when it is a virtual or Conda environment, as in Claude Code's own panel."
+        },
         "agentTower.chat.codex.channels": {
           "type": "array",
           "items": {

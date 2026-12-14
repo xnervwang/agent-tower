@@ -6,8 +6,9 @@
 /*
  * Show Status's lines about the engines of Agent Tower's chat pages (src/host.js). The chat pages hand the core their
  * backend's engine(id) (chat/index.js, chat/src/host/backend.js), and each engine in ENGINES that has statusRows()
- * gives its own lines (src/engines/codex/status.js). Nothing is started for them: statusRows() is called without
- * `start`, and an engine the backend has not loaded yet is not loaded here.
+ * gives its own lines (src/engines/claude/program.js, src/engines/codex/status.js), Claude Code's first. Nothing is
+ * started for them: statusRows() is called without `start`, and an engine the backend has not loaded yet is not loaded
+ * here.
  *
  * Each line starts with the engine's name. When the engine is not there, gives no statusRows(), throws, or does not
  * answer within `waitMs`, its one line says so and the other lines of Show Status are written all the same.
@@ -18,7 +19,7 @@
  *               after the engine's whether or not the engine is loaded
  *   waitMs      how long one engine may take; the Codex engine waits up to 5 seconds for each of two steps itself
  */
-const ENGINES = Object.freeze([{ id: 'codex', label: 'Codex' }].map((e) => Object.freeze(e)));
+const ENGINES = Object.freeze([{ id: 'claude', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }].map((e) => Object.freeze(e)));
 const WAIT_MS = 12000;
 
 function within(p, ms) {

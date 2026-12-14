@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createRetitles, cleanTitle } = require('../../src/host/retitle');
+const { createRetitles, cleanTitle, OTHERS_WAIT_MS } = require('../../src/host/retitle');
 const { createTitleRecords } = require('../../src/host/title-record');
 const marks = require('../../src/shared/title-marks');
 
@@ -94,9 +94,12 @@ test('a request whose call this window did not see is refused, and one for a con
   assert.deepEqual(u.names(), [`${KEY}.json`], 'left for the window that has it open');
 });
 
-test('a request for a conversation another program has open is refused at once by a window that does not have it open', async () => {
+test('a request for a conversation another program has open is refused by a window that does not have it open, once one that has it open had time to take it', async () => {
   const t = setup({ open: [A], elsewhere: (id) => (id === B ? 'a terminal' : '') });
   t.ask({ sessionId: B });
+  await t.r.take(`${KEY}.json`);
+  assert.deepEqual([t.answer(), t.names()], [null, [`${KEY}.json`]], 'first it is left for a window that has it open');
+  t.clock.at += OTHERS_WAIT_MS;
   await t.r.take(`${KEY}.json`);
   const a = t.answer();
   assert.deepEqual([a && a.outcome, /^OpenCode in a terminal has this conversation open and would write its old title back/.test((a && a.reason) || ''), t.renamed],

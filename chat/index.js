@@ -2155,7 +2155,9 @@ function start(context, log, gate, channel, core) {
   for (const a of engineAgents.AGENTS) {
     retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
       rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title),
-      elsewhere: (id) => openedElsewhere.get(id) || '', log });
+      elsewhere: (id) => openedElsewhere.get(id) || '', log,
+      /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
+      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}) });
   }
   const retitles = {
     track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },
@@ -2295,6 +2297,11 @@ function start(context, log, gate, channel, core) {
       trusted: () => vscode.workspace.isTrusted !== false, log }));
   }
 
+  /* The Claude Code engine's editor tools: this window answers for the conversations its chat pages show. */
+  subs.push(require('./src/host/claude-ide').answerEditorRequests({ vscode, engine: () => backend.engine('claude'),
+    shows: (id) => [...chats].some((c) => c.conversation && c.conversation.id === id), log }));
+  /* The Python environments of this window's folders, for the programs the Claude Code engine starts. */
+  subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {

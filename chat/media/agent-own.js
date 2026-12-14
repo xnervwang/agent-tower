@@ -267,6 +267,61 @@
     return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${actionWords(a)}`.trim()).join(', ') };
   }
 
+  /* A Claude Code call of the editor's getDiagnostics tool (mcp__ide__getDiagnostics, or
+     mcp__claude-vscode__getDiagnostics as Claude Code's panel names it), read for its row as that panel draws it:
+     { head: { name, summary }, label, rows, more }, or null for any other call. The head is the server's name with
+     "MCP", then "get diagnostics" and the file asked about. Once the call is done and its result is the tool's JSON,
+     `label` is "No problems reported" for a file or a whole editor without any, else the count, and `rows` the
+     problems at most PROBLEMS_SHOWN: { line, column, severity, message, source } after a { file } row for each file
+     other than the one asked about; `more` is how many are left out. */
+  const DIAGNOSTICS = /^mcp__(ide|claude-vscode)__getDiagnostics$/;
+  const SERVER_NAMES = Object.freeze({ ide: 'IDE', 'claude-vscode': 'Claude-vscode' });
+  const SEVERITY_WORDS = new Set(['Error', 'Warning', 'Information', 'Hint']);
+  const PROBLEMS_SHOWN = 60;
+  const pathOfUri = (u) => {
+    const s = String(u || '');
+    if (!/^file:\/\//i.test(s)) return s;
+    try { return decodeURIComponent(s.replace(/^file:\/\/(localhost)?/i, '')).replace(/^\/([A-Za-z]:)/, '$1'); } catch (_) { return s; }
+  };
+  function diagnosticsView(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const m = DIAGNOSTICS.exec(String(it.name || ''));
+    if (!m) return null;
+    let input = {};
+    try { input = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : (it.input && typeof it.input === 'object' ? it.input : {}); } catch (_) { input = {}; }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) input = {};
+    const asked = typeof input.uri === 'string' ? pathOfUri(input.uri) : '';
+    const view = { head: { name: `${SERVER_NAMES[m[1]]} MCP`, summary: asked ? `get diagnostics ${asked}` : 'get diagnostics' }, label: '', rows: [], more: 0 };
+    if (it.state !== 'done') return view;
+    let files = null;
+    try { files = JSON.parse(String(it.result || '')); } catch (_) { files = null; }
+    if (!Array.isArray(files) || !files.every((f) => f && typeof f.uri === 'string' && Array.isArray(f.diagnostics))) return view;
+    const all = [];
+    for (const f of files) {
+      const where = pathOfUri(f.uri);
+      const shown = f.diagnostics.filter((d) => d && typeof d.message === 'string' && d.range && d.range.start);
+      if (shown.length && where !== asked) all.push({ file: where });
+      for (const d of shown) {
+        all.push({ line: (Number(d.range.start.line) || 0) + 1, column: (Number(d.range.start.character) || 0) + 1,
+          severity: SEVERITY_WORDS.has(d.severity) ? d.severity : 'Error', message: d.message,
+          source: [d.source, d.code].filter((x) => x !== undefined && x !== null && x !== '').join(' ') });
+      }
+    }
+    const count = all.filter((r) => !r.file).length;
+    const onlyUri = Object.keys(input).every((k) => k === 'uri');
+    view.label = !count && onlyUri ? 'No problems reported' : `${count} problem${count === 1 ? '' : 's'}`;
+    view.rows = all.slice(0, PROBLEMS_SHOWN);
+    view.more = all.length - view.rows.length;
+    return view;
+  }
+
+  /* The hover of an effort an environment variable fixes (the option's fixedBy, CLAUDE_CODE_EFFORT_LEVEL from the
+     Claude Code engine), or '' for one picked on the page. */
+  function effortFixedNote(by) {
+    const name = typeof by === 'string' ? by.trim() : '';
+    return name ? `Set by ${name}: every turn runs at this effort. Remove the variable to pick one here.` : '';
+  }
+
   /* The image a call looked at, which its row shows small: Codex's image view is a read call on an image file. */
   const VIEWED = /\.(?:png|jpe?g|gif|webp|svg)$/i;
   function viewedImage(agent, name, file) {
@@ -296,5 +351,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN };
 }));

@@ -1023,6 +1023,24 @@ body.vscode-high-contrast .exit-code {
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
+/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
+   source in grey, the severity in its colour. */
+.tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
+  white-space: pre-wrap;
+}
+.tool-out .problem > span + span {
+  margin-left: 0.6em;
+}
+.tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
+  color: var(--muted);
+}
+.tool-out .problem-file {
+  color: var(--vscode-textLink-foreground);
+}
+.tool-out .sev-error { color: var(--vscode-errorForeground); }
+.tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
+.tool-out .sev-information { color: var(--vscode-editorInfo-foreground); }
+.tool-out .sev-hint { color: var(--muted); }
 /* A long output's middle folds behind a button, with its last lines under it. */
 .out-wrap {
   flex: 1 1 auto;
