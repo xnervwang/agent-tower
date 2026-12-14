@@ -135,6 +135,54 @@
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *
+ *   Codex's own settings and the composer's lists (src/engines/codex/settings.js and account.js), all of them Promises
+ *   and all of them remote calls. `o` is { sessionId?, channel?, cwd? }: a conversation open in this window, whose
+ *   app-server, folder and thread are used, or else the channel (the default one when not named) and the folder:
+ *     skillList(o)             { skills: [{ name, displayName, description, longDescription, path, scope, pluginId,
+ *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
+ *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
+ *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
+ *     mcpServers(o)            { servers: [{ name, enabled, configured, pluginId, transport, command, args, url,
+ *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
+ *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
+ *                              named conversation runs them in. No server's env or headers.
+ *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
+ *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
+ *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
+ *                              'modified', currentHash, isManaged, timeoutSec, statusMessage }], errors, warnings }
+ *     setHookState({ hooks: [{ key, enabled?, trustedHash? }], ...o })   { filePath, status }; `trustedHash` is the
+ *                              hook's currentHash and trusts it, so that it runs outside the sandbox: only once the user
+ *                              said yes to that
+ *     pluginList(o)            { plugins: [{ id, name, displayName, description, marketplace, marketplacePath,
+ *                              installed, enabled, version, source, ours, mention }], errors }: `mention`, { kind:
+ *                              'plugin', name, path: 'plugin://<id>' }, for an installed plugin that loads, else null
+ *     setPluginEnabled({ id, enabled, ...o })   { filePath, status }
+ *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
+ *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
+ *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
+ *                              memories, `available` false when this Codex has no memories feature
+ *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
+ *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
+ *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
+ *     configFile({ create?, ...o })   { path, exists, created }: <CODEX_HOME>/config.toml, made empty with create
+ *     signOut(o)               {}: signs the channel's Codex out of its account; only once the user said yes. Account &
+ *                              usage changes with the account/updated that follows.
+ *     feedbackKinds()          [{ id, label }], the six kinds of Codex's Share feedback dialog
+ *     sendFeedback({ sessionId, classification, reason, includeLogs })   { feedbackId }: sends the report, the
+ *                              conversation and, with includeLogs, Codex's logs to OpenAI; only once the user said yes
+ *     saveFeedback({ sessionId, classification, reason, includeLogs, savePath })   { savedPath, feedbackId }: the same
+ *                              report kept in a ZIP file at `savePath` (absolute, not there yet), sent nowhere
+ *     statusInfo(sessionId)    { sessionId, threadIds, channel, context: { used, window, percentLeft } | null, limits:
+ *                              [{ limitId, limitName, section, windowMins, label, usedPercent, remainingPercent,
+ *                              resetsAt }], reached, spendCapReached, why }: what Codex's /status shows; `section` heads
+ *                              another limit's windows, `resetsAt` is epoch milliseconds (0 when Codex gave none), `why`
+ *                              says why there are no limits
+ *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
+ *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
+ *                              or one was switched), or 'hooks', 'plugins', 'memories', 'instructions', 'account' after
+ *                              one of the writes above
+ *   A write that another layer of Codex's configuration overrides rejects, saying so.
+ *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
  * 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when the model has
  * levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
@@ -405,6 +453,9 @@
  *   send             resolves with the turnEnd of the turn that took the message and never rejects. A message sent
  *                    while a turn runs waits for that turn to end, or, where the agent takes it sooner, goes into it
  *                    (Claude Code's goes in after a tool's result). `extra` may also be the images array alone.
+ *                    Codex's takes `extra.mentions`, [{ kind: 'skill' | 'plugin', name, path }], the `mention` of a
+ *                    skill (skillList) or a plugin (pluginList) picked in the message box; it sends them after the
+ *                    text as Codex's own page does, and the other engines ignore them.
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
@@ -455,7 +506,8 @@
  *   waitingKind: '' | 'permission' | 'question',
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
- *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[] }): Promise<AgentEvent | null>,
+ *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
+ *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }> }): Promise<AgentEvent | null>,
  *   abort(): void,
  *   setModel(model: ModelInfo | string): Promise<void>,
  *   getModel(): string,
