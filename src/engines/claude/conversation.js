@@ -91,6 +91,12 @@
  * is the original's as it was where the copy was made, and what the original says after that is neither shown in the
  * copy nor copied into it; turns another process adds are looked for in the copy's own transcript only.
  *
+ * As a turn run here ends, the figures under its reply go to `figures` (keepFigure()): the uuid of the turn's last reply,
+ * the context and window its usage reports, what the turn cost, and the conversation's cost so far, which is what the
+ * transcript had when the program started and what each turn here cost since, as a page adds them up. The history is
+ * replayed with the replies kept so (history.js `figures`), and the figures it works out for the newest reply, when none
+ * were kept for it, are kept as they are shown (history.js onNewest).
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -377,6 +383,8 @@ function contextOf(u) {
  *                    channel at each start, and give fields of the initialize request (extras.js)
  *   planCategory(file)   optional: Promise of the part of the context the work plan plugin's notes take in transcript
  *                    `file`, a category contextUsage() adds; else planCounter()'s, when that file is there
+ *   figures          optional: { of(), keep(f) } of reply-figures.js for the conversation: of() gives the replies kept,
+ *                    a Map by uuid, and keep(f) keeps one, { id, contextUsed, contextWindow, costUsd, turnCostUsd }
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -456,6 +464,30 @@ function createConversation(opts) {
   const queueChanged = () => emit({ type: 'queue', messageIds: [...queuedIds] });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
   const mapper = createMapper({ now, newTurnId: () => `own-${crypto.randomUUID()}`, jobs: createJobs({ dir: () => sessions.homeOf(here()), now }) });
+  /* The figures of each reply (opts.figures): the replies kept, and keeping one. */
+  const keptFigures = () => { try { return opts.figures && typeof opts.figures.of === 'function' ? opts.figures.of() : null; } catch (_) { return null; } };
+  const keepFigure = (f) => { try { if (opts.figures && typeof opts.figures.keep === 'function') opts.figures.keep(f); } catch (_) { /* not kept */ } };
+  /* The reply of the turn the program runs: the mapper's id of that turn and the uuids of its last main assistant
+     message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
+  let reply = { turn: '', id: '', synthetic: '' };
+  let costHere = 0;
+  /* Keeps a turn's figures when its turnEnd comes with its usage, from the program's message `msg` and its events. */
+  const noteFigures = (msg, evs) => {
+    let usage = null;
+    for (const ev of evs) {
+      if (ev.type === 'usage') {
+        usage = ev;
+        if (typeof ev.costUsd === 'number') costHere = Math.round((costHere + ev.costUsd) * 1e6) / 1e6;
+      } else if (ev.type === 'turnEnd') {
+        const id = reply.turn === ev.turnId ? reply.id || reply.synthetic : '';
+        if (id && usage) keepFigure({ id, contextUsed: usage.contextUsed, contextWindow: usage.contextWindow, costUsd: costHere, turnCostUsd: typeof usage.costUsd === 'number' ? usage.costUsd : null });
+        usage = null;
+      }
+    }
+    if (!msg || msg.type !== 'assistant' || msg.parent_tool_use_id || typeof msg.uuid !== 'string' || !msg.uuid) return;
+    if (reply.turn !== mapper.turnId) reply = { turn: mapper.turnId, id: '', synthetic: '' };
+    if (msg.message && msg.message.model === '<synthetic>') reply.synthetic = msg.uuid; else reply.id = msg.uuid;
+  };
   /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
   /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent }, `waiters` resolving with its turnEnd. */
@@ -786,6 +818,7 @@ function createConversation(opts) {
       const so = await sessions.costSoFar(transcript());
       if (typeof so === 'number') mapper.state.costSoFar = so;
     }
+    costHere = mapper.state.costSoFar !== null ? mapper.state.costSoFar : 0;
     const bypassOk = allowBypass();
     if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
     /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
@@ -859,6 +892,7 @@ function createConversation(opts) {
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
           const evs = mapper.feed(msg).map(savedModel);
+          noteFigures(msg, evs);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
           for (const e of mine) emit(shownMessage(e, echo && echo.at));
@@ -1307,7 +1341,9 @@ function createConversation(opts) {
     const mine = !!file && file === ownTranscript();
     const whole = !opts || opts.before === undefined;
     const size = whole && mine ? sizeOf(file) : -1;
-    return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends() }) : []).then((events) => {
+    /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
+    const kept = { figures: keptFigures(), ...(whole && mine && !current ? { onNewest: keepFigure } : {}) };
+    return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : []).then((events) => {
       if (whole && mine) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
@@ -1369,7 +1405,7 @@ function createConversation(opts) {
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
-      const events = await sessions.historyOf(file, ends());
+      const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepFigure });
       if (current) return 0;
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];

@@ -56,8 +56,8 @@
  * The engine adds listPlugins({ cwd, channel, available, dataSizeOf }) (program-dialogs.js), whose row of Agent
  * Tower's own work plan plugin says `workPlan: true`; installPlugin({ id, scope, cwd, channel }),
  * uninstallPlugin({ id, scope, keepData, cwd, channel }) and setPluginEnabled({ id, enabled, scope, cwd, channel })
- * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }) and removeMarketplace({ name, cwd, channel }) for
- * the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
+ * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }), removeMarketplace({ name, cwd, channel }) and
+ * refreshMarketplace({ name, cwd, channel }) for the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
  * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
  * reloadPlugins(), which tells them only; and setUserDialogs(kinds): the dialog
  * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds), so that a
@@ -85,8 +85,8 @@ const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
   'setSandboxSetting', 'setSkillState', 'restartProgram', ...cfg.CALLS]);
-const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace', 'reloadPlugins',
-  'setUserDialogs']);
+const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
+  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs']);
 
 /* The reason auto mode's classifier gave in a refused call's result `text`, or null when the result is not one. */
 function blockedReason(text) {
@@ -340,6 +340,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       setPluginEnabled: (o) => pluginWrite(o, (launch, cwd, x) => ops.setPluginEnabled({ launch, run, cwd, id: x.id, enabled: x.enabled, scope: x.scope })),
       addMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.addMarketplace({ launch, run, cwd, source: x.source, fromLink: x.fromLink === true })),
       removeMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.removeMarketplace({ launch, run, cwd, name: x.name })),
+      refreshMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.refreshMarketplace({ launch, run, cwd, name: x.name })),
       reloadPlugins: () => reloadAll(),
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];

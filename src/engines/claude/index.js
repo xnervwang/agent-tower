@@ -68,13 +68,17 @@
  * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
  * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
+ * The figures under each reply of a turn run here are kept in the engine's storage folder, a file per conversation
+ * (reply-figures.js), and a conversation's history shows them again (conversation.js).
+ *
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
- * session environment, debug log and todo lists), the work plan's files for it (sessions.js planFilesOf) and its
- * scratch session folders (deletion.js); describeDeletion() says what that is, for the confirmation, and names the
- * `claude --bg` sessions it started, which are conversations of their own and stay. A temporary conversation is deleted the same way once
- * Agent Tower asks (deleteTemporary, temporary.js). Whether Claude Code trusts a conversation's folder, and marking it
- * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation; in
- * a folder it does not trust, a conversation's program reads the user's settings alone (trust.js startOf()).
+ * session environment, debug log and todo lists), the work plan's files for it (sessions.js planFilesOf), its
+ * scratch session folders (deletion.js) and its reply figures; describeDeletion() says what that is, for the
+ * confirmation, and names the `claude --bg` sessions it started, which are conversations of their own and stay. A
+ * temporary conversation is deleted the same way once Agent Tower asks (deleteTemporary, temporary.js). Whether Claude
+ * Code trusts a conversation's folder, and marking it trusted when a page asks, are folderTrust() and trustFolder()
+ * (trust.js), of the engine and of each conversation; in a folder it does not trust, a conversation's program reads the
+ * user's settings alone (trust.js startOf()).
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -105,6 +109,7 @@ const { follow } = require('./follow');
 const temporary = require('./temporary');
 const trust = require('./trust');
 const { createExtras } = require('./extras');
+const replyFigures = require('./reply-figures');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -148,6 +153,7 @@ function createEngine(ctx = {}) {
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
   const remember = { model: true, effort: true };
   const choices = createChoices({ dir: ctx.storageDir, log, takePlus: (field) => remember[field] !== false });
+  const figures = replyFigures.create({ dir: ctx.storageDir ? path.join(ctx.storageDir, replyFigures.DIR) : '', log });
   /* The watchers of the sessions folders, by Claude Code folder. */
   const watchers = new Map();
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
@@ -233,6 +239,13 @@ function createEngine(ctx = {}) {
       writeAtomic(windowsFile, JSON.stringify(windows));
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
   };
+  /* A reply's figures handed over from a replay with no window, with the one kept for its model, as withWindows() gives
+     it to the usage event the page shows. */
+  const withWindow = (f) => {
+    if (!f || f.contextWindow > 0 || !f.model) return f;
+    const w = Number(readWindows()[baseModel(f.model)]);
+    return w > 0 ? { ...f, contextWindow: w } : f;
+  };
   /* The replay's usage events without a context window get the one kept for the model of their turn. */
   const withWindows = (events) => {
     if (!Array.isArray(events)) return events;
@@ -285,6 +298,8 @@ function createEngine(ctx = {}) {
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
+      /* A copy's history is the original's until it has a transcript of its own, so the original's replies count too. */
+      figures: { of: () => figures.of([o.forkFrom, c.id].filter(Boolean)), keep: (f) => figures.keep(c.id, withWindow(f)) },
     });
     open.set(c.id, c);
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
@@ -718,6 +733,7 @@ function createEngine(ctx = {}) {
       account.forget(id);
       unsent.drop(id);
       choices.drop(id);
+      figures.forget(id);
       changed({});
     },
     /* What deleting each of `ids` removes, for the confirmation: [{ sessionId, what }]. */
@@ -739,7 +755,8 @@ function createEngine(ctx = {}) {
           ...(plan.some((f) => f.plan) ? ['the work plan'] : []), ...(found.some((f) => f.kind === 'debug log') ? ['the debug log'] : []),
           ...(found.some((f) => f.kind === 'scratch folder') ? [`its scratch folder (${n(count('scratch folder'), 'file')})`] : []),
         ];
-        const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0);
+        const kept = figures.measure(id);
+        const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0) + (kept ? kept.bytes : 0);
         /* The `claude --bg` sessions it started stay, and the confirmation says so (deletion.js). */
         const started = l ? deletion.startedBy(l.home.dir, id) : [];
         const line = `${parts.length ? parts.join(', ') : 'session data'} (${deletion.size(bytes)})`;
