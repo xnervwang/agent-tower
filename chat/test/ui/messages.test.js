@@ -266,7 +266,7 @@ test("the conversation's latest-reply file leaves a message from another Claude 
 test("another conversation's message folds to its first line with › after it, which opens the rest, as Claude Code Plus draws it", () => {
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  assert.match(PAGE, /if \(item\.sender\) \{\n\s*const text = el\('span', 'peer-text'\);\n\s*text\.append\(\.\.\.words\);\n\s*const toggle = el\('button', 'peer-toggle'\);[\s\S]{0,200}entry\.body\.replaceChildren\(text, toggle\);\n\s*paintPeerFold\(entry, toggle\);/);
+  assert.match(PAGE, /if \(item\.sender\) \{[\s\S]{0,200}const text = el\('span', 'peer-text'\);[\s\S]{0,400}const toggle = el\('button', 'peer-toggle'\);[\s\S]{0,200}entry\.body\.replaceChildren\(text, toggle\);\n\s*paintPeerFold\(entry, toggle\);/);
   assert.match(PAGE, /function paintPeerFold\(entry, toggle\) \{\n\s*const open = entry\.peerOpen === true;\n\s*entry\.el\.classList\.toggle\('peer-shut', !open\);/);
   assert.match(PAGE, /const peerToggle = target\.closest\('button\.peer-toggle'\);[\s\S]{0,200}peerEntry\.peerOpen = !peerEntry\.peerOpen;\n\s*paintPeerFold\(peerEntry, peerToggle\);/);
   assert.match(CSS, /\.msg\.user\.peer\.peer-shut \.peer-text \{\n\s*min-width: 0;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*text-overflow: ellipsis;/);

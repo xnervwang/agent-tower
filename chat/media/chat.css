@@ -609,6 +609,9 @@ body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contr
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.msg.user.peer.peer-shut .peer-rest {
+  display: none;
+}
 button.peer-toggle {
   flex: none;
   margin-left: 4px;

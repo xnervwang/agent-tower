@@ -3852,20 +3852,29 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          const words = String(item.text || '').split(/(`[^`\n]+`)/).filter(Boolean)
+          const inline = (s) => s.split(/(`[^`\n]+`)/).filter(Boolean)
             .map((part) => (/^`[^`\n]+`$/.test(part) ? el('code', '', part.slice(1, -1)) : document.createTextNode(part)));
           /* Another conversation's message folds to its first line with › after it, as Claude Code Plus draws it; ›
-             opens the rest. */
+             opens the rest, which waits from the first line break on in a part of its own that the fold hides. */
           if (item.sender) {
+            const whole = String(item.text || '');
+            const cut = whole.indexOf('\n');
             const text = el('span', 'peer-text');
-            text.append(...words);
+            const first = el('span', 'peer-first');
+            first.append(...inline(cut < 0 ? whole : whole.slice(0, cut)));
+            text.append(first);
+            if (cut >= 0) {
+              const rest = el('span', 'peer-rest');
+              rest.append(...inline(whole.slice(cut)));
+              text.append(rest);
+            }
             const toggle = el('button', 'peer-toggle');
             toggle.type = 'button';
             toggle.append(icon('chevron-right'));
             entry.body.replaceChildren(text, toggle);
             paintPeerFold(entry, toggle);
           } else {
-            entry.body.replaceChildren(...words);
+            entry.body.replaceChildren(...inline(String(item.text || '')));
             entry.el.classList.remove('peer-shut');
           }
         }
