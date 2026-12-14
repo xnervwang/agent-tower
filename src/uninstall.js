@@ -17,6 +17,11 @@
  *
  * run() resolves to what it did: 'removed', 'failed', or why it left the plugin alone ('no manifest', 'other copies',
  * 'not installed').
+ *
+ * runClaude() does the same for Claude Code (chat/src/claude-workplan unregister()): from the last copy, and only while
+ * Claude Code lists agent-work-plan@agent-tower, it copies the plans to ~/.agent-tower/backup/plans-<time>/claude/ and
+ * has the claude program on PATH, or one Claude Code installed, take the plugin out, in the configuration folder
+ * CLAUDE_CONFIG_DIR names or ~/.claude. It resolves the same way.
  */
 const os = require('os');
 const path = require('path');
@@ -43,6 +48,38 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
   }
 }
 
-if (require.main === module) run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
+/* The copy being uninstalled is the last one on the machine (copies.plan), or '' when it cannot tell which it is. */
+function lastCopy(extensionPath, copies, home) {
+  let id = '';
+  try {
+    const m = require(path.join(extensionPath, 'package.json'));
+    id = m && m.publisher && m.name ? `${m.publisher}.${m.name}` : '';
+  } catch (_) { /* no manifest */ }
+  if (!id) return 'no manifest';
+  return copies.plan(path.dirname(extensionPath), id, { home }).lastCopy ? '' : 'other copies';
+}
 
-module.exports = { run };
+async function runClaude({ extensionPath = path.resolve(__dirname, '..'), env = process.env, home = os.homedir(), agentTowerHome,
+  log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plan = require('../chat/src/claude-workplan'),
+  findProgram = require('./engines/claude/launch').findProgram } = {}) {
+  const why = lastCopy(extensionPath, copies, home);
+  if (why) return why;
+  const config = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  if (!plan.listed(config, plan.REF)) return 'not installed';
+  try {
+    const r = await plan.unregister({ claude: findProgram({ env, home }), env, config, home: agentTowerHome || path.join(home, '.agent-tower') });
+    if (!r.ok) { log(`the work plan plugin was not removed from Claude Code: ${r.said}`); return 'failed'; }
+    log(`removed the work plan plugin from Claude Code in ${config}${r.kept ? `; its plans were copied to ${r.kept}` : ''}`);
+    return 'removed';
+  } catch (e) {
+    log(`the work plan plugin was not removed from Claude Code: ${(e && e.message) || e}`);
+    return 'failed';
+  }
+}
+
+if (require.main === module) {
+  run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`))
+    .then(() => runClaude()).catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
+}
+
+module.exports = { run, runClaude };
