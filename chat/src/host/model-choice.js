@@ -129,21 +129,29 @@ function withModelChoice(inner, deps) {
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
-     Sandbox and Skills dialogs with their edits, restarting its program, and auto mode's offer and cards
+     MCP status, Sandbox and Skills dialogs with their edits, its Hooks, Permission rules and Memory dialogs, the
+     Marketplaces tab's adding and removing, restarting its program, and auto mode's offer and cards
      (src/engines/claude/extras.js); its taking a queued message back or sending it at once. Absent when the engine's
-     conversation has none. */
+     conversation has none. Every call and field an engine's conversation names for the conversation host (its
+     remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one left out. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
   if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   /* The engine conversation's methods the facade passes on when it has them, one a line and sorted. */
   for (const name of [
+    'achievedGoal',
+    'addMarketplace',
+    'addPermissionRules',
     'answerAutoDefault',
     'approveDenied',
     'autoMode',
+    'backgroundWork',
     'clearGoal',
     'clearQueue',
     'compact',
+    'deleteMemoryFile',
     'deniedReviews',
     'detached',
+    'editHook',
     'editMessage',
     'editQueued',
     'folderTrust',
@@ -151,27 +159,40 @@ function withModelChoice(inner, deps) {
     'givenEffort',
     'goal',
     'hasThread',
+    'hooksInfo',
     'implementPlan',
     'info',
+    'mcpStatus',
+    'memoryFileToOpen',
+    'memoryFolderToOpen',
+    'memoryInfo',
     'onGoal',
     'parent',
     'pauseGoal',
+    'pendingItems',
+    'permissionRulesInfo',
     'policy',
     'promptCache',
     'queueActions',
     'queued',
+    'readGoal',
+    'readMemoryFile',
     'readOnly',
     'readSessionChanges',
+    'removeMarketplace',
+    'removePermissionRule',
     'removeWakeup',
     'respondDialog',
     'restartProgram',
     'resumeGoal',
     'resumeQueue',
     'sandboxInfo',
+    'sendBlocked',
     'sendNow',
     'sessionChangeText',
     'sessionChanges',
     'setGoal',
+    'setMemorySetting',
     'setSandboxSetting',
     'setSkillState',
     'skillsInfo',
@@ -185,7 +206,9 @@ function withModelChoice(inner, deps) {
     'trustFolder',
     'unqueue',
     'usePersistent',
+    'wakeup',
     'workLeft',
+    'writeMemoryFile',
   ]) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
