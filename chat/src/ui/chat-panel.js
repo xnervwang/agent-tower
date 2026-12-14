@@ -485,7 +485,7 @@ class ChatPanel {
       /* As Claude Code's panel says it couldn't load: the page looks whole but will never work. */
       gaveUp: () => {
         if (this.disposed) return;
-        Promise.resolve(vscode.window.showWarningMessage(PAGE_DID_NOT_LOAD, RELOAD_WINDOW))
+        Promise.resolve(noticeTime.warning(vscode, PAGE_DID_NOT_LOAD, RELOAD_WINDOW))
           .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
       },
     });
