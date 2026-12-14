@@ -58,7 +58,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const manager = { has: () => false, snapshot: () => null, get: () => null, list: () => [], panelOf: () => null, send: () => {}, onDidChange: () => ({ dispose() {} }) };
   const logged = [];
   const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-    folders: () => ['/w'], installed: () => false, log: (l) => logged.push(l), env: {}, home: tmp('claude-source-home') });
+    folders: () => ['/w'], log: (l) => logged.push(l), env: {}, home: tmp('claude-source-home') });
   const cc = registered.find((s) => s.id === 'claude-code');
 
   /* ── what deleting removes ── */

@@ -53,7 +53,7 @@ function sources(t, { fork, canFork = () => true }) {
     window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } };
   const regs = [];
   const all = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
-    open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {},
+    open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {},
     env: {}, home, ...(fork ? { fork } : {}) });
   t.after(() => all.dispose());
   return { codex: regs.find((s) => s.id === 'codex'), claude: regs.find((s) => s.id === 'claude-code') };

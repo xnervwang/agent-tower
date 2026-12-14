@@ -18,7 +18,7 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 **Open Conversation** lists the conversations of the window's first folder (the top one in the Explorer) from all agents, most recently active first, and opens the one you pick in a chat tab.
 
-In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus. Without the corresponding Plus extension, the sidebar still lists that agent's conversations and opens them in chat tabs.
+In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus.
 
 Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
 

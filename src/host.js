@@ -25,7 +25,6 @@ const noticeTime = require('./notice-time');
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
-const { withChatPages } = require('./chat-pages');
 const sessionHistory = require('./session-history');
 
 const FAMILY = 'agent-tower';
@@ -484,9 +483,7 @@ function start(context, log, opts = {}) {
   const register = (source) => {
     const fail = (code, reason) => ({ accepted: false, code, reason, registration: null });
     if (closing) return fail(sources.REFUSED.closing, 'the window is closing');
-    /* The core reads the source together with the part Agent Tower's chat pages offer under its id (src/chat-pages.js). */
-    const sid = sources.idOf(source);
-    const reserved = registry.reserve(withChatPages(source, () => chatPagesOf(sid), chatChanges.event, sid), sid);
+    const reserved = registry.reserve(source, sources.idOf(source));
     if (!reserved.ok) {
       if (reserved.code === sources.REFUSED.coreTooOld || reserved.code === sources.REFUSED.sourceTooOld) {
         const id = sources.extensionOf(source);
@@ -535,51 +532,6 @@ function start(context, log, opts = {}) {
     return { accepted: true, code: '', reason: '', registration };
   };
 
-  /*
-   * Agent Tower's own chat pages (chat/) show conversations of Claude Code and Codex in tabs of this window. When the
-   * agent's own extension keeps that agent's source, the pages register none and offer it their part instead, under
-   * the source id (chat/src/host/engine-source.js): the conversations they show here, a message sent into one as the
-   * user's, bringing its tab to the front, and closing it. chatPages() hands that part to the extension.
-   */
-  const chatHandles = new Map();
-  const chatChanges = sources.emitter();
-  const offerChat = (sourceId, handle) => {
-    const id = typeof sourceId === 'string' ? sourceId.trim() : '';
-    if (!id || !handle || typeof handle !== 'object') return Object.freeze({ dispose() {} });
-    const part = Object.freeze({
-      sessions: () => { try { return Object.freeze((handle.sessions() || []).filter((x) => typeof x === 'string' && x)); } catch (_) { return Object.freeze([]); } },
-      shows: (sessionId) => { try { return !closing && handle.shows(String(sessionId || '')) === true; } catch (_) { return false; } },
-      reveal: (sessionId) => Promise.resolve().then(() => (closing || typeof handle.reveal !== 'function' ? false : handle.reveal(String(sessionId || '')))).then((r) => r === true, () => false),
-      deliver: (sessionId, text) => Promise.resolve().then(() => (closing ? { outcome: 'notReceived', reason: 'the window is closing' } : handle.deliver(String(sessionId || ''), String(text || ''))))
-        .then((r) => Object.freeze(Object.assign({ outcome: 'notReceived', reason: '' }, r)), (e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e) })),
-      close: (sessionId, opts) => Promise.resolve().then(() => handle.close(String(sessionId || ''), { confirmed: !!(opts && opts.confirmed === true) }))
-        .then((r) => Object.freeze(Object.assign({ outcome: 'notReceived', reason: '' }, r)), (e) => Object.freeze({ outcome: 'uncertain', reason: String((e && e.message) || e) })),
-      onDidChange: typeof handle.onDidChange === 'function' ? handle.onDidChange : () => ({ dispose() {} }),
-      /* For the source registered under this id, which the core reads with this part (src/chat-pages.js). */
-      sessionForTab: (tab) => { try { return typeof handle.sessionForTab === 'function' ? handle.sessionForTab(tab) : null; } catch (_) { return null; } },
-      isFocused: (sessionId) => { try { return typeof handle.isFocused === 'function' && handle.isFocused(String(sessionId || '')) === true; } catch (_) { return false; } },
-      shownIn: (sessionId) => { try { return typeof handle.shownIn === 'function' ? String(handle.shownIn(String(sessionId || '')) || '') : ''; } catch (_) { return ''; } },
-      canDeliver: (sessionId) => { try { return !closing && typeof handle.canDeliver === 'function' && handle.canDeliver(String(sessionId || '')) === true; } catch (_) { return false; } },
-      conversations: () => { try { const l = typeof handle.conversations === 'function' ? handle.conversations() : []; return Array.isArray(l) ? l : []; } catch (_) { return []; } },
-      sessionRows: (args) => { try { const l = typeof handle.sessionRows === 'function' ? handle.sessionRows(args || {}) : []; return Array.isArray(l) ? l : []; } catch (_) { return []; } },
-      onDidFocus: typeof handle.onDidFocus === 'function' ? handle.onDidFocus : () => ({ dispose() {} }),
-    });
-    chatHandles.set(id, part);
-    let heard = null;
-    try { heard = part.onDidChange(() => chatChanges.fire({ sourceId: id })); } catch (_) { heard = null; }
-    chatChanges.fire({ sourceId: id });
-    return Object.freeze({ dispose: () => {
-      if (chatHandles.get(id) !== part) return;
-      chatHandles.delete(id);
-      try { if (heard) heard.dispose(); } catch (_) { /* gone */ }
-      chatChanges.fire({ sourceId: id });
-    } });
-  };
-  const chatPagesOf = (sourceId) => {
-    if (typeof sourceId !== 'string' || !sourceId) return null;
-    return chatHandles.get(sourceId) || chatHandles.get(local(sourceId)) || null;
-  };
-
   /* What the chat pages hand Show Status: their backend's engines, { engine(id), started() } (src/engine-status.js). */
   const statusParts = new Set();
   const offerStatus = (part) => {
@@ -593,7 +545,7 @@ function start(context, log, opts = {}) {
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel', 'chatPages'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -619,11 +571,6 @@ function start(context, log, opts = {}) {
     /* With 'setModel': has the conversation's source change the model and effort it uses from its next message, in the
        window that shows it (src/set-model.js). */
     setModel: modelTo,
-    /* With 'chatPages': the part of Agent Tower's chat pages for the conversations of `sourceId` they show in this window,
-       or null (docs/protocol.md, the interface). */
-    chatPages: chatPagesOf,
-    /* Agent Tower's own chat pages offer their part here; returns { dispose }. */
-    offerChatPages: offerChat,
     /* Agent Tower's own chat pages hand Show Status their engines here; returns { dispose }. */
     offerStatus,
     /* For Agent Tower's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's

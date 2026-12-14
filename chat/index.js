@@ -2060,9 +2060,9 @@ function start(context, log, gate, channel, core) {
     }
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_TOWER, r.accepted);
   }).catch((e) => log(`Agent Tower registration failed: ${(e && e.message) || e}`));
-  /* Registers these pages' Claude Code and Codex conversations with Agent Tower, for each agent whose own extension is
-     not installed. The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register
-     them, and take them back after (engineSources in the tests' handle). */
+  /* Registers these pages' Claude Code and Codex conversations with Agent Tower. The window tests give the two ids up
+     while stand-ins of Claude Code Plus and Codex Plus register them, and take them back after (engineSources in the
+     tests' handle). */
   let engineSources = null;
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
@@ -2081,7 +2081,6 @@ function start(context, log, gate, channel, core) {
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),

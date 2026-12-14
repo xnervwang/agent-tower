@@ -110,7 +110,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   /* Codex's plan folder, Agent Tower's plugin's. */
   const planDir = path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-agent-tower');
   const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home });
+    folders: () => ['/w'], log: () => {}, env: {}, home });
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');
 
@@ -226,7 +226,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const regs = [];
     registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
       seenInList: (ids, seen) => told.push([ids, seen]), open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home });
+      folders: () => ['/w'], log: () => {}, env: {}, home });
     const cx = regs.find((s) => s.id === 'codex');
     const cc = regs.find((s) => s.id === 'claude-code');
     asked.length = 0;
@@ -282,7 +282,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const regs = [];
     const found = [];
     const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
-      open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
+      open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {}, env: {},
       programFound: (engine, ok) => found.push([engine, ok]),
       home: tmp('codex-notice-home'), missingNoted: (engine) => engine !== 'codex' || used,
       onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
@@ -339,7 +339,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
       open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'new-temp-id'; }, isChatTab: () => false, sessionOfUri: () => '',
-      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tempHome });
+      folders: () => ['/w'], log: () => {}, env: {}, home: tempHome });
     const cx = regs.find((x) => x.id === 'codex'), cc = regs.find((x) => x.id === 'claude-code');
     eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false], 'the Codex source starts temporary conversations while this window keeps them; the Claude Code source does not');
     const made = (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0];
