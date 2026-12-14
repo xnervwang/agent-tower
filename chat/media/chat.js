@@ -1955,7 +1955,8 @@
     fold.append(icon('chevron-down'));
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
-      const on = !entry.el.classList.contains('q-folded');
+      const on = !entry.askFolded;
+      entry.askFolded = on;
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
       fold.title = on ? 'Show the question' : 'Fold the question to its title';
@@ -1983,6 +1984,7 @@
   /* Puts a Claude Code question's card above the message box while it waits (`on`), and back where it was in the log. */
   function dockAsk(entry, on) {
     if (on) {
+      entry.el.classList.add('docked');
       if (entry.el.parentElement === dock) return;
       if (!entry.askSlot) { entry.askSlot = el('div', 'q-slot'); entry.askSlot.hidden = true; }
       if (entry.el.parentElement) entry.el.replaceWith(entry.askSlot);
@@ -3805,13 +3807,6 @@
         }
         /* Inert rather than disabled: a disabled radio is drawn grey, checked or not. */
         const decided = !!item.decision;
-        if (entry.ccAsk) {
-          const many = (item.fields || []).length > 1;
-          put(entry.askTitle, many ? item.summary || 'Questions' : ((item.fields || [])[0] || {}).title || item.message || 'Question');
-          entry.el.classList.toggle('q-one', !many);
-          put(entry.submit, many ? 'Submit answers' : 'Submit answer');
-          dockAsk(entry, !decided);
-        }
         entry.form.inert = decided;
         entry.actions.hidden = decided;
         if (decided) entry.errors.textContent = '';
@@ -3820,6 +3815,15 @@
         paintSelfAnswer(entry, item);
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `question${decided ? ` settled tl decision-${item.decision}` : ''}${decided && entry.allOptions ? ' q-all' : ''}`;
+        if (entry.ccAsk) {
+          const many = (item.fields || []).length > 1;
+          put(entry.askTitle, many ? item.summary || 'Questions' : ((item.fields || [])[0] || {}).title || item.message || 'Question');
+          entry.el.classList.add('cc-ask');
+          entry.el.classList.toggle('q-one', !many);
+          entry.el.classList.toggle('q-folded', !decided && !!entry.askFolded);
+          put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          dockAsk(entry, !decided);
+        }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool])').length : 0;
         entry.allBtn.hidden = !unpicked;
         entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
