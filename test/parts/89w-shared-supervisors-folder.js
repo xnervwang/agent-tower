@@ -80,7 +80,8 @@ print(json.dumps([D.supervisors(), D.supervisors(sys.argv[1]), D.claude_plans(),
     const given = '/given/plugin/data';
     const free = machine('rule-free'), moving = machine('rule-moving', { state: 'migrating' }), owned = machine('rule-owned', { state: 'agent-plus', claude: 'agent-plus' });
     const later = machine('rule-later', { state: 'retired' }), named = machine('rule-named', { named: '/x/named' });
-    eq(py(free, 'claude', body, [given]), [free.cc, given, free.cc, given, ''],
+    /* supervisors() gives the folder given as os.path.normpath writes it, with back slashes on Windows. */
+    eq(py(free, 'claude', body, [given]), [free.cc, path.normalize(given), free.cc, given, ''],
       'while the supervisors are legacy, the table and Claude Code\'s plans are in Claude Code Plus\'s folder, or the folder given');
     eq(py(moving, 'claude', body, [given])[0], moving.sup, 'once they are migrating, the table is in Agent Plus\'s folder');
     eq(py(owned, 'claude', body, [given]), [owned.sup, owned.sup, owned.ap, given, owned.sup],
