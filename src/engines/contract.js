@@ -439,6 +439,7 @@
  *   { kind: 'permission', message: string, action?: string } |
  *   { kind: 'modelNotEnabled', message: string } |
  *   { kind: 'throttled', message: string, retryAfterMs?: number } |
+ *   { kind: 'usageLimit', message: string } |
  *   { kind: 'contextTooLong', message: string } |
  *   { kind: 'badRequest', message: string, field?: string } |
  *   { kind: 'refused', message: string } |
@@ -448,6 +449,8 @@
  *   { kind: 'notStarted', message: string } |
  *   { kind: 'exited', message: string }
  * )} ProviderError
+ * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
+ * label in front, and the page's notice of it carries `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
  */
 
 /**
@@ -951,7 +954,7 @@
 
 const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 /* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
 const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);

@@ -62,7 +62,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'codex-home.js'].map((f) => {
+    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'codex-home.js', 'codex-signin.js'].map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
@@ -84,14 +84,16 @@ const partOf = (file, start, end) => {
     return from >= 0 && to > from ? css.slice(from, to + end.length).replace(/<\/style/gi, '<\\/style') : '';
   } catch (_) { return ''; }
 };
+/* All of media/codex-signin.css: Codex's sign-in page over the home page (media/codex-signin.js). */
+const signInStyle = () => { try { return fs.readFileSync(path.join(MEDIA, 'codex-signin.css'), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } };
 const embeddedStyle = () => {
-  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}`;
+  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${signInStyle()}`;
   return dialogStyle;
 };
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
 /* The home page's asks that go to deps.ask. */
-const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit']);
+const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit', 'homeSignIn']);
 /* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
 const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 /* How many of the conversations active last the home page lists. */
@@ -328,6 +330,9 @@ const box = document.getElementById('homeInput');
 const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit }) : null;
 const go = () => { vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}) }); box.value = ''; };
 window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
+/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not. */
+window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
+  if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(CX && CX.menuOpen())) { e.preventDefault(); go(); } });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
@@ -507,7 +512,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       homeInfo = info && Array.isArray(info.modes) ? info : null;
       Promise.resolve(w.postMessage(homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
-        ...(homeInfo.init === true ? { init: true } : {}) }
+        ...(homeInfo.init === true ? { init: true } : {}), ...(homeInfo.signIn === true ? { signIn: true } : {}) }
         : { type: 'homeCodex', on: false })).catch(() => {});
     });
   }
@@ -628,6 +633,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       Promise.resolve(view.webview.postMessage(msg)).catch(() => {});
       return true;
     },
+    /* Draws the home page anew from home(), as after Codex was signed in on it. */
+    refreshHome() { tellHome(); },
     /* Closes the conversation the view holds. False when it holds none. */
     close() {
       if (!holder && !shown) return false;

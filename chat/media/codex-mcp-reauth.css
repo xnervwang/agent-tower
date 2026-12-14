@@ -1,0 +1,83 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The prompts and notes at the top of a Codex conversation's page (codex-mcp-reauth.js), as Codex's page shows its
+   toasts: one under the other in the middle of the top, the newest first; a warning in the warning colour over a tint
+   of it, a red note in the error colour. */
+.cx-toasts {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+.cx-toasts:empty { display: none; }
+.cx-toast {
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: 8px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, transparent);
+  /* Codex's toasts: a tint of the level's colour over the page, its edge the colour a little darker, the words the
+     colour a lot lighter. */
+  --cx-toast-base: var(--vscode-charts-orange, #d18616);
+  --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 50%, white);
+  background: color-mix(in srgb, var(--cx-toast-base) 16%, transparent);
+  border-color: color-mix(in srgb, var(--cx-toast-base) 84%, black);
+  color: var(--cx-toast-words);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.cx-toast.danger {
+  --cx-toast-base: var(--vscode-charts-red, #f14c4c);
+  --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 25%, white);
+  align-items: center;
+}
+body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 70%, black); }
+.cx-toast-mark { display: inline-flex; padding-top: 3px; }
+.cx-toast.danger .cx-toast-mark { padding-top: 0; }
+.cx-toast-mark .codicon { font-size: 14px; }
+.cx-toast-words { min-width: 0; }
+.cx-toast-title { font-weight: 500; }
+.cx-toast-body { opacity: 0.86; }
+.cx-toast-x { color: inherit; width: 24px; height: 24px; border-radius: 9999px; }
+.cx-toast-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+.cx-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 24px;
+  cursor: pointer;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cx-toast-action:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+.cx-toast-action:disabled { opacity: 0.6; cursor: default; }
+.cx-toast-action .codicon { font-size: 12px; }

@@ -14,6 +14,7 @@
  */
 
 const TEXT_MAX = 200000;
+const { DEFAULT_TEXT: USAGE_LIMIT_TEXT } = require('./usage-limit');
 
 const clip = (s, n = TEXT_MAX) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : String(s == null ? '' : s));
 const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
@@ -26,7 +27,7 @@ const durationOf = (turn) => (turn && turn.durationMs != null && Number.isFinite
 const ERROR_KIND = {
   contextWindowExceeded: 'contextTooLong',
   sessionBudgetExceeded: 'throttled',
-  usageLimitExceeded: 'throttled',
+  usageLimitExceeded: 'usageLimit',
   apiKeySpendLimitExceeded: 'throttled',
   projectSpendLimitExceeded: 'throttled',
   organizationSpendLimitExceeded: 'throttled',
@@ -56,10 +57,13 @@ function errorCode(info) {
   return '';
 }
 
+/* A turn stopped at the account's usage limit ends with Codex's page's own sentence, not Codex's message
+   (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). */
 function errorOf(err) {
   if (!err) return { kind: 'unavailable', message: 'Codex reported an error' };
-  const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
   const kind = ERROR_KIND[errorCode(err.codexErrorInfo)] || 'unavailable';
+  if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
+  const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
   return { kind, message };
 }
 

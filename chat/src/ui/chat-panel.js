@@ -736,8 +736,9 @@ class ChatPanel {
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
+    /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -748,6 +749,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
 <link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
@@ -804,6 +806,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('codex-mcp-reauth.js')}"></script>
 <script src="${media('codex-undo.js')}"></script>
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('codex-messages.js')}"></script>

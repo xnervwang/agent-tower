@@ -415,8 +415,11 @@ function createConversation(opts) {
   let historyRead = false;
   let replay = null;
   /* A replay of the conversation, which says whether questions in a reply still wait for the user. */
+  /* A turn stopped at the usage limit says so in the words Codex's page gives this account (usage-limit.js). */
+  const wordLimit = (ev) => (ev && ev.type === 'turnEnd' && ev.error && ev.error.kind === 'usageLimit' && typeof opts.usageLimitText === 'function'
+    ? { ...ev, error: { ...ev.error, message: String(opts.usageLimitText() || ev.error.message) } } : ev);
   const replayOf = (t) => {
-    const r = markAsks(markNotices(historyEvents(t)));
+    const r = markAsks(markNotices(historyEvents(t).map(wordLimit)));
     if (!turnId && !starting) asksOpen = r.open;
     return r.events;
   };
@@ -548,6 +551,7 @@ function createConversation(opts) {
     }
     if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
+      ev = wordLimit(ev);
       if (ev.turnId) endTurnId(ev.turnId);
       if (asksOpen) ev = { ...ev, waitingFor: 'question' };
       if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; Promise.resolve().then(() => emitQueue()); }
@@ -1222,7 +1226,9 @@ function createConversation(opts) {
    * sub-agent it knows of (`children`, from its turns' events) and each Codex lists as spawned under it (thread/list with
    * ancestorThreadId, which gives descendants at any depth) whose status is active is stopped as that panel stops it:
    * the commands it left running, then its turn when in progress (subagent-stop.js stopChild). A sub-agent listed and
-   * not active is left alone; one known and not listed is asked.
+   * not active is left alone; one known and not listed is asked. After each is stopped come the engine's parts
+   * (opts.afterSubagentStop: its active goal is paused, as Codex's panel pauses a sub-agent's goal once it has
+   * interrupted it, so that Codex does not start its next turn toward it).
    */
   async function stopSubagents() {
     if (server.exited) return;
@@ -1241,7 +1247,10 @@ function createConversation(opts) {
       log(`codex thread/list of ${id}'s sub-agents: ${e.message}`);
     }
     const ids = new Set([...children.keys(), ...listed.keys()]);
-    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map((child) => stopChild(s, child, log)));
+    const after = (child) => (typeof opts.afterSubagentStop === 'function' ? Promise.resolve().then(() => opts.afterSubagentStop(child))
+      .catch((e) => log(`after the stop of sub-agent ${child}: ${e.message}`)) : null);
+    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; })
+      .map((child) => stopChild(s, child, log).then(() => after(child))));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's

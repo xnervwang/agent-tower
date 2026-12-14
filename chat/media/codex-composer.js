@@ -411,6 +411,8 @@
     const { api, el, icon } = deps;
     /* The Undo on the card of a turn's edits (codex-undo.js). */
     const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
+    /* The prompt to reconnect an MCP server whose sign-in expired (codex-mcp-reauth.js). */
+    const reauth = typeof self !== 'undefined' && self.CodexMcpReauth ? self.CodexMcpReauth.create(deps) : null;
     let skills = null;
     let skillsError = '';
     let skillsSeq = 0;
@@ -1015,6 +1017,7 @@
       handles: (type) => /^codex[A-Z]/.test(String(type || '')),
       onMessage(m) {
         if (undo && undo.onMessage(m)) return;
+        if (reauth && reauth.onMessage(m)) return;
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];

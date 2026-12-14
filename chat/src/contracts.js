@@ -82,6 +82,7 @@
  *   { kind: 'permission', message: string, action?: string } |
  *   { kind: 'modelNotEnabled', message: string } |
  *   { kind: 'throttled', message: string, retryAfterMs?: number } |
+ *   { kind: 'usageLimit', message: string } |
  *   { kind: 'contextTooLong', message: string } |
  *   { kind: 'badRequest', message: string, field?: string } |
  *   { kind: 'refused', message: string } |
@@ -260,7 +261,7 @@
  */
 
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 module.exports = { STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS };

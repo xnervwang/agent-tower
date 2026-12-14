@@ -1184,6 +1184,10 @@
           "command": "agentTower.chat.markUnread",
           "when": "webviewId == 'agentTower.chat.chat'",
           "group": "1_agentTower.chat@3"
+        },
+        {
+          "command": "agentTower.chat.newCodexConversationInSidebar",
+          "when": "(webviewId == 'agentTower.chat.sidebar' || webviewId == 'agentTower.chat.sidebarSecondary') && agentTowerCodexNewChatMenu"
         }
       ],
       "editor/context": [

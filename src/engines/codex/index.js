@@ -41,6 +41,7 @@ const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
 const FEATURES = require('./features');
+const { usageLimitText } = require('./usage-limit');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
@@ -543,6 +544,10 @@ function createEngine(ctx = {}) {
       },
       /* Before the user's stop reaches Codex: the parts' aborting(conv), awaited. */
       beforeAbort: () => Promise.all(each('aborting', conv)),
+      /* After that stop interrupted sub-agent `child`: the parts' subagentStopped(conv, child), awaited. */
+      afterSubagentStop: (child) => Promise.all(each('subagentStopped', conv, child)),
+      /* The line of a turn stopped at the usage limit, worded for the account of the conversation's channel. */
+      usageLimitText: () => usageLimitText(typeof engine._usageLimitHint === 'function' ? engine._usageLimitHint(conv._channel) : null),
       /* What a message sent while a turn runs does: ctx.codexSettings().followUpQueueMode, 'queue' (Codex's default)
          or 'steer'. */
       followUp: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).followUpQueueMode) || ''); } catch (_) { return ''; } },
