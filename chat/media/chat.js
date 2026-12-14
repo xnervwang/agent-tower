@@ -1209,6 +1209,8 @@
 }));
 
 (function () {
+  /* A page without the log is not a chat page: the plan's tab (media/plan-preview.js) loads this file for ChatPage. */
+  if (typeof document === 'object' && document && !document.getElementById('log')) return;
   /* The page's inline script may already hold the VS Code API, which a page can acquire only once
      (src/ui/page-rebuild.js). */
   const shared = typeof window === 'object' && window && typeof window.ChatVsCodeApi === 'function' ? window.ChatVsCodeApi : null;
@@ -1221,6 +1223,7 @@
   const R = window.ChatRing;
   const X = window.ChatExtras;
   const T = window.ChatTurn;
+  const PN = window.ChatPlanNotes;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -1737,6 +1740,7 @@
     linksSeen = null;
     e.rendered = e.text;
     if (open) plainOpen.add(e); else plainOpen.delete(e);
+    if (e.plan) repaintPlanMarks(e);
   }
   function scheduleRender(entry) {
     toRender.add(entry);
@@ -2777,38 +2781,14 @@
 
   /* While the plan's request is open, text selected in the plan (`entry.body`, inside `holder`, which places the
      button) takes a comment, as in Claude Code's plan preview: a Comment button by the selection, then a box for the
-     comment under the plan. */
+     comment under the plan (media/plan-notes.js, which the plan's tab takes comments with too). The comment goes to the
+     host, which keeps the request's comments and gives the list back to this page and to the plan's tab (planNotes). */
   function attachNotes(entry, holder) {
-    entry.noteBtn = el('button', 'plan-note-btn', 'Comment');
-    entry.noteBtn.type = 'button';
-    entry.noteBtn.hidden = true;
-    entry.noteForm = el('div', 'plan-note-form');
-    entry.noteForm.hidden = true;
-    entry.noteQuote = el('div', 'plan-note-quote');
-    entry.noteInput = el('input', 'perm-deny plan-note-input');
-    entry.noteInput.type = 'text';
-    entry.noteInput.maxLength = P.DENY_MAX;
-    entry.noteInput.placeholder = 'Add a comment';
-    entry.noteInput.setAttribute('aria-label', 'A comment on the selected text. Enter adds it, Esc leaves it.');
-    const noteAdd = el('button', 'plan-note-add', 'Add');
-    noteAdd.type = 'button';
-    const noteCancel = el('button', 'plan-note-cancel', 'Cancel');
-    noteCancel.type = 'button';
-    const noteRow = el('div', 'plan-note-row');
-    noteRow.append(entry.noteInput, noteAdd, noteCancel);
-    entry.noteForm.append(entry.noteQuote, noteRow);
-    holder.append(entry.noteBtn, entry.noteForm);
-    const pick = () => setTimeout(() => notePick(entry), 0);
-    entry.body.addEventListener('mouseup', pick);
-    entry.body.addEventListener('keyup', pick);
-    entry.noteBtn.addEventListener('mousedown', (e) => e.preventDefault());
-    entry.noteBtn.addEventListener('click', (e) => { e.stopPropagation(); noteOpen(entry); });
-    noteAdd.addEventListener('click', (e) => { e.stopPropagation(); noteAddNow(entry); });
-    noteCancel.addEventListener('click', (e) => { e.stopPropagation(); noteClose(entry); });
-    entry.noteInput.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); noteAddNow(entry); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteClose(entry); }
+    entry.notes = PN.attach(entry.body, holder, {
+      enabled: () => !!openPlanAsk(),
+      max: P.DENY_MAX,
+      onAdd: (n) => { const ask = openPlanAsk(); if (ask) api.postMessage({ type: 'planNote', requestId: ask.item.requestId, ...n }); },
+      onClose: () => input.focus(),
     });
   }
   /* A plan request whose plan has no card of its own (Claude Code gives the plan only with the request, not with the
@@ -2826,12 +2806,13 @@
       attachNotes(entry, entry.askPlanBox);
     }
     entry.askPlanBox.hidden = !shown;
-    if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); }
+    /* Drawn again, it has lost its comments' marks, which paintPlanNotes then draws again. */
+    if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); entry.noteMarks = null; }
   }
 
-  /* The comments on each open plan request, by request id: [{ id, selectedText, comment }]. */
+  /* The comments on each open plan request, by request id, as the host keeps them ('planNotes'): [{ id, selectedText,
+     comment, start, end }]. */
   const planNotes = new Map();
-  let noteSeq = 0;
   /* The open request that asks to accept a plan, for an agent that takes words with a denial; null when none. */
   function openPlanAsk() {
     if (!caps.denyMessage) return null;
@@ -2841,83 +2822,42 @@
     }
     return null;
   }
-  /* The text selected in plan card `entry`'s body, one line, or ''. */
-  function noteSelection(entry) {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
-    const range = sel.getRangeAt(0);
-    if (!entry.body.contains(range.commonAncestorContainer)) return '';
-    return sel.toString().replace(/\s+/g, ' ').trim();
-  }
-  /* Shows the Comment button by the selection while a plan request is open, and hides it otherwise. */
-  function notePick(entry) {
-    const text = openPlanAsk() ? noteSelection(entry) : '';
-    entry.noteBtn.hidden = !text;
-    if (!text) return;
-    entry.noteText = text;
-    const sel = window.getSelection();
-    /* Kept now: the selection goes once the comment's box takes the focus. */
-    entry.noteRange = sel.getRangeAt(0).cloneRange();
-    const r = sel.getRangeAt(0).getBoundingClientRect();
-    const box = entry.noteBtn.parentElement.getBoundingClientRect();
-    entry.noteBtn.style.top = `${Math.max(0, r.bottom - box.top + 4)}px`;
-    entry.noteBtn.style.left = `${Math.max(0, Math.min(r.left - box.left, box.width - 90))}px`;
-  }
-  function noteOpen(entry) {
-    if (!entry.noteText || !openPlanAsk()) return;
-    entry.noteBtn.hidden = true;
-    const t = entry.noteText;
-    entry.noteQuote.textContent = `"${t.length > 80 ? `${t.slice(0, 80)}\u2026` : t}"`;
-    entry.noteInput.value = '';
-    entry.noteForm.hidden = false;
-    entry.noteInput.focus();
-  }
-  function noteClose(entry) {
-    entry.noteForm.hidden = true;
-    entry.noteBtn.hidden = true;
-    entry.noteText = '';
-    input.focus();
-  }
-  function noteAddNow(entry) {
-    const ask = openPlanAsk();
-    const comment = entry.noteInput.value.trim();
-    if (!ask || !comment || !entry.noteText) { if (!ask) noteClose(entry); return; }
-    const id = ask.item.requestId;
-    const sel = window.getSelection();
-    /* Where the comment is, kept when the text was picked (notePick), to mark it in the plan's text while the request
-       is open (paintNoteMarks). */
-    const range = entry.noteRange && entry.body.contains(entry.noteRange.commonAncestorContainer) ? entry.noteRange : null;
-    entry.noteRange = null;
-    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment, range, body: entry.body }]);
-    if (sel) sel.removeAllRanges();
-    noteClose(entry);
-    fill(ask, ask.item);
+  /* The request entry of request `requestId`, or null. */
+  const askEntry = (requestId) => [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId) || null;
+  /* The host's list of the comments on request `requestId`, after a change on this page or in the plan's tab. */
+  function notesFromHost(requestId, notes) {
+    const list = Array.isArray(notes) ? notes.filter((n) => n && typeof n.id === 'string' && typeof n.comment === 'string') : [];
+    if (list.length) planNotes.set(requestId, list); else planNotes.delete(requestId);
+    const e = askEntry(requestId);
+    if (e) fill(e, e.item);
+    else paintNoteMarks(requestId, list);
   }
   function noteRemove(requestId, id) {
-    const left = (planNotes.get(requestId) || []).filter((n) => n.id !== id);
-    if (left.length) planNotes.set(requestId, left); else planNotes.delete(requestId);
-    const e = [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId);
-    if (e) fill(e, e.item);
+    api.postMessage({ type: 'planNoteRemove', requestId, id });
   }
-  /* A comment's number as the Claude Code panel marks it in the plan: ①, ② and on, then (21) and on. */
-  const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
+  const noteNumber = PN.noteNumber;
+  /* The drawn copies of request `requestId`'s plan: the plan cards of its turn, and the plan shown in the request. */
+  function planBodies(requestId) {
+    const e = askEntry(requestId);
+    if (!e) return [];
+    const turn = e.item.turn;
+    const cards = [...nodes.values()].filter((x) => x.plan && x.item && x.item.turn === turn && x.body).map((x) => x.body);
+    return e.askPlanBox && !e.askPlanBox.hidden && e.body ? [...cards, e.body] : cards;
+  }
+  /* The ranges lit for each request's comments. */
+  const litNotes = new Map();
   /* Marks in the plan's text where each comment of request `requestId` is: its words lit (CSS.highlights, where the
-     page has it) and its number after them. Called with no notes, takes the marks away. */
+     page has it) and its number after them (media/plan-notes.js). Called with no notes, takes the marks away. */
   function paintNoteMarks(requestId, notes) {
-    for (const s of document.querySelectorAll('sup.plan-note-mark')) if (s.dataset.request === requestId) s.remove();
-    const live = notes.filter((n) => n.range && n.body && n.body.isConnected && n.body.contains(n.range.endContainer));
-    live.forEach((n) => {
-      const at = n.range.cloneRange();
-      at.collapse(false);
-      const mark = el('sup', 'plan-note-mark', noteNumber(notes.indexOf(n)));
-      mark.dataset.request = requestId;
-      at.insertNode(mark);
-    });
-    const lit = window.CSS && CSS.highlights && typeof window.Highlight === 'function';
-    if (lit) {
-      const ranges = [...planNotes.values()].flat().filter((n) => n.range && n.body && n.body.isConnected).map((n) => n.range);
-      if (ranges.length) CSS.highlights.set('plan-notes', new window.Highlight(...ranges));
-      else CSS.highlights.delete('plan-notes');
+    const ranges = PN.paintMarks(planBodies(requestId), notes);
+    if (ranges.length) litNotes.set(requestId, ranges); else litNotes.delete(requestId);
+    PN.lightAll(window, [...litNotes.values()].flat());
+  }
+  /* A plan drawn again loses its marks: they are drawn again in it. */
+  function repaintPlanMarks(entry) {
+    for (const [requestId, notes] of planNotes) {
+      const e = askEntry(requestId);
+      if (e && entry.item && e.item.turn === entry.item.turn) paintNoteMarks(requestId, notes);
     }
   }
   /* An open plan request with comments, as Claude Code's card has it: "Send N comments?" over the comments, each with
@@ -4527,7 +4467,9 @@
      then Rewind code to here, Fork session and rewind code, and Rewind session to here, which takes the conversation
      back to before the message with nothing to confirm, the message back in the box and the files as they are. The
      forks need an agent that forks from a message; the session's rewind a message before this one, as there is
-     nothing to go back to before the first. Placed and closed as the Copy menu is. */
+     nothing to go back to before the first, and, in the new look, a conversation that holds no work (C.holdsWork: its
+     turn, or what the background pill counts), as a rewind in place would leave that behind. Placed and closed as the
+     Copy menu is. */
   let msgMenu = null;
   function msgMenuRows(entry) {
     const modes = caps.rewindModes || [];
@@ -4537,7 +4479,7 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && modes.includes('conversation') && !first) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
     /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
     if (caps.rewind && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
@@ -8674,6 +8616,8 @@
       input.setSelectionRange(input.value.length, input.value.length);
     } else if (m.type === 'ask') {
       showAsk(m);
+    } else if (m.type === 'planNotes') {
+      notesFromHost(String(m.requestId || ''), m.notes);
     } else if (m.type === 'prefill') {
       const want = C.prefillText(input.value, typeof m.text === 'string' ? m.text : '');
       input.value = want;

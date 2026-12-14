@@ -1,0 +1,149 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The plan of an open plan request in a tab of its own, as the Claude Code panel opens one ("Ready for review"):
+ * beside the conversation, without the focus, titled with the plan's first line when that is a heading of one #, else
+ * "Claude’s Plan", cut to 30 characters. Its text takes comments as the plan card's does (media/plan-notes.js); the
+ * comments are the conversation's, which ChatPanel (src/ui/chat-panel.js) keeps and gives to the chat page and to this
+ * tab after each change. Answered with an allow, the tab closes; answered otherwise, it stays with its comments off and
+ * its banner gone, the room it took kept; the conversation's next plan request takes the tab over.
+ *
+ * The page is media/plan-preview.js. Messages in: plan { text, enabled, inPlace, notes }, notes { notes }. Messages
+ * out: ready, planNote { selectedText, comment, start, end }, openLink { href }.
+ */
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const VIEW_TYPE = 'agentTower.chat.planPreview';
+const DEFAULT_TITLE = 'Claude’s Plan';
+const TITLE_MAX = 30;
+
+/* The plan's title as the Claude Code panel names the tab: the plan's first line that has words, when it is a heading
+   of one # of at most 200 characters, else DEFAULT_TITLE. */
+function titleOf(plan) {
+  for (const raw of String(plan || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^#(?!#)\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
+    const t = m ? m[1].trim() : '';
+    return !t || /^#+$/.test(t) || t.length > 200 ? DEFAULT_TITLE : t;
+  }
+  return DEFAULT_TITLE;
+}
+
+/* `text` cut to `max` characters, at a word when that keeps more than half of them, with an ellipsis. */
+function cut(text, max = TITLE_MAX) {
+  const chars = [...String(text)];
+  if (chars.length <= max) return chars.join('');
+  const head = chars.slice(0, max - 1).join('');
+  const space = head.search(/\s\S*$/);
+  const words = space === -1 ? '' : head.slice(0, space).trimEnd();
+  return `${words.length > max / 2 ? words : head.trimEnd()}…`;
+}
+
+class PlanPreview {
+  /*
+   * `vscode`; `extensionUri`, the chat page's folder; `mdDir`, `hlDir` and `iconDir`, markdown-it's, highlight.js's
+   * and the icon font's (ChatPanel's); `onMessage` (msg) => void, for the page's planNote and openLink.
+   */
+  constructor({ vscode, extensionUri, mdDir, hlDir, iconDir, onMessage }) {
+    this.vscode = vscode;
+    this.extensionUri = extensionUri;
+    this.dirs = { mdDir, hlDir, iconDir };
+    this.onMessage = typeof onMessage === 'function' ? onMessage : () => {};
+    this.panel = null;
+    this.ready = false;
+    this.requestId = '';
+    this.state = null;
+  }
+
+  /* Shows request `requestId`'s plan with comments taken: in the tab it has, or in a new one beside the conversation. */
+  show(requestId, plan, notes = []) {
+    this.requestId = String(requestId || '');
+    this.state = { type: 'plan', text: String(plan || ''), enabled: true, inPlace: false, notes };
+    const title = cut(titleOf(plan));
+    if (this.panel) {
+      this.panel.title = title;
+      if (!this.panel.visible) this.panel.reveal(undefined, true);
+      this.post(this.state);
+      return;
+    }
+    const { vscode } = this;
+    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media'), ...Object.values(this.dirs).filter(Boolean)];
+    const panel = vscode.window.createWebviewPanel(VIEW_TYPE, title, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+      { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: roots });
+    this.panel = panel;
+    this.ready = false;
+    panel.webview.html = this.html(panel.webview);
+    panel.webview.onDidReceiveMessage((msg) => {
+      if (!msg || typeof msg.type !== 'string') return;
+      if (msg.type === 'ready') { this.ready = true; if (this.state) this.post(this.state); return; }
+      if (msg.type === 'planNote' || msg.type === 'openLink') this.onMessage({ ...msg, requestId: this.requestId });
+    });
+    panel.onDidDispose(() => { if (this.panel === panel) { this.panel = null; this.ready = false; } });
+  }
+
+  /* The comments on request `requestId` after a change, for the tab that shows its plan. */
+  notes(requestId, notes) {
+    if (!this.state || String(requestId) !== this.requestId) return;
+    this.state = { ...this.state, notes };
+    this.post({ type: 'notes', notes });
+  }
+
+  /* Request `requestId` was answered: an allow closes the tab; another answer leaves it, its comments off in place. */
+  settle(requestId, allowed) {
+    if (!this.state || String(requestId) !== this.requestId) return;
+    if (allowed) { this.dispose(); return; }
+    this.state = { ...this.state, enabled: false, inPlace: true };
+    this.post(this.state);
+  }
+
+  post(msg) {
+    if (this.panel && this.ready) Promise.resolve(this.panel.webview.postMessage(msg)).catch(() => {});
+  }
+
+  dispose() {
+    const p = this.panel;
+    this.panel = null;
+    this.ready = false;
+    this.state = null;
+    this.requestId = '';
+    if (p) { try { p.dispose(); } catch (_) { /* gone */ } }
+  }
+
+  html(webview) {
+    const { vscode } = this;
+    const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'media', name));
+    const fileIn = (dir, name) => (dir && dir.fsPath && fs.existsSync(path.join(dir.fsPath, name)) ? webview.asWebviewUri(vscode.Uri.joinPath(dir, name)) : null);
+    const md = fileIn(this.dirs.mdDir, 'markdown-it.umd.min.js');
+    const hl = fileIn(this.dirs.hlDir, 'highlight.min.js');
+    const icons = fileIn(this.dirs.iconDir, 'codicon.css');
+    const src = webview.cspSource;
+    const nonce = crypto.randomBytes(16).toString('base64');
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('chat.css')}">
+<link rel="stylesheet" href="${media('plan-preview.css')}">
+</head>
+<body class="plan-preview">
+<div id="banner"><strong>Ready for review</strong><div class="banner-hint">Select text to add comments on the plan</div></div>
+<div id="holder"><div id="content" class="md plan-md"></div></div>
+${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
+<script src="${media('chat.js')}"></script>
+<script src="${media('plan-notes.js')}"></script>
+<script src="${media('plan-preview.js')}"></script>
+</body>
+</html>`;
+  }
+}
+
+module.exports = { PlanPreview, titleOf, cut, VIEW_TYPE, DEFAULT_TITLE, TITLE_MAX };

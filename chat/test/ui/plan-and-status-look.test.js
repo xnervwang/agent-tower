@@ -23,13 +23,20 @@ test('going into plan mode is "Plan mode" and then "Entered", with nothing to op
 });
 
 test("a comment on a plan keeps where it is, and is numbered there and in the card's list", () => {
-  assert.match(PAGE, /const noteNumber = \(i\) => \(i < 20 \? String\.fromCharCode\(0x2460 \+ i\) : `\(\$\{i \+ 1\}\)`\);/, '① and on');
-  assert.match(PAGE, /planNotes\.set\(id, \[\.\.\.\(planNotes\.get\(id\) \|\| \[\]\), \{ id: `n\$\{\+\+noteSeq\}`, selectedText: entry\.noteText, comment, range, body: entry\.body \}\]\);/, 'the selection is kept with the comment');
-  const marks = /function paintNoteMarks\(requestId, notes\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(marks, /for \(const s of document\.querySelectorAll\('sup\.plan-note-mark'\)\) if \(s\.dataset\.request === requestId\) s\.remove\(\);/, 'marks drawn before go first');
-  assert.match(marks, /at\.collapse\(false\);[\s\S]*at\.insertNode\(mark\);/, 'the number goes after the words');
-  assert.match(marks, /CSS\.highlights\.set\('plan-notes', new window\.Highlight\(\.\.\.ranges\)\)/, 'the words are lit without changing the text');
+  const PN = require('../../media/plan-notes.js');
+  const NOTES = fs.readFileSync(path.join(ROOT, 'media', 'plan-notes.js'), 'utf8');
+  assert.deepEqual([0, 1, 19, 20].map(PN.noteNumber), ['①', '②', '⑳', '(21)'], '① and on');
+  assert.equal(PN.quoteOf('a'.repeat(90)), `"${'a'.repeat(80)}…"`);
+  assert.match(NOTES, /const ADDED = 'button, \.code-lang, \.plan-note-mark, \.image-link, \.image-off';/, "a place counts the plan's text, not what the page adds to it");
+  assert.match(NOTES, /o\.onAdd\(\{ selectedText: picked\.text, comment, start: picked\.start, end: picked\.end \}\);/, 'a comment carries where its words are');
+  assert.match(NOTES, /at\.collapse\(false\);[\s\S]*at\.insertNode\(mark\);/, 'the number goes after the words');
+  assert.match(NOTES, /win\.CSS\.highlights\.set\(HIGHLIGHT, new win\.Highlight\(\.\.\.ranges\)\)/, 'the words are lit without changing the text');
+  assert.match(PAGE, /entry\.notes = PN\.attach\(entry\.body, holder, \{/, 'the plan card takes comments through the module the plan\'s tab uses');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'planNote', requestId: ask\.item\.requestId, \.\.\.n \}\)/, 'and gives them to the host');
+  assert.match(PAGE, /\} else if \(m\.type === 'planNotes'\) \{\n\s*notesFromHost\(String\(m\.requestId \|\| ''\), m\.notes\);/, "the host's list is the card's");
+  assert.match(PAGE, /const ranges = PN\.paintMarks\(planBodies\(requestId\), notes\);/, 'marked in each copy of the plan on the page');
   assert.match(PAGE, /if \(entry\.noteMarks !== marked\) \{ entry\.noteMarks = marked; paintNoteMarks\(entry\.item\.requestId, notes\); \}/, 'drawn again when the comments change, and taken away with the request');
+  assert.match(PAGE, /if \(e\.plan\) repaintPlanMarks\(e\);/, 'and when the plan is drawn again');
   assert.match(PAGE, /row\.append\(el\('span', 'plan-note-n', noteNumber\(i\)\)\);/, "the card's list says the same numbers");
   assert.match(CSS, /::highlight\(plan-notes\) \{/);
 });

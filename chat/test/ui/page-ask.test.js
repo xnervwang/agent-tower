@@ -17,6 +17,40 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
+test('a conversation holds work while its turn runs or waits, or while what its background pill counts runs; ended and stopped work does not count', () => {
+  const C = require('../../media/composer.js');
+  const map = (over) => ({ type: 'agentMap', shown: true, me: { title: 'T', dot: 'idle' }, background: [], detached: [], runs: [], subagents: [], ...over });
+  assert.equal(C.holdsWork(null, { status: 'idle' }), false);
+  assert.equal(C.holdsWork(null, { status: 'working' }), true, 'its turn runs');
+  assert.equal(C.holdsWork(null, { status: 'waiting' }), true, 'it waits for the user');
+  assert.equal(C.holdsWork(null, { status: 'idle', runningInTurn: 2 }), true, 'commands its turn runs');
+  for (const k of ['background', 'detached', 'runs', 'codexExec', 'workers', 'sessions', 'subagents']) {
+    assert.equal(C.holdsWork(map({ [k]: [{ key: `${k}:1` }] }), { status: 'idle' }), true, `a running entry of ${k}`);
+  }
+  assert.equal(C.holdsWork(map({ subagents: [{ key: 's', ended: true }], sessions: [{ key: 'b', dot: 'stopped' }] }), { status: 'idle' }), false, 'ended or stopped work');
+  assert.equal(C.holdsWork(map({ wakeups: [{ key: 'w' }], scheduled: [{ key: 'x', armed: true }] }), { status: 'idle' }), false, 'a timer is no work in the process');
+});
+
+test("the host asks the background pill's map whether a conversation holds work, and goes on beside it in a fork when it does", () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  let snap = { title: 'T', activity: 'stopped', background: [] };
+  const conversation = { engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, dispose() {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation, snapshot: () => snap });
+  assert.equal(chat.holdsWork(), false);
+  snap = { ...snap, background: [{ kind: 'command', id: 'call_1', title: 'npm test', pid: 4321, since: 100 }] };
+  assert.equal(chat.holdsWork(), true, 'a command it moved to the background');
+  chat.dispose();
+  assert.equal(chat.holdsWork(), false, 'nothing once disposed');
+  assert.match(HOST, /const held = !first && holdsWork\(chat\);/);
+  assert.match(HOST, /rewinding\.choicePage\(\{ modes, staged, error, cwd, first, held \}\)/);
+  assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, false, first \|\| held\);/);
+  assert.match(HOST, /'conversation', await backend\.rewindStage\(id, mid, \{ mode: 'conversation' \}\), false, holdsWork\(chat\)\);/, 'Rewind session to here, should work start by then');
+  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
+  assert.match(PAGE, /!first && !\(NEW_LOOK && C\.holdsWork\(agentMap, head\)\)\) rewinds\.push\(\{ act: 'rewind-session', label: 'Rewind session to here' \}\);/,
+    'no Rewind session to here in the message menu meanwhile');
+});
+
 test('the page draws the question at its top: the title, the message quoted, the counts coloured, the files and the warning apart, the answers numbered', () => {
   const show = /function showAsk\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(show, /if \(pageAsk\) answerPageAsk\(''\);/, 'a second question cancels the first');
@@ -47,12 +81,13 @@ test('the host asks on the page only where the page can show it, and in a modal 
   assert.match(HOST, /if \(asked === null\) return showModal\('warning', message, detail, \.\.\.buttons\.map/, 'a page that cannot ask leaves it to a modal');
   assert.ok(HOST.includes('askRewind(chat, target, ask.message, ask.detail, [REWIND])'), "OpenCode's one confirmation");
   assert.match(HOST, /const page = rewinding\.codePage\(staged, \{ fork, cwd \}\);/, 'Rewind code and Fork and rewind');
-  assert.match(HOST, /const page = rewinding\.choicePage\(\{ modes, staged, error, cwd, first \}\);/, 'the choice');
-  assert.match(HOST, /rewinding\.choiceConfirmation\(\{ modes, staged, error, cwd, subject: \(target && target\.text\) \|\| '', first \}\)/, 'the modal quotes the message too');
+  assert.match(HOST, /const page = rewinding\.choicePage\(\{ modes, staged, error, cwd, first, held \}\);/, 'the choice');
+  assert.match(HOST, /rewinding\.choiceConfirmation\(\{ modes, staged, error, cwd, subject: \(target && target\.text\) \|\| '', first, held \}\)/, 'the modal quotes the message too');
 });
 
 test('on the first message the copy opens beside the conversation, which stays as it is', () => {
-  assert.match(HOST, /if \(first\) \{\n\s*await openSession\(r\.id, 'tab'\);/);
+  assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, true, first \|\| held\);/);
+  assert.match(HOST, /if \(beside\) \{\n\s*await openSession\(r\.id, 'tab'\);/);
   assert.match(HOST, /async function firstMessage\(id, mid, target\) \{/);
   assert.match(HOST, /return \(users\[0\]\.id \|\| users\[0\]\.messageId\) === mid;/, "by OpenCode's id or Claude Code's messageId");
 });

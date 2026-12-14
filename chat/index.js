@@ -1234,8 +1234,8 @@ function start(context, log, gate, channel, core) {
       if (!mid) throw new Error(`${engineLabel(id)}'s copy of the conversation does not have this message, so nothing was rewound.`);
       if (how && how.mode === 'code') return await rewindCode(id, e, chat, target, mid);
       /* Rewind session to here: the conversation goes back to before the message with nothing to confirm, as in Claude
-         Code's panel; the files stay. */
-      if (how && how.mode === 'conversation') return await rewound(id, e, chat, target, mid, 'conversation', await backend.rewindStage(id, mid, { mode: 'conversation' }));
+         Code's panel; the files stay. A conversation that holds work by then goes on in a fork beside it. */
+      if (how && how.mode === 'conversation') return await rewound(id, e, chat, target, mid, 'conversation', await backend.rewindStage(id, mid, { mode: 'conversation' }), false, holdsWork(chat));
       const modes = await backend.rewindModes(id);
       if (modes.length > 1) return await rewindChoosing(id, e, chat, target, mid, modes);
       const mode = modes[0] || 'conversation';
@@ -1267,25 +1267,31 @@ function start(context, log, gate, channel, core) {
       try { staged = await checkingCode(backend.rewindStage(id, mid, { mode: codeMode })); } catch (err) { error = String((err && err.message) || err); }
     }
     const first = await firstMessage(id, mid, target);
+    /* A conversation that holds work goes on in a fork of itself, as the Claude Code panel's new look says. */
+    const held = !first && holdsWork(chat);
     const cwd = cwdOfConversation(id);
-    const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd, subject: (target && target.text) || '', first });
+    const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd, subject: (target && target.text) || '', first, held });
     const clear = () => (staged ? backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`)) : Promise.resolve());
     if (!ask.buttons.length) { await clear(); throw new Error(error || 'Nothing in this conversation can be rewound to here.'); }
     const one = ask.buttons.length === 1;
     /* On the page, as the Claude Code panel's new look asks: the choices a list to pick from, then Rewind (choicePage);
        in a modal of the window where the page cannot ask. */
-    const page = rewinding.choicePage({ modes, staged, error, cwd, first });
+    const page = rewinding.choicePage({ modes, staged, error, cwd, first, held });
     const onPage = chat && typeof chat.ask === 'function' ? await chat.ask({ ...page, quote: (target && target.text) || '' }) : null;
     if (onPage !== null) told.push(String(ask.message));
     const pick = onPage !== null ? onPage : await showModal('warning', ask.message, ask.detail, ...(one ? [REWIND] : ask.buttons.map((b) => b.label)));
     const chosen = one ? (pick === REWIND || (pick && pick === ask.buttons[0].label) ? ask.buttons[0] : null) : ask.buttons.find((b) => b.label === pick) || null;
     if (!chosen) { await clear(); log(`rewind of ${id} cancelled`); return false; }
-    if (staged && chosen.mode !== codeMode && Array.isArray(staged.modes) && staged.modes.includes(chosen.mode)) return rewound(id, e, chat, target, mid, chosen.mode, staged, true, first);
+    if (staged && chosen.mode !== codeMode && Array.isArray(staged.modes) && staged.modes.includes(chosen.mode)) return rewound(id, e, chat, target, mid, chosen.mode, staged, true, first || held);
     if (!staged || chosen.mode !== codeMode) {
       await clear();
       staged = await backend.rewindStage(id, mid, { mode: chosen.mode });
     }
-    return rewound(id, e, chat, target, mid, chosen.mode, staged, false, first);
+    return rewound(id, e, chat, target, mid, chosen.mode, staged, false, first || held);
+  }
+  /* Whether the conversation of `chat` holds work (ChatPanel holdsWork): a turn, or what its background pill counts. */
+  function holdsWork(chat) {
+    try { return !!chat && typeof chat.holdsWork === 'function' && chat.holdsWork() === true; } catch (_) { return false; }
   }
   /* Whether `mid` is the first of the user's messages in conversation `id`: by the engine's list (OpenCode's rows carry
      `id`, Claude Code's `messageId`), else by the place the page gave (`target.ordinal`). */
@@ -1316,15 +1322,15 @@ function start(context, log, gate, channel, core) {
      message in the box, and its word on files it left alone (`warning`) shown as a warning, as Claude Code's panel
      shows it; the conversation it went on from, which keeps the later messages, is archived, as the choice's words
      say (src/host/rewind.js). `named` commits in `mode` rather than the mode staged. */
-  async function rewound(id, e, chat, target, mid, mode, staged, named = false, first = false) {
+  async function rewound(id, e, chat, target, mid, mode, staged, named = false, beside = false) {
     const r = await (named ? backend.rewindCommit(id, { mode }) : backend.rewindCommit(id));
     if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
       if (r.cwd) folders.set(r.id, r.cwd);
       if (mode !== 'code' && target.text) drafts.set(r.id, target.text);
-      log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}`);
-      /* From the conversation's first message the Claude Code panel opens the new conversation in a tab of its own and
-         leaves this one as it is, in its tab and in the list. */
-      if (first) {
+      log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}${beside ? ', beside it' : ''}`);
+      /* From the conversation's first message, or while it holds work (`beside`), the Claude Code panel opens the new
+         conversation in a tab of its own and leaves this one as it is, in its tab and in the list. */
+      if (beside) {
         await openSession(r.id, 'tab');
         if (typeof r.warning === 'string' && r.warning) warn(r.warning);
         return true;
@@ -2758,6 +2764,13 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which
+         the fake backend does not make: whether a page took it. */
+      dispatchTo: (id, ev) => {
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id);
+        if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
+        return !!c;
+      },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

@@ -180,7 +180,7 @@ test('a question the agent answers by itself says so, counting down the time it 
 /* ---------- the page ---------- */
 
 test('the page loads the helpers before its script, and draws approvals and self-answered questions with them', () => {
-  assert.match(PANEL, /<script src="\$\{media\('asks\.js'\)\}"><\/script>\n<script src="\$\{media\('chat\.js'\)\}"><\/script>/);
+  assert.match(PANEL, /<script src="\$\{media\('asks\.js'\)\}"><\/script>\n<script src="\$\{media\('plan-notes\.js'\)\}"><\/script>\n<script src="\$\{media\('chat\.js'\)\}"><\/script>/);
   assert.match(PAGE, /const A = window\.ChatAsks;/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(A\.approvalChoices\(item\)\) \{ createApproval\(entry, item\); break; \}/);
   assert.match(PAGE, /case 'question': \{\n\s+if \(entry\.approvalCard\) \{ fillApproval\(entry, item\); break; \}/);
