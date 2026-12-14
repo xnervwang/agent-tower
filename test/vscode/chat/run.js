@@ -3023,19 +3023,27 @@ async function main() {
         await sleep(800);
         const hiddenId = uris9[1].replace(/^agenttowerchat-session:\//, '');
         const activity = async () => (((await ext('return api.test.conversations();')) || []).find((x) => x.sessionId === hiddenId) || {}).activity;
+        /* The hidden tab's page, found by the mark set on it above: what its log says and how many rows it has. */
+        const hiddenLog = async () => {
+          for (const fr of page.frames()) {
+            const r = await fr.evaluate((t) => (window.__tabSwitchMark === 9 && document.querySelector('#log')
+              ? { said: document.querySelector('#log').textContent.includes(t), rows: document.querySelector('#log').children.length } : null), hiddenText).catch(() => null);
+            if (r) return r;
+          }
+          return null;
+        };
+        const rowsBefore = ((await hiddenLog()) || { rows: -1 }).rows;
         await ext('await api.test.send(arg.id, arg.text); return true;', { id: hiddenId, text: `Say: ${hiddenText}` });
         await until(async () => ((await activity()) !== 'stopped' ? true : null), 10000);
         const endedHidden = await until(async () => ((await activity()) === 'stopped' ? true : null), 120000);
         check(!!endedHidden, 'the turn in the hidden tab ends before the tab is shown again');
-        /* VS Code keeps the hidden tab's page, and the host goes on posting to it: the reply is on it before it is shown. */
-        const held = await until(async () => {
-          for (const fr of page.frames()) {
-            const n = await fr.evaluate((t) => { const l = document.querySelector('#log'); return l ? l.textContent.split(t).length - 1 : 0; }, hiddenText).catch(() => 0);
-            if (n >= 2) return true;
-          }
-          return null;
-        }, 5000);
-        check(!!held, 'the hidden tab\'s page holds its reply before the tab is shown again');
+        /* VS Code keeps the hidden tab's page, and the host goes on posting to it: the message and the reply's row are on it
+           before it is shown. The reply's words are laid out in a frame of the page's, which an iframe out of sight does
+           not get, so they are looked for once the tab is in front. */
+        let seen = null;
+        const held = await until(async () => { seen = await hiddenLog(); return seen && seen.said && seen.rows >= rowsBefore + 2 ? true : null; }, 5000);
+        console.log(`  note  the hidden tab's page before it is shown: ${JSON.stringify({ rowsBefore, ...(seen || {}) })}`);
+        check(!!held, 'the hidden tab\'s page holds the message and its reply\'s row before the tab is shown again', { rowsBefore, seen });
         await front(uris9[1]);
         chat9 = await frameWith(page, '#input', 20000);
         /* Once in the user message and once in the reply. */
