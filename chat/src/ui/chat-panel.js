@@ -274,14 +274,16 @@ const CONTEXT_FRESH_MS = 20000;
 
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
-   memory files and the custom agents. null for no answer. */
+   parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
+   as `parts`; the memory files and the custom agents. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
     type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt,
-    categories: list(u.categories).filter((c) => c && c.kind !== 'deferred')
+    categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
+    parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
     memoryFiles: list(u.memoryFiles).filter((f) => f && typeof f.path === 'string').map((f) => ({ path: f.path, tokens: f.tokens })),
     agents: list(u.agents).filter((a) => a && typeof a.name === 'string').map((a) => ({ name: a.name, tokens: a.tokens })),
   };

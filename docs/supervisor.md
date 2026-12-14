@@ -8,7 +8,7 @@ Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Pr
 
 ## Make a conversation a supervisor
 
-The panel lists the other conversations on this machine, grouped by agent: those open in a VS Code window first, then the others, the most recent first, each marked "not open" with how long ago it was active. Tick a row to have the conversation in front supervise that conversation. The first tick makes the conversation in front a supervisor.
+The panel groups the other conversations on this machine by agent and lists those open in a VS Code window first, followed by the others, most recently active first. Each row shows how long ago its conversation was active (for example, "5m ago"), with "not open" before the time if no window shows it and an envelope after the title if it has an unread reply; if the conversation in front manages it and a window shows it, the row also says "working", "running background work", "waiting for you", "finished, not read yet" or "idle". Tick a row to have the conversation in front supervise that conversation. The first tick makes the conversation in front a supervisor.
 
 A conversation can become a supervisor only if its agent's extension gives it the supervisor's tools. Otherwise, the panel says the conversation cannot be a supervisor. If other supervisors manage the conversation in front, the panel shows their names in place of the list. You can make it a supervisor once all of them have unticked it.
 
@@ -16,7 +16,7 @@ A supervisor cannot be on another supervisor's list of managed conversations. It
 
 ## Choose which conversations to manage
 
-Turn on "All, including new ones" to manage every conversation open in a window except supervisors, including conversations that open later. While it is on, the panel disables the checkboxes and the "Select all" and "Clear" buttons.
+Turn on "All, including new ones" to manage every conversation open in a window except supervisors, including conversations that open later. While it is on, the panel disables the checkboxes and the "Select all" and "Clear" buttons. A conversation that no window has shown for 10 minutes leaves the list while the switch is on, even if you ticked it before turning the switch on.
 
 Turn on "New conversations" to add conversations that were missing from the list when you turned it on, as they open in a window. If you untick a conversation while the switch is on, it stays unticked. Turning the switch off keeps the conversations it added.
 

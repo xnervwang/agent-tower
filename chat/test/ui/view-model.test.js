@@ -500,6 +500,20 @@ test('a reported window does not replace the one the model list gave', () => {
   assert.equal(s.items[s.items.length - 1].contextPct, 20, 'the turn uses what the agent reported for it');
 });
 
+test('in a Claude Code conversation the window Claude Code reports replaces the one its model list guessed', () => {
+  const model = { id: 'claude/claude-opus-5', name: 'Opus', contextWindow: 200000 };
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduce(s, { type: 'ui.model', model });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: T0, modelId: model.id }, T0);
+  s = vm.reduce(s, { type: 'usage', input: 0, output: 0, contextUsed: 180000 }, T0 + 1000);
+  assert.equal(vm.head(s).contextWindow, 200000, 'before Claude Code reports a window, the list\'s');
+  s = vm.reduce(s, { type: 'usage', input: 0, output: 0, contextUsed: 180000, contextWindow: 1000000 }, T0 + 2000);
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 3000 }, T0 + 3000);
+  assert.deepEqual([vm.head(s).contextWindow, vm.head(s).contextPct], [1000000, 18], 'then the window it reports');
+  const again = vm.reduce(s, { type: 'ui.model', model }, T0 + 4000);
+  assert.equal(vm.head(again).contextWindow, 1000000, 'which the list naming the model again with its guess does not take back');
+});
+
 test('a message of images or selections alone shows as queued, and leaves the queue when it arrives', () => {
   let s = run([
     { type: 'turnStart', turnId: 't1', at: T0 },

@@ -590,10 +590,15 @@
     const memory = files.slice().sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((f) => ({ path: homeShort(f.path), full: f.path, tokens: k(f.tokens) }));
     const agents = (Array.isArray(d.agents) ? d.agents : []).filter((a) => a && typeof a.name === 'string' && a.name && num(a.tokens))
       .sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((a) => ({ name: a.name, tokens: k(a.tokens) }));
+    /* Parts of the context counted in a category already (the work plan's injections, in Messages): a section each, out
+       of the bar and the rows above, as Claude Code Plus's context box has the work plan. */
+    const parts = (Array.isArray(d.parts) ? d.parts : []).filter((p) => p && typeof p.label === 'string' && p.label && num(p.tokens))
+      .map((p) => ({ label: p.label, since: typeof p.since === 'string' ? p.since : '', line: num(p.count) ? `Injected ${p.count} time${p.count === 1 ? '' : 's'}` : '',
+        tokens: k(p.tokens), pct: window ? share(p.tokens, window) : '' }));
     const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
     const busy = !!head.status && head.status !== 'idle';
     return {
-      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, memory, agents, kinds,
+      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
       cost: head.costText ? `Cost so far: ${head.costText}` : '',
       compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
     };

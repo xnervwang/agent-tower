@@ -77,3 +77,26 @@ test('the context key agentTower.chat.newEngine follows the agent New Conversati
   control.setConfig('agentTower.chat.model', '');
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
 });
+
+test('at auto, New Conversation starts the first of Claude Code, Codex and OpenCode whose program is found', async () => {
+  const { ORDER, pick } = require('../../src/host/new-engine');
+  const engine = (id, program, channels = []) => ({ id, channels: () => channels, program: async () => { if (program instanceof Error) throw program; return program; } });
+  assert.deepStrictEqual(ORDER, ['claude', 'codex', 'opencode'], 'the New bar\'s order');
+  assert.strictEqual(await pick([engine('opencode', '/bin/opencode'), engine('codex', '/bin/codex'), engine('claude', '/bin/claude')]), 'claude');
+  assert.strictEqual(await pick([engine('claude', ''), engine('codex', '/bin/codex'), engine('opencode', '/bin/opencode')]), 'codex', 'Claude Code not found');
+  assert.strictEqual(await pick([engine('claude', new Error('no')), engine('codex', ''), engine('opencode', '/bin/opencode')]), 'opencode',
+    'a lookup that fails counts as not found');
+  assert.strictEqual(await pick([engine('claude', '', [{ name: 'Mine', program: '/opt/claude' }]), engine('codex', '/bin/codex')]), 'claude',
+    'a channel that names its program counts as found');
+  assert.strictEqual(await pick([engine('claude', ''), engine('codex', '')]), 'opencode', 'none found: OpenCode, which can be downloaded');
+  assert.strictEqual(await pick(null), 'opencode');
+
+  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.engine', 'auto');
+  const from = control.state.progress.length;
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
+  assert.deepStrictEqual([title, control.state.context['agentTower.chat.newEngine']], ['Starting a new OpenCode conversation', 'opencode'],
+    'here no program is found, so auto starts OpenCode, and the title bar\'s context key says so from then on');
+  control.setConfig('agentTower.chat.engine', 'opencode');
+});

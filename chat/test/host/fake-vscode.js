@@ -91,8 +91,9 @@ function create() {
   const trustGranted = new EventEmitter();
   const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
   /* The chat checks drive the engines in this process; the conversation host has checks of its own
-     (test/parts/98-agent-host.js). */
-  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false }, configWrites: [], secrets: new Map(),
+     (test/parts/98-agent-host.js). New conversations are OpenCode's, the fake backend's, rather than whichever agent's
+     program auto would find on the machine running the checks. */
+  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
     editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
   /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */

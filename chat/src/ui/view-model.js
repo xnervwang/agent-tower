@@ -37,14 +37,16 @@
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
  * types of src/engines/contract.js do not list:
- *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }],
- *     agents?: [{ name, tokens }] }
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
+ *     since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
- * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left),
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left), `parts`
+ * what is counted in one of those already (the work plan's injections, `count` of them since the start or the last
+ * compaction, `since` 'start', 'compaction' or a phrase), drawn apart,
  * `memoryFiles` the instruction files it read and `agents` the custom agents it describes to the model, with their sizes
  * in tokens. Claude Code gives all of these in its answer to the get_context_usage control request, which the panel
  * asks for when the box over the context ring opens. Each event replaces the one before, and head().contextDetail carries it
- * ({ used, window, autoCompactAt, categories, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
+ * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
@@ -328,6 +330,10 @@ function meterOf(prev, ev) {
   };
 }
 
+/* Whether the window a usage event reports comes before the model list's: in a Claude Code conversation, whose list
+   gives a window it does not know as 200,000. Codex's list gives the window Codex is set to, of which it reports 95%. */
+const reportedFirst = (s) => s.engine === 'claude';
+
 /* Where the window a usage event reports comes from (Codex's contextWindowFrom): { kind: 'setting' | 'config' |
    'default', value, asked?, file? }, or null. */
 function windowFromOf(f) {
@@ -368,12 +374,18 @@ function contextDetailOf(ev) {
   const agents = (Array.isArray(ev.agents) ? ev.agents : [])
     .filter((a) => a && typeof a.name === 'string' && a.name.trim() && n(a.tokens)).slice(0, CONTEXT_ROWS)
     .map((a) => ({ name: oneLine(a.name, 80), tokens: n(a.tokens) }));
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles, agents };
-  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length || agents.length ? d : null;
+  /* A part's `since` as Claude Code Plus words the work plan's: from the start, from the last compaction, or as given. */
+  const sinceText = (v) => (v === 'compaction' ? 'since the last compaction' : v === 'start' || v === undefined || v === '' ? 'since the conversation began'
+    : typeof v === 'string' ? oneLine(v, 80) : '');
+  const parts = (Array.isArray(ev.parts) ? ev.parts : [])
+    .filter((p) => p && typeof p.label === 'string' && p.label.trim() && n(p.tokens)).slice(0, CONTEXT_ROWS)
+    .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents };
+  return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
 /* What still holds of the agent's account once the context changed under it: the point where it compacts. */
 function keptDetail(d) {
-  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [], agents: [] } : null;
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
 
 function contextPct(used, window) {
@@ -1570,14 +1582,16 @@ function reduce(s, ev, now) {
       const cost = typeof ev.costUsd === 'number' && isFinite(ev.costUsd) ? ev.costUsd : null;
       const used = typeof ev.contextUsed === 'number' ? ev.contextUsed : s.contextUsed;
       /* A usage event may carry the context window; it fills in the model's window while the model list has none, the
-         latest one counting (`windowFromUsage`): a replay's usage events carry each turn's window as it was then. */
+         latest one counting (`windowFromUsage`): a replay's usage events carry each turn's window as it was then. In a
+         Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
+         it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
       s = { ...s, contextUsed: used, retry: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
       if (meter !== s.meter) s = { ...s, meter };
-      if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage) && win !== s.model.contextWindow
+      if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage || reportedFirst(s)) && win !== s.model.contextWindow
         && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
@@ -1635,9 +1649,10 @@ function reduce(s, ev, now) {
     case 'ui.model': {
       const m = ev.model;
       if (!m || !m.id) return s;
-      /* Without a window of its own, the same model keeps the one the usage events gave it. */
-      const kept = !m.contextWindow && s.model && s.model.id === m.id && s.model.windowFromUsage ? s.model.contextWindow : 0;
-      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: m.contextWindow || kept, ...(kept ? { windowFromUsage: true } : {}) };
+      /* Without a window of its own, the same model keeps the one the usage events gave it, and in a Claude Code
+         conversation over the one the list has (reportedFirst). */
+      const kept = s.model && s.model.id === m.id && s.model.windowFromUsage && (!m.contextWindow || reportedFirst(s)) ? s.model.contextWindow : 0;
+      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;

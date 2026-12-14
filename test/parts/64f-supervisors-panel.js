@@ -31,8 +31,9 @@ module.exports = async ({ eq, root }) => {
     /Alpha open<\/a> <span class="dim">50m ago<\/span>/.test(html), /data-open="codex:C2"/.test(html)], [true, true, true, true],
     'a row says when it was active, and not open for one no window shows; its box can be ticked and its title opens it');
   list.push(conv('U1', 'Unread one', true, 2, { unseen: true }));
-  const unread = view.body(view.model(svc([]), { sourceId: 'codex', sessionId: 'S1' }));
-  eq([/📩<\/span> <a class="title" href="#" data-open="codex:U1"/.test(unread), (unread.match(/📩/g) || []).length], [true, 1], 'a row with a reply the user has not seen has an envelope');
+  const unreadHtml = view.body(view.model(svc([]), { sourceId: 'codex', sessionId: 'S1' }));
+  eq([/data-open="codex:U1"[^>]*>Unread one<\/a> <span class="env"[^>]*>📩<\/span>/.test(unreadHtml), (unreadHtml.match(/📩/g) || []).length], [true, 1],
+    'a row with a reply the user has not seen has an envelope after its title');
   list.pop();
   const opened = [];
   const panel = view.create({ vscode: { commands: { executeCommand: async (...a) => { opened.push(a); } } }, front: () => ({ sourceId: 'codex', sessionId: 'S1' }), service: () => svc([]) });
@@ -45,4 +46,16 @@ module.exports = async ({ eq, root }) => {
   eq(picked, ['codex:S1', ['codex:A2', 'codex:A1']], 'Select all ticks the rows a window shows, not the others listed');
   eq(/Agent Tower lists no other conversation/.test(view.body(view.model({ ...svc([]), sessions: () => [list[0]] }, { sourceId: 'codex', sessionId: 'S1' }))), true,
     'with no other conversation it says so');
+
+  /* A managed conversation a window shows says what it is doing and when, and a reply not read yet puts the envelope
+     after its title, in the theme's form, as Claude Code Plus's panel does. */
+  const unread = list.map((c) => (c.key === 'codex:A2' ? { ...c, unseen: true } : c));
+  const both = view.model({ ...svc(['codex:A1', 'codex:A2']), sessions: () => unread }, { sourceId: 'codex', sessionId: 'S1' }, { envelope: '✉︎' });
+  const rows = Object.fromEntries(both.groups[0].rows.map((r) => [r.title, [r.state, r.unseen]]));
+  eq([rows['Zeta open'], rows['Alpha open'], rows['Recent one']], [['working', false], ['finished, not read yet', true], ['', false]],
+    'the state of each managed open one, and which has a reply not read yet');
+  const shown = view.body(both);
+  eq([/Alpha open<\/a> <span class="env" title="Reply not read yet"[^>]*>✉︎<\/span> <span class="dim">finished, not read yet · 50m ago<\/span>/.test(shown),
+    /Zeta open<\/a> <span class="dim">working · 1m ago<\/span>/.test(shown), /Hours ago<\/a> <span class="dim">not open · 2h ago<\/span>/.test(shown)],
+  [true, true, true], 'the row: title, envelope, then what it is doing and how long ago');
 };

@@ -97,7 +97,7 @@ function fakeEngine(codexHome) {
   return f;
 }
 
-function make({ config: cfg = {}, find = async () => PY } = {}) {
+function make({ config: cfg = {}, find = async () => PY, wanted } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
@@ -106,7 +106,7 @@ function make({ config: cfg = {}, find = async () => PY } = {}) {
   vscode.workspace.openTextDocument = async (uri) => ({ uri });
   vscode.window.showTextDocument = async (doc) => { shown.push(doc.uri); return {}; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
-    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined });
+    zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(wanted ? { wanted } : {}) });
   return { home, codexHome, storage, vscode, control, plan, f, shown };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
@@ -236,6 +236,23 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
   assert.deepEqual([t.shown.length, t.f.st.review, t.plan.planNotice()], [1, [], null], 'the command shows the hooks and trusts them');
   await t.control.state.handlers[COMMANDS.trust]();
   assert.ok(said(t, 'trusted already').length === 1, 'with none waiting it says so');
+  t.plan.dispose();
+});
+
+test('the hooks are not offered for trust until the window starts or opens a Codex conversation, and are offered then', async () => {
+  let used = false;
+  const t = make({ wanted: () => used });
+  t.f.st.review = [HOOK(0)];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, (t.plan.planNotice() || {}).command], [0, COMMANDS.trust],
+    'a pass finds them waiting and the row above a Codex plan says so, but no dialog opens');
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
+  used = true;
+  t.plan.offerTrust();
+  await t.plan.whenIdle();
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, 1],
+    'the first Codex conversation of the window brings the dialog');
   t.plan.dispose();
 });
 
