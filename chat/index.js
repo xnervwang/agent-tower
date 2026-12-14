@@ -88,6 +88,7 @@ const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
+const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -1668,9 +1669,12 @@ function start(context, log, gate, channel, core) {
     }),
     /* Called from an editor's context menu with that editor's file and selection, or from the Explorer's with the
        files selected there. */
-    vscode.commands.registerCommand(`${brand.prefix}.addToConversation`, (uri, uris) => {
+    vscode.commands.registerCommand(`${brand.prefix}.addToConversation`, (...args) => {
       const ed = vscode.window.activeTextEditor;
-      const list = Array.isArray(uris) && uris.length ? uris : uri instanceof vscode.Uri ? [uri] : ed ? [ed.document.uri] : [];
+      /* The Explorer's files and folders, the Source Control view's changed files (src/host/editor-entries.js), or the
+         editor's file. */
+      const given = urisOf(args, (u) => u instanceof vscode.Uri);
+      const list = given.length ? given : ed ? [ed.document.uri] : [];
       const paths = list.filter((u) => u && u.scheme === 'file').map((u) => u.fsPath);
       const { refs, note } = mentions.refsOfFiles(paths, { folders: folderPaths(), linesIn: (file) => selectedIn(file, ed) });
       if (!refs.length) { tell(note); return false; }
@@ -1685,6 +1689,54 @@ function start(context, log, gate, channel, core) {
       const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: from, endLine: Math.min(to, from + 199) });
       if (!ref) return false;
       return toFrontChat((c) => c.compose({ refs: [ref], draft: mentions.fixDraft(ref, list) }));
+    }),
+    /* A notebook cell's title bar: the cell, its notebook's reference and what it printed, as Claude Code's Add Cell to Chat. */
+    vscode.commands.registerCommand(`${brand.prefix}.addCellToConversation`, (arg) => {
+      const cells = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells());
+      const nb = vscode.window.activeNotebookEditor;
+      const cell = cells.find((c) => c === arg || (arg && c === arg.cell)) || (nb && nb.selection && !nb.selection.isEmpty ? nb.notebook.cellAt(nb.selection.start) : null);
+      if (!cell) { tell('Select a notebook cell first.'); return false; }
+      const ref = cell.notebook.uri.scheme === 'file' ? mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() }) : null;
+      const decode = (data) => { try { return new TextDecoder().decode(data); } catch (_) { return ''; } };
+      const items = cell.outputs.flatMap((o) => o.items || []);
+      const outputs = items.filter((i) => /^text\/|stdout|stderr|error/.test(i.mime)).map((i) => {
+        const t = decode(i.data);
+        if (!/error/.test(i.mime)) return t;
+        try { const e = JSON.parse(t); return [e.name, e.message].filter(Boolean).join(': '); } catch (_) { return t; }
+      });
+      const draft = cellDraft({ index: cell.index, text: cell.document.getText(), outputs, error: items.some((i) => /error/.test(i.mime)), ref: ref ? ref.token : '' });
+      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+    }),
+    /* A failed test's message in the Test Results and the editor: the test's lines and what failed, as Claude Code's
+       Fix with Claude Code there. */
+    vscode.commands.registerCommand(`${brand.prefix}.fixTestFailure`, (arg) => {
+      const msg = arg && arg.message;
+      if (!msg) return false;
+      const t = arg.test || null;
+      const loc = msg.location || null;
+      const uri = (t && t.uri) || (loc && loc.uri) || null;
+      const range = t && t.uri ? t.range : loc && loc.range;
+      const ref = uri && uri.scheme === 'file' ? mentions.refFor(uri.fsPath, { folders: folderPaths(), startLine: range ? range.start.line + 1 : 0, endLine: range ? range.end.line + 1 : 0 }) : null;
+      const draft = testFixDraft(ref, {
+        label: t && t.label ? String(t.label).replace(/^\$\([\w~-]+\) */, '') : '',
+        at: loc && loc.uri && loc.range ? `${loc.uri.fsPath}:${loc.range.start.line + 1}` : '',
+        message: typeof msg.message === 'string' ? msg.message : msg.message && msg.message.value,
+        expected: msg.expectedOutput, actual: msg.actualOutput,
+      });
+      return toFrontChat((c) => c.compose({ refs: ref ? [ref] : [], draft }));
+    }),
+    /* A conflicted file's title bar and the Source Control view's Merge Changes: the files for the agent to resolve, as
+       Claude Code's Resolve Merge Conflicts. */
+    vscode.commands.registerCommand(`${brand.prefix}.resolveMergeConflicts`, (...args) => {
+      const ed = vscode.window.activeTextEditor;
+      const given = urisOf(args, (u) => u instanceof vscode.Uri);
+      const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
+      const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+        .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
+      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
+      if (!refs.length) { tell('There is no file to add.'); return false; }
+      return toFrontChat((c) => c.compose({ refs, draft: mergeDraft(refs) }));
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),

@@ -381,7 +381,9 @@ test('package.json: the commands, menus, keys and settings of the message box an
   assert.match(keys('agentTower.chat.insertAtMention')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
   const add = (menu) => c.menus[menu].find((m) => m.command === 'agentTower.chat.addToConversation');
   assert.match(add('editor/context').when, /isWorkspaceTrusted/);
-  assert.match(add('explorer/context').when, /!explorerResourceIsFolder/);
+  assert.doesNotMatch(add('explorer/context').when, /explorerResourceIsFolder/, 'folders too, as Claude Code\'s Add to Chat');
+  assert.match(add('explorer/context').when, /!explorerResourceIsRoot/);
+  assert.match(add('scm/resourceState/context').when, /scmProviderRootUri =~/, "and the Source Control view's changed files");
   const props = c.configuration.properties;
   assert.deepEqual(['attachOpenFile', 'attachSelection', 'useCtrlEnterToSend', 'showFixActions'].map((k) => props[`agentTower.chat.${k}`].default), [true, true, false, true]);
 });

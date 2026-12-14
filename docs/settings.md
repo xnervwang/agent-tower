@@ -149,8 +149,10 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Focus the Message Box** | yes | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in a chat tab | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
-| **Add to Conversation** | no | The right-click menus of the editor and of a file in the Explorer | [Chat pages](chat.md#commands) |
-| **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning | [Chat pages](chat.md#commands) |
+| **Add to Conversation** | no | The right-click menus of the editor, of a file or folder in the Explorer and of a changed file in the Source Control view | [Chat pages](chat.md#commands) |
+| **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
+| **Add Cell to Conversation** | yes, in a notebook | A notebook cell's title bar | [Chat pages](chat.md#commands) |
+| **Resolve Merge Conflicts** | yes | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
 | **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |

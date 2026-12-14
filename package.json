@@ -404,6 +404,22 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.addCellToConversation",
+        "title": "Add Cell to Conversation",
+        "category": "Agent Tower",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "agentTower.chat.fixTestFailure",
+        "title": "Fix with Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.resolveMergeConflicts",
+        "title": "Resolve Merge Conflicts",
+        "category": "Agent Tower",
+        "icon": "$(git-merge)"
+      },
+      {
         "command": "agentTower.chat.fixWithOpenCode",
         "title": "Fix with Agent Tower"
       },
@@ -609,6 +625,18 @@
         {
           "command": "agentTower.chat.newConversationFromPage",
           "when": "false"
+        },
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.addCellToConversation",
+          "when": "notebookEditorFocused && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted"
         },
         {
           "command": "agentTower.refreshWorkPlan",
@@ -879,6 +907,11 @@
       ],
       "editor/title": [
         {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && !isInDiffEditor && !isMergeEditor && resource in git.mergeChanges",
+          "group": "navigation@0"
+        },
+        {
           "command": "agentTower.chat.diffAllowOnce",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@1"
@@ -951,8 +984,47 @@
       "explorer/context": [
         {
           "command": "agentTower.chat.addToConversation",
-          "when": "isWorkspaceTrusted && !explorerResourceIsFolder && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
+          "when": "isWorkspaceTrusted && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "agentTower.chat.addToConversation",
+          "when": "isWorkspaceTrusted && scmProviderRootUri =~ /^(file|vscode-remote):/",
+          "group": "z_chat@2"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == merge",
+          "group": "inline@0"
+        },
+        {
+          "command": "agentTower.chat.resolveMergeConflicts",
+          "when": "isWorkspaceTrusted && scmProvider == git && scmResourceGroup == merge",
+          "group": "z_chat@2"
+        }
+      ],
+      "notebook/cell/title": [
+        {
+          "command": "agentTower.chat.addCellToConversation",
+          "when": "isWorkspaceTrusted",
+          "group": "0_chat@1"
+        }
+      ],
+      "testing/message/context": [
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "config.agentTower.chat.showFixActions && isWorkspaceTrusted",
+          "group": "inline@2"
+        }
+      ],
+      "testing/message/content": [
+        {
+          "command": "agentTower.chat.fixTestFailure",
+          "when": "config.agentTower.chat.showFixActions && isWorkspaceTrusted && !testMessage && !testResultOutdated"
         }
       ]
     },
