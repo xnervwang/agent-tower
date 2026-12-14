@@ -1,0 +1,243 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The writes of Claude Code's Plugins dialog, made as Claude Code's panel makes them: not over a program's control
+ * channel but by its command line, in the folder of the conversation the dialog is opened from:
+ *
+ *   install       claude plugin install [--scope <scope>] --json -- <id>
+ *   enable        claude plugin enable|disable [--scope <scope>] --json -- <id>
+ *   uninstall     claude plugin uninstall --scope <scope> [--keep-data] -- <id>
+ *
+ * `scope` is user (the user settings), project (.claude/settings.json, which a team shares) or local
+ * (.claude/settings.local.json, the user's own in that folder). With --json the program ends its output with one line
+ * of JSON, { command, plugin, outcome: 'ok' | 'failed', failureCode, installedScope, governingScope, dependencies,
+ * reverseDependents, disableFirst, nonce }; CLAUDE_CODE_RESULT_NONCE, new for each run, tells that line from anything
+ * a plugin's own command prints. A program that does not know --json is run again without it. Uninstall is run without
+ * it, as the panel runs it.
+ *
+ * A failure is an Error whose message is what Claude Code's panel says for it, then, on a line of its own, what the
+ * program said; `code` is the program's failureCode, or 'timeout', 'unavailable', 'failed', or 'refused' for a request
+ * not made at all, and `failure` holds the program's other fields.
+ *
+ * A program that runs already does not load what changed until it is told: reloadProgram() sends it get_settings, so
+ * that it reads the settings files again, then reload_plugins, as the panel does after each change.
+ *
+ * Agent Tower's work plan plugin (WORK_PLAN) is listed as any other user plugin, and turning it off is allowed, as the
+ * panel allows it. Uninstalling it is refused: that deletes its data folder, where the plans are, unless --keep-data
+ * is given, and Agent Tower registers the plugin again within seconds.
+ */
+const childProcess = require('child_process');
+const crypto = require('crypto');
+
+const SCOPES = Object.freeze(['user', 'project', 'local']);
+const WORK_PLAN = 'agent-work-plan@agent-tower';
+const NONCE_VAR = 'CLAUDE_CODE_RESULT_NONCE';
+/* The panel's limits: a command that reaches the network, and an install, which may run a command the plugin declares. */
+const NETWORK_MS = 120000;
+const INSTALL_MS = NETWORK_MS + 600000;
+const RELOAD_MS = 30000;
+const OUTPUT_MAX = 10 * 1024 * 1024;
+const ADMIN = 'Ask an admin if you need it.';
+/* Where each scope keeps the setting, as the panel names it. */
+const WHERE = Object.freeze({ project: '.claude/settings.json, which your team shares', local: '.claude/settings.local.json, which is just yours', user: 'your user settings' });
+const DEPENDENCIES = ["This plugin's dependencies can't be installed.", "A plugin it needs is missing, or the versions don't fit together. Copy the error to see which."];
+/* What the panel says when an install fails for these reasons. */
+const INSTALL_WORDS = Object.freeze({
+  dependency_resolution_failed: DEPENDENCIES, dependency_version_conflict: DEPENDENCIES, dependency_pinned_version_unsatisfied: DEPENDENCIES,
+  plugin_policy_blocked: ["Your organization doesn't allow this plugin.", ADMIN],
+  marketplace_policy_blocked: ["Your organization doesn't allow plugins from this plugin's marketplace.", ADMIN],
+  dependency_policy_blocked: ["This plugin needs a plugin your organization doesn't allow.", ADMIN],
+  installed_from_other_marketplace: ['This plugin is already installed from another marketplace.', 'Uninstall the copy in your Installed list first.'],
+  engine_range: ['This plugin needs another version of Claude Code.', 'This plugin, or a plugin it needs, says it works only with other versions of Claude Code. Copy the error to see which.'],
+  plugin_folder_held: ["A plugin couldn't be installed alongside another one.", 'This plugin, or a plugin it needs, would use the same folder as another plugin. Copy the error to see which one and what to do.'],
+  error_network: ["This plugin's source couldn't be reached.", 'Check your connection, then try again.'],
+  directory_unavailable: ["This plugin's marketplace couldn't be read.", 'Try again, or copy the error to see why.'],
+});
+const ORGANIZATION = new Set(['managed_settings_override', 'managed_name_locked', 'plugin_policy_blocked', 'marketplace_policy_blocked', 'local_plugin_dirs_blocked']);
+
+const text = (v) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
+const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+/* A plugin id's name, as the panel names a plugin in its sentences. */
+const nameOf = (id) => { const s = text(id); const at = s.lastIndexOf('@'); return at > 0 ? s.slice(0, at) : s; };
+const listed = (ids) => { const q = ids.map((x) => `"${nameOf(x)}"`); return q.length > 1 ? `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}` : q[0] || ''; };
+/* The program's own words: its error output without colours, an "Error:" head or a cross mark. */
+const said = (s) => text(s).replace(/\u001B\[[0-9;]*m/g, '').trim().replace(/^(?:Error:\s*|[✘✖×]\s*)/, '').slice(0, 4000);
+
+/* An Error for a request the engine does not make. */
+function refused(message, code = 'refused') {
+  return Object.assign(new Error(message), { code, kind: 'refused' });
+}
+
+/* The arguments that name `scope`; none for no scope. */
+function scopeArgs(scope) {
+  if (scope === undefined || scope === null || scope === '') return [];
+  if (!SCOPES.includes(scope)) throw refused('Unsupported plugin scope', 'invalid');
+  return ['--scope', scope];
+}
+
+/* A plugin id the command line can be given: name@marketplace, not an option. */
+function checkId(id) {
+  const s = text(id);
+  if (!s || s.length > 500 || s.startsWith('-') || /[\r\n\0]/.test(s)) throw refused('Not a plugin id.', 'invalid');
+  return s;
+}
+
+/*
+ * Runs `command` with `args`; resolves to { code, signal, stdout, stderr, timedOut, tooLarge } whatever it exits with,
+ * and rejects only when it cannot be started. `stdin` is written to its input, which is then closed.
+ */
+function runCommand(command, args, { cwd, env, timeout = NETWORK_MS, stdin, maxBuffer = OUTPUT_MAX } = {}) {
+  return new Promise((resolve, reject) => {
+    const shell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(command);
+    let child;
+    try { child = childProcess.spawn(command, args, { cwd, env, windowsHide: true, shell, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { reject(e); return; }
+    let out = '', err = '', size = 0, timedOut = false, tooLarge = false, settled = false;
+    const stop = () => { try { child.kill('SIGKILL'); } catch (_) { /* gone */ } };
+    const timer = setTimeout(() => { timedOut = true; stop(); }, timeout);
+    const take = (into) => (d) => {
+      size += d.length;
+      if (size > maxBuffer) { tooLarge = true; stop(); return; }
+      if (into === 'out') out += d; else err += d;
+    };
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', take('out'));
+    child.stderr.on('data', take('err'));
+    child.on('error', (e) => { if (settled) return; settled = true; clearTimeout(timer); reject(e); });
+    child.on('close', (code, signal) => { if (settled) return; settled = true; clearTimeout(timer); resolve({ code, signal, stdout: out, stderr: err, timedOut, tooLarge }); });
+    child.stdin.on('error', () => { /* it exited before reading */ });
+    child.stdin.end(stdin === undefined ? undefined : String(stdin));
+  });
+}
+
+/* The last line of `stdout` when it is this run's result line, else null. */
+function resultOf(stdout, { command, plugin, nonce }) {
+  const lines = text(stdout).trimEnd().split('\n');
+  let r;
+  try { r = JSON.parse(lines[lines.length - 1] || ''); } catch (_) { return null; }
+  if (!r || typeof r !== 'object' || r.command !== command || r.nonce !== nonce) return null;
+  if (plugin && r.plugin !== undefined && r.plugin !== plugin) return null;
+  return r.outcome === 'ok' || r.outcome === 'failed' ? r : null;
+}
+
+/* What the panel says, [title, message], when turning a plugin on or off failed with `f`'s failureCode; null for others. */
+function toggleWords(f, enabled) {
+  const r = enabled ? 'on' : 'off';
+  const cannot = `This plugin can't be turned ${r} here.`;
+  const code = f.failureCode;
+  if (ORGANIZATION.has(code)) return [cannot, "Your organization's settings decide this plugin."];
+  switch (code) {
+    case 'already_in_goal_state': return [`This plugin is already ${r}.`, 'The list was out of date.'];
+    case 'not_installed_at_scope':
+      if (WHERE[f.installedScope]) return [`This plugin is set in ${WHERE[f.installedScope]}.`, `Turn it ${r} there instead.`];
+      return f.installedScope === 'managed' ? [cannot, "Your organization's settings decide this plugin."] : ['This plugin is no longer installed here.', 'The list was out of date.'];
+    case 'governed_elsewhere':
+      return WHERE[f.governingScope] ? [`This plugin is set in ${WHERE[f.governingScope]}, and that setting wins.`, `Turn it ${r} there instead.`]
+        : [cannot, 'Settings elsewhere decide this plugin. Copy the error to see which.'];
+    case 'required_by_organization': return [cannot, strings(f.reverseDependents).length ? 'A plugin your organization requires uses it.' : 'Your organization requires this plugin.'];
+    case 'ambiguous_marketplace': return [cannot, 'More than one marketplace has a plugin of this name. Copy the error to see which.'];
+    case 'dependency_policy_blocked': return ["This plugin needs a plugin your organization doesn't allow.", ADMIN];
+    case 'settings_flag_override': return [cannot, 'This session was started with settings that decide this plugin.'];
+    case 'required_by_dependents': {
+      const first = strings(f.disableFirst);
+      if (first.length) return ['Other plugins still use this plugin.', `${listed(first)} ${first.length === 1 ? 'needs' : 'need'} this plugin. Turn ${first.length === 1 ? listed(first) : 'them'} off too?`];
+      const rev = strings(f.reverseDependents);
+      return rev.length ? ['Other plugins still use this plugin.', `${listed(rev)} ${rev.length === 1 ? 'uses' : 'use'} it. Turn ${rev.length === 1 ? 'it' : 'them'} off first.`]
+        : ['Other plugins still use this plugin.', 'Turn them off first. Copy the error to see which.'];
+    }
+    case 'dependency_missing':
+    case 'dependency_disabled': {
+      const deps = strings(f.dependencies);
+      const one = deps.length === 1;
+      if (!deps.length) return ['This plugin needs plugins that are missing or turned off.', 'Copy the error to see which.'];
+      if (code === 'dependency_missing') return [one ? "This plugin needs a plugin that isn't installed." : "This plugin needs plugins that aren't installed.", `It needs ${listed(deps)}. Install ${one ? 'it' : 'them'} first, then turn this plugin on.`];
+      return [one ? 'This plugin needs a plugin that is turned off.' : 'This plugin needs plugins that are turned off.', `It needs ${listed(deps)}, which ${one ? 'is' : 'are'} turned off. Turn ${one ? listed(deps) : 'them'} on too?`];
+    }
+    default: return null;
+  }
+}
+
+/* What the panel says, [title, message], when `verb` failed: by its failureCode, else by how the run ended. */
+function wordsOf(verb, f, run, enabled) {
+  if (verb === 'install') {
+    if (/^(?:command_source_|entry_helper_|entry_archive_)/.test(text(f.failureCode))) return ["This plugin couldn't be installed.", 'Claude Code stopped it because of a command or download it needs. Copy the error to see why.'];
+    if (Object.prototype.hasOwnProperty.call(INSTALL_WORDS, f.failureCode)) return INSTALL_WORDS[f.failureCode];
+  }
+  if (verb === 'enable' || verb === 'disable') { const w = toggleWords(f, enabled); if (w) return w; }
+  if (!run) return ["Claude Code couldn't be started.", 'Try again, or copy the error to see what happened.'];
+  const doing = verb === 'install' ? 'installing this plugin' : verb === 'uninstall' ? 'uninstalling this plugin' : `turning this plugin ${enabled ? 'on' : 'off'}`;
+  if (run.timedOut) return [`${doing.charAt(0).toUpperCase()}${doing.slice(1)} took too long.`, 'It was stopped. Try again, or copy the error to see what happened.'];
+  if (verb === 'uninstall') return ["This plugin wasn't uninstalled.", 'Try again, or copy the error to see what happened.'];
+  return [`Something went wrong while ${doing}.`, 'Try again, or copy the error to see what happened.'];
+}
+
+/* The Error of a failed `verb`: the panel's words, then the program's on a line of their own. */
+function failureOf(verb, { result, run, spawnError, enabled, timeout }) {
+  const f = result && result.outcome === 'failed' ? result : {};
+  const [title, message] = wordsOf(verb, f, spawnError ? null : run, enabled);
+  const detail = spawnError ? said(spawnError.message) : run.timedOut ? `Claude Code timed out after ${Math.round(timeout / 1000)}s.`
+    : run.tooLarge ? 'Claude Code printed more than it may.' : said(f.message) || said(run.stderr) || `Claude Code exited with code ${run.code}.`;
+  const e = new Error(`${title} ${message}${detail ? `\n${detail}` : ''}`);
+  e.code = text(f.failureCode) || (spawnError ? 'unavailable' : run.timedOut ? 'timeout' : 'failed');
+  e.kind = 'plugin';
+  e.failure = { detail };
+  for (const k of ['installedScope', 'governingScope']) if (typeof f[k] === 'string') e.failure[k] = f[k];
+  for (const k of ['dependencies', 'reverseDependents', 'disableFirst']) if (strings(f[k]).length) e.failure[k] = strings(f[k]);
+  return e;
+}
+
+/*
+ * Runs `claude plugin <verb> <flags> -- <id>` through `launch(args)` ({ command, args, env } or null) and `run`
+ * (runCommand's shape); resolves to the result line (null without one) when it worked, rejects with failureOf().
+ */
+async function pluginCommand({ launch, run = runCommand, cwd, verb, id, flags = [], json = true, timeout = NETWORK_MS, enabled }) {
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const go = (withJson) => {
+    const l = launch(['plugin', verb, ...flags, ...(withJson ? ['--json'] : []), '--', id]);
+    if (!l) throw Object.assign(new Error('No Claude Code program was found.'), { code: 'ENOENT' });
+    return run(l.command, l.args, { cwd, env: withJson ? { ...l.env, [NONCE_VAR]: nonce } : l.env, timeout });
+  };
+  let r, withJson = json;
+  try {
+    r = await go(withJson);
+    if (withJson && r.code !== 0 && /unknown option '--json'/.test(said(r.stderr))) { withJson = false; r = await go(false); }
+  } catch (e) { throw failureOf(verb, { spawnError: e, enabled, timeout }); }
+  const result = withJson ? resultOf(r.stdout, { command: verb, plugin: id, nonce }) : null;
+  if (r.code === 0 && !r.timedOut && !r.tooLarge && (!result || result.outcome === 'ok')) return result;
+  throw failureOf(verb, { result, run: r, enabled, timeout });
+}
+
+/* Installs plugin `id` (from a marketplace the program knows) for `scope`. */
+async function installPlugin({ launch, run, cwd, id, scope }) {
+  return pluginCommand({ launch, run, cwd, verb: 'install', id: checkId(id), flags: scopeArgs(scope), timeout: INSTALL_MS });
+}
+
+/* Turns plugin `id` on or off for `scope`, or where the program decides when no scope is given. */
+async function setPluginEnabled({ launch, run, cwd, id, enabled, scope }) {
+  if (typeof enabled !== 'boolean') throw refused('Say whether to turn the plugin on or off.', 'invalid');
+  return pluginCommand({ launch, run, cwd, verb: enabled ? 'enable' : 'disable', id: checkId(id), flags: scopeArgs(scope), enabled });
+}
+
+/* Uninstalls plugin `id` from `scope`; its data folder is kept with `keepData`. */
+async function uninstallPlugin({ launch, run, cwd, id, scope, keepData = false }) {
+  const pid = checkId(id);
+  if (!SCOPES.includes(scope)) throw refused('Unsupported plugin scope', 'invalid');
+  if (pid === WORK_PLAN) throw refused('Agent Tower keeps this plugin installed, and uninstalling it deletes your plans. Turn it off instead.');
+  return pluginCommand({ launch, run, cwd, verb: 'uninstall', id: pid, flags: [...scopeArgs(scope), ...(keepData === true ? ['--keep-data'] : [])], json: false });
+}
+
+/*
+ * Has a running program load its plugins again: get_settings, so that it reads the settings files the command line
+ * changed, then reload_plugins. `request(subtype, fields, { timeout })` is its control channel's. Resolves to
+ * { plugins, errors }, the plugins it loads now (their ids) and how many of them failed to load.
+ */
+async function reloadProgram(request, { timeout = RELOAD_MS } = {}) {
+  await request('get_settings', {}, { timeout });
+  const r = await request('reload_plugins', {}, { timeout });
+  return { plugins: (r && Array.isArray(r.plugins) ? r.plugins : []).map((p) => text(p && (p.source || p.name))).filter(Boolean), errors: Number(r && r.error_count) || 0 };
+}
+
+module.exports = { installPlugin, setPluginEnabled, uninstallPlugin, reloadProgram, pluginCommand, runCommand, resultOf, failureOf, toggleWords, refused, said, SCOPES, WORK_PLAN, NONCE_VAR, RELOAD_MS };
