@@ -215,6 +215,16 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
         "This marketplace can't be removed here. Your organization provides it.",
         'Something went wrong while adding this marketplace. Check the source, then try again, or copy the error to see what happened.\nboom', 'invalid', 5],
       'a marketplace that is not added or removed says why in the panel\'s words, the program\'s own on the next line; a name that is an option is refused before any run');
+    calls.length = 0;
+    const upOk = (args, env) => ({ code: 0, stdout: `${JSON.stringify({ command: 'marketplace-update', outcome: 'ok', marketplace: 'fake-market', nonce: env[O.NONCE_VAR] })}\n`, stderr: '' });
+    const up = await O.refreshMarketplace({ launch, run: fake(upOk), cwd: '/w', name: 'fake-market' });
+    const u1 = await rejection(O.refreshMarketplace({ launch, run: fake(mkFailed('managed')), cwd: '/w', name: 'company' }));
+    const u2 = await rejection(O.refreshMarketplace({ launch, run: async () => ({ code: null, timedOut: true, stdout: '', stderr: '' }), cwd: '/w', name: 'fake-market' }));
+    const own = await rejection(O.removeMarketplace({ launch, run: fake(() => ({ code: 0 })), cwd: '/w', name: O.WORK_PLAN_MARKET }));
+    eq([calls[0].args, up.outcome, u1.message.split('\n')[0], u2.message.split('\n')[0], own.code, /deletes your plans/.test(own.message), calls.length],
+      [['--wrapped', 'plugin', 'marketplace', 'update', '--json', '--', 'fake-market'], 'ok', "This marketplace can't be refreshed here. Your organization provides it.",
+        'Refreshing this marketplace took too long. It was stopped. Try again, or copy the error to see what happened.', 'refused', true, 2],
+      'a marketplace is refreshed by `plugin marketplace update --json -- <name>`, as the Marketplaces tab refreshes one; the marketplace of Agent Tower\'s work plan plugin is not removed, as that would uninstall the plugin and delete the plans');
     const echo = await O.runCommand(process.execPath, ['-e', 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{process.stdout.write(s.toUpperCase());process.stderr.write("e");process.exit(3)})'], { stdin: 'abc', timeout: 10000 });
     eq([echo.code, echo.stdout, echo.stderr, echo.timedOut], [3, 'ABC', 'e', false], 'a command line gets its input and its exit code and both outputs come back');
     const slow = await O.runCommand(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { timeout: 300 });
