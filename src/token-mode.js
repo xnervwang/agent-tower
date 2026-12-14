@@ -6,7 +6,7 @@
 'use strict';
 /*
  * The token mode, agentTower.tokenMode: one setting in Agent Tower that decides which of the features that add text to an
- * agent's context run, in Claude Code Plus, Codex Plus and OpenCode Agent Plus alike. Each extension reads such a feature
+ * agent's context run, in Agent Tower and in each extension that uses it alike. Each extension reads such a feature
  * through effective() below, so the table of what each mode turns on is written once. Agent Tower's package.json repeats
  * the labels and the descriptions for the Settings editor, and its tests check that the two agree.
  *
@@ -46,18 +46,6 @@ const FEATURES = Object.freeze([
 /* Each extension's own setting for each of those features. Agent Tower reads this list to carry an earlier install's
    choices over, so a setting added to a feature extension is added here too. */
 const SWITCHES = Object.freeze([
-  { key: 'claudeCodePlus.workPlan', feature: 'workPlan', extension: 'xnervwang.claude-code-plus', default: true },
-  { key: 'claudeCodePlus.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.claude-code-plus', default: true },
-  { key: 'claudeCodePlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.claude-code-plus', default: true },
-  { key: 'claudeCodePlus.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.claude-code-plus', default: true },
-  { key: 'codexPlus.workPlan', feature: 'workPlan', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'codexPlus.tellCodexYourTimeZone', feature: 'timeZone', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'codexPlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'codexPlus.wakeUps', feature: 'wakeUps', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'codexPlus.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.codex-plus', default: true },
-  { key: 'opencodeAgentPlus.workPlan', feature: 'workPlan', extension: 'xnervwang.opencode-agent-plus', default: true },
-  { key: 'opencodeAgentPlus.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.opencode-agent-plus', default: true },
-  { key: 'opencodeAgentPlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.opencode-agent-plus', default: true },
   { key: 'agentTower.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
