@@ -98,3 +98,16 @@ test('a listener added before the module loads gets its session changes once it 
   emit('ses_y');
   assert.deepStrictEqual(heard, ['ses_x', 'ses_y'], 'a later listen() does not subscribe it twice');
 });
+
+test('statusEngine gives the loaded engine, or the host\'s view of it, and null before the engines are made', async () => {
+  const codex = { statusRows: async () => ['Codex program: x'] };
+  const local = createBackend({ load: () => ({ createBackend: () => ({ listSessions: async () => [], engine: (id) => (id === 'codex' ? codex : null) }) }) });
+  assert.equal(local.statusEngine('codex'), null, 'nothing before the module is made');
+  await local.listSessions();
+  assert.equal(local.statusEngine('codex'), codex);
+  assert.equal(local.statusEngine('claude'), null);
+  const view = { statusRows: async () => ['from the host'] };
+  const hosted = createBackend({ host: true, load: () => ({ createBackend: () => ({ listSessions: async () => [], engine: () => null, engineView: (id) => (id === 'codex' ? view : null) }) }) });
+  await hosted.listSessions();
+  assert.equal(hosted.statusEngine('codex'), view, 'with the conversation host, its view of the engine');
+});
