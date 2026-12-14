@@ -413,7 +413,11 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   const messages = new Map();
   for (const r of all) if (MESSAGE_TYPES.has(r.type) && typeof r.uuid === 'string' && r.uuid) messages.set(r.uuid, r);
   const d = [...messages.values()];
-  const latest = [...d].sort((a, b) => timeOf(b) - timeOf(a))[0];
+  /* The newest record, as Claude Code's panel finds it, but of records written in the same millisecond the later in the
+     file: the panel takes the first of them, and a reply written in the millisecond of its message would be left out. */
+  let latest = null;
+  for (const r of d) { const t = timeOf(r); if (!Number.isNaN(t) && (!latest || t >= timeOf(latest))) latest = r; }
+  if (!latest) latest = d[d.length - 1];
   if (!latest) throw new Error('The conversation has no messages to copy.');
   let f = chainOf(latest, messages);
   let t = before && messages.has(before) ? anchorBefore(messages, before) : at;
