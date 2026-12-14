@@ -27,6 +27,27 @@ test('the configured path wins, then PATH, then the installers\' locations', () 
   assert.deepEqual(r.version, v1);
 });
 
+test('an OpenCode found that is too old gives way to the downloaded copy, but a configured one does not', () => {
+  const home = '/home/u';
+  const env = { PATH: '/opt/tools' };
+  const old = { major: 1, minor: 10, patch: 0, text: '1.10.0' };
+  const [tools, mine, downloaded] = [path.join('/opt/tools', 'opencode'), path.join(home, 'bin', 'oc'), path.join('/dl', 'opencode')];
+  const versions = { [tools]: old, [mine]: old, [downloaded]: v2 };
+  const base = { env, home, platform: 'linux', isExecutable: (p) => p in versions, readVersion: (p) => versions[p] };
+  assert.equal(findOpenCode({ ...base, downloaded }).path, downloaded, 'the download, which is new enough');
+  assert.equal(findOpenCode({ ...base, downloaded: '' }).path, tools, 'with no download, the old one, for the error to name');
+  assert.equal(findOpenCode({ ...base, downloaded, configured: '~/bin/oc' }).path, mine, 'a configured path is used as it is');
+  versions[downloaded] = old;
+  assert.equal(findOpenCode({ ...base, downloaded }).path, tools, 'a download as old is no better');
+  const installer = path.join(home, '.opencode', 'bin', 'opencode');
+  versions[installer] = v1;
+  assert.equal(findOpenCode({ ...base, downloaded }).path, installer, 'a later match new enough comes before the download');
+  delete versions[installer];
+  versions[tools] = v1;
+  versions[downloaded] = v2;
+  assert.equal(findOpenCode({ ...base, downloaded }).path, tools, 'one new enough keeps its place before the download');
+});
+
 /* What npm 10's cmd-shim 7.0.0 writes as <prefix>\\opencode.cmd for `npm install -g @opencode/cli` on Windows. */
 const NPM_SHIM = '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n'
   + '"%dp0%\\node_modules\\@opencode\\cli\\bin\\opencode.exe"   %*\r\n';

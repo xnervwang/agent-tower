@@ -124,7 +124,7 @@ const { createConversationLinks } = require('./src/host/conversation-links');
 const hookSettings = require('./src/shared/hook-settings');
 const tokenMode = require('./src/shared/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
-const { createOpenCodeDownload } = require('./src/host/opencode-download');
+const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
 const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
@@ -267,7 +267,15 @@ function start(context, log, gate, channel, core) {
   plan.start().catch((e) => log(`work plan: ${(e && e.message) || e}`));
 
   let backend = null;
-  const settings = createProviderConfig({ vscode, secrets: context.secrets, restart: (o) => backend.restart(plan.launch(o)), log });
+  let pathRead = null;
+  const settings = createProviderConfig({ vscode, secrets: context.secrets, restart: (o) => {
+    const r = backend.restart(plan.launch(o));
+    /* Another OpenCode named in the settings: the list and Account & usage say at once whether it can be read from. */
+    if (pathRead !== null && o.binaryPath !== pathRead) sessionListChanged();
+    pathRead = o.binaryPath;
+    return r;
+  }, log });
+  pathRead = settings.options().binaryPath;
   subs.push(settings);
   /* After a download the backend finds OpenCode on its next start; refound() then reads again what this window could
      not learn without it: whether Rename works, the version and the list. */
@@ -396,11 +404,15 @@ function start(context, log, gate, channel, core) {
     } else {
       tell(`OpenCode${found && found.version ? ` ${found.version.text}` : ''} is ready for new conversations.`);
     }
-    /* The OpenCode conversations whose tabs found no OpenCode open in them now. */
-    if (found) {
-      try { editor.reopenFailed((f) => f.code === 'notFound' && (!f.engine || f.engine === 'opencode')); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
+    /* The OpenCode conversations whose tabs found no OpenCode, or one too old, open in them now. */
+    if (found && !require('./src/opencode/server').tooOld(found.version)) {
+      try { editor.reopenFailed(reopensAfterDownload); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
     }
   }
+  /* A tab's failure that a downloaded OpenCode can end. */
+  const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
+  /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
+  const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
   const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel() });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
@@ -1630,8 +1642,11 @@ function start(context, log, gate, channel, core) {
         () => making.catch(() => null))).catch(() => {});
     }
     try { s = await making; } catch (e) {
+      /* Where OpenCode can be downloaded, the offer to download it is the one notification that it was not found. */
+      const offering = engine === 'opencode' && fetcher.willOffer(e);
       usedEngine(engine, e);
-      fail('A new conversation could not be started', e);
+      if (offering) log(`A new conversation could not be started: ${(e && e.message) || e}`);
+      else fail('A new conversation could not be started', e);
       return '';
     }
     usedEngine(engine);
@@ -1752,6 +1767,15 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     engineOf: (id) => backend.engineOf(id),
+    /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
+       download is published; the download then opens it (refound()), and the page leaves out the sentence that names
+       the download command. */
+    failAction: (id, f, r) => {
+      if (!f || !reopensAfterDownload(f) || !fetcher.available()) return null;
+      if (f.code === 'tooOld' && openCodeConfigured()) return null;
+      const { DOWNLOAD_HINT } = require('./src/opencode/server');
+      return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
+    },
     label: (s) => {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
@@ -2330,6 +2354,7 @@ function start(context, log, gate, channel, core) {
     providerName: (id) => PROVIDER_NAMES[id] || id,
     timeZone: () => timeZone,
     canDownload: () => require('./src/opencode/download').available(),
+    configuredOpenCode: openCodeConfigured,
     missingNoted: () => openCodeUsed,
     commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its

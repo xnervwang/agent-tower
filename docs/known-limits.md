@@ -14,6 +14,12 @@ When a conversation is open in another window, you can bring that window to the 
 
 Agent Tower cannot bring a window to the front if it has no folder, has an untitled workspace or uses a remote folder. The command also cannot reach a VS Code instance you start with its own `--user-data-dir`. In each case, the conversation still appears in that window.
 
+## Remote-SSH
+
+If a Remote-SSH window reloads before reconnecting, Agent Tower reopens any chat tab you closed during the disconnection. Close it again after the window reconnects. Turning off `agentTower.chat.reopenDroppedTabs` prevents this, but Agent Tower also skips reopening any chat tabs that VS Code did not restore.
+
+OpenCode runs on the remote machine, so keep its configuration, AWS profiles and provider credentials there. **Set Amazon Bedrock API Key** stores the key in VS Code's secret storage on your computer, and OpenCode gets it from Agent Tower.
+
 ## Restricted Mode
 
 In an untrusted workspace, Agent Tower reads and displays information. In the [**Conversations** sidebar](conversations.md#restricted-mode), you can open, search and filter conversations and mark them read or unread. Rows in the **Work plan** view have no pen. You cannot send answers from the [**Answer** view](conversations-panel.md#restricted-mode).
@@ -48,3 +54,7 @@ You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-l
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
+- OpenCode 1 lacks several features, and a conversation that Agent Tower reads back from OpenCode shows fewer details: [Chat pages](chat.md#limits).
+- The Agent map shows detached commands and `claude -p` workers only on Linux: [Chat pages](chat.md#limits).
+- With every VS Code window closed, supervisors cannot tell what Codex and OpenCode conversations are doing: [Supervisor panel](supervisor.md#limits).
+- With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
