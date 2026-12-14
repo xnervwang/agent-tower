@@ -149,3 +149,7 @@ test('a Claude Code background command\'s card says how long it has run, ticking
   assert.match(PAGE, /const MAP_TICK_MS = 1000;/);
   assert.match(PAGE, /foldCard\('subagent', e\.status === 'failed' \? 'failed' : 'idle', title, C\.endedSubagentMeta\(e\), e\.key, String\(e\.summary \|\| ''\)\)/);
 });
+
+test("the pill's hover says what runs in Claude Code Plus's words", () => {
+  assert.match(PAGE, /working: 'Background work is running · Click to open the agent map',\n\s*timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' \};/);
+});

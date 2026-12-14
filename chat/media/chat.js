@@ -5464,8 +5464,8 @@
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map',
-    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
+    working: 'Background work is running · Click to open the agent map',
+    timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
   const SUBS_NOTE = 'The subagents this conversation runs. Click one to show it in the conversation.';
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation started that is still running after its turn: commands Codex still runs '
     + 'after their turn, commands that left Codex, and codex exec runs. A card\'s hover text is its command line, up to its first 300 characters.'
