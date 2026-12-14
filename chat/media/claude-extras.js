@@ -55,6 +55,14 @@
     if (h < 24) return `${h}h ${m % 60}m`;
     return `${Math.floor(h / 24)}d ${h % 24}h`;
   }
+  /* How long ago, as the panel's list of messages to rewind to says it: just now, 30m ago, 2h ago, 3d ago. */
+  function agoText(ms) {
+    const m = Math.floor(Math.max(0, Number(ms) || 0) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+  }
   /* A count of tokens: 950, 22k, 1.2M. */
   function tokensText(n) {
     if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
@@ -644,7 +652,7 @@
     return { kind: 'saved-data', title: `Uninstall ${pluginName(row.id)}?`, message: dataRow.dataSize && dataRow.dataSize.human ? `It has ${dataRow.dataSize.human} of saved data.` : 'It may have saved data.' };
   }
 
-  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins' });
+  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026' });
   const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…' });
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:' });
   const INSTALL_CAUTION = "Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change.";
@@ -878,7 +886,38 @@
       document.body.append(cover);
       dialog = { kind, seq: ++seq, cover, box, content, data: null, query: '', tab: 'plugins' };
       box.focus();
+      if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
+    }
+
+    /* ---------- Rewind to before… ---------- */
+
+    /* /rewind's list, as the Claude Code panel's new look has it: your messages, the latest first, each on up to two
+       lines with how long ago it was sent; picking one goes back to before it as its Rewind to here does. */
+    function drawRewind() {
+      const list = typeof deps.userMessages === 'function' ? deps.userMessages() : [];
+      if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }
+      const ul = el('div', 'cl-rewind-list');
+      ul.setAttribute('role', 'listbox');
+      ul.setAttribute('aria-label', 'Messages');
+      for (const m of list.slice().reverse()) {
+        const row = button('cl-rewind-row', null, () => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(m.id); });
+        row.setAttribute('role', 'option');
+        row.dataset.itemId = m.id;
+        row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(at() - Number(m.at || 0))));
+        ul.append(row);
+      }
+      ul.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+        const i = rows.indexOf(document.activeElement);
+        const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+        if (next) next.focus();
+      });
+      dialog.content.replaceChildren(ul);
+      const first = ul.querySelector('.cl-rewind-row');
+      if (first) first.focus();
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
 
@@ -1457,7 +1496,7 @@
         if (a.installs) side.append(el('span', 'cl-plugin-installs', a.installs));
         const installing = p.busy.get(`install ${a.id}`);
         if (p.scopeFor !== a.id) {
-          const b = button('cl-action primary', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
+          const b = button('cl-action', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
           b.setAttribute('aria-label', installing ? `Installing ${a.name}` : `Install ${a.name} ${a.from}`);
           b.disabled = busyAny;
           side.append(b);
@@ -1620,7 +1659,7 @@
     };
   }
 
-  return { cacheWindow, idleText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
+  return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));

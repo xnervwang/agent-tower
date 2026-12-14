@@ -66,13 +66,14 @@ function confirmation(staged) {
 }
 
 /* Claude Code's panel's choices of what a rewind takes back, in its order. `forks` is whether the engine goes on in a
-   new conversation (its staging says `forks`), as that panel does; otherwise the later messages go. */
+   new conversation (its staging says `forks`), as that panel does, the one it went on from, with the later messages,
+   archived; otherwise the later messages go. */
 const CHOICES = Object.freeze([
   Object.freeze({ mode: 'both', label: 'Code and conversation' }),
   Object.freeze({ mode: 'conversation', label: 'Conversation only' }),
   Object.freeze({ mode: 'code', label: 'Code only' }),
 ]);
-const FORKED = 'The session will be forked.';
+const FORKED = 'The later messages stay in an archived copy.';
 const REMOVED = 'This message and the later ones will be removed.';
 function choiceText(mode, forks) {
   if (mode === 'code') return 'The conversation will be unchanged.';

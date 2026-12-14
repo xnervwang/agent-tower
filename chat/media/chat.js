@@ -1341,7 +1341,9 @@
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
-    openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text) }) : null;
+    openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
+    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -3237,12 +3239,12 @@
         entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
         entry.editBtn.title = 'Change this message and send it again; what came after it goes';
         entry.editBtn.hidden = true;
-        /* Claude Code's panel's Message actions, for an agent that can put back the code alone (caps.codeRewind 'menu'):
-           its menu has Rewind code to here and Fork session and rewind code (openMsgMenu). */
+        /* Claude Code's panel's Fork or rewind, for an agent that can put back the code alone (caps.codeRewind 'menu'):
+           its menu forks, puts back the code, or both, and rewinds the session (openMsgMenu). */
         entry.menuBtn = el('button', 'fork msg-actions');
         entry.menuBtn.type = 'button';
         entry.menuBtn.append(undoArrow());
-        entry.menuBtn.title = 'Message actions';
+        entry.menuBtn.title = 'Fork or rewind';
         entry.menuBtn.setAttribute('aria-haspopup', 'menu');
         entry.menuBtn.setAttribute('aria-expanded', 'false');
         entry.menuBtn.hidden = true;
@@ -4158,27 +4160,41 @@
     return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
   }
 
-  /* The arrow of Claude Code's panel's Message actions button. */
+  /* The arrow of the Fork or rewind button: an arrow that bends up and back to the left. */
   function undoArrow() {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('class', 'msg-actions-icon');
-    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '3');
+    svg.setAttribute('stroke-width', '1.4');
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('d', 'M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3');
+    path.setAttribute('d', 'M6 3.5 2.5 7 6 10.5M2.5 7h6.5a3.5 3.5 0 0 1 3.5 3.5v2');
     svg.append(path);
     return svg;
   }
 
-  /* The menu of a user message's Message actions, as Claude Code's panel has it: Rewind code to here, and Fork session
-     and rewind code where the agent can fork from a message. Placed and closed as the Copy menu is. */
+  /* The menu of a user message's Fork or rewind, as Claude Code's panel has it: Fork session from here over a line,
+     then Rewind code to here, Fork session and rewind code, and Rewind session to here, which takes the conversation
+     back to before the message with nothing to confirm, the message back in the box and the files as they are. The
+     forks need an agent that forks from a message; the session's rewind a message before this one, as there is
+     nothing to go back to before the first. Placed and closed as the Copy menu is. */
   let msgMenu = null;
+  function msgMenuRows(entry) {
+    const rows = [];
+    if (caps.forkFrom) rows.push({ act: 'fork', label: 'Fork session from here' }, { line: true });
+    rows.push({ act: 'rewind-code', label: 'Rewind code to here' });
+    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
+    const first = userEntries[0] === entry && !(head && head.earlier === true);
+    if ((caps.rewindModes || []).includes('conversation') && !first) rows.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    return rows;
+  }
   function openMsgMenu(entry, btn) {
     if (!msgMenu) {
       msgMenu = el('div', 'copy-menu msg-menu');
@@ -4189,17 +4205,19 @@
         e.stopPropagation();
         const row = e.target.closest('.menu-item');
         const id = msgMenu.itemId;
+        if (!row) return;
         closeMsgMenu();
-        if (!row || !id) return;
-        if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
+        if (!id) return;
+        if (row.dataset.act === 'fork') api.postMessage({ type: 'forkFrom', itemId: id });
+        else if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
         else if (row.dataset.act === 'fork-code') api.postMessage({ type: 'forkFrom', itemId: id, code: true });
+        else if (row.dataset.act === 'rewind-session') api.postMessage({ type: 'rewind', itemId: id, mode: 'conversation' });
       });
     }
-    const rows = [{ act: 'rewind-code', label: 'Rewind code to here' }];
-    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     msgMenu.itemId = entry.item ? entry.item.id : '';
     msgMenu.btn = btn;
-    msgMenu.replaceChildren(...rows.map((r) => {
+    msgMenu.replaceChildren(...msgMenuRows(entry).map((r) => {
+      if (r.line) { const line = el('div', 'menu-line'); line.setAttribute('role', 'separator'); return line; }
       const row = el('button', 'menu-item');
       row.type = 'button';
       row.setAttribute('role', 'menuitem');
@@ -6244,8 +6262,9 @@
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
-    /* A Claude Code page adds how long the prompt cache stays warm, as the Claude Code panel's pill says it. */
-    if (CL) { modelSel.dataset.tip = modelSel.title; CL.paintModel(); }
+    /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
+       pill says it. */
+    if (CL) { modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort'; CL.paintModel(); }
     if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
   /* The efforts under the model list, one button each, the current one lit. */
@@ -6264,12 +6283,14 @@
     label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     const steps = el('div', 'model-effort-steps');
-    steps.append(...e.values.map((v) => {
-      const b = el('button', `effort-step${v.value === e.value ? ' current' : ''}`, v.name || v.value);
+    /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
+    const at = e.values.findIndex((v) => v.value === e.value);
+    steps.append(...e.values.map((v, i) => {
+      const b = el('button', `effort-step${v.value === e.value ? ' current' : ''}${i <= at ? ' filled' : ''}`, v.name || v.value);
       b.type = 'button';
       b.dataset.effort = v.value;
       b.setAttribute('aria-pressed', v.value === e.value ? 'true' : 'false');
-      if (v.description) b.title = v.description;
+      b.title = v.description || v.name || v.value;
       /* An effort an environment variable fixes says so where it is picked. */
       if (e.fixed) b.title = e.fixed;
       return b;
@@ -6411,12 +6432,21 @@
     else if (bottom > modelList.scrollTop + modelList.clientHeight) modelList.scrollTop = bottom - modelList.clientHeight;
   }
 
+  /* A Claude Code or OpenCode page's list is a narrow box over the pill, under the word "Model", as in the Claude Code
+     panel's new look. */
+  if (!CH) modelMenu.prepend(el('div', 'model-menu-title', 'Model'));
   function openModels() {
     closeMenu();
+    closeModeMenu(false);
     modelFilter.value = '';
     const current = modelSel.dataset.current || '';
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
+    if (!CH) {
+      const room = dock.getBoundingClientRect();
+      const pill = (modelSel.closest('.model-pill') || modelSel).getBoundingClientRect();
+      modelMenu.style.marginLeft = `${Math.round(Math.max(0, Math.min(pill.left - room.left - 4, room.width - modelMenu.offsetWidth)))}px`;
+    }
     modelSel.setAttribute('aria-expanded', 'true');
     renderModelMenu();
     const i = modelRows().findIndex((r) => r.dataset.modelId === current);
@@ -6542,8 +6572,147 @@
     paintModelBtn(!lastModels);
     paintRing();
     if (!modelMenu.hidden) { renderEffort(); renderSwitches(); }
+    paintModePill();
+    if (!modeMenu.hidden) renderModeMenu();
     paintTurnControls();
   }
+
+  /* ---------- the mode pill's menu ---------- */
+
+  /*
+   * The mode pill opens a menu of its own in place of the select's list, as the Claude Code panel's new look has it:
+   * "Mode" and the two keys that move through the modes over the list, then each mode with its icon and its line, the
+   * one in use checked. The select stays where it is and holds the mode, so Shift+Tab and a pick both set it and send
+   * its change; the pill shows the icon of the mode in use. A Codex page has its own (codex-chrome.js).
+   */
+  const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'file-text', auto: 'auto',
+    bypassPermissions: 'warning', 'build:bypass': 'warning', dontAsk: 'circle-slash' });
+  /* The two icons the codicons have nothing close to: a raised hand, and an A in a ring. */
+  const DRAWN_ICONS = Object.freeze({
+    hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
+      'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
+    auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
+  });
+  function modeIcon(value) {
+    const name = MODE_ICONS[value] || 'robot';
+    if (!DRAWN_ICONS[name]) return icon(name);
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'mode-icon');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of DRAWN_ICONS[name]) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    return svg;
+  }
+  const modeSelect = optionSels.mode;
+  const modePick = modeSelect.closest('.mode-pick');
+  const modeMenu = el('div', 'mode-menu');
+  modeMenu.setAttribute('role', 'menu');
+  modeMenu.setAttribute('aria-label', 'Mode');
+  modeMenu.hidden = true;
+  dock.append(modeMenu);
+  const ownModeMenu = () => !CH && !!modePick;
+  function modeList() {
+    return [...modeSelect.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' }));
+  }
+  /* The pill's icon is the mode's, and its tooltip the mode's line and the key that moves on from it. */
+  function paintModePill() {
+    if (!ownModeMenu()) return;
+    const at = modePick.firstElementChild;
+    const value = modeSelect.value || '';
+    if (at && at !== modeSelect && at.dataset.mode !== value) {
+      const next = modeIcon(value);
+      next.dataset.mode = value;
+      at.replaceWith(next);
+    }
+    const now = modeList().find((m) => m.value === value);
+    if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
+  }
+  function renderModeMenu() {
+    const head = el('div', 'mode-menu-head');
+    const keys = el('span', 'mode-menu-keys');
+    keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
+    head.append(el('span', 'mode-menu-title', 'Mode'), keys);
+    const rows = modeList().map((m) => {
+      const row = el('button', `menu-item mode-row${m.value === modeSelect.value ? ' current' : ''}`);
+      row.type = 'button';
+      row.setAttribute('role', 'menuitemradio');
+      row.setAttribute('aria-checked', m.value === modeSelect.value ? 'true' : 'false');
+      row.dataset.mode = m.value;
+      const words = el('span', 'mode-row-words');
+      words.append(el('span', 'menu-name', m.name), ...(m.description ? [el('span', 'menu-desc', m.description)] : []));
+      row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [icon('check')] : []));
+      return row;
+    });
+    modeMenu.replaceChildren(head, ...rows);
+  }
+  function openModeMenu() {
+    if (modeSelect.hidden || modeSelect.disabled || !modeList().length) return;
+    closeModels(false);
+    closeMenu();
+    renderModeMenu();
+    modeMenu.hidden = false;
+    /* Over the message box, its right edge on the box's. */
+    modeMenu.style.bottom = `${Math.round(dock.getBoundingClientRect().bottom - form.getBoundingClientRect().top + 6)}px`;
+    modePick.setAttribute('aria-expanded', 'true');
+    const at = modeMenu.querySelector('.mode-row.current') || modeMenu.querySelector('.mode-row');
+    if (at) at.focus({ preventScroll: true });
+  }
+  function closeModeMenu(refocus) {
+    if (modeMenu.hidden) return;
+    modeMenu.hidden = true;
+    modePick.setAttribute('aria-expanded', 'false');
+    if (refocus) input.focus();
+  }
+  if (modePick) {
+    modePick.setAttribute('aria-haspopup', 'menu');
+    modePick.setAttribute('aria-expanded', 'false');
+    modePick.addEventListener('mousedown', (e) => {
+      if (!ownModeMenu() || e.button !== 0) return;
+      e.preventDefault();
+      if (modeMenu.hidden) openModeMenu(); else closeModeMenu(true);
+    });
+    modeSelect.addEventListener('keydown', (e) => {
+      if (!ownModeMenu() || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      openModeMenu();
+    });
+    modeSelect.addEventListener('change', () => paintModePill());
+  }
+  modeMenu.addEventListener('mousedown', (e) => e.preventDefault());
+  modeMenu.addEventListener('click', (e) => {
+    const row = e.target.closest('.mode-row');
+    if (!row) return;
+    closeModeMenu(true);
+    if (row.dataset.mode === modeSelect.value) return;
+    modeSelect.value = row.dataset.mode;
+    modeSelect.dispatchEvent(new Event('change'));
+  });
+  modeMenu.addEventListener('keydown', (e) => {
+    const rows = [...modeMenu.querySelectorAll('.mode-row')];
+    const i = rows.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
+      if (next) next.focus({ preventScroll: true });
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeModeMenu(true);
+    } else if (e.key === 'Tab') {
+      closeModeMenu(false);
+    }
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (!modeMenu.hidden && !modeMenu.contains(e.target) && !(modePick && modePick.contains(e.target))) closeModeMenu(false);
+  });
+  window.addEventListener('resize', () => closeModeMenu(false));
 
   /* ---------- Codex's plan mode and IDE context (media/codex-turn.js) ---------- */
 
@@ -6616,6 +6785,8 @@
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    /* A Claude Code page's idle box reads as Claude Code's panel has it; the hints stay in the tooltip. */
+    if (!busy && AGENT === 'Claude Code') input.placeholder = 'Ask Claude';
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;

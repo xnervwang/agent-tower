@@ -658,7 +658,8 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL && CL\.handles\(m\.type\)\) \{ CL\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) \{ CL\.createDialog\(entry\); break; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) CL\.fillDialog\(entry, item\);/);
-  assert.match(PAGE, /if \(CL\) \{ modelSel\.dataset\.tip = modelSel\.title; CL\.paintModel\(\); \}/);
+  assert.match(PAGE, /if \(CL\) \{ modelSel\.dataset\.tip = loading \? modelSel\.title : 'Switch model or effort'; CL\.paintModel\(\); \}/,
+    'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
   assert.ok(PANEL.indexOf("media('claude-extras.js')") > 0 && PANEL.indexOf("media('claude-extras.js')") < PANEL.indexOf("media('chat.js')"), 'loaded before chat.js');
   assert.match(PANEL, /media\('claude-extras\.css'\)/);
@@ -902,4 +903,8 @@ test('while a plugin\'s server is connecting the dialog reads the servers again 
   }
   assert.equal(reads().length, 2 + 30, 'at most 30 reads while it stays connecting');
   p.cl.closeDialog();
+});
+
+test('/rewind\'s list says how long ago each message was sent, as the panel\'s list does', () => {
+  assert.deepEqual([0, 59999, 60000, 30 * 60000, 3 * 3600000, 2 * 86400000].map(X.agoText), ['just now', 'just now', '1m ago', '30m ago', '3h ago', '2d ago']);
 });

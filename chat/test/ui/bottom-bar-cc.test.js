@@ -148,7 +148,7 @@ test("the filter's pill opens a menu like the model popup: All, Main, a line, th
   assert.match(PAGE, /const rows = \[row\('all', 'All'\), row\('main', 'Main'\)\];\n\s*if \(subViews\.length\) rows\.push\(el\('div', 'menu-sep'\)\);/);
   assert.match(PAGE, /r\.append\(el\('span', `sub-dot\$\{dot \? ` state-\$\{dot\}` : ''\}`\)\);/);
   assert.match(PAGE, /r\.setAttribute\('role', 'menuitemradio'\);/);
-  assert.match(CSS, /#subMenu \{[^}]*position: absolute;[^}]*border-radius: 6px;[^}]*background: var\(--vscode-editorWidget-background/);
+  assert.match(CSS, /#subMenu \{[^}]*position: absolute;[^}]*border-radius: 6px;[^}]*background: var\(--at-raised\);/, 'on the raised surface the model popup has too');
   assert.match(CSS, /\.sub-dot\.state-running \{\s*background: var\(--ok\);/, 'green while it runs, as on its card');
   assert.match(CSS, /\.sub-dot\.state-failed, \.sub-dot\.state-stopped \{\s*background: var\(--fail\);/);
   assert.match(CSS, /#subBtn\.filtered \{/, 'lit while it hides anything');
