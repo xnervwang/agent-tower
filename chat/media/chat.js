@@ -1053,8 +1053,9 @@
   const md = typeof window.markdownit === 'function'
     ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: codeHtml })
     : null;
-  /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out. */
-  if (md) md.validateLink = (url) => !/^\s*(javascript|vbscript):/i.test(url) && (!/^\s*data:/i.test(url) || /^\s*data:image\/(gif|png|jpeg|webp);/i.test(url));
+  /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out; an SVG drawn as an
+     image runs none. */
+  if (md) md.validateLink = (url) => !/^\s*(javascript|vbscript):/i.test(url) && (!/^\s*data:/i.test(url) || /^\s*data:image\/(gif|png|jpeg|webp|svg\+xml)[;,]/i.test(url));
   /* An image is drawn without a src the page's policy would refuse: one at a web address is a link named by its words
      or its address, and a local one keeps its address in data-src until the extension has read it (placeImages). A
      data: image is drawn as it is. */
