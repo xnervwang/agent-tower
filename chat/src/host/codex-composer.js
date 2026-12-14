@@ -28,6 +28,7 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds' and 'codexUpgrade'.
  */
 const path = require('path');
+const brand = require('../brand');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -130,6 +131,9 @@ function upgradeForPage(u) {
   hasRetired: u.hasRetired === true };
 }
 
+/* Where the extension keeps the user's Keep manual approvals. */
+const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
+
 /* The fields of the page's 'codexFeedback' that the engine takes, or { error } for one it does not. */
 function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
   const classification = str(msg && msg.classification, 40);
@@ -148,16 +152,18 @@ function feedbackFileName(now = Date.now()) {
 
 /*
  * The part for one chat page. `conversation` is the page's Codex conversation; `engine()` the Codex engine (or null
- * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog.
+ * while it has not started); `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
+ * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation.
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
-function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {} } = {}) {
+function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const has = (name) => { const e = codex(); return !!(e && typeof e[name] === 'function'); };
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let disposed = false;
+  const nudgeOff = () => !!(memo && typeof memo.get === 'function' && memo.get(NUDGE_OFF_KEY, false) === true);
 
   /* Codex says its skills changed, or a plugin was switched: the page reads its list again when it next shows it. A
      speed or the account changed: the speeds and Persistent mode are read again. */
@@ -365,7 +371,17 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (!msg || typeof msg.type !== 'string' || disposed) return false;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
-      if (msg.type === 'codexReady') { follow(); readOffers(); upgradeOf = undefined; readUpgrade(); return true; }
+      if (msg.type === 'codexReady') {
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade();
+        say({ type: 'codexNudge', off: nudgeOff() });
+        return true;
+      }
+      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
+      if (msg.type === 'codexNudgeOff') {
+        if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(NUDGE_OFF_KEY, true)).catch(() => {});
+        say({ type: 'codexNudge', off: true });
+        return true;
+      }
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
       if (msg.type === 'codexPlugins') { listPlugins(seq); return true; }
       if (msg.type === 'codexFeedback') { feedback(msg); return true; }
@@ -405,4 +421,4 @@ function mentionsOf(list) {
 }
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, statusForPage, feedbackOf, feedbackFileName, skillTitle, mentionsOf, speedCommands,
-  speedsForPage, upgradeForPage, FEEDBACK_KINDS, SEND, PERSISTENT };
+  speedsForPage, upgradeForPage, FEEDBACK_KINDS, SEND, PERSISTENT, NUDGE_OFF_KEY };

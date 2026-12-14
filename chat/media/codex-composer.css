@@ -297,3 +297,36 @@
   padding: 3px 14px;
   font-weight: 400;
 }
+
+/* Codex's suggestion of Approve for me, as its panel draws it: the question with its shield, why, then Keep manual
+   approvals and Approve for me at the right; once chosen, what was chosen. */
+.cx-nudge {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.cx-nudge-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.cx-nudge-text {
+  margin: 8px 0;
+}
+.cx-nudge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cx-nudge-actions button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.cx-nudge.settled .cx-nudge-text {
+  color: var(--muted);
+}

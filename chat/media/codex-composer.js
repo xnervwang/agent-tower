@@ -7,7 +7,8 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
  * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
- * of a server's Action required card, which opens its page first. The host's side is
+ * of a server's Action required card, which opens its page first, and the suggestion of Approve for me with its two
+ * buttons. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -182,6 +183,13 @@
   function httpsUrl(u) {
     const t = typeof u === 'string' ? u.trim() : '';
     return /^https:\/\/[^\s]+$/i.test(t) && t.length <= 4096 ? t : '';
+  }
+
+  /* The suggestion of Approve for me in Codex's words, without the sentence that points at the mode menu: its row has
+     the button. */
+  const NUDGE_KIND = 'autoReviewNudge';
+  function nudgeText(t) {
+    return String(t || '').replace(/\s*Approve for me is in the approval mode menu\.\s*$/, '').trim();
   }
 
   /* ---------- the page part ---------- */
@@ -377,6 +385,62 @@
       return true;
     }
 
+    /* ---- the suggestion of Approve for me ---- */
+
+    /* Its row, as Codex's panel draws it over the message box: the question, why, Keep manual approvals and Approve
+       for me. Approve for me puts the conversation in that mode; Keep manual approvals tells the host, which keeps it
+       for every conversation, and the suggestion is not shown again. Once chosen, or while the conversation is in
+       Approve for me mode, the row says what was chosen. */
+    let nudgeOff = false;
+    let mode = '';
+    const nudges = new Set();
+    const ownsOther = (item) => !!item && item.kind === 'other' && item.otherKind === NUDGE_KIND;
+    function createOther(entry, item) {
+      entry.cxOwn = true;
+      entry.el = el('div', 'cx-nudge tl');
+      const meta = el('div', 'meta');
+      entry.time = el('span', 'time');
+      meta.append(entry.time);
+      const head = el('div', 'cx-nudge-head');
+      entry.title = el('span', 'cx-nudge-title');
+      head.append(icon('shield'), entry.title);
+      entry.text = el('div', 'cx-nudge-text');
+      entry.actions = el('div', 'cx-nudge-actions');
+      const keep = el('button', 'secondary', 'Keep manual approvals');
+      keep.type = 'button';
+      const approve = el('button', 'primary', 'Approve for me');
+      approve.type = 'button';
+      keep.addEventListener('click', () => { entry.cxChoice = 'keep'; api.postMessage({ type: 'codexNudgeOff' }); paintNudge(entry); });
+      approve.addEventListener('click', () => { entry.cxChoice = 'approve'; api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' }); paintNudge(entry); });
+      entry.actions.append(keep, approve);
+      entry.result = el('div', 'perm-result');
+      entry.el.append(meta, head, entry.text, entry.actions, entry.result);
+      nudges.add(entry);
+      fillOther(entry, item);
+    }
+    function fillOther(entry, item) {
+      entry.item = item;
+      if (typeof deps.stamp === 'function') entry.time.textContent = deps.stamp(item.at);
+      entry.title.textContent = item.title || 'Want fewer approval prompts?';
+      entry.text.textContent = nudgeText(item.text);
+      paintNudge(entry);
+    }
+    function paintNudge(entry) {
+      const chosen = entry.cxChoice || (mode === 'auto-review' ? 'approve' : '');
+      entry.el.hidden = nudgeOff && !entry.cxChoice;
+      entry.actions.hidden = !!chosen;
+      entry.result.textContent = chosen === 'approve' ? 'Approve for me' : chosen === 'keep' ? 'Keep manual approvals' : '';
+      entry.el.classList.toggle('settled', !!chosen);
+    }
+    /* A row the page has let go of (its log was drawn again) is forgotten. */
+    const paintNudges = () => {
+      for (const e of nudges) {
+        if (e.el.isConnected) e.seen = true;
+        else if (e.seen) { nudges.delete(e); continue; }
+        paintNudge(e);
+      }
+    };
+
     /* ---- the /status box ---- */
 
     let statusBox = null;
@@ -525,7 +589,17 @@
       rows,
       accept,
       speedRows,
-      namedOptions,
+      /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
+         for me shows. */
+      namedOptions(options) {
+        const m = (Array.isArray(options) ? options : []).find((o) => o && o.id === 'mode');
+        const now = m ? String(m.value || '') : '';
+        if (now !== mode) { mode = now; paintNudges(); }
+        return namedOptions(options);
+      },
+      ownsOther,
+      createOther,
+      fillOther,
       createSuggestion,
       fillSuggestion,
       openFirst,
@@ -559,6 +633,9 @@
           showStatus(m);
         } else if (m.type === 'codexFeedbackOpen') {
           openFeedback(m);
+        } else if (m.type === 'codexNudge') {
+          nudgeOff = m.off === true;
+          paintNudges();
         } else if (m.type === 'codexFeedbackDone') {
           if (dialog && dialog.done) dialog.done(m);
           else if (m.ok && m.said) deps.showNote(m.said);
@@ -568,5 +645,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, create };
 }));

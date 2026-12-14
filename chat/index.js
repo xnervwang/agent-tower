@@ -654,7 +654,7 @@ function start(context, log, gate, channel, core) {
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
-      onCommands: () => chat.postCommands() }) : null;
+      onCommands: () => chat.postCommands(), memo }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,

@@ -118,3 +118,74 @@ test('the host opens only an https page in the browser', async () => {
 test('chat.js lets the part open a card\'s page before it answers', () => {
   assert.match(PAGE, /function answer\(entry, decision\) \{\n {4}if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}\n.*\n {4}if \(CX && CX\.openFirst\(entry, decision\)\) return;/);
 });
+
+const NUDGE = { id: 'o1', kind: 'other', otherKind: 'autoReviewNudge', at: 1, title: 'Want fewer approval prompts?',
+  text: 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.' };
+
+test('the suggestion of Approve for me has its two buttons, without the sentence about the mode menu', () => {
+  assert.equal(CX.nudgeText(NUDGE.text), 'Codex can automatically approve eligible actions while it works. This may use more credits.');
+  const { part, posted } = makePart();
+  assert.equal(part.ownsOther(NUDGE), true);
+  assert.equal(part.ownsOther({ kind: 'other', otherKind: 'autoReviewApproval' }), false);
+  const entry = {};
+  part.createOther(entry, NUDGE);
+  assert.equal(entry.cxOwn, true);
+  assert.equal(byText(entry.el, 'Want fewer approval prompts?') != null, true);
+  const keep = byText(entry.el, 'Keep manual approvals');
+  const approve = byText(entry.el, 'Approve for me');
+  assert.ok(keep && approve, 'Keep manual approvals and Approve for me');
+  approve.click();
+  assert.deepEqual(posted.filter((m) => m.type === 'setOption'), [{ type: 'setOption', id: 'mode', value: 'auto-review' }], 'Approve for me puts the conversation in that mode');
+  assert.equal(entry.actions.hidden, true);
+  assert.equal(entry.result.textContent, 'Approve for me');
+});
+
+test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {
+  const { part, posted } = makePart();
+  const a = {};
+  part.createOther(a, NUDGE);
+  byText(a.el, 'Keep manual approvals').click();
+  assert.deepEqual(posted.filter((m) => m.type === 'codexNudgeOff'), [{ type: 'codexNudgeOff' }]);
+  part.onMessage({ type: 'codexNudge', off: true });
+  assert.equal(a.el.hidden, false, 'the row it was chosen on says so');
+  assert.equal(a.result.textContent, 'Keep manual approvals');
+  const b = {};
+  part.createOther(b, { ...NUDGE, id: 'o2' });
+  assert.equal(b.el.hidden, true, 'another one is not shown');
+});
+
+test('a conversation already in Approve for me mode shows the suggestion as taken', () => {
+  const { part } = makePart();
+  const entry = {};
+  part.createOther(entry, NUDGE);
+  assert.equal(entry.actions.hidden, false);
+  part.namedOptions([{ id: 'mode', value: 'auto-review', values: [] }]);
+  assert.equal(entry.actions.hidden, true);
+  part.namedOptions([{ id: 'mode', value: 'ask', values: [] }]);
+  assert.equal(entry.actions.hidden, false);
+});
+
+test('the host keeps Keep manual approvals for every conversation and tells each page', async () => {
+  const kept = new Map();
+  const memo = { get: (k, d) => (kept.has(k) ? kept.get(k) : d), update: async (k, v) => { kept.set(k, v); } };
+  const said = [];
+  const part = X.createCodexComposer({ conversation: { id: 'c1', on: () => () => {} }, engine: () => null, post: (m) => said.push(m), vscode: { env: {}, window: {} }, memo });
+  part.onMessage({ type: 'codexReady' });
+  assert.deepEqual(said.filter((m) => m.type === 'codexNudge'), [{ type: 'codexNudge', off: false }]);
+  part.onMessage({ type: 'codexNudgeOff' });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(kept.get(X.NUDGE_OFF_KEY), true);
+  const other = [];
+  const second = X.createCodexComposer({ conversation: { id: 'c2', on: () => () => {} }, engine: () => null, post: (m) => other.push(m), vscode: { env: {}, window: {} }, memo });
+  second.onMessage({ type: 'codexReady' });
+  assert.deepEqual(other.filter((m) => m.type === 'codexNudge'), [{ type: 'codexNudge', off: true }]);
+  assert.match(X.NUDGE_OFF_KEY, /^agentTower\.chat\./);
+  part.dispose();
+  second.dispose();
+});
+
+test('chat.js gives the part its own rows, and the extension gives the host its global state', () => {
+  assert.match(PAGE, /if \(CX && CX\.ownsOther\(item\)\) \{ CX\.createOther\(entry, item\); return; \}/);
+  assert.match(PAGE, /if \(entry\.cxOwn\) \{ CX\.fillOther\(entry, item\); return; \}/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
+});

@@ -1891,6 +1891,8 @@
      its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
   function createOther(entry, item) {
     if (A.isAsk(item) && A.asksOf(item).length) { createAsk(entry, item); return; }
+    /* Codex's own rows around approvals (codex-composer.js). */
+    if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
@@ -1932,6 +1934,7 @@
   }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
+    if (entry.cxOwn) { CX.fillOther(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
