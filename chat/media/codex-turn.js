@@ -24,6 +24,30 @@
   const IDE_TITLE_ON = 'IDE context is on: each message tells Codex the file in front, its selection and the files opened last. Click to turn it off';
   const IDE_TITLE_OFF = 'IDE context is off: messages go without the state of the editor. Click to turn it on';
   const BRANCH_TITLE = 'Branch in new chat: a new conversation with everything up to this reply, in a new tab';
+  /* Codex's own page's words for its queue. */
+  const QUEUE_WORDS = Object.freeze({ label: 'Queued', steer: 'Submit without interrupting the model', remove: 'Remove from the queue; its words go back to the message box',
+    more: 'More', edit: 'Edit message', turnOff: 'Turn off queueing', paused: 'Queue paused because you interrupted', resume: 'Resume' });
+
+  /* Codex's own page's words for its goal mode, which the next message sets as the conversation's goal. */
+  const GOAL_PLACEHOLDER = 'Describe your goal, define measurable outcomes for best results';
+  const GOAL_SENT = 'Sent as goal';
+  /* Whether a message of yours set the goal: it begins /goal and its objective. */
+  const sentAsGoal = (text) => /^\/goal\s+\S/.test(String(text || ''));
+
+  /* The two ways /review runs, as Codex's own page lists them under it; the second opens the list of branches. */
+  const REVIEW_ROWS = Object.freeze([
+    Object.freeze({ id: 'uncommitted', label: 'Review uncommitted changes', text: '/review' }),
+    Object.freeze({ id: 'base', label: 'Review against a base branch', next: true }),
+  ]);
+
+  /* Whether a key press sends the message with the other follow-up behaviour (agentTower.chat.codex.followUpQueueMode),
+     as Codex's own page has it while a turn runs: Ctrl or Cmd+Enter where Enter sends, Ctrl or Cmd+Shift+Enter where
+     Ctrl or Cmd+Enter sends. `running` is whether a turn runs, `queue` whether the conversation has Codex's queue. */
+  function reverseKey(e, { ctrlEnter = false, running = false, queue = false } = {}) {
+    if (!e || !queue || !running || e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.altKey) return false;
+    if (!(e.ctrlKey || e.metaKey)) return false;
+    return ctrlEnter ? !!e.shiftKey : !e.shiftKey;
+  }
 
   /* The conversation's plan-mode option ({ id: 'collaborationMode', value, values }) among `options`, or null when its
      agent has none, as an agent without Codex's plan preset. */
@@ -96,5 +120,5 @@
   }
 
   return { PLAN_OPTION, PLAN_PLACEHOLDER, IMPLEMENT_QUESTION, IDE_LABEL, BRANCH_TITLE, planOption, planOn, planToggleValue, planToggle,
-    implementTarget, ideToggle, branchTurns };
+    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS, GOAL_PLACEHOLDER, GOAL_SENT, sentAsGoal };
 }));

@@ -1284,6 +1284,22 @@
           "scope": "application",
           "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
         },
+        "agentTower.chat.codex.followUpQueueMode": {
+          "type": "string",
+          "enum": ["queue", "steer"],
+          "enumDescriptions": ["A message sent while Codex works waits in Codex's queue until the turn ends.", "A message sent while Codex works joins the turn in progress."],
+          "default": "queue",
+          "scope": "application",
+          "markdownDescription": "Follow-up behavior: what a message you send to a Codex conversation while its turn runs does. Ctrl+Enter (Cmd+Enter on macOS), or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one for that message."
+        },
+        "agentTower.chat.codex.reviewDelivery": {
+          "type": "string",
+          "enum": ["inline", "detached"],
+          "enumDescriptions": ["Run /review in the current conversation when Codex can.", "Run /review in a review conversation of its own, opened in a tab."],
+          "default": "inline",
+          "scope": "application",
+          "markdownDescription": "Start /review in the current chat when possible or launch a separate review chat."
+        },
         "agentTower.chat.codex.wakeUps": {
           "type": "boolean",
           "default": true,

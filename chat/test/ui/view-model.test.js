@@ -539,7 +539,7 @@ test('a stopped turn empties the queue only for OpenCode, which drops those mess
   assert.deepEqual(vm.head(stopped('opencode')).queued, []);
   assert.deepEqual(vm.head(stopped('opencode', { type: 'turnEnd', turnId: 't1', reason: 'error', error: { kind: 'stuck', message: 'ended here' } })).queued, [],
     'a turn OpenCode did not stop in time');
-  for (const engine of ['claude', 'codex']) {
+  for (const engine of ['claude']) {
     let s = stopped(engine);
     assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['next'], `${engine} sends it after the stop`);
     s = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: T0 + 3000 }, { type: 'userMessage', text: 'next', at: T0 + 3000 }], s, T0 + 3000);

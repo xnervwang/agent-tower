@@ -183,6 +183,37 @@ const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
+const { messageOf } = require('../host/rewind');
+const { execFile } = require('child_process');
+/* The branches /review compares with, as Codex's own page lists them: the remote's default branch first (origin/main),
+   or main when there is no remote, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
+   without the one checked out. `remoteHead` is origin/HEAD's branch, `locals` the local branches newest first. */
+const REVIEW_BRANCHES = 100;
+function reviewBranches({ remoteHead = '', locals = [], current = '' } = {}) {
+  const local = (Array.isArray(locals) ? locals : []).filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim());
+  const first = remoteHead || (local.includes('main') ? 'main' : '');
+  const out = [];
+  for (const b of [first, ...local]) if (b && b !== current && !out.includes(b) && out.length < REVIEW_BRANCHES + 1) out.push(b);
+  return out;
+}
+const git = (cwd, args) => new Promise((resolve) => {
+  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? '' : String(out || '')));
+});
+async function branchesIn(cwd) {
+  if (typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) return [];
+  const [head, refs, current] = await Promise.all([
+    git(cwd, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
+    git(cwd, ['for-each-ref', '--sort=-committerdate', `--count=${REVIEW_BRANCHES}`, '--format=%(refname:short)', 'refs/heads']),
+    git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
+  ]);
+  return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
+}
+
+/* Codex's page's questions about the goal. */
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal', resume: 'Resume paused goal?', resumeGo: 'Resume goal' });
+/* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
+const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
+  clear: 'Clear queue', send: 'Send message' });
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
@@ -396,6 +427,9 @@ class ChatPanel {
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
+    /* () => [{ id, text }]: the conversation's user messages as its engine has them, which Edit message looks up a
+       message sent in this window in (rewind.js messageOf). */
+    this.userMessages = typeof opts.userMessages === 'function' ? opts.userMessages : null;
     this.readOnly = readOnlyOf(opts.readOnly);
     /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
        same way, with that sentence and no Retry. */
@@ -599,6 +633,21 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it; a paused one may be asked to
+       resume once (askResumeGoal). */
+    if (ev && ev.type === 'goal') {
+      const g = ev.goal;
+      if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
+      else if (g && this.ready) this.askResumeGoal(g);
+    }
+    /* Codex dropped a message and everything after it (Edit message): so does the page. */
+    if (ev && ev.type === 'rewound') {
+      const item = this.state.items.find((it) => it.kind === 'user' && it.messageId && it.messageId === ev.messageId)
+        || (this.editing ? this.state.items.find((it) => it.id === this.editing) : null);
+      this.editing = '';
+      if (item) this.rewindView(item.id, [], '', { keepEarlier: true });
+      return;
+    }
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
@@ -817,10 +866,11 @@ ${hl}<script src="${media('kit.js')}"></script>
      again from OpenCode's history. An item's id gives its place in the list (view-model's indexOf), so the count of ids
      goes back to the rows kept. Falls back to replaceHistory(`events`) when that message is no longer shown, and for a
      view with earlier turns to load, whose rows cannot be built again from the events of the rows kept. */
-  rewindView(itemId, events, draft) {
+  rewindView(itemId, events, draft, { keepEarlier = false } = {}) {
     if (this.disposed) return;
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
-    if (at < 0 || this.state.earlier) { this.replaceHistory(events, draft); return; }
+    if (at < 0 || (this.state.earlier && !keepEarlier)) { this.replaceHistory(events, draft); return; }
+    const earlier = keepEarlier ? this.state.earlier : null;
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -830,6 +880,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     const figures = items.filter((it) => it.kind === 'figures').pop();
     this.state = {
       ...vm.initialState(), seq: items.length, qseq: this.state.qseq, title: this.state.title, model: this.state.model, engine: this.state.engine,
+      agentQueue: this.state.agentQueue || null,
+      ...(earlier ? { earlier } : {}),
       items, diffs, diffOrder, children: this.state.children, lastAt: typeof last === 'number' ? last : 0,
       others: Object.fromEntries(Object.entries(this.state.others || {}).filter(([, id]) => Number(String(id).slice(1)) <= items.length)),
       contextUsed: figures && figures.contextUsed > 0 ? figures.contextUsed : 0,
@@ -1038,7 +1090,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
-      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd });
+      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
+      editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
+      reviewBranches: this.conversation.engine === 'codex' });
     this.postIdeContext();
   }
 
@@ -1325,7 +1379,23 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
+        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => this.askResumeGoal(g), () => {});
         break;
+      /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
+      case 'setGoal':
+        this.setGoalFromPage(typeof msg.objective === 'string' ? msg.objective.slice(0, 20000) : '', { edit: msg.edit === true }).catch((err) => this.showError(err));
+        break;
+      /* Edit message on your latest message: Codex drops it and what came after, and sends it again with these words. */
+      case 'editMessage':
+        this.editMessage(String(msg.itemId || ''), typeof msg.text === 'string' ? msg.text.slice(0, 200000) : '');
+        break;
+      /* Another conversation of this window's, as the line a forked conversation starts with links it. */
+      case 'openSibling': {
+        const sessionId = String(msg.sessionId || '').slice(0, 200);
+        if (!sessionId || !this.links) break;
+        Promise.resolve().then(() => this.links.open(ownId.current(), sessionId)).catch((err) => this.showError(err));
+        break;
+      }
       /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
       case 'openParent': {
         const p = this.parentOf();
@@ -1345,6 +1415,20 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.readOnly) break;
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
+        /* The key that does the other one of the follow-up behaviour (agentTower.chat.codex.followUpQueueMode) for this
+           message while a turn runs. */
+        if (msg.reverse === true && this.state.status !== 'idle' && this.takesQueue()) extra.followUp = this.followUpMode() === 'steer' ? 'queue' : 'steer';
+        /* Codex's queue paused after a stop: Codex's own page asks first whether the waiting messages go. */
+        const q = this.state.agentQueue;
+        if (q && q.paused && q.items.length && !msg.asked && this.takesQueue()) {
+          this.askPausedSend().then((pick) => {
+            if (pick === 'clear') return Promise.resolve(this.conversation.clearQueue()).then(() => this.onMessage({ ...msg, asked: true }));
+            if (pick === 'send') return this.onMessage({ ...msg, asked: true });
+            this.post({ type: 'draft', text });
+            return undefined;
+          }).catch((err) => this.showError(err));
+          break;
+        }
         const ide = this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images or a selection added with its
            button. The file or selection the editor offers on its own does not count. */
@@ -1360,6 +1444,11 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
+         Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
+      case 'queueAction':
+        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200), typeof msg.text === 'string' ? msg.text.slice(0, 20000) : '').catch((err) => this.showError(err));
+        break;
       case 'setIdeContext':
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
         break;
@@ -1475,6 +1564,12 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* The branches /review can compare with, for its list under Review against a base branch. */
+      case 'reviewBranches': {
+        const seq = Number(msg.seq) || 0;
+        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [] }));
+        break;
+      }
       case 'findFiles': {
         const seq = Number(msg.seq) || 0;
         const query = String(msg.query || '').slice(0, 200);
@@ -1566,6 +1661,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         const name = String(msg.name || '');
         /* A command with `args` gets the words typed after it. */
         const words = typeof msg.text === 'string' ? msg.text.slice(0, PAGE_COMMAND_TEXT_MAX) : undefined;
+        /* /goal without words in a Codex conversation (the goal bar's Edit) opens the page's own Edit goal box, as Codex's
+           page has it, with the objective the goal has now. */
+        if (name === 'goal' && !String(words || '').trim() && typeof this.conversation.setGoal === 'function') {
+          Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).catch(() => null)
+            .then((g) => this.post({ type: 'editGoal', objective: g && typeof g.objective === 'string' ? g.objective : '' }));
+          break;
+        }
         if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
@@ -1610,6 +1712,96 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
     return true;
+  }
+
+  async editMessage(itemId, text) {
+    const fail = (err) => this.post({ type: 'editFailed', itemId, error: (err && err.message) || String(err) });
+    const found = this.userItem(itemId);
+    if (!found || !text.trim() || typeof this.conversation.editMessage !== 'function') { fail(new Error('This message cannot be edited.')); return; }
+    if (this.state.status !== 'idle') { fail(new Error('Wait for the turn to end before editing a message.')); return; }
+    try {
+      const target = { messageId: found.item.messageId, text: found.item.text, ordinal: found.ordinal };
+      const id = messageOf(target, target.messageId || !this.userMessages ? [] : await this.userMessages());
+      if (!id) throw new Error(`${this.agentName()}'s copy of the conversation does not have this message.`);
+      this.editing = itemId;
+      const r = await this.conversation.editMessage(id, text);
+      if (r && r.type === 'turnEnd' && r.reason === 'error') this.showError(new Error(`Failed to edit message${r.error && r.error.message ? `: ${r.error.message}` : ''}`));
+    } catch (err) {
+      this.editing = '';
+      fail(err);
+    }
+  }
+
+  /* Sets the goal from the page as Codex's own page does: asks first when the conversation works toward another, and in
+     a conversation with no message yet sends /goal <objective> as its first one before setting it. */
+  async setGoalFromPage(objective, { edit = false } = {}) {
+    const text = String(objective || '').trim();
+    const c = this.conversation;
+    if (!text || typeof c.setGoal !== 'function') return;
+    /* Edit goal's Save changes the goal it was opened on. */
+    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
+    let now = null;
+    try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
+    if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
+      const w = this.vscode.window;
+      const pick = w && typeof w.showWarningMessage === 'function'
+        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `Codex is working toward: ${now.objective.trim()}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        : GOAL_ASKS.replaceGo;
+      if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
+    }
+    if (!this.state.items.some((it) => it.kind === 'user')) await c.send(`/goal ${text}`);
+    await c.setGoal({ objective: text, status: 'active' });
+  }
+
+  /* Once per page, for a conversation whose goal is paused: Codex's own page asks whether to resume it. */
+  askResumeGoal(goal) {
+    if (this.goalAsked || !goal || goal.status !== 'paused' || typeof this.conversation.resumeGoal !== 'function') return;
+    this.goalAsked = true;
+    const w = this.vscode.window;
+    if (!w || typeof w.showInformationMessage !== 'function') return;
+    Promise.resolve(w.showInformationMessage(GOAL_ASKS.resume, { modal: true, detail: String(goal.objective || '') }, GOAL_ASKS.resumeGo))
+      .then((pick) => (pick === GOAL_ASKS.resumeGo ? this.conversation.resumeGoal() : undefined)).catch((err) => this.showError(err));
+  }
+
+  agentName() {
+    const e = this.conversation && this.conversation.engine;
+    return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
+  }
+
+  /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */
+  takesQueue() {
+    return !!this.conversation && typeof this.conversation.queued === 'function' && typeof this.conversation.unqueue === 'function';
+  }
+
+  followUpMode() {
+    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+  }
+
+  /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */
+  askPausedSend() {
+    const w = this.vscode.window;
+    if (!w || typeof w.showWarningMessage !== 'function') return Promise.resolve('send');
+    return Promise.resolve(w.showWarningMessage(PAUSED_ASK.title, { modal: true, detail: PAUSED_ASK.detail }, PAUSED_ASK.clear, PAUSED_ASK.send))
+      .then((pick) => (pick === PAUSED_ASK.clear ? 'clear' : pick === PAUSED_ASK.send ? 'send' : ''), () => '');
+  }
+
+  async queueAction(action, id, text) {
+    const c = this.conversation;
+    if (!this.takesQueue()) return;
+    if (action === 'steer' && typeof c.steerQueued === 'function') {
+      const first = this.state.agentQueue && this.state.agentQueue.items[0];
+      const target = id || (first ? first.id : '');
+      if (target) await c.steerQueued(target);
+    } else if (action === 'delete') {
+      const got = await c.unqueue(id);
+      if (got && typeof got.text === 'string' && got.text) this.post({ type: 'draft', text: got.text });
+    } else if (action === 'edit' && typeof c.editQueued === 'function' && text.trim()) {
+      await c.editQueued(id, text);
+    } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
+      await c.resumeQueue();
+    } else if (action === 'turnOff') {
+      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
+    }
   }
 
   /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
@@ -1756,4 +1948,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor, reviewBranches, branchesIn };

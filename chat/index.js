@@ -284,7 +284,7 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
   });
@@ -709,6 +709,7 @@ function start(context, log, gate, channel, core) {
         writeZone(zone);
       },
       rewind: backend.canRewind(entry.id) ? (target) => rewindTo(entry.id, chat, target) : undefined,
+      userMessages: () => backend.userMessages(entry.id),
       info: () => infoRows(entry.id),
       sound,
       view,
@@ -1293,7 +1294,16 @@ function start(context, log, gate, channel, core) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
     }
-    try { s = await making; } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    try { s = await making; } catch (e) {
+      usedEngine(engine, e);
+      /* Codex starts no conversation without a folder; its own page says so in these words. */
+      if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
+        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, 'OK')).catch(() => {});
+        return '';
+      }
+      fail('A new conversation could not be started', e);
+      return '';
+    }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();

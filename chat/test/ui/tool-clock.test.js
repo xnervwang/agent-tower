@@ -29,5 +29,11 @@ test('the working line carries it for the calls of this turn whose rows are not 
   assert.match(PAGE, /e\.item\.state === 'running' && head\.turnStartedAt && e\.item\.at >= head\.turnStartedAt/);
   assert.match(PAGE, /return !\(r\.height > 0 && r\.bottom > box\.top && r\.top < box\.bottom\);/, 'a row folded away in Focus view counts as out of view');
   assert.match(PAGE, /const clockWords = P\.toolClock\(out, hostNow\(\), seconds, clock\);/);
-  assert.match(PAGE, /\$\{doing\}\$\{clockWords \? ` · \$\{clockWords\}` : ''\}`;/);
+  assert.match(PAGE, /const tail = `\$\{doing\}\$\{clockWords \? ` · \$\{clockWords\}` : ''\}`;/);
+  assert.match(PAGE, /\.\.\.\(tail \? \[el\('span', 'tool-clock', tail\)\] : \[\]\)\);/, 'in a part of its own');
+});
+
+test('agentTower.chat.turnFigures off hides the tool in front and the calls still running, with the turn\'s figures', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /body\[data-off~="turnFigures"\] \.tool-clock \{\n\s*display: none;/);
 });

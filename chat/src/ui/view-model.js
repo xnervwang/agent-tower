@@ -19,7 +19,10 @@
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
  *   { type: 'ui.queued', text, images?, selections? }   a message sent while a turn runs (the counts say what went with
  *                     one without text); it leaves the queue when its userMessage arrives, or when the user stops the
- *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP)
+ *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP). A Codex conversation keeps none:
+ *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
+ *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
+ *                     or null while it is empty
  *
  * A subagent's progress is drawn on the tool card of the call that started it (`child` of that item), or on a card
  * of its own (kind 'subagent') when no such call is known. Only its last CHILD_ENTRIES steps are kept. A question
@@ -144,8 +147,8 @@ const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[ori
 /* What a scheduled prompt's `wakeup` names: one the agent set for itself, or a scheduled task. */
 const WAKEUPS = Object.freeze({ schedule_wakeup: 'A wake-up the agent set fired', loop_wakeup: 'A loop the agent runs came round', cron: 'A scheduled task fired' });
 /* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
-   sent and runs them after the stop, and Codex gives each message's userMessage as soon as it is sent, which takes it
-   out of the queue at once. */
+   sent and runs them after the stop; Codex keeps them in its own queue, paused until the user resumes it, and gives
+   each one's userMessage when its turn starts. */
 const DROPS_QUEUE_ON_STOP = new Set(['opencode']);
 /* The geographies of Bedrock's cross-Region model ids, with the names OpenCode's model list uses. */
 const REGIONS = { us: 'US', eu: 'EU', apac: 'APAC', jp: 'JP', au: 'AU', in: 'India', ca: 'Canada', 'us-gov': 'GovCloud', global: 'Global' };
@@ -167,6 +170,7 @@ function initialState() {
     diffOrder: [],
     queued: [],
     qseq: 0,
+    agentQueue: null,
     retry: null,
     lastAt: 0,
     compaction: null,
@@ -1191,6 +1195,8 @@ function reduce(s, ev, now) {
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
+      /* Codex's request for a code review (/review), which its page marks. */
+      if (ev.review === true) item.review = true;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
@@ -1447,7 +1453,17 @@ function reduce(s, ev, now) {
       return { ...s, model, turn, ...(moved ? { contextDetail: null } : {}) };
     }
 
+    case 'queue': {
+      const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
+        .map((q) => ({ id: q.id.slice(0, 200), text: clip(String(q.text == null ? '' : q.text), 4000), mine: q.mine !== false,
+          ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) }));
+      const paused = ev.paused === 'interrupted';
+      return { ...s, agentQueue: items.length || paused ? { items, paused } : null };
+    }
+
     case 'ui.queued': {
+      /* Codex's queue comes from Codex (`queue` events). */
+      if (s.engine === 'codex') return s;
       const text = String(ev.text || '');
       const images = Math.max(0, Math.floor(Number(ev.images) || 0));
       const selections = Math.max(0, Math.floor(Number(ev.selections) || 0));
@@ -1595,6 +1611,7 @@ function head(s) {
     costUsd: s.costKnown ? s.costUsd : null,
     costText: s.costKnown ? fmtCost(s.costUsd) : '',
     queued: s.queued,
+    agentQueue: s.agentQueue || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : null,
     pending: waits.length + asked,

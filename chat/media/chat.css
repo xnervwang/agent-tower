@@ -2512,6 +2512,125 @@ body.vscode-light .rail-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A message in Codex's own queue (chat.js paintAgentQueue): its words, then Steer, Edit message, Delete and a …. */
+.chip.chip-queue {
+  align-items: center;
+}
+.chip-queue .chip-text {
+  flex: 1 1 auto;
+}
+.chip-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.chip-act:hover, .chip-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+}
+.chip-act .codicon {
+  font-size: 14px;
+}
+.chip-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 6px;
+}
+/* Edit goal (chat.js openGoalEdit): a box over the dimmed page. */
+.goal-edit-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 70%, transparent);
+}
+.goal-edit-cover[hidden] {
+  display: none;
+}
+.goal-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 480px);
+  padding: 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.goal-edit-title {
+  font-weight: 600;
+}
+.goal-edit-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+}
+.goal-edit-text:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+/* agentTower.chat.turnFigures off hides the tool in front and the calls still running from the working line too. */
+body[data-off~="turnFigures"] .tool-clock {
+  display: none;
+}
+.goal-chip {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 4px 8px 0;
+  padding: 0 4px 0 8px;
+  font-size: var(--small);
+  border-radius: 6px;
+  background: var(--vscode-inputOption-activeBackground, var(--pill));
+  color: var(--vscode-foreground);
+}
+.goal-chip[hidden] {
+  display: none;
+}
+.sent-goal {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.queue-paused {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.queue-paused-text {
+  flex: 1 1 auto;
+}
+.queue-resume {
+  padding: 0 8px;
+  line-height: 20px;
+}
 .chip.chip-sup {
   background: var(--sup-bg);
   box-shadow: inset 3px 0 0 var(--sup);
@@ -3950,6 +4069,46 @@ body:not(.focus-view) .focus-line {
 body.outline-open .user-actions {
   right: auto;
   left: 8px;
+}
+/* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
+.edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 12px;
+  background: var(--vscode-input-background);
+}
+.edit-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.edit-note {
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
+.edit-note[hidden] {
+  display: none;
+}
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* The line a forked conversation starts with links the conversation it came from. */
+.forked-link {
+  margin-left: 8px;
+  color: var(--vscode-textLink-foreground);
+}
+.forked-link[hidden] {
+  display: none;
 }
 button.fork {
   display: flex;

@@ -195,7 +195,7 @@ test('the message box grows with its text by its style alone; a key saves the dr
   assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);/);
   assert.match(PAGE, /draftTimer = setTimeout\(saveDraft, 300\);/);
   assert.match(PAGE, /addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) draftNow\(\); \}\);/);
-  assert.match(PAGE, /function submit\(\) \{[\s\S]*?input\.value = '';[\s\S]*?saveDraft\(\);/, 'sending clears the kept draft at once');
+  assert.match(PAGE, /function submit\(how\) \{[\s\S]*?input\.value = '';[\s\S]*?saveDraft\(\);/, 'sending clears the kept draft at once');
   assert.ok(Number(PKG.engines.vscode.replace(/^\D+/, '').split('.')[1]) >= 96, 'field-sizing needs Chromium 123, which VS Code has had since before 1.96');
 });
 

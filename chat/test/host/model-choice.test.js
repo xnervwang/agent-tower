@@ -140,3 +140,12 @@ test("a Codex conversation's agent map reaches its goal, its detached commands a
   assert.deepStrictEqual(['goal', 'onGoal', 'detached', 'stopDetached', 'removeWakeup'].map((n) => typeof g[n]), ['undefined', 'undefined', 'undefined', 'undefined', 'undefined'],
     'absent where the engine has none');
 });
+
+test("a Codex conversation's queue, Edit message, goal changes, and a sub-agent's parent and read-only words reach the page through the facade", async () => {
+  const names = ['queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage', 'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly'];
+  const c = Object.assign(inner(), Object.fromEntries(names.map((n) => [n, (...a) => [n, ...a]])));
+  const f = withModelChoice(c, { needsChoice: false });
+  assert.deepStrictEqual(names.map((n) => f[n]('x')), names.map((n) => [n, 'x']));
+  const g = withModelChoice(inner(), { needsChoice: false });
+  assert.deepStrictEqual(names.map((n) => typeof g[n]), names.map(() => 'undefined'), 'absent where the engine has none');
+});

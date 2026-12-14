@@ -1892,6 +1892,7 @@
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
+    if (style === 'forked') { createForked(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1931,6 +1932,7 @@
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
+    if (entry.forked) { fillForked(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1976,6 +1978,26 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
+  function createForked(entry) {
+    entry.forked = true;
+    entry.el = el('div', 'compaction forked-from');
+    const row = el('div', 'compaction-line');
+    entry.label = el('span', 'compaction-label');
+    entry.link = el('a', 'forked-link');
+    entry.link.setAttribute('href', '#');
+    row.append(entry.label, entry.link);
+    entry.el.append(row);
+  }
+  function fillForked(entry, item) {
+    const f = O.forkedLine(item);
+    put(entry.label, f.label);
+    put(entry.link, f.title);
+    entry.link.hidden = !f.title;
+    entry.link.dataset.session = f.sessionId;
+    entry.link.title = f.sessionId ? `Open ${f.title || 'the conversation this one was forked from'}` : '';
+  }
+
   /* A turn's changes as Codex's own page closes a turn: a card with what it edited and the lines added and removed in
      all, a row per file that opens it, and View changes, which shows the turn's diff under them. */
   function createChanges(entry) {
@@ -2170,6 +2192,85 @@
   }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
+  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
+     does Esc in the empty box. */
+  let goalMode = false;
+  let goalChip = null;
+  function setGoalMode(on) {
+    goalMode = !!on && caps.goal;
+    if (goalMode && !goalChip) {
+      goalChip = el('div', 'goal-chip');
+      const off = el('button', 'chip-act goal-off');
+      off.type = 'button';
+      off.title = 'Leave goal mode';
+      off.setAttribute('aria-label', 'Leave goal mode');
+      off.append(icon('close'));
+      off.addEventListener('click', () => { setGoalMode(false); input.focus(); });
+      goalChip.append(icon('target'), el('span', 'goal-chip-text', 'Goal'), off);
+      inputWrap.before(goalChip);
+    }
+    if (goalChip) goalChip.hidden = !goalMode;
+    placeholder();
+    if (goalMode) input.focus();
+  }
+  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
+     sets it as the goal and makes it active. Esc or a click outside the box cancels. */
+  let goalEdit = null;
+  function openGoalEdit(objective) {
+    if (!goalEdit) {
+      const cover = el('div', 'goal-edit-cover');
+      cover.hidden = true;
+      const box = el('div', 'goal-edit');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Edit goal');
+      const area = el('textarea', 'goal-edit-text');
+      area.placeholder = T.GOAL_PLACEHOLDER;
+      area.rows = 4;
+      const cancel = el('button', 'secondary goal-edit-cancel', 'Cancel');
+      cancel.type = 'button';
+      const save = el('button', 'primary goal-edit-save', 'Save');
+      save.type = 'button';
+      const row = el('div', 'edit-actions');
+      row.append(cancel, save);
+      box.append(el('div', 'goal-edit-title', 'Edit goal'), area, row);
+      cover.append(box);
+      document.body.append(cover);
+      const close = () => { cover.hidden = true; input.focus(); };
+      const go = () => {
+        if (!area.value.trim()) return;
+        api.postMessage({ type: 'setGoal', objective: area.value.trim(), edit: true });
+        close();
+      };
+      cancel.addEventListener('click', close);
+      save.addEventListener('click', go);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
+      area.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
+      });
+      area.addEventListener('input', () => { save.disabled = !area.value.trim(); });
+      goalEdit = { cover, area, save };
+    }
+    goalEdit.area.value = String(objective || '');
+    goalEdit.save.disabled = !goalEdit.area.value.trim();
+    goalEdit.cover.hidden = false;
+    goalEdit.area.focus();
+    goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
+  }
+  /* A message of yours that set the goal (/goal <objective>) says so under it, as on Codex's own page. */
+  function paintSentGoal(entry, item) {
+    const on = AGENT === 'Codex' && T.sentAsGoal(item.text);
+    if (!on) { if (entry.goalMark) { entry.goalMark.remove(); entry.goalMark = null; } return; }
+    if (!entry.goalMark) { entry.goalMark = el('div', 'sent-goal', T.GOAL_SENT); entry.box.after(entry.goalMark); }
+  }
+  /* A request for a code review is marked Review mode, as on Codex's own page. */
+  function paintReview(entry, item) {
+    if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
+    if (!entry.reviewMark) { entry.reviewMark = el('span', 'wake-badge review-badge', 'Review mode'); entry.meta.appendChild(entry.reviewMark); }
+    entry.reviewMark.title = 'This message asked Codex for a code review';
+  }
   function paintWakeup(entry, item) {
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
@@ -2369,8 +2470,14 @@
         entry.forkBtn.append(icon('repo-forked'), el('span', null, 'Fork from here'));
         entry.forkBtn.title = 'Copy the conversation before this message into a new one, in a new tab';
         entry.forkBtn.hidden = true;
+        /* Edit message, as Codex's own page has it on your latest message while the conversation is idle. */
+        entry.editBtn = el('button', 'fork edit-msg');
+        entry.editBtn.type = 'button';
+        entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
+        entry.editBtn.title = 'Change this message and send it again; what came after it goes';
+        entry.editBtn.hidden = true;
         const actions = el('div', 'user-actions');
-        actions.append(entry.forkBtn, entry.rewindBtn);
+        actions.append(entry.editBtn, entry.forkBtn, entry.rewindBtn);
         const box = el('div', 'user-box');
         entry.box = box;
         entry.body = el('div', 'bubble');
@@ -2842,6 +2949,8 @@
         }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
+        paintReview(entry, item);
+        paintSentGoal(entry, item);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -3099,16 +3208,65 @@
     else if (view.pin) schedulePin();
   }
 
-  /* Shows Rewind and Fork from here on a user message only while the conversation is idle. */
+  /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
+     latest of your own then. */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
     if (entry.rewindBtn) entry.rewindBtn.hidden = !(caps.rewind && idle);
     if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
+    if (entry.editBtn) {
+      const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
+      entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
+    }
+  }
+  /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
+  function openEdit(entry) {
+    if (entry.editing || !entry.item) return;
+    const box = el('div', 'edit-box');
+    const area = el('textarea', 'edit-text');
+    area.value = entry.item.text || '';
+    area.placeholder = 'Edit message';
+    area.rows = Math.min(8, Math.max(2, area.value.split('\n').length));
+    const note = el('div', 'edit-note');
+    note.hidden = true;
+    const cancel = el('button', 'secondary edit-cancel', 'Cancel');
+    cancel.type = 'button';
+    const send = el('button', 'primary edit-send', 'Send');
+    send.type = 'button';
+    const row = el('div', 'edit-actions');
+    row.append(cancel, send);
+    box.append(area, note, row);
+    entry.editing = { box, area, note, send };
+    entry.box.hidden = true;
+    entry.box.after(box);
+    const close = () => { box.remove(); entry.editing = null; entry.box.hidden = false; showRewind(entry); };
+    const go = () => {
+      if (!area.value.trim() || send.disabled) return;
+      send.disabled = true;
+      note.hidden = true;
+      api.postMessage({ type: 'editMessage', itemId: entry.item.id, text: area.value });
+    };
+    cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+    send.addEventListener('click', (e) => { e.stopPropagation(); go(); });
+    area.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
+    });
+    showRewind(entry);
+    area.focus();
+  }
+  function editFailed(m) {
+    const entry = nodes.get(String(m.itemId || ''));
+    if (!entry || !entry.editing) return;
+    entry.editing.send.disabled = false;
+    put(entry.editing.note, String(m.error || 'The message could not be edited.'));
+    entry.editing.note.hidden = false;
   }
   /* The idle state and caps the user messages' buttons were last set for. */
   let rewindKey = '';
   function showRewinds() {
-    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom}`;
+    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${userEntries.length}`;
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
@@ -3937,7 +4095,89 @@
   }
 
   let queuedNow = [];
+  /* Codex's own queue (head.agentQueue), as Codex's page draws it: a row per message with Steer, Edit message, Delete and
+     a … with Turn off queueing, and after a stop the line saying the queue waits, with Resume. */
+  let agentQueueNow = null;
+  let queueEditing = '';
+  function queueButton(cls, name, title, run) {
+    const b = el('button', `chip-act ${cls}`);
+    b.type = 'button';
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.append(icon(name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
+    return b;
+  }
+  function paintAgentQueue(q) {
+    const W = T.QUEUE_WORDS;
+    const rows = [];
+    if (q.paused) {
+      const line = el('div', 'queue-paused');
+      const resume = el('button', 'secondary queue-resume', W.resume);
+      resume.type = 'button';
+      resume.addEventListener('click', () => api.postMessage({ type: 'queueAction', action: 'resume' }));
+      line.append(icon('debug-pause'), el('span', 'queue-paused-text', W.paused), resume);
+      rows.push(line);
+    }
+    for (const it of q.items) {
+      const row = el('div', 'chip chip-queue');
+      row.dataset.queue = it.id;
+      row.append(el('span', 'chip-label', W.label));
+      if (queueEditing === it.id) {
+        const box = el('input', 'chip-edit');
+        box.type = 'text';
+        box.value = it.text;
+        box.setAttribute('aria-label', W.edit);
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); queueEditing = ''; if (box.value.trim()) api.postMessage({ type: 'queueAction', action: 'edit', id: it.id, text: box.value }); paintAgentQueue(agentQueueNow || q); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); queueEditing = ''; paintAgentQueue(agentQueueNow || q); input.focus(); }
+        });
+        row.append(box);
+        setTimeout(() => { if (box.isConnected) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } }, 0);
+      } else {
+        const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+        const text = el('span', 'chip-text', words);
+        text.title = words;
+        row.append(text);
+      }
+      row.append(
+        queueButton('queue-steer', 'arrow-up', `Steer: ${W.steer}`, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
+        queueButton('queue-edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+        queueButton('queue-remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
+        queueButton('queue-more', 'ellipsis', W.more, (b) => openQueueMenu(b)));
+      rows.push(row);
+    }
+    queuedEl.replaceChildren(...rows);
+  }
+  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress. */
+  let queueMenu = null;
+  function openQueueMenu(btn) {
+    if (!queueMenu) {
+      queueMenu = el('div', 'copy-menu queue-menu');
+      queueMenu.setAttribute('role', 'menu');
+      const off = el('button', 'menu-item', '');
+      off.type = 'button';
+      off.setAttribute('role', 'menuitem');
+      off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
+      off.title = 'Messages sent while Codex works join the turn in progress (agentTower.chat.codex.followUpQueueMode: steer)';
+      off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: 'turnOff' }); });
+      queueMenu.append(off);
+      document.body.append(queueMenu);
+      document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
+      window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
+    }
+    queueMenu.hidden = false;
+    const at = btn.getBoundingClientRect();
+    queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
+    queueMenu.style.top = `${Math.max(8, at.top - queueMenu.offsetHeight - 4)}px`;
+  }
   function paintQueued(h) {
+    agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
+    if (caps.queue) {
+      const key = JSON.stringify([agentQueueNow, queueEditing]);
+      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
+      if (agentQueueNow) return;
+    }
     queuedNow = h.queued || [];
     queuedEl.replaceChildren(...(h.queued || []).map((q) => {
       const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
@@ -4686,7 +4926,11 @@
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
       })()).map((e) => ({ name: e.item.name, at: e.item.at }));
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
-      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}${clockWords ? ` · ${clockWords}` : ''}`;
+      /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
+         with the turn's figures, as Codex Plus hides them. */
+      const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
+      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'),
+        ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
 
@@ -5042,6 +5286,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
     const more = [];
     if (anyCommand) more.push('/ for commands');
@@ -5276,19 +5521,22 @@
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
+    if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'slash') {
+      if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
+      else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
       } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
@@ -5338,6 +5586,27 @@
     closeMenu();
   }
 
+  /* /review in a Codex conversation opens its two ways, as Codex's own page does: the uncommitted changes, or a base
+     branch, whose list the extension reads from git ('reviewBranches'). Picking one sends /review [branch] at once. */
+  let branchSeq = 0;
+  function openReviewMenu() {
+    input.value = '';
+    menu = { kind: 'review', items: T.REVIEW_ROWS.slice(), index: 0, branches: false };
+    renderMenu();
+  }
+  function sendReview(text) {
+    closeMenu();
+    input.value = text;
+    submit();
+  }
+  function acceptReview(it) {
+    if (menu.branches) { sendReview(`/review ${it.label}`); return; }
+    if (!it.next) { sendReview(it.text); return; }
+    menu = { kind: 'review', items: [], index: 0, branches: true, loading: true };
+    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
+    renderMenu();
+  }
+
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
@@ -5353,6 +5622,17 @@
       input.focus();
       return;
     }
+    if (menu.kind === 'review') { acceptReview(it); return; }
+    /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
+    if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
+      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
+      input.value = rest;
+      closeMenu();
+      setGoalMode(true);
+      return;
+    }
+    /* /review offers its two ways first where the extension can list the branches. */
+    if (menu.kind === 'slash' && !it.page && it.name === 'review' && caps.reviewBranches) { openReviewMenu(); return; }
     let r;
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
@@ -5461,11 +5741,28 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) draftNow(); });
   window.addEventListener('pagehide', draftNow);
 
-  function submit() {
+  function submit(how) {
     const text = input.value;
-    if (!text.trim() && !attached()) return;
+    if (!text.trim() && !attached()) {
+      /* With the box empty, Codex's own page steers the first message of its queue into the turn in progress. */
+      if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
+      return;
+    }
+    /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
+    const typedGoal = X.typedPageCommand(text, hostCommands, commands);
+    if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
+      const objective = goalMode && !(typedGoal && typedGoal.name === 'goal') ? text.trim() : typedGoal.text.trim();
+      if (!objective) return;
+      api.postMessage({ type: 'setGoal', objective });
+      input.value = '';
+      setGoalMode(false);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     /* A page command typed with its words (/goal <objective>) goes to the host, not to the agent. */
-    const typedCommand = X.typedPageCommand(text, hostCommands, commands);
+    const typedCommand = typedGoal;
     if (typedCommand) {
       api.postMessage({ type: 'pageCommand', name: typedCommand.name, text: typedCommand.text });
       input.value = '';
@@ -5475,6 +5772,7 @@
       return;
     }
     const msg = { type: 'send', text };
+    if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
     const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
@@ -5510,10 +5808,21 @@
         return;
       }
     }
+    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
+      e.preventDefault();
+      submit({ reverse: true });
+      return;
+    }
     const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
     if (act === 'accept') {
       e.preventDefault();
       accept(menu.index);
+      return;
+    }
+    if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      setGoalMode(false);
       return;
     }
     if (menu && e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
@@ -5565,6 +5874,12 @@
     if (shown && shown.getAttribute('src') && !shown.hidden) {
       e.preventDefault();
       openImage(shown);
+      return;
+    }
+    const forked = target.closest('a.forked-link');
+    if (forked) {
+      e.preventDefault();
+      if (forked.dataset.session) api.postMessage({ type: 'openSibling', sessionId: forked.dataset.session });
       return;
     }
     const conv = target.closest('a.conv-link');
@@ -5659,6 +5974,13 @@
     }
     const diff = target.closest('button.diff');
     if (diff) { api.postMessage({ type: 'viewDiff', requestId: diff.dataset.request }); return; }
+    const editMsg = target.closest('button.edit-msg');
+    if (editMsg) {
+      const holder = editMsg.closest('[data-id]');
+      const entry = holder ? nodes.get(holder.dataset.id) : null;
+      if (entry) openEdit(entry);
+      return;
+    }
     const fork = target.closest('button.fork');
     if (fork) {
       const holder = fork.closest('[data-id]');
@@ -5969,6 +6291,10 @@
       applyReadOnly(m);
     } else if (m.type === 'parent') {
       applyParent(m);
+    } else if (m.type === 'editFailed') {
+      editFailed(m);
+    } else if (m.type === 'editGoal') {
+      openGoalEdit(m.objective);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
@@ -6038,8 +6364,9 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
+      if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
       if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);
@@ -6093,6 +6420,10 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+    } else if (m.type === 'reviewBranches') {
+      if (!menu || menu.kind !== 'review' || !menu.branches || m.seq !== branchSeq) return;
+      menu = { kind: 'review', items: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101).map((b) => ({ label: b })), index: 0, branches: true, loading: false };
+      renderMenu();
     } else if (m.type === 'files') {
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);
