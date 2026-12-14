@@ -100,14 +100,19 @@ function createSessionChanges(opts) {
   const resolve = (p, base) => (path.isAbsolute(p) ? p : path.resolve(base || cwd() || '/', p));
   /* A checkpoint says what the file was when the session first changed it: it outranks any other record. */
   const isCheckpoint = (b) => b.kind === 'backup' || b.fromSnapshot === true;
+  /* Whether `made`, a Write's account that it created the file, comes before checkpoint `c` of a version past the
+     first: the checkpoint of the file from before the Write is missing, and the file did not exist then. */
+  const madeBefore = (made, c) => made.kind === 'none' && !isCheckpoint(made) && isCheckpoint(c) && (c.version || 0) > 1 && (made.at || 0) <= (c.at || Infinity);
   /* Keeps candidate `b` for `file` when it is earlier than the one kept: a checkpoint before any other record, and of
-     two checkpoints the lower version; of two other records the earlier, and of two as early the one with the text. */
+     two checkpoints the lower version, but a Write that created the file before a checkpoint past the first version
+     (madeBefore); of two other records the earlier, and of two as early the one with the text. */
   const offer = (file, b) => {
     if (!file) return;
     const had = known.get(file);
     if (!had) { if (known.size < MAX_FILES) known.set(file, b); return; }
     if (isCheckpoint(had) || isCheckpoint(b)) {
-      if (!isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
+      if (madeBefore(had, b)) return;
+      if (madeBefore(b, had) || !isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
       return;
     }
     const ha = had.at || Infinity, ba = b.at || Infinity;

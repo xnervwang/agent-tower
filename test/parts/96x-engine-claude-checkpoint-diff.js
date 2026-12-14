@@ -191,6 +191,30 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
       [['-G4|+G1|'], ['-G4|+g1|'], ['g.txt']], 'in a copy, a message of its own and one it copied go back to its own backups');
   }
   {
+    /* A file a Write created in one turn and an Edit changed in the next: the program keeps its first version (no file)
+       in a delta record and the next message's snapshot has its second. Without that delta, the Write's account says
+       the file did not exist; a Write after the checkpoint does not. */
+    const s = setup('rewind-created');
+    const { w } = s;
+    s.keep('g@v2', 'g1\n'); s.keep('g@v3', 'G1\n'); s.keep('h@v2', 'h-before\n');
+    const create = (f, at) => ({ type: 'user', timestamp: iso(at), cwd: w, message: { role: 'user', content: [] }, toolUseResult: { type: 'create', filePath: path.join(w, f), content: 'x', structuredPatch: [], originalFile: null } });
+    const later = (n, files) => ({ ...snap(U(n), files), snapshot: { messageId: U(n), trackedFileBackups: files, timestamp: iso(100 * n) } });
+    const records = (withDelta) => [snap(U(1), {}), ...(withDelta ? [delta(U(1), 'g.txt', b(null, 1, w, 5))] : []), create('g.txt', 6),
+      later(2, { 'g.txt': b('g@v2', 2, w, 200), 'h.txt': b('h@v2', 2, w, 200) }), create('h.txt', 250), later(3, { 'g.txt': b('g@v3', 3, w, 300), 'h.txt': b('h@v2', 2, w, 300) })];
+    s.put('g.txt', 'G1\n'); s.put('h.txt', 'h-now\n');
+    for (const withDelta of [true, false]) {
+      s.write(records(withDelta));
+      const sc = S.createSessionChanges({ sessionId: () => SID, transcript: () => s.transcript, configDir: () => s.config, cwd: w });
+      sc.dispose();
+      const summary = await sc.count();
+      const g = await sc.text(path.join(w, 'g.txt'));
+      const at = (n) => C.filesAt({ configDir: s.config, sessionId: SID, transcript: s.transcript, messageUuid: U(n), cwd: w });
+      eq([summary.files.map((f) => [path.basename(f.path), f.state, f.added, f.removed]), [g.state, g.before, g.now], (await at(1)).map((f) => [f.file, f.status]), (await at(2)).map((f) => [f.file, f.status])],
+        [[['g.txt', 'created', 1, 0], ['h.txt', 'modified', 1, 1]], ['created', null, 'G1\n'], [['g.txt', 'deleted'], ['h.txt', 'modified']], [['g.txt', 'modified'], ['h.txt', 'modified']]],
+        `a file a Write created and a later turn changed is created, with nothing before it, and a rewind to before the Write removes it${withDelta ? '' : ', also when the delta record of its first version is missing'}; a Write after its checkpoint does not make it new`);
+    }
+  }
+  {
     /* Before 2.1.346 a turn's first changes came as snapshot records of its message with isSnapshotUpdate. */
     const s = setup('rewind-older');
     const { w } = s;

@@ -21,7 +21,8 @@
  * Files are named by their path relative to the folder the session works in, or by their absolute path.
  *
  * Rewinding to before a message puts back every file the session tracks: one that its checkpoint has as it is there,
- * one first changed after it as it was before that first change (its lowest version). A file a shell command or a
+ * one first changed after it as it was before that first change (its lowest version; when that is past the first
+ * version and a Write created the file before it, the file did not exist). A file a shell command or a
  * subagent changed and no file tool of the session did is not tracked and stays as it is; a change a shell command made
  * to a file before a file tool first changed it is in that file's backup, and stays.
  */
@@ -63,7 +64,17 @@ function checkpointOf(r) {
   return null;
 }
 
-/* The checkpoint records of a transcript, in order. A transcript that cannot be read has none. */
+/* The file a Write created, from its record in a transcript: { kind: 'made', path, at } with `path` as the record
+   gives it, resolved in the record's folder when it is relative; null for any other record. */
+function madeOf(r) {
+  const u = r && r.type === 'user' && r.toolUseResult;
+  if (!u || typeof u !== 'object' || u.type !== 'create' || typeof u.filePath !== 'string' || !u.filePath) return null;
+  const p = path.isAbsolute(u.filePath) || typeof r.cwd !== 'string' ? u.filePath : path.resolve(r.cwd, u.filePath);
+  return { kind: 'made', path: p, at: Date.parse(r.timestamp || '') || 0 };
+}
+
+/* The checkpoint records of a transcript and the files its Writes created (madeOf), in order. A transcript that
+   cannot be read has none. */
 async function readCheckpoints(transcript) {
   const out = [];
   if (!transcript) return out;
@@ -72,10 +83,11 @@ async function readCheckpoints(transcript) {
   const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
   try {
     for await (const l of lines) {
-      if (!l.includes(MARK)) continue;
+      const made = l.includes('"toolUseResult"') && l.includes('"create"');
+      if (!made && !l.includes(MARK)) continue;
       let r;
       try { r = JSON.parse(l); } catch (_) { continue; }
-      const c = checkpointOf(r);
+      const c = made ? madeOf(r) : checkpointOf(r);
       if (c) out.push(c);
     }
   } catch (_) { /* what was read is all there is */ } finally { lines.close(); stream.destroy(); }
@@ -85,13 +97,15 @@ async function readCheckpoints(transcript) {
 /*
  * The checkpoints of the records: `byMessage` the entries of each message's checkpoint by path (a snapshot record's
  * and the deltas of its turn), `order` the paths in the order the session first tracked them, `first` each path's
- * lowest version.
+ * lowest version, `made` the time each file a Write created was first created, by its path as its record gives it.
  */
 function timelineOf(records) {
   const byMessage = new Map();
   const order = [];
   const first = new Map();
+  const made = new Map();
   for (const c of records) {
+    if (c.kind === 'made') { if (!made.has(c.path)) made.set(c.path, c.at); continue; }
     let at = byMessage.get(c.message);
     if (!at) { at = new Map(); byMessage.set(c.message, at); }
     for (const e of c.entries) {
@@ -101,7 +115,7 @@ function timelineOf(records) {
       if (!f || e.version < f.version) first.set(e.path, e);
     }
   }
-  return { byMessage, order, first };
+  return { byMessage, order, first, made };
 }
 
 /*
@@ -207,7 +221,7 @@ function patchOf(name, status, now, want) {
  * 'noCheckpoint' when the message has no checkpoint, as the program answers then.
  */
 async function filesAt({ configDir, sessionId, transcript, messageUuid, cwd } = {}) {
-  const { byMessage, order, first } = timelineOf(await readCheckpoints(transcript));
+  const { byMessage, order, first, made } = timelineOf(await readCheckpoints(transcript));
   const target = messageUuid ? byMessage.get(String(messageUuid)) : null;
   if (!target) throw Object.assign(new Error('No file checkpoint found for this message.'), { code: 'noCheckpoint' });
   const dir = path.join(configDir || '', 'file-history', String(sessionId || ''));
@@ -215,10 +229,12 @@ async function filesAt({ configDir, sessionId, transcript, messageUuid, cwd } = 
   const out = [];
   const done = new Set();
   for (const p of order) {
-    const e = target.get(p) || first.get(p);
+    let e = target.get(p) || first.get(p);
     const file = path.isAbsolute(p) ? path.normalize(p) : path.resolve(base || path.sep, p);
     if (done.has(file)) continue;
     done.add(file);
+    /* Its first checkpoint is past the first version and a Write created it before: it did not exist. */
+    if (!target.has(p) && e.version > 1 && e.name !== null && made.has(file) && made.get(file) <= (e.at || Infinity)) e = { ...e, name: null };
     const name = shownAs(file, base);
     const want = e.name === null ? null : readBackup(path.join(dir, e.name));
     const now = readNow(file);
@@ -236,4 +252,4 @@ async function filesAt({ configDir, sessionId, transcript, messageUuid, cwd } = 
   return out;
 }
 
-module.exports = { filesAt, checkpointOf, readCheckpoints, timelineOf, textOf, MAX_BYTES };
+module.exports = { filesAt, checkpointOf, madeOf, readCheckpoints, timelineOf, textOf, MAX_BYTES };
