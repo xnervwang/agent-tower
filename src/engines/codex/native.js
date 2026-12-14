@@ -324,11 +324,10 @@ function createTracker() {
         /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
         if (method === 'guardianWarning' && /^Automatic approval review\b/.test(String(p.message || ''))) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
-      /* Codex starts the conversation's MCP servers itself; one that fails is worth a row, one starting is not. */
+      /* Codex starts the conversation's MCP servers itself. Codex's page draws nothing in the conversation for one
+         starting, ready or failing; only the MCP lists follow it (settings.js, items.js). */
       case 'mcpServer/startupStatus/updated':
-        if (p.status !== 'failed') return [];
-        return [other(method, `MCP server ${p.name} did not start${p.error ? `: ${lineOf(p.error)}` : p.failureReason ? `: ${words(p.failureReason).toLowerCase()}` : ''}`, at,
-          { id: `mcp:${p.name}`, status: 'failed', text: p.error ? clip(p.error) : undefined })];
+        return [];
       default:
         if (QUIET_NOTICES.has(method) || /delta$/i.test(method) || !p.turnId) return null;
         return [other(method, words(method), at, { id: `${method}:${turnId}`, detail: detailOf(p) })];

@@ -110,7 +110,7 @@
   color: var(--vscode-errorForeground);
 }
 
-/* The Share feedback dialog, over the whole page as Codex's own. */
+/* A dialog over the whole page as Codex's own, such as undoing a turn's changes (codex-undo.js). */
 .cx-cover {
   position: fixed;
   inset: 0;
@@ -158,73 +158,6 @@
   color: var(--vscode-foreground);
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
-.cx-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.cx-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  background: transparent;
-  color: var(--vscode-foreground);
-  font: inherit;
-  cursor: pointer;
-}
-.cx-chip .codicon {
-  font-size: 14px;
-  color: var(--muted);
-}
-.cx-chip:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-.cx-chip.on {
-  border-color: var(--vscode-focusBorder);
-  background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
-}
-.cx-chip.on .codicon {
-  color: inherit;
-}
-.cx-details {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 96px;
-  resize: vertical;
-  padding: 8px 12px;
-  border: 1px solid var(--vscode-input-border, var(--rule));
-  border-radius: 8px;
-  background: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
-  font: inherit;
-}
-.cx-details:focus {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-}
-.cx-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.cx-rule {
-  border-top: 1px solid var(--rule);
-}
-.cx-fine {
-  font-size: 0.9em;
-  color: var(--muted);
-}
-.cx-dialog-error:empty {
-  display: none;
-}
-.cx-dialog-error {
-  color: var(--vscode-errorForeground);
-}
 .cx-dialog-foot {
   display: flex;
   justify-content: flex-end;
@@ -237,120 +170,227 @@
   cursor: pointer;
 }
 
-/* The Share feedback dialog drawn as Codex's is on a conversation's page and on its home page (the sidebar's home has
-   the same, chat/src/host/chat-sidebar.js): a translucent card with round corners, round kinds, the details, the logs
-   box, the line, the fine print with Learn more, and a round Submit. */
-.cx-dialog.cx-feedback {
-  display: block;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-input-background)) 90%, transparent);
-  color: var(--vscode-foreground);
-  box-shadow: 0 12px 32px var(--vscode-widget-shadow, transparent);
-}
-.cx-feedback .cx-dialog-head {
-  margin-bottom: 20px;
-}
-.cx-feedback .cx-dialog-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-.cx-feedback .cx-icon-btn {
-  width: 24px;
-  height: 24px;
+/* ---- Share feedback dialog: start ----
+   The Share feedback dialog as Codex's draws it on a conversation's page and on its home page (codex-composer.js
+   feedbackDialog builds it). The sidebar's home page embeds this part as it is (chat/src/host/chat-sidebar.js), so it
+   uses only VS Code's colours and names everything it draws: a card of the input's colour at 90% over a blur, 600px
+   wide at most and 92% of the page in a narrow one, 20px inside; the title at 16px with × 16px from the corner; the
+   kinds as round chips at 14px; the details at 12px in a rounded box; the logs box drawn as Codex's 14px square; a
+   line 16px from each side; the fine print at 12px with Learn more a link in it; and Submit, 28px high with room for
+   the spinner Codex shows in it while sending. */
+/* Nothing dims or blurs the page under it, as under Codex's; the layer only takes a click beside the dialog. */
+.cx-fb-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  color: var(--vscode-descriptionForeground);
+  background: transparent;
 }
-.cx-feedback .cx-chips {
-  margin-bottom: 14px;
+.cx-fb {
+  position: relative;
+  box-sizing: border-box;
+  width: min(600px, 92vw);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent);
+  color: var(--vscode-foreground);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 4px 8px -2px color-mix(in srgb, black 10%, transparent);
+  backdrop-filter: blur(24px);
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+  line-height: 21px;
+  text-align: left;
 }
-.cx-feedback .cx-chip {
-  padding: 5px 12px 5px 10px;
-  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
-  border-radius: 9999px;
+.cx-fb-title {
+  margin: 0 0 20px;
+  font-size: 16px;
+  line-height: 28px;
+  font-weight: 600;
 }
-.cx-feedback .cx-chip:hover {
+.cx-fb-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: color-mix(in srgb, var(--vscode-foreground) 80%, transparent);
+  cursor: pointer;
+}
+.cx-fb-x:hover {
   background: var(--vscode-toolbar-hoverBackground);
 }
-.cx-feedback .cx-chip.on {
-  border-color: transparent;
+.cx-fb-ico {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fb-ico svg {
+  display: block;
+}
+.cx-fb-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cx-fb-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 9999px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  cursor: pointer;
+}
+.cx-fb-kind:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-kind.on {
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
 }
-.cx-feedback .cx-details {
+.cx-fb-details {
   display: block;
-  min-height: 104px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
-  border-radius: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  margin: 0;
+  resize: vertical;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 12px;
   background: transparent;
-  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  color: var(--vscode-foreground);
+  font: inherit;
   font-size: 12px;
+  line-height: 1.42857;
   outline: none;
 }
-.cx-feedback .cx-details:focus {
+.cx-fb-details:focus {
   border-color: var(--vscode-focusBorder);
   box-shadow: 0 0 0 1px var(--vscode-focusBorder);
 }
-.cx-feedback .cx-details::placeholder {
-  color: var(--vscode-input-placeholderForeground);
+.cx-fb-details::placeholder {
+  color: var(--vscode-descriptionForeground);
 }
-.cx-feedback .cx-check {
-  align-items: flex-start;
-  margin: 18px 0;
+.cx-fb-logs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
   color: var(--vscode-descriptionForeground);
   font-size: 14px;
-}
-.cx-feedback .cx-check input {
-  margin: 3px 0 0;
-  accent-color: var(--vscode-button-background);
-}
-.cx-feedback .cx-rule {
-  height: 1px;
-  margin-bottom: 14px;
-  border: 0;
-  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
-}
-.cx-feedback .cx-fine {
-  color: var(--vscode-descriptionForeground);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.cx-learn {
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
+  line-height: 21px;
   cursor: pointer;
 }
-.cx-feedback .cx-dialog-error {
+.cx-fb-logs input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cx-fb-tick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  box-shadow: 0 1px 2px -1px color-mix(in srgb, black 8%, transparent);
+}
+.cx-fb-tick svg {
+  display: block;
+  visibility: hidden;
+}
+.cx-fb-logs input:checked + .cx-fb-tick svg {
+  visibility: visible;
+}
+.cx-fb-logs input:focus-visible + .cx-fb-tick {
+  box-shadow: 0 0 0 2px var(--vscode-focusBorder);
+}
+.cx-fb-rule {
+  height: 0;
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.cx-fb-fine {
+  color: var(--vscode-descriptionForeground);
   font-size: 12px;
+  line-height: 1.42857;
+}
+.cx-fb-learn {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cx-fb-error {
   margin-top: 8px;
+  color: var(--vscode-errorForeground);
+  font-size: 12px;
+  line-height: 1.42857;
 }
-.cx-feedback .cx-dialog-foot {
-  margin-top: 14px;
+.cx-fb-error:empty {
+  display: none;
 }
-.cx-feedback .cx-dialog-foot button {
+.cx-fb-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.cx-fb-submit {
+  box-sizing: border-box;
   height: 28px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9999px;
+  margin: 0;
+  padding: 0 8px 0 24px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 10px;
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
+  font: inherit;
   font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
 }
-.cx-feedback .cx-dialog-foot button:hover:not(:disabled) {
+.cx-fb-submit:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
-.cx-feedback .cx-dialog-foot button:disabled {
-  opacity: 0.5;
+.cx-fb-submit:disabled {
+  opacity: 0.4;
   cursor: default;
 }
+/* ---- Share feedback dialog: end ---- */
 
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
    conversation will switch to, Switch now and dismiss. In a row while the banner is 434 pixels wide or more; in a

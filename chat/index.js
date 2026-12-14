@@ -1088,6 +1088,7 @@ function start(context, log, gate, channel, core) {
     chat.panel.reveal(chat.panel.viewColumn, false);
     const ok = await chat.prefill(text, Math.max(0, deadline - Date.now()));
     if (ok === true) return { outcome: 'drafted' };
+    if (ok === 'noBox') return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
     if (ok === false) return { outcome: 'notReceived', reason: 'the chat page did not take the text' };
     return { outcome: 'uncertain', reason: 'the chat page did not answer within the deadline' };
   }
