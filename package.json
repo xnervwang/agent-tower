@@ -329,6 +329,16 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.installClaudeWorkPlanPlugin",
+        "title": "Install the Work Plan Plugin into Claude Code",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.stopLoadingClaudeWorkPlanPlugin",
+        "title": "Stop Loading the Work Plan Plugin in Claude Code",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.showMcpServers",
         "title": "Show MCP Servers",
         "category": "Agent Tower"
@@ -777,6 +787,14 @@
         {
           "command": "agentTower.chat.trustCodexWorkPlanHooks",
           "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.installClaudeWorkPlanPlugin",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.stopLoadingClaudeWorkPlanPlugin",
+          "when": "isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showMcpServers",
@@ -1229,6 +1247,16 @@
           ],
           "scope": "machine",
           "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+        },
+        "agentTower.chat.rememberModelPerConversation": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When on (the default), a model you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default model in its user settings instead, as Claude Code's own panel does."
+        },
+        "agentTower.chat.rememberEffortPerConversation": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When on (the default), an effort you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default effort in its user settings instead; Max is not saved there, since Claude Code does not keep it."
         },
         "agentTower.chat.codex.channels": {
           "type": "array",

@@ -313,6 +313,9 @@ function start(context, log, gate, channel, core) {
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
+  /* Whether a model and an effort picked for a Claude Code conversation stay with it (src/host/claude-remember.js). */
+  subs.push(require('./src/host/claude-remember').createClaudeRemember({ vscode, section: brand.prefix, engine: () => backend.engine('claude'),
+    onDidChangeSessions: (fn) => backend.onDidChangeSessions(fn), log }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
      window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {

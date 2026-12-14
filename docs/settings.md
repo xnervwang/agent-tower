@@ -37,6 +37,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.bedrock.region` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.engine` | `opencode` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.rememberModelPerConversation` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.rememberEffortPerConversation` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
@@ -126,6 +128,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Install the Work Plan Plugin into Codex** | yes | The row above a Codex conversation's plan, when the plugin is not installed | [Chat pages](chat.md#commands) |
 | **Stop Loading the Work Plan Plugin in Codex** | yes | | [Chat pages](chat.md#commands) |
 | **Trust the Work Plan Hooks in Codex** | yes | The row above a Codex conversation's plan, when its hooks are not trusted | [Chat pages](chat.md#commands) |
+| **Install the Work Plan Plugin into Claude Code** | yes | | [Chat pages](chat.md#commands) |
+| **Stop Loading the Work Plan Plugin in Claude Code** | yes | | [Chat pages](chat.md#commands) |
 | **Choose Model for New Conversations** | yes | | [Chat pages](chat.md#commands) |
 | **Test OpenCode Connection** | yes | | [Chat pages](chat.md#commands) |
 | **Download OpenCode 2.4.1** | yes | | [Chat pages](chat.md#commands) |

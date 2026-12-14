@@ -496,6 +496,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── An action several sources offer ── */
+  {
+    const t = setup();
+    const fork = { id: 'fork', title: 'Fork Conversation' };
+    const claude = source('claude-code', [conv('cc', { actions: ['fork'] })], { own: [fork] });
+    const codex = source('codex', [conv('cx', { actions: ['fork', 'goal.pause'] })], { own: [fork, { id: 'goal.pause', title: 'Pause Goal' }] });
+    const opencode = source('opencode', [conv('oc', { actions: ['fork'] })], { own: [fork] });
+    t.entries.push({ id: 'claude-code', source: claude }, { id: 'codex', source: codex }, { id: 'opencode', source: opencode });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const menu = list.model().menu;
+    eq([menu.filter((x) => x.name === 'own:fork').map((x) => [x.title, x.when]), menu.filter((x) => x.name === 'own:goal.pause').length],
+      [[['Fork Conversation', 'row && own_fork']], 1], 'an action three sources offer is one item in the menu, and one that a single source offers is there once too');
+    const rowsBy = list.model().sections.flatMap((s) => s.rows);
+    eq(['cc', 'cx', 'oc'].map((id) => (rowsBy.find((r) => r.id === id) || { ctx: {} }).ctx.own_fork), [true, true, true],
+      'and it shows for the rows of each of the three');
+    await list.act('own:fork', ['claude-code', 'codex', 'opencode'].map((s, i) => JSON.stringify([s, ['cc', 'cx', 'oc'][i]])));
+    eq([claude.calls.pop(), codex.calls.pop(), opencode.calls.pop()], [['fork', ['cc'], {}], ['fork', ['cx'], {}], ['fork', ['oc'], {}]],
+      'run on rows of all three, it goes to each row\'s own source once');
+    list.dispose();
+  }
+
   /* ── Deleting by hand ── */
   {
     const t = setup();

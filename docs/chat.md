@@ -137,6 +137,8 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.engine` | `opencode` | The agent of new conversations, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, such as `claude/sonnet`, `codex/<model>` for Codex, and any other for OpenCode. A conversation you start with a different agent from the model's uses that agent's default model. Empty, a new OpenCode conversation asks you for a model at its first message, and Claude Code and Codex use their own default |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
+| `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default model in its user settings instead |
+| `agentTower.chat.rememberEffortPerConversation` | `true` | Keeps an effort you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default effort in its user settings instead, except Max, which Claude Code does not keep |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | The ways to start Codex: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
 | `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000. 0 leaves Codex's own setting |
@@ -208,6 +210,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Install the Work Plan Plugin into Codex** | Installs Agent Tower's work plan plugin into Codex |
 | **Stop Loading the Work Plan Plugin in Codex** | Has Codex stop loading that plugin, which stays installed |
 | **Trust the Work Plan Hooks in Codex** | Trusts the plugin's hooks after showing which ones |
+| **Install the Work Plan Plugin into Claude Code** | Installs Agent Tower's work plan plugin into Claude Code, or has Claude Code load it again |
+| **Stop Loading the Work Plan Plugin in Claude Code** | Has Claude Code stop loading that plugin, after asking; the plans stay |
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

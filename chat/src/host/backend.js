@@ -51,7 +51,7 @@
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
  * waitingFor?: { kind, tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, and when the engine gives them kind,
- * parentId, branch, worktree, unseen, goal, elsewhere, hover and leftRunning (see normInfo). The module is required on first use,
+ * parentId, branch, worktree, unseen, goal, elsewhere, processes, hover and leftRunning (see normInfo). The module is required on first use,
  * not at activation.
  */
 const num = (v) => {
@@ -84,6 +84,8 @@ function normInfo(s) {
   if (s.unseen === true) out.unseen = true;
   if (s.goal && typeof s.goal === 'object' && typeof s.goal.status === 'string') out.goal = s.goal;
   if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
+  /* How many processes have it open, when more than one (src/engines/claude/index.js). */
+  if (Number.isInteger(s.processes) && s.processes > 1) out.processes = s.processes;
   /* What still runs for it: the hover's lines, and what one not open here left running (src/engines/contract.js). */
   if (Array.isArray(s.hover) && s.hover.length) out.hover = s.hover;
   if (s.leftRunning && typeof s.leftRunning === 'object') out.leftRunning = s.leftRunning;

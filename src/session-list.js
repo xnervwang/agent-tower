@@ -1033,8 +1033,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* ── the model ── */
   function menuItems() {
+    /* An action several sources offer, as Fork Conversation, is one item: act() runs it on each row through that row's
+       source. The first source to offer it gives its title. */
     const own = [];
-    for (const e of entries()) for (const o of capsOf(e.source).own) own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && own_${o.id}` });
+    const ownIds = new Set();
+    for (const e of entries()) {
+      for (const o of capsOf(e.source).own) {
+        if (ownIds.has(o.id)) continue;
+        ownIds.add(o.id);
+        own.push({ name: `own:${o.id}`, title: o.title, group: '7_own', when: `row && own_${o.id}` });
+      }
+    }
     return [
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
