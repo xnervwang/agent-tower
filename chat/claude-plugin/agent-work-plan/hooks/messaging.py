@@ -125,7 +125,17 @@ DEFAULT_MAX = 5
 # seconds), then hands the message over, which settles within about 40 seconds.
 MESSAGE_WAIT = 15.0
 MESSAGE_CLAIMED_WAIT = 50.0
+# How long a request may wait to be taken while an Agent Tower window or its conversation host runs: one that is busy
+# for a while, as on a machine that stalls, still takes it. The whole wait stays within MESSAGE_WAIT +
+# MESSAGE_CLAIMED_WAIT. Agent Tower's src/messages.js LATE_MS, after which a window drops a request, is longer.
+MESSAGE_LIVE_WAIT = 45.0
 MESSAGE_POLL = 0.2
+# Agent Tower's src/attention.js: a window rewrites attention/<window>.json at least every 20 seconds, and a file older
+# than STALE_MS is a window that has gone.
+ATTENTION_DIR = "attention"
+ATTENTION_STALE = 60.0
+# Agent Tower's src/agent-host/owner.js: the record the conversation host keeps while it takes the requests.
+HOST_RECORD = "host-modules.json"
 
 
 def shared_home():
@@ -134,6 +144,41 @@ def shared_home():
 
 def messages_dir(home=None):
     return os.path.join(home or shared_home(), MESSAGES_DIR)
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def taker_runs(home=None, now=None):
+    """Whether something that takes requests runs here: an Agent Tower window, whose attention file was rewritten in
+    the last ATTENTION_STALE seconds, or Agent Tower's conversation host, whose record names a live process."""
+    base = home or shared_home()
+    now_ms = (time.time() if now is None else now) * 1000
+    folder = os.path.join(base, ATTENTION_DIR)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        names = []
+    for name in names:
+        got = _read_json(os.path.join(folder, name)) if name.endswith(".json") else None
+        at = got.get("at") if got else None
+        if isinstance(at, (int, float)) and not isinstance(at, bool) and now_ms - at < ATTENTION_STALE * 1000:
+            return True
+    host = _read_json(os.path.join(base, HOST_RECORD))
+    pid = host.get("pid") if host and host.get("by") == "host" else None
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    try:
+        from proc_alive import alive
+    except ImportError:
+        return False
+    return alive(pid)
 
 
 def _answer(path):
@@ -153,7 +198,7 @@ def _answer(path):
 
 
 def request_message(kind, session_id, to="", text="", home=None, via="command", wait=MESSAGE_WAIT,
-                    claimed_wait=MESSAGE_CLAIMED_WAIT):
+                    claimed_wait=MESSAGE_CLAIMED_WAIT, live_wait=MESSAGE_LIVE_WAIT):
     """Asks Agent Tower to send `text` from conversation `session_id` to conversation `to` ("<source id>:<session id>"),
     with `kind` "send", or to list the conversations it can reach, with `kind` "list".
 
@@ -162,8 +207,9 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
     own (with "channel" and "instruction", the way to send there), or "refused" (the request was not taken further, as
     when the pair has reached its limit); for "list", "listed" with "conversations". Before any request is written, a
     request that cannot be made is "refused". It is "untaken" when neither a window nor Agent Tower's conversation host
-    took the request within `wait` seconds, which withdraws it, and "unclear" when a window took it and gave no answer within `claimed_wait` seconds of taking
-    it. "failed" means the request could not be written.
+    took the request within `wait` seconds, or within `live_wait` while one of them runs (taker_runs()), which withdraws
+    it, and "unclear" when one took it and gave no answer within `claimed_wait` seconds of taking it; all in all it
+    waits at most `wait` + `claimed_wait` seconds. "failed" means the request could not be written.
     """
     def refused(why):
         return {"outcome": "refused", "reason": why}
@@ -192,8 +238,11 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
         write_atomic(request, json.dumps(asking, ensure_ascii=False))
     except OSError as e:
         return {"outcome": "failed", "reason": "the request could not be written (%s)" % e}
-    end = time.time() + wait
+    start = time.time()
+    limit = start + wait + claimed_wait
     taken_at = None
+    # Whether a window or the conversation host runs, read once the first wait is over.
+    runs = None
     while True:
         got = _answer(answer)
         if got:
@@ -202,10 +251,16 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
         if taken_at is None and not os.path.exists(request):
             taken_at = now
         if taken_at is not None:
-            if now >= taken_at + claimed_wait:
+            until = min(taken_at + claimed_wait, max(limit, taken_at))
+            if now >= until:
                 return {"outcome": "unclear", "reason": "a VS Code window took the request but gave no answer within %d "
-                                                        "seconds" % int(claimed_wait)}
-        elif now >= end:
+                                                        "seconds" % int(round(until - taken_at))}
+        elif now >= start + wait:
+            if runs is None:
+                runs = taker_runs(home, now)
+            if runs and now < start + min(max(live_wait, wait), wait + claimed_wait):
+                time.sleep(MESSAGE_POLL)
+                continue
             withdrawn = os.path.join(folder, key + ".withdrawn")
             try:
                 os.rename(request, withdrawn)
@@ -216,8 +271,9 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
                 os.remove(withdrawn)
             except OSError:
                 pass
+            waited = min(max(live_wait, wait), wait + claimed_wait) if runs else wait
             return {"outcome": "untaken", "reason": "neither a VS Code window nor Agent Tower's conversation host took the "
-                                                    "request within %d seconds" % int(wait)}
+                                                    "request within %d seconds" % int(round(waited))}
         time.sleep(MESSAGE_POLL)
 
 

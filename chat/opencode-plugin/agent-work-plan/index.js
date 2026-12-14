@@ -467,7 +467,8 @@ const MESSAGE_TOOL = {
     text: { type: 'string', description: 'The message, at most 19000 characters.' } } },
 };
 const MESSAGE_SCRIPT = 'message-tool.py';
-/* messaging.request_message() waits up to 15 seconds for a window to take the request and 50 more for its answer. */
+/* messaging.request_message() waits at most 65 seconds in all: up to 15 seconds for a window to take the request (45
+   while a window or the conversation host runs), and up to 50 for its answer. */
 const MESSAGE_TIMEOUT_MS = 75000;
 const agentTowerHome = () => process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), '.agent-work-plan');
 const messagesOn = () => {

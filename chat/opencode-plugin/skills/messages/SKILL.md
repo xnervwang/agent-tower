@@ -46,7 +46,7 @@ If "Not sent" says the message is empty or too long, fix the text. If the key is
 
 "Unclear" means a window took the request but no outcome came back in time. The message may still arrive. Do not send it again.
 
-If neither a VS Code window nor Agent Tower's conversation host takes your request within 15 seconds, the request is withdrawn and nothing is sent. Do not retry.
+Your request waits up to 15 seconds for something to take it, or up to 45 seconds while an Agent Tower VS Code window or Agent Tower's conversation host is running. If neither takes it in time, the request is withdrawn and nothing is sent. Do not retry.
 
 ## Handle a message you receive
 
