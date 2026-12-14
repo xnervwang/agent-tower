@@ -152,7 +152,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | `$` in the message box | A list of the skills Codex has on, each with where it comes from: Built-in, From a plugin, Project or Local file. A skill you pick is written as `$<name>` and goes with the message |
 | **Plugins** in the **+** menu | The plugins Codex loads. Picking one writes `@<name>` and mentions the plugin in the message |
 | `/status` | The conversation's ID, the context left and the account's rate limits with their reset times, as Codex's `/status` shows them. Rate limits are only there with a ChatGPT sign-in |
-| `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. **Submit** asks once more, then sends the report and this conversation to OpenAI. **Save locally…** keeps the same report in a ZIP file and sends nothing |
+| `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. **Submit** asks once more, then sends the report and this conversation to OpenAI |
 | `/settings`, `/mcp` | Open Codex Settings, and list Codex's MCP servers in an output channel |
 | `/fast`, `/ultrafast`, **Speed** in the model list | With a ChatGPT or Amazon Bedrock sign-in, the speeds Codex offers the model. Picking one writes it to Codex's config.toml, and the open conversations use it from their next turn; picking it again goes back to standard speed |
 | `/persistent` | Persistent mode, while Codex offers a model with the Persistent effort: the conversation moves to such a model, on that effort |
