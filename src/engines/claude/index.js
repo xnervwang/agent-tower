@@ -69,8 +69,9 @@
  * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
- * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
- * describeDeletion() says what that is, for the confirmation. A temporary conversation is deleted the same way once
+ * session environment, debug log and todo lists), the work plan's files for it (sessions.js planFilesOf) and its
+ * scratch session folders (deletion.js); describeDeletion() says what that is, for the confirmation, and names the
+ * `claude --bg` sessions it started, which are conversations of their own and stay. A temporary conversation is deleted the same way once
  * Agent Tower asks (deleteTemporary, temporary.js). Whether Claude Code trusts a conversation's folder, and marking it
  * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation; in
  * a folder it does not trust, a conversation's program reads the user's settings alone (trust.js startOf()).
@@ -92,6 +93,7 @@ const { createEditorTools } = require('./ide-tools');
 const effortEnv = require('./effort-env');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
+const deletion = require('./deletion');
 const { baseModel, lastRecordOf } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
@@ -709,6 +711,7 @@ function createEngine(ctx = {}) {
       const l = located(id);
       const file = l ? l.file : '';
       const also = l ? sessions.sessionFilesOf(l.home.dir, id) : [];
+      for (const h of homes()) also.push(...deletion.scratchOf(h.dir, id));
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
       for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
       for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
@@ -726,6 +729,7 @@ function createEngine(ctx = {}) {
         const found = l ? [{ kind: 'transcript', ...(sessions.measure(l.file) || { files: 1, bytes: 0 }) }, ...sessions.sessionFilesOf(l.home.dir, id, l.file)] : [];
         const plan = [];
         for (const h of homes()) plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
+        for (const h of homes()) found.push(...deletion.scratchOf(h.dir, id));
         const count = (kind) => found.filter((f) => f.kind === kind).reduce((n, f) => n + f.files, 0);
         const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
         const subs = found.filter((f) => f.kind === 'subagent').reduce((k, f) => { try { return k + fs.readdirSync(f.path).filter((x) => x.endsWith('.jsonl')).length; } catch (_) { return k; } }, 0);
@@ -733,10 +737,13 @@ function createEngine(ctx = {}) {
           ...(l ? [n(1, 'transcript')] : []), ...(subs ? [n(subs, 'sub-agent conversation')] : []),
           ...(count('tool output') ? [n(count('tool output'), 'saved tool output')] : []), ...(count('file checkpoint') ? [n(count('file checkpoint'), 'file checkpoint')] : []),
           ...(plan.some((f) => f.plan) ? ['the work plan'] : []), ...(found.some((f) => f.kind === 'debug log') ? ['the debug log'] : []),
+          ...(found.some((f) => f.kind === 'scratch folder') ? [`its scratch folder (${n(count('scratch folder'), 'file')})`] : []),
         ];
         const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0);
-        const size = bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024 >= 10 ? Math.round(bytes / 1024) : Math.round(bytes / 102.4) / 10)} KB` : `${Math.round(bytes / 104857.6) / 10} MB`;
-        out.push({ sessionId: id, what: `${parts.length ? parts.join(', ') : 'session data'} (${size})` });
+        /* The `claude --bg` sessions it started stay, and the confirmation says so (deletion.js). */
+        const started = l ? deletion.startedBy(l.home.dir, id) : [];
+        const line = `${parts.length ? parts.join(', ') : 'session data'} (${deletion.size(bytes)})`;
+        out.push({ sessionId: id, what: started.length ? `${line}. ${deletion.notDeleted(started)}` : line });
       }
       return out;
     },
