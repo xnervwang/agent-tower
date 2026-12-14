@@ -53,6 +53,8 @@ const COPIED = Object.freeze([
   /* What engine-source.js and module-api.js require for a rename's record of who set the title. */
   'chat/src/host/rename-record.js',
   'chat/src/host/title-record.js',
+  /* The model file a Codex conversation's change gets while no window shows it (host-model-change.js). */
+  'chat/src/host/model-file.js',
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',

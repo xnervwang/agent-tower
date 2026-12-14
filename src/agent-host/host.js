@@ -958,7 +958,7 @@ function createHost(deps) {
   function parts() {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
-        send: (key, text) => handlers.send({ key, text }), actions, runsUnasked: deps.runsUnasked, now, log });
+        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log });
     }
     return moduleParts;
   }

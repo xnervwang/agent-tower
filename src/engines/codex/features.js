@@ -75,4 +75,6 @@ module.exports = [
   require('./outside-changes'),
   /* Actions automatic review denied, and approving one for a retry. */
   require('./approvals'),
+  /* The tool a listed conversation open here waits for an approval of. */
+  require('./waiting-tool'),
 ];

@@ -21,13 +21,15 @@
  *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
  *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
  *                          { outcome: 'submitted' }, or 'notReceived' when the host does not have it open or it waits
- *                          for an approval or an answer (`waiting` true). A message from another conversation
+ *                          for an approval or an answer (`waiting` true). A Codex conversation takes it into the turn
+ *                          that runs, in the words of codex-deliver.js for a refusal. A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`)
- *   setModel(hostKey, { model, effort })
+ *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
- *                          for when it opens (the backend's keepSupervisorChoice)
+ *                          for when it opens (the backend's keepSupervisorChoice). A Codex conversation's model file
+ *                          records the change of supervisor `by` ({ key, title }) for the window that shows it next
  *   rename(hostKey, title, { by, steward })
  *                          { outcome: 'done' } or 'refused' with a reason; it first records who set the title beside
  *                          the plan (chat/src/host/rename-record.js), `by` 'user' or 'supervisor' with its key
@@ -44,6 +46,7 @@
 const path = require('path');
 const sourceIds = require('../source-ids');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
+const codexDeliver = require('./codex-deliver');
 
 const LIST_MS = 15000;
 const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
@@ -76,7 +79,7 @@ function waitingWhy(conv) {
 
 /*
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
- * stateOf(rec), recordOut(rec), send(key, text) (the host's send request), actions (window-actions.js),
+ * stateOf(rec), recordOut(rec), send(key, text, extra) (the host's send request), actions (window-actions.js),
  * runsUnasked(engine) (null when that cannot be told), now(), log(line).
  */
 function createModuleApi(inner) {
@@ -171,8 +174,8 @@ function createModuleApi(inner) {
 
   async function deliver(hostKey, text) {
     const rec = inner.records.get(String(hostKey || ''));
-    if (!rec) return { outcome: 'notReceived', reason: 'it is not running in the conversation host' };
-    const why = waitingWhy(rec.conv);
+    if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
+    const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
     if (why) return { outcome: 'notReceived', reason: why, waiting: true };
     const body = String(text || '');
     let message = false;
@@ -183,7 +186,7 @@ function createModuleApi(inner) {
       return r;
     }
     try {
-      Promise.resolve(inner.send(rec.key, body)).catch(() => {});
+      Promise.resolve(inner.send(rec.key, body, codexDeliver.extra(rec.engine))).catch(() => {});
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }
@@ -194,7 +197,22 @@ function createModuleApi(inner) {
     try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
   };
 
-  async function setModel(hostKey, { model = '', effort = '' } = {}) {
+  /* A Codex conversation's model file records a change made here, which no window shows, for the window that next
+     shows it to tell the user (host-model-change.js). `list` is the models listed already, if any. */
+  async function noteChange(engine, id, to, from, list, by) {
+    if (engine !== 'codex') return;
+    const plan = planOf(engine, id);
+    if (!plan) return;
+    try {
+      let models = Array.isArray(list) ? list : [];
+      if (!models.length) { const b = inner.backend(); models = b && typeof b.listModels === 'function' ? await b.listModels() : []; }
+      require('./host-model-change').noteChange({ dir: path.dirname(plan), sourceId: sourceIdOf(engine), prefix: `${engine}/`, id, models, to, from,
+        by: by && typeof by === 'object' ? by : {}, now, log });
+      log(`the supervisor ${(by && (by.title || by.key)) || ''} changed the model of ${id}, which no window shows: the window that shows it next tells the user`);
+    } catch (e) { log(`the model file of ${id}: ${(e && e.message) || e}`); }
+  }
+
+  async function setModel(hostKey, { model = '', effort = '', by = null } = {}) {
     /* Model ids as the conversation's agent names them: Claude Code's and Codex's without the engine's prefix. */
     const named = (v) => { const s = String(v || ''), e = String(hostKey || '').split(':')[0]; return e && e !== 'opencode' && s.startsWith(`${e}/`) ? s.slice(e.length + 1) : s; };
     const out = (outcome, reason, extra = {}) => {
@@ -209,13 +227,14 @@ function createModuleApi(inner) {
       const id = key.slice(key.indexOf(':') + 1);
       if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');
       const kept = await Promise.resolve(b.keepSupervisorChoice(id, { model: want, effort: level })).catch(() => false);
+      if (kept) await noteChange(key.slice(0, key.indexOf(':')), id, { model: want, effort: level }, null, null, by);
       return kept ? out('set', 'it is not running; it takes the choice when it next opens', { model: want, effort: level }) : out('refused', 'it is not running, and the choice could not be kept');
     }
     const conv = rec.conv;
     const from = { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : '', effort: effortOf(conv) };
     let label = '';
+    let list = [];
     if (want) {
-      let list = [];
       try { list = b && typeof b.listModels === 'function' ? await b.listModels() : []; } catch (_) { list = []; }
       const mine = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && require('../engines/index').engineOfModel(m) === rec.engine);
       const found = mine.find((m) => m.id === want) || mine.find((m) => m.invokeId === want || m.id.endsWith(`/${want}`)) || mine.find((m) => String(m.name || '').toLowerCase() === want.toLowerCase());
@@ -235,7 +254,9 @@ function createModuleApi(inner) {
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
-    return out('set', '', { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level, label, from });
+    const now_ = { model: typeof conv.getModel === 'function' ? String(conv.getModel() || '') : want, effort: effortOf(conv) || level };
+    await noteChange(rec.engine, rec.id, now_, from, list, by);
+    return out('set', '', { ...now_, label, from });
   }
 
   /* The title records beside the plans of each engine's conversations (chat/src/host/title-record.js). */

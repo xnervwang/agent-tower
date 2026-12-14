@@ -7440,16 +7440,19 @@
       api.postMessage({ type: 'prefilled', id: m.id, ok: !!m.text && input.value === want && input.value.endsWith(m.text) });
     } else if (m.type === 'draftMessage') {
       /* A message from another conversation, for the user to send. The chat recognizes its first line only at the top
-         of the box, so a box with text in it is not touched, and the focus does not move. */
+         of the box, so a box with text in it is not touched, and the focus does not move. A Codex page adds it after
+         what the box holds, as Codex's own page does (media/codex-composer.js heldText). */
       const text = typeof m.text === 'string' ? m.text : '';
-      if (input.value.trim()) {
+      const after = !!CX && !!input.value.trim();
+      if (input.value.trim() && !after) {
         api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, busy: true });
       } else {
-        input.value = text;
-        heldLine = text.split('\n')[0];
+        const want = after ? window.CodexComposer.heldText(input.value, text) : text;
+        input.value = want;
+        if (!after) heldLine = text.split('\n')[0];
         saveDraft();
         paintSend();
-        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === text });
+        api.postMessage({ type: 'messageDrafted', id: m.id, ok: !!text && input.value === want });
       }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
