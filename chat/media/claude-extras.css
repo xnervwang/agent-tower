@@ -620,3 +620,9 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--vscode-button-foreground);
   font-weight: 700;
 }
+/* A menu floats over the dialog by its button (media/claude-extras.js placeMenus). */
+.cl-menu.floating {
+  position: fixed;
+  z-index: 1001;
+  margin-top: 0;
+}

@@ -954,6 +954,8 @@
         paintDialog();
         return;
       }
+      /* The engine keeps Agent Tower's work plan plugin and says why: asking about its data first would be in vain. */
+      if (row.workPlan) { uninstallAt(row, row.scope, true); return; }
       p.busy.set(row.id, 'Uninstalling…');
       paintDialog();
       change('pluginList', { id: row.id }).then((data) => {
@@ -1139,7 +1141,23 @@
       const focused = document.activeElement;
       const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
       dialog.content.replaceChildren(...parts);
+      placeMenus();
       if (keep) { const again = dialog.content.querySelector(`.${keep.cls}`); if (again && !again.disabled) { again.focus(); try { again.setSelectionRange(keep.at, keep.at); } catch (_) { /* not a text box */ } } }
+    }
+    /* An open menu floats over the dialog by its button, so the dialog's scrolling cuts none of it off: under the button,
+       or above it where the window has no room below. */
+    function placeMenus() {
+      for (const menu of dialog.content.querySelectorAll('.cl-menu')) {
+        const anchor = menu.parentNode && menu.parentNode.querySelector('button');
+        if (!anchor || typeof anchor.getBoundingClientRect !== 'function' || typeof window === 'undefined') continue;
+        const r = anchor.getBoundingClientRect();
+        menu.classList.add('floating');
+        menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+        const below = window.innerHeight - r.bottom;
+        const tall = menu.offsetHeight || 0;
+        if (tall && below < tall + 8 && r.top > below) { menu.style.top = ''; menu.style.bottom = `${window.innerHeight - r.top + 2}px`; }
+        else { menu.style.bottom = ''; menu.style.top = `${r.bottom + 2}px`; }
+      }
     }
     function onDialogData(m) {
       if (!dialog || m.kind !== dialog.kind || Number(m.seq) !== dialog.seq) return;

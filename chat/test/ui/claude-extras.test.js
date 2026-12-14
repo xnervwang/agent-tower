@@ -639,8 +639,8 @@ test('Uninstall asks about saved data, and the work plan plugin\'s refusal is pu
   assert.equal(row('wp@cc'), undefined);
   byClass(row('agent-work-plan@agent-tower'), 'cl-icon-btn').fire('click');
   byClass(row('agent-work-plan@agent-tower'), 'cl-menu-item').fire('click');
-  p.answer({ ok: true, data: PLUGINS });
-  await settle();
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'pluginUninstall', id: 'agent-work-plan@agent-tower', scope: 'user', keepData: true },
+    'the work plan plugin goes straight to the engine, which refuses it, keeping its data were it to go');
   p.answer({ ok: false, error: { code: 'refused', message: 'Agent Tower keeps this plugin installed, and uninstalling it deletes your plans. Turn it off instead.' } });
   await settle();
   assert.equal(byClass(p.box(), 'cl-subtitle').textContent, "This plugin can't be uninstalled here.");
