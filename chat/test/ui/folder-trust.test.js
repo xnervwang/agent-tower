@@ -7,7 +7,8 @@
  * Tests for the question whether Claude Code trusts a conversation's folder (src/host/claude-folder-trust.js) and the
  * chat panel's side of it: the box asked once for each folder with the engine's words, Trust folder recording the
  * answer through the conversation, Don't trust kept for the window, the program started only once the folder is
- * trusted, a message sent meanwhile going back to the box, and Review trust asking again.
+ * trusted, a message sent meanwhile going back to the box, Review trust asking again, and what a page that is up
+ * holds in its box for want of trust (holdsForTrust, through known()).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -178,6 +179,42 @@ test('a conversation in a trusted folder starts at once and its page gets no lin
   await settle();
   assert.deepEqual([a.started, b.started, trustLines(tabB.panel).pop()], [1, 1, true], 'trusted through one tab: the other starts and its line goes');
   for (const t of [first, tabA, tabB]) t.chat.dispose();
+});
+
+test('known() tells what gate() would resolve to without asking: trusted, this window\'s Don\'t trust, or a box still to come', async () => {
+  const { vscode, asked } = boxes(['Don’t trust']);
+  const gate = createTrustGate({ vscode });
+  const c = claudeConversation();
+  assert.deepEqual([await gate.known(claudeConversation({ trusted: true })), await gate.known({ id: 'x', engine: 'opencode' }), await gate.known(c)],
+    ['trusted', 'trusted', 'ask']);
+  assert.equal(asked.length, 0, 'no box');
+  await gate.gate(c);
+  assert.equal(await gate.known(claudeConversation()), 'declined');
+});
+
+test('a page that is up holds what comes from elsewhere while its folder is not trusted; a page neither shown nor loaded holds nothing', async () => {
+  const { vscode } = boxes(['Don’t trust', 'Trust folder']);
+  const gate = createTrustGate({ vscode });
+  const c = claudeConversation();
+  const { panel, chat } = setup(c, gate);
+  assert.equal(await chat.holdsForTrust(), true, 'shown and not loaded yet, as a tab a supervisor has just opened: its box is still to come');
+  panel.visible = false;
+  assert.equal(await chat.holdsForTrust(), false, 'hidden and never loaded: the engine starts the program with the user\'s settings alone');
+  panel.visible = true;
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  panel.visible = false;
+  assert.equal(await chat.holdsForTrust(), true, "Don't trust in a loaded page");
+  panel.fromPage({ type: 'reviewTrust' });
+  await settle();
+  assert.deepEqual([await chat.holdsForTrust(), c.started], [false, 1], 'trusted: nothing is held');
+  chat.dispose();
+  const ok = setup(claudeConversation({ trusted: true }), gate);
+  assert.equal(await ok.chat.holdsForTrust(), false, 'a folder Claude Code trusts');
+  ok.chat.dispose();
+  const other = setup({ ...claudeConversation(), engine: 'opencode' }, null);
+  assert.equal(await other.chat.holdsForTrust(), false, 'a page without the gate');
+  other.chat.dispose();
 });
 
 test("the page draws Claude Code's line with Review trust and Hide", () => {

@@ -2581,6 +2581,12 @@ function start(context, log, gate, channel, core) {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
+        /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel
+           holdsForTrust). */
+        trustHeld: (id) => {
+          const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id);
+          return chat && typeof chat.holdsForTrust === 'function' ? chat.holdsForTrust() : false;
+        },
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
