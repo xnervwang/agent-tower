@@ -1594,6 +1594,24 @@ test("in the everyday detail mode a file change is a row for each file it touche
   assert.deepEqual(CT.activityGroups(items).map((g) => g.label), ['Edited files'], 'and in the default');
 });
 
+test("a turn's change card, which comes in where the turn first changed a file, does not part the turn's calls into two groups, as on Codex's page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const items = itemsOf([start, echo('c1', 'echo start', 2), done('c1', 3),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: c.txt\n+gamma\n*** End Patch' }, at: 4 }, done('p1', 4),
+    { type: 'other', kind: 'turn/diff/updated', id: 'diff:t', text: 'diff --git a/c.txt b/c.txt\nnew file mode 100644\n--- /dev/null\n+++ b/c.txt\n@@ -0,0 +1 @@\n+gamma', detail: { files: [{ path: 'c.txt', kind: 'add', added: 1, removed: 0 }] }, at: 5 },
+    shell('r1', 'cat README.md', [{ type: 'read', command: 'cat README.md', name: 'README.md', path: 'README.md' }], 6), done('r1', 7),
+    { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'march grocery prices' }, at: 8 }, done('w1', 9)]);
+  const card = items.find((it) => it.otherKind === 'turn/diff/updated');
+  assert.equal(CT.groupRole(card), 'card');
+  const groups = CT.activityGroups(items);
+  assert.deepEqual(groups.map((g) => g.label), ['Edited a file, read files, ran a command, searched the web']);
+  assert.ok(!groups[0].ids.includes(card.id), 'the card is not in the group');
+  const image = { type: 'toolCall', id: 'v1', name: 'read', input: { path: 'chart.png' }, at: 10 };
+  const shown = itemsOf([start, echo('c1', 'echo one', 2), done('c1', 3), { type: 'other', kind: 'turn/diff/updated', id: 'diff:t', text: 'x', detail: { files: [] }, at: 4 },
+    echo('c2', 'echo two', 5), done('c2', 6), image, done('v1', 11)]);
+  assert.deepEqual(CT.imageGalleries(shown).map((g) => [g.ids.length, !!g.after]), [[1, true]], 'nor does it part the group a gallery follows');
+});
+
 test("in the everyday detail mode a running line speaks of a command only as one, and of a search with its words in quotes, as Codex's page writes them there", () => {
   const start = { type: 'turnStart', turnId: 't', at: 1 };
   const search = (id, query) => shell(id, `rg -n '${query}' report.py`, [{ type: 'search', command: `rg -n '${query}' report.py`, query, path: 'report.py' }], 4);

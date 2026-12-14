@@ -600,13 +600,16 @@
    * What a row is to the groups of calls: 'mcp', 'edit', 'explore', 'command', 'web' or 'tool' for a call the group
    * counts; 'skip' for one it holds without counting (a reasoning summary, a plan update, a sleep, a row that shows
    * nothing); 'image' for a look at an image, which neither ends the group nor goes in it, as Codex's page shows the
-   * images a turn looked at after the group (imageGalleries); 'break' for any other, which ends the group. A sleep is
-   * not in Codex's page's log, so the calls on either side of it are one group there.
+   * images a turn looked at after the group (imageGalleries); 'card' for the turn's change card (Codex's
+   * turn/diff/updated), which comes in where the turn first changed a file and neither ends the group nor goes in it,
+   * as Codex's page keeps it out of the turn's calls and draws it after the reply; 'break' for any other, which ends the
+   * group. A sleep is not in Codex's page's log, so the calls on either side of it are one group there.
    */
   function groupRole(it) {
     if (!it) return 'break';
     if (it.hidden === true) return 'skip';
     if (it.kind === 'reasoning' || (it.kind === 'other' && it.otherKind === 'reasoning')) return 'skip';
+    if (it.kind === 'other' && it.otherKind === 'turn/diff/updated') return 'card';
     if (it.kind === 'permission' && it.decision) return 'skip';
     if (it.kind !== 'tool') return 'break';
     const name = String(it.name || '');
@@ -761,7 +764,7 @@
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || !it.id) continue;
       const role = groupRole(it);
-      if (role === 'image') { if (cur && it.turn !== cur.turn) close(false); continue; }
+      if (role === 'image' || role === 'card') { if (cur && it.turn !== cur.turn) close(false); continue; }
       if (role === 'break' || (cur && it.turn !== cur.turn)) { close(false); if (role === 'break') continue; }
       if (role === 'skip' && !cur) continue;
       if (!cur) cur = { turn: it.turn, rows: [] };
@@ -784,6 +787,7 @@
       if (!it || !it.id) continue;
       if (it.kind === 'user' || (gallery && it.turn !== gallery.turn)) gallery = null;
       const role = groupRole(it);
+      if (role === 'card') continue;
       if (role === 'image') {
         if (run && it.turn !== run.turn) run = null;
         if (gallery) { gallery.ids.push(it.id); continue; }
