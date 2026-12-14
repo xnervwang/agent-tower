@@ -823,6 +823,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
 <script src="${media('view-state.js')}"></script>
+<script src="${media('slash-match.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>

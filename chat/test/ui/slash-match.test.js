@@ -1,0 +1,93 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The "/" menu of a conversation's page matches and orders commands as the agent's own panel does (media/slash-match.js):
+ *   Codex          Codex's matcher, the same function as on Codex's home page: a command by its title, name, Codex's id
+ *                  or its search aliases, the best first and then by title
+ *   Claude Code    the command menu of Claude Code's panel: a fuzzy search of name, id and description, an exact name
+ *   and OpenCode   first, then names starting with the words, then the rest; a group comes where its best command does;
+ *                  with a good match first, the commands the search only came near are left out
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer.js');
+const M = require('../../media/slash-match.js');
+const HOME = require('../../media/codex-home.js');
+const CH = require('../../media/codex-chrome.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const rows = (list) => list.map((c) => `${c.page ? 'page' : 'agent'}:${c.name}`);
+
+test('a Codex page matches "/" as Codex\'s menu does, with the home page\'s function', () => {
+  const agent = [{ name: 'compact', description: 'Summarize the conversation to free context' },
+    { name: 'init', description: 'Create an AGENTS.md file with instructions for Codex' },
+    { name: 'review', description: 'Review uncommitted changes or compare against a branch' },
+    { name: 'sketch', description: 'Draw a sketch', searchAliases: ['draw', 'drawing'] }];
+  const page = [{ name: 'ide', description: 'Tell Codex the editor\'s state' }, { name: 'plan', description: 'Turn plan mode on' }];
+  const how = { agentName: 'Codex', titleOf: CH.slashTitle };
+  const names = (q) => C.slashItems(agent, page, q, how).map((c) => c.name);
+  assert.deepEqual(names('in'), ['init', 'sketch'], 'Init, and Sketch by its alias "drawing"');
+  assert.deepEqual(names('pm'), ['plan'], 'a later word\'s start of its title, Plan mode');
+  assert.deepEqual(names('ic'), ['ide'], 'IDE context');
+  assert.deepEqual(names('agents'), [], 'not by its description');
+  assert.deepEqual(rows(C.slashItems(agent, page, '', how)), ['page:ide', 'page:plan', 'agent:compact', 'agent:init', 'agent:review', 'agent:sketch'], 'all of them as given with no words');
+  /* One matcher for both pages. */
+  assert.equal(HOME.slashMatcher('pm')('Plan mode'), M.codexMatcher('pm')('Plan mode'));
+  assert.equal(HOME.slashScore('ic', { name: 'IDE context', match: 'ide-context' }), M.codexScore('ic', ['IDE context', 'ide-context']));
+  const home = read('media', 'codex-home.js');
+  assert.ok(!/const SEPARATORS|function wordStart/.test(home), 'the home page keeps no copy of it');
+  assert.match(home, /const slashMatcher = \(words\) => matchOf\(\)\.codexMatcher\(words\);/);
+});
+
+const CLAUDE = [
+  { name: 'review', description: 'Review a pull request' },
+  { name: 'security-review', description: 'Complete a security review of the pending changes on the current branch' },
+  { name: 'compact', description: 'Clear conversation history but keep a summary in context' },
+  { name: 'init', description: 'Initialize a new CLAUDE.md file with codebase documentation' },
+  { name: 'fork', description: 'Fork the conversation at this point' },
+  { name: 'review-pr', description: 'Review the open pull request' },
+];
+const PAGE = [{ name: 'focus', description: 'Show only your messages and the last reply of each turn' }, { name: 'model', description: 'Choose the model' }];
+
+test('a Claude Code page matches and orders "/" as the command menu of Claude Code\'s panel does', () => {
+  const how = { agentName: 'Claude Code' };
+  const list = (q) => rows(C.slashItems(CLAUDE, PAGE, q, how));
+  assert.deepEqual(list(''), ['page:focus', 'page:model', 'agent:compact', 'agent:fork', 'agent:init', 'agent:review', 'agent:review-pr', 'agent:security-review'],
+    'with no words the page\'s first, then the agent\'s by name');
+  assert.deepEqual(list('review'), ['agent:review', 'agent:review-pr', 'agent:security-review'], 'the name typed in full first, then its family, then the rest');
+  assert.deepEqual(list('rev'), ['agent:review', 'agent:review-pr', 'agent:security-review'], 'names starting with the words before one holding them');
+  assert.deepEqual(list('fo'), ['agent:fork', 'page:focus'], 'the agent\'s group first, its best command being the better match');
+  assert.deepEqual(list('comapct'), ['agent:compact'], 'a letter out of place is still found');
+  assert.deepEqual(list('sec'), ['agent:security-review']);
+  /* The search comes near /diff by its id, slash-command-diff; with /compact a good match first, it is left out. */
+  const two = [{ name: 'compact', description: 'Compact the conversation' }, { name: 'diff', description: 'Show the diff' }];
+  assert.ok(M.grade('c', 'slash-command-diff') > 0);
+  assert.deepEqual(C.filterCommands(two, 'c', undefined, how).map((c) => c.name), ['compact']);
+  /* A switch of the page's Model section, by its label, after the page's other commands. */
+  const page = [...PAGE, { name: 'thinking', label: 'Thinking', toggle: true, section: 'Model', description: 'Think before replying' }];
+  assert.deepEqual(rows(C.slashItems(CLAUDE, page, 'thin', how)), ['page:thinking']);
+  assert.deepEqual(rows(C.slashItems([], page, '', how)), ['page:focus', 'page:model', 'page:thinking']);
+});
+
+test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
+  const agent = [{ name: 'undo', description: 'undo the last message' }, { name: 'init', description: 'create/update AGENTS.md' },
+    { name: 'review', description: 'review changes [commit|branch|pr], defaults to uncommitted' }];
+  const names = (q) => C.slashItems(agent, [], q, { agentName: 'OpenCode' }).map((c) => c.name);
+  assert.deepEqual(names(''), ['init', 'review', 'undo'], 'by name');
+  assert.deepEqual(names('reviw'), ['review'], 'a letter missing');
+  assert.deepEqual(names('u'), ['undo', 'init'], 'a name starting with it, then a description holding it');
+  assert.deepEqual(names('agents'), ['init'], 'by its description');
+});
+
+test('both pages load the matcher, and a conversation\'s page tells it the agent', () => {
+  const panel = read('src', 'ui', 'chat-panel.js');
+  assert.ok(panel.indexOf("media('slash-match.js')") > 0 && panel.indexOf("media('slash-match.js')") < panel.indexOf("media('composer.js')"), 'before composer.js');
+  assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'\]/);
+  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null \}\)/);
+});

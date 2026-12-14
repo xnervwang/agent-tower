@@ -7,10 +7,11 @@
  * The chat page's logic that needs no DOM, so the tests can require it. The page loads it as window.ChatComposer.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch);
+  if (node) module.exports = api;
   else root.ChatComposer = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (matchOf) => {
   /* A command being typed: `/` at the very start of the input and no space before the caret. */
   /* The most commands the slash menu lists for one query. */
   const COMMANDS_SHOWN = 300;
@@ -24,31 +25,82 @@
     return { start: 0, end: at, query: head.slice(1) };
   }
 
-  /* Commands matching a query, best first: name prefix, then name substring, then description substring; the menu
-     scrolls through all of them, as Claude Code's panel lists every command. */
-  function filterCommands(commands, query, limit = COMMANDS_SHOWN) {
-    const q = String(query || '').toLowerCase();
-    const list = Array.isArray(commands) ? commands.filter((c) => c && typeof c.name === 'string') : [];
-    const score = (c) => {
-      const n = c.name.toLowerCase();
-      if (n.startsWith(q)) return 0;
-      if (n.includes(q)) return 1;
-      return String(c.description || '').toLowerCase().includes(q) ? 2 : -1;
-    };
-    return list.map((c, i) => [score(c), i, c]).filter((x) => x[0] >= 0)
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
+  /* The agent whose menus match as Codex's does; every other agent's match as Claude Code's panel does. */
+  const CODEX = 'Codex';
+  const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
+
+  /* A command as Claude Code's panel holds one in its menu (slash-match.js claudeMenu): a switch by its label, any
+     other as a slash command, "/<name>" with the id "slash-command-<name>". */
+  function asClaude(c) {
+    const toggle = typeof c.toggle === 'boolean';
+    return { label: toggle ? String(c.label || c.name) : `/${c.name}`, id: toggle ? c.name : `slash-command-${c.name}`,
+      description: String(c.description || ''), ...(Array.isArray(c.aliases) ? { aliases: c.aliases } : {}), src: c };
   }
 
-  /* The page's commands and the agent's for `query`; an agent's command hides the page's of its name, except one the
-     page marks `over`, which stands in for the agent's (a command of Claude Code's terminal that its program does not
-     run for a chat page). */
-  function slashItems(agent, page, query) {
-    const named = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name);
+  /*
+   * The groups of commands ({ page, list }, in their order with no words) that answer `query`, in the order the menu
+   * lists them, as the menu of the agent named `agentName` matches:
+   *   Codex          each group's commands that slash-match.js codexScore gives a score by their title (`titleOf`, the
+   *                  title a Codex page shows them by), name, Codex's id or any of their `searchAliases`, the best first
+   *                  and then by title
+   *   any other      as Claude Code's panel (slash-match.js claudeMenu): the agent's commands by name, as the panel
+   *                  lists its slash commands, a page command of a section of its own (`section`) in that section after
+   *                  the page's others; with words the groups in the order of their best command
+   */
+  function matchGroups(groups, query, { agentName, titleOf } = {}) {
+    const M = matchOf();
+    const words = String(query || '').trim();
+    if (agentName === CODEX) {
+      if (!words) return groups;
+      const title = (c) => (typeof titleOf === 'function' && titleOf(c)) || c.name;
+      const id = (c) => (Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '');
+      const byTitle = (a, b) => (title(a) < title(b) ? -1 : title(a) > title(b) ? 1 : 0);
+      const names = (c) => [title(c), c.name, id(c), ...(Array.isArray(c.searchAliases) ? c.searchAliases : [])];
+      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: M.codexScore(words, names(c)) })).filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s || byTitle(a.c, b.c)).map((x) => x.c) }));
+    }
+    const sections = [];
+    groups.forEach((g, at) => {
+      const items = g.list.map(asClaude);
+      if (!g.page) items.sort((a, b) => a.label.localeCompare(b.label));
+      const own = new Map([['', []]]);
+      for (const it of items) {
+        const s = typeof it.src.section === 'string' ? it.src.section : '';
+        if (!own.has(s)) own.set(s, []);
+        own.get(s).push(it);
+      }
+      for (const [s, list] of own) sections.push([`${at}:${s}`, list]);
+    });
+    const found = M.claudeMenu(sections, query);
+    const order = [];
+    for (const [key] of found) {
+      const at = Number(key.slice(0, key.indexOf(':')));
+      if (!order.includes(at)) order.push(at);
+    }
+    return order.map((at) => {
+      const mine = found.filter(([key]) => key.startsWith(`${at}:`));
+      const plain = mine.filter(([key]) => key === `${at}:`);
+      return { ...groups[at], list: [...plain, ...mine.filter(([key]) => key !== `${at}:`)].flatMap(([, list]) => list.map((it) => it.src)) };
+    });
+  }
+
+  /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,
+     as Claude Code's panel lists every command. */
+  function filterCommands(commands, query, limit = COMMANDS_SHOWN, how = {}) {
+    const [g] = matchGroups([{ page: false, list: named(commands) }], query, how);
+    return g ? g.list.slice(0, limit) : [];
+  }
+
+  /* The page's commands and the agent's for `query`, matched as the agent's menu matches (matchGroups, with `how`); an
+     agent's command hides the page's of its name, except one the page marks `over`, which stands in for the agent's (a
+     command of Claude Code's terminal that its program does not run for a chat page). */
+  function slashItems(agent, page, query, how = {}) {
     const over = new Set(named(page).filter((c) => c.over === true).map((c) => c.name.toLowerCase()));
     const theirs = named(agent).filter((c) => !over.has(c.name.toLowerCase()));
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()));
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()));
-    return [...filterCommands(own, query).map((c) => ({ ...c, page: true })), ...filterCommands(theirs, query).map((c) => ({ ...c, page: false }))];
+    return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
+      .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
 
   /* What Enter does with the slash menu open, as in Claude Code's panel: `{ pick }`, the item to take, when the user

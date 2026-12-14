@@ -62,7 +62,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'codex-home.js'].map((f) => {
+    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js'].map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
