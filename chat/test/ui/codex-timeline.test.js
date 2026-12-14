@@ -1062,7 +1062,7 @@ test("only a conversation's first turn says Starting chat before Thinking, as Co
   const think = f.line(/\bcx-think-line\b/);
   assert.equal(findIn(think, /cx-line-label/).textContent, 'Thinking', 'a later turn says Thinking at once');
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /const STARTING_MS = 450;/, "Starting chat for about half a second, as Codex's page shows it");
+  assert.match(SRC, /const STARTING_MS = 425;/, "Starting chat for about 425 ms, as Codex's page shows it");
 });
 
 test("a later turn says Thinking the moment it starts, with no time of its own, as Codex's page shows a turn in progress", () => {
@@ -1086,7 +1086,7 @@ test("a later turn says Thinking the moment it starts, with no time of its own, 
   assert.equal(findIn(first.line(/\bcx-think-line\b/), /cx-line-label/).textContent, 'Starting chat');
 });
 
-test("a conversation's first message says Starting chat the moment it shows, until its turn is in progress and 450 ms have passed, then Thinking, as Codex's page says it with the message while it creates the chat", () => {
+test("a conversation's first message says Starting chat the moment it shows, until its turn is in progress and 425 ms have passed, then Thinking, as Codex's page says it with the message while it creates the chat", () => {
   let t = 1000;
   let evs = [{ type: 'userMessage', text: 'First.', at: 1000 }];
   const state = () => vm.reduceAll(evs, codex(), 1000);
@@ -1102,7 +1102,7 @@ test("a conversation's first message says Starting chat the moment it shows, unt
   assert.equal(label(f), 'Starting chat', 'its turn started');
   t = 1300;
   f.paint();
-  assert.equal(label(f), 'Starting chat', 'for 450 ms from the message');
+  assert.equal(label(f), 'Starting chat', 'for 425 ms from the message');
   /* The log drawn again meanwhile keeps the time from the message. */
   const again = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
   again.paint();

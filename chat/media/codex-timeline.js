@@ -1924,8 +1924,8 @@
 
     /* How long a conversation's first turn says Starting chat at least, from the moment its message shows, before
        Thinking: as long as Codex's page takes from showing that message to its turn being in progress, which is when it
-       says Thinking in its place (396-566 ms on the page, about 455 in the middle). */
-    const STARTING_MS = 450;
+       says Thinking in its place (337-566 ms over ten first turns on the page, 424 in the middle). */
+    const STARTING_MS = 425;
     /* How long a first message that waits for its turn says Starting chat at most: one whose turn ended before it began
        without an error (stopped at once) stays the log's last row, in no turn, and would say it for good. */
     const WAIT_MAX_MS = 60000;
