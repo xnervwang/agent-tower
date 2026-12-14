@@ -520,6 +520,82 @@ test("an MCP server's form is laid out as Codex's page lays it out: its words wi
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
 });
 
+test("a command still running once its turn was stopped ends its card as Codex's page ends it: No output, then Background terminal status unknown; once it ends, as chat.js ends it", () => {
+  const mk = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let evs = [{ type: 'userMessage', text: 'Sleep.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', "/bin/bash -lc 'sleep 120; echo late'", [{ type: 'unknown', command: 'sleep 120; echo late' }], 2),
+    /* Codex runs it on as a background terminal past the turn's end. */
+    { type: 'background', id: 'c1', kind: 'shell', title: 'sleep 120; echo late', status: 'running', at: 3 }, { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 5 }];
+  const f = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  f.entries();
+  const row = [...f.rows.values()].find((r) => r.item.kind === 'tool');
+  /* The card chat.js draws: its output box, and the line under it, a tick and its words. */
+  row.outBox = mk('div', 'tool-row tool-out');
+  row.outBox.hidden = true;
+  row.outPre = mk('pre');
+  row.outBox.append(row.outPre);
+  const tick = mk('span', 'codicon codicon-check');
+  row.endWords = mk('span', '', '');
+  row.endLine = mk('div', 'tool-end');
+  row.endLine.append(tick, row.endWords);
+  row.endLine.hidden = true;
+  row.el.append(row.outBox, row.endLine);
+  f.paint();
+  assert.equal(row.item.state, 'running', 'Codex has not said it ended');
+  assert.deepEqual([row.name.textContent, row.summary.textContent], ['Background terminal status unknown', ''], 'its row, as it was');
+  assert.deepEqual([row.outBox.hidden, row.outBox.classList.contains('no-output'), row.outPre.textContent], [false, true, 'No output'], 'its card: No output');
+  assert.deepEqual([row.endLine.hidden, tick.hidden, row.endWords.textContent, row.endLine.classList.contains('cx-unknown')], [false, true, 'Background terminal status unknown', true],
+    'and under it, Background terminal status unknown, with no tick');
+  /* Codex says it ended: the card ends as chat.js ends it. */
+  evs = [...evs, done('c1', 130, 'late')];
+  row.endWords.textContent = 'Success';
+  tick.hidden = false;
+  f.paint();
+  assert.deepEqual([row.endLine.classList.contains('cx-unknown'), row.endWords.textContent, tick.hidden], [false, 'Success', false]);
+  assert.equal(CT.UNKNOWN_END, 'Background terminal status unknown');
+  assert.match(CSS, /body\.cx-tl #log \.tool-end\.cx-unknown \{\n  justify-content: flex-start;\n  padding: 2px 10px 4px;\n  border-top: 0;/, 'on the left, as Codex\'s page writes it');
+  assert.match(CSS, /body\.cx-tl #log \.tool-out\.no-output pre \{\n  font-family: var\(--vscode-editor-font-family, monospace\);\n  font-weight: 500;/, "No output in the card's own type");
+});
+
+test("a question Codex asked, once answered, is one folded row of the turn's work, Asked N questions, and opened each question with its answer or No answer provided, as Codex's page draws it", () => {
+  const mk = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const Q = 'Which colour should the chart use?';
+  const schema = { type: 'object', properties: { color: { type: 'string', title: 'Colour', description: Q, oneOf: [{ const: 'Red', title: 'Red' }, { const: 'Blue', title: 'Blue' }] } }, required: ['color'] };
+  const asked = (more) => itemsOf([{ type: 'userMessage', text: 'Draw.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'question', requestId: 'q1', schema, message: Q, at: 2 }, ...more])
+    .find((it) => it.kind === 'question');
+  const skipped = asked([{ type: 'questionSettled', requestId: 'q1', action: 'decline' }]);
+  assert.deepEqual(CT.askedAnswers(skipped, null), [{ question: Q, answer: null }], 'skipped: no answer');
+  assert.deepEqual(CT.askedAnswers({ ...skipped, decision: 'answered' }, { color: 'Blue' }), [{ question: Q, answer: 'Blue' }], 'answered: the option picked');
+  assert.deepEqual(CT.askedAnswers({ ...skipped, decision: 'answered' }, null), [{ question: Q, answer: undefined }], 'answered with answers not known: the question alone');
+  assert.deepEqual([CT.askedWords(1), CT.askedWords(2), CT.NO_ANSWER], ['Asked 1 question', 'Asked 2 questions', 'No answer provided']);
+  /* The page: chat.js's card of the skipped question. */
+  const page = CT.create({ el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), entries: () => [], head: () => null, now: () => 50 });
+  const entry = { el: mk('div', 'question settled tl decision-dismissed'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}) };
+  entry.el.append(mk('div', 'perm-title', Q), entry.actions);
+  entry.item = skipped;
+  page.paintRequest(entry, skipped);
+  const line = findIn(entry.el, /\bcx-asked-row\b/);
+  const qa = findIn(entry.el, /\bcx-asked-qa\b/);
+  assert.ok(entry.el.classList.contains('cx-asked'), "chat.js's card put away under the row");
+  assert.deepEqual([findIn(line, /cx-line-label/).textContent, line.getAttribute('aria-expanded'), qa.hidden], ['Asked 1 question', 'false', true], 'one folded row');
+  line.listeners.click[0]({ stopPropagation: () => {} });
+  assert.deepEqual([line.getAttribute('aria-expanded'), qa.hidden], ['true', false], 'opened');
+  const pair = qa.children[0];
+  assert.deepEqual(pair.children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a cx-asked-none', 'No answer provided']], 'the question, and No answer provided');
+  /* Answered through its form: the option picked. */
+  const answered = { ...skipped, decision: 'answered', action: 'accept' };
+  const two = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({ color: 'Blue' }), item: answered };
+  page.paintRequest(two, answered);
+  findIn(two.el, /\bcx-asked-row\b/).listeners.click[0]({ stopPropagation: () => {} });
+  assert.deepEqual(findIn(two.el, /\bcx-asked-qa\b/).children[0].children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a', 'Blue']]);
+  /* While it waits, no row. */
+  const open = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}), item: asked([]) };
+  page.paintRequest(open, open.item);
+  assert.equal(findIn(open.el, /\bcx-asked-row\b/), undefined);
+  assert.match(CSS, /body\.cx-tl #log \.question\.cx-asked > :not\(\.cx-asked-row\):not\(\.cx-asked-qa\) \{\n  display: none !important;/);
+  assert.match(CSS, /\.cx-asked-q,\n\.cx-asked-a\.cx-asked-none \{\n  color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/, 'the question and No answer provided at 65%');
+});
+
 test("while an MCP server's form waits, the call that asked for it is drawn neither in a group nor as a row, and once the form is answered it is, as Codex's page shows it", () => {
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const call = { type: 'toolCall', id: 'm1', name: 'ledger_import_statement', input: { file: 'march.csv' }, at: 2,

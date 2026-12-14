@@ -279,6 +279,9 @@
       try { const h = new URL(u).hostname.toLowerCase(); return h !== 'localhost' && !h.startsWith('127.'); } catch (_) { return false; }
     });
   }
+  /* What Codex's page says of a command still running once its turn was stopped, its end not known: on its row and
+     under its card. */
+  const UNKNOWN_END = 'Background terminal status unknown';
   /*
    * A call's row in Codex's words: { name, summary, icon, after? }, the name in front, the rest after it, the codicon
    * that stands for the icon Codex's page puts before the row, and `after`, words that follow the rest however much of
@@ -317,7 +320,7 @@
        running once the user stopped its turn is a background terminal whose end Codex has not confirmed, which Codex's
        page names so, without the command, until it ends. */
     if (it.state === 'aborted') return { name: 'Stopped', summary: command, icon: ICONS.stopped };
-    if (it.state === 'running' && stopped) return { name: 'Background terminal status unknown', summary: '', icon: ICONS.stopped };
+    if (it.state === 'running' && stopped) return { name: UNKNOWN_END, summary: '', icon: ICONS.stopped };
     const icon = webCommand(command) ? ICONS.webCommand : ICONS.command;
     if (command && it.state === 'error') return declined ? { name: 'Declined', summary: command, icon } : { name: 'Command failed', summary: `(${command})`, icon };
     if (it.state === 'running') {
@@ -826,6 +829,30 @@
     const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
     return { title: form.message, line: `${form.name} requested information`, result };
   }
+  /* A question Codex asked, once answered, as Codex's page lists it under its row: [{ question, answer }] for each of
+     its questions (a field, not the box for an answer of one's own), the question's words (the field's description,
+     else its title) and its answer, the label of the option picked or the words typed in its own box, null when it got
+     none (a question skipped), undefined when it was answered with answers not known here (a conversation reopened
+     whose history does not give them). `values` are the answers by field key, as the form gives them. */
+  function askedAnswers(item, values) {
+    const fields = (item && Array.isArray(item.fields) ? item.fields : []).filter((f) => f && f.key != null && !f.otherOf);
+    if (!(values && typeof values === 'object') && item && item.decision === 'answered') return fields.map((f) => ({ question: String(f.description || f.title || ''), answer: undefined }));
+    const v = values && typeof values === 'object' ? values : {};
+    const label = (f, x) => ((Array.isArray(f.options) ? f.options : []).find((o) => o && o.value === x) || { label: String(x) }).label;
+    return fields.map((f) => {
+      const own = f.otherKey && typeof v[f.otherKey] === 'string' ? v[f.otherKey].trim() : '';
+      const raw = v[f.key];
+      let answer = own || null;
+      if (!answer && Array.isArray(raw) && raw.length) answer = raw.map((x) => label(f, x)).join(', ');
+      else if (!answer && f.type === 'boolean' && typeof raw === 'boolean') answer = raw ? 'Yes' : 'No';
+      else if (!answer && raw != null && !Array.isArray(raw) && String(raw).trim()) answer = label(f, raw);
+      return { question: String(f.description || f.title || ''), answer };
+    });
+  }
+  /* The row of a question Codex asked once it is answered, in the words of Codex's page. */
+  const askedWords = (n) => `Asked ${n} question${n === 1 ? '' : 's'}`;
+  /* The words of a question that got no answer, as Codex's page writes them in its place. */
+  const NO_ANSWER = 'No answer provided';
   /* The calls an MCP server's form waits on, as a Set of their ids: while a form is not answered, the call still running
      that asked for it (the one whose question it is, `questionItem`), or where no call names it, each call of the form's
      server still running in the form's turn. Codex's page draws none of them while the form waits, only the form's own
@@ -999,6 +1026,24 @@
       if (item.name === 'apply_patch' && item.change && entry.diffBox && entry.cxDiffFor !== item.change) {
         entry.cxDiffFor = item.change;
         drawDiff(entry.diffBox, item.change);
+      }
+      /* A command still running once the user stopped its turn ends its card as Codex's page ends the card of a command
+         whose turn was stopped before its end was known: its output, else No output, and under it Background terminal
+         status unknown in place of how it ended. Once Codex says it ended, the card ends as chat.js ends it. */
+      if (shell && !explored && entry.outBox && entry.outPre && entry.endLine && entry.endWords) {
+        const unknown = item.state === 'running' && stoppedNow.has(item.turn);
+        entry.endLine.classList.toggle('cx-unknown', unknown);
+        if (unknown) {
+          if (!String(item.result || '').trim()) {
+            entry.outBox.hidden = false;
+            entry.outBox.classList.add('no-output');
+            put(entry.outPre, 'No output');
+          }
+          entry.endLine.hidden = false;
+          const tickMark = entry.endLine.children && entry.endLine.children[0];
+          if (tickMark && tickMark !== entry.endWords) tickMark.hidden = true;
+          put(entry.endWords, UNKNOWN_END);
+        }
       }
       /* The row says what it does; its state word and line count are Codex's card's, not the row's. */
       if (entry.state && !entry.state.classList.contains('declined') && (!item.change || item.name === 'apply_patch')) entry.state.replaceChildren();
@@ -1315,6 +1360,51 @@
       }
       entry.cancel.hidden = true;
       entry.cxSkip.disabled = !open;
+      paintAsked(entry, item);
+    }
+    /*
+     * A question Codex asked, once answered, as Codex's page draws it among the turn's work: one folded row, its icon and
+     * "Asked N questions"; opened, each question in grey and its answer under it, or "No answer provided" in grey for
+     * one skipped (askedAnswers). The answers are those the question came with, else those its form was sent with.
+     * chat.js's card is put away under the row (codex-timeline.css).
+     */
+    function paintAsked(entry, item) {
+      const done = !!item.decision && !item.approval && !item.suggestion && !entry.approvalCard && !entry.suggestionCard;
+      entry.el.classList.toggle('cx-asked', done);
+      if (!done) { if (entry.cxAskedRow) { entry.cxAskedRow.hidden = true; entry.cxAskedQa.hidden = true; } return; }
+      if (!entry.cxAskedRow) {
+        entry.cxAskedRow = el('div', 'cx-form-row cx-asked-row');
+        entry.cxAskedRow.setAttribute('role', 'button');
+        entry.cxAskedRow.tabIndex = 0;
+        const mark = el('span', 'cx-row-icon');
+        mark.append(icon('question'));
+        entry.cxAskedLabel = el('span', 'cx-line-label');
+        entry.cxAskedRow.append(mark, entry.cxAskedLabel, el('span', 'chev'));
+        entry.cxAskedQa = el('div', 'cx-asked-qa');
+        const toggle = () => { entry.cxAskedOpen = !entry.cxAskedOpen; paintAsked(entry, entry.item || item); };
+        entry.cxAskedRow.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        entry.cxAskedRow.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
+        entry.el.prepend(entry.cxAskedQa);
+        entry.el.prepend(entry.cxAskedRow);
+      }
+      const values = item.answer && typeof item.answer === 'object' ? item.answer
+        : item.decision === 'answered' && typeof entry.values === 'function' ? entry.values() : null;
+      const list = askedAnswers(item, values);
+      put(entry.cxAskedLabel, askedWords(list.length));
+      entry.cxAskedRow.hidden = false;
+      entry.cxAskedRow.classList.toggle('open', !!entry.cxAskedOpen);
+      entry.cxAskedRow.setAttribute('aria-expanded', entry.cxAskedOpen ? 'true' : 'false');
+      entry.cxAskedQa.hidden = !entry.cxAskedOpen;
+      const key = JSON.stringify(list);
+      if (entry.cxAskedKey !== key) {
+        entry.cxAskedKey = key;
+        entry.cxAskedQa.replaceChildren(...list.map((x) => {
+          const pair = el('div', 'cx-asked-pair');
+          pair.append(el('span', 'cx-asked-q', x.question));
+          if (x.answer !== undefined) pair.append(el('span', x.answer === null ? 'cx-asked-a cx-asked-none' : 'cx-asked-a', x.answer === null ? NO_ANSWER : x.answer));
+          return pair;
+        }));
+      }
     }
     function skip(entry) {
       if (!entry || !entry.item || entry.item.decision || entry.sent || !deps.api) return;
@@ -1948,6 +2038,7 @@
       const items = entries.map((e) => e.item);
       const byId = new Map(entries.map((e) => [e.item.id, e]));
       bgRows = backgroundRows();
+      const stoppedBefore = stoppedNow;
       stoppedNow = stoppedTurns(items);
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const folds = workFolds(items);
@@ -1986,6 +2077,11 @@
       const turned = new Set([...exploring].filter((id) => !exploringNow.has(id)).concat([...exploringNow].filter((id) => !exploring.has(id))));
       exploringNow = exploring;
       for (const e of entries) if (!e.cxPart && turned.has(e.item.id)) { const own = e.cxEntry || e; paintTool(own, own.item); }
+      /* A call still running whose turn the user has just stopped is drawn again at once (its words and card, paintTool). */
+      for (const e of entries) {
+        const it = e.item;
+        if (!e.cxPart && it.kind === 'tool' && it.state === 'running' && stoppedNow.has(it.turn) !== stoppedBefore.has(it.turn) && !turned.has(it.id)) { const own = e.cxEntry || e; paintTool(own, own.item); }
+      }
       for (const e of entries) if (e.cxPart) paintPart(e.cxPart, e.item);
       const inWork = new Map();
       for (const f of folds.values()) for (const id of f.ids) inWork.set(id, f.turn);
@@ -2219,7 +2315,7 @@
     return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
   }
 
-  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, clockName, reasoningTitle,
+  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
-    requestButtons, headedRequest, mcpForm, formWords, heldCalls, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
+    requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

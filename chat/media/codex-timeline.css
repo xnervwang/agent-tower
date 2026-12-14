@@ -774,6 +774,19 @@ body.cx-tl .question.cx-form .perm-actions > .q-submit {
   padding: 3px 10px;
   border-radius: 999px;
 }
+/* A command's card that says No output says it in the card's own type, medium weight, as Codex's page writes it; a
+   command whose turn was stopped while it ran, its end not known, ends its card with Background terminal status unknown
+   in the page's own type, on the left, as Codex's page ends that card. */
+body.cx-tl #log .tool-out.no-output pre {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-weight: 500;
+}
+body.cx-tl #log .tool-end.cx-unknown {
+  justify-content: flex-start;
+  padding: 2px 10px 4px;
+  border-top: 0;
+  font-size: var(--vscode-font-size, 13px);
+}
 /* A form waiting for its answer has a line in the log saying the server requests information; answered, the form is
    one folded row saying it requested information, whose opening shows the server's words in grey and the answer under
    them. */
@@ -831,6 +844,39 @@ body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
 .cx-form-row[hidden],
 .cx-form-qa[hidden],
 .cx-form-asked[hidden] {
+  display: none;
+}
+/* A question Codex asked, once answered, is one folded row of the turn's work saying how many it asked, as Codex's page
+   draws it; opened, each question in the text's colour at 65% with its answer under it in the text's own, or No answer
+   provided at 65% for one skipped, 4px apart, 12px between questions, under the row's icon. chat.js's card is put away. */
+body.cx-tl #log .question.cx-asked {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+body.cx-tl #log .question.cx-asked > :not(.cx-asked-row):not(.cx-asked-qa) {
+  display: none !important;
+}
+.cx-asked-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-asked-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cx-asked-q,
+.cx-asked-a.cx-asked-none {
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+.cx-asked-a {
+  color: var(--vscode-foreground);
+}
+.cx-asked-qa[hidden] {
   display: none;
 }
 
