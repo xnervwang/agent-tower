@@ -3051,6 +3051,68 @@ button.pill:hover, .pill:hover {
 #model .model-effort {
   color: var(--faint);
 }
+/* Claude Code's switches under the efforts (chat.js renderSwitches): a row each with its name and words on the left and
+   a switch on the right, as Claude Code's own model menu draws them. */
+.model-switch-box {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 4px 4px;
+}
+.model-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.model-switch:hover, .model-switch:focus-visible {
+  background: var(--vscode-list-hoverBackground, var(--pill));
+}
+.model-switch-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.model-switch-desc {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--vscode-input-border, var(--rule));
+  transition: background 0.15s;
+}
+.switch-track.on {
+  background: var(--vscode-button-background);
+}
+.switch-track.on.ultracode {
+  background: var(--vscode-charts-orange, var(--vscode-button-background));
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vscode-foreground);
+  transition: left 0.15s;
+}
+.switch-track.on .switch-thumb {
+  left: 16px;
+}
 /* The efforts under the models in the model popup: the label on the left, a row of steps on the right. */
 .model-effort-box {
   display: flex;

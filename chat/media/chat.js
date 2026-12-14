@@ -5669,6 +5669,43 @@
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
 
+  /* Claude Code's switches under the efforts, as its own model menu has them: Ultracode, Thinking and Switch models when
+     a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
+     conversation offers, as on/off options. */
+  const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  const switchBox = el('div', 'model-switch-box');
+  switchBox.setAttribute('role', 'group');
+  switchBox.setAttribute('aria-label', 'Model switches');
+  modelMenu.appendChild(switchBox);
+  function switchesNow() {
+    return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
+      && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
+  }
+  function renderSwitches() {
+    const list = switchesNow();
+    switchBox.hidden = !list.length;
+    switchBox.replaceChildren(...list.map((o) => {
+      const on = o.value === 'on';
+      const row = el('button', 'model-switch');
+      row.type = 'button';
+      row.dataset.option = o.id;
+      row.setAttribute('role', 'switch');
+      row.setAttribute('aria-checked', on ? 'true' : 'false');
+      const words = el('span', 'model-switch-words');
+      words.append(el('span', 'model-switch-name', o.name || o.id), ...(o.description ? [el('span', 'model-switch-desc', o.description)] : []));
+      const track = el('span', `switch-track${on ? ' on' : ''}${o.id === 'ultracode' ? ' ultracode' : ''}`);
+      track.append(el('span', 'switch-thumb'));
+      row.append(words, track);
+      return row;
+    }));
+  }
+  switchBox.addEventListener('click', (e) => {
+    const row = e.target.closest('button.model-switch');
+    if (!row) return;
+    const o = switchesNow().find((x) => x.id === row.dataset.option);
+    if (o) api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });
+  });
+
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
@@ -5733,6 +5770,7 @@
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
     renderEffort();
+    renderSwitches();
     markModel();
   }
 
@@ -5880,7 +5918,7 @@
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
     paintRing();
-    if (!modelMenu.hidden) renderEffort();
+    if (!modelMenu.hidden) { renderEffort(); renderSwitches(); }
     paintTurnControls();
   }
 
