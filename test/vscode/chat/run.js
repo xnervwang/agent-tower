@@ -2732,9 +2732,12 @@ async function main() {
     }
 
     if (step('split')) {
-      // 8. With a split to the right in front, a new conversation still opens in the main editor area.
-      await call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat");
+      // 8. With a split to the right in front, a new conversation opens in a group of its own beside it, which is locked
+      // (agentTower.chat.lockEditorGroups, on by default): a file opened from there goes to another group, and the next
+      // conversation joins the first. With the setting off, conversations open in the main editor area and no split is added.
+      const split = () => call(`const chats = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat");
         if (chats.length) await vscode.window.tabGroups.close(chats);
+        for (const g of vscode.window.tabGroups.all.filter((x) => x.viewColumn > 2)) await vscode.window.tabGroups.close(g);
         global.__splitLeft = await vscode.workspace.openTextDocument({ content: "" });
         await vscode.window.showTextDocument(global.__splitLeft, { viewColumn: vscode.ViewColumn.One, preview: false });
         global.__splitRight = await vscode.workspace.openTextDocument({ content: "" });
@@ -2742,21 +2745,54 @@ async function main() {
         return true;`);
       const layout = () => call(`return { groups: vscode.window.tabGroups.all.length, active: vscode.window.tabGroups.activeTabGroup.viewColumn,
         chat: vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.isActive && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").map(() => g.viewColumn)) };`);
+      const chatsIn = (column) => call(`const g = vscode.window.tabGroups.all.find((x) => x.viewColumn === arg);
+        return g ? g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length : 0;`, column);
+      const newConversation = () => call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      const showRight = () => call('await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false }); return true;');
+
+      // 8a. On, as by default.
+      await split();
       const before8 = await layout();
       check(before8.groups === 2 && before8.active === 2, 'the window has a split to the right, and it is the active group', before8);
-      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      await newConversation();
       const first8 = await until(async () => { const l = await layout(); return l.chat.length ? l : null; }, 30000);
-      check(!!first8 && first8.groups === 2 && first8.chat[0] === 1, 'a new conversation opens in the main editor area, and no split is added', first8);
-      await call('await vscode.window.showTextDocument(global.__splitRight, { viewColumn: vscode.ViewColumn.Two, preview: false }); return true;');
-      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
-      const chatsLeft = () => call(`return vscode.window.tabGroups.all.find((g) => g.viewColumn === 1).tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat").length;`);
-      const second8 = await until(async () => { const n = await chatsLeft(); return n === 2 ? n : null; }, 30000);
+      check(!!first8 && first8.groups === 3 && first8.chat[0] === 3, 'a new conversation opens in a group of its own beside the split in front', first8);
+      const file8 = await call(`const d = await vscode.workspace.openTextDocument({ content: "" });
+        await vscode.window.showTextDocument(d, { preview: false });
+        global.__splitFile = d;
+        return { column: vscode.window.tabGroups.activeTabGroup.viewColumn, groups: vscode.window.tabGroups.all.length };`);
+      check(!!file8 && file8.column !== 3 && file8.groups === 3, 'that group is locked: a file opened from it goes to another group', file8);
+      await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === global.__splitFile.uri.toString());
+        if (t) await vscode.window.tabGroups.close(t);
+        return true;`);
+      await showRight();
+      await newConversation();
+      const second8 = await until(async () => ((await chatsIn(3)) === 2 ? 2 : null), 30000);
       const after8 = await layout();
-      check(second8 === 2 && after8.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8, after8 });
+      check(second8 === 2 && after8.groups === 3, 'with the split in front again, the next conversation joins the first in that group', { second8, after8 });
+      await page.mouse.move(800, 600);
+      await shot('08-chat-group', { features: ['conversations open in a locked editor group of their own'],
+        expect: 'Three editor groups side by side. The left and the middle one each have an untitled text tab; the right one has two chat tabs and a lock in its title bar, and the chat tab in front shows an empty conversation.',
+        part: '#workbench\\.parts\\.editor' });
+
+      // 8b. Off.
+      await setting('agentTower.chat.lockEditorGroups', false);
+      await split();
+      const before8b = await layout();
+      check(before8b.groups === 2 && before8b.active === 2, 'with the setting off, the window has the split to the right again, in front', before8b);
+      await newConversation();
+      const first8b = await until(async () => { const l = await layout(); return l.chat.length ? l : null; }, 30000);
+      check(!!first8b && first8b.groups === 2 && first8b.chat[0] === 1, 'then a new conversation opens in the main editor area, and no split is added', first8b);
+      await showRight();
+      await newConversation();
+      const second8b = await until(async () => ((await chatsIn(1)) === 2 ? 2 : null), 30000);
+      const after8b = await layout();
+      check(second8b === 2 && after8b.groups === 2, 'with the split in front again, the next conversation joins the first one in the main editor area', { second8b, after8b });
       await page.mouse.move(800, 600);
       await shot('08-main-editor-area', { features: ['conversations open in the main editor area'],
         expect: 'Two editor groups side by side. The left one is the main editor area, with an untitled text tab and two chat tabs; the chat tab in front shows an empty conversation. The right one has only an untitled text tab.',
         part: '#workbench\\.parts\\.editor' });
+      await setting('agentTower.chat.lockEditorGroups', undefined);
     }
 
     if (step('tab-switch')) {

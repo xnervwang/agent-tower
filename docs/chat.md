@@ -20,9 +20,9 @@ Start one with **New OpenCode Conversation**, **New Claude Code Conversation** o
 
 In the Conversations sidebar, right-click any Claude Code or Codex row and choose `Open in Agent Tower Chat` to open the conversation in a chat tab. This also works for conversations from Claude Code Plus or Codex Plus.
 
-By default, a new chat tab opens in an editor group that already has chat tabs, or in the first group if none has chat tabs. Agent Tower does not create or lock a group by default. If you turn on `agentTower.chat.lockEditorGroups` (off by default), Agent Tower first looks for a group containing only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group.
+With `agentTower.chat.lockEditorGroups` on by default, Agent Tower looks first for an editor group with only chat tabs, then for an empty group; if it finds neither, it creates a group beside your active group. It opens the new chat tab in that group and locks the group so files you open go to other groups. If you turn the setting off, Agent Tower opens the new tab in a group that already has chat tabs, or in the first group if none has chat tabs, without creating or locking a group.
 
-With `agentTower.chat.lockEditorGroups` on, Agent Tower locks the group it uses for the new tab so files you open go to other groups. Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
+Turn on `agentTower.chat.openSessionsInActiveGroup` (off by default) to open a conversation you select in the Conversations sidebar or the history list in your active editor group. If the conversation already has a chat tab, Agent Tower brings that tab to the front regardless of either setting.
 
 Your chat tab cannot run a Claude Code or Codex conversation while another process has it open. The conversation may be open in the agent's own panel, a terminal running the agent, `codex exec`, or another VS Code window. For Claude Code, the tab says `This conversation is open in <where>. Close it there to continue it here.`
 
@@ -216,7 +216,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its agent map and counts them on the background pill |
 | `agentTower.chat.backgroundSessions` | `true` | Lists the `claude --bg` sessions and `claude -p` workers a Claude Code conversation started in its agent map and counts them on the background pill |
-| `agentTower.chat.lockEditorGroups` | `false` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working", `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
