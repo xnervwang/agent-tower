@@ -372,6 +372,11 @@
   /* Whether an effort stop is Codex's Ultra, which its slider highlights: the title in the theme's chart purple, the
      track filled with Codex's blue to purple, its stops faded out. */
   const isMax = (effort) => String(effort || '').toLowerCase() === 'ultra';
+  /* Where along its track a slider's stop goes, `f` from 0 (the first) to 1 (the last), as a CSS left: Codex's slider
+     puts its first and last stops STOP_INSET pixels inside the track's ends, so that its 28px knob sits on the track. The
+     fill ends at the same place, under the knob. */
+  const STOP_INSET = 13;
+  const stopPlace = (f) => `calc(${STOP_INSET}px + (100% - ${2 * STOP_INSET}px) * ${Math.round(Math.max(0, Math.min(1, Number(f) || 0)) * 10000) / 10000})`;
 
   /*
    * The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName?, nickname?,
@@ -910,15 +915,16 @@
       track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
       track.tabIndex = 0;
       const fill = el('span', 'cx-effort-fill');
-      fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
+      fill.style.width = n > 1 ? stopPlace(at / (n - 1)) : '100%';
       track.append(fill);
+      /* The stops before the knob are on the fill, which draws them lighter, as Codex's ticks. */
       stops.forEach((v, i) => {
-        const b = el('button', `effort-step cx-effort-stop${i === at && !apart.on ? ' current' : ''}`);
+        const b = el('button', `effort-step cx-effort-stop${apart.on ? '' : i === at ? ' current' : i < at ? ' filled' : ''}`);
         b.type = 'button';
         b.dataset.effort = v.effort;
         b.dataset.model = v.model;
         b.title = v.name;
-        b.style.left = n > 1 ? `${(100 * i) / (n - 1)}%` : '50%';
+        b.style.left = n > 1 ? stopPlace(i / (n - 1)) : '50%';
         track.append(b);
       });
       /* A stop of another model of the default slider goes to that model at that effort; a stop of this model sets its
@@ -928,8 +934,20 @@
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
+      /* Escape closes the popup from the slider too, as from anywhere in Codex's: the model button opens and closes it,
+         and takes the focus back. */
+      const escape = (k) => {
+        if (k.key !== 'Escape' || k.isComposing) return false;
+        const m = $('model');
+        if (!m || m.hidden) return false;
+        k.preventDefault();
+        k.stopPropagation();
+        m.click();
+        return true;
+      };
       /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
       track.addEventListener('keydown', (k) => {
+        if (escape(k)) return;
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
         if (apart.on && k.key === 'ArrowRight') return;
@@ -954,6 +972,7 @@
         b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
         b.setAttribute('aria-label', effortName('persistent'));
         b.innerHTML = PERSISTENT_MARK;
+        b.addEventListener('keydown', escape);
         /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
         b.addEventListener('click', (c) => {
           c.stopPropagation();
@@ -1138,6 +1157,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax,
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));
