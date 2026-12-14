@@ -3211,9 +3211,9 @@
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
-        paintAchieved(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
+        paintAchieved(entry, item);
         break;
       }
       case 'other':

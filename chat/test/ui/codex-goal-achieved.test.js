@@ -85,7 +85,7 @@ test('only the goal achieved last is shown, and a goal event without an achievem
 });
 
 test('the page draws the label in the reply\'s action row and Sent as goal from the message\'s mark; the window replays what the engine kept', () => {
-  assert.match(PAGE, /placeFigures\(entry, item\);\n\s+paintAchieved\(entry, item\);/);
+  assert.match(PAGE, /placeFigures\(entry, item\);\n\s+endedTurns\.add\(item\.turn\);\n\s+placeChanges\(\);\n\s+paintAchieved\(entry, item\);/);
   assert.match(PAGE, /const on = AGENT === 'Codex' && item\.goalAchieved != null && !!GBar;/);
   assert.match(PAGE, /entry\.achieved\.lastChild\.textContent = GBar\.achievedText\(item\.goalAchieved\);/);
   assert.match(PAGE, /const row = host && host\.acts \? host\.acts : entry\.row;/);
