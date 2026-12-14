@@ -693,11 +693,15 @@ function createEngine(ctx = {}) {
       for (const c of open.values()) {
         let row = out.find((r) => r.id === c.id);
         /* One whose program runs before its transcript has a message began when its first message was sent here: the
-           program says it has the message only a moment later. */
+           program says it has the message only a moment later. One that has had no message here has no time and is not
+           listed, as Claude Code's panel lists only the conversations it has a transcript of. */
         if (!row && c.running()) {
           const began = c.lastUserAt || firstSentAt.get(c) || 0;
-          row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: began, lastActiveAt: Math.max(began, c.lastReplyAt) };
-          out.unshift(row);
+          const last = Math.max(began, Number(c.lastReplyAt) || 0);
+          if (last > 0) {
+            row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: began || last, lastActiveAt: last };
+            out.unshift(row);
+          }
         }
         if (!row) continue;
         row.status = c.status;
