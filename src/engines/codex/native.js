@@ -408,16 +408,21 @@ function permissionWords(kind, facts = {}, from = null) {
   return { heading: networkOnly ? 'Internet access' : 'Permissions', title: `Allow ${who} to ${listWords(actions)}?` };
 }
 
-/* Bounds of a countdown Codex takes from an elicitation's _meta; outside them, or without one, it waits for the user. */
+/* Bounds of the countdown an elicitation's _meta gives, as Codex's panel takes it; outside them, or without one, the
+   request waits for the user. */
 const COUNTDOWN_MS = Object.freeze({ min: 5000, max: 5 * 60 * 1000 });
+/* How long Codex's panel waits before it answers an input request that is not isBlocking with no answers. */
+const INPUT_AUTO_MS = 90 * 1000;
 /* The prefix of a question's id that makes it Codex asking to approve an MCP tool call (mcp_tool_call.rs). */
 const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
 
 /*
- * How a question request waits, as { blocking, autoResolveMs, approval }: `blocking` false for one Codex answers by
- * itself when nobody does, an input request that is not isBlocking or an elicitation with a countdown, with the
- * countdown in `autoResolveMs` when Codex gives it; `approval` ({ tool? }) for Codex asking to approve an MCP tool's
- * call, which it does through a question.
+ * How a question request waits, as { blocking, autoResolveMs, timeout, approval }: `blocking` false for one that is
+ * answered without the user when nobody does, an input request that is not isBlocking or an elicitation with a
+ * countdown. Codex's panel answers those itself, and so does the engine (`timeout`: { ms, answer } to send then): an
+ * input request with no answers after INPUT_AUTO_MS, unless Codex says it answers sooner (`autoResolveMs`), and an
+ * elicitation with a decline when its countdown ends. `approval` ({ tool? }) marks Codex asking to approve an MCP
+ * tool's call through a question.
  */
 function questionWaitOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
@@ -425,7 +430,7 @@ function questionWaitOf(method, p) {
     const asks = Array.isArray(params.questions) ? params.questions : [];
     const ms = Number(params.autoResolutionMs);
     const blocking = typeof params.isBlocking === 'boolean' ? params.isBlocking : !(ms > 0);
-    return { blocking, ...(!blocking && ms > 0 ? { autoResolveMs: ms } : {}),
+    return { blocking, ...(!blocking ? { autoResolveMs: ms > 0 ? ms : INPUT_AUTO_MS, timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
       ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
   }
   const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
@@ -433,7 +438,7 @@ function questionWaitOf(method, p) {
   const countdown = Number.isInteger(ms) && ms >= COUNTDOWN_MS.min && ms <= COUNTDOWN_MS.max && params.mode !== 'openai/userVerification';
   const server = String(params.serverName || '');
   const tool = String(meta.tool_name || '');
-  return { blocking: !countdown, ...(countdown ? { autoResolveMs: ms } : {}),
+  return { blocking: !countdown, ...(countdown ? { autoResolveMs: ms, timeout: { ms, answer: { action: 'decline', content: null, _meta: null }, action: 'decline' } } : {}),
     ...(meta.codex_approval_kind === 'mcp_tool_call' ? { approval: server && tool ? { tool: `mcp__${server}__${tool}` } : {} } : {}) };
 }
 
@@ -505,4 +510,4 @@ function modelLabel(name) {
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
 module.exports = { modelLabel, create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
-  questionWaitOf, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
+  questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };

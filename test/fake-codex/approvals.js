@@ -11,6 +11,7 @@
  *   turn/start "mcp-form"      the ledger server's own form elicitation, with a field to fill in
  *   turn/start "three"         three command approvals, one after the other
  *   turn/start "denied"        an automatic review that denies a command as high risk
+ *   turn/start "countdown"     the ledger server's form elicitation with a 5 s countdown, which nobody answers
  *   thread/approveGuardianDeniedAction   answered, and written to the request log like every request
  */
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
@@ -29,6 +30,10 @@ async function run(threadId, turnId, text, fake) {
     const r = await fake.ask('mcpServer/elicitation/request', { threadId, turnId, serverName: 'ledger', mode: 'form', message: 'Which currency?',
       requestedSchema: { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] }, _meta: null });
     reply(`The form was ${JSON.stringify(r)}.`);
+  } else if (text === 'countdown') {
+    const r = await fake.ask('mcpServer/elicitation/request', { threadId, turnId, serverName: 'ledger', mode: 'form', message: 'Round the totals?',
+      requestedSchema: { type: 'object', properties: { rounding: { type: 'string', enum: ['cents', 'whole'] } } }, _meta: { autoResolutionMs: 5000 } });
+    reply(`The form was ${JSON.stringify(r)}.`);
   } else if (text === 'three') {
     const got = [];
     for (let i = 1; i <= 3; i++) {
@@ -46,7 +51,7 @@ async function run(threadId, turnId, text, fake) {
   n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
 }
 
-const TEXTS = new Set(['mcp-persist', 'mcp-form', 'three', 'denied']);
+const TEXTS = new Set(['mcp-persist', 'mcp-form', 'three', 'denied', 'countdown']);
 
 function handle(method, params, fake) {
   if (method === 'turn/start' && TEXTS.has(textOf(params))) {

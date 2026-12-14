@@ -247,12 +247,13 @@ function scriptOf(command) {
   return cmd;
 }
 
-/* A pending question's fields for refreshWaiting(): one Codex answers by itself does not make the conversation wait,
-   and Codex asking to approve an MCP tool's call waits for a permission, though it comes as a question. */
+/* A pending question's fields for refreshWaiting(): one answered without the user when nobody does does not make the
+   conversation wait, and Codex asking to approve an MCP tool's call waits for a permission, though it comes as a
+   question. */
 const waitOf = (w) => ({ ...(w.blocking === false ? { blocking: false } : {}), ...(w.approval ? { waitKind: 'permission' } : {}) });
-/* What a question event says of how it waits (native.js questionWaitOf): `blocking: false`, with `autoResolveMs` when
-   Codex gives it, for one Codex answers by itself; `approval` for an MCP tool's call to approve. An ordinary question
-   carries neither. */
+/* What a question event says of how it waits (native.js questionWaitOf): `blocking: false`, with `autoResolveMs`, for
+   one answered without the user when that time is up, which the conversation does if Codex has not; `approval` for an
+   MCP tool's call to approve. An ordinary question carries neither. */
 const questionFields = (w) => ({ ...(w.blocking === false ? { blocking: false, ...(w.autoResolveMs ? { autoResolveMs: w.autoResolveMs } : {}) } : {}),
   ...(w.approval ? { approval: { ...w.approval } } : {}) });
 
@@ -604,6 +605,7 @@ function createConversation(opts) {
   function settleAll(action) {
     for (const [requestId, p] of [...pending]) {
       pending.delete(requestId);
+      if (p.timer) clearTimeout(p.timer);
       p.resolve(p.answerFor(action));
       emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action });
     }
@@ -1068,9 +1070,15 @@ function createConversation(opts) {
     const key = String(requestId);
     return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
-        pending.set(key, { ...entry, resolve });
+        const kept = { ...entry, resolve };
+        pending.set(key, kept);
         refreshWaiting();
         emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
+        /* A request nobody has to answer is answered here when its time is up, as Codex's panel answers it. */
+        if (entry.timeout) {
+          kept.timer = setTimeout(() => timedOut(key), entry.timeout.ms);
+          if (typeof kept.timer.unref === 'function') kept.timer.unref();
+        }
       };
       if (method === 'item/commandExecution/requestApproval' || method === 'execCommandApproval') {
         const legacy = method === 'execCommandApproval';
@@ -1160,7 +1168,7 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         /* Each question answered with the option picked, else the words typed in its own-answer box, as Codex's panel
            answers; one left empty is left out. */
-        add({ kind: 'question', tool: 'question', ...waitOf(wait), answerFor: (action, content) => {
+        add({ kind: 'question', tool: 'question', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}), answerFor: (action, content) => {
           if (action !== 'accept' || !content || typeof content !== 'object') return { answers: {} };
           const answers = {};
           for (const q of questions) {
@@ -1187,7 +1195,7 @@ function createConversation(opts) {
         const schema = form && p.requestedSchema && typeof p.requestedSchema === 'object' ? p.requestedSchema : { type: 'object', properties: {} };
         const message = [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
         const wait = questionWaitOf(method, p);
-        add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait),
+        add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
         { type: 'question', requestId: key, message, schema, ...questionFields(wait) });
         return;
@@ -1213,9 +1221,20 @@ function createConversation(opts) {
     return true;
   }
 
+  /* A request answered without the user when its time ran out: it settles with `timedOut`. */
+  function timedOut(key) {
+    const p = pending.get(key);
+    if (!p || !p.timeout) return;
+    pending.delete(key);
+    p.resolve(p.timeout.answer);
+    refreshWaiting();
+    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true });
+  }
+
   function respondQuestion(requestId, answer) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'question') return false;
+    if (p.timer) clearTimeout(p.timer);
     const action = answer && ['accept', 'decline', 'cancel'].includes(answer.action) ? answer.action : 'cancel';
     pending.delete(String(requestId));
     p.resolve(p.answerFor(action, answer && answer.content));
@@ -1241,6 +1260,7 @@ function createConversation(opts) {
       const entry = pending.get(key);
       if (entry) {
         pending.delete(key);
+        if (entry.timer) clearTimeout(entry.timer);
         entry.resolve(entry.answerFor('cancel'));
         refreshWaiting();
         emit(entry.kind === 'permission' ? { type: 'permissionSettled', requestId: key, decision: 'deny' } : { type: 'questionSettled', requestId: key, action: 'cancel' });

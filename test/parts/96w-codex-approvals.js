@@ -7,7 +7,8 @@
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
  * for the tool, a server's own form still a question, the suggestion of Approve for me after the third approval by
- * hand, a review's row in the words of Codex's panel, and a denied action approved for a retry.
+ * hand, a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has
+ * to answer answered when its time is up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -119,6 +120,27 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       let refused = '';
       try { await conv.approveDenied('rv-1'); } catch (e) { refused = e.message; }
       eq(!!refused, true, 'a review it no longer knows is refused');
+      conv.dispose();
+    });
+
+    await section('a request nobody has to answer', async () => {
+      const n = require(path.join(dir, 'native.js'));
+      eq([n.questionWaitOf('item/tool/requestUserInput', { isBlocking: false, autoResolutionMs: null, questions: [] }).timeout,
+        n.questionWaitOf('item/tool/requestUserInput', { isBlocking: true, questions: [] }).timeout],
+      [{ ms: 90000, answer: { answers: {} }, action: 'cancel' }, undefined],
+      'an input request that is not isBlocking is answered with no answers after 90 s, as Codex\'s panel answers it; a blocking one waits');
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = conv.send('countdown');
+      await until(() => evs.some((e) => e.type === 'question'));
+      const q = evs.find((e) => e.type === 'question');
+      eq([q.blocking, q.autoResolveMs, conv.status], [false, 5000, 'working'], 'an elicitation with a countdown says so and leaves the conversation working');
+      const t0 = Date.now();
+      for (let i = 0; i < 800 && !evs.some((e) => e.type === 'questionSettled'); i++) await wait(10);
+      await end;
+      eq([replyOf(evs), evs.find((e) => e.type === 'questionSettled'), Date.now() - t0 >= 4000],
+        ['The form was {"action":"decline","content":null,"_meta":null}.', { type: 'questionSettled', requestId: q.requestId, action: 'decline', timedOut: true }, true],
+        'when its countdown ends unanswered, the conversation declines it, as Codex\'s panel does, and says it timed out');
       conv.dispose();
     });
 
