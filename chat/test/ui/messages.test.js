@@ -272,3 +272,11 @@ test("another conversation's message folds to its first line with › after it, 
   assert.match(CSS, /\.msg\.user\.peer\.peer-shut \.peer-text \{\n\s*min-width: 0;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*text-overflow: ellipsis;/);
   assert.match(CSS, /\.msg\.user\.peer:not\(\.peer-shut\) button\.peer-toggle \.codicon \{\n\s*transform: rotate\(90deg\);/);
 });
+
+test('Show more on a folded message is in sight without the pointer on it, as on Claude Code Plus', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const rule = CSS.slice(CSS.indexOf('\n.msg.user .fold-more {'), CSS.indexOf('}', CSS.indexOf('\n.msg.user .fold-more {')));
+  assert.ok(rule.includes('position: absolute;'));
+  assert.doesNotMatch(rule, /opacity/);
+  assert.doesNotMatch(CSS, /\.msg\.user:hover \.fold-more/);
+});

@@ -381,14 +381,11 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   background: var(--vscode-menu-foreground, var(--vscode-foreground));
   cursor: pointer;
 }
+/* Show more stays in sight on a folded message, as on Claude Code Plus's, not only while the pointer is over it. */
 .msg.user .fold-more {
   position: absolute;
   right: 0;
   bottom: 0;
-  opacity: 0;
-}
-.msg.user:hover .fold-more, .msg.user .fold-more:focus-visible {
-  opacity: 1;
 }
 .msg.user .fold-less {
   margin-left: auto;

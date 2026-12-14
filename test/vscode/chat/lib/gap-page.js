@@ -341,10 +341,10 @@ async function run(t) {
   await lastUser().scrollIntoViewIfNeeded();
   await page.mouse.move(2, 450);
   await sleep(200);
-  check(((await folds()).pop() || {}).moreShown === 0, 'Show more stays out of sight until the pointer is on the message');
+  check(((await folds()).pop() || {}).moreShown === 1, 'Show more is in sight at the bottom right of the folded message with the pointer away from it');
   await lastUser().locator('.user-box').hover();
   await sleep(300);
-  check(((await folds()).pop() || {}).moreShown === 1, 'with the pointer on the message, Show more appears at its bottom right');
+  check(((await folds()).pop() || {}).moreShown === 1, 'and with the pointer on the message');
   await shot('g06c-folded-dark', { features: ['long messages'], part: EDITOR,
     expect: 'Your last message, a box with a blue bar and fill, shows its first eight lines (its first line, then "Line 2 of a long message." to "Line 8 of a long message."), the last of them fading out at the bottom of the box, and a small rounded "Show more" button at its bottom right in light text on a dark grey, or dark text on a light grey. No line after "Line 8" is visible in it.' });
   await lastUser().locator('.fold-more').click();
