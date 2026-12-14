@@ -153,9 +153,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const store = tmp('codex-compat-store');
       const hosts = path.join(store, H.HOSTS_DIR);
       const OPEN = '01a2abcd-0000-7000-8000-0000000000f2', LEFT = '01a2abcd-0000-7000-8000-0000000000f3';
-      fs.mkdirSync(hosts, { recursive: true });
-      fs.writeFileSync(path.join(hosts, `${live.pid}.json`), JSON.stringify({ pid: live.pid, at: Date.now(), open: [OPEN], closed: {}, stopping: false }));
-      fs.writeFileSync(path.join(hosts, `${gone.pid}.json`), JSON.stringify({ pid: gone.pid, at: Date.now(), open: [LEFT], closed: {}, stopping: false }));
+      /* Written as an engine writes them, under this machine's folder of the records. */
+      H.writeHostRecord(hosts, { pid: live.pid, open: [OPEN], closed: {}, stopping: false });
+      H.writeHostRecord(hosts, { pid: gone.pid, open: [LEFT], closed: {}, stopping: false });
       const kind = (id) => { const h = H.holderOfThread(id, { hosts, hostPid: process.pid }); return h && [h.kind, h.leaving, h.where]; };
       eq([kind(OPEN), kind(LEFT)], [['agentPlus', false, 'Agent Plus in another window'], ['agentPlusGone', true, 'Agent Plus in a window that has reloaded or closed']],
         'a record of an extension host that runs names that window, and one whose extension host has gone is letting go, told by whether the process runs');

@@ -227,11 +227,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([status.shown('C:\\hostedtoolcache\\node\\node.exe'), status.shown('/opt/my tools/codex'), status.shown('')], ['C:\\hostedtoolcache\\node\\node.exe', '"/opt/my tools/codex"', '""'],
       'Show Status writes a Windows path as it is and quotes only an argument with a space or a quote in it');
     /* Windows writes a folder with an 8.3 short name too, and only the native realpath gives its long name: a stand-in
-       for it shows which one the comparison uses. */
+       for it shows which one the comparison uses. The stand-in gives what the native one gives for the long name, since
+       the temporary folder it lies in may itself be written with a short name, as on GitHub's Windows runners. */
     const native = fs.realpathSync.native;
     const long = tmp('codex-leftovers-long-name');
     const short = path.join(path.dirname(long), 'LONGNA~1');
-    fs.realpathSync.native = (p, ...rest) => (path.resolve(String(p)) === short ? long : native(p, ...rest));
+    fs.realpathSync.native = (p, ...rest) => (path.resolve(String(p)) === short ? native(long, ...rest) : native(p, ...rest));
     try {
       eq(plugin.samePath(short, long), true, 'a marketplace folder written with its short name is the same folder as with its long one');
     } finally { fs.realpathSync.native = native; }
