@@ -166,6 +166,20 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(host.records.has(`opencode:${c4.id}`), true, 'a conversation of an engine that does not report pending is never closed on its own');
     fake.engine.reportsPending = true;
   }
+  {
+    const c5 = await w2.createSession(base, {});
+    await c5.history();
+    const ended = await c5.send('askreply');
+    await until(() => c5.turnRunning === false, 2000);
+    eq([ended && ended.waitingFor, c5.status, c5.waitingKind, c5.turnRunning], ['question', 'waiting', 'question', false],
+      "a turn whose reply left a question: the window reads that it waits for the answer with no turn running");
+    const stateFile5 = instanceDirs(d, host.instanceId).state;
+    c5.dispose();
+    const row5 = await until(() => { try { const s = JSON.parse(fs.readFileSync(stateFile5, 'utf8')); const r = s.conversations[`opencode:${c5.id}`]; return r && r.attached === 0 ? r : null; } catch (_) { return null; } }, 3000);
+    eq(row5 && row5.waitingFor, { kind: 'question', tool: 'question', afterTurn: true }, 'state.json says it waits for the answer after its turn');
+    const closed5 = await until(() => !host.records.has(`opencode:${c5.id}`), 3000);
+    eq(!!closed5, true, 'with nothing pending and no window showing it, a conversation that waits only for that answer is closed after the idle time');
+  }
 
   /* Stopping, from a window that does not use the host, starting none. */
   {

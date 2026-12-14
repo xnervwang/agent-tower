@@ -135,7 +135,9 @@ function createSessionManager(deps) {
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
     };
-    if (e.state === 'waiting') out.waitingFor = e.waitingKind === 'question' ? { kind: 'question' } : { kind: 'permission', tool: e.waitingTool || '' };
+    /* `afterTurn`: the turn is over and the conversation waits for the answer to a question its reply left, which needs
+       no turn running and no process kept for it. */
+    if (e.state === 'waiting') out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' }) : { kind: 'permission', tool: e.waitingTool || '' };
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
     else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
@@ -152,16 +154,26 @@ function createSessionManager(deps) {
     if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = 'working'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
+  /* The wait for the answer to a question a reply left ends when a message comes or a turn starts; a turn that ends
+     with the question still open says so again (turnEnd.waitingFor). */
+  function endWaitAfterTurn(e) {
+    if (!e.afterTurn) return;
+    e.afterTurn = false;
+    if (e.state === 'waiting' && !e.asking.size) { e.state = 'stopped'; e.waitingTool = ''; e.waitingKind = ''; }
+  }
+
   function onEvent(e, ev) {
     if (!ev || typeof ev !== 'object') return;
     const at = num(ev.at) || now();
     switch (ev.type) {
       case 'turnStart':
+        endWaitAfterTurn(e);
         e.state = 'working'; e.lastActiveAt = at;
         if (e.early) e.early = false; else { e.turnUser = false; e.turnPeer = false; }
         break;
       case 'userMessage': {
         if (ev.synthetic === true) return;
+        endWaitAfterTurn(e);
         /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
         if (e.state === 'stopped' && !e.early) { e.early = true; e.turnUser = false; e.turnPeer = false; }
         /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
@@ -199,7 +211,9 @@ function createSessionManager(deps) {
         break;
       case 'turnEnd':
         e.asking.clear(); e.waitingTool = ''; e.waitingKind = '';
-        e.state = 'stopped'; e.lastActiveAt = at; e.early = false;
+        e.state = 'stopped'; e.lastActiveAt = at; e.early = false; e.afterTurn = false;
+        /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
+        if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
         e.lastTurnByUser = !(e.turnPeer && !e.turnUser);
         if (ev.reason !== 'aborted') { e.lastReplyAt = at; e.unseen = !looking(e.id); }
         break;
@@ -254,8 +268,11 @@ function createSessionManager(deps) {
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
         lastTurnByUser: true, turnUser: false, turnPeer: false, early: false,
+        afterTurn: false,
         unsub: () => {},
       };
+      /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
+      if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
       e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
       entries.set(id, e);
       fire(id);
@@ -283,7 +300,7 @@ function createSessionManager(deps) {
     if (!e) return;
     entries.delete(id);
     e.unsub();
-    if (abort && e.state !== 'stopped') {
+    if (abort && e.state !== 'stopped' && !e.afterTurn) {
       if (keepInterrupted && typeof deps.keepInterrupted === 'function') { try { deps.keepInterrupted(id); } catch (_) { /* best effort */ } }
       try { if (typeof e.conversation.abort === 'function') e.conversation.abort(); } catch (_) { /* already stopped */ }
     }

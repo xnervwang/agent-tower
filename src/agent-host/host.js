@@ -246,6 +246,16 @@ function createHost(deps) {
 
   /* ---------- records ---------- */
 
+  /* No turn runs: the conversation is idle, or it waits only for the answer to a question its reply left
+     (turnRunning false, as Codex's has it). */
+  const turnOver = (conv) => conv.status === 'idle' || conv.turnRunning === false;
+  /* What a waiting conversation waits for; `afterTurn` marks the wait for a question its reply left. */
+  const waitingOf = (conv) => {
+    const w = { kind: conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(conv.waitingTool || '') };
+    if (conv.turnRunning === false) w.afterTurn = true;
+    return w;
+  };
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -257,6 +267,9 @@ function createHost(deps) {
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,
+      /* Where the engine's conversation has it: false while it waits only for the answer to a question its reply
+         left, so a window tells that wait from one inside a turn. */
+      ...(typeof c.turnRunning === 'boolean' ? { turnRunning: c.turnRunning } : {}),
       cwd: String(c.cwd || ''),
       engine: rec.engine,
       model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),
@@ -291,7 +304,7 @@ function createHost(deps) {
      decides once it has sent one; before that, the background commands and subagents its events reported. */
   function busy(rec) {
     const st = rec.conv.status;
-    if (st === 'working' || st === 'waiting') return true;
+    if ((st === 'working' || st === 'waiting') && !turnOver(rec.conv)) return true;
     if (rec.pending) return rec.pending.length > 0;
     return rec.background.size > 0;
   }
@@ -309,7 +322,7 @@ function createHost(deps) {
     if (records.get(rec.key) !== rec) return;
     const row = { engine: rec.engine, id: rec.id, state: stateOf(rec), title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''),
       attached: rec.clients.size, lastActiveAt: rec.lastActiveAt };
-    if (row.state === 'waiting') row.waitingFor = { kind: rec.conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(rec.conv.waitingTool || '') };
+    if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
     state.set(rec.key, row);
@@ -320,7 +333,7 @@ function createHost(deps) {
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached and the
      processes its program left. */
   function mayClose(rec) {
-    return !rec.clients.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && rec.conv.status === 'idle';
+    return !rec.clients.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
   function review(rec) {
     const may = records.get(rec.key) === rec && mayClose(rec);
@@ -541,11 +554,11 @@ function createHost(deps) {
         const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
         if (folder) taken.add(folder);
         /* Without its journal, an idle one reads its history from the engine's record. */
-        if (!saved && conv.status === 'idle' && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
+        if (!saved && turnOver(conv) && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
         try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
         const rec = await makeRecord(eid, conv, { saved });
         /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
-        const open = saved && !x.replaysTurn && conv.status === 'idle' ? openTurnOf(saved.events) : '';
+        const open = saved && !x.replaysTurn && turnOver(conv) ? openTurnOf(saved.events) : '';
         if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
         n += 1;
       }
@@ -644,7 +657,7 @@ function createHost(deps) {
       const op = typeof p.op === 'string' && p.op ? p.op : '';
       if (op && rec.ops.has(op)) return rec.ops.get(op);
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again. */
-      if (op && rec.journal.hasOp(op)) return rec.conv.status === 'idle' ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
+      if (op && rec.journal.hasOp(op)) return turnOver(rec.conv) ? { end: null } : new Promise((resolve) => rec.endWaiters.push((end) => resolve({ end: end || null })));
       if (op) rec.journal.noteOp(op);
       const extra = p.extra && typeof p.extra === 'object' && Object.keys(p.extra).length ? p.extra : undefined;
       rec.lastActiveAt = now();
@@ -769,7 +782,7 @@ function createHost(deps) {
         const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: !!e && typeof e.suspend === 'function' };
-        if (o.state === 'waiting') o.waitingFor = { kind: rec.conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(rec.conv.waitingTool || '') };
+        if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
       });
     },
@@ -976,7 +989,7 @@ function createHost(deps) {
        window to ask, the host does, so that `pending` empties. */
     checkTimer = setInterval(() => {
       for (const rec of records.values()) {
-        if (rec.conv.status !== 'idle' || !(rec.background.size || (rec.pending && rec.pending.length))) continue;
+        if (!turnOver(rec.conv) || !(rec.background.size || (rec.pending && rec.pending.length))) continue;
         try { if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); } catch (_) { /* asked again next time */ }
       }
     }, CHECK_MS);

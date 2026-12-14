@@ -976,7 +976,8 @@ function start(context, log, gate, channel, core) {
      end the turn. */
   /* Restarting OpenCode stops the background commands and subagents that run in it, but not a detached command. */
   /* A message held in the page's box is not in OpenCode, so a restart does not wait for it. */
-  const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && s.waitingFor.kind === 'heldMessage');
+  /* Nor does the wait for the answer to a question a reply left: no turn runs for it (afterTurn). */
+  const asking = (s) => s.activity === 'waiting' && !(s.waitingFor && (s.waitingFor.kind === 'heldMessage' || s.waitingFor.afterTurn === true));
   const idleHere = () => manager.list().every((s) => s.activity !== 'working' && !asking(s) && !(s.background && s.background.length));
   const whenIdle = () => new Promise((resolve) => {
     if (idleHere()) { resolve(); return; }

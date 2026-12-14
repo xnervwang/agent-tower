@@ -552,3 +552,45 @@ test("a message that comes before its turn starts, as Codex sends it, counts in 
   const snap = manager.snapshot(A);
   assert.deepStrictEqual(['lastTurnByUser' in snap, snap.lastUserAt, snap.title.includes('task-notification')], [false, 50, false]);
 });
+
+test('a turn that ends with a question its reply left waits for the answer after the turn; a message or a new turn ends that wait, and a turn that ends with it still open says so again', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', waitingFor: 'question', at: 20 });
+  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['waiting', { kind: 'question', afterTurn: true }]);
+  c.fire({ type: 'userMessage', text: 'Postgres.', at: 30 });
+  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['stopped', undefined], 'the answer ends the wait');
+  c.fire({ type: 'turnStart', turnId: 't2', at: 31 });
+  assert.strictEqual(manager.snapshot(A).activity, 'working');
+  c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
+  assert.strictEqual(manager.snapshot(A).activity, 'stopped');
+  c.fire({ type: 'turnStart', turnId: 't3', at: 50 });
+  c.fire({ type: 'turnEnd', turnId: 't3', reason: 'endTurn', waitingFor: 'question', at: 60 });
+  c.fire({ type: 'turnStart', turnId: 't4', at: 70 });
+  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['working', undefined], 'a turn of its own, such as a notice, works');
+  c.fire({ type: 'turnEnd', turnId: 't4', reason: 'endTurn', waitingFor: 'question', at: 80 });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'question', afterTurn: true }, 'and waits again when it ends with the question open');
+});
+
+test('a question in a turn still waits as before, and closing a conversation that waits after its turn aborts nothing and records no interruption', async () => {
+  const { manager, made, interrupted } = setup();
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  c.fire({ type: 'question', requestId: 'q1', at: 11 });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'question' });
+  c.fire({ type: 'questionSettled', requestId: 'q1', at: 12 });
+  c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', waitingFor: 'question', at: 20 });
+  manager.disposeAll({ abort: true });
+  assert.deepStrictEqual([c.aborted, interrupted], [0, []]);
+});
+
+test('a conversation opened while it waits for the answer to its reply\'s question (turnRunning false) waits after its turn', async () => {
+  const { manager } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'waiting', waitingKind: 'question', turnRunning: false }, [B]: { id: B, cwd: '/w', status: 'waiting', waitingKind: 'question' } } });
+  await manager.open(A);
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'question', afterTurn: true });
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'question' }, 'one whose engine says nothing waits in its turn');
+});

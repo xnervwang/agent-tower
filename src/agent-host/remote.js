@@ -357,6 +357,8 @@ function connectHost(options = {}) {
       get status() { return p.snap.status || 'idle'; },
       get waitingTool() { return String(p.snap.waitingTool || ''); },
       get waitingKind() { return String(p.snap.waitingKind || ''); },
+      /* As the engine's conversation has it; undefined where it has none. */
+      get turnRunning() { return typeof p.snap.turnRunning === 'boolean' ? p.snap.turnRunning : undefined; },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
       get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
