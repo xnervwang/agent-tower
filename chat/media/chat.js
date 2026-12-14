@@ -22,13 +22,13 @@
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
- *               open }, undone { itemId, ok }; each carries the extension
+ *               open }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId, mode? }, forkFrom { itemId, code? }, undoTurn { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
+ *               { itemId, mode? }, forkFrom { itemId, code? }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -2439,13 +2439,7 @@
     words.append(entry.label, entry.counts);
     entry.viewBtn = el('button', 'changes-view secondary', 'View changes');
     entry.viewBtn.type = 'button';
-    /* Codex's panel's Undo, before View changes: the turn's changes go back at once (caps.codeRewind 'undo'). */
-    entry.undoBtn = el('button', 'changes-undo');
-    entry.undoBtn.type = 'button';
-    entry.undoBtn.append(el('span', null, 'Undo'), icon('discard'));
-    entry.undoBtn.title = 'Undo';
-    entry.undoBtn.hidden = true;
-    top.append(mark, words, entry.undoBtn, entry.viewBtn);
+    top.append(mark, words, entry.viewBtn);
     entry.files = el('div', 'changes-files');
     entry.moreBtn = el('button', 'changes-more');
     entry.moreBtn.type = 'button';
@@ -2463,28 +2457,7 @@
       entry.filesWhole = !entry.filesWhole;
       if (entry.item) fillChanges(entry, entry.item);
     });
-    entry.undoBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!entry.item || entry.undoing || entry.undone) return;
-      entry.undoing = true;
-      showUndo(entry);
-      api.postMessage({ type: 'undoTurn', itemId: entry.item.id });
-    });
-  }
-  /* Undo shows on a change card of a turn that has ended while the conversation is idle, until it has undone it. */
-  function showUndo(entry) {
-    if (!entry.undoBtn || !entry.item) return;
-    const idle = !!head && head.status === 'idle';
-    entry.undoBtn.hidden = !(caps.rewind && caps.codeRewind === 'undo' && !entry.undone && (entry.undoing || (idle && endedTurns.has(entry.item.turn))));
-    entry.undoBtn.disabled = !!entry.undoing;
-    entry.undoBtn.setAttribute('aria-busy', entry.undoing ? 'true' : 'false');
-  }
-  function undoneTurn(m) {
-    const entry = nodes.get(String(m.itemId || ''));
-    if (!entry || !entry.changes) return;
-    entry.undoing = false;
-    if (m.ok === true) entry.undone = true;
-    showUndo(entry);
+    if (CX) CX.undoMount(entry);
   }
   function countsOf(added, removed) {
     return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
@@ -2512,6 +2485,7 @@
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    if (CX) CX.undoFill(entry, item);
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
@@ -2519,9 +2493,9 @@
      where Codex first sent it. */
   const endedTurns = new Set();
   function placeChanges() {
+    if (CX) CX.undoTurns(endedTurns);
     const cards = ordered.filter((e) => e.changes && e.item);
     if (!cards.length) return;
-    for (const c of cards) showUndo(c);
     const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
@@ -3758,7 +3732,8 @@
         const attKey = (item.attachments || []).map((a) => `${a.kind}\n${a.name}\n${a.path || ''}\n${a.url ? `${a.url.length}:${a.url.slice(-64)}` : ''}`).join('\n\n');
         if (entry.attKey !== attKey) {
           entry.attKey = attKey;
-          entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
+          if (CM) CM.userAttachments(entry, item.attachments || [], attachmentEl);
+          else entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
         }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
@@ -4125,7 +4100,6 @@
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
-    for (const e of ordered) if (e.changes && e.item) showUndo(e);
     if (msgMenu && !msgMenu.hidden && !(caps.codeRewind === 'menu' && !!head && head.status === 'idle')) closeMsgMenu();
   }
 
@@ -4286,6 +4260,7 @@
       if (!caps.replyImages && (CM ? !/^(?:https?:)?\/\//i.test(src) : C.imageKind(src, true) !== 'link')) { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
+      if (kind === 'link' && CM && CM.imageBlankFor(src)) { img.replaceWith(CM.imageBlank(img.alt, img.getAttribute('title'))); continue; }
       if (kind === 'link') {
         const a = el('a', 'image-link', img.alt || raw);
         a.setAttribute('href', raw);
@@ -5043,7 +5018,7 @@
   /* ---------- head ---------- */
 
   /* What the user attached to the message: images, and selections added with their button. */
-  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasPastes());
+  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
   function paintSend() {
     const busy = !!head && head.status !== 'idle';
     const typed = !!input.value.trim() || attached();
@@ -5164,9 +5139,16 @@
       row.dataset.queued = it.id;
       const busy = claudeBusy.get(it.id) || '';
       if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
+      /* Queued is said once, under the last of the messages queued together. */
+      if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';
       const box = el('div', 'user-box');
       const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-      box.append(el('div', 'bubble', words));
+      /* The time it was sent before its words, as your messages have it. */
+      const { meta, time } = metaRow();
+      time.textContent = it.at ? stamp(it.at) : '';
+      const clip = el('div', 'fold-clip');
+      clip.append(meta, el('div', 'bubble', words));
+      box.append(clip);
       const state = el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued');
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
@@ -6652,6 +6634,7 @@
       chips.push(chip);
     }
     for (const sel of selections) {
+      if (CM) { chips.push(CM.resourceCard(sel, `sel:${sel.id}`)); continue; }
       const chip = el('span', 'att-chip att-selection');
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
@@ -6661,7 +6644,7 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    attachEl.replaceChildren(...chips, ...(CM ? CM.pasteChips() : []));
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -7094,7 +7077,7 @@
     /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
     const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
-    const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
+    const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
     if (files.length) msg.files = files;
@@ -7674,19 +7657,19 @@
       applyParent(m);
     } else if (m.type === 'editFailed') {
       editFailed(m);
-    } else if (m.type === 'undone') {
-      undoneTurn(m);
     } else if (m.type === 'editGoal') {
       openGoalEdit(m.objective);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
       let text = input.value;
+      /* On a Codex page a selection is a card in the message box, not a token in its words (codex-messages.js). */
+      const inline = CM && !m.draft ? CM.takeRanges(refs) : refs;
       /* A draft already names its references in its text, so they are not inserted again, only kept to go with the
          message. */
-      if (refs.length && !m.draft) {
+      if (inline.length && !m.draft) {
         const at = document.activeElement === input ? input.selectionStart : text.length;
-        const r = C.insertRefs(text, at, refs);
+        const r = C.insertRefs(text, at, inline);
         text = r.text;
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
@@ -7750,7 +7733,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' || m.codeRewind === 'undo' ? m.codeRewind : '',
+        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);

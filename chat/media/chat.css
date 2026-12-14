@@ -2054,32 +2054,6 @@ body.vscode-high-contrast .exit-code {
 .changes-more[hidden], .changes-view[hidden], .changes-files[hidden] {
   display: none;
 }
-/* Codex's panel's Undo on the card (chat.js showUndo): a toolbar button, its words then its arrow. */
-.changes-undo {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  padding: 0 8px;
-  line-height: 24px;
-  font-size: var(--small);
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--vscode-foreground);
-}
-.changes-undo .codicon {
-  font-size: 12px;
-}
-.changes-undo:hover:not(:disabled), .changes-undo:focus-visible {
-  background: var(--vscode-toolbar-hoverBackground);
-}
-.changes-undo:disabled {
-  opacity: 0.6;
-}
-.changes-undo[hidden] {
-  display: none;
-}
 .changes-diff {
   border-top: 0.5px solid var(--box-edge);
 }
@@ -2769,13 +2743,17 @@ body.vscode-light .rail-btn {
   text-overflow: ellipsis;
 }
 /* A message Claude Code's program keeps queued (chat.js claudeQueueRows), as Claude Code's own page draws one: your
-   message's box with Queued at its top right, which hover or the focus turns into Remove from queue, Edit and Send now;
-   a button pressed puts what it does in Queued's place until the program answers. */
+   message's box, its border dashed, with Queued at the top right of the last one, which hover or the focus turns into
+   Remove from queue, Edit and Send now; a button pressed puts what it does in Queued's place until the program
+   answers. */
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
 }
-.queued-msg .user-box {
+#queued .msg.user.queued-msg .user-box {
   padding-right: 64px;
+  border-top: 1px dashed var(--muted);
+  border-right: 1px dashed var(--muted);
+  border-bottom: 1px dashed var(--muted);
 }
 .queued-msg .bubble {
   max-height: 7.5em;
@@ -2802,7 +2780,7 @@ body.vscode-light .rail-btn {
 .queued-msg:hover .queued-actions, .queued-actions:focus-within {
   opacity: 1;
 }
-.queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
+.queued-msg[data-said-below] .queued-state, .queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
   opacity: 0;
 }
 .queued-msg[data-busy] .queued-actions {

@@ -268,7 +268,7 @@ function createTracker() {
         if (before === diff || (before === undefined && !diff.trim())) return [];
         diffs.set(turnId, diff);
         const files = diffFiles(diff);
-        return [other(method, diffTitle(files), at, { id: `diff:${turnId}`, status: 'done', text: clip(diff), detail: { files } })];
+        return [other(method, diffTitle(files), at, { id: `diff:${turnId}`, turnId, status: 'done', text: clip(diff), detail: { files } })];
       }
       /* A run that blocked, failed or stopped the turn is a row, and so is one with output for the user (a warning, an
          error); every run that finished is kept for the turn's end. */
