@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisors in the conversation host: the supervisors service (src/supervisors/service.js) with what the host has: its session table (moduleApi sessions()), its conversations for what a request does, and
+ * The supervisors in the conversation host: the supervisors service (src/supervisors/service.js) with what the host has: its session table (moduleApi sessions(), with when each conversation's turn last ended from its events, src/supervisors/turn-ends.js), its conversations for what a request does, and
  * checks.js for whether a conversation made the request. The windows keep only the Supervisor panel and what only a
  * window can do, which the host asks of them (window actions): closing a tab, showing a conversation in a window, a
  * draft on a plan row, archiving, a temporary conversation.
@@ -31,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 const keys = require('../supervisors/keys');
 const service = require('../supervisors/service');
+const { createTurnEnds } = require('../supervisors/turn-ends');
 const { sharedHome } = require('../files');
 
 const PASS_MS = 3000;
@@ -49,6 +50,8 @@ function createHostSupervisors(api, deps) {
   const engines = deps.engines || ['opencode'];
   const dir = path.join(deps.shared || sharedHome(), 'supervisors');
   let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
+  /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. */
+  const ends = createTurnEnds({ onEvent: api.onEvent, now });
 
   const parse = (k) => keys.parse(k);
   const hostKey = (k) => { const p = parse(k); return p ? api.hostKeyOf(p.sourceId, p.sessionId) : ''; };
@@ -138,7 +141,7 @@ function createHostSupervisors(api, deps) {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => api.sessions(),
+      sessions: () => ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)),
       actsFor: (k) => running && ours(k),
       deliver: (k, text) => (ours(k) ? api.deliver(hostKey(k), text) : Promise.resolve(no('its agent does not run in the conversation host'))),
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
@@ -206,6 +209,7 @@ function createHostSupervisors(api, deps) {
       if (watcher) { try { watcher.close(); } catch (_) { /* closed */ } }
       if (svc) svc.dispose();
       svc = null;
+      ends.dispose();
       panel.dispose();
     },
   };

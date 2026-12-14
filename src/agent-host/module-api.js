@@ -22,7 +22,8 @@
  *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
  *                          { outcome: 'submitted' }, or 'notReceived' when the host does not have it open or it waits
  *                          for an approval or an answer (`waiting` true). A Codex conversation takes it into the turn
- *                          that runs, in the words of codex-deliver.js for a refusal. A message from another conversation
+ *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
+ *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`)
  *   setModel(hostKey, { model, effort, by })
@@ -182,6 +183,7 @@ function createModuleApi(inner) {
     const body = String(text || '');
     let message = false;
     try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
     if (message && unasked(rec)) {
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
       if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: 'it runs tools without asking, so a message from another conversation waits in its message box for the user, and no VS Code window shows it' };

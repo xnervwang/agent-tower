@@ -100,6 +100,9 @@ function create(deps) {
         unseen: it ? it.unseen === true : had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
+        /* When its latest turn ended, as the windows report its source's lastReplyAt, for a turn that ran between two passes
+           (notices.js). */
+        endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0),
         plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
         supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
         procs: had.procs || procsOf(sourceId, sessionId),
