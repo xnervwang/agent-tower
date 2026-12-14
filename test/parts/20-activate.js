@@ -111,18 +111,12 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const b = boot(root, tmp, { extensions: [], views: false, memento });
     eq(b.control.state.context['agentTower.alone'], true, 'alone, the one key the views are hidden by is set');
     await wait(20);
-    const said = b.control.state.said.map((s) => [s.message.slice(0, 40), s.buttons]);
-    /* Each extension is called what it is called in the Extensions view: a reader told to look for something else
-       finds nothing. */
-    const names = require(path.join(root, 'src', 'dependents.js')).KNOWN.map((k) => k.name);
-    eq(said, [[`Agent Tower is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), ['Install One...']]],
-      'alone, it says once what it is for, naming each extension as the Extensions view does, with one button that lists them');
-    eq(names, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'and those are the marketplace names');
-    eq(fs.readdirSync(b.storage).concat(fs.existsSync(b.home) ? fs.readdirSync(b.home) : []), [], 'and writes nothing');
+    eq([b.control.state.said, fs.readdirSync(b.storage).concat(fs.existsSync(b.home) ? fs.readdirSync(b.home) : [])], [[], []],
+      'alone since it was installed, it says nothing and writes nothing');
     b.close();
     const again = boot(root, tmp, { extensions: [], views: false, memento });
     await wait(20);
-    eq(again.control.state.said.length, 0, 'the next window does not say it again');
+    eq(again.control.state.said.length, 0, 'and neither does the next window');
     /* Codex Plus is installed while the window is open. */
     again.control.state.extensions.push(CODEX());
     again.control.fireExtensions();
@@ -134,11 +128,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const told = left.control.state.said.map((s) => [/uninstall it in the Extensions view/.test(s.message), s.buttons]);
     eq(told, [[true, []]], 'left alone by the extensions that used it, it says it can be uninstalled, with no uninstall button');
     left.close();
+    const later = boot(root, tmp, { extensions: [], views: false, memento });
+    await wait(20);
+    eq(later.control.state.said.length, 0, 'once');
+    later.close();
   }
 
   /* A remote installs extensions one at a time, and this one can arrive seconds before whatever pulled it in. */
   {
     const memento = fake.memento();
+    await memento.update('agentTower.hadDependents', true);
     const b = boot(root, tmp, { extensions: [], views: false, memento, noticeDelayMs: 60 });
     await wait(20);
     b.control.state.extensions.push(CODEX());
@@ -148,17 +147,6 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([said, b.control.state.context['agentTower.alone']], [[], false],
       'the extension that uses it arriving before the notice is due keeps the notice from being said at all');
     b.close();
-    /* And a notice said too early is taken back, so the next window that really is alone still says it. */
-    const early = fake.memento();
-    await early.update('agentTower.toldAlone', { alone: true });
-    const c = boot(root, tmp, { extensions: [CODEX()], views: false, memento: early, noticeDelayMs: 0 });
-    await wait(20);
-    c.close();
-    const d = boot(root, tmp, { extensions: [], views: false, memento: early, noticeDelayMs: 0 });
-    await wait(20);
-    eq(d.control.state.said.filter((s) => /does nothing on its own|is used by Claude Code Plus/.test(s.message)).length, 1,
-      'a window with a dependent clears a notice that was said too early');
-    d.close();
   }
 
   /*
@@ -169,13 +157,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
    */
   {
     const memento = fake.memento();
+    await memento.update('agentTower.hadDependents', true);
     const b = boot(root, tmp, { extensions: [], trusted: false, views: false, memento, noticeDelayMs: 0 });
     await wait(20);
     const untrusted = [b.control.state.context['agentTower.alone'], b.control.state.said.length,
       memento.get('agentTower.toldAlone', null)];
     b.control.grantTrust();
     await wait(20);
-    eq([untrusted, b.control.state.said.some((s) => /is used by/.test(s.message))],
+    eq([untrusted, b.control.state.said.some((s) => /no extension that uses it is installed here any more/.test(s.message))],
       [[true, 0, null], true],
       'in Restricted Mode the views are hidden but nothing is said or written down, and trusting the workspace says it');
     b.close();
@@ -191,19 +180,6 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([d.control.state.context['agentTower.alone'], d.control.state.said.length], [false, 0],
       'with the chat pages and nothing else installed, an untrusted window shows the views and says nothing');
     d.close();
-  }
-
-  /* The install buttons. */
-  {
-    const b = boot(root, tmp, { extensions: [], views: false });
-    b.control.answer('Agent Tower is used by', 'Install One...');
-    let listed = null;
-    b.control.state.onQuickPick = (qp) => { listed = qp.items.map((i) => i.label); qp.accept(qp.items.find((i) => i.id === 'xnervwang.codex-plus')); };
-    await wait(20);
-    eq(listed, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'the button lists the extensions that use Agent Tower');
-    const asked = b.control.state.commands.filter((c) => c[0] === 'workbench.extensions.installExtension');
-    eq(asked, [['workbench.extensions.installExtension', 'xnervwang.codex-plus']], 'and the one picked is installed');
-    b.close();
   }
 
   /* A dependent speaking a newer protocol than this build. */

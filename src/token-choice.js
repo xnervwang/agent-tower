@@ -12,7 +12,7 @@
  */
 const tokenMode = require('./token-mode');
 const { claimAsk } = require('./request-limit');
-const { SELF, SELF_NAME, KNOWN, nameList } = require('./dependents');
+const { SELF, SELF_NAME, nameList } = require('./dependents');
 const noticeTime = require('./notice-time');
 const switchRecord = require('./switch-record');
 
@@ -36,10 +36,9 @@ const askText = (names) => {
 /* Beside the Conversations entry, which has 100. */
 const PRIORITY = 99;
 
-/* The name to show for an extension: SELF_NAME for this one, its marketplace name when it is in KNOWN, else the
-   displayName from its manifest (`seen` holds the dependents found installed), else its id. */
-const nameOf = (id, seen = []) => (id === SELF ? SELF_NAME
-  : (KNOWN.find((k) => k.id === id) || seen.find((d) => d.id === id) || {}).name || id);
+/* The name to show for an extension: SELF_NAME for this one, else the displayName from its manifest (`seen` holds the
+   dependents found installed), else its id. */
+const nameOf = (id, seen = []) => (id === SELF ? SELF_NAME : (seen.find((d) => d.id === id) || {}).name || id);
 
 /* The four items of the status bar's list. The tick for the mode in effect goes in the description: an icon before the
    name would push the name to the right of the line under it. */
@@ -70,7 +69,7 @@ const CHAT_AGENT_OF = Object.freeze({ 'agentTower.chat.tellOpenCodeYourTimeZone'
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them
  * when that is empty. In Custom, a feature that is on in one extension and off in another is in both lists, with the
- * names; `seen` is what src/host.js's dependents() gives, for the names of extensions not in KNOWN.
+ * names; `seen` is what src/host.js's dependents() gives, for the names of the extensions.
  */
 function features(mode, value, installed = [], seen = []) {
   const switches = tokenMode.SWITCHES.filter((s) => !installed.length || installed.includes(s.extension));
@@ -278,8 +277,8 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    /* The extensions the mode is for by name, all known ones when there are none; three names no longer fit the box. */
-    const names = users().length ? users().map((id) => nameOf(id, seen())) : KNOWN.map((k) => k.name);
+    /* The extensions the mode is for by name, this one's when there are none; three names no longer fit the box. */
+    const names = users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME];
     qp.placeholder = names.length < 3 ? `What ${nameList(names)} may add to the agent's context` : 'What each extension may add to the agent\'s context';
     qp.matchOnDetail = true;
     qp.items = items;

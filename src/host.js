@@ -22,8 +22,6 @@ const dependents = require('./dependents');
 const compat = require('./compat');
 const PACKAGE = require('../package.json');
 const noticeTime = require('./notice-time');
-/* The button of the notice shown while nothing that uses Agent Tower is installed. */
-const INSTALL_ONE = 'Install One...';
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
 const updateNotice = require('./update-notice');
@@ -381,13 +379,6 @@ function start(context, log, opts = {}) {
     deps = dependents.dependentsOf(vscode.extensions.all);
     if (deps.length && memento) {
       if (!memento.get(HAD_KEY)) Promise.resolve(memento.update(HAD_KEY, true)).catch(() => {});
-      /* Something uses it after all, so a notice that it was alone is taken back: it was said too early, and the next
-         time it really is alone it has to be free to say so. */
-      const told = memento.get(TOLD_KEY, {}) || {};
-      if (told.alone) {
-        const { alone, ...rest } = told;
-        Promise.resolve(memento.update(TOLD_KEY, rest)).catch(() => {});
-      }
     }
     /* Its own chat pages (opts.chat) use it too, also in Restricted Mode, where they start only once the workspace is
        trusted and so register nothing yet. */
@@ -398,9 +389,9 @@ function start(context, log, opts = {}) {
   say(`started ${core.version}, protocol ${core.protocol}, accepting ${core.accepts.join(', ')}; `
     + (deps.length ? `used by ${deps.map((d) => `${d.id} ${d.version}`).join(', ')}` : 'nothing installed uses it'));
 
-  /* Once per kind: alone since it was installed, or left alone by the extensions that used it. An untrusted window says
-     nothing and writes nothing down: a dependent it cannot see may only be a disabled one (see the comment on
-     ALONE_KEY), and a notice is said once for good. */
+  /* Once: left alone by the extensions that used it. An untrusted window says nothing and writes nothing down: a
+     dependent it cannot see may only be a disabled one (see the comment on ALONE_KEY), and a notice is said once for
+     good. */
   const tellIfAlone = async () => {
     /* With the chat pages (opts.chat) Agent Tower is useful with no dependent, so it is never alone. */
     if (closing || !host.trusted() || opts.chat) return;
@@ -408,35 +399,17 @@ function start(context, log, opts = {}) {
     const kind = dependents.notice({ dependents: rescan(), hadDependents: !!(memento && memento.get(HAD_KEY)), told });
     if (!kind) return;
     if (memento) await memento.update(TOLD_KEY, Object.assign({}, told, { [kind]: true }));
-    if (kind === 'orphaned') {
-      const text = 'Agent Tower does nothing on its own, and no extension that uses it is installed here any more. You can '
-        + 'uninstall it in the Extensions view.';
-      /* Uninstalling cannot put VS Code's request limit back: the uninstall hook runs where this extension is
-         installed, which in a remote window is not the client, and deactivate runs after the extension host has
-         dropped its connection to the client. This notice is the moment someone is about to uninstall. */
-      const raised = limit && typeof limit.raised === 'function' ? await limit.raised().catch(() => false) : false;
-      if (!raised) { noticeTime.info(vscode, text); return; }
-      const put = 'Put Back the Request Limit';
-      const pick = await noticeTime.info(vscode, text + ' VS Code\'s webview request limit is still 1000000, and '
-        + 'uninstalling does not put it back: put it back first.', put);
-      if (pick === put) await limit.putBack();
-      return;
-    }
-    /* One button opening a list: a button per extension no longer fits on a notification once there are three. */
-    const used = dependents.nameList(dependents.KNOWN.map((k) => k.name));
-    const pick = await noticeTime.info(vscode, `Agent Tower is used by ${used}, `
-      + 'which install it themselves. On its own it does nothing.', INSTALL_ONE);
-    if (pick !== INSTALL_ONE) return;
-    const qp = vscode.window.createQuickPick();
-    qp.title = 'Install an extension that uses Agent Tower';
-    qp.items = dependents.KNOWN.map((k) => ({ label: k.name, description: k.id, id: k.id }));
-    const chosen = await new Promise((resolve) => {
-      qp.onDidAccept(() => { resolve(qp.selectedItems[0] || qp.activeItems[0]); qp.hide(); });
-      qp.onDidHide(() => resolve(undefined));
-      qp.show();
-    });
-    qp.dispose();
-    if (chosen) await vscode.commands.executeCommand('workbench.extensions.installExtension', chosen.id);
+    const text = 'Agent Tower does nothing on its own, and no extension that uses it is installed here any more. You can '
+      + 'uninstall it in the Extensions view.';
+    /* Uninstalling cannot put VS Code's request limit back: the uninstall hook runs where this extension is installed,
+       which in a remote window is not the client, and deactivate runs after the extension host has dropped its
+       connection to the client. This notice is the moment someone is about to uninstall. */
+    const raised = limit && typeof limit.raised === 'function' ? await limit.raised().catch(() => false) : false;
+    if (!raised) { noticeTime.info(vscode, text); return; }
+    const put = 'Put Back the Request Limit';
+    const pick = await noticeTime.info(vscode, text + ' VS Code\'s webview request limit is still 1000000, and '
+      + 'uninstalling does not put it back: put it back first.', put);
+    if (pick === put) await limit.putBack();
   };
 
   /*

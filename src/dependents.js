@@ -15,17 +15,9 @@
  * of a remote connection, or disabled, is not seen. That is why being alone is only ever said, never acted on.
  */
 const SELF = 'xnervwang.agent-tower';
-/*
- * The extensions known to use this one, offered when it is installed alone. `name` is the name each one goes by in the
- * marketplace and in the Extensions view, and SELF_NAME is this extension's. These are the only place the names are
- * written, so a marketplace name changing is one line here.
- */
+/* The name this extension goes by in the marketplace and in the Extensions view; a dependent goes by the displayName of
+   its manifest. */
 const SELF_NAME = 'Agent Tower';
-const KNOWN = [
-  { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus' },
-  { id: 'xnervwang.codex-plus', name: 'Codex Plus' },
-  { id: 'xnervwang.opencode-agent-plus', name: 'OpenCode Agent Plus' },
-];
 /** "A, B and C" for a list of names. */
 const nameList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
@@ -56,13 +48,12 @@ function dependentsOf(all, self = SELF) {
 }
 
 /*
- * What to tell someone who has this extension with nothing that uses it: 'alone' when nothing ever did on this
- * profile, 'orphaned' when something did and is gone, '' when there is a dependent or it was said already.
+ * What to tell someone who has this extension with nothing that uses it: 'orphaned' when something did on this profile
+ * and is gone, '' when there is a dependent, nothing ever used it, or it was said already.
  */
 function notice({ dependents, hadDependents, told }) {
-  if (dependents.length) return '';
-  const kind = hadDependents ? 'orphaned' : 'alone';
-  return told && told[kind] ? '' : kind;
+  if (dependents.length || !hadDependents) return '';
+  return told && told.orphaned ? '' : 'orphaned';
 }
 
-module.exports = { SELF, SELF_NAME, KNOWN, nameList, dependentsOf, notice };
+module.exports = { SELF, SELF_NAME, nameList, dependentsOf, notice };
