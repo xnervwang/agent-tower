@@ -572,16 +572,30 @@ function connectHost(options = {}) {
    * archive, sections and pins into the session list (null until its engine runs). Once the user has stopped the
    * host (Stop Background Conversations), such a read starts no host: with none running, or only the one that is
    * stopping, it gives the answer it got last (`none` before any), and the user's next request of a conversation
-   * starts the next host. A host another window started meanwhile is used again.
+   * starts the next host. A host another window started meanwhile is used again. A read the stopping host turned away
+   * or cut off is asked again only once it is gone, and only if the stop was not the user's.
    */
   const lastRead = new Map();
   const READS_KEPT = 200;
+  /* Whether the read goes to a host: always unless the user stopped it, and then only to one that runs, not stopping. */
+  async function readsHost() {
+    if (!stoppedByUser) return true;
+    if ((await askHost('conversations', { d, version, log, makeClient: make }).catch(() => null)) === null) return false;
+    stoppedByUser = false;
+    return true;
+  }
   async function read(method, params, none) {
+    if (disposed) throw new Error('the agent backend was disposed');
     const key = JSON.stringify([method, params]);
-    if (stoppedByUser && (await askHost('conversations', { d, version, log, makeClient: make }).catch(() => null)) === null) {
-      return lastRead.has(key) ? lastRead.get(key) : none;
+    const kept = () => (lastRead.has(key) ? lastRead.get(key) : none);
+    if (!(await readsHost())) return kept();
+    let r;
+    try { r = await client.request(method, params); } catch (e) {
+      if (!e || !(e.code === 'stopping' || (e.code === 'disconnected' && leaving))) throw e;
+      await gone(20000);
+      if (!(await readsHost())) return kept();
+      r = await client.request(method, params);
     }
-    const r = await request(method, params);
     lastRead.delete(key);
     lastRead.set(key, r);
     if (lastRead.size > READS_KEPT) lastRead.delete(lastRead.keys().next().value);

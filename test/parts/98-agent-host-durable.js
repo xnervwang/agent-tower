@@ -165,7 +165,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   }
 
   /* Stop Background Conversations: afterwards what the window reads by itself (its session list, the engine's program,
-     its import into the session list) starts no host and gives what it read last; a conversation started then starts the next host, which the window
+     its import into the session list) starts no host and gives what it read last, also a read the stop cut off; a conversation started then starts the next host, which the window
      lists from again. */
   {
     const sb = tmp('stopped');
@@ -173,6 +173,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const fs1 = createFakeEngine();
     fs1.engine.remoteCalls = ['importSessions'];
     fs1.engine.importSessions = async () => ({ archived: [], groups: [{ name: 'Kept', sessionIds: [] }], pinned: [], colors: {} });
+    /* A list the host is asked for while `held` is set waits until it is let go. */
+    const listAll = fs1.engine.listSessions;
+    let held = null;
+    let asked = 0;
+    fs1.engine.listSessions = async (...a) => { asked += 1; if (held) await held.promise; return listAll(...a); };
     const made = [];
     const host = () => {
       const h = createHost({ d: sd, version: 't', log: () => {}, descendants: async () => 0,
@@ -190,8 +195,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const listed = (await ws.listSessions()).map((r) => r.id);
     const program = await ws.engine('opencode').program();
     const imported = await ws.engine('opencode').importSessions({ folders: [] });
+    held = {};
+    held.promise = new Promise((r) => { held.release = r; });
+    const askedBefore = asked;
+    const cutOff = ws.listSessions().then((rows) => rows.map((r) => r.id), (e) => e.message);
+    await until(() => asked > askedBefore, 5000);
     const stopped = await background.stopBackground({ confirm: async () => true, tell: () => {}, askHost: (m) => remote.askHost(m, { d: sd }) });
     await until(() => made[0] && made[0].exited, 5000);
+    held.release();
+    held = null;
+    eq([asked > askedBefore, await cutOff, made.length], [true, listed, 1], 'a list read the host was still answering when it stopped gives what was read last, and starts no host');
     const after = [(await ws.listSessions()).map((r) => r.id), await ws.engine('opencode').program(), await ws.engine('opencode').importSessions({ folders: [] }), made.length];
     eq([stopped, !!(made[0] && made[0].exited), !!(imported && imported.groups.length), ...after], [true, true, true, listed, program, imported, 1],
       "after Stop Background Conversations the window's session list, the engine's program and its import are read as they were last, and no host is started for them");
