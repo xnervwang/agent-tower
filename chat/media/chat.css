@@ -1976,17 +1976,8 @@ button.rewind .codicon {
   background: var(--vscode-editor-background);
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
-.image-view-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  padding: 4px;
-  color: var(--vscode-foreground);
-  background: var(--pill);
-}
-.image-view-close:hover {
-  background: var(--pill-hover);
+#imageView:focus {
+  outline: none;
 }
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {

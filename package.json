@@ -1234,6 +1234,11 @@
           "default": true,
           "markdownDescription": "Turn another conversation's title or session ID in a reply into a link that opens that conversation, whichever agent it belongs to."
         },
+        "agentPlus.chat.replyImages": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Draw the images a reply gives by an absolute path, a `file://` address or a `data:` URL, and tell the agent how to give one. Off, an image shows as its text and path, and the agent is told that the chat page no longer shows images."
+        },
         "agentPlus.chat.supervisorBadgeLanguage": {
           "type": "string",
           "enum": [

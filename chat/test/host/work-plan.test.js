@@ -201,3 +201,12 @@ test('in Restricted Mode nothing is copied or written', async () => {
   assert.equal(plan.writeSettings(), false);
   plan.dispose();
 });
+
+test('agentPlus.chat.replyImages off writes replyImages false, so that the plugin no longer tells the model the page shows images', () => {
+  const { plan } = make({ config: { 'agentPlus.chat.replyImages': false } });
+  assert.equal(plan.values().replyImages, false);
+  plan.dispose();
+  const on = make({});
+  assert.equal(on.plan.values().replyImages, true);
+  on.plan.dispose();
+});

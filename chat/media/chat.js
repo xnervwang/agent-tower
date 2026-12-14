@@ -809,6 +809,21 @@
     : null;
   /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out. */
   if (md) md.validateLink = (url) => !/^\s*(javascript|vbscript):/i.test(url) && (!/^\s*data:/i.test(url) || /^\s*data:image\/(gif|png|jpeg|webp);/i.test(url));
+  /* An image is drawn without a src the page's policy would refuse: one at a web address is a link named by its words
+     or its address, and a local one keeps its address in data-src until the extension has read it (placeImages). A
+     data: image is drawn as it is. */
+  if (md) {
+    const drawImageToken = md.renderer.rules.image;
+    md.renderer.rules.image = (tokens, idx, options, env, self) => {
+      const t = tokens[idx];
+      const src = t.attrGet('src') || '';
+      if (/^data:image\//i.test(src)) return drawImageToken(tokens, idx, options, env, self);
+      const alt = self.renderInlineAsText(t.children || [], options, env);
+      const esc = md.utils.escapeHtml;
+      if (/^https?:\/\//i.test(src)) return `<a class="image-link" href="${esc(src)}" title="${esc(src)}">${esc(alt || src)}</a>`;
+      return `<img data-src="${esc(src)}" alt="${esc(alt)}">`;
+    };
+  }
   const KIT = window.agentPlusKit || null;
 
   const $ = (id) => document.getElementById(id);
@@ -2776,7 +2791,8 @@
   function imageNote(src, text, cls) {
     const box = el('span', cls ? `image-missing ${cls}` : 'image-missing');
     box.title = src;
-    box.append(el('span', 'image-note-text', text), el('span', 'image-note-path', src));
+    box.append(el('span', 'image-note-text', text));
+    if (src) box.append(el('span', 'image-note-path', src));
     return box;
   }
   const loadingNote = (img) => (img.previousElementSibling && img.previousElementSibling.classList.contains('image-loading') ? img.previousElementSibling : null);
@@ -2799,12 +2815,17 @@
     imageCache.set(src, { state: 'error', reason: IMAGE_LATE });
     for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
   }
+  /* With agentPlus.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
+     images turned off. */
+  const imageOff = (src, alt) => imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off');
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
-      const raw = img.getAttribute('src') || '';
+      if (img.classList.contains('reply-image')) continue;
+      const raw = img.getAttribute('src') || img.getAttribute('data-src') || '';
       let src = raw;
       try { src = decodeURI(raw); } catch (_) { /* as written */ }
       /* Decoded first: markdown-it writes a Windows path's backslashes as %5C. */
+      if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
       if (kind === 'link') {
@@ -2828,9 +2849,9 @@
     }
   }
   /* A click on an image of a reply that is drawn smaller than it is shows it over the page, as large as the panel
-     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc, a
-     click on it or its close button closes it, and the focus goes back to where it was. While it is open the page's
-     own keys do nothing, and its Esc does not stop the turn. */
+     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc or a
+     click anywhere on it closes it, as in Claude Code Plus, and the focus goes back to where it was. While it is open
+     the page's own keys do nothing, and its Esc does not stop the turn. */
   let imageView = null;
   let imageBack = null;
   function openImage(img) {
@@ -2840,23 +2861,20 @@
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.hidden = true;
+      box.tabIndex = -1;
+      box.title = 'Click or press Esc to close';
       const shown = el('img', 'image-view-img');
-      const close = el('button', 'image-view-close');
-      close.type = 'button';
-      close.title = 'Close (Esc)';
-      close.setAttribute('aria-label', 'Close');
-      close.append(icon('close'));
-      box.append(shown, close);
+      box.append(shown);
       box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
       document.body.append(box);
-      imageView = { box, shown, close };
+      imageView = { box, shown };
     }
     imageBack = document.activeElement;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
     imageView.box.setAttribute('aria-label', img.alt || 'Image');
     imageView.box.hidden = false;
-    imageView.close.focus({ preventScroll: true });
+    imageView.box.focus({ preventScroll: true });
   }
   function closeImage() {
     if (!imageView || imageView.box.hidden) return;
@@ -2869,7 +2887,7 @@
   window.addEventListener('keydown', (e) => {
     if (!imageView || imageView.box.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
-    else if (e.key === 'Tab') { e.preventDefault(); imageView.close.focus({ preventScroll: true }); }
+    else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
@@ -5428,11 +5446,14 @@
       placeholder();
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
+      const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
+      /* agentPlus.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
+      if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);
       paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);

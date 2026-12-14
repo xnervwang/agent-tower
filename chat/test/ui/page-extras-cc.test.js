@@ -146,12 +146,14 @@ test('an image drawn smaller than it is opens larger on a click; one drawn at it
   assert.equal(P.imageShrunk(null), false);
 });
 
-test('the view opens over the page from a click on a reply\'s image, and Esc, a click or its button close it and give the focus back', () => {
+test('the view opens over the page from a click on a reply\'s image, and Esc or a click anywhere on it closes it and gives the focus back', () => {
   assert.match(PAGE, /const shrunk = target\.closest\('\.md img'\);\n\s*if \(shrunk && shrunk\.getAttribute\('src'\) && P\.imageShrunk\(shrunk\)\) \{\n\s*e\.preventDefault\(\);\n\s*openImage\(shrunk\);/,
     'before the link a linked image would follow');
   assert.match(PAGE, /imageView\.shown\.src = img\.currentSrc \|\| img\.src;/, 'the same data: URL the reply shows');
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
-  assert.match(PAGE, /close\.setAttribute\('aria-label', 'Close'\);/);
+  assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own, as Claude Code Plus has none');
+  assert.match(PAGE, /box\.title = 'Click or press Esc to close';/);
+  assert.match(PAGE, /imageView\.box\.focus\(\{ preventScroll: true \}\);/);
   assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeImage\(\); \}/, 'its Esc does not reach the handler that stops the turn');
   assert.match(PAGE, /else if \(\/\^\[,\.123\]\$\/\.test\(e\.key\)\) e\.preventDefault\(\);\n\s*\}, true\);/, 'the page\'s keys wait while it is open');
@@ -170,7 +172,8 @@ test('the view is as large as the panel allows, on the editor background dimmed,
   assert.match(img, /max-width: 100%;\n\s*max-height: 100%;\n\s*object-fit: contain;/);
   assert.match(img, /border: 1px solid var\(--vscode-contrastBorder, var\(--vscode-widget-border, var\(--rule\)\)\);/);
   assert.match(img, /border-radius: 8px;/);
-  assert.match(rule('.image-view-close'), /top: 8px;\n\s*right: 8px;/);
+  assert.doesNotMatch(CSS, /\.image-view-close/);
+  assert.match(rule('#imageView'), /cursor: zoom-out;/);
   assert.match(rule('.md img.zoomable'), /cursor: zoom-in;/);
   const ours = CSS.slice(CSS.indexOf('/* An image drawn smaller than it is opens larger'), CSS.indexOf('.image-missing {'));
   assert.doesNotMatch(ours, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, 'no colour of its own');

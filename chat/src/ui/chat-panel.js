@@ -31,6 +31,8 @@
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
  *              widen (VS Code reloads a page whose options change)
+ *   replyImages  () => boolean, agentPlus.chat.replyImages: whether the page draws a reply's images (caps.replyImages,
+ *              with loadImage); off, it shows each as its text and path. postCaps() sends it again when it changes
  *   links      the conversations a reply may name (src/host/conversation-links.js), which the page turns into links
  *              ('conversations' { rev, list, self }); a click opens one
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
@@ -366,6 +368,7 @@ class ChatPanel {
     this.info = typeof opts.info === 'function' ? opts.info : null;
     this.sound = opts.sound && typeof opts.sound.on === 'function' ? opts.sound : null;
     this.loadImage = typeof opts.loadImage === 'function' ? opts.loadImage : null;
+    this.replyImagesOn = typeof opts.replyImages === 'function' ? opts.replyImages : null;
     this.links = opts.links && typeof opts.links.current === 'function' ? opts.links : null;
     this.beforeSend = typeof opts.beforeSend === 'function' ? opts.beforeSend : null;
     this.view = opts.view && typeof opts.view.focus === 'function' ? opts.view : null;
@@ -984,10 +987,16 @@ ${hl}<script src="${media('kit.js')}"></script>
   postCaps() {
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
+      rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch });
     this.postIdeContext();
+  }
+
+  /* Whether the page draws a reply's images: it can read them, and agentPlus.chat.replyImages is on. */
+  drawsImages() {
+    if (!this.loadImage) return false;
+    try { return !this.replyImagesOn || this.replyImagesOn() !== false; } catch (_) { return true; }
   }
 
   /* Whether the conversation's agent takes the IDE context, and the toggle every page shares is on. */
@@ -1338,7 +1347,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'image': {
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
-        if (!id || !this.loadImage) break;
+        if (!id || !this.drawsImages()) break;
         Promise.resolve().then(() => this.loadImage(src)).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));

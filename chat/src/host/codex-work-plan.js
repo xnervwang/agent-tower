@@ -38,7 +38,8 @@
  *                 stopped, the plugin is not installed, no Python, its hooks are not trusted, Codex Plus's plugin could
  *                 not be removed; null when none applies
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentPlus.chat.workPlan,
- *                 agentPlus.chat.conversationBrief and agentPlus.chat.tellCodexYourTimeZone decide
+ *                 agentPlus.chat.conversationBrief and agentPlus.chat.tellCodexYourTimeZone decide; replyImages
+ *                 follows agentPlus.chat.replyImages outside Interface
  *   a notice      once in the window for each of the switches only Codex conversations have (OWN_SWITCHES) changed
  *                 outside Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's,
  *                 which every agent of the chat pages shares, are src/host/work-plan.js's to tell about.
@@ -59,6 +60,8 @@ const { DOWNLOAD, RETRY } = require('./work-plan');
 const PART = 'codex';
 const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
   timeZone: 'agentPlus.chat.tellCodexYourTimeZone' });
+/* Whether the chat pages draw a reply's images, and so whether the plugin tells Codex it can show one. */
+const REPLY_IMAGES = 'agentPlus.chat.replyImages';
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
 const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanPlugin`, stop: `${brand.prefix}.stopLoadingCodexWorkPlanPlugin`,
   trust: `${brand.prefix}.trustCodexWorkPlanHooks` });
@@ -196,7 +199,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* What config.json is written from (plugin.js settingsValues). */
   const settings = () => ({ mode: tokenMode.modeNow(vscode), workPlan: own(KEYS.workPlan, true) !== false,
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
-    skillSearch: tokenMode.skillSearchValue(vscode) });
+    skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
 
   function planNotice() {
@@ -547,7 +550,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         return;
       }
       const mode = e.affectsConfiguration(tokenMode.SETTING);
-      if (!mode && !tokenMode.affectsSkillSearch(e) && !Object.values(KEYS).some((k) => e.affectsConfiguration(k))) return;
+      if (!mode && !tokenMode.affectsSkillSearch(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
       run(async (en) => { if (mode) await followMode(en); await writeSettingsIn(en); }).catch((err) => say(msgOf(err))).finally(note);
     }),

@@ -25,7 +25,7 @@ const rule = (sel) => {
 test('a loading image and one that cannot be shown get Claude Code Plus\'s box: what happens, then the path', () => {
   assert.match(PAGE, /const IMAGE_LOADING = 'Loading the image…';/);
   assert.match(PAGE, /const IMAGE_LATE = 'The image did not load\. Reopen the conversation to show it\.';/);
-  assert.match(PAGE, /box\.append\(el\('span', 'image-note-text', text\), el\('span', 'image-note-path', src\)\);/);
+  assert.match(PAGE, /box\.append\(el\('span', 'image-note-text', text\)\);\n\s*if \(src\) box\.append\(el\('span', 'image-note-path', src\)\);/);
   const draw = PAGE.slice(PAGE.indexOf('function drawImage('), PAGE.indexOf('function imageLate('));
   assert.match(draw, /img\.hidden = true;\n\s*if \(!loadingNote\(img\)\) img\.before\(imageNote\(src, IMAGE_LOADING, 'image-loading'\)\);/, 'the box stands in while it loads');
   assert.match(draw, /if \(got\.state === 'ok'\) \{ img\.hidden = false; img\.src = got\.url; img\.title = img\.alt \|\| src; \}/);
@@ -41,4 +41,41 @@ test('a reply image is drawn at most 640 by 480, and a web image stays a link na
   const img = rule('.md img.reply-image');
   assert.match(img, /max-width: min\(100%, 640px\);\n\s*max-height: min\(480px, 70vh\);/);
   assert.match(PAGE, /const a = el\('a', 'image-link', img\.alt \|\| raw\);\n\s*a\.setAttribute\('href', raw\);\n\s*a\.title = raw;/);
+});
+
+test('a web image is a link from the start and a local one waits without a src, so the page asks for nothing its policy refuses', () => {
+  assert.match(PAGE, /if \(\/\^https\?:\\\/\\\/\/i\.test\(src\)\) return `<a class="image-link" href="\$\{esc\(src\)\}" title="\$\{esc\(src\)\}">\$\{esc\(alt \|\| src\)\}<\/a>`;/);
+  assert.match(PAGE, /return `<img data-src="\$\{esc\(src\)\}" alt="\$\{esc\(alt\)\}">`;/);
+  assert.match(PAGE, /const raw = img\.getAttribute\('src'\) \|\| img\.getAttribute\('data-src'\) \|\| '';/);
+});
+
+test('with agentPlus.chat.replyImages off an image is its words and its path, and turning it on or off draws the replies again', () => {
+  assert.match(PAGE, /const imageOff = \(src, alt\) => imageNote\(IMG_DATA\.test\(src\) \? '' : src, alt \|\| 'Image', 'image-off'\);/);
+  assert.match(PAGE, /if \(!caps\.replyImages && C\.imageKind\(src, true\) !== 'link'\) \{ img\.replaceWith\(imageOff\(src, img\.alt\)\); continue; \}/);
+  assert.match(PAGE, /if \(imagesWere !== caps\.replyImages\) for \(const e of nodes\.values\(\)\) if \(e\.body && typeof e\.rendered === 'string'\) scheduleRender\(e\);/,
+    'only the rows whose text was drawn');
+});
+
+test('the host sends caps.replyImages from the setting, and reads no image while it is off', async () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  let on = false;
+  const read = [];
+  const conv = { id: 'thr-9', engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {},
+    loadImage: async (src) => { read.push(src); return { ok: true, dataUrl: 'data:image/png;base64,AA==' }; }, replyImages: () => on });
+  panel.fromPage({ type: 'ready' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(panel.posted.filter((m) => m.type === 'caps').pop().replyImages, false);
+  panel.fromPage({ type: 'image', id: 'img1', src: '/w/a.png' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(read, []);
+  on = true;
+  chat.postCaps();
+  assert.equal(panel.posted.filter((m) => m.type === 'caps').pop().replyImages, true);
+  panel.fromPage({ type: 'image', id: 'img2', src: '/w/a.png' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(read, ['/w/a.png']);
+  chat.dispose();
 });

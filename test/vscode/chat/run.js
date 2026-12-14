@@ -2229,6 +2229,23 @@ async function main() {
             await shot('18-reply-image', { features: ['images in replies'],
               expect: 'The last reply shows a red square image (48 by 48 pixels) instead of the markdown text; that row\'s time is followed by the figures.',
               part: '#workbench\\.parts\\.editor' });
+            /* With agentPlus.chat.replyImages off the image is its words and its path, and back on it is drawn again. */
+            await setting('agentPlus.chat.replyImages', false);
+            const off = await until(() => chat.evaluate(() => {
+              const r = [...document.querySelectorAll('#log .msg.reply')].pop();
+              const box = r && r.querySelector('.image-missing.image-off');
+              return box && !r.querySelector('img.reply-image') ? box.innerText : null;
+            }), 15000);
+            check(!!off && /red square/.test(off) && off.includes(square), 'with agentPlus.chat.replyImages off the image shows as its words and its path', { off });
+            await shot('18c-reply-image-off', { features: ['images in replies'],
+              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed.',
+              part: '#workbench\\.parts\\.editor' });
+            await setting('agentPlus.chat.replyImages', undefined);
+            const back = await until(() => chat.evaluate(() => {
+              const i = [...document.querySelectorAll('#log .msg.reply img.reply-image')].pop();
+              return i && /^data:image\/png;base64,/.test(i.getAttribute('src') || '') ? true : null;
+            }), 20000);
+            check(!!back, 'and turned on again the reply shows the image again', await lastReply());
 
             // 3r. A background shell command: the pill counts it while it runs, and its card in the agent map has a
             // Stop button.

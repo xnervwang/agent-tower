@@ -652,6 +652,7 @@ function start(context, log, gate, channel, core) {
       sound,
       view,
       loadImage: (src) => loadImage(src),
+      replyImages,
       connectProvider: () => connectProvider(),
       composer: composerSettings,
       permissionMode: {
@@ -731,6 +732,7 @@ function start(context, log, gate, channel, core) {
       ...opts,
       extensionUri: context.extensionUri,
       loadImage: (src) => loadImage(src),
+      replyImages,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -747,6 +749,11 @@ function start(context, log, gate, channel, core) {
 
   /* The message box settings that every chat page uses. */
   const cfg = () => vscode.workspace.getConfiguration(brand.prefix);
+  /* agentPlus.chat.replyImages: whether the pages draw a reply's images; a change redraws them on every page. */
+  const replyImages = () => cfg().get('replyImages') !== false;
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(`${brand.prefix}.replyImages`)) for (const c of chats) if (!c.disposed) c.postCaps();
+  }));
   const composerSettings = () => ({ ctrlEnter: cfg().get('useCtrlEnterToSend') === true, attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {

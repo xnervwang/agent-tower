@@ -46,6 +46,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |

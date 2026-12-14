@@ -35,6 +35,8 @@ const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
   timeZone: 'agentPlus.chat.tellClaudeYourTimeZone' });
+/* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
+const REPLY_IMAGES = 'agentPlus.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
 
 /*
@@ -71,7 +73,8 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
-    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), replyImages: !unloaded,
+    return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+      replyImages: !unloaded && vscode.workspace.getConfiguration('agentPlus.chat').get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode) };
   };
 
@@ -143,7 +146,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
+    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-plus') followMode().catch(() => {}); }
     if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
   }));
