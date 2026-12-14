@@ -1419,7 +1419,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     sub.dispose();
     await engine.dispose();
   }
-  await wait(300);
+  /* dispose() closes each program's input and kills one still running EXIT_WAIT_MS later, so the check waits for the
+     program's exit (stopped()) rather than a fixed time; the bound keeps a program that never ends from holding the
+     suite. */
+  await new Promise((resolve) => { const t = setTimeout(resolve, 10000); c.stopped().then(() => { clearTimeout(t); resolve(); }); });
   eq(c.running(), false, 'dispose() ends the engine\'s processes');
 
   /* A long transcript renamed long ago: the rename names it, though its tail holds only a later generated title or none */
