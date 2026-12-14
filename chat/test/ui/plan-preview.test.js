@@ -309,3 +309,19 @@ test("a plan kept with comments lists them on its call's row, as the new look re
   assert.match(CHAT, /`“\$\{quote\.length > 80 \? `\$\{quote\.slice\(0, 80\)\.join\(''\)\.trimEnd\(\)\}…` : c\.quote\}”`/, 'each quote in curly quotes, cut to 80 characters');
   assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--vscode-font-family\);/);
 });
+
+test("a link in the plan's tab opens with Ctrl held, Cmd on a Mac; a plain click or a drag on its words is for a comment", () => {
+  const P = require('../../media/chat.js');
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
+  assert.equal(P.linkOpens({ detail: 1 }, false), false, 'a plain click opens nothing');
+  assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, false), true, 'Ctrl+click opens it');
+  assert.equal(P.linkOpens({ detail: 1, metaKey: true }, false), false, 'Cmd is not the key off a Mac');
+  assert.equal(P.linkOpens({ detail: 1, metaKey: true }, true), true, 'Cmd+click on a Mac');
+  assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, true), false, 'Ctrl+click on a Mac does not');
+  assert.equal(P.linkOpens({ detail: 0 }, false), true, 'Enter on the link opens it');
+  assert.match(PAGE, /const link = e\.target\.closest\('a\[href\]'\);\n\s*if \(!link\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*if \(!P\.linkOpens\(e, mac\)\) return;/,
+    'a plain click goes no further than the page, which leaves the words to be selected');
+  assert.match(CSS, /#content a \{\n\s*-webkit-user-drag: none;\n\}/, 'a drag over the words selects them, not the link');
+  assert.doesNotMatch(PAGE, /link\.title =|setAttribute\('title'/, "no tip on the link: the Claude Code panel's preview has none");
+});

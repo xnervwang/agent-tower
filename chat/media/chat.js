@@ -582,6 +582,14 @@
     if (!lines.length) return said;
     return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
   }
+  /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
+     (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. A
+     click the keyboard makes (Enter on the link, `detail` 0) opens it too. */
+  function linkOpens(e, mac) {
+    if (!e) return false;
+    if (e.detail === 0) return true;
+    return mac ? !!e.metaKey : !!e.ctrlKey;
+  }
   /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
      back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
   function planFeedbackParts(text) {
@@ -1246,7 +1254,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField };
 }));
 
 (function () {

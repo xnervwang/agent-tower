@@ -10,7 +10,8 @@
  * only as one line naming it, which opens the tab again once it is closed, the comments still on it. No, keep planning
  * leaves the tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes
  * it. Ctrl+F in the tab opens Find in plan, which counts and lights the matches and goes from one to the next; a link to
- * a file in the plan opens the file in the editor at its line. The fake backend makes no plan request, so the step gives
+ * a file in the plan opens the file in the editor at its line when clicked with Ctrl (Cmd on a Mac), while a plain click
+ * opens nothing and a drag over its words selects them for a comment. The fake backend makes no plan request, so the step gives
  * the conversation's page one (api.test.dispatchTo) as Claude Code's engine would, with no call before it, so that the
  * request keeps the plan's line itself.
  */
@@ -148,15 +149,35 @@ async function run(t) {
   await f.click('#find button[title="Close"]');
   check(!!await until(async () => (!(await findState()).open ? true : null), 3000), 'Close closes it too');
 
-  // P3c. A link to a file in the plan opens the file in the editor, at its line.
+  // P3c. A link to a file in the plan: a plain click opens nothing, a drag over its words selects them for a comment,
+  // and Ctrl+click (Cmd+click on a Mac) opens the file in the editor, at its line.
   const folder = await call('return vscode.workspace.workspaceFolders[0].uri.fsPath;');
   await call(`await vscode.workspace.fs.writeFile(vscode.Uri.file(arg), Buffer.from("one\\ntwo\\nthree\\nfour\\n")); return true;`, `${folder}/${LINKED}`);
+  const linked = `#content a[href="${LINKED}:3"]`;
+  const editorOpen = () => call('return vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith(arg));', `/${LINKED}`);
   await f.evaluate(() => window.getSelection().removeAllRanges());
-  await f.click(`#content a[href="${LINKED}:3"]`);
+  await f.click(linked);
+  await sleep(1500);
+  check(!(await editorOpen()), `a plain click on the link to ${LINKED}:3 opens nothing`);
+  const box = await (await f.$(linked)).boundingBox();
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const dragged = await until(() => f.evaluate(() => {
+    const b = document.querySelector('.plan-note-btn');
+    const sel = window.getSelection().toString();
+    return b && !b.hidden && /notes/.test(sel) ? { sel, button: b.textContent } : null;
+  }), 5000);
+  check(!!dragged && dragged.button === 'Add comment' && !(await editorOpen()), "a drag over the link's words selects them and brings Add comment, as other words do", dragged);
+  await f.evaluate(() => window.getSelection().removeAllRanges());
+  await f.click('#content h1');
+  await sleep(300);
+  await f.click(linked, { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
   /* The editor can be in front a moment before the cursor is put on the line: the line is read until it is there. */
   const cursor = () => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`);
   const at = (await until(async () => { const c = await cursor(); return c && c.line === 2 ? c : null; }, 10000)) || await cursor();
-  check(!!at && at.line === 2 && at.text === 'three', `the link to ${LINKED}:3 opens it in the editor at line 3`, at);
+  check(!!at && at.line === 2 && at.text === 'three', `Ctrl+click on the link to ${LINKED}:3 opens it in the editor at line 3`, at);
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
   await sleep(800);
 

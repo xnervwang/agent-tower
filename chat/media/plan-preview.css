@@ -39,6 +39,10 @@ body.plan-preview {
 #content {
   line-height: 1.5;
 }
+/* A link's words select like the rest of the plan's: a drag over them selects them, and does not drag the link away. */
+#content a {
+  -webkit-user-drag: none;
+}
 #holder .plan-note-form {
   position: relative;
   margin-top: 12px;
