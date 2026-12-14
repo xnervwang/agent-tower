@@ -44,5 +44,6 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
   } finally { chat.dispose(); }
   assert.match(PAGE, /stops: composerSet\.escapeStops !== false \}\);/);
   assert.match(PAGE, /const escHint = \(\) => \(composerSet\.escapeStops !== false \? ' · Esc stops the turn' : ''\);/);
-  assert.equal((PAGE.match(/to answer\$\{escHint\(\)\}/g) || []).length, 2, 'both hints');
+  const hints = PAGE.match(/to answer[^`'\n]*`/g) || [];
+  assert.ok(hints.length >= 2 && hints.every((h) => h === 'to answer${escHint()}`'), `every hint: ${hints.join(' | ')}`);
 });
