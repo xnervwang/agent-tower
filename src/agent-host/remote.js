@@ -61,7 +61,7 @@ function statusLine(text) {
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
 const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
-const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
+const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
 
 function modelValue(m) {
@@ -623,7 +623,7 @@ function connectHost(options = {}) {
         if (!r || !Array.isArray(r.store)) return null;
         return Object.fromEntries(r.store.map((k) => [k, (...a) => request('store', { name: k, args: plain(a) })]));
       }
-      if (name === 'forkSession' || name === 'forkBefore') { if (r && r.id) { const src = owner.get(String(args[0])); if (src) owner.set(r.id, src); } }
+      if (name === 'forkSession' || name === 'forkBefore' || name === 'rewindCommit') { if (r && r.id) { const src = owner.get(String(args[0])); if (src) owner.set(r.id, src); } }
       return r;
     };
   }
@@ -686,6 +686,9 @@ function connectHost(options = {}) {
       canFork: () => caps().canFork === true,
       canForkBefore: () => caps().canForkBefore === true,
       canRewind: () => caps().canRewind === true,
+      /* The host's answer when its engine has rewindModes (meta's caps say so; a host of an earlier build lists no such
+         call), else what canRewind() implies. */
+      rewindModes: (id) => (caps().rewindModes === true ? backend.rewindModes(id) : caps().canRewind === true ? ['conversation'] : []),
       isChild: backend.isChild,
       info: backend.info,
       accountInfo: (sessionId) => accountView(eid).get(sessionId),

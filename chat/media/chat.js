@@ -13,7 +13,7 @@
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
  *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
- *               earlier, compact, implementPlan, savePlan, branch, cwd }, ideContext { shown, on },
+ *               earlier, compact, implementPlan, savePlan, branch, cwd, rewindModes, codeRewind }, ideContext { shown, on },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -22,13 +22,13 @@
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
- *               open }; each carries the extension
+ *               open }, undone { itemId, ok }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
+ *               { itemId, mode? }, forkFrom { itemId, code? }, undoTurn { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -1283,7 +1283,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false };
+  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -2439,7 +2439,13 @@
     words.append(entry.label, entry.counts);
     entry.viewBtn = el('button', 'changes-view secondary', 'View changes');
     entry.viewBtn.type = 'button';
-    top.append(mark, words, entry.viewBtn);
+    /* Codex's panel's Undo, before View changes: the turn's changes go back at once (caps.codeRewind 'undo'). */
+    entry.undoBtn = el('button', 'changes-undo');
+    entry.undoBtn.type = 'button';
+    entry.undoBtn.append(el('span', null, 'Undo'), icon('discard'));
+    entry.undoBtn.title = 'Undo';
+    entry.undoBtn.hidden = true;
+    top.append(mark, words, entry.undoBtn, entry.viewBtn);
     entry.files = el('div', 'changes-files');
     entry.moreBtn = el('button', 'changes-more');
     entry.moreBtn.type = 'button';
@@ -2457,6 +2463,28 @@
       entry.filesWhole = !entry.filesWhole;
       if (entry.item) fillChanges(entry, entry.item);
     });
+    entry.undoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!entry.item || entry.undoing || entry.undone) return;
+      entry.undoing = true;
+      showUndo(entry);
+      api.postMessage({ type: 'undoTurn', itemId: entry.item.id });
+    });
+  }
+  /* Undo shows on a change card of a turn that has ended while the conversation is idle, until it has undone it. */
+  function showUndo(entry) {
+    if (!entry.undoBtn || !entry.item) return;
+    const idle = !!head && head.status === 'idle';
+    entry.undoBtn.hidden = !(caps.rewind && caps.codeRewind === 'undo' && !entry.undone && (entry.undoing || (idle && endedTurns.has(entry.item.turn))));
+    entry.undoBtn.disabled = !!entry.undoing;
+    entry.undoBtn.setAttribute('aria-busy', entry.undoing ? 'true' : 'false');
+  }
+  function undoneTurn(m) {
+    const entry = nodes.get(String(m.itemId || ''));
+    if (!entry || !entry.changes) return;
+    entry.undoing = false;
+    if (m.ok === true) entry.undone = true;
+    showUndo(entry);
   }
   function countsOf(added, removed) {
     return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
@@ -2493,6 +2521,7 @@
   function placeChanges() {
     const cards = ordered.filter((e) => e.changes && e.item);
     if (!cards.length) return;
+    for (const c of cards) showUndo(c);
     const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
@@ -3176,8 +3205,7 @@
         entry.rewindBtn = el('button', 'rewind');
         entry.rewindBtn.type = 'button';
         entry.rewindBtn.append(icon('discard'), el('span', null, 'Rewind to here'));
-        entry.rewindBtn.title = 'Experimental: in Git repositories, clicking immediately restores files changed after this '
-          + 'message; Cancel undoes the restore.';
+        entry.rewindBtn.title = rewindTitle();
         entry.rewindBtn.hidden = true;
         entry.forkBtn = el('button', 'fork');
         entry.forkBtn.type = 'button';
@@ -3190,8 +3218,17 @@
         entry.editBtn.append(icon('edit'), el('span', null, 'Edit message'));
         entry.editBtn.title = 'Change this message and send it again; what came after it goes';
         entry.editBtn.hidden = true;
+        /* Claude Code's panel's Message actions, for an agent that can put back the code alone (caps.codeRewind 'menu'):
+           its menu has Rewind code to here and Fork session and rewind code (openMsgMenu). */
+        entry.menuBtn = el('button', 'fork msg-actions');
+        entry.menuBtn.type = 'button';
+        entry.menuBtn.append(undoArrow());
+        entry.menuBtn.title = 'Message actions';
+        entry.menuBtn.setAttribute('aria-haspopup', 'menu');
+        entry.menuBtn.setAttribute('aria-expanded', 'false');
+        entry.menuBtn.hidden = true;
         const actions = el('div', 'user-actions');
-        actions.append(entry.editBtn, entry.forkBtn, entry.rewindBtn);
+        actions.append(entry.editBtn, entry.forkBtn, entry.rewindBtn, entry.menuBtn);
         const box = el('div', 'user-box');
         entry.box = box;
         entry.body = el('div', 'bubble');
@@ -4029,8 +4066,9 @@
      latest of your own then. */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
-    if (entry.rewindBtn) entry.rewindBtn.hidden = !(caps.rewind && idle);
+    if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
     if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
+    if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     if (entry.editBtn) {
       const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
       entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
@@ -4083,11 +4121,106 @@
   /* The idle state and caps the user messages' buttons were last set for. */
   let rewindKey = '';
   function showRewinds() {
-    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${userEntries.length}`;
+    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${(caps.rewindModes || []).join()} ${userEntries.length}`;
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
+    for (const e of ordered) if (e.changes && e.item) showUndo(e);
+    if (msgMenu && !msgMenu.hidden && !(caps.codeRewind === 'menu' && !!head && head.status === 'idle')) closeMsgMenu();
   }
+
+  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
+     soon as it is clicked, an agent with a choice asks first (Claude Code's panel's words for its Rewind), and one that
+     rewinds the conversation alone leaves the files. */
+  function rewindTitle() {
+    const modes = caps.rewindModes || [];
+    if (modes.length > 1) return 'Restore code and conversation to an earlier point';
+    if (modes.length === 1 && modes[0] === 'conversation') return 'Rewind the conversation to before this message; the files stay as they are';
+    return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
+  }
+
+  /* The arrow of Claude Code's panel's Message actions button. */
+  function undoArrow() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'msg-actions-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '3');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3');
+    svg.append(path);
+    return svg;
+  }
+
+  /* The menu of a user message's Message actions, as Claude Code's panel has it: Rewind code to here, and Fork session
+     and rewind code where the agent can fork from a message. Placed and closed as the Copy menu is. */
+  let msgMenu = null;
+  function openMsgMenu(entry, btn) {
+    if (!msgMenu) {
+      msgMenu = el('div', 'copy-menu msg-menu');
+      msgMenu.setAttribute('role', 'menu');
+      msgMenu.hidden = true;
+      document.body.append(msgMenu);
+      msgMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const row = e.target.closest('.menu-item');
+        const id = msgMenu.itemId;
+        closeMsgMenu();
+        if (!row || !id) return;
+        if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
+        else if (row.dataset.act === 'fork-code') api.postMessage({ type: 'forkFrom', itemId: id, code: true });
+      });
+    }
+    const rows = [{ act: 'rewind-code', label: 'Rewind code to here' }];
+    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
+    msgMenu.itemId = entry.item ? entry.item.id : '';
+    msgMenu.btn = btn;
+    msgMenu.replaceChildren(...rows.map((r) => {
+      const row = el('button', 'menu-item');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitem');
+      row.dataset.act = r.act;
+      row.append(el('span', 'menu-name', r.label));
+      return row;
+    }));
+    msgMenu.hidden = false;
+    const at = btn.getBoundingClientRect();
+    const w = msgMenu.offsetWidth;
+    const h = msgMenu.offsetHeight;
+    msgMenu.style.left = `${Math.max(8, Math.min(at.right - w, window.innerWidth - w - 8))}px`;
+    msgMenu.style.top = `${at.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, at.top - h - 4) : at.bottom + 4}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    btn.classList.add('open');
+    const first = msgMenu.querySelector('.menu-item');
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closeMsgMenu() {
+    if (!msgMenu || msgMenu.hidden) return;
+    msgMenu.hidden = true;
+    const btn = msgMenu.btn;
+    msgMenu.itemId = '';
+    msgMenu.btn = null;
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); if (btn.isConnected) btn.focus({ preventScroll: true }); }
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!msgMenu || msgMenu.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMsgMenu(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const rows = [...msgMenu.querySelectorAll('.menu-item')];
+      const i = rows.indexOf(document.activeElement);
+      const next = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
+      if (next) next.focus({ preventScroll: true });
+    }
+  }, true);
+  document.addEventListener('mousedown', (e) => {
+    if (msgMenu && !msgMenu.hidden && !msgMenu.contains(e.target) && !(msgMenu.btn && msgMenu.btn.contains(e.target))) closeMsgMenu();
+  }, true);
 
   /* ---------- images in replies ---------- */
 
@@ -7112,6 +7245,14 @@
       if (entry) openEdit(entry);
       return;
     }
+    const menuBtn = target.closest('button.msg-actions');
+    if (menuBtn) {
+      const holder = menuBtn.closest('[data-id]');
+      const entry = holder ? nodes.get(holder.dataset.id) : null;
+      if (msgMenu && !msgMenu.hidden && msgMenu.btn === menuBtn) closeMsgMenu();
+      else if (entry) openMsgMenu(entry, menuBtn);
+      return;
+    }
     const fork = target.closest('button.fork');
     if (fork) {
       const holder = fork.closest('[data-id]');
@@ -7443,6 +7584,8 @@
       applyParent(m);
     } else if (m.type === 'editFailed') {
       editFailed(m);
+    } else if (m.type === 'undone') {
+      undoneTurn(m);
     } else if (m.type === 'editGoal') {
       openGoalEdit(m.objective);
     } else if (m.type === 'compose') {
@@ -7517,6 +7660,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' || m.codeRewind === 'undo' ? m.codeRewind : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);

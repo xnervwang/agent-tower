@@ -18,13 +18,18 @@
  *   deleteSession(id)            Promise
  *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
  *                                it (for OpenCode, known once it has started)
- *   forkBefore(id, messageId), canForkBefore(id)
- *                                a copy of the history before one user message (OpenCode 2): Promise of { id, cwd, title }
+ *   forkBefore(id, messageId, opts?), canForkBefore(id)
+ *                                a copy of the history before one user message: Promise of { id, cwd, title }; opts.code
+ *                                also puts the files back as they were then (src/engines/contract.js)
  *   refreshModels()              Promise<ModelInfo[]> once OpenCode has started again, as after a provider sign-in; where
  *                                the module cannot load a new list, the one it already has
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id), canRewind(id)
- *                                rewinding to before a user message (OpenCode 2): stage restores the files and lists
- *                                them ({ messageId, tracked, files }), commit removes the messages, clear undoes stage
+ *   rewindModes(id)              Promise of what a rewind of it can take back: 'both', 'code', 'conversation'; [] when
+ *                                its engine cannot rewind or the call fails
+ *   rewindStage(id, messageId, opts?), rewindCommit(id), rewindClear(id), canRewind(id)
+ *                                rewinding to before a user message, opts.mode saying what goes back (contract.js):
+ *                                stage lists the files ({ messageId, tracked, files, restored? }, OpenCode's having put
+ *                                them back already), commit carries it out and resolves undefined or the new
+ *                                conversation it goes on in ({ id }), clear undoes stage
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
@@ -157,10 +162,15 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     forkSession: (id) => call('forkSession', id),
     canFork: (id) => { try { const b = made; return !!b && typeof b.canFork === 'function' && b.canFork(id) === true; } catch (_) { return false; } },
     canRewind: (id) => { try { const b = get(); return typeof b.canRewind === 'function' && b.canRewind(id) === true; } catch (_) { return false; } },
-    forkBefore: (id, messageId) => call('forkBefore', id, messageId),
+    forkBefore: (id, messageId, opts) => (opts ? call('forkBefore', id, messageId, opts) : call('forkBefore', id, messageId)),
     canForkBefore: (id) => { try { const b = get(); return typeof b.canForkBefore === 'function' && b.canForkBefore(id) === true; } catch (_) { return false; } },
     refreshModels: () => call(typeof get().refreshModels === 'function' ? 'refreshModels' : 'listModels').then((l) => (Array.isArray(l) ? l : [])),
-    rewindStage: (id, messageId) => call('rewindStage', id, messageId),
+    rewindModes: (id) => Promise.resolve().then(() => {
+      const b = get();
+      if (typeof b.rewindModes === 'function') return b.rewindModes(id);
+      return typeof b.canRewind === 'function' && b.canRewind(id) === true ? ['conversation'] : [];
+    }).then((l) => (Array.isArray(l) ? l : []), () => []),
+    rewindStage: (id, messageId, opts) => (opts ? call('rewindStage', id, messageId, opts) : call('rewindStage', id, messageId)),
     rewindCommit: (id) => call('rewindCommit', id),
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),

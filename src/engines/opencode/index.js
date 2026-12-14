@@ -9,7 +9,14 @@
  * OpenCode with (its path, environment, permissions and folder); ctx.spawn, when there is one (the conversation
  * host's runners), starts `opencode acp`, and ctx.env is the environment it starts from. It reports `pending` when the
  * module says it does (REPORTS_PENDING).
+ *
+ * OpenCode's rewind (its session.revert) takes back the files and the conversation together, and its staging puts the
+ * files back at once: rewindModes() is ['both'] where the module can rewind, and a staging says `restored`. A module
+ * with a rewindModes() of its own (the window tests' stand-in, playing an engine with more choices) is taken at its
+ * word, and its rewindStage() gets the mode.
  */
+
+const { EngineError } = require('../contract');
 
 function createEngine(ctx) {
   const mod = require(process.env.AGENT_TOWER_CHAT_TEST_BACKEND || '../../../chat/src/opencode');
@@ -35,7 +42,16 @@ function createEngine(ctx) {
     /* The router does not ask the fallback engine; every id the other engines do not own is OpenCode's. */
     owns: () => true,
     session: typeof oc.session === 'function' ? (id, o) => oc.session(id, o) : (id, o) => oc.openSession(id, o),
-  });
+  }, typeof oc.rewindStage === 'function' && typeof oc.rewindModes !== 'function' ? {
+    rewindModes: () => (typeof oc.canRewind !== 'function' || oc.canRewind() === true ? ['both'] : []),
+    rewindStage: async (id, messageId, opts) => {
+      /* Without a mode it rewinds as OpenCode does; the other two OpenCode cannot do apart. */
+      const mode = opts && opts.mode ? String(opts.mode) : 'both';
+      if (mode !== 'both') throw new EngineError('unsupported', `OpenCode cannot rewind the ${mode === 'code' ? 'code' : 'conversation'} alone.`);
+      const staged = await oc.rewindStage(id, messageId);
+      return staged && typeof staged === 'object' ? { ...staged, restored: staged.tracked !== false } : staged;
+    },
+  } : {});
 }
 
 module.exports = { createEngine };

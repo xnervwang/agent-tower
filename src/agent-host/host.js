@@ -124,7 +124,7 @@ const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 
 /* The backend calls a window may make through `call`. */
-const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear',
+const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear',
   'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
   'credentials', 'sessionStore']);
 /* The requests answered before the runners an earlier host left have stopped: none of them starts a program. */
@@ -645,7 +645,7 @@ function createHost(deps) {
       const ask = (name, method) => { try { return !!e && (typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function'); } catch (_) { return false; } };
       const names = (list) => (e && Array.isArray(e[list]) ? e[list].filter((n) => typeof n === 'string' && typeof e[n] === 'function') : []);
       caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage'),
-        canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents') };
+        rewindModes: !!e && typeof e.rewindModes === 'function', canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents') };
     }
     let info = null;
     try { info = typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
