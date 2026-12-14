@@ -852,11 +852,18 @@
       const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
       if (r && doc.activeElement !== r) focus(r);
     });
+    /* Where the pointer last moved to: a leave at that very spot is the list scrolling under a pointer that stays still,
+       as it does while a section closes. */
+    let still = null;
+    if (typeof doc.addEventListener === 'function') doc.addEventListener('pointermove', (e) => { still = [e.clientX, e.clientY]; }, true);
     /* The mouse leaving the row that has the focus gives the focus back to the box, as Codex's rows do, so that the
-       keys then start from the first row. */
+       keys then start from the first row; a row the list moves away from under it keeps it, as Codex's Experiments row
+       does once it is closed by the keys. */
     list.addEventListener('pointerout', (e) => {
       const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
-      if (r && doc.activeElement === r && !(e.relatedTarget && r.contains(e.relatedTarget))) focus(box);
+      if (!r || doc.activeElement !== r || (e.relatedTarget && r.contains(e.relatedTarget))) return;
+      if (still && still[0] === e.clientX && still[1] === e.clientY) return;
+      focus(box);
     });
     /* The page losing the focus, to a click outside it among others, closes the box, as Codex's. */
     if (win && typeof win.addEventListener === 'function') win.addEventListener('blur', () => { if (!box.hidden && root.parentNode === box) close(false); });

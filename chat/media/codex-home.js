@@ -414,11 +414,13 @@
       /* While Codex has not listed its models the button says so, as Codex's composer (codex-chrome.js modelPillState). */
       const state = modelState();
       modelBtn.hidden = !label && !state;
+      /* Codex's loading bar keeps its width while the row is short, the IDE context giving up its words first. */
+      if (fitOf(modelBtn)) fitOf(modelBtn).classList.toggle('home-fit-loading', state === 'loading');
       if (state) {
         const ico = svg('gauge');
         ico.classList.add('home-ico');
         CH.modelPillState(modelBtn, state, { icon: ico, words: 'home-words' });
-        sizeTo(modelBtn, state === 'failed' ? CH.MODEL_STATE_WORDS.retry : CH.MODEL_STATE_WORDS.loading);
+        sizeTo(modelBtn, state === 'failed' ? CH.MODEL_STATE_WORDS.retry : '');
       } else {
         CH.modelPillState(modelBtn, 'ready');
         iconWords(modelBtn, 'gauge', label);
@@ -1056,24 +1058,43 @@
     /* The hovers of the approval mode, the model and the IDE context switch, in Codex's words. */
     let tipBox = null;
     let tipTimer = 0;
-    const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
+    let tipFor = null;
+    let tipSeq = 0;
+    const hideTip = () => {
+      clearTimeout(tipTimer);
+      if (tipBox) { tipBox.remove(); tipBox = null; }
+      if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.homeTipId) tipFor.removeAttribute('aria-describedby');
+      tipFor = null;
+    };
+    /* The box over `btn`, which it describes while it shows, as Codex's tooltips do. */
+    const showTip = (btn, lines) => {
+      hideTip();
+      if (!btn.isConnected || btn.hidden) return;
+      tipBox = node('div', 'home-tip');
+      tipBox.setAttribute('role', 'tooltip');
+      tipBox.id = `home-tip-${++tipSeq}`;
+      lines().forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
+      document.body.append(tipBox);
+      const a = btn.getBoundingClientRect();
+      tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
+      tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
+      if (!btn.hasAttribute('aria-describedby')) { btn.dataset.homeTipId = tipBox.id; btn.setAttribute('aria-describedby', tipBox.id); }
+      tipFor = btn;
+    };
     const hover = (btn, lines) => {
       btn.addEventListener('mouseenter', () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => {
-          hideTip();
-          if (!btn.isConnected || btn.hidden) return;
-          tipBox = node('div', 'home-tip');
-          tipBox.setAttribute('role', 'tooltip');
-          lines().forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
-          document.body.append(tipBox);
-          const a = btn.getBoundingClientRect();
-          tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
-          tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
-        }, 300);
+        tipTimer = setTimeout(() => showTip(btn, lines), 300);
       });
       btn.addEventListener('mouseleave', hideTip);
       btn.addEventListener('mousedown', hideTip);
+      /* The focus come from the keys shows it at once, as Codex's: back on the pill after its popup closes, among others. */
+      btn.addEventListener('focus', () => {
+        let keys = false;
+        try { keys = btn.matches(':focus-visible'); } catch (_) { keys = false; }
+        if (keys) showTip(btn, lines);
+      });
+      btn.addEventListener('blur', () => { if (tipFor === btn) hideTip(); });
     };
     hover(modeBtn, () => MODE_HOVER);
     hover(modelBtn, () => {

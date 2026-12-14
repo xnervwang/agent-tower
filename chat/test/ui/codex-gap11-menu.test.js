@@ -136,7 +136,9 @@ function fakePage({ width = 900, height = 800 } = {}) {
     return ev;
   };
   const winFire = (type, ev = {}) => { for (const l of winListeners) if (l.type === type) l.fn(ev); };
-  return { doc, win, body, make, key, time, winFire };
+  /* An event the page's own listeners alone hear, as one at an element outside those made here. */
+  const docFire = (type, ev = {}) => { for (const l of docListeners) if (l.type === type) l.fn(ev); };
+  return { doc, win, body, make, key, time, winFire, docFire };
 }
 const at = (x, w = 4) => ({ left: x - w / 2, right: x + w / 2, top: 708, bottom: 712, width: w, height: 4 });
 
@@ -506,6 +508,17 @@ test('the experimental models are in an Experiments section after the others, op
   list.querySelector('.cx-mp-group').click();
   list.querySelector('.cx-mp-group').click();
   assert.deepEqual(named(), ['6.3 Astra', '5.5', 'Experiments'], 'clicked again, closed');
+  /* Closed by the keys under a pointer that stays still, the list scrolling away from under it: the focus stays on it,
+     as on Codex's; the pointer moved off it, the focus goes back to the box. */
+  s.shell.flip('advanced');
+  const g = list.querySelector('.cx-mp-group');
+  g.focus();
+  assert.equal(s.doc.activeElement, g);
+  s.docFire('pointermove', { clientX: 204, clientY: 663 });
+  list.fire('pointerout', { target: g, relatedTarget: null, clientX: 204, clientY: 663 });
+  assert.equal(s.doc.activeElement, g);
+  list.fire('pointerout', { target: g, relatedTarget: null, clientX: 204, clientY: 690 });
+  assert.equal(s.doc.activeElement, s.box);
   assert.match(rule('.cx-mp-group[aria-expanded="true"] .cx-mp-group-chev'), /rotate: 90deg;/, 'its arrow a quarter turned while open');
   assert.match(rule('.cx-mp-row[data-group] .cx-mp-row-name'), /white-space: normal;/, 'a long name wraps');
 });
@@ -532,7 +545,9 @@ test('while Codex\'s models load the model button is off, busy, a shimmering bar
   assert.match(own, /if \(modelsState === 'loading'\) return \[MODEL_STATE_WORDS\.loading\];\n\s+if \(modelsState === 'failed'\) return \[MODEL_STATE_WORDS\.unavailable\];/, 'the hovers, as Codex\'s');
   const home = read('media', 'codex-home.js');
   assert.match(home, /if \(modelState\(\) === 'failed'\) \{ H\.codex\.modelState = 'loading'; paint\(\); api\.postMessage\(\{ type: 'homeRetryModels' \}\); return; \}/);
+  assert.match(home, /fitOf\(modelBtn\)\.classList\.toggle\('home-fit-loading', state === 'loading'\);/);
   const side = read('src', 'host', 'chat-sidebar.js');
+  assert.match(side, /\.home-fit\.home-fit-loading \{ flex: none; \}\n\.home-fit\.home-fit-loading \.home-fit-size \{ width: 83px; box-sizing: content-box; \}/, 'the bar keeps its width in a short row, as Codex\'s');
   assert.match(side, /else if \(m\.type === 'homeRetryModels'\) tellHome\(\);/);
   assert.match(side, /if \(homeInfo && homeInfo\.later && typeof homeInfo\.later\.then === 'function'\) homeInfo\.later\.then\(\(\) => \{ if \(n === homeSeq\) tellHome\(\); \}\);/, 'told again once they are listed');
   const cmds = read('src', 'host', 'codex-cmds.js');
@@ -554,6 +569,10 @@ test('a hover box shows at once for the focus come from the keys, and describes 
   assert.match(own, /target\.addEventListener\('focus', \(\) => \{\n\s+let keys = false;\n\s+try \{ keys = target\.matches\(':focus-visible'\); \} catch \(_\) \{ keys = false; \}\n\s+if \(keys\) showTip\(target, lines\);/);
   assert.match(own, /if \(!target\.hasAttribute\('aria-describedby'\)\) \{ target\.dataset\.cxTipId = tipBox\.id; target\.setAttribute\('aria-describedby', tipBox\.id\); \}/);
   assert.match(own, /if \(tipFor && tipFor\.getAttribute\('aria-describedby'\) === tipFor\.dataset\.cxTipId\) tipFor\.removeAttribute\('aria-describedby'\);/, 'and no more once it goes');
+  const home = read('media', 'codex-home.js');
+  assert.match(home, /btn\.addEventListener\('focus', \(\) => \{\n\s+let keys = false;\n\s+try \{ keys = btn\.matches\(':focus-visible'\); \} catch \(_\) \{ keys = false; \}\n\s+if \(keys\) showTip\(btn, lines\);/, 'the home page\'s as well');
+  assert.match(home, /if \(!btn\.hasAttribute\('aria-describedby'\)\) \{ btn\.dataset\.homeTipId = tipBox\.id; btn\.setAttribute\('aria-describedby', tipBox\.id\); \}/);
+  assert.match(home, /if \(tipFor && tipFor\.getAttribute\('aria-describedby'\) === tipFor\.dataset\.homeTipId\) tipFor\.removeAttribute\('aria-describedby'\);/);
 });
 
 function rule(sel) {
