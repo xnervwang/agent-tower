@@ -221,8 +221,12 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       const e = t.engine();
       engines.push(e);
       const c = await e.createSession(t.cwd, {});
+      const sentAt = Date.now();
       await c.send(sent);
       eq(c.title, 'Look at the failing build', 'a new conversation whose first message a supervisor passed on is named after its words');
+      const row = (await e.listSessions({ folders: [t.cwd] })).find((r) => r.id === c.id) || {};
+      eq([!!row.id, row.createdAt >= sentAt && row.createdAt <= Date.now(), row.lastActiveAt >= row.createdAt], [true, true, true],
+        'while its transcript has no message yet, its row began when its first message was sent here, so that it counts as new');
       c.dispose();
     }
   } finally {

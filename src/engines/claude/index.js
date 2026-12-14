@@ -126,6 +126,8 @@ function createEngine(ctx = {}) {
   const summaries = new Map();
   /* When the user last typed a message in each conversation open here, by conversation. */
   const typedAt = new WeakMap();
+  /* When a message was first sent here in each conversation open here, by conversation. */
+  const firstSentAt = new WeakMap();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
   const choices = createChoices({ dir: ctx.storageDir, log });
@@ -261,7 +263,12 @@ function createEngine(ctx = {}) {
     const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options, send = c.send;
     /* A new conversation is named after its first message, as conversation.js names it, before its program starts: its
        words, without the line that names a supervisor or a conversation that sent it (sessions.js wordsOf). */
-    c.send = (text, extra) => { const t = typeof text === 'string' ? sessions.wordsOf(text).trim() : ''; if (!c.title && t) c.title = t.split('\n')[0].slice(0, 80); return send(text, extra); };
+    c.send = (text, extra) => {
+      const t = typeof text === 'string' ? sessions.wordsOf(text).trim() : '';
+      if (!c.title && t) c.title = t.split('\n')[0].slice(0, 80);
+      if (!firstSentAt.has(c)) firstSentAt.set(c, Date.now());
+      return send(text, extra);
+    };
     /* The information box says whether the engine was checked with the program's version (program.js). */
     c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
@@ -522,7 +529,13 @@ function createEngine(ctx = {}) {
       }
       for (const c of open.values()) {
         let row = out.find((r) => r.id === c.id);
-        if (!row && c.running()) { row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: c.lastUserAt, lastActiveAt: Math.max(c.lastUserAt, c.lastReplyAt) }; out.unshift(row); }
+        /* One whose program runs before its transcript has a message began when its first message was sent here: the
+           program says it has the message only a moment later. */
+        if (!row && c.running()) {
+          const began = c.lastUserAt || firstSentAt.get(c) || 0;
+          row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: began, lastActiveAt: Math.max(began, c.lastReplyAt) };
+          out.unshift(row);
+        }
         if (!row) continue;
         row.status = c.status;
         if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
