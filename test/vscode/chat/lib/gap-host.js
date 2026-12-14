@@ -272,13 +272,17 @@ async function run(ctx) {
   const codeword = path.join(folder, 'codeword.txt');
   /* The text editor in front, '' while the focus is elsewhere, such as in the chat tab. */
   const editorNow = () => call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : "";');
-  /* Opens `file` as openFile() does, with the focus going to it, then clicks back into the message box; resolves to
-     whether the file was in front and the focus is back in the chat. */
+  /* Opens `file` as openFile() does, with the focus going to it, then goes back to the message box with Focus the
+     Message Box (Ctrl+Esc), which has VS Code bring the chat tab forward and give it the focus; resolves to whether the
+     file was in front, and whether no text editor is now and the chat's message box has the focus. A click into the page
+     is not used: VS Code learns that a webview gained the focus by polling it every 250 ms, and a click that soon after
+     the file took the focus can fall between two polls, which leaves the file in front. */
   const visitFile = async (file, opts) => {
     await openFile(file, { ...opts, keep: false });
     const was = await until(async () => { const p = await editorNow(); return p && path.relative(p, file) === '' ? p : null; }, 10000);
-    await f.click('#input');
-    const back = await until(async () => ((await editorNow()) === '' ? true : null), 10000);
+    await call('await vscode.commands.executeCommand("agentTower.chat.focusInput"); return true;');
+    const inBox = () => f.evaluate(() => document.hasFocus() && document.activeElement === document.getElementById('input'));
+    const back = await until(async () => ((await editorNow()) === '' && await inBox() ? true : null), 10000);
     return { inFile: !!was, back: !!back };
   };
   if (takesFiles) {
