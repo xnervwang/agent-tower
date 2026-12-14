@@ -287,7 +287,14 @@ async function run(ctx) {
     await call('await vscode.commands.executeCommand("agentTower.chat.focusInput"); return true;');
     const inBox = () => f.evaluate(() => document.hasFocus() && document.activeElement === document.getElementById('input'));
     const back = await until(async () => ((await editorNow()) === '' && await inBox() ? true : null), 10000);
-    return { inFile: !!was, back: !!back };
+    /* What the window and the pages hold, for a failure's record. */
+    const own = await f.evaluate(() => ({ conv: document.body.dataset.conversation || '', has: document.hasFocus(),
+      act: document.activeElement ? document.activeElement.id || document.activeElement.tagName : '' })).catch((e) => String(e));
+    const focused = [];
+    for (const fr of page.frames()) {
+      try { const x = await fr.evaluate(() => (document.getElementById('input') && document.hasFocus() ? `${document.body.dataset.conversation || ''}:${document.activeElement === document.getElementById('input')}` : '')); if (x) focused.push(x); } catch (_) { /* detached */ }
+    }
+    return { inFile: !!was, back: !!back, editor: await editorNow(), own, focused };
   };
   if (takesFiles) {
     const visit1 = await visitFile(codeword, { beside: true });
