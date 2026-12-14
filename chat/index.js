@@ -1589,6 +1589,9 @@ function start(context, log, gate, channel, core) {
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
+    /* A conversation whose tab or window closed during a turn runs on in the conversation host. */
+    hosted: async () => (inHost ? require('./src/host/host-states').hostConversations({ engine: 'opencode',
+      instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
     steward: (id) => crowns.has(id),
     onPoll: () => crowns.check(),
     open: (id, where) => openSession(id, where),
