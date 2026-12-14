@@ -471,11 +471,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
   const subagents = new Map();
-  /* The titles of subagents that ended, by their call's id, oldest first. */
+  /* The subagents that ended, by their call's id, oldest first: { title, status }, `status` that of their end event. */
   const ended = new Map();
-  const forget = (id) => {
+  const forget = (id, status = 'done') => {
     const sub = subagents.get(id);
-    if (sub) { ended.delete(id); ended.set(id, sub.title); if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value); }
+    if (sub) { ended.delete(id); ended.set(id, { title: sub.title, status }); if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value); }
     subagents.delete(id);
   };
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
@@ -501,10 +501,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     return out;
   };
 
+  /* The tasks whose notice was sent, so that the program's own replay of it is not shown a second time. */
+  const told = new Set();
+  const tell = (taskId) => { if (!taskId) return; told.delete(taskId); told.add(taskId); if (told.size > 100) told.delete(told.values().next().value); };
   /* Sends the notices `which` picks, in the order they came, and keeps the rest. */
   const flushNotices = (out, which) => {
     const keep = [];
-    for (const n of notices) { if (which(n)) out.push(n.ev); else keep.push(n); }
+    for (const n of notices) { if (which(n)) { out.push(n.ev); tell(n.taskId); } else keep.push(n); }
     notices = keep;
   };
 
@@ -556,11 +559,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     return gone.length ? String(gone[0].label || '') : '';
   };
 
+  /* A message of a subagent that ended, which the program may still send (the result of a call it refused once the
+     subagent was stopped), carries the status of its end rather than running; so does one of a subagent the turn waits
+     for whose task was stopped, before its call's result comes. */
   const wrap = (msg, ev) => {
     const parent = msg.parent_tool_use_id;
     if (!parent) return ev;
-    const sub = subagents.get(parent) || (ended.has(parent) ? { title: ended.get(parent) } : { title: 'Subagent' });
-    return { type: 'subagent', childId: parent, title: sub.title, status: 'running', toolId: parent, event: ev };
+    const live = subagents.get(parent);
+    const gone = live ? null : ended.get(parent);
+    const sub = live || gone || { title: 'Subagent' };
+    const fin = live ? work.endOf(parent) : null;
+    const status = gone ? gone.status : fin && fin.outcome === 'stopped' ? 'stopped' : 'running';
+    return { type: 'subagent', childId: parent, title: sub.title, status, toolId: parent, event: ev };
   };
 
   const onStream = (msg, out, at) => {
@@ -641,6 +651,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (ev) out.push(ev);
         return;
       }
+      /* The notice of a task that ended, which the program replays as it gives it to the model (a subagent stopped in a
+         turn, at the turn's end): one notice of it is shown, this one, unless the one made from its task_notification
+         was sent already. */
+      const origin = msg.origin && typeof msg.origin === 'object' ? msg.origin : {};
+      if (origin.kind === 'task-notification' || /^\s*<task-notification>/.test(text)) {
+        const taskId = (/<task-id>([^<]+)<\/task-id>/.exec(text) || [])[1] || '';
+        const run = typeof origin.runId === 'string' ? origin.runId : '';
+        if (taskId && told.has(taskId)) return;
+        notices = notices.filter((n) => !((taskId && n.taskId === taskId) || (run && n.runId === run)));
+        tell(taskId);
+        begin(out, at, true, 'task-notification');
+        out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(msg.uuid ? { messageId: msg.uuid } : {}) });
+        return;
+      }
       /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
       const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
       if (kind) {
@@ -677,8 +701,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
-          out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
-          forget(id);
+          /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though the
+             program gives its call an error for a result. */
+          const how = work.endOf(id);
+          const stopped = !!how && how.outcome === 'stopped';
+          const status = stopped ? 'stopped' : b.is_error === true ? 'failed' : 'done';
+          const done = { type: 'subagent', childId: id, title: subagents.get(id).title, status, toolId: id };
+          if (stopped) done.summary = how.summary || subagents.get(id).title;
+          out.push(done);
+          forget(id, status);
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -694,7 +725,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const done = { type: 'subagent', childId: ev.toolId, title: (sub && sub.title) || ev.title || 'Subagent', status: ev.status, toolId: ev.toolId };
       if (report || ev.summary) done.summary = report || ev.summary;
       if (ev.status === 'failed' && ev.summary) done.error = ev.summary;
-      forget(ev.toolId);
+      forget(ev.toolId, ev.status);
       out.push(done);
     }
   };
@@ -751,7 +782,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
     if (task && !task.background && !work.isBackground(toolId)) return;
     const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification' };
-    notices.push({ ev, during: turn ? turn.id : '', runId: typeof msg.run_id === 'string' ? msg.run_id : '' });
+    notices.push({ ev, during: turn ? turn.id : '', runId: typeof msg.run_id === 'string' ? msg.run_id : '', taskId: String(msg.task_id || '') });
     if (notices.length > 100) notices.shift();
   };
 

@@ -538,6 +538,8 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     }
     t.ended = true;
     t.held = null;
+    t.outcome = outcome;
+    t.summary = cut(summary);
     const gone = [...tasks.values()].filter((x) => x.ended);
     for (const x of gone.slice(0, Math.max(0, gone.length - MAX_ENDED))) tasks.delete(x.taskId);
     const was = t.started;
@@ -696,6 +698,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       }
       return out;
     },
+
+    /* How the task of tool call `toolId` ended: { outcome, summary }, `outcome` 'completed', 'failed' or 'stopped';
+       null while it runs or when there is none. */
+    endOf(toolId) { const t = byTool(String(toolId || '')); return t && t.ended ? { outcome: t.outcome || 'completed', summary: t.summary || '' } : null; },
 
     /* Whether tool call `toolId` runs as a background task. */
     isBackground(toolId) { const t = byTool(String(toolId || '')); return !!t && (t.background || t.listed) && !t.ended; },
