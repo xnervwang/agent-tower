@@ -114,11 +114,14 @@ const ALIASES = Object.freeze([
   { value: 'haiku', displayName: 'Haiku', supportsEffort: false },
 ]);
 
+/* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()). */
 function modelInfo(m, known) {
   const value = String(m.value);
+  const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
   return {
     id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
     ...(m.description ? { description: String(m.description) } : {}),
+    ...(m.supportsEffort === false ? {} : { efforts: levels.length ? levels : EFFORTS.slice() }),
     contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
       reasoning: m.supportsEffort ? 'effort' : m.supportsAdaptiveThinking ? 'always' : 'none' },
@@ -196,14 +199,19 @@ function createEngine(ctx = {}) {
 
   const modelsFile = ctx.storageDir ? path.join(ctx.storageDir, MODELS_FILE) : '';
   const readModels = () => { try { return JSON.parse(fs.readFileSync(modelsFile, 'utf8')); } catch (_) { return {}; } };
+  /* Keeps the models a channel's program listed; true when that changes the list listModels() gives. */
   const keepModels = (channelName, models) => {
-    if (!modelsFile) return;
+    if (!modelsFile) return false;
     try {
       const all = readModels();
-      all[channelName] = models.filter((m) => m && typeof m.value === 'string');
+      const list = models.filter((m) => m && typeof m.value === 'string');
+      const before = JSON.stringify(all[channelName] || null);
+      all[channelName] = list;
+      if (before === JSON.stringify(list)) return false;
       fs.mkdirSync(path.dirname(modelsFile), { recursive: true });
       writeAtomic(modelsFile, JSON.stringify(all, null, 1));
-    } catch (e) { log(`the models could not be kept: ${e.message}`); }
+      return channelName === pick(channels(), '').name;
+    } catch (e) { log(`the models could not be kept: ${e.message}`); return false; }
   };
 
   /* The context window turns of each model reported, by baseModel(). */
@@ -465,30 +473,46 @@ function createEngine(ctx = {}) {
   const staged = new Map();
   /* Where conversation `id` goes back to for its typed message `messageId`: { at, before }, `at` the record before it
      ('' when it is the first), `before` the message's own uuid. */
+  /* For a copy no message has reached yet, the original it shows (conversation.js forkSource), when that has a
+     transcript; else null. */
+  const forkSourceOf = (id) => {
+    const c = open.get(id);
+    const f = c && typeof c.forkSource === 'function' ? c.forkSource() : null;
+    return f && f.file ? f : null;
+  };
+  /* For a copy without a transcript, the place is in the original's, among the messages the copy shows, and `via`
+     names the original. */
   const placeBefore = async (id, messageId) => {
     if (!SESSION_ID.test(String(messageId || ''))) throw new EngineError('badRequest', 'That message has no Claude Code id.');
     const l = located(id);
-    if (!l) throw new EngineError('notFound', 'This conversation has no transcript yet.');
-    const r = await sessions.recordOf(l.file, messageId);
-    if (!r || r.type !== 'user') throw new EngineError('notFound', 'That message is not in the conversation\'s transcript.');
-    return { at: typeof r.parentUuid === 'string' && SESSION_ID.test(r.parentUuid) ? r.parentUuid : '', before: messageId };
+    const f = l ? null : forkSourceOf(id);
+    if (!l && !f) throw new EngineError('notFound', 'This conversation has no transcript yet.');
+    const notIn = () => new EngineError('notFound', 'That message is not in the conversation\'s transcript.');
+    if (f && !(await sessions.userMessagesOf(f.file, f.ends)).some((m) => m.messageId === messageId)) throw notIn();
+    const r = await sessions.recordOf(l ? l.file : f.file, messageId);
+    if (!r || r.type !== 'user') throw notIn();
+    return { at: typeof r.parentUuid === 'string' && SESSION_ID.test(r.parentUuid) ? r.parentUuid : '', before: messageId, ...(f ? { via: f.id } : {}) };
   };
   /* A copy of `id` (forkSession), or with `place` one made from before a message (forkBefore). With `keepTitle`, for a
      copy that takes the original's place (a rewind), the copy keeps the title the original was given or generated. */
   const copyOf = async (id, place = null, { keepTitle = false } = {}) => {
     const where = await elsewhereNow(id);
     if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
-    const l = located(id);
+    /* A copy no message has reached yet is copied from its original, as far as it shows it. */
+    const f = located(id) ? null : forkSourceOf(id);
+    const src = f ? f.id : id;
+    const l = located(src);
     if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
     const k = choices.get(id);
     /* The whole conversation as it is now: as far as a rewind went back, else up to and with its last record. */
     if (!place && k.rewindAt && k.rewindBefore) place = { at: k.rewindAt, before: k.rewindBefore };
+    if (!place && f && f.at) place = { at: f.at, ...(f.before ? { before: f.before } : {}) };
     if (!place) { const at = await lastRecordOf(l.file); if (at) place = { at }; }
     const s = sessions.summarize(l.file);
     const from = open.get(id);
     const kept = chosenFor(id);
     const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
-    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, ...(place.before ? { forkBefore: place.before } : {}) } : {}) };
+    const fork = place && !place.at ? {} : { forkFrom: src, ...(place ? { forkAt: place.at, ...(place.before ? { forkBefore: place.before } : {}) } : {}) };
     const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { ...fork, ...base });
     if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });
     if (keepTitle && s && (s.titleFrom === 'custom' || s.titleFrom === 'ai') && s.title) {
@@ -636,6 +660,9 @@ function createEngine(ctx = {}) {
         if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
         row.channel = c.channel();
       }
+      /* A process an earlier window left finishing a turn runs that turn: its row is working, as it is in that window. */
+      const leftBy = typeof processes.leftAll === 'function' ? processes.leftAll() : new Map();
+      for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
       const places = placesOf(new Set(out.map((r) => r.id)), { procs });
       for (const r of out) {
@@ -769,19 +796,26 @@ function createEngine(ctx = {}) {
       const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
       const place = await placeBefore(id, messageId);
+      if (!asked && place.via) throw new EngineError('notFound', 'This conversation has no transcript yet.');
       if (!asked && !place.at) throw new EngineError('unsupported', 'The conversation cannot be rewound to before its first message; start a new one instead.');
       if (!asked || asked === 'conversation') {
         staged.set(id, { ...place, mode: asked, modes: asked ? ['conversation'] : [''] });
         return { messageId: place.before, tracked: false, files: [], conversationOnly: true, ...(asked ? { forks: true } : {}) };
       }
-      const c = open.get(id) || (await conversationOf(id));
+      /* A copy without a transcript has the files of its original's checkpoints, which the original's program puts back. */
+      const target = place.via || id;
+      if (place.via) {
+        const there = await elsewhereNow(target);
+        if (there) throw new EngineError('elsewhere', `The conversation this one was copied from is open in ${there}; rewind it there.`);
+      }
+      const c = open.get(target) || (await conversationOf(target));
       let answer;
       try { answer = await c.rewindFiles(place.before, { dryRun: true }); } catch (e) {
         throw new EngineError(e.code === 'elsewhere' ? 'elsewhere' : 'rewindFailed', rewind.failedText(e.message));
       }
       const check = rewind.checkOf(answer);
-      const l = located(id, c.cwd);
-      const shown = await rewind.stageOf(check, { configDir: l ? l.home.dir : '', sessionId: id, transcript: l ? l.file : '', messageUuid: place.before, cwd: c.cwd },
+      const l = located(target, c.cwd);
+      const shown = await rewind.stageOf(check, { configDir: l ? l.home.dir : '', sessionId: target, transcript: l ? l.file : '', messageUuid: place.before, cwd: c.cwd },
         'checkpointDiff' in ctx ? { diff: ctx.checkpointDiff } : {});
       const modes = rewind.modesOf(check);
       staged.set(id, { ...place, mode: asked, modes, check });
@@ -807,7 +841,11 @@ function createEngine(ctx = {}) {
       const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
       let skipped = 0;
-      if (mode !== 'conversation') ({ skippedLinks: skipped } = await rewindCode(id, s.before));
+      if (s.via && mode !== 'conversation') {
+        const there = await elsewhereNow(s.via);
+        if (there) throw new EngineError('elsewhere', `The conversation this one was copied from is open in ${there}; rewind it there.`);
+      }
+      if (mode !== 'conversation') ({ skippedLinks: skipped } = await rewindCode(s.via || id, s.before));
       staged.delete(id);
       if (mode === 'code') { changed({ sessionId: id }); return undefined; }
       const copy = await copyOf(id, place, { keepTitle: !!place.at });
@@ -822,9 +860,12 @@ function createEngine(ctx = {}) {
       choices.set(id, { ...(model ? { model: keptModel(model) } : {}), ...(EFFORTS.includes(effort) ? { effort } : {}) });
       return true;
     },
+    /* For a copy no message has reached yet, the original's messages it shows. */
     userMessages: async (id) => {
       const file = fileOf(id);
-      return file ? sessions.userMessagesOf(file) : [];
+      if (file) return sessions.userMessagesOf(file);
+      const f = forkSourceOf(id);
+      return f ? sessions.userMessagesOf(f.file, f.ends) : [];
     },
     listModels: async () => {
       const kept = readModels();

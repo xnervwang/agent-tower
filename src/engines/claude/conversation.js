@@ -337,7 +337,8 @@ function contextOf(u) {
  *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
- *   onModels(models) gets the models from the program's answer to initialize
+ *   onModels(models) gets the models from the program's answer to initialize; true when that changes the list the
+ *                    engine gives (listModels()), which the conversation then says with a modelsChanged event
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name, typed)   optional: hears the model a `/model` message the user sent left the conversation on,
  *                    and the name the user gave it there ('' when the program did not say)
@@ -395,6 +396,9 @@ function createConversation(opts) {
   /* Whether the program that runs was started allowing Bypass permissions. */
   let launchedAllowing = false;
   let proc = null, proto = null, starting = null, info = null, commands = [];
+  /* How long the transcript was when the running program started: what it holds up to there, the program read as it
+     went on from it (catchUp()). */
+  let procKnows = -1;
   let stderr = '';
   /* The program the conversation last started, for its information box. */
   let started = '';
@@ -767,6 +771,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
@@ -844,7 +849,13 @@ function createConversation(opts) {
           proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
         }
         if (current) initMode = current;
-        if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
+        /* A list that differs from the one the pages have (listModels(), until then the aliases alone) is theirs to list
+           again: modelsChanged. */
+        if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
+          let fresh = false;
+          try { fresh = opts.onModels(info.models) === true; } catch (_) { /* the start does not depend on it */ }
+          if (fresh) emit({ type: 'modelsChanged' });
+        }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
            here is a flag of the session, which a new process takes again. */
         const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
@@ -1215,6 +1226,13 @@ function createConversation(opts) {
     if (!forkFrom || ownTranscript()) return {};
     return forkBefore ? { upTo: forkBefore } : forkAt ? { through: forkAt } : {};
   };
+  /* For a copy no message has reached yet, the original it shows: { id, file, at, before, ends }, `file` the original's
+     transcript ('' when it is gone), `at` and `before` where the copy was made (forkAt, forkBefore), `ends` how far its
+     history goes in that transcript (historyOf() options); null for any other conversation. */
+  conv.forkSource = () => {
+    if (!forkFrom || ownTranscript()) return null;
+    return { id: forkFrom, file: sessions.transcriptOf(forkFrom, { cwd, env: here() }) || '', at: forkAt, before: forkBefore, ends: ends() };
+  };
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
   conv.history = (opts) => {
     const file = transcript();
@@ -1236,7 +1254,8 @@ function createConversation(opts) {
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
   /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote; with
-     `ownWork`, without those the conversation's running program writes for its background work (catchUp()). */
+     `ownWork`, without those the conversation's running program writes for its background work and as it starts
+     (catchUp()). */
   function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
@@ -1252,6 +1271,9 @@ function createConversation(opts) {
         try { r = JSON.parse(l); } catch (_) { continue; }
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
+        /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
+           requested."), which a program going on from the transcript writes as it starts. */
+        if (ownWork && r.type === 'assistant' && r.message && r.message.model === '<synthetic>') continue;
         out.add(String(r.uuid || ''));
       }
       return out;
@@ -1272,10 +1294,13 @@ function createConversation(opts) {
       const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
-      const added = messagesAfter(file, known, { ownWork: !!proc && proc !== ending });
+      const running = !!proc && proc !== ending;
+      const added = messagesAfter(file, known, { ownWork: running });
       if (!added.size) { known = size; return 0; }
       if (elsewhere(id)) return 0;
-      if (proc && proc !== ending) conv.stop('another process added to its transcript');
+      /* The program is stopped only for what another process wrote after it started: what was there before (the turns
+         an earlier window's program finished before this one went on from the transcript), it read as it started. */
+      if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) conv.stop('another process added to its transcript');
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const events = await sessions.historyOf(file, ends());

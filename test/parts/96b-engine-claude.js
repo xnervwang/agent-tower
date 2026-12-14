@@ -1083,8 +1083,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const end = await withTimeout(c.send('hello'), 20000, 'the first message');
       const evs = since(0);
       const text = evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
-      /* What the program says as it starts (its commands, the options, what it waits for) comes before the turn. */
-      const turn = evs.filter((e) => !['commands', 'options', 'pending'].includes(e.type));
+      /* What the program says as it starts (its commands, its models, the options, what it waits for) comes before the
+         turn. */
+      const turn = evs.filter((e) => !['commands', 'modelsChanged', 'options', 'pending'].includes(e.type));
       eq([c.engine, end.type, end.reason, text, turn[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
         'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
       eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values.map((v) => v.name)], ['claude/claude-fake-1', 'medium', 'medium', ['Low', 'Medium', 'High']],
@@ -1100,6 +1101,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const models = await engine.listModels();
       eq(models.map((m) => [m.id, m.name, m.known, m.supports.reasoning]), [['claude/default', 'Default', true, 'effort'], ['claude/claude-fake-2', 'Fake Two', true, 'none']],
         'once a conversation has started, the models are those the program announced, kept for later');
+      eq([evs.filter((e) => e.type === 'modelsChanged').length, evs.findIndex((e) => e.type === 'modelsChanged') < evs.findIndex((e) => e.type === 'turnStart'), models.map((m) => m.efforts)],
+        [1, true, [['low', 'medium', 'high'], undefined]],
+        'the first program to announce its models says so once, before its turn, for the pages to list them again; each model names the effort levels it takes, none for one without effort');
       const listed = await engine.listSessions();
       eq([listed.length, listed[0].id, listed[0].status, listed[0].channel, changes.some((x) => !x.sessionId), changes.some((x) => x.sessionId === c.id), await engine.owns(c.id)],
         [1, c.id, 'idle', 'Fake', true, true, true], 'the conversation is listed, onDidChangeSessions reports it and its changes, and the engine owns its id');
