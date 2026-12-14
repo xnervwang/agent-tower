@@ -15,8 +15,15 @@
  * handler's `signal` is aborted.
  *
  * A line that is not JSON is passed to `onNoise` (the program writes some of its warnings to stdout) and dropped.
+ *
+ * MCP servers of the host's own (serveMcp) reach the program over the same channel, as the Agent SDK's in-process
+ * servers do: the initialize request names them in sdkMcpServers, and the program sends each MCP message for one of
+ * them as a control request mcp_message { server_name, message }, answered with { mcp_response }. A message without an
+ * id is a notification, answered with an empty result as the SDK answers it.
  */
 const DEFAULT_TIMEOUT_MS = 60000;
+/* What the Agent SDK answers an MCP notification with: the program waits for a response to every control request. */
+const NOTIFIED = Object.freeze({ jsonrpc: '2.0', result: {}, id: 0 });
 
 class ControlError extends Error {
   constructor(message, code, fields) {
@@ -38,6 +45,8 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
   const pending = new Map();
   const handlers = new Map();
   const incoming = new Map();
+  /* The MCP servers serveMcp() gave, by name. */
+  const mcpServers = new Map();
 
   const write = (obj) => {
     if (closed || !input || input.destroyed || input.writableEnded) return false;
@@ -113,12 +122,36 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     output.on('close', close);
   }
 
+  /* One mcp_message: the server's answer to a request, or the empty result for a notification. */
+  const serveMcpMessage = async (req, { signal }) => {
+    const name = typeof req.server_name === 'string' ? req.server_name : '';
+    const server = mcpServers.get(name);
+    if (!server) throw new Error(`No MCP server named ${name || '(none)'} here.`);
+    const message = req.message && typeof req.message === 'object' ? req.message : {};
+    const answer = await server.handle(message, { signal });
+    if (message.id === undefined || message.id === null) return { mcp_response: NOTIFIED };
+    return { mcp_response: answer && typeof answer === 'object' ? answer : { jsonrpc: '2.0', id: message.id, result: {} } };
+  };
+
   return {
     /* Sends a message that is not a control request, such as a user message. False when the program's input is gone. */
     send: (msg) => write(msg),
+    /*
+     * Gives the program MCP servers of the host's own: `servers` is { name: { handle(message, { signal }) } }, handle
+     * resolving with the JSON-RPC response to `message` (it is called for notifications too, whose answer is not used).
+     * Call it before the initialize request, which then names them. Returns the names.
+     */
+    serveMcp(servers) {
+      for (const [name, s] of Object.entries(servers || {})) {
+        if (/^[\w.-]+$/.test(name) && s && typeof s.handle === 'function') mcpServers.set(name, s);
+      }
+      if (mcpServers.size) handlers.set('mcp_message', serveMcpMessage);
+      return [...mcpServers.keys()];
+    },
     /* Sends a control request; a `timeout` of 0 waits for the answer without a limit. */
     request(subtype, fields = {}, { timeout = timeoutMs } = {}) {
       if (closed) return Promise.reject(new ControlError('Claude Code is not running.', 'closed'));
+      if (subtype === 'initialize' && mcpServers.size && !(fields && fields.sdkMcpServers)) fields = { ...fields, sdkMcpServers: [...mcpServers.keys()] };
       const id = `req_${Date.now().toString(36)}_${++seq}`;
       return new Promise((resolve, reject) => {
         const timer = timeout > 0 ? setTimeout(() => {

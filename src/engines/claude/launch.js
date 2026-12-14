@@ -12,7 +12,9 @@
  * (src/engines/channels.js) come before these.
  *
  * Variables that tie a process to a Claude Code conversation already running (the one the editor may have been started
- * from) are not passed on: with them the program would take itself for that conversation's subprocess.
+ * from) are not passed on: with them the program would take itself for that conversation's subprocess. Nor is the
+ * port of another window's editor tools (CLAUDE_CODE_SSE_PORT, which Claude Code's extension sets in its terminals):
+ * the program gets this window's editor tools from the engine (ide-tools.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -27,6 +29,8 @@ const PARENT_VARS = Object.freeze([
   'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_AGENT_SDK_VERSION',
   'AGENT_WORK_PLAN_PANEL_SESSION',
 ]);
+/* Variables that connect the program to the editor tools of a VS Code window other than this one. */
+const IDE_VARS = Object.freeze(['CLAUDE_CODE_SSE_PORT']);
 /* Names the conversation the chat page shows, for the work plan plugin's hooks (plan_agent.py in_panel): the program
    runs as `claude -p` does, so its entry point does not say that a page draws its replies' images. */
 const PANEL_SESSION_VAR = 'AGENT_WORK_PLAN_PANEL_SESSION';
@@ -56,10 +60,10 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } 
   return args;
 }
 
-/* `env` without the variables of a parent conversation. */
+/* `env` without the variables of a parent conversation or of another window's editor tools. */
 function cleanEnv(env = process.env) {
   const out = {};
-  for (const [k, v] of Object.entries(env || {})) if (typeof v === 'string' && !PARENT_VARS.includes(k)) out[k] = v;
+  for (const [k, v] of Object.entries(env || {})) if (typeof v === 'string' && !PARENT_VARS.includes(k) && !IDE_VARS.includes(k)) out[k] = v;
   return out;
 }
 
@@ -142,27 +146,35 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
 }
 
 /*
- * The engine's own program: the first `claude` on PATH, else the first in the places its installers use
- * (installedPrograms), else the newest one inside Claude Code's VS Code extension; '' when there is none. `fallbacks`
- * replaces the last two lists. On Windows PATH is looked in as cmd.exe does, with the extensions of PATHEXT, of those
- * that start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the program it runs (link.js).
+ * The engine's own program, as { file, place }: the newest program inside Claude Code's VS Code extension, the one its
+ * panel runs ('extension'), else the first `claude` on PATH ('path'), else the first in the places its installers use
+ * (installedPrograms, 'installer'); { file: '', place: '' } when there is none. `extensions` and `fallbacks` replace the
+ * first and the last list. On Windows PATH is looked in as cmd.exe does, with the extensions of PATHEXT, of those that
+ * start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the program it runs (link.js).
  */
-function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, home = os.homedir() } = {}) {
+function programAndPlace({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, extensions = null, home = os.homedir() } = {}) {
+  for (const f of extensions || extensionPrograms({ home, platform })) if (exists(f)) return { file: f, place: 'extension' };
   const win = platform === 'win32';
   const P = win ? path.win32 : path;
   const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim().toLowerCase()).filter((e) => /^\.(com|exe|bat|cmd)$/.test(e)) : [''];
   for (const dir of String(env.PATH || env.Path || '').split(win ? ';' : ':').map((d) => (win ? d.trim().replace(/^"(.*)"$/, '$1') : d)).filter(Boolean)) {
     for (const ext of exts) {
       const p = P.join(dir, 'claude' + ext);
-      if (exists(p)) return p;
+      if (exists(p)) return { file: p, place: 'path' };
     }
   }
-  for (const f of fallbacks || [...installedPrograms({ env, home, platform }), ...extensionPrograms({ home, platform })]) if (exists(f)) return f;
-  return '';
+  for (const f of fallbacks || installedPrograms({ env, home, platform })) if (exists(f)) return { file: f, place: 'installer' };
+  return { file: '', place: '' };
 }
 
-/* What a chat page says when no channel names a program and findProgram() finds none. */
-const NOT_FOUND = 'Claude Code was not found: install it so that `claude` runs in a terminal, or set "program" in a channel of the '
-  + 'agentTower.chat.claude.channels setting to the path of the claude program.';
+/* programAndPlace()'s file: the path of the engine's own program, or ''. */
+const findProgram = (o) => programAndPlace(o).file;
 
-module.exports = { STREAM_ARGS, PARENT_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };
+/* What a chat page says when no channel names a program and findProgram() finds none. */
+const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code extension, or install Claude Code so that `claude` runs in a '
+  + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
+
+module.exports = {
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, programAndPlace,
+  extensionPrograms, installedPrograms, npmPrefix,
+};

@@ -74,7 +74,10 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
 const { createConversation, modelName } = require('./conversation');
-const { findProgram, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { findProgram, programAndPlace, SESSION_ID, EFFORTS, MODES, NOT_FOUND } = require('./launch');
+const { withVersion, versionOf, statusLines } = require('./program');
+const { createEditorTools } = require('./ide-tools');
+const effortEnv = require('./effort-env');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
 const { baseModel } = require('./history');
@@ -129,6 +132,10 @@ function createEngine(ctx = {}) {
   const followers = new Map();
   /* The engine's part of Account & usage (account.js). */
   const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
+  /* The editor's tools the programs get, answered by a window (ide-tools.js). */
+  const editor = createEditorTools({ log });
+  /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
+  const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -199,7 +206,8 @@ function createEngine(ctx = {}) {
   };
 
   const program = async () => {
-    if (found === null) found = findProgram({ env });
+    /* Looked for again once it is gone: VS Code removes an extension's older version, program and all. */
+    if (found === null || (found && !fs.existsSync(found))) found = findProgram({ env });
     return found;
   };
   /* The program a conversation starts when its channel names none; it says where to set one when there is none. */
@@ -218,7 +226,8 @@ function createEngine(ctx = {}) {
   const make = (cwd, o) => {
     const c = createConversation({
       ctx: { ...ctx, env: ctx.env || env, channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
-      model: o.model, effort: o.effort, channel: o.channel, permissionMode: o.permissionMode,
+      model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
+      mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
@@ -232,7 +241,10 @@ function createEngine(ctx = {}) {
     const since = Number(o.since) || 0;
     Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
-    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload;
+    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options;
+    /* The information box says whether the engine was checked with the program's version (program.js). */
+    c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
+    c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
     c.setModel = async (m) => {
       await setModel(m);
       if (!modelName(m)) return;
@@ -240,6 +252,8 @@ function createEngine(ctx = {}) {
       else userDefault('model', keptModel(m) || undefined);
     };
     c.setOption = async (id, value) => {
+      /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
+      if (id === 'effort' && fixedEffort(c.channel(), c.cwd)) { await setOption(id, ''); return; }
       await setOption(id, value);
       if (id === 'effort' && remember.effort) choices.set(c.id, { effort: value });
       else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
@@ -418,7 +432,13 @@ function createEngine(ctx = {}) {
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember'],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows'],
+    /* The programs' calls of the editor's tools, which a window answers with answerEditor() (ide-tools.js). */
+    remoteEvents: ['onEditorRequest'],
+    onEditorRequest: (fn) => editor.onEditorRequest(fn),
+    answerEditor: async (id, answer) => editor.answerEditor(id, answer),
+    /* Show Status's lines: the program a channel that names none starts, where it was found, and its version. */
+    statusRows: async () => { const f = programAndPlace({ env }); return statusLines(f, f.file ? await versionOf(f.file) : ''); },
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
@@ -613,6 +633,7 @@ function createEngine(ctx = {}) {
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
       account.dispose();
+      editor.dispose();
     },
   };
 }

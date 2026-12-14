@@ -987,7 +987,7 @@ async function launchPart({ eq, root }) {
   eq([L.findProgram({ env: unix, platform: 'linux', exists: has([path.join('/opt/b', 'claude')]), fallbacks: [] }),
     L.findProgram({ env: unix, platform: 'linux', fallbacks: ['/ext/claude'], exists: has(['/ext/claude']) }),
     L.findProgram({ env: unix, platform: 'linux', exists: has([]), fallbacks: [] })],
-  [path.join('/opt/b', 'claude'), '/ext/claude', ''], 'the program is the first claude on PATH, else the one inside Claude Code\'s extension, else none');
+  [path.join('/opt/b', 'claude'), '/ext/claude', ''], 'with no program inside Claude Code\'s extension, the program is the first claude on PATH, else one in the places given, else none');
   const win = { PATH: ['C:\\tools', 'C:\\bin'].join(';'), PATHEXT: '.COM;.EXE;.CMD' };
   eq(L.findProgram({ env: win, platform: 'win32', exists: has(['C:\\bin\\claude.cmd']), fallbacks: [] }), 'C:\\bin\\claude.cmd', 'on Windows the extensions of PATHEXT are tried');
   {
@@ -1273,9 +1273,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       }
       const rows = await c.info();
       if (!hadTranscript) fs.rmSync(tfile, { force: true });
-      eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /^pid \d+$/.test(rows[1].value), rows[2].value, hadTranscript || rows[3].value === '4 KB', c.programInfo() !== null],
-        [['Program', 'Process', 'Transcripts', 'On disk'], true, true, proj, true, true],
-        'the information box gets the program and its version, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
+      eq([rows.map((r) => r.label), rows[0].value === `${process.execPath} (Claude Code 2.1.346)`, /checked with/.test(rows[1].value), /^pid \d+$/.test(rows[2].value), rows[3].value, hadTranscript || rows[4].value === '4 KB', c.programInfo() !== null],
+        [['Program', 'Version', 'Process', 'Transcripts', 'On disk'], true, true, true, proj, true, true],
+        'the information box gets the program and its version, whether the engine was checked with it, its process, the folder of the transcript and its size, and the answer to initialize stays at hand');
       const fromInit = c.runsUnasked();
       await c.setOption('mode', 'bypassPermissions');
       const bypass = c.runsUnasked();
