@@ -263,6 +263,17 @@ const CLAUDE_QUEUE_NOTES = Object.freeze({
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
+/* What a web fetch's Fetched opens: the address the call asked for, a blank line, and what the call got. The address
+   is the call's `url`, else its row's summary. */
+function fetchedText(item) {
+  let url = '';
+  try {
+    const input = JSON.parse(String(item.input || '{}'));
+    if (input && typeof input.url === 'string') url = input.url;
+  } catch (_) { /* a clipped input is no JSON: the summary names the address */ }
+  if (!url) url = String(item.summary || '');
+  return `${url}\n\n${String(item.result || '')}`;
+}
 
 /* One read-only content provider for every panel; it holds the before/after texts of recent diffs, and says when the
    right side of one under review changes. */
@@ -1820,6 +1831,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
+      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
+      case 'openFetched': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
+        if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        break;
+      }
       case 'openChanges': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
         if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
@@ -2381,4 +2398,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

@@ -2209,13 +2209,15 @@
      right, each block of them paired row by row, an unchanged line on both sides. */
   /* What Claude Code gives as the result of a command that printed nothing. */
   const SILENT_SHELL = /^\(Bash completed with no output\)$/;
-  /* The Claude Code panel's new look calls the file Claude Code keeps a plan in "plan" on the row that writes it, which
-     stays closed, and the call that presents the plan "Claude's plan" with the plan's title. Null for any other call. */
+  /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
+     Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
+     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address. */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
-  function planRow(item) {
+  function ownRow(item) {
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
     if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
+    if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     return null;
   }
   function diffCell(r, side, numbered) {
@@ -3938,13 +3940,13 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
-        const planned = NEW_LOOK && AGENT === 'Claude Code' ? planRow(item) : null;
+        const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
         /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
         const problems = O.diagnosticsView(item);
-        const named = planned || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        const named = own || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -3978,11 +3980,13 @@
            nothing opens on its command once it ends. */
         const shut = NEW_LOOK && P.isShell(item.name) && !named && prompt == null && !asking;
         if (shut && !entry.shownOnce && (item.state === 'done' || item.state === 'aborted')) { entry.shownOnce = true; if (silent) setOpen(entry, true); }
-        entry.el.classList.toggle('shut-row', (shut || !!(planned && planned.planFile)) && !entry.open);
+        entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
         if (declined) entry.state.textContent = declined.label;
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
+        /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
+        else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || `${lines} line${lines === 1 ? '' : 's'}` : '');
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, NEW_LOOK && !!change && change.rows.some((r) => r.k === '-')); }
@@ -3991,11 +3995,13 @@
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
-        if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(planned && planned.planFile)) setOpen(entry, true); }
+        if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
+        if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
@@ -4004,7 +4010,8 @@
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
-        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done');
+        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
+          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label);
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
         entry.endLine.hidden = !footer;
@@ -4033,7 +4040,9 @@
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
         entry.state.classList.toggle('declined', !!declined);
-        entry.state.title = declined ? String(item.result || '').trim() : '';
+        const opensPage = item.fetched === true && item.state === 'done' && !declined;
+        entry.state.classList.toggle('fetched-open', opensPage);
+        entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
         if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
@@ -7794,6 +7803,12 @@
     if (folded) {
       const entry = nodes.get(folded.closest('[data-id]').dataset.id);
       if (entry && entry.inBox === folded) { setOpen(entry, true); fill(entry, entry.item); }
+      return;
+    }
+    const fetchedOpen = target.closest('.tool-state.fetched-open');
+    if (fetchedOpen) {
+      const row = fetchedOpen.closest('[data-id]');
+      if (row) api.postMessage({ type: 'openFetched', itemId: row.dataset.id });
       return;
     }
     const toolHead = target.closest('.tool-head');

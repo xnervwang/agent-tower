@@ -5672,7 +5672,15 @@ body:not([data-agent="Codex"]) .tool-head .exit-code {
 body:not([data-agent="Codex"]) .tool-head .chev {
   order: 6;
 }
-/* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, planRow). */
+/* A web fetch's Fetched opens the page it got (chat.js openFetched). */
+.tool-head .tool-state.fetched-open {
+  cursor: pointer;
+}
+.tool-head .tool-state.fetched-open:hover {
+  text-decoration: underline;
+  color: var(--at-ink-strong);
+}
+/* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
 body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head .chev::before {
   opacity: 1;
 }

@@ -1498,6 +1498,8 @@ function reduce(s, ev, now) {
         patch.outcome = ev.outcome;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
       }
+      /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
+      if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
