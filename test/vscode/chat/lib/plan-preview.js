@@ -7,11 +7,13 @@
  * A plan request's plan in a tab of its own, as the Claude Code panel's new look opens it (chat/src/host/plan-preview.js):
  * beside the conversation without taking the focus, titled with the plan's heading, "Ready for review" over the plan,
  * and its text taking comments that the conversation's plan card shows too, numbered in both; No, keep planning leaves the
- * tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes it. The fake
- * backend makes no plan request, so the step gives the conversation's page one (api.test.dispatchTo) as Claude Code's
- * engine would.
+ * tab with its banner's room and no more comments, the next plan takes it over, and an accepted plan closes it. Ctrl+F
+ * in the tab opens Find in plan, which counts and lights the matches and goes from one to the next; a link to a file in
+ * the plan opens the file in the editor at its line. The fake backend makes no plan request, so the step gives the
+ * conversation's page one (api.test.dispatchTo) as Claude Code's engine would.
  */
-const PLAN = '# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows.\n';
+const LINKED = 'plan-link.txt';
+const PLAN = `# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows, as [the notes](${LINKED}:3) say.\n`;
 const NEXT = '# Second plan\n\nOne step only.\n';
 const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'acceptManual', label: 'Yes, and manually approve edits' },
   { id: 'deny', label: 'No, keep planning' }];
@@ -79,7 +81,7 @@ async function run(t) {
   // P2. A comment added in the tab: numbered there, and in the card's list and plan.
   check(await select(f, '#content', 'read the exporter'), 'words of the plan are selected in the tab');
   const button = await until(() => f.evaluate(() => { const b = document.querySelector('.plan-note-btn'); return b && !b.hidden ? b.textContent : null; }), 5000);
-  check(button === 'Add Comment', 'an Add Comment button shows by the selection', button);
+  check(button === 'Add comment', 'an Add comment button shows by the selection', button);
   await f.click('.plan-note-btn');
   await f.fill('textarea.plan-note-input', 'Do it after step two');
   await f.click('.plan-note-add');
@@ -104,6 +106,48 @@ async function run(t) {
   await f.fill('textarea.plan-note-input', 'Sorted by date');
   await f.press('textarea.plan-note-input', 'Enter');
   check(!!await until(async () => ((await marks(f, '#content')).join('') === '①' ? true : null), 5000), 'Enter adds a comment in the tab');
+
+  // P3b. Find in plan: Ctrl+F in the tab, the matches counted and lit, Enter and Shift+Enter, Esc.
+  const findState = () => f.evaluate(() => {
+    const bar = document.getElementById('find');
+    const lit = (name) => (window.CSS.highlights.get(name) ? window.CSS.highlights.get(name).size : 0);
+    return { open: !bar.hidden && getComputedStyle(bar).display !== 'none', focused: document.activeElement === bar.querySelector('input'),
+      count: bar.querySelector('.find-count').textContent, found: lit('plan-found'), now: lit('plan-found-now'),
+      selected: window.getSelection().toString(), arrows: [...bar.querySelectorAll('button')].slice(0, 2).map((b) => b.getAttribute('aria-disabled')) };
+  });
+  await f.evaluate(() => window.getSelection().removeAllRanges());
+  await f.click('#content h1');
+  await page.keyboard.press('Control+F');
+  const opened = await until(async () => { const s = await findState(); return s.open && s.focused ? s : null; }, 5000);
+  check(!!opened && opened.count === '', 'Ctrl+F in the tab opens Find in plan with its field focused and nothing counted yet', opened || await findState());
+  await page.keyboard.type('step');
+  const two = await until(async () => { const s = await findState(); return s.count === '1 of 2' ? s : null; }, 5000);
+  check(!!two && two.found === 2 && two.now === 1 && two.arrows.join() === 'false,false', 'typing "step" finds both steps whatever their case, lights them and the first one most', two || await findState());
+  await shot('plan-preview-03-find', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
+    expect: 'In the right group\'s "Add CSV export" tab a small rounded box floats at the top right over the plan: a magnifier, the field with "step", "1 of 2", an up arrow, a down arrow and a close cross. In the plan "Step" of "Step one" is lit in the button colour and "Step" of "Step two" in the softer find colour.' });
+  await page.keyboard.press('Enter');
+  check(!!await until(async () => ((await findState()).count === '2 of 2' ? true : null), 3000), 'Enter goes to the next match', await findState());
+  await page.keyboard.press('Shift+Enter');
+  check(!!await until(async () => ((await findState()).count === '1 of 2' ? true : null), 3000), 'Shift+Enter to the one before', await findState());
+  await page.keyboard.press('Escape');
+  const closed = await until(async () => { const s = await findState(); return !s.open ? s : null; }, 3000);
+  check(!!closed && closed.found === 0 && closed.now === 0 && closed.selected === 'Step', 'Esc closes it, the matches no longer lit and the current one selected', closed || await findState());
+  await page.keyboard.press('Control+F');
+  await until(async () => ((await findState()).open ? true : null), 3000);
+  await page.keyboard.type('nothing like this');
+  check(!!await until(async () => { const s = await findState(); return s.count === 'No results' && s.arrows.join() === 'true,true' ? true : null; }, 3000), 'words that are not in the plan: No results, the arrows dimmed', await findState());
+  await f.click('#find button[title="Close"]');
+  check(!!await until(async () => (!(await findState()).open ? true : null), 3000), 'Close closes it too');
+
+  // P3c. A link to a file in the plan opens the file in the editor, at its line.
+  const folder = await call('return vscode.workspace.workspaceFolders[0].uri.fsPath;');
+  await call(`await vscode.workspace.fs.writeFile(vscode.Uri.file(arg), Buffer.from("one\\ntwo\\nthree\\nfour\\n")); return true;`, `${folder}/${LINKED}`);
+  await f.evaluate(() => window.getSelection().removeAllRanges());
+  await f.click(`#content a[href="${LINKED}:3"]`);
+  const at = await until(() => call('const e = vscode.window.activeTextEditor; return e && e.document.uri.path.endsWith(arg) ? { line: e.selection.active.line, text: e.document.lineAt(e.selection.active.line).text } : null;', `/${LINKED}`), 10000);
+  check(!!at && at.line === 2 && at.text === 'three', `the link to ${LINKED}:3 opens it in the editor at line 3`, at);
+  await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
+  await sleep(800);
 
   // P4. No, keep planning: the tab stays, its banner's room kept, and takes no more comments.
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-1', decision: 'deny' } });
