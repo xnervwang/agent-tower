@@ -344,7 +344,7 @@ function createConversation(opts) {
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
-  let title = String(thread.name || thread.preview || '').split('\n')[0];
+  let title = String(thread.name || review.previewTitle(thread.preview) || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
      questions Codex left in a reply (asksOpen). */
   let turnStatus = 'idle';

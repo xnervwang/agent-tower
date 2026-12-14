@@ -134,6 +134,7 @@ function diffOfChange(change, read) {
 
 /* What items say beyond their call, and what a replay takes from the rollout (src/engines/codex/items.js). */
 const items = require('./items');
+const { previewTitle } = require('./review-init');
 const { todosOf } = items;
 
 function contentText(parts) {
@@ -730,7 +731,7 @@ function sessionInfoOf(t) {
   const origin = originOf(t);
   const info = {
     id: String(t.id),
-    title: String(origin.nickname || t.name || t.preview || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || previewTitle(t.preview) || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
