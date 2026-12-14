@@ -377,6 +377,14 @@ function createAgentTowerSource(deps) {
     for (const k of ['listSessions', 'runSessionAction', 'describeDeletion', 'wantSessionDetail', 'importSessions', 'noteSeen', 'accountInfo', 'sessionsNotice']) {
       source[k] = (...a) => s[k](...a);
     }
+    /* What the list marks read or unread reaches the tabs of the conversations open here too (deps.seenInList). */
+    if (typeof deps.seenInList === 'function') {
+      source.noteSeen = (sessionIds, seen) => {
+        const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((id) => typeof id === 'string' && ownsId(id));
+        try { if (ids.length) deps.seenInList(ids, seen !== false); } catch (_) { /* the tabs keep their marks */ }
+        return s.noteSeen(sessionIds, seen);
+      };
+    }
     Object.defineProperty(source, 'sessionActions', { get: () => s.sessionActions, enumerable: true });
   }
 

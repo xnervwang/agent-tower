@@ -612,11 +612,19 @@ function createEngineSource(agent, deps) {
   /* Codex's own read marks, its archive, sections and pins, and what deleting a conversation removes, when its engine
      keeps them (markSeen(), importSessions(), describeDeletion()). The engine is looked up when asked, as for Account &
      usage. */
+  /* What the list marks read or unread reaches this window's tabs of the conversations open here (deps.seenInList):
+     their own unread mark, which only the source clears, and the envelope after their tab's title. */
+  const seenHere = (ids, seen) => {
+    if (typeof deps.seenInList !== 'function' || !ids.length) return;
+    try { deps.seenInList(ids, seen !== false); } catch (e) { log(`read marks here: ${(e && e.message) || e}`); }
+  };
+  if (typeof deps.seenInList === 'function') source.noteSeen = (sessionIds, seen) => seenHere((Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine), seen);
   if (deps.backend && typeof deps.backend.engine === 'function' && agent.engine === 'codex') {
     const engine = () => { try { return deps.backend.engine(agent.engine); } catch (_) { return null; } };
     source.noteSeen = (sessionIds, seen) => {
       const e = engine();
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
+      seenHere(ids, seen);
       if (!e || typeof e.markSeen !== 'function' || !ids.length || !trusted()) return;
       Promise.resolve().then(() => e.markSeen(ids, seen !== false)).then((r) => {
         for (const x of Array.isArray(r) ? r : []) if (x && x.outcome === 'failed') log(`read mark of ${x.sessionId}: ${x.reason}`);

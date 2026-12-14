@@ -1249,6 +1249,14 @@ function start(context, log, gate, channel, core) {
   subs.push(unreadMarks, vscode.window.tabGroups.onDidChangeTabs(() => unreadMarks.tabsChanged()),
     manager.onDidChange((e) => { if (e && e.sessionId && !manager.has(e.sessionId)) unreadMarks.forget(e.sessionId); }));
   if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => unreadMarks.tabsChanged()));
+  /* The session list's Mark as Read and Mark as Unread, and its seeing the conversation in front, for the conversations
+     open here: read clears the reply nobody had looked at and the tab's mark, unread puts the envelope on the tab. */
+  const seenInList = (ids, seen) => {
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (typeof id !== 'string' || !manager.has(id)) continue;
+      if (seen) { manager.seen(id); unreadMarks.clear(id); } else unreadMarks.mark(id);
+    }
+  };
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
@@ -1727,6 +1735,7 @@ function start(context, log, gate, channel, core) {
     allConversations: () => windows.readAll(),
     timeZone: () => timeZone,
     sessions: sessionSource,
+    seenInList,
     messages: {
       madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
       bypasses: () => runsUnasked(),
@@ -1859,7 +1868,7 @@ function start(context, log, gate, channel, core) {
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
     try {
-      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
+      engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
         closeTabs: (id) => closeShown(id), shownIn, fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this

@@ -204,6 +204,23 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   await new Promise((r) => setImmediate(r));
   eq([asked.filter((a) => a[0] === 'markSeen'), imported.archived], [[['markSeen', [HELD], true], ['markSeen', [PAUSED], false]], [{ sessionId: DONE, at: 0 }]],
     'read and unread marks go to Codex for its own conversations only, and the import is Codex\'s own');
+  {
+    /* With the window's seenInList, both sources pass the list's read and unread marks of their own conversations on to
+       the tabs open here, and Codex's still to Codex. */
+    const told = [];
+    const regs = [];
+    registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
+      seenInList: (ids, seen) => told.push([ids, seen]), open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home, switchRecord: { read: () => 'legacy' } });
+    const cx = regs.find((s) => s.id === 'codex');
+    const cc = regs.find((s) => s.id === 'claude-code');
+    asked.length = 0;
+    cx.noteSeen([HELD, CC], true);
+    cc.noteSeen([CC, HELD], false);
+    await new Promise((r) => setImmediate(r));
+    eq([cc.features.includes('sessionSeen'), told, asked.filter((a) => a[0] === 'markSeen')], [true, [[[HELD], true], [[CC], false]], [['markSeen', [HELD], true]]],
+      "the list's read marks reach this window's tabs of each source's own conversations, and Codex's own record as well");
+  }
   const said = typeof codex.describeDeletion === 'function' ? await codex.describeDeletion([HELD, CC]) : null;
   eq([said, asked.filter((a) => a[0] === 'describeDeletion')], [[{ sessionId: HELD, what: 'Codex\'s record of it (1.5 KB)' }], [['describeDeletion', [HELD], { planDir }]]],
     'the delete confirmation says what Codex removes, asked with the plan folder the source reads, so that it lists the plan and wake-up there');
