@@ -12,7 +12,9 @@
  * and Codex do. ui.js changes the conversations by calling the object activate() returns, through the helper
  * extension's control folder.
  *
- * The plans are read from AGENT_TOWER_UI_PLANS, one <session id>.json each, which ui.js writes.
+ * The plans are read from AGENT_TOWER_UI_PLANS, one <session id>.json each, which ui.js writes. configure({ readDir })
+ * moves them to that folder, given as planReadDirs(), as an agent's source does while another copy of its work plan
+ * plugin keeps the plans.
  */
 const fs = require('fs');
 const path = require('path');
@@ -137,8 +139,9 @@ function activate(context) {
         'stewardManaged', 'setModel'].concat(state.supervise ? ['supervise'] : []);
     },
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
-    planPath: (id) => path.join(plans, `${id}.json`),
+    planPath: (id) => path.join(state.readDir || plans, `${id}.json`),
     planDir: () => plans,
+    planReadDirs: () => (state.readDir ? [state.readDir] : []),
     sessionForTab: (tab) => tabSession(tab),
     onDidFocus: focused.event,
     isFocused: (id) => tabSession(frontTab()) === id,
