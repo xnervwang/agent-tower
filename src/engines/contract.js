@@ -39,7 +39,9 @@
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
  *                              the program's own VS Code extension), or '' when there is none. Codex's is the one its
  *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no
- *                              such extension has one; a channel that names a program runs that one
+ *                              such extension has one; a channel that names a program runs that one. The window's work
+ *                              plan pass installs the plugin with the same pick (src/engines/codex/index.js
+ *                              defaultProgram)
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet. An id
@@ -289,7 +291,8 @@
  *     personalization(o)       { instructions: { path, exists, contents, hasOverride, overridePath }, memories:
  *                              { available: false } | { available: true, enabled, featureEnabled, generate, use,
  *                              fromToolAssisted, consolidatedThreads, ready } }: <CODEX_HOME>/AGENTS.md and Codex's
- *                              memories, `available` false when this Codex has no memories feature
+ *                              memories, `available` false when this Codex has no memories feature. The feature is
+ *                              read with no thread, as Codex's page lists features, for a conversation as for the window
  *     saveInstructions({ contents, ...o })   { path }: writes <CODEX_HOME>/AGENTS.md
  *     setMemories({ enabled?, fromToolAssisted?, ...o })   the memories part after the change
  *     resetMemories(o)         {}: deletes every memory Codex keeps for the CODEX_HOME; only once the user said yes
