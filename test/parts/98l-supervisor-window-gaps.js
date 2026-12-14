@@ -101,8 +101,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([w1.length, sent.length], [0, 0], 'a Claude Code conversation whose pending event lists something it waits for is not reported');
     snap = Object.assign({}, snap, { waits: 0 });
     await u.check(T0 + IDLE_MS + 60000);
-    eq(sent.map((a) => [a.sessionId, /- "Charlie" \(claude-code:6b0+-0+-4000-8000-0+a1\) has been idle for 31 minutes, since 09:00 UTC, and row 1 of its plan, "Wait for the nightly build", waits on the build\. It runs no background command, claude --bg or claude -p job, subagent, scheduled prompt or alarm that would wake it\./.test(a.text)]),
-      [[LEAD.sessionId, true]], 'with nothing pending it is reported to its lead after 30 minutes, under its own source, its plan read from its agent\'s folder');
+    eq(sent.map((a) => [a.sessionId, /- "Charlie" \(6b0+-0+-4000-8000-0+a1\) has been idle for 31 minutes, since 09:00 UTC, and row 1 of its plan, "Wait for the nightly build", waits on the build\. It runs no background command, claude --bg or claude -p job, subagent, scheduled prompt or alarm that would wake it\./.test(a.text)]),
+      [[LEAD.sessionId, true]], 'with nothing pending it is reported to its lead after 30 minutes, by the key supervisors use, its plan read from its agent\'s folder');
     u.dispose();
 
     /* The record of a Claude Code conversation's lead is written from what Agent Tower lists under Claude Code's source,

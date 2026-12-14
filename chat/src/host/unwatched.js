@@ -78,7 +78,9 @@ function waitingOutside(nodes, prefix = '', out = []) {
  * notice, that `platform` does not show detached commands.
  */
 function noticeLine(c, { seesDetached = true, platform = process.platform } = {}) {
-  const name = `${c.title ? `"${c.title}"` : 'a conversation'} (${c.sourceId || ownId.current()}:${c.id})`;
+  /* Named by the key supervisors use (src/supervisors/keys.js): a Claude Code conversation by its session id alone. */
+  const key = c.sourceId === 'claude-code' ? c.id : `${c.sourceId || ownId.current()}:${c.id}`;
+  const name = `${c.title ? `"${c.title}"` : 'a conversation'} (${key})`;
   const waits = WAITS_ON[c.row.waitingOn] || WAITS_ON.other;
   if (c.told) {
     return `- ${name} is still idle, since ${clockOf(c.since)}, and row ${c.row.num} "${clip(c.row.title)}" still waits on ${waits}, `
