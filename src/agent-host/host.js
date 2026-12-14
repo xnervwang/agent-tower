@@ -113,6 +113,8 @@ const HELLO_MS = 10000;
 const LOCK_WAIT_MS = 10000;
 const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
+/* How many ended claude --bg sessions and subagents with a report a record keeps for the windows that attach. */
+const MAX_ENDED_WORK = 20;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 
@@ -366,18 +368,37 @@ function createHost(deps) {
 
   /* `rec.work` keeps the latest event of each piece of work that still runs, and the latest pending event, whole: a
      window that attaches gets them (attach's `work`), as no later event repeats them and a reload of the conversation
-     starts its ring again from the engine's record. */
+     starts its ring again from the engine's record. It also keeps the end of each claude --bg session and of each
+     subagent that handed back a report, the MAX_ENDED_WORK latest, which the agent map goes on showing (as the session
+     manager keeps them, chat/src/host/session-manager.js). */
   function track(rec, ev) {
     if (ev.type === 'background') {
       const k = `command:${ev.id}`;
-      if (ev.status === 'running') { rec.background.set(k, { kind: 'command', label: String(ev.title || '') }); rec.work.set(k, ev); } else { rec.background.delete(k); rec.work.delete(k); }
+      if (ev.status === 'running') { rec.background.set(k, { kind: 'command', label: String(ev.title || '') }); rec.work.set(k, ev); } else {
+        rec.background.delete(k);
+        if (ev.kind === 'session') keepEnded(rec, k, ev); else rec.work.delete(k);
+      }
     } else if (ev.type === 'subagent') {
       const k = `subagent:${ev.childId}`;
       if (ev.status === 'running') {
         if (!rec.background.has(k) || ev.title) rec.background.set(k, { kind: 'subagent', label: String(ev.title || (rec.background.get(k) || {}).label || '') });
         rec.work.set(k, ev);
-      } else { rec.background.delete(k); rec.work.delete(k); }
+      } else {
+        rec.background.delete(k);
+        /* An end without a report leaves the report an earlier end gave. */
+        if (typeof ev.summary === 'string' && ev.summary.trim()) keepEnded(rec, k, ev);
+        else if (!endedWork(rec.work.get(k))) rec.work.delete(k);
+      }
     } else if (ev.type === 'pending') { rec.pending = pendingItems(ev); rec.work.set('pending', ev); }
+  }
+  /* Whether a kept event is the end of a piece of work, which track() keeps. */
+  const endedWork = (ev) => !!ev && (ev.type === 'background' || ev.type === 'subagent') && ev.status !== 'running';
+  /* Keeps ended event `ev` under `k` as the newest, dropping the oldest ended ones past MAX_ENDED_WORK. */
+  function keepEnded(rec, k, ev) {
+    rec.work.delete(k);
+    rec.work.set(k, ev);
+    const ended = [...rec.work.entries()].filter(([, x]) => endedWork(x));
+    for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
   function onEvent(rec, ev) {

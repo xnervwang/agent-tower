@@ -33,6 +33,7 @@ const rules = require('./session-rules');
 const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
 const sourceIds = require('./source-ids');
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
+const processLines = require('./process-lines');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
@@ -74,6 +75,8 @@ const KINDS = ['user', 'background', 'subagent', 'empty'];
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
 const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
+/* The kinds of a row's processes: the agent's own process ('here') and those of ELSEWHERE_KINDS. */
+const PROC_KINDS = ['here', ...ELSEWHERE_KINDS];
 /* After the list starts, how long a temporary conversation that looks closed waits before its grace period begins:
    restored tabs can take that long to tell which conversation they show. One already past due goes to its source for
    deletion at once. */
@@ -110,11 +113,16 @@ function sessionOf(raw) {
     .map((b) => ({ text: str(sources.get(b, 'text'), 40), tooltip: str(sources.get(b, 'tooltip'), 300), dim: sources.get(b, 'dim') === true }))
     .filter((b) => b.text).slice(0, 2);
   const processes = Number(g('processes'));
+  const procs = (Array.isArray(g('procs')) ? g('procs') : []).slice(0, 8).map((p) => {
+    const pid = Number(sources.get(p, 'pid')), at = moment(sources.get(p, 'startedAt')), host = Number(sources.get(p, 'host'));
+    const kind = PROC_KINDS.includes(sources.get(p, 'kind')) ? sources.get(p, 'kind') : 'other';
+    return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0 };
+  }).filter((p) => Number.isInteger(p.pid) && p.pid > 0);
   return Object.assign(c, {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
-    elsewhere, processes: Number.isInteger(processes) && processes > 1 ? Math.min(processes, 99) : 0, badges, agentUnseen: g('unseen') === true,
+    elsewhere, processes: Number.isInteger(processes) && processes > 1 ? Math.min(processes, 99) : 0, procs, badges, agentUnseen: g('unseen') === true,
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -358,7 +366,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* `near` has asksOf read the plan however long ago the conversation was last active. */
         const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
         try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
-        next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
+        /* Where each of its processes runs, for the hover and the Supervisor panel. */
+        const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
+        const procs = (own.procs || []).map((p) => Object.assign({}, p, { where: processLines.placeOf(p, { shownHere: look.here.has(k), others: others.map(windowLabel), windowOf }) }));
+        next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere, procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
@@ -1127,7 +1138,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', r.processes ? `Open in ${r.processes} processes at once` : '',
+      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '', ...processesSaid(r, src.label),
       ...r.badges.map((b) => b.tooltip || b.text), ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
@@ -1143,6 +1154,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       deletable: !why && caps.delete, deleteWhy: why,
     };
   }
+
+  /* The hover's lines for a conversation open in more than one process: each of them when its source names them,
+     else how many. */
+  const processesSaid = (r, label) => {
+    const each = processLines.processLines(label, r.procs, stampOf);
+    return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
+  };
 
   /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'terminal' for anything
      else (a terminal, a command-line run, a desktop app), '' for nowhere. */

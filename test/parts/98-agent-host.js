@@ -164,6 +164,43 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq((await c3c.history()).filter((e) => e.type === 'turnEnd').length, 4, 'and it opens again from the engine\'s record, all four turns');
     c3c.dispose();
   }
+  /* What ended with something for the agent map: a claude --bg session, and a subagent with its report. The host keeps
+     them for a window that attaches again, the twenty latest, and a record made again from the engine's history has
+     them too. */
+  {
+    const c6 = await w2.createSession(base, {});
+    await c6.history();
+    const ends = [
+      { type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'running', state: 'working' },
+      { type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'done', state: 'done', costPending: true },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'running' },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'done', summary: 'REPORT-OK' },
+      { type: 'subagent', childId: 'toolu_1', title: 'Look', status: 'done' },
+      { type: 'subagent', childId: 'toolu_2', title: 'Count', status: 'running' },
+      { type: 'subagent', childId: 'toolu_2', title: 'Count', status: 'done' },
+      { type: 'background', id: 'call_7', kind: 'shell', title: 'npm test', status: 'running' },
+      { type: 'background', id: 'call_7', kind: 'shell', title: 'npm test', status: 'done' },
+    ];
+    await c6.send(`emit ${JSON.stringify(ends)}`);
+    await c6.history();
+    const said = (e) => [e.type, e.kind || e.childId, e.status, e.summary || ''].join(':');
+    eq(c6.workLeft().map(said), ['background:session:done:', 'subagent:toolu_1:done:REPORT-OK'],
+      'a window that attaches again gets the claude --bg session that ended and the subagent that handed back a report, even after a later end without one; '
+      + 'a subagent without a report and a command that ended are gone');
+    eq(c6.workLeft()[0].costPending, true, 'the session\'s end comes whole, as the engine gave it');
+    await c6.send(`emit ${JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ type: 'background', id: `s${i}`, kind: 'session', title: `s${i}`, status: 'done', state: 'done' })))}`);
+    await c6.history();
+    const left = c6.workLeft();
+    eq([left.length, left[0].id, left[19].id], [20, 's5', 's24'], 'at most the twenty latest ends are kept, the oldest first');
+    await c6.send('unpend');
+    c6.dispose();
+    await until(() => !host.records.has(`opencode:${c6.id}`), 3000);
+    const c6b = await w2.session(c6.id);
+    await c6b.history();
+    const again = c6b.workLeft().filter((e) => e.type === 'background');
+    eq([again.length, again[0].id, again[19].id], [20, 's5', 's24'], 'a record made again from the engine\'s history keeps them the same way, as after the host starts again');
+    c6b.dispose();
+  }
   {
     fake.engine.reportsPending = false;
     const c4 = await w2.createSession(base, {});

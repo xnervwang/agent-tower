@@ -22,6 +22,7 @@ const leads = require('./leads');
 const table = require('./table');
 const titleMarks = require('../title-marks');
 const envelope = require('../envelope');
+const processLines = require('../process-lines');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
@@ -43,14 +44,18 @@ const DOT = { working: 'working', background: 'background', waiting: 'waiting' }
 const STATE = { working: 'working', background: 'running background work', waiting: 'waiting for you' };
 const stateOf = (c) => STATE[c.activity] || (c.unseen ? 'finished, not read yet' : 'idle');
 const ENVELOPE_TEXT = 'Reply not read yet';
+/* A process's start, as the session list's hover writes it. */
+const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
- *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago, unseen, state }] }], count, closed, full }
+ *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago, unseen, state, processes,
+ *     processesText }] }], count, closed, full }
  * `ago` says how long ago the conversation was active ('5m ago'), '' when that is not known; `unseen` whether it has a
  * reply not read yet, which the row shows as `envelope` (the theme's form of it, opts.envelope); `state` what a ticked
- * one a window shows is doing.
+ * one a window shows is doing; `processes` how many processes have it open when more than one, as Claude Code Plus's
+ * panel marks it, and `processesText` the hover that names each of them (src/process-lines.js).
  */
 function model(svc, front, opts = {}) {
   const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false,
@@ -82,10 +87,11 @@ function model(svc, front, opts = {}) {
     const role = ticked ? leads.roleOf(t, st.leads, key, c.key) || (out.all ? (leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key)) === key ? 'lead' : 'observer') : '') : '';
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
     const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
+    const label = c.label || keys.labelOf(c.key) || c.sourceId;
+    const procs = processLines.processLines(label, c.procs, stampOf);
     const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: c.open ? DOT[c.activity] || '' : '', ticked, role, supervisor: !!t[c.key],
       leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: agoOf(nowMs - activeAt(c), activeAt(c)),
-      unseen: c.unseen === true, state: ticked && c.open ? stateOf(c) : '' };
-    const label = c.label || keys.labelOf(c.key) || c.sourceId;
+      unseen: c.unseen === true, state: ticked && c.open ? stateOf(c) : '', processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n') };
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(row);
   }
@@ -122,9 +128,10 @@ function body(m) {
       const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
       const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
       const env = r.unseen ? ` <span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
+      const twice = r.processes ? ` <span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
       const said = [r.open ? r.state : 'not open', r.ago].filter(Boolean).join(' · ');
       lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
-        + ` <span class="dot ${r.dot}"></span>${role} <a class="title" href="#" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.title)}</a>${env}${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
+        + ` <span class="dot ${r.dot}"></span>${role} <a class="title" href="#" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.title)}</a>${env}${twice}${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
         + `${said ? ` <span class="dim">${esc(said)}</span>` : ''}</label>${take}${eye}</li>`);
     }
     lines.push('</ul>');
@@ -135,7 +142,7 @@ function body(m) {
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:0 8px}
 h2{font-size:1.05em;margin:.5em 0 .3em}h3{font-size:.95em;margin:.5em 0 .1em;opacity:.8}p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:.4em;padding:1px 0}.bar{display:flex;flex-wrap:wrap;gap:.8em;align-items:center}
-.note,.count,.dim,.eye{opacity:.75}.role{font-size:.85em;border:1px solid var(--vscode-panel-border,#8884);border-radius:3px;padding:0 4px}
+.note,.count,.dim,.eye{opacity:.75}.twice{color:var(--vscode-errorForeground,#f14c4c)}.role{font-size:.85em;border:1px solid var(--vscode-panel-border,#8884);border-radius:3px;padding:0 4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3);width:5px;height:5px}.dot.waiting{background:var(--vscode-charts-red,#c33)}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:1px 8px;cursor:pointer}

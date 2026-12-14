@@ -52,7 +52,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /*
  * deps: vscode, host (src/host.js: api(), registry, say, trusted(), closing()), showsHere(sourceId, sessionId),
  * front() -> { sourceId, sessionId } of the conversation in front, home (the shared folder, whose supervisors/ holds the
- * table), view (true to show the panel), now(); test seams: hostEngines (in place of
+ * table), view (true to show the panel), now(), procsOf(sourceId, sessionId) (optional: the processes the session list
+ * has for a conversation, src/session-list.js sessionOf, each with its `where`); test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow).
  */
 function create(deps) {
@@ -74,6 +75,9 @@ function create(deps) {
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
 
+  const procsOf = (sourceId, sessionId) => {
+    try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
+  };
   /* The session table: every conversation the core knows of, with what the windows report it doing. */
   const sessionsNow = () => {
     const out = new Map();
@@ -98,6 +102,7 @@ function create(deps) {
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
         supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
+        procs: had.procs || procsOf(sourceId, sessionId),
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));

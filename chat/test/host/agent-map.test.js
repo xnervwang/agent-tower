@@ -203,6 +203,11 @@ test('a Claude Code conversation\'s detached commands, workers, claude --bg sess
   assert.deepEqual(m.sessions.map((x) => [x.id, x.state, x.ended, x.stop, x.costUsd, x.endMs]), [['aa11bb22', 'done', true, '', 0.0557, T0 + 9], ['c00adc6b', 'blocked', false, 'engine', null, 0]],
     'ended and running, oldest first; only a running one can be stopped');
   assert.deepEqual([m.sessions[1].needs, m.sessions[1].tokens, m.sessions[1].task, m.sessions[0].result], ['approve Write: notes.txt', 306, 'Write notes', 'BG-DONE']);
+  const waiting = mapOf(snap({ background: [{ kind: 'session', id: 'c00adc6b', title: 'runs', pid: 0, since: T0, state: 'working', costPending: true }],
+    ended: [{ kind: 'session', id: 'aa11bb22', title: 'ended', pid: 0, since: T0, state: 'done', costPending: true, endedAt: T0 + 9 },
+      { kind: 'session', id: 'aa11bb33', title: 'paid', pid: 0, since: T0, state: 'done', costPending: true, costUsd: 0.5, endedAt: T0 + 8 }] }), {}, { signals: true, engine: BACKGROUND_STOPS });
+  assert.deepEqual(waiting.sessions.map((x) => [x.id, x.costPending, x.costUsd]).sort(), [['aa11bb22', true, null], ['aa11bb33', false, 0.5], ['c00adc6b', false, null]],
+    'an ended session the engine still waits for the cost of says so; one with its cost, or one that runs, does not');
   assert.deepEqual(m.scheduled, [{ key: 'scheduled:401c2133', kind: 'scheduled', id: '401c2133', prompt: 'Say DURABLE-PING\nand stop', cron: '42 4 14 12 *', recurring: false,
     durable: true, nextMs: T0 + 100, firedMs: 0, armed: true }], 'a scheduled prompt without its prompt is left out');
   assert.deepEqual([m.background, m.subagents, m.runs], [[], [], []]);

@@ -109,7 +109,7 @@ const failureOf = (err) => {
 
 /* What the agent map shows of a background event of `kind` beyond its title and pid: a detached command's command line
    and the worker that left it, a worker's command line, session and state, a claude --bg session's state, what it is
-   doing or waits for, its tokens, task, result and cost. */
+   doing or waits for, its tokens, task, result and cost, or `costPending` while the engine still waits for the cost. */
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
@@ -120,6 +120,7 @@ function detailsOf(kind, ev) {
   if (text(ev.outcome, 40)) out.outcome = text(ev.outcome, 40);
   if (num(ev.tokens)) out.tokens = num(ev.tokens);
   if (amount(ev.costUsd) !== null) out.costUsd = amount(ev.costUsd);
+  else if (ev.costPending === true) out.costPending = true;
   if (num(ev.endedAt)) out.endedAt = num(ev.endedAt);
   return out;
 }
@@ -375,8 +376,9 @@ function createSessionManager(deps) {
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
       /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
-         repeats the work it left running. The host's own account of it (workLeft()) is taken where there is one,
-         else the events it gave so far (conversation.saved). */
+         repeats the work it left running, nor the claude --bg sessions and the subagents with a report that ended. The
+         host's own account of them (workLeft()) is taken where there is one, else the events it gave so far
+         (conversation.saved). */
       if (conversation.engine === 'claude') {
         let kept = null;
         try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }
