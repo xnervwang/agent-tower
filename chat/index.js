@@ -1094,6 +1094,27 @@ function start(context, log, gate, channel, core) {
     return true;
   }
 
+  /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the
+     conversation is not open yet; restoredTab() says so. loadTab() brings that tab to the front of its group, which
+     builds its page and opens the conversation, and resolves whether it opened within LOAD_TAB_MS: a message for it is
+     handed over then, as Codex Plus brings such a tab forward to hand it one. */
+  const LOAD_TAB_MS = 20000;
+  const restoredTab = (id) => !manager.has(id) && chatTabs(id).length > 0;
+  async function loadTab(id) {
+    if (manager.has(id)) return true;
+    const tab = chatTabs(id)[0];
+    if (!tab) return false;
+    const opened = new Promise((resolve) => {
+      let d = null;
+      const timer = setTimeout(() => { if (d) d.dispose(); resolve(manager.has(id)); }, LOAD_TAB_MS);
+      d = manager.onDidChange(() => { if (manager.has(id)) { clearTimeout(timer); d.dispose(); resolve(true); } });
+    });
+    await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn, preserveFocus: true });
+    const ok = await opened;
+    log(ok ? `loaded the restored tab of ${id} for a message` : `the restored tab of ${id} did not open its conversation within ${LOAD_TAB_MS / 1000} s`);
+    return ok;
+  }
+
   /*
    * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
    * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
@@ -1706,6 +1727,8 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
+    restored: (id) => restoredTab(id),
+    load: (id) => loadTab(id),
     isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
@@ -1872,6 +1895,7 @@ function start(context, log, gate, channel, core) {
     if (!core || engineSources) return !!engineSources;
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, open: (id, where) => openSession(id, where),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id),
         closeTabs: (id) => closeShown(id), shownIn, fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this

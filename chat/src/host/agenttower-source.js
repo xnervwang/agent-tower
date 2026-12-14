@@ -148,6 +148,9 @@ function emitter() {
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
  *   openHere(sessionId)  Promise<boolean>: open it in this window
  *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
+ *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
+ *                      having shown it since VS Code restored it behind another, and Promise<boolean>: bring that tab to
+ *                      the front, which opens the conversation. Such a conversation can take a message, loaded first
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -196,9 +199,17 @@ function createAgentTowerSource(deps) {
     return Promise.race([doing, late]).finally(() => clearTimeout(timer));
   }
 
+  const restored = (sessionId) => { try { return typeof deps.restored === 'function' && deps.restored(sessionId) === true; } catch (_) { return false; } };
+  async function loaded(sessionId) {
+    if (deps.manager.has(sessionId)) return true;
+    if (!restored(sessionId) || typeof deps.load !== 'function') return false;
+    try { await deps.load(sessionId); } catch (_) { /* not loaded */ }
+    return deps.manager.has(sessionId);
+  }
+
   async function deliver(sessionId, text) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
-    if (!deps.manager.has(sessionId)) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
+    if (!(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const busy = waitReason(typeof deps.manager.snapshot === 'function' ? deps.manager.snapshot(sessionId) : null);
     if (busy) return { outcome: 'notReceived', reason: busy };
     /* Another conversation's message is not the user's. Where tools run unasked nothing would stop what it asks for,
@@ -304,7 +315,7 @@ function createAgentTowerSource(deps) {
       return Promise.resolve().then(() => deps.openHere(sessionId)).then((r) => r === true, () => false);
     },
 
-    canDeliver(sessionId) { return trusted() && deps.manager.has(sessionId); },
+    canDeliver(sessionId) { return trusted() && (deps.manager.has(sessionId) || (ownsId(sessionId) && restored(sessionId))); },
 
     /* Never rejects, as Agent Tower requires. */
     prefill(sessionId, text) {

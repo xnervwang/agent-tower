@@ -380,4 +380,28 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
   ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-tower' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Tower\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
+
+  /* ── a conversation in a restored tab not shown yet takes a message once its tab is brought forward ── */
+  {
+    const R = '01a20000-0000-7000-8000-00000000beef';
+    engines[R] = 'codex';
+    const tabbed = new Set([R]);
+    const loads = [];
+    const all = registerAll({ ...deps, restored: (id) => tabbed.has(id) && !snaps.has(id),
+      load: async (id) => { loads.push(id); snaps.set(id, { sessionId: id, title: 'Behind', cwd: '/w', activity: 'stopped' }); return true; } });
+    const codex = registered.find((x) => x.id === 'codex');
+    calls.length = 0;
+    eq([codex.canDeliver(R), codex.canDeliver('01a20000-0000-7000-8000-00000000f00d')], [true, false], 'a restored tab can take a message; a conversation in no tab cannot');
+    eq([await codex.deliverAnswer(R, 'From the lead', {}), loads, calls.filter((c) => c[0] === 'send')], [{ outcome: 'submitted' }, [R], [['send', R, 'From the lead']]],
+      'the tab is loaded first, then the message goes in');
+    snaps.delete(R);
+    tabbed.clear();
+    eq(await codex.deliverAnswer(R, 'Again', {}), { outcome: 'notReceived', reason: 'the conversation is not open in this window' }, 'without the tab it is not open here');
+    all.dispose();
+    let asked = 0;
+    const failing = registerAll({ ...deps, restored: () => true, load: async () => { asked++; return false; } });
+    eq([(await registered.find((x) => x.id === 'codex').deliverAnswer(R, 'x', {})).outcome, asked], ['notReceived', 1], 'a tab that does not load takes nothing');
+    failing.dispose();
+    delete engines[R];
+  }
 };
