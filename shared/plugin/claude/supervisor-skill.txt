@@ -440,8 +440,8 @@ EOF
 
 === reading
 The plugin's `hooks/steward-peek.py`, two directories up from this skill's own directory, prints a conversation's
-state, its open plan rows with the questions it is waiting on the user for, and the text of its latest reply without
-tool calls or command output:
+state, the brief it keeps of itself (its summary and status), its open plan rows with the questions it is waiting on
+the user for, and the text of its latest reply without tool calls or command output:
 
 ```bash
 python3 <this plugin>/hooks/steward-peek.py <session id>
