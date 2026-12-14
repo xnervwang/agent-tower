@@ -538,6 +538,8 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     }
     t.ended = true;
     t.held = null;
+    t.outcome = outcome;
+    t.summary = cut(summary);
     const gone = [...tasks.values()].filter((x) => x.ended);
     for (const x of gone.slice(0, Math.max(0, gone.length - MAX_ENDED))) tasks.delete(x.taskId);
     const was = t.started;
@@ -634,9 +636,11 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         if (del) timers.delete(del);
       } else if (call.name === 'CronList' && Array.isArray(r.jobs)) {
         fromList(r.jobs);
-      } else if (call.name === 'Bash') {
+      } else if (call.name === 'Bash' && /--bg\b/.test(str(input.command))) {
+        /* Only a command that ran `claude --bg` starts a session of this conversation's: another command's output can
+           show a launch line too (an old output printed again, another conversation's launch echoed). */
         launches(text, String(id), out);
-        if (typeof r.backgroundOutputPath === 'string' && /--bg\b/.test(str(input.command))) call.output = r.backgroundOutputPath;
+        if (typeof r.backgroundOutputPath === 'string') call.output = r.backgroundOutputPath;
       }
       if (typeof r.backgroundTaskId === 'string' || typeof r.taskId === 'string') {
         const t = taskOf(r.backgroundTaskId || r.taskId);
@@ -695,6 +699,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       return out;
     },
 
+    /* How the task of tool call `toolId` ended: { outcome, summary }, `outcome` 'completed', 'failed' or 'stopped';
+       null while it runs or when there is none. */
+    endOf(toolId) { const t = byTool(String(toolId || '')); return t && t.ended ? { outcome: t.outcome || 'completed', summary: t.summary || '' } : null; },
+
     /* Whether tool call `toolId` runs as a background task. */
     isBackground(toolId) { const t = byTool(String(toolId || '')); return !!t && (t.background || t.listed) && !t.ended; },
 
@@ -704,14 +712,15 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
      * taskId, type } with `type` 'shell', 'monitor' or 'agent'; a `claude --bg` session, named by its job id, as
      * { kind: 'session', jobId }; a detached command or a worker, named by the id of its `background` event, as
      * left-running.js stoppable() gives it ({ kind: 'detached' | 'worker', pid, start, … }), with done() to call once it
-     * is stopped; null for one that has ended, that runs in the foreground of a turn, or that the conversation does not
-     * have.
+     * is stopped; null for one that has ended, a command that runs in the foreground of a turn, or one that the
+     * conversation does not have. A subagent in the foreground of a turn is a task too, which the program stops with
+     * stop_task as it stops one in the background (2.1.346).
      */
     stoppable(id) {
       const key = String(id || '');
       if (!key) return null;
       const t = tasks.get(key) || byTool(key);
-      if (t && !t.ended && (t.background || t.listed)) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
+      if (t && !t.ended && t.taskId && (t.background || t.listed || kindOf(t) === 'agent')) return { kind: 'task', taskId: t.taskId, type: kindOf(t) };
       if (jobs && typeof jobs.isRunning === 'function' && jobs.isRunning(key)) return { kind: 'session', jobId: key };
       const p = left ? left.stoppable(key) : null;
       if (p) return { ...p, done: () => left.stopped(key) };
