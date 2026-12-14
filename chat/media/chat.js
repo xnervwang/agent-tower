@@ -737,6 +737,19 @@
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
      (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
   const EXIT_LINE = /^\s*(?:Error:\s*)?Exit code:?\s*(-?\d{1,6})\s*$/i;
+  /* What Claude Code told the model when you declined a call or stopped it (`The user doesn't want to proceed with this
+     tool use…`, `[Request interrupted by user…`), as its row shows it, as Claude Code's panel marks such a row: { label:
+     'Declined' or 'Interrupted', reason, the words you gave with Deny, '' for none }; null for any other result. */
+  const DECLINED = /^The user doesn't want to (?:proceed with this tool use|take this action right now)\b/;
+  const DECLINED_REASON = 'The user provided the following reason for the rejection:';
+  function declineOf(agent, state, text) {
+    if (agent !== 'Claude Code' || (state !== 'error' && state !== 'aborted')) return null;
+    const t = String(text || '').trim();
+    if (t.startsWith('[Request interrupted by user')) return { label: 'Interrupted', reason: '' };
+    if (!DECLINED.test(t)) return null;
+    const at = t.indexOf(DECLINED_REASON);
+    return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
+  }
   function exitCode(name, text) {
     if (!isShell(name)) return null;
     const lines = String(text || '').split('\n').filter((l) => l.trim());
@@ -1004,7 +1017,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -3083,13 +3096,16 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
-        const result = item.result || '';
+        /* A call you declined or stopped is marked so, and shows only the words you gave (P.declineOf). */
+        const declined = P.declineOf(AGENT, item.state, item.result || '');
+        const result = declined ? declined.reason : item.result || '';
         const lines = result ? result.split('\n').length : 0;
         const label = item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
-        if (item.state === 'error' || waiting) entry.state.textContent = '';
+        if (declined) entry.state.textContent = declined.label;
+        else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || `${lines} line${lines === 1 ? '' : 's'}` : '');
         else changeLabel(entry.state, change);
         if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
@@ -3129,7 +3145,9 @@
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
-        if (item.state === 'error' && (!prev || prev.state !== 'error')) setOpen(entry, true);
+        entry.state.classList.toggle('declined', !!declined);
+        entry.state.title = declined ? String(item.result || '').trim() : '';
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
@@ -6185,7 +6203,11 @@
     const more = target.closest('button.out-more');
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
-      if (entry && entry.item) { entry.outAll = true; showOutput(entry, entry.item.result || ''); }
+      if (entry && entry.item) {
+        entry.outAll = true;
+        const declined = P.declineOf(AGENT, entry.item.state, entry.item.result || '');
+        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+      }
       return;
     }
     /* A click on a folded prompt opens it; on an open one it does nothing, so the text can be selected. */
