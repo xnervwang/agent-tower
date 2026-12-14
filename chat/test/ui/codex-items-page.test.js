@@ -62,9 +62,9 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.deepEqual(O.callHead({ mcp: m, state: 'done' }), { name: 'Budget Db', summary: 'Looked up rows' });
   assert.deepEqual(O.callHead({ mcp: m, state: 'error' }), { name: 'Budget Db', summary: 'Look up budget rows' }, 'a failed call is named by its title');
   assert.deepEqual(O.callHead({ mcp: { server: 'x', tool: 'y', serverTitle: 'X' }, state: 'done' }), { name: 'X', summary: 'y' });
-  assert.match(PAGE, /const named = \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : item\.name;/);
+  assert.match(PAGE, /const named = planned \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : item\.name;/);
   assert.match(PAGE, /const said = inFolder\(\(named \? named\.summary : item\.summary\) \|\| ''\);/);
-  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !named && !entry\.shownOnce/, 'a read is a line, not an open command card');
+  assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce/, 'a read is a line, not an open command card');
 });
 
 test('a Codex command card ends with Success, Exit code N or Stopped, from the exit code Codex gives', () => {
@@ -92,7 +92,7 @@ test('an image Codex looked at shows small under its row', () => {
   assert.equal(O.viewedImage('Codex', 'read', { path: '/w/app/report.py' }), '');
   assert.equal(O.viewedImage('Codex', 'shell', { path: '/w/a.png' }), '');
   assert.equal(O.viewedImage('OpenCode', 'read', { path: '/w/a.png' }), '', 'only Codex says a read is a look at an image');
-  assert.match(PAGE, /const viewed = O\.viewedImage\(AGENT, item\.name, item\.file\);\n[^\n]*\n\s*const problems = O\.diagnosticsView\(item\);\n\s*const named = \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed \? \{ name: 'Viewed', summary: item\.summary \} : null\);/, 'its row says Viewed');
+  assert.match(PAGE, /const viewed = O\.viewedImage\(AGENT, item\.name, item\.file\);\n[^\n]*\n\s*const problems = O\.diagnosticsView\(item\);\n\s*const named = planned \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed \? \{ name: 'Viewed', summary: item\.summary \} : null\);/, 'its row says Viewed');
   assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result, item\.display\) \|\| viewed;/);
   assert.match(PAGE, /entry\.madeBox\.classList\.toggle\('viewed', !!viewed && made === viewed\);/);
   assert.match(CSS, /\.md\.tool-image\.viewed img\.reply-image \{[^}]*max-width: min\(100%, 160px\);[^}]*max-height: 120px;/);

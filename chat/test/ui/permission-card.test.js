@@ -167,7 +167,7 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.equal(P.denyWords(undefined), '');
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
   assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
-  assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
+  assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyRow \|\| entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
   assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
@@ -270,7 +270,7 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT\);\n\s*put\(entry\.decide\[1\], grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project'\);\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*if \(NEW_LOOK && grant && grant\.parts\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
@@ -297,7 +297,7 @@ test("a plan to review is headed by its card's question, keeps the deny box unde
   assert.equal(P.planFeedback(' words ', []), 'words', 'without comments, only the words');
   assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
 
-  assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
+  assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyRow \|\| entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
   assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
   assert.match(PAGE, /'Send feedback and keep planning'/);
   assert.match(CSS, /\.plan-note-btn \{/);
@@ -333,7 +333,14 @@ test("on a Claude Code request, key 4 goes to the box for what to do instead, Cl
 test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {
   const cc = (allowSession) => P.allowLabel({ kind: 'edit', tool: 'Edit', allowSession }, 'Claude Code');
   assert.deepEqual(cc({ label: 'all edits and deletes this session', rules: [], directories: [], mode: 'acceptEdits', destination: 'session', where: 'this session', file: '' }),
-    { text: 'Yes, allow all edits and deletes this session', title: 'this session' });
+    { text: 'Yes, allow all edits and deletes this session', title: 'this session', parts: [{ t: 'Yes, allow all edits and deletes ' }, { t: 'this session', k: 'u' }] });
+  assert.deepEqual(cc({ label: 'Bash(echo hi *) for this project (just you), and lasting access to /w/projects/demo', rules: ['Bash(echo hi *)'], directories: ['/w/projects/demo'], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).parts,
+    [{ t: 'Yes, allow ' }, { t: 'echo hi *', k: 'b' }, { t: ' for ' }, { t: 'this project (just you)', k: 'u', title: '.claude/settings.local.json' }, { t: ', and lasting access to ' }, { t: '…/projects/demo/', k: 'b', title: '/w/projects/demo' }],
+    'in the new look the rule by its content and the folder by its last two names are bold, the place is underlined');
+  assert.deepEqual(cc({ label: 'Bash(npm test:*) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '' }).parts.slice(0, 2),
+    [{ t: 'Yes, allow ' }, { t: 'npm test *', k: 'b' }], 'a command prefix as Claude Code writes it');
+  assert.match(PAGE, /function putGrant\(entry, grant\) \{[\s\S]*?const more = el\('span', 'perm-more'\);[\s\S]*?b\.replaceChildren\(words, more\);/, 'an arrow at the end of the answer');
+  assert.match(PAGE, /const grantMore = target\.closest\('\.perm-more'\);\n\s*if \(grantMore\) \{\n[^\n]*\n\s*if \(entry\) \{ entry\.grantOpen = !entry\.grantOpen; paintGrant\(entry\); \}\n\s*return;/, 'which opens the list under it without answering');
   assert.equal(cc({ label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).text,
     'Yes, allow Bash(npm test *) for this project (just you)');
   assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });

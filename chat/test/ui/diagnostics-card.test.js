@@ -81,7 +81,7 @@ test('the view model keeps what the row needs from a Claude Code call and its re
 
 test('the page draws the row with it: the head, the label and the problems in the OUT box, each severity in its colour', () => {
   assert.match(PAGE, /const problems = O\.diagnosticsView\(item\);/);
-  assert.match(PAGE, /const named = \(problems && problems\.head\) \|\| O\.callHead\(item\)/);
+  assert.match(PAGE, /const named = planned \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\)/);
   assert.match(PAGE, /const label = problems && problems\.label \? problems\.label :/);
   assert.match(PAGE, /if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\s+else showOutput\(entry, result\);/);
   assert.match(PAGE, /function showProblems\(entry, problems\) \{/);

@@ -37,7 +37,13 @@ test('a command output over the limit shows its first three and last five lines 
   assert.equal(P.outputFold(lines.slice(0, P.OUT_OVER).join('\n')), null, 'up to the limit it shows whole');
   assert.deepEqual(P.outputFold(`${lines.join('\n')}\n`), { head: '1\n2\n3', tail: '36\n37\n38\n39\n40', hidden: 32 });
   assert.match(PAGE, /const fold = P\.isShell\(entry\.item && entry\.item\.name\) && !entry\.outAll \? P\.outputFold\(result\) : null;/, 'only a command, until the button shows it all');
-  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
+  assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open on a Codex page');
+  assert.match(PAGE, /const shut = NEW_LOOK && P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && !entry\.shownOnce && \(item\.state === 'done' \|\| item\.state === 'aborted'\)\) \{ entry\.shownOnce = true; if \(silent\) setOpen\(entry, true\); \}/,
+    'in the new look it starts closed, and one that printed nothing opens once it ends');
+  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" while it waits or runs');
+  assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
+  assert.match(PAGE, /entry\.shownOnce = true; if \(!\(planned && planned\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
+  assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return \{ name: 'Claude’s plan', summary: /, 'the call that presents it is "Claude’s plan"');
 });
 
 test('a file on a row is named by its name and then its folder', () => {
