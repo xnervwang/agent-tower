@@ -407,8 +407,8 @@ function upToRecord(records, upTo, through = '') {
  *   figures   the replies kept here (reply-figures.js), a Map of uuid to { contextUsed, contextWindow, costUsd,
  *             turnCostUsd }, each null when not kept: the turns they end show those figures
  *   onNewest  called with the newest turn's figures as worked out here, { id, contextUsed, contextWindow, costUsd,
- *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it, or none with its context,
- *             and it has ended: its last model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
+ *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last
+ *             model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
  *             rather than guessed; `model` names the model of its last call, whose window may be known elsewhere.
  */
 async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null } = {}) {
@@ -780,7 +780,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
       }
     }
     fill.set(t.slot, ev);
-    if (newestHere && !(k && k.contextUsed > 0) && onNewest && t.done && costAt > t.offset && t.replies.length) {
+    if (newestHere && !k && onNewest && t.done && costAt > t.offset && t.replies.length) {
       try {
         onNewest({ id: t.replies[t.replies.length - 1], contextUsed: used > 0 ? used : null, contextWindow: t.known && win > 0 ? win : null,
           costUsd: to === null ? null : round6(to), turnCostUsd: own, model: t.model });

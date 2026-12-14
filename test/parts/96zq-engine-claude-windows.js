@@ -122,7 +122,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the settings\' model: the project\'s over the user\'s, a file that names none passed over, ANTHROPIC_MODEL over them all');
   }
 
-  /* ---------- the newest reply kept without its context ---------- */
+  /* ---------- the newest reply kept with its cost alone ---------- */
   {
     const dir = tmp('windows-kept');
     const SID = ID(50);
@@ -138,8 +138,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await H.historyOf(file, { figures: costOnly, onNewest: (f) => handed.push(f) });
     const full = new Map([[ID(52), { contextUsed: 1130, contextWindow: 1000000, costUsd: 0.004, turnCostUsd: 0.001 }]]);
     await H.historyOf(file, { figures: full, onNewest: (f) => handed.push(f) });
-    eq(handed, [{ id: ID(52), contextUsed: 1130, contextWindow: null, costUsd: 0.004, turnCostUsd: 0.001, model: 'claude-fake-9' }],
-      'the newest reply kept with its cost and no context is handed over again with its context, so that a window known by then completes it; one kept with its context is not');
+    const shown = await H.historyOf(file, { figures: costOnly });
+    eq([handed, shown.filter((e) => e.type === 'usage' && e.contextUsed > 0).map((e) => e.contextUsed)], [[], [1130]],
+      'the newest reply kept with its cost alone is not handed over again, as Claude Code Plus keeps a reply the file had when the page loaded, though it shows its context while it is the newest');
   }
 
   /* ---------- a conversation a terminal ran, opened here ---------- */
