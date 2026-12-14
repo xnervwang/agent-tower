@@ -50,6 +50,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(drawn(replay), [['user', '', 'Hi'], ['aside', 'Agent Tower notice', 'a command ended.']],
       'and the page draws it the same way, with no line about a goal');
 
+    /* ── a new conversation's title ── */
+    const fresh = await engine.createSession('/fresh', {});
+    const untitled = fresh.title;
+    await fresh.send('Count the rows\nin the sample statement.');
+    eq([untitled, fresh.title], ['', 'Count the rows'], 'a new conversation Codex has not named takes its first message\'s first line as its title, as Codex previews it');
+
     /* ── a sub-agent left working after its turn ── */
     const parent = await engine.createSession('/w', {});
     const pev = [];

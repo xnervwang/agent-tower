@@ -445,6 +445,9 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
+    /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
+       gives it when it is opened again. */
+    if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = ev.text.trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
   };

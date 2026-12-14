@@ -12,6 +12,7 @@
  *
  * The text of the message that starts a turn:
  *   "spawn"    spawns the sub-agent Boyle (/root/verify_totals) and ends the turn while it works
+ * A thread started in the folder /fresh has no preview yet, as Codex starts one.
  * Requests the checks send to drive it:
  *   test/childWaits { threadId }   the parent's sub-agent waits for an approval
  *   test/childDone { threadId }    it finishes: idle, and its completed activity in the parent's ended turn
@@ -23,6 +24,12 @@ const spawn = (parent) => ({ subAgent: { thread_spawn: { parent_thread_id: paren
 
 function handle(method, p, fake) {
   const reply = fake.reply;
+  if (method === 'thread/start' && p.cwd === '/fresh') {
+    const t = { ...fake.thread(fake.uuid(), '/fresh'), preview: '' };
+    fake.threads.set(t.id, t);
+    reply({ thread: t, model: p.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+    return true;
+  }
   if (method === 'turn/start') {
     const text = ((p.input || []).find((c) => c.type === 'text') || {}).text || '';
     if (text !== 'spawn') return false;
