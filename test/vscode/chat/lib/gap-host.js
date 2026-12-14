@@ -280,8 +280,13 @@ async function run(ctx) {
     await shot('host-04-open-file', { features: ['open file goes along'], part: '#workbench\\.parts\\.editor',
       expect: 'The editor is split: codeword.txt on the right; in the chat on the left, in the row under the message box, a lit pill with a file icon, the name codeword.txt (in a chat this narrow cut short with an ellipsis, such as "codew…") and a small ×. Nothing about the file inside the box itself. The row of buttons stays on one line.' });
     await openFile(codeword, { beside: false, keep: true, sel: [0, 4, 0, 13] });
-    const selChip = await until(async () => { const t = await pill('selection'); return t && /codeword\.txt:1/.test(t) ? t : null; }, 15000);
-    check(!!selChip, 'a selection there takes the file\'s place', selChip);
+    /* In the Claude Code panel's new look the pill counts the lines selected, its file and lines in the tooltip. */
+    const selChip = await until(async () => {
+      const t = await pill('selection');
+      const tip = await f.evaluate(() => { const b = document.getElementById('addSelection'); return b ? b.title : ''; });
+      return t && /^1 line selected/.test(t) && /codeword\.txt:1/.test(tip) ? { t, tip } : null;
+    }, 15000);
+    check(!!selChip, 'a selection there takes the file\'s place, as "1 line selected"', selChip || await pill('selection'));
     await f.click('#ctxDrop');
     const gone = await f.evaluate(() => { const c = document.getElementById('ctxPill'); return !c.classList.contains('on') && c.classList.contains('dropped'); });
     check(gone, 'the pill\'s × takes it out of this message, and the pill shows it struck through');
