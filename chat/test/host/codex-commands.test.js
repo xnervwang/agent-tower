@@ -1,0 +1,52 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How the extension offers Codex Settings, Open Codex config.toml, Log Out of Codex and Codex's MCP servers
+ * (src/host/codex-commands.js, index.js, src/host/engine-source.js, package.json). test/parts/97e-codex-settings-ui.js
+ * runs them against the Codex engine.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { COMMANDS, accountLinks, mcpText } = require('../../src/host/codex-commands');
+
+const ROOT = path.join(__dirname, '..', '..');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const SOURCE = fs.readFileSync(path.join(ROOT, 'src', 'host', 'engine-source.js'), 'utf8');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+
+test('the commands are in package.json, in the Command Palette of a trusted workspace', () => {
+  for (const id of Object.values(COMMANDS)) {
+    assert.ok(PKG.contributes.commands.some((c) => c.command === id && c.category === 'Agent Tower'), id);
+    assert.ok(PKG.contributes.menus.commandPalette.some((c) => c.command === id && c.when === 'isWorkspaceTrusted'), id);
+  }
+  assert.deepEqual(Object.values(COMMANDS).map((id) => PKG.contributes.commands.find((c) => c.command === id).title), ['Codex Settings', 'Open Codex config.toml', 'Log Out of Codex']);
+});
+
+test('a Codex tab has /settings and /mcp, the extension registers the commands, and Show MCP Servers lists Codex\'s', () => {
+  assert.match(INDEX, /name: 'settings', description: 'Open Codex Settings/);
+  assert.match(INDEX, /executeCommand\(`\$\{brand\.prefix\}\.openCodexSettings`, \{ sessionId: entry\.id \}\)/, '/settings opens the tab for this conversation');
+  assert.match(INDEX, /if \(name === 'mcp'\) return showMcp\(entry\.id\);/);
+  assert.match(INDEX, /subs\.push\(\.\.\.codexCommands\.register\(\)\);/);
+  assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'codex'\) \{\n\s*const listed = await codexCommands\.mcpText\(of\);/);
+  assert.match(SOURCE, /return agent\.engine === 'codex' \? require\('\.\/codex-commands'\)\.accountLinks\(r\) : r;/, 'Account & usage gets the links for Codex only');
+});
+
+test('Account & usage links Settings, and Log out while signed in', () => {
+  assert.deepEqual(accountLinks({ rows: [{ label: 'Sign-in', value: 'API key' }], links: [] }).links.map((l) => l.label), ['Log out', 'Settings']);
+  assert.deepEqual(accountLinks({ rows: [{ label: 'Sign-in', value: 'Reading' }], links: [] }).links.map((l) => l.label), ['Settings']);
+  assert.equal(accountLinks(null), null);
+});
+
+test('Show MCP Servers writes config.toml\'s servers, then the plugins\', each with its state', () => {
+  const text = mcpText([{ name: 'echo', configured: true, enabled: true, status: 'connected', tools: [{ name: 't' }], command: 'echo-mcp', args: ['--stdio'] },
+    { name: 'work_plan', configured: false, enabled: true, status: null, tools: [], pluginId: 'wp@m' }], { heading: 'Plan it', now: 0 });
+  const lines = text.split('\n');
+  assert.match(lines[0], /^Codex MCP servers \(Plan it\), /);
+  assert.deepEqual(lines.slice(2, 7), ['In config.toml:', '  echo  Connected · 1 tool  echo-mcp --stdio', '', 'From plugins:', '  work_plan  Not started  from wp@m']);
+  assert.match(mcpText([], {}), /In config\.toml:\n {2}\(none\)/);
+});

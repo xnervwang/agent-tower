@@ -1,0 +1,56 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Codex Settings tab's page (media/codex-settings.js): its sections, how hooks are grouped and which wait for the
+ * user's trust, how an MCP server's state reads, and the page's theme colours (media/codex-settings.css).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const S = require('../../media/codex-settings.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.css'), 'utf8');
+
+test('the sections are those of Codex\'s settings page that Agent Tower draws', () => {
+  assert.deepEqual(S.SECTIONS.map((s) => s.label), ['Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins']);
+});
+
+test('hooks go under their plugin, then the user\'s config and the projects\', with the ones waiting for trust counted', () => {
+  const hooks = [
+    { key: 'u', eventName: 'stop', source: 'user', trustStatus: 'trusted' },
+    { key: 'p1', eventName: 'preToolUse', source: 'plugin', pluginId: 'wp@m', trustStatus: 'untrusted' },
+    { key: 'p2', eventName: 'sessionStart', source: 'plugin', pluginId: 'wp@m', trustStatus: 'modified' },
+    { key: 'r', eventName: 'postToolUse', source: 'project', trustStatus: 'trusted' },
+    { key: 'm', eventName: 'stop', source: 'admin', trustStatus: 'managed', isManaged: true },
+  ];
+  const groups = S.hookGroups(hooks, { 'wp@m': 'Work plan' });
+  assert.deepEqual(groups.map((g) => [g.title, g.hooks.length, g.review]), [['Work plan', 2, 2], ['User config', 1, 0], ['Project config', 1, 0], ['Admin config', 1, 0]]);
+  assert.deepEqual(hooks.map((h) => S.reviewReason(h)), ['', 'New hook', 'Hook changed since last trusted', '', '']);
+  assert.equal(S.needsReview(hooks[4]), false, 'a managed hook is always on');
+  assert.deepEqual(['preToolUse', 'userPromptSubmit', 'somethingNew'].map(S.eventName), ['PreToolUse', 'UserPromptSubmit', 'SomethingNew']);
+});
+
+test('an MCP server reads as Codex reports it for the conversation, else as config.toml has it', () => {
+  const tools = [{ name: 'a' }, { name: 'b' }];
+  assert.equal(S.serverState({ enabled: true, status: 'connected', tools }), 'Connected · 2 tools');
+  assert.equal(S.serverState({ enabled: false, status: null, tools: [] }), 'Disabled');
+  assert.equal(S.serverState({ enabled: true, status: 'failed', toolsError: 'No such file', tools: [] }), 'Failed: No such file');
+  assert.equal(S.serverState({ enabled: true, status: null, tools: [] }), 'Not started');
+  assert.equal(S.serverHow({ command: 'npx', args: ['-y', 'srv'] }), 'npx -y srv');
+  assert.deepEqual(S.serverGroups([{ name: 'a', configured: true }, { name: 'b', configured: false }]), { mine: [{ name: 'a', configured: true }], plugins: [{ name: 'b', configured: false }] });
+});
+
+test('the instructions box keeps what is being typed over what AGENTS.md holds', () => {
+  assert.equal(S.instructionsShown(null, 'saved'), 'saved');
+  assert.equal(S.instructionsShown('typing', 'saved'), 'typing');
+});
+
+test('the tab draws in the theme\'s colours, with the spacing and corners of the chat pages', () => {
+  assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+  for (const m of CSS.matchAll(/border-radius: (\d+)px/g)) assert.ok(['4', '6', '8', '12', '50'].includes(m[1]) || m[0].includes('%'), m[0]);
+});

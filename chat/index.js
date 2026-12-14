@@ -118,6 +118,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
@@ -617,7 +618,10 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
-        if (cxComposer) list.push(...cxComposer.pageCommands());
+        if (cxComposer) {
+          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
+            { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
+        }
         return list;
       },
       runPageCommand: (name, text) => {
@@ -628,8 +632,9 @@ function start(context, log, gate, channel, core) {
         if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
-        if (name === 'mcp') return showMcp();
+        if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
+        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
@@ -1534,10 +1539,24 @@ function start(context, log, gate, channel, core) {
   const fixes = registerFixActions({ vscode, enabled: () => cfg().get('showFixActions') !== false && vscode.workspace.isTrusted !== false });
   if (fixes) subs.push(fixes);
 
-  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. */
+  /* Codex Settings, Codex's config.toml and its log out (src/host/codex-commands.js). */
+  const codexCommands = createCodexCommands({ vscode, backend, conversation: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
+    front: () => conversationOf(undefined) || frontId, folder: () => folderPaths()[0] || '', extensionUri: context.extensionUri, log, tell });
+  subs.push(...codexCommands.register());
+
+  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
+     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
   let mcpChannel = null;
-  async function showMcp() {
+  async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
+    const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
+    if (of && backend.engineOf(of) === 'codex') {
+      const listed = await codexCommands.mcpText(of);
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
     let text;
     try { text = await backend.mcpList(); } catch (e) { text = `opencode mcp list failed: ${(e && e.message) || e}`; }
     mcpChannel.clear();

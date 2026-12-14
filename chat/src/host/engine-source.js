@@ -604,7 +604,9 @@ function createEngineSource(agent, deps) {
       try {
         const id = args && typeof args.sessionId === 'string' && mine(args.sessionId) ? args.sessionId : '';
         const r = e.accountInfo(id);
-        return r && typeof r === 'object' && typeof r.then !== 'function' ? r : null;
+        if (!r || typeof r !== 'object' || typeof r.then === 'function') return null;
+        /* Codex's part also links Codex Settings and, while signed in, Log out (src/host/codex-commands.js). */
+        return agent.engine === 'codex' ? require('./codex-commands').accountLinks(r) : r;
       } catch (_) { return null; }
     };
     accountChanged = () => changed.fire();
