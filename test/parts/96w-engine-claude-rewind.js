@@ -251,10 +251,10 @@ module.exports = async ({ eq, tmp, root }) => {
     await withTimeout(copy.send('write d.txt delta'), 20000, 'the copy\'s first message');
     const s = (records().filter((x) => x.args)[m] || { args: [] }).args;
     const i = s.indexOf('--resume');
-    const parent = typed(id)[1].parentUuid;
-    eq([before, s.slice(i, i + 7), records().some((x) => x.renamed === 'Named here' && x.session === done.id), copy.title, typed(id).length],
-      [['write a.txt alpha; write b.txt one'], ['--resume', id, '--fork-session', '--session-id', done.id, '--resume-session-at', parent], true, 'Named here', 4],
-      'the copy has the history before the message and goes on from the record before it, under the original\'s title; the original keeps its later messages');
+    const titles = transcript(done.id).filter((x) => x.type === 'custom-title' || x.type === 'ai-title').map((x) => [x.type, x.customTitle || x.aiTitle]);
+    eq([before, s.slice(i, i + 2), s.includes('--fork-session'), titles, copy.title, typed(id).length],
+      [['write a.txt alpha; write b.txt one'], ['--resume', done.id], false, [['custom-title', 'Named here']], 'Named here', 4],
+      'the copy has the history before the message in a transcript of its own, under the original\'s title as the user gave it; the original keeps its later messages');
 
     /* Conversation only: a copy, the files as they are */
     eq((await engine.rewindStage(id, u[1], { mode: 'conversation' })).forks, true, 'a stage whose commit makes a copy says so');
@@ -321,31 +321,22 @@ module.exports = async ({ eq, tmp, root }) => {
     await engine.dispose();
   }
 
-  /* A copy no message has reached yet has no transcript of its own: its messages and its rewinds are worked out in the
-     original's, as far as the copy shows it */
+  /* A copy has a transcript of its own from the start: its messages and its rewinds are its own (the rewinds of its code,
+     from checkpoints of its own, are in 96zo) */
   engine = make();
   try {
     const copy = await engine.forkBefore(id, u[2]);
-    const own = fs.existsSync(path.join(proj, `${copy.id}.jsonl`));
-    eq([own, (await engine.userMessages(copy.id)).map((m) => m.messageId), await refusal(engine.rewindStage(copy.id, u[1]))],
-      [false, [u[0], u[1]], 'notFound: This conversation has no transcript yet.'],
-      'before its first message the copy lists the original\'s messages it shows, and a rewind that names no mode still needs its own transcript');
-    eq([await engine.rewindStage(copy.id, u[1], { mode: 'conversation' }), await refusal(engine.rewindStage(copy.id, u[2], { mode: 'conversation' }))],
-      [{ messageId: u[1], tracked: false, files: [], conversationOnly: true, forks: true }, 'notFound: That message is not in the conversation\'s transcript.'],
-      'Conversation only is staged for a message the copy shows, and not for one after where it was made');
-    const n = records().filter((r) => r.args).length;
-    const both = await engine.rewindStage(copy.id, u[1], { mode: 'both' });
-    const start = (records().filter((r) => r.args)[n] || { args: [] }).args;
-    const r = start.indexOf('--resume');
-    eq([both.messageId, both.forks, both.modes.includes('conversation'), (records().filter((x) => x.rewind).pop() || {}).rewind, start.slice(r, r + 2), start.includes('--fork-session'),
-      fs.existsSync(path.join(proj, `${copy.id}.jsonl`))],
-    [u[1], true, true, { id: u[1], dry: true }, ['--resume', id], false, false],
-    'Code and conversation is staged with a dry run of the original\'s program, which has the checkpoints; the copy does not start');
+    const mine = typed(copy.id).map((r) => r.uuid);
+    eq([fs.existsSync(path.join(proj, `${copy.id}.jsonl`)), (await engine.userMessages(copy.id)).map((m) => m.messageId), typed(copy.id).map((r) => r.forkedFrom.messageUuid)],
+      [true, mine, [u[0], u[1]]],
+      'the copy lists its own messages, copied under new ids from the original\'s before the one it was made from');
+    eq([await engine.rewindStage(copy.id, mine[1], { mode: 'conversation' }), await refusal(engine.rewindStage(copy.id, u[2], { mode: 'conversation' }))],
+      [{ messageId: mine[1], tracked: false, files: [], conversationOnly: true, forks: true }, 'notFound: That message is not in the conversation\'s transcript.'],
+      'Conversation only is staged for a message of the copy, and not for the original\'s message after where the copy was made');
     const done = await engine.rewindCommit(copy.id, { mode: 'conversation' });
     const next = await engine.session(done.id);
-    const src = next.forkSource();
-    eq([done.id !== copy.id && done.id !== id, src && src.id, src && src.before, await shown(next)], [true, id, u[1], ['write a.txt alpha; write b.txt one']],
-      'committing it makes a copy of the original from before the message, as the copy showed it');
+    eq([done.id !== copy.id && done.id !== id, await shown(next), typed(done.id).map((r) => r.forkedFrom.sessionId)], [true, ['write a.txt alpha; write b.txt one'], [copy.id]],
+      'committing it makes a copy of the copy from before the message');
   } finally {
     await engine.dispose();
   }

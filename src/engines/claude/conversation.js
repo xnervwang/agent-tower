@@ -87,10 +87,8 @@
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
  *
- * A copy (forkFrom) has no transcript of its own until the program has taken its first message. Until then its history
- * is the original's as it was where the copy was made, and what the original says after that is neither shown in the
- * copy nor copied into it; turns another process adds are looked for in the copy's own transcript only.
- *
+>>>>NEW
+
  * As a turn run here ends, the figures under its reply go to `figures` (keepFigure()): the uuid of the turn's last reply,
  * the context and window its usage reports, what the turn cost, and the conversation's cost so far, which is what the
  * transcript had when the program started and what each turn here cost since, as a page adds them up. The history is
@@ -355,11 +353,6 @@ function contextOf(u) {
  *   cwd              the folder the conversation works in
  *   sessionId        an existing conversation's id; without one a new conversation is started
  *   unsent           with sessionId: the conversation has no transcript yet, so it starts as a new one under that id
- *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
- *   forkAt, forkBefore   with forkFrom: the uuid of the record the copy goes on from (--resume-session-at), and for a
- *                    copy made from before one of the messages, that message's own uuid. Until the copy's first message
- *                    its history is the original's up to that place: before forkBefore, or without it with forkAt's
- *                    record, the original's last when a copy of the whole conversation was made
  *   rewound()        optional: { at, before } of a rewind to before a message that no message has followed yet, kept by
  *                    the engine across windows; keepRewound(r) keeps one, or with null forgets it
  *   model, effort, channel, permissionMode   to start with
@@ -400,9 +393,6 @@ function createConversation(opts) {
   const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env: here(), ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
-  const forkFrom = !existing && SESSION_ID.test(String(opts.forkFrom || '')) ? opts.forkFrom : '';
-  const forkAt = forkFrom && SESSION_ID.test(String(opts.forkAt || '')) ? opts.forkAt : '';
-  const forkBefore = forkAt && SESSION_ID.test(String(opts.forkBefore || '')) ? opts.forkBefore : '';
   /* A rewind to before a message (rewindTo()): the next start goes on from `at`, and until a message follows, the history
      ends before `before`. */
   let rewound = null;
@@ -522,7 +512,7 @@ function createConversation(opts) {
   };
   /* Whether the conversation has a title of its own (a rename, one the program gave it), and how many times it asked the
      program for one: only a new conversation asks. */
-  const fresh = !forkFrom && (!existing || opts.unsent === true);
+  const fresh = !existing || opts.unsent === true;
   let titled = false;
   let titleAsks = 0;
   /* Moves on with each rename, so that a title asked for before one is not taken. */
@@ -812,7 +802,7 @@ function createConversation(opts) {
     }
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
-    const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : forkFrom ? { fork: forkFrom, id, ...(forkAt ? { at: forkAt } : {}) } : { id };
+    const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : { id };
     goesOnFromRewind = filed && !!rewound;
     /* --resume carries the session's cost on: the first result's total includes what the transcript last recorded. */
     if (filed && mapper.state.costSoFar === null) {
@@ -1320,36 +1310,22 @@ function createConversation(opts) {
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
-  /* The conversation's own transcript, '' while it has none: a new conversation, or a copy no message has reached yet. */
+  /* The conversation's transcript, '' while it has none: a new conversation no message has reached yet. A copy has one
+     from the start (fork.js). */
   const ownTranscript = () => sessions.transcriptOf(id, { cwd, env: here() });
-  /* The transcript the history is read from: the conversation's own, else, for a copy without one, the original's. */
-  const transcript = () => ownTranscript() || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
+  const transcript = ownTranscript;
   /* Where the history it shows ends, as historyOf() options: before the message a rewind went back to, until a message
-     follows; for a copy without a transcript of its own, where it was made in the original's (forkAt, forkBefore). */
-  const ends = () => {
-    if (rewound) return { upTo: rewound.before };
-    if (!forkFrom || ownTranscript()) return {};
-    return forkBefore ? { upTo: forkBefore } : forkAt ? { through: forkAt } : {};
-  };
-  /* For a copy no message has reached yet, the original it shows: { id, file, at, before, ends }, `file` the original's
-     transcript ('' when it is gone), `at` and `before` where the copy was made (forkAt, forkBefore), `ends` how far its
-     history goes in that transcript (historyOf() options); null for any other conversation. */
-  conv.forkSource = () => {
-    if (!forkFrom || ownTranscript()) return null;
-    return { id: forkFrom, file: sessions.transcriptOf(forkFrom, { cwd, env: here() }) || '', at: forkAt, before: forkBefore, ends: ends() };
-  };
+     follows. */
+  const ends = () => (rewound ? { upTo: rewound.before } : {});
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
   conv.history = (opts) => {
     const file = transcript();
-    /* How far the transcript was seen is kept for the conversation's own only: the original's is not where another
-       process adds to the copy. */
-    const mine = !!file && file === ownTranscript();
     const whole = !opts || opts.before === undefined;
-    const size = whole && mine ? sizeOf(file) : -1;
+    const size = whole && file ? sizeOf(file) : -1;
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
-    const kept = { figures: keptFigures(), ...(whole && mine && !current ? { onNewest: keepFigure } : {}) };
+    const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepFigure } : {}) };
     return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : []).then((events) => {
-      if (whole && mine) {
+      if (whole && file) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
       }
@@ -1635,11 +1611,6 @@ function createConversation(opts) {
     const file = sessions.transcriptOf(id, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
     if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
-  }
-  if (forkFrom) {
-    const file = sessions.transcriptOf(forkFrom, { cwd, env: here() });
-    const s = file ? sessions.summarize(file) : null;
-    if (s) conv.title = s.title;
   }
   return conv;
 }
