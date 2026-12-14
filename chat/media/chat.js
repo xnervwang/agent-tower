@@ -4584,9 +4584,11 @@
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
   }
 
-  /* The pill under the message box for what the editor offers (composer.js contextPill), or null. */
+  /* The pill under the message box for what the editor offers (composer.js contextPill), or null. None while the IDE
+     context goes with each message: it already names the active file and its selection, as Codex's own panel has it. */
   function ctxNow() {
     if (!caps.selection && !caps.files) return null;
+    if (ideState.shown && ideState.on) return null;
     const pinned = new Set(selections.map((x) => `${x.path}:${x.startLine}-${x.endLine}`));
     return C.contextPill(editorCtx, { selection: composerSet.attachSelection, file: composerSet.attachFile }, dropped, pinned);
   }
@@ -5467,6 +5469,7 @@
     } else if (m.type === 'ideContext') {
       ideState = { shown: m.shown === true, on: m.on !== false };
       paintTurnControls();
+      renderCtx();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };
       paintSound();

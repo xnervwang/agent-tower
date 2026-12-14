@@ -122,3 +122,21 @@ test('stopping what the conversation left running passes through where its engin
   assert.deepStrictEqual([await f.stopBackground('b1'), await f.stopBackground('b2'), typeof g.stopBackground],
     [{ ok: true, said: '' }, { ok: false, said: 'It has already ended.' }, 'undefined']);
 });
+
+test("a Codex conversation's agent map reaches its goal, its detached commands and its wake-up through the facade", async () => {
+  let heard = 0;
+  const c = Object.assign(inner(), {
+    goal: () => ({ status: 'active', objective: 'Ship it' }),
+    onGoal: (fn) => { fn(); heard++; return { dispose() {} }; },
+    detached: () => [{ pid: 42, command: 'sleep 9', startedAt: 1 }],
+    stopDetached: async (w) => ({ ok: w.pid === 42, said: '' }),
+    removeWakeup: async () => true,
+  });
+  const f = withModelChoice(c, { needsChoice: false });
+  assert.deepStrictEqual([f.goal().objective, f.detached()[0].pid, (await f.stopDetached({ pid: 42 })).ok, await f.removeWakeup()], ['Ship it', 42, true, true]);
+  f.onGoal(() => {});
+  assert.equal(heard, 1);
+  const g = withModelChoice(inner(), { needsChoice: false });
+  assert.deepStrictEqual(['goal', 'onGoal', 'detached', 'stopDetached', 'removeWakeup'].map((n) => typeof g[n]), ['undefined', 'undefined', 'undefined', 'undefined', 'undefined'],
+    'absent where the engine has none');
+});
