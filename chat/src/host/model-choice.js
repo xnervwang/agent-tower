@@ -53,6 +53,7 @@ function withModelChoice(inner, deps) {
     get title() { return inner.title; },
     get status() { return inner.status; },
     get waitingTool() { return inner.waitingTool; },
+    get waitingInput() { return inner.waitingInput; },
     get waitingKind() { return inner.waitingKind || ''; },
     get turnRunning() { return inner.turnRunning; },
     get lastUserAt() { return inner.lastUserAt; },

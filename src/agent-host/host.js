@@ -84,7 +84,7 @@
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args }.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
- * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
+ * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
  *
  * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
  * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
@@ -255,6 +255,8 @@ function createHost(deps) {
   const waitingOf = (conv) => {
     const w = { kind: conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(conv.waitingTool || '') };
     if (conv.turnRunning === false) w.afterTurn = true;
+    /* What the call is about (its command, file, address or pattern), where the engine's conversation says. */
+    if (typeof conv.waitingInput === 'string' && conv.waitingInput) w.input = conv.waitingInput.slice(0, 300);
     return w;
   };
 
@@ -269,6 +271,8 @@ function createHost(deps) {
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,
+      /* What a waiting call is about, where the engine's conversation says (Claude Code's waitingInput). */
+      waitingInput: String(c.waitingInput || ''),
       /* Where the engine's conversation has it: false while it waits only for the answer to a question its reply
          left, so a window tells that wait from one inside a turn. */
       ...(typeof c.turnRunning === 'boolean' ? { turnRunning: c.turnRunning } : {}),

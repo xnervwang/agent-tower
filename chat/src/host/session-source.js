@@ -39,6 +39,7 @@
 const { within } = require('../opencode/session-index');
 const { descendants } = require('./temporary');
 const titles = require('./title-record');
+const { reasonOf } = require('../../../src/wait-reason');
 
 const SCAN_MS = 30000;
 const SLOW_SCAN_MS = 60000;
@@ -267,7 +268,7 @@ function createSessionSource(deps) {
       if (['working', 'waiting', 'background'].includes(c.state)) {
         r.activity = c.state;
         if (c.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') {
-          r.waitingFor = c.waitingFor.kind === 'question' ? { kind: 'question' } : { kind: 'permission', ...(typeof c.waitingFor.tool === 'string' && c.waitingFor.tool ? { tool: c.waitingFor.tool.slice(0, 80) } : {}) };
+          r.waitingFor = reasonOf(c.waitingFor) || { kind: 'permission' };
         }
       }
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);

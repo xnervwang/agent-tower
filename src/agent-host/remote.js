@@ -363,6 +363,7 @@ function connectHost(options = {}) {
       get status() { return p.snap.status || 'idle'; },
       get waitingTool() { return String(p.snap.waitingTool || ''); },
       get waitingKind() { return String(p.snap.waitingKind || ''); },
+      get waitingInput() { return String(p.snap.waitingInput || ''); },
       /* As the engine's conversation has it; undefined where it has none. */
       get turnRunning() { return typeof p.snap.turnRunning === 'boolean' ? p.snap.turnRunning : undefined; },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },

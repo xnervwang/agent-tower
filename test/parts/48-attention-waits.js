@@ -57,6 +57,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   'with more than one source, a notice puts its source\'s name before the title');
   eq([reason.description({ kind: 'permission', tool: 'Bash' }), reason.description({ kind: 'question' }), reason.description(null)],
     ['waiting for you to approve Bash', 'has a question for you', 'waiting for you'], 'and the list of conversations that need you says the same after a name');
+  {
+    const npm = { kind: 'permission', tool: 'Bash', input: 'npm  test\n--watch' };
+    eq([one(npm), reason.brief(reason.reasonOf(npm)), reason.description(reason.reasonOf(npm)), reason.reasonOf({ kind: 'permission', input: 'ls' }),
+      reason.reasonOf({ kind: 'question', input: 'x' }), reason.reasonOf({ kind: 'permission', tool: 'Edit', input: 'a'.repeat(200) }).input.length],
+    ['"Fix the build" is waiting for you to approve Bash: npm test --watch.', 'approve Bash: npm test --watch', 'waiting for you to approve Bash: npm test --watch',
+      { kind: 'permission' }, { kind: 'question' }, reason.MAX_INPUT],
+    'what the call to approve is about follows its tool in the notice, the status bar\'s hover and the list, kept only with a tool and only for a permission');
+    eq([reason.better({ kind: 'permission', tool: 'Bash' }, npm), reason.better(npm, { kind: 'permission', tool: 'Bash' })], [npm, npm],
+      'of two reports of one wait, the one that says what the call is about wins');
+  }
 
   /* A question in the plan makes the conversation wait for planQuestion, unless the agent itself already waits. */
   const q = { nodes: [{ title: 'Pick one', state: 'waiting', waitingOn: 'user', question: 'A or B?', since: 2000 }] };

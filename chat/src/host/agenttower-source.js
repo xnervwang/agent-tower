@@ -43,6 +43,7 @@ const vscode = require('vscode');
 const brand = require('../brand');
 const { isMessage } = require('../shared/message-line');
 const ownId = require('./source-id');
+const { reasonOf } = require('../../../src/wait-reason');
 
 const PROTOCOL = 1;
 const CORE_ID = 'xnervwang.agent-tower';
@@ -101,9 +102,7 @@ function toConversation(s, steward = false) {
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   if (steward) out.steward = true;
   if (out.activity === 'waiting') {
-    const tool = s.waitingFor && typeof s.waitingFor.tool === 'string' ? s.waitingFor.tool.slice(0, 80) : '';
-    const kind = s.waitingFor && s.waitingFor.kind;
-    out.waitingFor = kind === 'question' || kind === 'heldMessage' ? { kind } : tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
   }
   return out;
 }

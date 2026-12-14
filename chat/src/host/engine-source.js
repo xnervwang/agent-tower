@@ -99,6 +99,7 @@ const { isMessage } = require('../shared/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
 const supervisorLine = require('../shared/supervisor-line');
 const { isNotice } = require('../notices');
+const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 
@@ -187,9 +188,7 @@ function toConversation(s) {
   if (s.lastReplyAt > 0) out.lastReplyAt = s.lastReplyAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   if (activity === 'waiting') {
-    const w = s.waitingFor || {};
-    const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
-    out.waitingFor = w.kind === 'question' || w.kind === 'heldMessage' ? { kind: w.kind } : tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
   }
   return out;
 }

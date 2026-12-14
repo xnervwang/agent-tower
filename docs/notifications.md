@@ -47,6 +47,7 @@ A window shows no notifications during its first 10 seconds. Changes within 2 se
 | The conversation | The notification says |
 | --- | --- |
 | Waits for you to approve a tool, such as Bash | `"<title>" is waiting for you to approve Bash.` |
+| Waits for you to approve a tool, and its agent says what the call is about (its command or file) | `"<title>" is waiting for you to approve Bash: npm test.` The status bar's hover says `(approve Bash: npm test)` after the title |
 | Waits for your approval, with no tool named | `"<title>" is waiting for your approval.` |
 | Asks you a question | `"<title>" has a question for you.` |
 | Has a plan for you to review | `"<title>" has a plan for you to review.` |

@@ -8,7 +8,8 @@
  * and how that is worded in the notices, in the hover of the status bar's count, and in the list of conversations that
  * need the user.
  *
- *   permission     approval of a tool call; `tool` names the tool when the source knows it
+ *   permission     approval of a tool call; `tool` names the tool when the source knows it, and `input` what the call
+ *                  is about (its command, its file, its address or pattern) when the source knows that
  *   question       an answer to a question the agent asked in the conversation
  *   plan           a plan the agent made, for the user to review
  *   choice         a choice in a box the agent's interface shows, other than the above
@@ -21,11 +22,12 @@
  */
 const KINDS = ['permission', 'question', 'plan', 'choice', 'planQuestion', 'heldMessage'];
 const MAX_TOOL = 80;
+const MAX_INPUT = 120;
 const MAX_QUESTION = 300;
 
 const clip = (s, n = MAX_TOOL) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
-/* `raw` as { kind } or { kind: 'permission', tool }, or null. With `full`, a planQuestion also keeps `asked` and
+/* `raw` as { kind } or { kind: 'permission', tool, input }, or null. With `full`, a planQuestion also keeps `asked` and
    `text`, which the core adds from the plan (src/conversations.js withPlan) and the windows pass to each other; a
    reason as a source gives it is read without `full`. Never throws: a source's object may. */
 function reasonOf(raw, full = false) {
@@ -42,14 +44,18 @@ function reasonOf(raw, full = false) {
     }
     if (kind !== 'permission') return { kind };
     const tool = clip(raw.tool);
-    return tool ? { kind, tool } : { kind };
+    const input = tool ? clip(raw.input, MAX_INPUT) : '';
+    return tool ? { kind, tool, ...(input ? { input } : {}) } : { kind };
   } catch (_) { return null; }
 }
 
-/* How much a reason says: a permission without its tool says less than any other. Two windows can report one
-   conversation, and the one whose panel shows the prompt knows more than one reading a machine-wide list; of two plan
-   questions, the window that read the plan later knows the newer question. */
-const detail = (r) => (!r ? 0 : r.kind === 'permission' && !r.tool ? 1 : 2);
+/* What the call a permission waits on is about, '' when the source did not say. */
+const subject = (r) => (r && r.kind === 'permission' && r.tool && typeof r.input === 'string' ? r.input : '');
+
+/* How much a reason says: a permission without its tool says less than any other, and one that names what its call is
+   about more. Two windows can report one conversation, and the one whose panel shows the prompt knows more than one
+   reading a machine-wide list; of two plan questions, the window that read the plan later knows the newer question. */
+const detail = (r) => (!r ? 0 : r.kind === 'permission' && !r.tool ? 1 : subject(r) ? 3 : 2);
 const newerQuestion = (a, b) => !!a && !!b && a.kind === 'planQuestion' && b.kind === 'planQuestion' && (b.asked || 0) > (a.asked || 0);
 const better = (a, b) => (detail(b) > detail(a) || (detail(b) === detail(a) && newerQuestion(a, b)) ? b : a);
 
@@ -67,14 +73,15 @@ function predicate(r) {
   }
 }
 
-/* The same without its leading "is", for after a conversation's name in a list: "waiting for you to approve Bash". */
-const description = (r) => predicate(r).replace(/^is /, '');
+/* The same without its leading "is", for after a conversation's name in a list: "waiting for you to approve Bash", and
+   what the call is about after it: "waiting for you to approve Bash: npm test". */
+const description = (r) => `${predicate(r).replace(/^is /, '')}${subject(r) ? `: ${subject(r)}` : ''}`;
 
 /* A few words for a list that names several conversations: "approve Bash", "a question"; '' without a reason. */
 function brief(r) {
   if (!r) return '';
   switch (r.kind) {
-    case 'permission': return r.tool ? `approve ${r.tool}` : 'approval';
+    case 'permission': return r.tool ? `approve ${r.tool}${subject(r) ? `: ${subject(r)}` : ''}` : 'approval';
     case 'question': return 'a question';
     case 'plan': return 'a plan to review';
     case 'choice': return 'a choice';
@@ -84,4 +91,4 @@ function brief(r) {
   }
 }
 
-module.exports = { KINDS, MAX_TOOL, MAX_QUESTION, reasonOf, detail, better, predicate, description, brief };
+module.exports = { KINDS, MAX_TOOL, MAX_INPUT, MAX_QUESTION, reasonOf, subject, detail, better, predicate, description, brief };

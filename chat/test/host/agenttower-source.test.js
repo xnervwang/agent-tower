@@ -171,6 +171,13 @@ test('listConversations gives the protocol fields', async () => {
   assert.deepStrictEqual(ap.toConversation({ sessionId: A, activity: 'waiting' }).waitingFor, { kind: 'permission' });
 });
 
+test("a waiting conversation's reason keeps what its call is about, for the core's notices, in both sources", () => {
+  const es = require('../../src/host/engine-source');
+  const s = { sessionId: A, title: 'T', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash', input: 'npm test' } };
+  assert.deepStrictEqual(ap.toConversation(s).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' });
+  assert.deepStrictEqual(es.toConversation(s).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' });
+});
+
 test('with goesOn, each conversation says it outlives its page; without, none does', async () => {
   const rows = { [A]: { sessionId: A, title: 'Fix the build', cwd: '/w', activity: 'working', unseen: false, lastActiveAt: 30, running: true } };
   const asked = [];
