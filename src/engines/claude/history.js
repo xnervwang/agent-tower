@@ -24,10 +24,14 @@
  * Records not typed by the user are not shown as typed (originOf): the notice of a background task that finished
  * (task-notification), a message from another conversation (peer, sent with SendMessage), a subagent's report handed
  * back (subagent-report) and the prompt of a scheduled wake-up (scheduled: ScheduleWakeup, /loop, CronCreate). Each is
- * a userMessage with `synthetic: true` and `origin` naming which it is, a scheduled one with `wakeup` naming what set
- * it. One that comes while the turn before it is still at work (its last model call asked for tools, or the model has
- * not answered yet) goes into that turn; otherwise it begins a turn the agent began on its own (`unsolicited`), whose
- * turnStart carries the same `origin`.
+ * a userMessage as mapper.js syntheticMessage() makes it, with `synthetic: true` and `origin` naming which it is: a
+ * scheduled one with `wakeup` naming what set it, a subagent's report with the report as its text and the subagent's
+ * title as `from`. One that comes while the turn before it is still at work (its last model call asked for tools, or
+ * the model has not answered yet) goes into that turn; otherwise it begins a turn the agent began on its own
+ * (`unsolicited`), once the model answers: its turnStart carries the `origin` and the time of the last of them before
+ * that answer. One the model answered with nothing (the notice of a subagent whose report came as a message) begins no
+ * turn: it goes into the turn the next answer begins, or comes in no turn before a typed message or at the end, and the
+ * page puts it in the turn that follows.
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
@@ -41,7 +45,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER } = require('./mapper');
+const { userText, resultText, usageOf, PROVIDER, syntheticOrigin, syntheticMessage } = require('./mapper');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -81,10 +85,8 @@ function originOf(rec) {
   if (!rec || rec.type !== 'user' || rec.isSidechain === true) return '';
   if (rec.isCompactSummary === true) return 'compact';
   if (hasToolResult(rec)) return 'result';
-  const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
-  if (o.kind === 'task-notification' || rec.turnOrigin === 'task_notification') return 'task-notification';
-  if (o.kind === 'peer' || rec.turnOrigin === 'peer') return o.handback || o.senderTaskId ? 'subagent-report' : 'peer';
-  if (rec.turnOrigin === 'scheduled' || rec.wakeupSource || rec.scheduledFireId || rec.scheduledTaskId) return 'scheduled';
+  const synthetic = syntheticOrigin(rec);
+  if (synthetic) return synthetic;
   if (rec.isMeta) return '';
   return userText(contentOf(rec)).startsWith(INTERRUPTED) ? 'interrupted' : 'typed';
 }
@@ -407,6 +409,16 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   if (firstAt > 0) out.push({ type: 'earlierHistory', before: firstAt });
   let agents = null;
   let open = null, lastAt = 0;
+  /* Messages nobody typed that came once the turn before them was over, waiting for the model's answer to begin a
+     turn: [{ ev, at, offset, origin }]. */
+  let held = [];
+  /* The Claude Code folder the transcript is in (<folder>/projects/<project>/<session>.jsonl). */
+  const dir = path.dirname(path.dirname(path.dirname(file)));
+  /* A subagent's title by its agent id, from the metadata beside its transcript. */
+  const titleOf = (agentId) => {
+    for (const a of agents ? agents.values() : []) if (path.basename(a.file) === `agent-${agentId}.jsonl` && a.meta && typeof a.meta.description === 'string') return a.meta.description;
+    return '';
+  };
   /* The turn in progress: its last main model call, the calls counted for its cost, whether the model has answered
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
@@ -448,6 +460,8 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     out.push(open);
     turnUsage = null; turnModel = ''; turnRequested = ''; costSum = 0; costKnown = true; priced = new Set(); answered = false; working = false;
   };
+  /* The held messages, in no turn; the page puts them in the turn that follows. */
+  const release = () => { for (const h of held) out.push(h.ev); held = []; };
 
   for (const { r, offset } of records) {
     const at = timeOf(r) || lastAt;
@@ -475,6 +489,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       const images = imagesOf(r);
       if (!shown.trim() && !images.length) continue;
       end('endTurn', before);
+      release();
       start(at, offset, '', false, typeof r.uuid === 'string' ? r.uuid : '');
       const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
       if (images.length) ev.attachments = images;
@@ -482,19 +497,22 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       continue;
     }
     if (SYNTHETIC.has(o)) {
-      /* It goes into a turn still at work; else it begins one. */
-      if (!open || (answered && !working)) { end('endTurn', before); start(at, offset, o); }
-      const ev = { type: 'userMessage', text: userText(contentOf(r)), at, synthetic: true, origin: o };
-      if (r.uuid) ev.messageId = r.uuid;
-      if (o === 'scheduled') ev.wakeup = String(r.wakeupSource || (r.scheduledTaskId || r.scheduledFireId ? 'cron' : ''));
-      const from = r.origin && typeof r.origin === 'object' && typeof r.origin.name === 'string' ? r.origin.name : '';
-      if (from && (o === 'peer' || o === 'subagent-report')) ev.from = from;
-      out.push(ev);
+      if (o === 'subagent-report' && !agents) agents = await subagentsOf(file);
+      const ev = syntheticMessage(r, o, at, { title: titleOf, dir });
+      /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
+      if (open && !(answered && !working)) { out.push(ev); continue; }
+      end('endTurn', before);
+      held.push({ ev, at, offset, origin: o });
       continue;
     }
     const content = contentOf(r);
     if (!Array.isArray(content)) continue;
-    if (!open) start(at, offset, '', true);
+    if (!open && held.length) {
+      const last = held[held.length - 1];
+      start(last.at, last.offset, last.origin);
+      for (const h of held) out.push(h.ev);
+      held = [];
+    } else if (!open) start(at, offset, '', true);
     if (r.type === 'assistant') {
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
@@ -538,6 +556,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     }
   }
   end();
+  release();
   /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
      for calls no turn made (titles, compaction): that part comes first, so that the cost the last reply shows is the
      session's as Claude Code counts it. */
