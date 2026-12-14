@@ -20,8 +20,16 @@
  * the history list (src/host/history-list.js) active last, which open in the view, and View all (N), which opens that
  * list; and a message box at the bottom whose message starts a conversation in the view, of the agent New Conversation
  * starts. Its send button with the box empty starts one with no message.
+ *
+ * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box: a settings
+ * button at the top (Codex settings, Keyboard shortcuts), and under the box "+" (Files and folders, Plan mode) and the
+ * approval mode, with Codex's question and Learn more. The files picked show over the box, each with a button that
+ * takes it out, and go with the message together with the mode and plan mode (deps.start). Its centre stays empty: the
+ * page draws no Codex mark.
  */
 const crypto = require('crypto');
+const path = require('path');
+const brand = require('../brand');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -38,10 +46,20 @@ const VIEW_ALL = 'View all';
 const PLACEHOLDER = 'Do anything';
 const START = 'New Conversation';
 const HINT = 'Or right-click a conversation in the Conversations sidebar and choose Open in Sidebar.';
+/* Codex's home page: its buttons' names, and the rows of its settings and "+" menus. */
+const SETTINGS = 'Settings';
+const ADD = 'Add files and more';
+const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
+const ADD_ROWS = Object.freeze([{ id: 'files', label: 'Files and folders' }, { id: 'plan', label: 'Plan mode' }]);
+/* The most files the home page holds for its message. */
+const MAX_PICKED = 50;
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/* Codex's home page's icons, drawn here: the home page loads no icon font. */
+const GEAR = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.5 1.5-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.5 1.5-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.5-1.5 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.5-1.5 1.6 1 1.2-.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+const PLUS = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. */
 function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null) {
@@ -71,14 +89,130 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #start { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
+.home-icon { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; border: none; border-radius: 4px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
+.home-icon:hover, .home-tool:hover { background: var(--vscode-toolbar-hoverBackground); }
+.home-icon[hidden], #homeTools[hidden], #homeChips[hidden] { display: none; }
+#home.codex #homeInput { padding-bottom: 40px; }
+#homeTools { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; }
+.home-tool { height: 26px; min-width: 26px; border: none; border-radius: 4px; padding: 0 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-descriptionForeground); font: inherit; }
+.home-tool.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+#homeChips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 8px 0; }
+.home-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; padding: 1px 2px 1px 6px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.home-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-chip button { border: none; background: none; color: inherit; cursor: pointer; padding: 0 4px; font: inherit; }
+.home-pop { position: fixed; z-index: 10; min-width: 200px; max-width: calc(100vw - 16px); padding: 4px; border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 6px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
+.home-pop[hidden] { display: none; }
+.home-pop-title { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px 6px; color: var(--vscode-descriptionForeground); }
+.home-pop-title button { border: none; background: none; padding: 0; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
+.home-item { display: flex; gap: 8px; align-items: flex-start; width: 100%; border: none; border-radius: 4px; padding: 5px 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-item:hover, .home-item:focus-visible { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); outline: none; }
+.home-item .home-words { flex: 1 1 auto; display: flex; flex-direction: column; }
+.home-item .home-desc { color: var(--vscode-descriptionForeground); font-size: 0.92em; }
+.home-item .home-check { flex: 0 0 auto; width: 14px; }
 </style>${extra && extra.head ? extra.head : ''}</head>
-<body><div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
+<body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
+<div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
+<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
+<div id="homePop" class="home-pop" role="menu" hidden></div>
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
-const go = () => { vscode.postMessage({ type: 'start', text: box.value }); box.value = ''; };
+/* Codex's home page: its modes, the mode, plan mode and the files picked for the message (homeCodex, homePicked). */
+const H = { codex: null, mode: '', plan: false, files: [] };
+const homeForm = document.getElementById('home'), tools = document.getElementById('homeTools'), gear = document.getElementById('homeSettings');
+const addBtn = document.getElementById('homeAdd'), modeBtn = document.getElementById('homeMode'), chips = document.getElementById('homeChips'), pop = document.getElementById('homePop');
+const picks = () => (H.codex ? { mode: H.mode, plan: H.plan, files: H.files.map((f) => f.path) } : {});
+const go = () => { vscode.postMessage({ type: 'start', text: box.value, ...picks() }); box.value = ''; H.plan = false; H.files = []; paintHome(); };
+const ADD_ROWS = ${JSON.stringify(ADD_ROWS)}, SETTINGS_ROWS = ${JSON.stringify(SETTINGS_ROWS)};
+const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const modeName = (v) => { const m = ((H.codex && H.codex.modes) || []).find((x) => x.value === v); return m ? m.name.replace(/\s*\(config\.toml\)\s*$/, '') : ''; };
+function paintHome() {
+  const on = !!H.codex;
+  gear.hidden = !on; tools.hidden = !on; homeForm.classList.toggle('codex', on);
+  modeBtn.textContent = modeName(H.mode);
+  modeBtn.hidden = !modeBtn.textContent;
+  modeBtn.classList.toggle('warn', H.mode === 'full-access');
+  modeBtn.setAttribute('aria-label', 'Approval mode: ' + modeBtn.textContent);
+  const list = on ? [...(H.plan ? [{ key: 'plan', label: 'Plan mode' }] : []), ...H.files.map((f, i) => ({ key: 'f' + i, label: f.name, title: f.path }))] : [];
+  chips.replaceChildren(...list.map((c) => {
+    const chip = node('span', 'home-chip');
+    const name = node('span', '', c.label);
+    if (c.title) chip.title = c.title;
+    const x = node('button', '', '\u00d7');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Remove ' + c.label);
+    x.addEventListener('click', () => { if (c.key === 'plan') H.plan = false; else H.files.splice(Number(c.key.slice(1)), 1); paintHome(); box.focus(); });
+    chip.append(name, x);
+    return chip;
+  }));
+  chips.hidden = !list.length;
+}
+let popFor = null;
+function closePop(refocus) { if (pop.hidden) return; pop.hidden = true; pop.replaceChildren(); const a = popFor; popFor = null; if (a) a.setAttribute('aria-expanded', 'false'); if (refocus && a) a.focus(); }
+/* rows: [{ id, label, description?, current? }]; head: { text, learn } of the mode menu. */
+function openPop(anchor, rows, onPick, { above = false, head = null } = {}) {
+  const again = popFor === anchor;
+  closePop(false);
+  if (again) return;
+  if (head) {
+    const t = node('div', 'home-pop-title');
+    t.append(node('span', '', head.text));
+    if (head.learn) { const l = node('button', '', 'Learn more'); l.type = 'button'; l.addEventListener('click', () => { closePop(false); vscode.postMessage({ type: 'homeLearn' }); }); t.append(l); }
+    pop.append(t);
+  }
+  for (const r of rows) {
+    const b = node('button', 'home-item');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    const words = node('span', 'home-words');
+    words.append(node('span', 'home-name', r.label));
+    if (r.description) words.append(node('span', 'home-desc', r.description));
+    b.append(words, node('span', 'home-check', r.current ? '\u2713' : ''));
+    b.addEventListener('click', () => { closePop(true); onPick(r); });
+    pop.append(b);
+  }
+  popFor = anchor;
+  anchor.setAttribute('aria-expanded', 'true');
+  pop.hidden = false;
+  const a = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(above ? a.left : a.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = Math.max(8, above ? a.top - pop.offsetHeight - 6 : a.bottom + 4) + 'px';
+  const first = pop.querySelector('.home-item');
+  if (first) first.focus();
+}
+gear.addEventListener('click', () => openPop(gear, SETTINGS_ROWS, (r) => vscode.postMessage({ type: 'homeSettings', id: r.id })));
+addBtn.addEventListener('click', () => openPop(addBtn, ADD_ROWS.map((r) => (r.id === 'plan' ? { ...r, description: H.plan ? 'Turn plan mode off' : 'Turn plan mode on', current: H.plan } : r)), (r) => {
+  if (r.id === 'files') vscode.postMessage({ type: 'homePick' });
+  else { H.plan = !H.plan; paintHome(); box.focus(); }
+}, { above: true }));
+modeBtn.addEventListener('click', () => openPop(modeBtn, ((H.codex && H.codex.modes) || []).map((m) => ({ id: m.value, label: m.name, description: m.description, current: m.value === H.mode })),
+  (r) => { H.mode = r.id; paintHome(); box.focus(); }, { above: true, head: H.codex ? { text: H.codex.title, learn: !!H.codex.learn } : null }));
+document.addEventListener('mousedown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !(popFor && popFor.contains(e.target))) closePop(false); }, true);
+document.addEventListener('keydown', (e) => {
+  if (pop.hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); closePop(true); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...pop.querySelectorAll('.home-item')];
+  const i = items.indexOf(document.activeElement);
+  const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+  if (next) next.focus();
+}, true);
+window.addEventListener('message', (ev) => {
+  const m = ev.data;
+  if (!m) return;
+  if (m.type === 'homeCodex') {
+    H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true } : null;
+    if (H.codex && !H.codex.modes.some((x) => x.value === H.mode)) H.mode = typeof m.mode === 'string' ? m.mode : '';
+    if (!H.codex) { closePop(false); H.plan = false; H.files = []; }
+    paintHome();
+  } else if (m.type === 'homePicked' && H.codex && Array.isArray(m.items)) {
+    for (const f of m.items) if (f && typeof f.path === 'string' && !H.files.some((x) => x.path === f.path) && H.files.length < ${MAX_PICKED}) H.files.push({ path: f.path, name: String(f.name || f.path) });
+    paintHome();
+    box.focus();
+  }
+});
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go(); } });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
@@ -149,12 +283,15 @@ function viewPanel(vscode, view, show) {
  *   uriOf(id)       the conversation's agenttowerchat-session URI
  *   tabOf(id)       the panel of the conversation in this window, or null
  *   memo            the workspace state, which keeps the conversation shown
- *   start({ text })  starts a conversation in the view, for the home page's message box, and sends it `text` when
- *                   that is not blank
+ *   start({ text, mode?, plan?, files? })  starts a conversation in the view, for the home page's message box, and
+ *                   sends it `text` when that is not blank; from Codex's home page also the approval mode, plan mode and
+ *                   the absolute paths of the files picked for it
  *   history         optional: the history list for the home page, { parts(webview), attach(webview, { always }) }
+ *   home()          optional: a Promise of what Codex's home page draws, { modes, mode, title, learn }, while Codex is the
+ *                   agent of new conversations, else of null (src/host/codex-cmds.js home())
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -193,15 +330,61 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     try { extra = history ? history.parts(view.webview) : null; } catch (e) { log(`the sidebar's history list: ${(e && e.message) || e}`); extra = null; }
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
     view.webview.html = emptyPage(undefined, extra);
-    blankSub = view.webview.onDidReceiveMessage((m) => {
-      if (m && m.type === 'start') {
+    const w = view.webview;
+    blankSub = w.onDidReceiveMessage((m) => {
+      if (!m || typeof m.type !== 'string') return;
+      if (m.type === 'start') {
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
-        Promise.resolve().then(() => start({ text })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+        /* What Codex's home page picked: only while it is Codex's, and only files that are absolute paths. */
+        const codex = homeInfo ? {
+          ...(typeof m.mode === 'string' && homeInfo.modes.some((x) => x.value === m.mode) ? { mode: m.mode } : {}),
+          ...(m.plan === true ? { plan: true } : {}),
+          ...(Array.isArray(m.files) ? { files: m.files.filter((f) => typeof f === 'string' && path.isAbsolute(f)).slice(0, MAX_PICKED) } : {}),
+        } : {};
+        Promise.resolve().then(() => start({ text, ...codex })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+      } else if (m.type === 'homePick') pickFiles(w);
+      else if (m.type === 'homeSettings') {
+        const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
+        if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
+      } else if (m.type === 'homeLearn' && homeInfo && /^https:\/\/\S+$/.test(homeInfo.learn || '') && vscode.env && vscode.Uri) {
+        Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(homeInfo.learn))).catch((e) => log(`opening ${homeInfo.learn}: ${(e && e.message) || e}`));
       }
     });
     /* The home page lists the conversations active last whether or not the history list is open over it. */
     if (extra && history) blankHistory = history.attach(view.webview, { always: true });
+    tellHome();
   }
+  /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
+  let homeInfo = null;
+  let homeSeq = 0;
+  function tellHome() {
+    if (!view || holder || typeof home !== 'function') return;
+    const w = view.webview;
+    const n = ++homeSeq;
+    Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
+      if (n !== homeSeq || !view || view.webview !== w || holder) return;
+      homeInfo = info && Array.isArray(info.modes) ? info : null;
+      Promise.resolve(w.postMessage(homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn }
+        : { type: 'homeCodex', on: false })).catch(() => {});
+    });
+  }
+  /* Files and folders on Codex's home page: VS Code's open dialog, files and folders at once. */
+  async function pickFiles(w) {
+    const win = vscode.window;
+    if (!win || typeof win.showOpenDialog !== 'function') return;
+    const folders = (vscode.workspace && vscode.workspace.workspaceFolders) || [];
+    let uris = null;
+    try {
+      uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: true, canSelectMany: true, openLabel: 'Add', ...(folders[0] ? { defaultUri: folders[0].uri } : {}) });
+    } catch (e) { log(`the home page's files and folders: ${(e && e.message) || e}`); return; }
+    const items = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED)
+      .map((p) => ({ path: p, name: path.basename(p) || p }));
+    if (items.length && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items })).catch(() => {});
+  }
+  /* The agent of new conversations changed: the home page is Codex's, or no longer. */
+  const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
+    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) tellHome(); })
+    : null;
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
   function showView(preserveFocus = false) {
     if (view && preserveFocus) { try { view.show(true); return Promise.resolve(); } catch (_) { /* by the command */ } }
@@ -306,6 +489,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       offBlank();
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       viewSubs = [];
+      if (confSub) { try { confSub.dispose(); } catch (_) { /* gone */ } }
       lookChanged.dispose();
     },
   };

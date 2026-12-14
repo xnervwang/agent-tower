@@ -14,13 +14,22 @@
  *                        back to the page as an image, read here, and the rest as the paths the page adds as it adds
  *                        the files dropped on it
  *   MCP                  the slash menu's MCP submenu: Codex's MCP servers and whether each is on and signed in
+ *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
+ *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
+ *                        conversation's options, model or turn change it
+ *
+ * A pick on the slider of such an effort comes as 'cxChromeEffortPick' { value }: the page's own setOption sets only an
+ * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
+ * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS).
  *
  * The page asks with 'cxChromeCopyLink', 'cxChromeShortcuts', 'cxChromePick' and 'cxChromeMcp' { seq }, and hears
- * 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] } and 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }.
+ * 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }
+ * and 'cxChromeEffort' { effort } ('' for none).
  */
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const { GIVEN_EFFORTS } = require('../../media/codex-chrome.js');
 
 const MAX_PICKED = 50;
 /* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
@@ -50,12 +59,16 @@ function serverForPage(s) {
   return { name: str(s.name), state: on ? 'Enabled' : 'Disabled', how };
 }
 
+/* The longest effort name sent to the page; Codex's are a word. */
+const MAX_EFFORT = 40;
+
 /*
- * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log }. Returns { onMessage(msg) }, true
- * for a message of this part's.
+ * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log }. Returns { onMessage(msg), ready(),
+ * dispose() }: onMessage is true for a message of this part's, ready() is called once the page has loaded.
  */
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {} } = {}) {
-  const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
+  let disposed = false;
+  const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const messageOf = (err) => String((err && err.message) || err || 'unknown error');
 
@@ -106,7 +119,45 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     }
   }
 
+  /* The effort as last sent, null before the page has had one; reads that overlap keep the last one asked for. */
+  let effortSent = null;
+  let effortSeq = 0;
+  let offConv = null;
+  async function sendEffort() {
+    if (disposed || !conversation || typeof conversation.givenEffort !== 'function') return;
+    const n = ++effortSeq;
+    let e = '';
+    try { e = String((await conversation.givenEffort()) || '').slice(0, MAX_EFFORT); } catch (err) { log(`the effort of ${conversation.id}: ${messageOf(err)}`); return; }
+    if (n !== effortSeq || e === effortSent) return;
+    effortSent = e;
+    say({ type: 'cxChromeEffort', effort: e });
+  }
+  async function pickEffort(value) {
+    if (!conversation || typeof conversation.setOption !== 'function' || typeof conversation.givenEffort !== 'function' || !GIVEN_EFFORTS.includes(value)) return;
+    let listed = false;
+    try { listed = (conversation.options() || []).some((o) => o && o.id === 'effort' && Array.isArray(o.values) && o.values.length); } catch (_) { listed = false; }
+    if (listed) return;
+    try { await conversation.setOption('effort', value); } catch (err) { say({ type: 'note', text: `Codex did not change the effort: ${messageOf(err)}` }); }
+  }
+  function followEffort() {
+    if (offConv || !conversation || typeof conversation.on !== 'function') return;
+    try {
+      const o = conversation.on((ev) => { if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort(); });
+      offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
+    } catch (_) { offConv = null; }
+  }
+
   return {
+    /* The page has loaded, maybe again: it has no effort yet. */
+    ready() {
+      effortSent = null;
+      followEffort();
+      sendEffort();
+    },
+    dispose() {
+      disposed = true;
+      if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
+    },
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('cxChrome')) return false;
       if (msg.type === 'cxChromeCopyLink') copyLink();
@@ -114,6 +165,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
         Promise.resolve(vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0])).catch((err) => log(`keyboard shortcuts: ${messageOf(err)}`));
       } else if (msg.type === 'cxChromePick') pick();
       else if (msg.type === 'cxChromeMcp') mcp(Number(msg.seq) || 0);
+      else if (msg.type === 'cxChromeEffortPick') pickEffort(String(msg.value || ''));
       return true;
     },
   };

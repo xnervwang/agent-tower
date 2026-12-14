@@ -22,8 +22,9 @@
  *   Add File to Conversation                a file tab's context menu: the whole file, as @-reference, in the chat in front
  *   Implement with Codex                    a CodeLens over each TODO comment of a file (agentTower.chat.codex.
  *                                           commentCodeLens, while Codex's program is found and the workspace trusted):
- *                                           a new Codex conversation in the sidebar is sent Codex's own request to
- *                                           implement the comment
+ *                                           a new Codex conversation in the sidebar, in the workspace folder of the
+ *                                           comment's file as Codex's own command starts it, is sent Codex's own
+ *                                           request to implement the comment
  *   openOnStartup                           agentTower.chat.openOnStartup shows the chat sidebar once the window started
  *   Enter                                   agentTower.chat.codex.composerEnterBehavior, Codex's three: Enter sends
  *                                           (`enter`), Enter sends a single line and Ctrl or Cmd+Enter several
@@ -32,6 +33,12 @@
  *   missing program                         whether the session list says Codex was not found (codexWanted): once Codex
  *                                           is the agent of new conversations, a model setting names a Codex model, or
  *                                           Codex has kept conversations on this machine (its CODEX_HOME's sessions)
+ *   the sidebar's home page                 while Codex is the agent of new conversations, the home page has Codex's
+ *                                           composer buttons (home()): the approval mode the conversation it starts
+ *                                           gets, "+" with Files and folders and Plan mode. What it picked goes to the
+ *                                           conversation before its first message (startInSidebar): the mode and plan
+ *                                           mode as the conversation's own settings, the files with the message, an
+ *                                           image as an image
  *
  * page(composer, { panel, post }) wraps a Codex page's part of src/host/codex-composer.js: the page says
  * 'codexCmdsReady' once loaded and 'codexComposerFocus' { on } as its message box gains or loses the focus; it hears
@@ -41,6 +48,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
+/* The approval mode menu's question and Learn more, as a Codex page's own menu has them. */
+const CHROME = require('../../media/codex-chrome.js');
 
 const COMMANDS = Object.freeze({
   newInSidebar: `${brand.prefix}.newCodexConversationInSidebar`,
@@ -61,6 +70,12 @@ const MAX_LENS_TEXT = 2000000;
 const ENTER_BEHAVIORS = Object.freeze(['enter', 'cmdIfMultiline', 'cmdAlways']);
 /* How long a message for a new conversation waits for it to open in this window. */
 const OPEN_WAIT_MS = 20000;
+/* The files the home page sends with its message, and the images among them sent as images, as large as the chat page
+   attaches. */
+const MAX_FILES = 50;
+const MAX_IMAGES = 8;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
 /* How long the look at Codex's folder for kept conversations holds. */
 const WANTED_MS = 60000;
 
@@ -166,7 +181,8 @@ function enterBehavior(config) {
  * deps:
  *   vscode, log(line)
  *   sidebar                 the chat sidebar (src/host/chat-sidebar.js): current(), show(), onDidChangeLook
- *   newConversationId(o)    index.js's: starts a conversation ({ engine, where }) and resolves with its id or ''
+ *   newConversationId(o)    index.js's: starts a conversation ({ engine, where, folder? }, `folder` the folder it
+ *                           runs in, else the one New Conversation picks) and resolves with its id or ''
  *   manager                 the session manager: has(id), onDidChange
  *   deliver(id, text)       sends a message to a conversation open in this window
  *   toFrontChat(fn)         runs fn on the chat page in front, or on a new conversation's
@@ -174,6 +190,9 @@ function enterBehavior(config) {
  *   isChatTab(tab), sessionOfUri(uri), engineOf(id)
  *   codexFound()            true once Codex's program was found, false once it was looked for and not, else null
  *   codexHome()             optional: Codex's CODEX_HOME folder
+ *   newEngine()             optional: the agent New Conversation starts ('codex', 'claude', 'opencode')
+ *   codexEngine()           optional: Codex's engine, or null while it has not started
+ *   conversationOf(id)      optional: the conversation `id` open in this window, or null
  */
 function createCodexCmds(deps) {
   const { vscode } = deps;
@@ -184,8 +203,8 @@ function createCodexCmds(deps) {
   const engineOf = (id) => { try { return id ? deps.engineOf(id) : ''; } catch (_) { return ''; } };
   const sidebarId = () => { try { return deps.sidebar.current() || ''; } catch (_) { return ''; } };
 
-  /* A message for a conversation just started goes once it is open in this window. */
-  function sendWhenOpen(id, text) {
+  /* Resolves true once conversation `id`, just started, is open in this window; false after OPEN_WAIT_MS. */
+  function whenOpen(id) {
     return new Promise((resolve) => {
       let timer = null;
       let sub = null;
@@ -195,19 +214,77 @@ function createCodexCmds(deps) {
         timer = null;
         sub = null;
         if (!deps.manager.has(id)) { log(`codex commands: ${id} did not open in time for its first message`); resolve(false); return; }
-        try { deps.deliver(id, text); resolve(true); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); resolve(false); }
+        resolve(true);
       };
       if (deps.manager.has(id)) { finish(); return; }
       sub = deps.manager.onDidChange(() => { if (deps.manager.has(id)) finish(); });
       timer = setTimeout(finish, OPEN_WAIT_MS);
     });
   }
-  /* A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), sent `text` when given. */
-  async function startInSidebar({ engine = '', text = '' } = {}) {
-    const id = await deps.newConversationId({ engine, where: 'sidebar' });
+  /* The settings the home page picked for the conversation it started, set before its first message: the approval mode
+     (which the engine then keeps for the next new conversation) and plan mode. */
+  async function setUp(id, { mode = '', plan = false } = {}) {
+    let conv = null;
+    try { conv = typeof deps.conversationOf === 'function' ? deps.conversationOf(id) : null; } catch (_) { conv = null; }
+    if (!conv || typeof conv.setOption !== 'function') return;
+    const options = () => { try { return conv.options() || []; } catch (_) { return []; } };
+    const offered = (oid, v) => options().some((o) => o && o.id === oid && Array.isArray(o.values) && o.values.some((x) => x && x.value === v));
+    const now = (oid) => (options().find((o) => o && o.id === oid) || {}).value;
+    try {
+      if (mode && offered('mode', mode) && now('mode') !== mode) await conv.setOption('mode', mode);
+      if (plan && offered('collaborationMode', 'plan') && now('collaborationMode') !== 'plan') await conv.setOption('collaborationMode', 'plan');
+    } catch (e) { log(`codex commands: setting up ${id} failed: ${(e && e.message) || e}`); }
+  }
+  /* What the home page attached, as a message carries it: an image file up to MAX_IMAGE_BYTES as an image, the rest
+     (and a larger image) as files the agent reads itself. Undefined when none. */
+  function attachmentsOf(paths) {
+    const images = [];
+    const files = [];
+    for (const p of paths) {
+      const type = IMAGE_TYPES[path.extname(p).toLowerCase()];
+      let bytes = null;
+      if (type && images.length < MAX_IMAGES) {
+        try { if (fs.statSync(p).size <= MAX_IMAGE_BYTES) bytes = fs.readFileSync(p); } catch (_) { bytes = null; }
+      }
+      if (bytes) images.push({ mediaType: type, data: bytes.toString('base64'), name: path.basename(p) });
+      else files.push({ path: p, name: path.basename(p) });
+    }
+    return images.length || files.length ? { ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) } : undefined;
+  }
+  /*
+   * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
+   * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
+   * message; `files`, absolute paths that go with it, which send it with no text.
+   */
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [] } = {}) {
+    const id = await deps.newConversationId({ engine, where: 'sidebar', ...(folder ? { folder } : {}) });
     if (!id) return '';
-    if (String(text || '').trim()) await sendWhenOpen(id, String(text));
+    const words = String(text || '');
+    const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
+    const settings = { mode: typeof mode === 'string' ? mode : '', plan: plan === true };
+    if (!words.trim() && !paths.length && !settings.mode && !settings.plan) return id;
+    if (!(await whenOpen(id))) return id;
+    if (settings.mode || settings.plan) await setUp(id, settings);
+    if (!words.trim() && !paths.length) return id;
+    const extra = attachmentsOf(paths);
+    try { if (extra) deps.deliver(id, words, extra); else deps.deliver(id, words); } catch (e) { log(`codex commands: sending to ${id} failed: ${(e && e.message) || e}`); }
     return id;
+  }
+  /* What the sidebar's home page draws of Codex's composer, while Codex is the agent of new conversations: the approval
+     modes and the one a new conversation gets, with the menu's question and Learn more. Null otherwise. */
+  async function home() {
+    let engine = '';
+    try { engine = typeof deps.newEngine === 'function' ? String(deps.newEngine() || '') : ''; } catch (_) { engine = ''; }
+    if (engine !== 'codex') return null;
+    const folders = vscode.workspace.workspaceFolders || [];
+    const cwd = folders[0] && folders[0].uri ? folders[0].uri.fsPath : '';
+    let given = null;
+    try {
+      const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
+      if (e && typeof e.newConversationMode === 'function') given = await e.newConversationMode({ cwd });
+    } catch (err) { log(`codex commands: the mode of a new conversation: ${(err && err.message) || err}`); }
+    const modes = given && Array.isArray(given.modes) ? given.modes.filter((m) => m && typeof m.value === 'string').map((m) => ({ value: m.value, name: String(m.name || m.value), description: String(m.description || '') })) : [];
+    return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN };
   }
   const newInSidebar = () => startInSidebar({ engine: 'codex' }).then((id) => !!id);
   const tabBarButton = () => { try { return String(config().get('tabBarButton') || 'tab'); } catch (_) { return 'tab'; } };
@@ -279,7 +356,13 @@ function createCodexCmds(deps) {
     const file = typeof a.fileName === 'string' ? a.fileName : '';
     const line = Number(a.line) || 0;
     if (!file || !line || typeof a.comment !== 'string') return false;
-    return !!(await startInSidebar({ engine: 'codex', text: todoPrompt({ file, line, comment: a.comment }) }));
+    return !!(await startInSidebar({ engine: 'codex', text: todoPrompt({ file, line, comment: a.comment }), folder: folderOfFile(file) }));
+  }
+  /* The workspace folder `file` is in, as it is when the lens is clicked; '' for a file in none. */
+  function folderOfFile(file) {
+    let f = null;
+    try { f = typeof vscode.workspace.getWorkspaceFolder === 'function' && vscode.Uri ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file)) : null; } catch (_) { f = null; }
+    return f && f.uri && typeof f.uri.fsPath === 'string' ? f.uri.fsPath : '';
   }
 
   /* ── Add File to Conversation, from a file tab's context menu ── */
@@ -388,6 +471,7 @@ function createCodexCmds(deps) {
       return composer;
     },
     startInSidebar,
+    home,
     codexWanted,
     onDidChangeWanted: wantedChanged.event,
     /* Called when it is learnt whether Codex's program is there: the CodeLens follows. */

@@ -141,6 +141,7 @@ function itemsOf(lists, shown = () => false) {
       // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
+      if (Number.isFinite(c.lastReplyAt) && c.lastReplyAt > 0) it.lastReplyAt = c.lastReplyAt;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
@@ -228,6 +229,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         title: titleMarks.withMarks(title, { steward }) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
+        lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,
         lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
@@ -243,6 +245,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         : had.lastActiveAt > it.lastActiveAt ? had.lastTurnByUser : had.lastTurnByUser && it.lastTurnByUser;
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
       win.lastUserAt = Math.max(had.lastUserAt, it.lastUserAt);
+      win.lastReplyAt = Math.max(had.lastReplyAt, it.lastReplyAt);
       win.waitingFor = win.activity !== 'waiting' ? null : one ? win.waitingFor : waitReason.better(had.waitingFor, it.waitingFor);
       merged.set(k, win);
     }

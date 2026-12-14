@@ -7,6 +7,14 @@
  * What a Codex conversation's chat page shows beyond its messages: compacting from the context meter, the rows of the
  * information box, the figures behind the meter, and the model, effort and context share beside each replayed reply.
  *
+ * Engine methods (features.js):
+ *   newConversationMode({ cwd? })   Promise of { mode, modes }: the approval mode a new conversation in `cwd` starts
+ *               with, for a page that starts one, such as the chat sidebar's home page: the mode picked last for a new
+ *               conversation (which index.js keeps in MODE_FILE), else 'custom' when config.toml sets how Codex asks,
+ *               else 'ask', as index.js startSettings picks them; `modes` the modes a conversation offers then
+ *               (conversation.js MODES, and CUSTOM while it is the mode). A mode set on the conversation before its
+ *               first message is kept for the next.
+ *
  * Conversation methods (features.js):
  *   compact()   Promise, resolved once Codex has been asked to compact the conversation now (thread/compact/start);
  *               the compaction itself comes as Codex's compaction turn, and a failure to ask as a `failed` compaction
@@ -16,6 +24,11 @@
  *               and effort, the context in use and where Codex compacts, the tokens the conversation has used, what
  *               the work plan plugin has added to the context since the last compaction, and the account when another
  *               part of the engine gives an accountInfo().
+ *   givenEffort()  Promise of the effort Codex runs the conversation with, '' when it gives none: the thread's
+ *               reasoningEffort as thread/read reports it, then the effort of each thread/settings/updated and of each
+ *               turn the conversation starts. A model Codex does not list has no effort among the conversation's
+ *               options(), and its page shows this one instead. When it changes, the conversation sends its options
+ *               again, so that a page reads it anew.
  *
  * Codex compacts before a model call whose context would pass 90% of the model's full window, or sooner at config.toml's
  * model_auto_compact_token_limit; the window it reports has 5% of the full one held back. So the compaction point is
@@ -71,6 +84,9 @@ const FILES_KEPT = 8;
 const ACCOUNT_LABELS = /^(account|sign-in|signed in|email|plan)$/i;
 const WORTH = /"(?:turn_context|task_started|token_count)"/;
 const WINDOWS_FILE = 'codex-windows.json';
+/* Where index.js keeps the mode picked for a new conversation, and the config.toml keys that say how Codex asks. */
+const MODE_FILE = 'codex-mode.json';
+const APPROVAL_KEYS = Object.freeze(['approval_policy', 'sandbox_mode', 'approvals_reviewer', 'default_permissions']);
 const WINDOWS_KEPT = 200;
 /* Codex reports this share of the window it works with, in whole tokens. */
 const REPORTED_PERCENT = 95;
@@ -382,6 +398,19 @@ function create(api) {
     });
   }
 
+  /* The effort Codex gives each thread, by id, once read or told (givenEffort()). A change tells the open
+     conversation's listeners with its options, whose effort a model Codex does not list leaves out. */
+  const given = new Map();
+  function noteEffort(id, effort) {
+    const key = String(id || '');
+    const e = typeof effort === 'string' ? effort : '';
+    if (!key || (given.has(key) && given.get(key) === e)) return;
+    const had = given.has(key);
+    keep(given, key, e);
+    const conv = api.open && api.open.get(key);
+    if (had && conv && typeof conv._emit === 'function' && typeof conv.options === 'function') conv._emit({ type: 'options', options: conv.options() });
+  }
+
   /* The account rows another part of the engine gives, as one value, or ''. */
   async function accountOf(id) {
     for (const f of api.features || []) {
@@ -398,7 +427,22 @@ function create(api) {
     return '';
   }
 
+  async function newConversationMode({ cwd = '' } = {}) {
+    const { MODES, CUSTOM, MODE_SETTINGS } = require('./conversation');
+    let mode = '';
+    if (api.ctx && api.ctx.storageDir) {
+      try { const d = JSON.parse(fs.readFileSync(path.join(api.ctx.storageDir, MODE_FILE), 'utf8')); if (d && MODE_SETTINGS[d.mode]) mode = d.mode; } catch (_) { /* none kept */ }
+    }
+    if (!mode) {
+      let config = null;
+      try { const s = await api.server(); config = ((await s.request('config/read', cwd ? { cwd: String(cwd) } : {})) || {}).config || null; } catch (e) { api.log(`config/read for a new conversation's mode: ${e.message}`); }
+      mode = config && APPROVAL_KEYS.some((k) => config[k] != null) ? 'custom' : 'ask';
+    }
+    return { mode, modes: [...MODES.map((m) => ({ ...m })), ...(mode === 'custom' ? [{ ...CUSTOM }] : [])] };
+  }
+
   return {
+    engine: { newConversationMode },
     /* For the engine (index.js): the window of an open conversation, the window kept for a model opened with a given
        model_context_window, and a conversation Codex loaded again. */
     windows: { now: windowNow, ofModel: (model, sent) => keptWindows().get(windowKey(model, sent)) || 0, reloaded,
@@ -411,7 +455,20 @@ function create(api) {
       loads.delete(conv.id);
       loadOf(conv);
       readLimit(conv);
+      given.delete(String(conv.id));
+      /* Each turn goes with the effort the conversation sends Codex, also where Codex keeps no settings for it. */
+      if (typeof conv.on === 'function') conv.on((ev) => { if (ev && ev.type === 'turnStart' && typeof ev.effort === 'string' && ev.effort) noteEffort(conv.id, ev.effort); });
+      async function givenEffort() {
+        const id = String(conv.id);
+        if (given.has(id)) return given.get(id);
+        let t = null;
+        try { t = ((await conv._server.request('thread/read', { threadId: id, includeTurns: false })) || {}).thread || null; } catch (_) { /* not known now */ }
+        if (!t) return '';
+        if (!given.has(id)) noteEffort(id, typeof t.reasoningEffort === 'string' ? t.reasoningEffort : '');
+        return given.get(id);
+      }
       return {
+        givenEffort,
         async compact() {
           if (conv.status !== 'idle' && conv.turnRunning !== false) throw new Error(BUSY);
           const r = await conv.send('/compact');
@@ -428,8 +485,9 @@ function create(api) {
           rows.push({ label: 'Rollout', value: named || 'not written yet' });
           if (file) { try { rows.push({ label: 'On disk', value: sizeText(fs.statSync(file).size) }); } catch (_) { /* gone */ } }
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
-          /* Without an effort Codex gives for the model, the one its last turn ran with. */
-          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || lastEffort(file);
+          /* Without an effort among the model's levels, the one Codex runs the conversation with, else the one its last
+             turn ran with. */
+          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || (await givenEffort()) || lastEffort(file);
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
           const live = usage.get(conv.id);
           const u = live || restored.get(conv.id) || rolloutFigures(file).last;
@@ -475,9 +533,13 @@ function create(api) {
         }
       }
       if (method === 'turn/started' && p && p.threadId && api.open && api.open.get(String(p.threadId))) readLimit(api.open.get(String(p.threadId)));
+      /* Codex's own panel, another client or this conversation changed the thread's effort; null is none. */
+      if (method === 'thread/settings/updated' && p && p.threadId && p.threadSettings && typeof p.threadSettings === 'object' && 'effort' in p.threadSettings) {
+        noteEffort(p.threadId, typeof p.threadSettings.effort === 'string' ? p.threadSettings.effort : '');
+      }
     },
-    dispose() { usage.clear(); restored.clear(); loads.clear(); },
+    dispose() { usage.clear(); restored.clear(); loads.clear(); given.clear(); },
   };
 }
 
-module.exports = { create, COMPACT_SHARE, BUSY, WINDOWS_FILE, compactPoint, usageDetail, turnFiguresOf, rolloutFigures, planInjections, planLine, windowFrom, folderOf };
+module.exports = { create, COMPACT_SHARE, BUSY, WINDOWS_FILE, MODE_FILE, APPROVAL_KEYS, compactPoint, usageDetail, turnFiguresOf, rolloutFigures, planInjections, planLine, windowFrom, folderOf };

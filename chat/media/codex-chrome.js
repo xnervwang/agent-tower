@@ -8,14 +8,18 @@
  *
  *   the header     the conversation's title, which opens Recent chats, then Chat actions (Rename, Copy › Copy deeplink /
  *                  Copy as Markdown / Copy working directory, Archive), Recent chats, Settings (Codex settings, Keyboard
- *                  shortcuts) and New chat
+ *                  shortcuts) and New chat. A sub-agent's page whose parent names its agent path ('parent' message,
+ *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow and that name, which open the
+ *                  conversation that started it; the line chat.js draws over the log for it then stays hidden
  *   a reply's …    Branch in new chat and Hook stats; the copies are the header's
  *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
  *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
  *                  with its question and Learn more, Work locally over the box, the IDE context switch's two-line hover,
- *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup
+ *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup; a
+ *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
+ *                  which the host sends ('cxChromeEffort'), and that effort on the slider
  *   the info box   Thread first, before the title
  *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
  *
@@ -50,6 +54,21 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+
+  /* The efforts Codex's composer offers a model it does not list, and of those the ones its slider shows by default. */
+  const GIVEN_EFFORTS = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+  const SHOWN_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh']);
+  /* The effort of a model Codex does not list, as the page's effort option ({ values, value, name, fixed, given }), from
+     the one Codex runs the conversation with: one of GIVEN_EFFORTS as it is, another as Medium, which Codex's composer
+     falls back on; the slider has SHOWN_EFFORTS and that one. Null for a listed model, or with no effort. The
+     conversation's options have no effort to set, so a pick on its slider goes to the host as 'cxChromeEffortPick'. */
+  function givenOption(effort, known) {
+    const e = typeof effort === 'string' ? effort.trim().toLowerCase() : '';
+    if (known || !e) return null;
+    const value = GIVEN_EFFORTS.includes(e) ? e : 'medium';
+    const values = GIVEN_EFFORTS.filter((v) => SHOWN_EFFORTS.includes(v) || v === value).map((v) => ({ value: v, name: effortName(v) }));
+    return { values, value, name: effortName(value), fixed: '', given: true };
+  }
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -130,6 +149,16 @@
     ];
   }
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
+
+  /* The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName? }, open }):
+     { name, tip, open } when the parent names the sub-agent's agent path, else null, when the page keeps its title. */
+  function childHead(m) {
+    const p = m && m.parent && typeof m.parent === 'object' ? m.parent : null;
+    const name = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    if (!name) return null;
+    const title = typeof p.title === 'string' ? p.title.trim() : '';
+    return { name, open: m.open === true, tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+  }
 
   /* The message box's placeholder, as Codex's composer has it. */
   function placeholderOf({ plan = false, goal = false, started = false } = {}) {
@@ -332,7 +361,32 @@
     bar.append(titleBtn, acts);
     const middle = $('middle');
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
-    tip(titleBtn, ['Recent chats']);
+    /* A sub-agent's page headed by its agent path's name (childHead), else null. */
+    let child = null;
+    tip(titleBtn, () => [child ? child.tip : 'Recent chats']);
+    function paintTitle() {
+      if (child) {
+        if (titleBtn.dataset.child !== child.name) {
+          titleBtn.replaceChildren(icon('arrow-left'), el('span', 'cx-head-name', child.name));
+          titleBtn.dataset.child = child.name;
+        }
+        titleBtn.setAttribute('aria-label', child.tip);
+        titleBtn.removeAttribute('aria-haspopup');
+        return;
+      }
+      const h = deps.head();
+      const title = (h && h.title) || '';
+      if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
+      titleBtn.removeAttribute('aria-label');
+      titleBtn.setAttribute('aria-haspopup', 'dialog');
+    }
+    window.addEventListener('message', (ev) => {
+      const m = ev && ev.data;
+      if (!m || m.type !== 'parent') return;
+      child = childHead(m);
+      document.body.classList.toggle('cx-child-head', !!child);
+      paintTitle();
+    });
 
     const page = (name) => api.postMessage({ type: 'pageCommand', name });
     /* The history list closes itself on a press outside it, before the click on the title or the button that would
@@ -352,7 +406,11 @@
       if (was) { if (listOpen()) H.close(); return; }
       H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
     }
-    titleBtn.addEventListener('click', openRecent);
+    titleBtn.addEventListener('click', (e) => {
+      if (!child) { openRecent(e); return; }
+      closePop(false);
+      if (child.open) api.postMessage({ type: 'openParent' });
+    });
     recentBtn.addEventListener('click', openRecent);
     moreBtn.addEventListener('click', () => {
       const caps = deps.caps();
@@ -427,9 +485,8 @@
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
       if (ideBtn) ideBtn.removeAttribute('title');
       paintMode();
+      paintTitle();
       const h = deps.head();
-      const title = (h && h.title) || '';
-      if (titleBtn.textContent !== title) titleBtn.textContent = title;
       /* While a turn runs, Recent chats turns into a spinner, as on Codex's page. */
       const busy = !!h && h.status !== 'idle';
       const ic = recentBtn.querySelector('.codicon');
@@ -470,12 +527,22 @@
         b.style.left = e.values.length > 1 ? `${(100 * i) / (e.values.length - 1)}%` : '50%';
         track.append(b);
       });
+      const pick = (value) => api.postMessage(e.given ? { type: 'cxChromeEffortPick', value } : { type: 'setOption', id: 'effort', value });
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
         const next = e.values[Math.max(0, Math.min(e.values.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))];
-        if (next && next.value !== e.value) api.postMessage({ type: 'setOption', id: 'effort', value: next.value });
+        if (next && next.value !== e.value) pick(next.value);
       });
+      /* A stop of an effort Codex gives is picked here, before the page's own handler, which sets only listed options. */
+      if (e.given) {
+        track.addEventListener('click', (c) => {
+          const b = c.target && c.target.closest ? c.target.closest('.cx-effort-stop') : null;
+          if (!b) return;
+          c.stopPropagation();
+          if (b.dataset.effort !== e.value) pick(b.dataset.effort);
+        });
+      }
       box.classList.add('cx-effort');
       box.replaceChildren(top, track);
       return true;
@@ -488,10 +555,15 @@
       }
     });
 
+    /* ---- the effort Codex gives a model it does not list ---- */
+    let given = '';
+    const givenEffort = (known) => givenOption(given, known);
+
     /* ---- the meter ---- */
     function fillCtxBox(box, plan) {
       const h = deps.head();
-      const m = meterModel(h, { effort: deps.effort(), plan, compact: deps.caps().compact === true });
+      /* The box's head names the effort as Codex runs it, which the pill may name otherwise. */
+      const m = meterModel(h, { effort: deps.effort() || given, plan, compact: deps.caps().compact === true });
       box.classList.toggle('cx-meter', !!m);
       if (!m) return false;
       const out = [];
@@ -566,7 +638,12 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
-      if (m.type === 'cxChromeCopied') deps.showNote('Copied');
+      if (m.type === 'cxChromeEffort') {
+        const e = typeof m.effort === 'string' ? m.effort.slice(0, 40) : '';
+        if (e === given) return;
+        given = e;
+        if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      } else if (m.type === 'cxChromeCopied') deps.showNote('Copied');
       else if (m.type === 'cxChromePicked') {
         const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string' && p) : [];
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
@@ -604,7 +681,7 @@
     }
 
     return {
-      paint, paintModel, paintEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')),
@@ -613,6 +690,6 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, modelShort, modelWords, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS,
+  return { EFFORT_NAMES, effortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
 }));

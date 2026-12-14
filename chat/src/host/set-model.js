@@ -21,6 +21,7 @@
  * No editor API here.
  */
 const { engineOfModel } = require('../../../src/engines/index');
+const { withoutMarks } = require('../shared/title-marks');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const MAX_TEXT = 200;
@@ -97,7 +98,8 @@ function createSetModel(deps) {
     const a = args && typeof args === 'object' ? args : {};
     const model = typeof a.model === 'string' ? a.model : '';
     const effort = typeof a.effort === 'string' ? a.effort : '';
-    const by = { key: text(a.by && a.by.key), title: text(a.by && a.by.title) };
+    /* The supervisor's title without the marks a list puts on it (the crown), as Codex's own extension names it. */
+    const by = { key: text(a.by && a.by.key), title: text(withoutMarks(String((a.by && a.by.title) || '')).trim()) };
     const none = { model: '', effort: '', label: '' };
     const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();
     const agent = AGENT_NAMES[engine] || 'OpenCode';

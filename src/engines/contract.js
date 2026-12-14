@@ -525,6 +525,8 @@
  *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
  *                    has none, as Codex keeps no hook runs. Codex's turnEnd, live and replayed, carries `durationMs`, how
  *                    long the turn took as Codex measured it, for the time a "Worked for" line says, when Codex gives it.
+ *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
+ *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -724,6 +726,9 @@
  *   usePersistent    optional (Codex): Codex's Persistent mode. Promise of the model it put the conversation on, `model`
  *                    when given, else the conversation's own when that takes the "persistent" effort, else the first
  *                    listed model that does; the effort is then 'persistent'. Rejects when no such model is offered.
+ *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
+ *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
+ *                    A change of it sends the conversation's `options` again.
  *   policy           optional (Codex): answers at once with { approvalPolicy, sandbox }, the approval policy and sandbox
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
@@ -738,7 +743,10 @@
  *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
- *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *                    to one that answers true or null goes into its message box unsent, for the user to send. A Codex
+ *                    conversation with no message yet (lastUserAt and lastReplyAt 0, no message among its events, title
+ *                    '' and not in Codex's list) takes no message from another conversation, as Codex keeps no thread
+ *                    of it yet (src/agent-host/codex-deliver.js unstarted).
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
@@ -822,6 +830,7 @@
  *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
+ *   givenEffort?(): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,

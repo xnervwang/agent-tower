@@ -17,6 +17,15 @@
  *   notOpen(engine)     why a Codex conversation the host does not have open takes no message: no window took it, in
  *                       the words a window gives when none takes a message (src/answers.js TAKE_MS); '' for another
  *                       engine's
+ *   unstarted(engine, { named, lastUserAt, lastReplyAt }, kept)
+ *                       whether a Codex conversation has had no message yet, so that Codex keeps no thread of it: a new
+ *                       tab of Codex's own extension has none until its first message, and a message from another
+ *                       conversation does not reach it, as one no window has open does not (notOpen's words). It has no
+ *                       title (`named` false; not known counts as named), no message or reply time, and `kept()` says
+ *                       nothing of Codex keeping it (a message among its events, or Codex listing it); false for another
+ *                       engine's
+ *   unstartedRecord(rec) the same for a conversation the host has open, from its record (host.js), whose events, its
+ *                       history first, take the place of the title
  *
  * No editor API here.
  */
@@ -34,7 +43,22 @@ function waiting(engine, conv) {
 
 const notOpen = (engine) => (isCodex(engine) ? NOT_OPEN : '');
 
+function unstarted(engine, c, kept) {
+  if (!isCodex(engine) || !c || c.named !== false || Number(c.lastUserAt) > 0 || Number(c.lastReplyAt) > 0) return false;
+  try { return !(typeof kept === 'function' && kept()); } catch (_) { return false; }
+}
+
+/* A turn's start or a message among the events: Codex has saved the conversation, or is saving it. */
+const STARTED = new Set(['turnStart', 'userMessage']);
+function unstartedRecord(rec) {
+  if (!rec || !rec.conv) return false;
+  const c = rec.conv;
+  /* The record has every event of the conversation, its history first, which say more than a title would. */
+  return unstarted(rec.engine, { named: false, lastUserAt: c.lastUserAt, lastReplyAt: c.lastReplyAt },
+    () => !rec.ring || typeof rec.ring.all !== 'function' || rec.ring.all().some((ev) => !!ev && STARTED.has(ev.type)));
+}
+
 /* The engine of host key `<engine>:<id>`. */
 const engineOfKey = (hostKey) => { const s = String(hostKey || ''); const i = s.indexOf(':'); return i > 0 ? s.slice(0, i) : ''; };
 
-module.exports = { extra, waiting, notOpen, engineOfKey, WAITING, NOT_OPEN };
+module.exports = { extra, waiting, notOpen, unstarted, unstartedRecord, engineOfKey, WAITING, NOT_OPEN };
