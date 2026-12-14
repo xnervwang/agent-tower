@@ -197,11 +197,18 @@
 
   /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
   const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
-  /* A pasted file's card title: its first line with words in it, cut to PASTE_PREVIEW_CHARS, else "Pasted text". */
+  /* A pasted file's card title, as Codex's panel writes it: the paste trimmed, every run of white space as one space,
+     cut to PASTE_PREVIEW_CHARS characters, the last of them "…"; "Pasted text" for one with no words. The message names
+     the paste to Codex by the same words (src/engines/codex/pasted.js previewOf). */
   function pastePreview(text) {
-    const line = String(text || '').split(/\r?\n/).map((l) => l.replace(/^#{1,6}\s+/, '').trim()).find(Boolean) || '';
-    if (!line) return PASTE_TITLE;
-    return line.length > PASTE_PREVIEW_CHARS ? `${line.slice(0, PASTE_PREVIEW_CHARS - 1)}…` : line;
+    let out = '';
+    for (let rest = String(text == null ? '' : text).trim(); rest && out.length <= PASTE_PREVIEW_CHARS;) {
+      const c = rest.charAt(0).trim();
+      out += c || ' ';
+      rest = c ? rest.slice(1) : rest.trimStart();
+    }
+    if (!out) return PASTE_TITLE;
+    return out.length > PASTE_PREVIEW_CHARS ? out.replace(/[\uD800-\uDBFF]?..$/, '…') : out;
   }
 
   /* `text` without the @-tokens of the selections that go with it as cards (`tokens`, such as @budget.py#L2-3), as Codex's
