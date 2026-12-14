@@ -1,0 +1,211 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js and the page around it): each
+ * call's row in Codex's words, a turn's time as Worked for writes it, what a turn's Worked for holds, the groups of
+ * calls next to each other and their words, the runs of calls to one MCP tool, the lines between messages far apart in
+ * time and the time under a reply; and that the page loads the file and calls it on a Codex page only.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const CT = require('../../media/codex-timeline.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const COMPOSER = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
+
+const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+const itemsOf = (events, at = 1000) => vm.reduceAll(events, codex(), at).items;
+const tools = (items) => items.filter((it) => it.kind === 'tool');
+const shell = (id, command, actions, at = 2) => ({ type: 'toolCall', id, name: 'shell', input: { command, ...(actions ? { commandActions: actions } : {}) }, at });
+const done = (id, at = 3, content = 'ok') => ({ type: 'toolResult', id, content, isError: false, at });
+const mcp = (id, tool = 'change_row', at = 2) => ({ type: 'toolCall', id, name: `work_plan_${tool}`, input: { row: '1' }, at,
+  mcp: { server: 'work_plan', tool, serverTitle: 'Work Plan', toolTitle: tool === 'change_row' ? 'Change a work plan row' : 'Add a work plan row' } });
+
+test('a turn\'s time is written as Codex writes how long it worked: whole seconds rounded down, units that are not zero', () => {
+  assert.deepEqual([0, 999, 1000, 59999, 126800, 120000, 3605000, 90061000].map(CT.durationText),
+    ['0s', '0s', '1s', '59s', '2m 6s', '2m', '1h 5s', '1d 1h 1m 1s']);
+});
+
+test('a command is named without the shell it was handed to: Codex\'s own parse first, else the line unwrapped', () => {
+  assert.equal(CT.unwrapShell("/bin/bash -lc 'ls -la'"), 'ls -la');
+  assert.equal(CT.unwrapShell('bash -c "echo \\"hi\\""'), 'echo "hi"');
+  assert.equal(CT.unwrapShell("/bin/zsh -lc 'echo '\\''x'\\'''"), "echo 'x'");
+  assert.equal(CT.unwrapShell('python3 x.py'), 'python3 x.py');
+  assert.equal(CT.shellCommand(JSON.stringify({ command: "/bin/bash -lc 'touch a'", commandActions: [{ type: 'unknown', command: 'touch a' }] })), 'touch a');
+  assert.equal(CT.shellCommand({ command: 'x', commandActions: [{ type: 'unknown', command: 'git status' }, { type: 'unknown', command: 'git diff' }] }), 'git status && git diff');
+  assert.equal(CT.shellCommand({ command: "/bin/bash -lc 'sleep 30; echo imported'" }), 'sleep 30; echo imported');
+});
+
+test('a command\'s row says Ran, Running … for, Started background terminal with or Stopped, as Codex\'s page does', () => {
+  const items = itemsOf([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', `/bin/bash -lc 'python3 -c "print(1)"'`, [{ type: 'unknown', command: 'python3 -c "print(1)"' }]), done('c1'),
+    shell('c2', "/bin/bash -lc 'touch a'", [{ type: 'unknown', command: 'touch a' }], 4),
+    shell('c3', "/bin/bash -lc 'sleep 30; echo imported'", [{ type: 'unknown', command: 'sleep 30; echo imported' }], 5),
+  ]);
+  const [ran, waiting, left] = tools(items);
+  assert.deepEqual(CT.callWords(ran), { name: 'Ran', summary: 'python3 -c "print(1)"', icon: 'terminal' });
+  assert.deepEqual(CT.callWords(waiting, { now: 7400 }), { name: 'Running', summary: 'touch a', icon: 'terminal', after: 'for 7s' }, 'counted from the call\'s start, rounded down');
+  assert.deepEqual(CT.callWords(left, { background: true }), { name: 'Started background terminal with', summary: 'sleep 30; echo imported', icon: 'terminal' });
+  assert.equal(CT.callWords({ ...ran, state: 'aborted' }).name, 'Stopped');
+  assert.equal(CT.callWords({ ...ran, state: 'error' }).name, 'Ran', 'a failed command still says what it ran; its card says how it ended');
+  assert.equal(CT.clockName('shell'), 'exec_command', 'the working line names a command as Codex does');
+  assert.equal(CT.clockName('apply_patch'), 'apply_patch');
+});
+
+test('reading, listing and searching commands, web searches and file changes are named in Codex\'s words', () => {
+  const items = itemsOf([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('r1', 'cat report.py', [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }]), done('r1'),
+    shell('l1', 'ls no-such-folder-here', [{ type: 'listFiles', command: 'ls no-such-folder-here', path: 'no-such-folder-here' }]),
+    shell('s1', 'rg total src', [{ type: 'search', command: 'rg total src', query: 'total', path: 'src' }]),
+    { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'python decimal quantize' }, at: 4 }, done('w1', 5),
+    { type: 'toolCall', id: 'w2', name: 'websearch', input: { query: 'rounding' }, at: 6 },
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+def over_budget():\n*** End Patch', path: 'budget.py' }, at: 7 },
+    { type: 'toolCall', id: 'p2', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@\n-a\n+b\n*** End Patch', path: 'report.py' }, at: 8 },
+  ]);
+  const words = tools(items).map((it) => { const w = CT.callWords(it); return `${w.name}|${w.summary}`; });
+  assert.deepEqual(words, ['Read|report.py', 'Listed|files in no-such-folder-here', 'Searched|for total in src',
+    'Searched the web|for python decimal quantize', 'Searching the web|for rounding', 'Created file|', 'Edited file|']);
+  assert.equal(CT.callWords(tools(itemsOf([mcp('m1')]))[0]), null, 'an MCP call keeps its server and tool words');
+});
+
+test('a reasoning row is titled by its summary\'s own heading', () => {
+  assert.equal(CT.reasoningTitle('**Writing the summary**\n\nThe file goes next to the project.'), 'Writing the summary');
+  assert.equal(CT.reasoningTitle('No heading here.'), 'Thinking');
+});
+
+const TURN = [
+  { type: 'userMessage', text: 'Add a budget check.', at: 1000 },
+  { type: 'turnStart', turnId: 't1', at: 1000 },
+  { type: 'reasoning', delta: '**Reading the report code**', at: 1100 },
+  { type: 'toolCall', id: 'u1', name: 'todowrite', input: { todos: [{ content: 'Read report.py', status: 'in_progress' }] }, at: 1200 }, done('u1', 1200),
+  { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'python decimal quantize rounding half up' }, at: 1300 }, done('w1', 1400),
+  shell('r1', 'cat report.py', [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }], 1500), done('r1', 1600),
+  { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: budget.py\n+x\n*** End Patch', path: 'budget.py' }, at: 1700 }, done('p1', 1800, 'budget.py'),
+  { type: 'text', delta: 'Added budget.py.', at: 1900 },
+  { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 127800 },
+];
+
+test('a turn a hook made go on keeps the reply before the hook\'s feedback out of its Worked for', () => {
+  const items = itemsOf([
+    { type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', 'a', null, 2), done('c1', 3), { type: 'text', delta: 'Added budget.py.', at: 4 },
+    { type: 'userMessage', text: 'Stop hook: run the tests.', synthetic: true, hook: true, at: 5 },
+    shell('c2', 'b', null, 6), done('c2', 7), { type: 'text', delta: 'The check works.', at: 8 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 9 },
+  ]);
+  const f = [...CT.workFolds(items).values()][0];
+  const shown = items.filter((it) => it.kind === 'text' && !f.ids.includes(it.id)).map((it) => it.text);
+  assert.deepEqual(shown, ['Added budget.py.', 'The check works.']);
+  assert.equal(f.ids.length, 2, 'the two commands');
+});
+
+test('an ended turn folds its work under Worked for, its reply and what it proposes or changed left out', () => {
+  const items = itemsOf(TURN);
+  const folds = CT.workFolds(items);
+  assert.equal(folds.size, 1);
+  const f = folds.get(items.find((it) => it.kind === 'figures').turn);
+  const kinds = f.ids.map((id) => items.find((it) => it.id === id).kind);
+  assert.deepEqual(kinds, ['reasoning', 'tool', 'tool', 'tool', 'tool'], 'the reasoning and the calls; not your message, the reply or the figures');
+  assert.equal(f.before, items.find((it) => it.kind === 'reasoning').id);
+  assert.equal(CT.workedWords(f).label, 'Worked for 2m 6s');
+  const running = itemsOf(TURN.slice(0, -1));
+  assert.equal(CT.workFolds(running).size, 0, 'a turn still running shows its rows');
+  const plan = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'plan', title: 'Proposed plan', id: 'plan:1', status: 'done', text: '1. x', at: 1850 }, ...TURN.slice(-2)]);
+  const pf = [...CT.workFolds(plan).values()][0];
+  assert.ok(!pf.ids.some((id) => plan.find((it) => it.id === id).kind === 'other'), 'a proposed plan stays out of the fold');
+  const reviewed = itemsOf([...TURN.slice(0, -2), { type: 'other', kind: 'item/autoApprovalReview/completed', title: 'Command declined by auto-review: rm -rf build', id: 'rev:1', status: 'failed', detail: '{"action":"x"}', at: 1850 }, ...TURN.slice(-2)]);
+  const rf = [...CT.workFolds(reviewed).values()][0];
+  assert.equal(rf.denied, 1);
+  assert.equal(CT.workedWords(rf).denied, '1 denied action');
+  assert.ok(rf.ids.includes(reviewed.find((it) => it.kind === 'other').id), "automatic review's row folds into the turn's Worked for");
+  assert.equal(CT.otherDetailShown(reviewed.find((it) => it.kind === 'other')), false, "automatic review's record is not shown");
+  assert.equal(CT.otherDetailShown({ otherKind: 'warning' }), true);
+});
+
+test('calls next to each other are one group, named as Codex names what they did; a reasoning row or a plan update does not part them', () => {
+  const items = itemsOf(TURN);
+  const groups = CT.activityGroups(items);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].label, 'Edited a file, read files, searched the web');
+  assert.deepEqual(groups[0].calls.map((id) => items.find((it) => it.id === id).name), ['websearch', 'shell', 'apply_patch']);
+  assert.ok(groups[0].ids.includes(items.find((it) => it.name === 'todowrite').id) === false, 'a plan update before the first call is not in the group');
+  const one = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'python3 x.py'), done('c1')]);
+  assert.deepEqual(CT.activityGroups(one), [], 'one command stands by itself');
+  const read = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('r1', 'cat SKILL.md', [{ type: 'read', command: 'cat SKILL.md', name: 'SKILL.md', path: '/c/plugins/cache/x/skills/maintain/SKILL.md' }]), done('r1'),
+    { type: 'reasoning', delta: '**Next**', at: 4 }, { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'raw', at: 4 }]);
+  assert.deepEqual(CT.activityGroups(read), [], 'so does one read, a reasoning row after it held by nothing');
+  assert.deepEqual(CT.callWords(tools(read)[0]), { name: 'Read', summary: 'Maintain skill', icon: 'book' }, "a skill's definition is named by the skill");
+  const mcpOnly = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1')]);
+  assert.equal(CT.activityGroups(mcpOnly)[0].label, 'Used Work Plan integration');
+  const mixed = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), shell('c1', 'ls -la x', null, 3), done('c1', 4), shell('c2', 'git status', null, 5), done('c2', 6)]);
+  assert.equal(CT.activityGroups(mixed)[0].label, 'Used Work Plan integration, ran commands');
+  const raw = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'a'), done('c1'), { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'x', at: 4 }, shell('c2', 'b', null, 5), done('c2', 6)]);
+  assert.equal(CT.activityGroups(raw).length, 1, "raw reasoning does not part a group, as Codex's page shows none");
+  const parted = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'a'), done('c1'), { type: 'text', delta: 'Next.', at: 4, phase: 'commentary' }, shell('c2', 'b', null, 5), done('c2', 6)]);
+  assert.deepEqual(CT.activityGroups(parted), [], 'a reply between two commands leaves each by itself');
+});
+
+test('calls to one MCP tool one after another are one line with their count', () => {
+  const items = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), mcp('m2', 'change_row', 4), done('m2', 5), mcp('m3', 'change_row', 6), done('m3', 7), mcp('m4', 'add_row', 8), done('m4', 9)]);
+  const runs = CT.repeatRuns(items);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].label, 'Change a work plan row');
+  assert.equal(runs[0].count, 3);
+  assert.equal(runs[0].ids.length, 3);
+  assert.equal(CT.activityGroups(items)[0].label, 'Used Work Plan integration');
+});
+
+test('the line between messages far apart in time and the time under a reply read as Codex\'s page writes them', () => {
+  const now = new Date(2026, 11, 13, 22, 30).getTime();
+  const parts = (d) => { const p = CT.dayParts(d.getTime(), now); return p.day + p.rest; };
+  assert.equal(parts(new Date(2026, 11, 13, 9, 5)), 'Today 9:05 AM');
+  assert.equal(parts(new Date(2026, 11, 12, 22, 10)), 'Yesterday 10:10 PM');
+  assert.equal(parts(new Date(2026, 11, 9, 0, 1)), 'Wednesday 12:01 AM');
+  assert.equal(parts(new Date(2026, 10, 10, 1, 45)), 'Tue, Nov 10 at 1:45 AM');
+  assert.equal(parts(new Date(2025, 10, 10, 13, 45)), 'Nov 10, 2025 at 1:45 PM');
+  assert.equal(CT.replyTime(new Date(2026, 11, 13, 5, 8).getTime(), now), '5:08 AM');
+  assert.equal(CT.replyTime(new Date(2026, 10, 19, 18, 3).getTime(), now), 'Nov 19, 6:03 PM');
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const items = [
+    { id: 'u1', kind: 'user', at: at(12, 22, 10) },
+    { id: 'x1', kind: 'text', at: at(12, 22, 11) },
+    { id: 'u2', kind: 'user', at: at(12, 22, 40) },
+    { id: 'x2', kind: 'text', at: at(12, 22, 41) },
+    { id: 'u3', kind: 'user', at: at(13, 9, 0) },
+    { id: 'x3', kind: 'text', at: at(13, 9, 30) },
+    { id: 'x4', kind: 'text', at: at(13, 9, 45) },
+  ];
+  const lines = CT.daySeparators(items, now);
+  assert.deepEqual([...lines.keys()], ['u1', 'u3', 'x4'], 'the first message, one an hour after a reply, and a reply over ten minutes after the reply before it');
+  assert.equal(lines.get('u1').day, 'Yesterday');
+});
+
+test('the page loads codex-timeline.js and its styles, and draws with it on a Codex page only', () => {
+  const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+  const html = chat.panel.webview.html;
+  chat.dispose();
+  assert.match(html, /<link rel="stylesheet" href="[^"]*media\/codex-timeline\.css">/);
+  assert.ok(html.indexOf('media/codex-timeline.js') > 0 && html.indexOf('media/codex-timeline.js') < html.indexOf('media/chat.js'), 'before chat.js');
+  assert.match(PAGE, /const CT = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
+  assert.match(PAGE, /if \(CT\) CT\.paintTool\(entry, item\);\n        break;/);
+  assert.match(PAGE, /if \(CT\) CT\.paintTimeline\(\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintOther\(entry, item\);/);
+  assert.match(PAGE, /name: CT \? CT\.clockName\(e\.item\.name\) : e\.item\.name/);
+  assert.match(PAGE, /ownFolds: \(\) => !!CT/);
+  assert.match(COMPOSER, /placeFolds\(typeof deps\.ownFolds === 'function' && deps\.ownFolds\(\) \? \[\] : entries\);/, "the automatic review fold gives way to the turn's");
+  assert.match(CSS, /^body\.cx-tl #log \.tl::before,\nbody\.cx-tl #log \.tl::after \{\n  display: none;/m);
+  assert.match(CSS, /\.cx-work-out,\n\.cx-group-out,\n\.cx-rep-out \{\n  display: none !important;/);
+});

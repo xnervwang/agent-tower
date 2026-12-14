@@ -1238,9 +1238,11 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
+  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t) }) : null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
-  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
+  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
@@ -2104,6 +2106,7 @@
       if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
       setText(entry, 'detailShown', entry.detailPre, detail);
     }
+    if (CT) CT.paintOther(entry, item);
   }
 
   /* The words an image a call made is described by: the prompt it was made from, as the row's line has it. */
@@ -3293,6 +3296,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (CT && item.kind === 'reasoning') CT.paintReasoning(entry, item);
         if (item.text !== entry.text) {
           entry.text = item.text;
           if (streaming(entry)) pace.schedule(entry);
@@ -3403,6 +3407,7 @@
         }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
+        if (CT) CT.paintTool(entry, item);
         break;
       }
       case 'subagent':
@@ -4013,6 +4018,7 @@
     markLines();
     if (CX) CX.paintTimeline();
     schedulePin();
+    if (CT) CT.paintTimeline();
   }
   /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
      where the Claude Code panel puts the row of a turn's folded calls. A click on it shows that turn's rows under it,
@@ -5430,6 +5436,7 @@
   function renderStatus() {
     if (view.focus) tickFocusLines();
     if (CX) CX.tickTimeline();
+    if (CT) CT.tick();
     if (!head || head.status === 'idle') {
       /* Questions the agent left in its reply wait for the next message once the turn is over. */
       const asked = !!head && head.asking > 0;
@@ -5459,7 +5466,7 @@
       const out = ordered.filter((e) => e !== run && e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
-      })()).map((e) => ({ name: e.item.name, at: e.item.at }));
+      })()).map((e) => ({ name: CT ? CT.clockName(e.item.name) : e.item.name, at: e.item.at }));
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
       /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
          with the turn's figures, as Codex Plus hides them. */

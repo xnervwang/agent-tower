@@ -665,7 +665,7 @@
     }
 
     /* What the log's rows say beyond each row: the stop banner, with its row folded away meanwhile, and the folds of
-       automatic review. */
+       automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       const b = stopBanner(entries.map((e) => e && e.item));
@@ -674,7 +674,7 @@
       if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
-      placeFolds(entries);
+      placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
     }
 
     /* ---- the agent map's Background processes ---- */

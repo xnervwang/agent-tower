@@ -1,0 +1,183 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Codex conversation's log as Codex's own page draws it (codex-timeline.js marks the page body.cx-tl): rows without
+   the line and dots down the left side, a call's row an icon and a sentence, a turn's work under its Worked for line,
+   calls next to each other under the line that says what they did, the line between messages far apart in time, and
+   the time under a reply while the pointer is over it. Nothing here reaches the other agents' pages. */
+
+body.cx-tl #log .tl::before,
+body.cx-tl #log .tl::after {
+  display: none;
+}
+body.cx-tl #log .tl {
+  padding-left: 0;
+}
+body.cx-tl #log .tool.tl,
+body.cx-tl #log details.reasoning.tl {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+/* A call's row has no time of its own; a reply's text keeps its time and figures, without the turn's duration, which
+   its Worked for line says, and without the delay after your message. */
+body.cx-tl #log .tool.cx-call > .meta,
+body.cx-tl #log .tool.other > .meta,
+body.cx-tl #log .changes-card > .meta,
+body.cx-tl #log .plan-card > .meta,
+body.cx-tl #log details.reasoning .time,
+body.cx-tl #log .elapsed,
+body.cx-tl #log .figures .dur,
+body.cx-tl #log .figures .dur-sep {
+  display: none;
+}
+/* Codex's page shows neither the reasoning's raw text nor a row for it. */
+body.cx-tl #log details.other-raw {
+  display: none;
+}
+body.cx-tl #log .tool.cx-call .tool-name {
+  font-weight: normal;
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-call .tool-summary {
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-call:hover .tool-name,
+body.cx-tl #log .tool.cx-call:hover .tool-summary {
+  color: var(--vscode-foreground);
+}
+.cx-after {
+  flex: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cx-row-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  width: 16px;
+  color: var(--muted);
+}
+.cx-row-icon .codicon {
+  font-size: 14px;
+}
+
+/* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
+   without the IN and OUT labels and without a rule between them. */
+body.cx-tl #log .tool.cx-shell > .tool-body::before {
+  content: 'Shell';
+  display: block;
+  padding: 6px 8px 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-shell .tool-row-label {
+  display: none;
+}
+body.cx-tl #log .tool.cx-shell .tool-row + .tool-row {
+  border-top: none;
+}
+
+/* The lines over a turn's work, a group of calls and a run of MCP calls: grey words with a chevron, a click opens and
+   folds what they hold. */
+.cx-work-line,
+.cx-group-line,
+.cx-rep-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cx-work-line:hover,
+.cx-group-line:hover,
+.cx-rep-line:hover {
+  color: var(--vscode-foreground);
+}
+.cx-work-line:focus-visible,
+.cx-group-line:focus-visible,
+.cx-rep-line:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.cx-line-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cx-work-line .chev::before,
+.cx-group-line .chev::before,
+.cx-rep-line .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  content: '\eab6';
+}
+.cx-work-line.open .chev::before,
+.cx-group-line.open .chev::before,
+.cx-rep-line.open .chev::before {
+  content: '\eab4';
+}
+.cx-group-line:not(:hover):not(.open) .chev::before {
+  opacity: 0;
+}
+.cx-work-denied {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.cx-work-denied[hidden] {
+  display: none;
+}
+.cx-rep-count {
+  flex: none;
+  color: var(--muted);
+}
+/* The rows a group holds go in under its line, with a line down their left side, as Codex's page indents them. */
+body.cx-tl #log .cx-in-group,
+body.cx-tl #log .cx-rep-line {
+  margin-left: 7px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.cx-work-out,
+.cx-group-out,
+.cx-rep-out {
+  display: none !important;
+}
+/* Focus view folds the turns its own way. */
+body.focus-view .cx-work-line {
+  display: none;
+}
+
+/* The line between messages far apart in time, centred, its day written heavier; it takes the place of the day line. */
+body.cx-tl #log .day-line {
+  display: none;
+}
+.cx-day {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+.cx-day-day {
+  font-weight: 600;
+}
+
+/* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
+.cx-reply-time {
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+  opacity: 0;
+}
+.msg.reply:hover .cx-reply-time,
+.msg.reply:focus-within .cx-reply-time {
+  opacity: 1;
+}
