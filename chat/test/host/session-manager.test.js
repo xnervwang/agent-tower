@@ -131,6 +131,17 @@ test('historyFrom gives the events that come after the history answered, in thei
   assert.deepStrictEqual(h.took(), [], 'and none once they were taken');
 });
 
+test('historyFrom also gives the events that come while history() reads, less a tool call the history has already', async () => {
+  const c = fakeConversation();
+  const call = { type: 'toolCall', id: 'call_1', name: 'shell', input: { command: 'ls' }, at: 1 };
+  const running = { type: 'background', id: 'call_7', kind: 'shell', title: 'sleep 600', status: 'running', at: 2 };
+  c.history = async () => { c.fire(running); c.fire(call); await new Promise((r) => setImmediate(r)); return [call]; };
+  const h = await historyFrom(c);
+  c.fire({ type: 'text', delta: 'later' });
+  assert.deepStrictEqual(h.events, [call]);
+  assert.deepStrictEqual(h.took(), [running, { type: 'text', delta: 'later' }], 'the running command comes, in its order, and the tool call only once, in the history');
+});
+
 test('events that come while the info of a conversation being opened is read are taken, in their order', async () => {
   const made = [];
   const manager = createSessionManager({

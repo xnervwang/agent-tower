@@ -18,7 +18,6 @@
  * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
  * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
-const { EventEmitter } = require('events');
 const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
@@ -59,35 +58,9 @@ function emitter() {
   };
 }
 
-/*
- * Subscribes to a conversation's AgentEvents whichever way it offers them: a vscode-style onEvent(fn), a Node
- * EventEmitter's on('event', fn), or on(fn). Returns a function that unsubscribes.
- */
-function subscribe(conv, fn) {
-  const undo = (d) => () => {
-    try { if (typeof d === 'function') d(); else if (d && typeof d.dispose === 'function') d.dispose(); } catch (_) { /* gone */ }
-  };
-  if (conv && typeof conv.onEvent === 'function') return undo(conv.onEvent(fn));
-  if (conv && typeof conv.on === 'function') {
-    if (conv instanceof EventEmitter) {
-      conv.on('event', fn);
-      return () => { conv.removeListener('event', fn); };
-    }
-    return undo(conv.on(fn));
-  }
-  return () => {};
-}
-
-/*
- * A conversation's history() and, from the moment it answers, its events until took() is called: took() gives them
- * after the history, for a reader that listens to the conversation only later.
- */
-async function historyFrom(conv) {
-  const events = await conv.history();
-  const since = [];
-  const off = subscribe(conv, (ev) => since.push(ev));
-  return { events: Array.isArray(events) ? events : [], took: () => { off(); return since.splice(0); } };
-}
+/* subscribe() and historyFrom(): a conversation's events whichever way it offers them, and its history() without the
+   events that come while it reads (history-from.js, which the conversation host uses too). */
+const { subscribe, historyFrom } = require('./history-from');
 
 function stateOfInfo(info) {
   const s = info && info.status;

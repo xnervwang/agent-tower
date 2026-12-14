@@ -32,6 +32,8 @@ const COPIED = Object.freeze([
   'chat/src/brand.js',
   'chat/src/notices.js',
   'chat/src/host/source-id.js',
+  /* A record's history without the events that come while it is read (host.js makeRecord). */
+  'chat/src/host/history-from.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
   'src/source-ids.js',
