@@ -89,7 +89,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   fs.mkdirSync(home, { recursive: true });
   const requests = () => { try { return fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
-  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1 });
+  const logged = [];
+  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });
   const step = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name}: ${(e && e.stack) || e}`); } };
   const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
   try {
@@ -178,6 +179,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const got = await engine.importSessions({ folders: [proj] });
       eq(got, { archived: [{ sessionId: AR, at: 0 }], groups: [{ name: 'Parser work', sessionIds: [GR] }], pinned: [PN], colors: {} },
         'the import has the folder\'s conversations Codex archived, its sections as groups and its Pinned section as pins, and nothing from outside the folders');
+      eq(logged.filter((l) => /session list: import:/.test(l)), ['codex: session list: import: 1 archived, 1 group(s), 1 pinned'],
+        'the log says once what the import brought: how many archived, groups and pinned');
       const d = load();
       d.failList = true;
       save(d);

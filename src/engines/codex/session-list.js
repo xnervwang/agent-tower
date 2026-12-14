@@ -490,7 +490,9 @@ function create(api) {
           const { threads, archived } = await readThreads(s, scope, { strict: true });
           const mine = threads.filter((t) => inScope(realPath(String(t.cwd || '')), scope));
           const sections = await sectionsOf(s).catch((e) => { log(`threadSection/list: ${e.message}`); return []; });
-          return importOf(mine, archived, sections);
+          const got = importOf(mine, archived, sections);
+          log(`import: ${got.archived.length} archived, ${got.groups.length} group(s), ${got.pinned.length} pinned`);
+          return got;
         } catch (e) {
           log(`import: ${e.message}`);
           return null;
