@@ -33,6 +33,11 @@ test('the page gets each skill with its source and mention, and the plugins that
     [{ id: 'wp@m', name: 'Work plan', description: 'Plans', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://wp@m' } }]);
 });
 
+test('in the "+" menu, plugins of one name without a description show their ids', () => {
+  const m = (id) => ({ kind: 'plugin', name: 'Builder', path: `plugin://${id}` });
+  assert.deepEqual(X.pluginsForPage([{ id: 'core@aim', mention: m('core@aim') }, { id: 'pipes@aim', description: 'Pipes', mention: m('pipes@aim') }]).map((p) => p.description), ['core', 'Pipes']);
+});
+
 test('a message carries only skill and plugin mentions, once each', () => {
   const skill = { kind: 'skill', name: 'demo', path: '/d/SKILL.md' };
   assert.deepEqual(X.mentionsOf([skill, skill, { kind: 'plugin', name: 'p', path: '/not/plugin' }, { kind: 'plugin', name: 'p', path: 'plugin://p@m' }, { kind: 'file', name: 'f', path: '/f' }, null]),

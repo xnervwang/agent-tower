@@ -106,7 +106,7 @@ function createCodexSettings(deps) {
     const conv = target.sessionId ? deps.conversation(target.sessionId) : null;
     if (target.sessionId && !conv) target = { sessionId: '', channel: target.channel };
     const channel = conv ? conv.channel || names[0] || '' : target.channel || names[0] || '';
-    post({ type: 'target', channels: names, channel, conversation: conv ? str(conv.title, 200) || 'This conversation' : '' });
+    post({ type: 'target', channels: names, channel, conversation: conv ? str(conv.title, 200) || true : '' });
   }
 
   async function read(name) {

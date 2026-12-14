@@ -51,7 +51,19 @@
       else add('other', 'Other sources', 'other', h);
     }
     const order = { plugin: 0, user: 1, project: 2, admin: 3, other: 4 };
-    return [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title));
+    const list = [...groups.values()];
+    /* Plugins of one name are told apart by their ids. */
+    for (const g of list) {
+      if (g.kind === 'plugin' && list.filter((x) => x.title === g.title).length > 1) g.detail = g.key.slice('plugin:'.length).split('@')[0];
+    }
+    return list.sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title) || String(a.detail || '').localeCompare(String(b.detail || '')));
+  }
+
+  /* A plugin's name, and its id's name too when another plugin of the list has the same name. */
+  function pluginName(p, list) {
+    const name = p.displayName || p.name || p.id;
+    const same = (Array.isArray(list) ? list : []).filter((x) => x && (x.displayName || x.name || x.id) === name).length > 1;
+    return { name, detail: same ? String(p.id || '').split('@')[0] : '' };
   }
 
   /* An MCP server's state in words: what Codex reports for the tab's conversation, else what its config says. */
@@ -74,6 +86,9 @@
     const list = Array.isArray(servers) ? servers.filter((s) => s && s.name) : [];
     return { mine: list.filter((s) => s.configured), plugins: list.filter((s) => !s.configured) };
   }
+
+  /* The plugins Codex installed, and the marketplaces' others. */
+  const pluginGroups = (list) => ({ installed: list.filter((p) => p.installed), available: list.filter((p) => !p.installed) });
 
   /* The text the instructions box shows: the draft being edited, or what AGENTS.md holds. */
   const instructionsShown = (draft, saved) => (typeof draft === 'string' ? draft : String(saved || ''));
@@ -149,7 +164,11 @@
       titles.append(el('h1', '', s.label), el('div', 'subtitle', s.subtitle));
       const side = el('div', 'head-side');
       const t = state.target;
-      if (t.conversation) side.append(el('span', 'for', `Codex of “${t.conversation}”`));
+      if (t.conversation) {
+        const of = el('span', 'for', t.conversation === true ? 'For this conversation' : `For “${t.conversation}”`);
+        of.title = 'The Codex of this conversation: its channel, its folder\'s project hooks and skills';
+        side.append(of);
+      }
       if (t.channels.length > 1) {
         const pick = el('select', 'channel');
         pick.setAttribute('aria-label', 'Channel');
@@ -222,13 +241,15 @@
         const add = button('secondary', 'Add in config.toml', () => send({ type: 'openConfig' }), 'MCP servers are added in config.toml\'s [mcp_servers] table');
         out.push(group('Servers', add));
         if (!mine.length) out.push(el('div', 'muted', 'No MCP servers in config.toml'));
+        /* A failure's whole text is the line's tooltip; the line shows two lines of it. */
+        const stateLine = (s) => { const t = serverState(s); const d = el('div', /^Failed/.test(t) ? 'row-desc bad clamp' : 'row-desc', t); d.title = t; return d; };
         for (const s of mine) {
-          out.push(row(s.name, [serverHow(s) ? el('div', 'row-desc mono', serverHow(s)) : null, el('div', `row-desc${/^Failed/.test(serverState(s)) ? ' bad' : ''}`, serverState(s))],
+          out.push(row(s.name, [serverHow(s) ? el('div', 'row-desc mono', serverHow(s)) : null, stateLine(s)],
             toggle(s.enabled, `Turn ${s.name} on`, (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
         }
         if (plugins.length) {
           out.push(group('From plugins'));
-          for (const s of plugins) out.push(row(s.name, el('div', `row-desc${/^Failed/.test(serverState(s)) ? ' bad' : ''}`, serverState(s))));
+          for (const s of plugins) out.push(row(s.name, stateLine(s)));
         }
         return out;
       },
@@ -240,7 +261,7 @@
         for (const g of groups) {
           const all = g.review ? button('secondary', 'Trust all', () => send({ type: 'trustHooks', keys: g.hooks.filter(needsReview).map((h) => h.key) })) : null;
           const count = el('span', 'count', `${g.hooks.length} ${g.hooks.length === 1 ? 'hook' : 'hooks'}${g.review ? ` · ${g.review} ${g.review === 1 ? 'needs' : 'need'} review` : ''}`);
-          out.push(group(g.title, count, all));
+          out.push(group(g.detail ? `${g.title} · ${g.detail}` : g.title, count, all));
           for (const h of g.hooks) {
             const title = el('div', 'row-title');
             title.append(el('span', '', eventName(h.eventName)), h.matcher ? el('span', 'tag', h.matcher) : '');
@@ -261,11 +282,19 @@
         const list = Array.isArray(d.plugins) ? d.plugins.filter((p) => p && p.id) : [];
         const out = [];
         if (!list.length) out.push(el('div', 'muted', 'No plugins in Codex\'s local marketplaces'));
-        for (const p of list) {
+        const line = (p) => {
+          const { name, detail } = pluginName(p, list);
           const title = el('div', 'row-title');
-          title.append(el('span', '', p.displayName || p.name || p.id), p.marketplace ? el('span', 'tag', p.marketplace) : '');
-          const desc = [p.description || null, p.installed ? null : 'Not installed'];
-          out.push(row(title, desc, p.installed ? toggle(p.enabled, `Turn ${p.displayName || p.id} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on })) : null));
+          title.append(el('span', '', name), detail ? el('span', 'tag', detail) : '', p.marketplace ? el('span', 'tag', p.marketplace) : '');
+          return row(title, p.description || null, p.installed ? toggle(p.enabled, `Turn ${name} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on })) : null);
+        };
+        const { installed, available } = pluginGroups(list);
+        for (const p of installed) out.push(line(p));
+        /* The marketplaces' other plugins, which Codex has not installed: Codex installs them, not this page. */
+        if (available.length) {
+          const show = button('link', state.moreShown ? 'Hide' : 'Show', () => { state.moreShown = !state.moreShown; draw(); });
+          out.push(group('Not installed', el('span', 'count', `${available.length} in the marketplaces`), show));
+          if (state.moreShown) for (const p of available) out.push(line(p));
         }
         for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));
         return out;
@@ -280,7 +309,8 @@
         draw();
       } else if (m.type === 'target') {
         const changed = m.channel !== state.target.channel || m.conversation !== state.target.conversation;
-        state.target = { channels: Array.isArray(m.channels) ? m.channels.filter((c) => typeof c === 'string') : [], channel: String(m.channel || ''), conversation: String(m.conversation || '') };
+        state.target = { channels: Array.isArray(m.channels) ? m.channels.filter((c) => typeof c === 'string') : [], channel: String(m.channel || ''),
+          conversation: m.conversation === true ? true : String(m.conversation || '') };
         if (changed) { state.data = {}; state.draft = null; }
         draw();
       } else if (m.type === 'section') {
@@ -297,5 +327,5 @@
     send({ type: 'ready' });
   }
 
-  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, serverState, serverHow, serverGroups, instructionsShown, run };
+  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown, run };
 }));

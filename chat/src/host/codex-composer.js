@@ -59,13 +59,17 @@ function skillsForPage(list) {
   return out;
 }
 
-/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention }. */
+/* The plugins of pluginList() the "+" menu offers, those with a mention: { id, name, description, mention }. Plugins of
+   one name are told apart by their ids where they have no description. */
 function pluginsForPage(list) {
   const out = [];
-  for (const p of Array.isArray(list) ? list : []) {
-    const m = p && p.mention;
-    if (!p || !m || !str(m.name) || !/^plugin:\/\//.test(str(m.path, 4096))) continue;
-    out.push({ id: str(p.id, 200), name: str(m.name), description: oneLine(p.description), mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) } });
+  const all = (Array.isArray(list) ? list : []).filter((p) => p && p.mention);
+  const named = (n) => all.filter((p) => str(p.mention.name) === n).length;
+  for (const p of all) {
+    const m = p.mention;
+    if (!str(m.name) || !/^plugin:\/\//.test(str(m.path, 4096))) continue;
+    const description = oneLine(p.description) || (named(str(m.name)) > 1 ? str(p.id, 200).split('@')[0] : '');
+    out.push({ id: str(p.id, 200), name: str(m.name), description, mention: { kind: 'plugin', name: str(m.name), path: str(m.path, 4096) } });
     if (out.length >= MAX_PLUGINS) break;
   }
   return out;

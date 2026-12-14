@@ -81,9 +81,17 @@ h1 {
   color: var(--muted);
 }
 .head-side {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 50%;
+}
+.for {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .channel {
   padding: 2px 4px;
@@ -126,8 +134,9 @@ h1 {
 }
 .row-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .row-desc {
   font-size: 0.92em;
@@ -139,6 +148,12 @@ h1 {
 .row-desc.bad {
   color: var(--vscode-errorForeground);
 }
+.row-desc.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .row-desc.warn {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
@@ -149,6 +164,7 @@ h1 {
   gap: 8px;
 }
 .tag {
+  white-space: nowrap;
   padding: 0 4px;
   border-radius: 4px;
   font-size: 0.85em;

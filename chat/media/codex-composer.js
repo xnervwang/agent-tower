@@ -26,7 +26,8 @@
     return { start: at - m[2].length - 1, end: at, query: m[2] };
   }
 
-  /* Skills matching a query, best first: name or title starting with it, then containing it, then its description. */
+  /* Skills matching a query, best first: name or title starting with it, then containing it, then its description;
+     alike ones by their title, as Codex's list sorts them. */
   function filterSkills(skills, query, limit = 60) {
     const q = String(query || '').toLowerCase();
     const list = Array.isArray(skills) ? skills.filter((s) => s && typeof s.name === 'string' && s.name) : [];
@@ -38,8 +39,9 @@
       if (n.includes(q) || t.includes(q)) return 1;
       return String(s.description || '').toLowerCase().includes(q) ? 2 : -1;
     };
+    const title = (s) => String(s.title || s.name);
     return list.map((s, i) => [score(s), i, s]).filter((x) => x[0] >= 0)
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
+      .sort((a, b) => a[0] - b[0] || title(a[2]).localeCompare(title(b[2]), 'en', { sensitivity: 'base' }) || a[1] - b[1]).slice(0, limit).map((x) => x[2]);
   }
 
   /* Whether `token` stands in `text` as a word of its own: followed by the end, a space or a punctuation mark. */
