@@ -179,6 +179,12 @@ module.exports = async ({ eq, tmp, root }) => {
         [['Plugin directory not found at path: /w/tools.'], [{ type: 'generic-error' }], ['A note'], [{ type: 'broken-wikilink', plugin: 'tools' }], 'tools', { echo: {} }],
         'the engine\'s listPlugins() gives a window an installed plugin\'s errors, notes and MCP servers');
       eq([r.available[0].installCount, r.available[0].source], [42, { source: 'github', repo: 'example-owner/alpha', sha: 'abc' }], 'and an installable plugin\'s install count and source');
+      const work = tmp('plugin-rows-conv');
+      const c = await engine.createSession(work, {});
+      const named = await engine.listPlugins({ cwd: work, conversation: c.id });
+      const unnamed = await engine.listPlugins({ cwd: work, conversation: 'not-a-conversation-here' });
+      eq([named.mcpStatusRead, named.installed[0].mcpServers, 'mcpStatusRead' in unnamed, 'mcpStatusError' in unnamed], [true, { echo: {} }, false, false],
+        'naming a conversation whose program does not run reads its servers as not running, and naming none here asks for no status');
     } finally {
       await engine.dispose();
     }
