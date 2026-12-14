@@ -243,10 +243,19 @@
    * terminal), one that was stopped (a filled square), one that fetches a page from the web with curl (a globe), a read
    * (an open book), a skill's definition read (a wrench), Codex's internal knowledge read, a search of files or of the
    * web (a magnifying glass), a listing (a folder), a file change (a pencil), an MCP server's call (its generic
-   * grid), a look at an image (a picture) and a sub-agent's call (a robot).
+   * grid), a look at an image (a photo over a tilted card, PHOTOS, which this page draws itself: no codicon is one)
+   * and a sub-agent's call (a robot).
    */
+  const PHOTOS = 'cx-photos';
   const ICONS = Object.freeze({ command: 'terminal', stopped: 'debug-stop', webCommand: 'globe', read: 'book', skill: 'tools', knowledge: 'library',
-    search: 'search', list: 'folder', edit: 'edit', web: 'search', mcp: 'extensions', image: 'file-media', agent: 'hubot' });
+    search: 'search', list: 'folder', edit: 'edit', web: 'search', mcp: 'extensions', image: PHOTOS, agent: 'hubot' });
+  /* The icon Codex's page puts before a row of images looked at, one or several alike, and before an image Codex could
+     not make: a photo, with a sun and a hill in it, over a card tilted the other way, in a 16px frame drawn at 14px as
+     the codicons beside it are. */
+  const PHOTOS_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path transform="translate(10.75 6.45) rotate(8)" d="M-4.1-1.06V-2A2.1 2.1 0 0 1-2-4.1H2A2.1 2.1 0 0 1 4.1-2V2A2.1 2.1 0 0 1 2 4.1H1.25"/>'
+    + '<g transform="translate(6.2 10.05) rotate(-8)"><rect x="-4.1" y="-4.1" width="8.2" height="8.2" rx="2.1"/><path d="M-4.1 1.9-2.6 0.25A1.4 1.4 0 0 1-0.6 0.15L3.35 3.61"/>'
+    + '<circle cx="1.35" cy="-2" r="1.1" fill="currentColor" stroke="none"/></g></g></svg>';
   /* What a command Codex read as reading, searching or listing files is drawn with: the first thing it does, as Codex's
      page draws each of them a row of its own and the first row's icon is the first. */
   function exploreIcon(actions, cwd) {
@@ -881,7 +890,15 @@
    * by, the page's own when not given) }.
    */
   function create(deps) {
-    const { el, icon } = deps;
+    const { el } = deps;
+    /* A codicon by its name (deps.icon), and PHOTOS as this page draws it. */
+    const icon = (name) => {
+      if (name !== PHOTOS) return deps.icon(name);
+      const s = el('span', 'cx-photos');
+      s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = PHOTOS_SVG;
+      return s;
+    };
     const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
     const head = () => (typeof deps.head === 'function' ? deps.head() : null);
     if (typeof document !== 'undefined' && document.body) document.body.classList.add('cx-tl');
@@ -1628,10 +1645,10 @@
 
     /*
      * The line a running turn is on, as Codex's page heads it (its live line): the turn's last group's line while the
-     * turn runs, else, while nothing of the turn shows yet, a line of its own (thinkLine) saying Thinking, from a second
-     * after it starts. The heading of the summary of reasoning that heads what the turn does now (liveHeading) is what
-     * that line says while there is one, over the words of the call running, and the summary the turn is on is not drawn
-     * as a row as well.
+     * turn runs, else, while nothing of the turn shows yet, a line of its own (thinkLine) saying Thinking, from the
+     * moment it starts (paintThink). The heading of the summary of reasoning that heads what the turn does now
+     * (liveHeading) is what that line says while there is one, over the words of the call running, and the summary the
+     * turn is on is not drawn as a row as well.
      *
      * New words come in as on Codex's page. A group's line that takes over from the line before it (the Thinking line,
      * or the words the summary gave) holds those words fading out while its own come in from the left, its icon fading
@@ -1710,10 +1727,14 @@
     /* How long a conversation's first turn says Starting chat before Thinking, as Codex's page has it while it creates
        the chat. */
     const STARTING_MS = 450;
-    /* The Thinking line (thinkLine): at the end of the log while the turn runs and nothing of it shows yet, from a
-       second after that began, or at once with the words of the summary the turn is on; shimmering. On the
-       conversation's first turn (`first`) it says Starting chat first, and Thinking STARTING_MS later in its place, as
-       Codex's page does. Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
+    /* How long after the conversation's first turn starts its line comes. */
+    const FIRST_WAIT_MS = 1000;
+    /* The Thinking line (thinkLine): at the end of the log while the turn runs and nothing of it shows yet, shimmering.
+       It is there as soon as the turn runs (the head says working from the turn's turnStart, Codex's turn/started, on),
+       as Codex's page shows its Thinking once its turn is in progress, with no time of its own; with the words of the
+       summary the turn is on when there is one. On the conversation's first turn (`first`) it comes FIRST_WAIT_MS after
+       the turn starts and says Starting chat first, and Thinking STARTING_MS later in its place, as Codex's page does.
+       Words of a summary that take over from Thinking or Starting chat come in as a handoff. */
     function paintThink(entries, { thinking, liveTitle, first }) {
       clearTimeout(thinkTimer);
       if (!thinking) {
@@ -1722,7 +1743,7 @@
         return;
       }
       if (thinkSince == null) thinkSince = now();
-      const due = thinkSince + 1000 - now();
+      const due = first ? thinkSince + FIRST_WAIT_MS - now() : 0;
       if (!liveTitle && due > 0 && !thinkLine) { thinkTimer = later(paintTimeline, due + 20); return; }
       const fresh = !thinkLine;
       if (fresh) { thinkLine = thinkRow(); thinkLine.since = now(); thinkLine.first = !!first; }
@@ -1739,14 +1760,34 @@
       if ((from === 'Thinking' || from === STARTING) && words !== 'Thinking') handoff(thinkLine, from, false);
     }
 
-    /* A gallery's row (`first`, the first image's) as Codex's page draws it: under its words, a strip of the images of
-       `rows` side by side, each row's image moved into it; open until a click on the row folds it (a click that does
-       not reach chat.js, which would open the row's input and result instead). */
+    /*
+     * A gallery's row (`first`, the first image's) as Codex's page draws it: under its words, a strip of the images of
+     * `rows` side by side under a line down their left, each row's image moved into it; open until a click on the row
+     * folds it (a click that does not reach chat.js, which would open the row's input and result instead). The strip
+     * folds and unfolds in 0.2 s (codex-timeline.css), hidden at once as it folds, as Codex's page has it: its box
+     * (cx-gallery-disc) keeps it, `aria-hidden` while folded.
+     *
+     * An image shows once it has loaded (settleImage). While the gallery's turn runs (`live`) and the gallery is open,
+     * each new image comes in from its top left over 0.58 s and the line grows down with the first, and the
+     * strip keeps its latest image in view until the user scrolls it, touches it or moves into it, as Codex's page
+     * follows a gallery that grows. A gallery drawn once its turn is over (one reopened) shows its images at once.
+     */
     const galleryOpen = new Map();
-    function galleryRow(first, key, rows) {
+    function galleryRow(first, key, rows, live) {
       if (!first.cxStrip) {
+        first.cxDisc = el('div', 'cx-gallery-disc');
+        const clip = el('div', 'cx-gallery-clip');
+        first.cxLine = el('div', 'cx-gallery-line');
         first.cxStrip = el('div', 'cx-gallery-strip');
-        first.el.append(first.cxStrip);
+        first.cxLine.append(first.cxStrip);
+        clip.append(first.cxLine);
+        first.cxDisc.append(clip);
+        first.el.append(first.cxDisc);
+        first.cxFollow = true;
+        const stay = () => { first.cxFollow = false; };
+        first.cxStrip.addEventListener('pointerdown', stay);
+        first.cxStrip.addEventListener('focusin', stay);
+        first.cxStrip.addEventListener('wheel', (ev) => { if (ev.deltaX || ev.shiftKey) stay(); });
       }
       first.cxGallery = key;
       if (first.head && !first.cxGalleryClick) {
@@ -1759,16 +1800,41 @@
         }, true);
       }
       const strip = first.cxStrip;
+      const open = galleryOpen.has(key) ? galleryOpen.get(key) : true;
+      const disc = first.cxDisc;
+      disc.hidden = false;
+      disc.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (open) disc.removeAttribute('inert'); else disc.setAttribute('inert', '');
+      /* Images come in so only while the gallery runs and is open; one drawn otherwise shows at once. */
+      if (live && open && !first.cxShown) disc.classList.add('cx-reveal');
       let at = null;
+      let added = false;
       for (const r of rows) {
         if (!r.madeBox) continue;
         if (at ? at.nextElementSibling !== r.madeBox : strip.children[0] !== r.madeBox) { if (at) at.after(r.madeBox); else strip.prepend(r.madeBox); }
         at = r.madeBox;
+        added = settleImage(first, r.madeBox) || added;
       }
-      const open = galleryOpen.has(key) ? galleryOpen.get(key) : true;
-      strip.hidden = !open;
+      first.cxShown = true;
+      if (added && live && first.cxFollow && typeof strip.scrollTo === 'function') strip.scrollTo({ left: strip.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
       first.el.classList.toggle('cx-gallery-open', open);
       if (first.head) first.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    /* Marks `box`, an image in `first`'s gallery, ready once it shows and its picture has loaded (cx-ready), which
+       starts it coming in where the gallery reveals its images (cx-reveal) and the gallery's line with the first; true
+       when it starts waiting for that now. */
+    function settleImage(first, box) {
+      if (box.cxSettled || box.hidden) return false;
+      const img = typeof box.querySelector === 'function' ? box.querySelector('img') : null;
+      box.cxSettled = true;
+      const ready = () => {
+        if (!box.classList.contains('cx-ready') && typeof box.getBoundingClientRect === 'function') box.getBoundingClientRect();
+        box.classList.add('cx-ready');
+        first.cxDisc.classList.add('cx-ready');
+      };
+      if (!img || (img.complete && img.naturalWidth > 0)) ready();
+      else { img.addEventListener('load', ready, { once: true }); img.addEventListener('error', ready, { once: true }); }
+      return true;
     }
 
     /* Draws the Worked for lines, the groups' lines and the MCP calls' lines, the lines between messages far apart in
@@ -1936,14 +2002,16 @@
           at = e.el;
           inGallery.add(e);
         });
-        galleryRow(shown[0], gal.key, shown);
+        /* Its images come in as they come while its turn runs. */
+        const galTurn = shown[0].item.turn;
+        galleryRow(shown[0], gal.key, shown, working && galTurn != null && galTurn === liveTurn && !endedTurns.has(galTurn));
         counts.set(shown[0].item.id, shown.length);
       }
       for (const e of entries) {
         if (inGallery.has(e) || !e.madeBox) continue;
         e.el.classList.remove('cx-gallery', 'cx-gallery-more');
         if (e.madeBox.parentNode !== e.el && e.head) e.head.after(e.madeBox);
-        if (e.cxStrip) e.cxStrip.hidden = true;
+        if (e.cxDisc) e.cxDisc.hidden = true;
       }
       const recount = [...counts].filter(([id, n]) => (galleryCounts.get(id) || 1) !== n).map(([id]) => id);
       galleryCounts = counts;
@@ -2033,7 +2101,7 @@
     return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
   }
 
-  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, clockName, reasoningTitle,
+  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, clockName, reasoningTitle,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

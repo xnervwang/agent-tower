@@ -71,6 +71,17 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
 .cx-row-icon .codicon {
   font-size: 14px;
 }
+/* The icon of images looked at, which this page draws itself (codex-timeline.js PHOTOS), the size of a codicon. */
+.cx-photos {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+}
+.cx-photos > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 /* A row or line Codex's page draws without an icon starts its words where the icon would stand. */
 .cx-row-icon[hidden] {
   display: none;
@@ -95,18 +106,84 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
 body.cx-tl #log .tool.cx-gallery-more {
   display: none !important;
 }
+/* The gallery's box folds and unfolds in 0.2 s, its images hidden at once as it folds, as Codex's page folds a
+   gallery; where motion is reduced it simply opens and shuts. */
+.cx-gallery-disc {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cx-gallery-disc[hidden] {
+  display: none;
+}
+.cx-gallery-disc[aria-hidden="true"] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .cx-gallery-disc {
+    transition: grid-template-rows 0.2s ease-out;
+  }
+}
+.cx-gallery-clip {
+  min-height: 0;
+  overflow: clip;
+}
+.cx-gallery-line {
+  position: relative;
+  min-width: 0;
+  margin: 4px 0 0 7px;
+  padding-left: 16px;
+}
+.cx-gallery-line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--line);
+  pointer-events: none;
+}
 .cx-gallery-strip {
   display: flex;
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
-  margin: 4px 0 0 7px;
-  padding: 0 0 4px 16px;
-  border-left: 1px solid var(--line);
+  padding-bottom: 4px;
 }
-.cx-gallery-strip[hidden] {
-  display: none;
+/* While its turn runs, each image of a gallery comes in once it has loaded, from its top left over 0.58 s, and the
+   line down the gallery's left grows down with the first (codex-timeline.js marks the gallery cx-reveal and each image
+   that has loaded, and the gallery once one has, cx-ready), as Codex's page reveals the images a turn looks at. Where
+   motion is reduced they show at once. */
+@property --cx-viewed {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+.cx-gallery-line,
+body.cx-tl #log .cx-gallery-strip > .md.tool-image {
+  --cx-viewed: 1;
+}
+.cx-gallery-disc.cx-reveal:not(.cx-ready) .cx-gallery-line,
+body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image:not(.cx-ready) {
+  --cx-viewed: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .cx-gallery-disc.cx-reveal .cx-gallery-line,
+  body:not(.vscode-reduce-motion).cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image {
+    transition: --cx-viewed 0.58s cubic-bezier(0.34, 0.06, 0.26, 1);
+  }
+}
+.cx-gallery-disc.cx-reveal .cx-gallery-line::before {
+  --cx-tip: calc(118% * var(--cx-viewed));
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--cx-tip) - 18%), transparent var(--cx-tip));
+  mask-image: linear-gradient(to bottom, #000 calc(var(--cx-tip) - 18%), transparent var(--cx-tip));
+}
+body.cx-tl #log .cx-gallery-disc.cx-reveal .cx-gallery-strip > .md.tool-image img.reply-image {
+  --cx-edge: calc(0.74 * var(--cx-viewed) * (1 - var(--cx-viewed)));
+  -webkit-mask-image: radial-gradient(circle farthest-corner at top left, rgb(0 0 0 / calc(var(--cx-viewed) + var(--cx-edge))), rgb(0 0 0 / calc(var(--cx-viewed) - var(--cx-edge))));
+  mask-image: radial-gradient(circle farthest-corner at top left, rgb(0 0 0 / calc(var(--cx-viewed) + var(--cx-edge))), rgb(0 0 0 / calc(var(--cx-viewed) - var(--cx-edge))));
 }
 body.cx-tl #log .cx-gallery-strip > .md.tool-image {
   flex: none;
