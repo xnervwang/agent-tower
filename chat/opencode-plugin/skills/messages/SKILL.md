@@ -8,7 +8,7 @@ tags: [conversation, message, agent-tower]
 
 # Message another conversation
 
-Use Agent Tower, the VS Code extension shared by Claude Code Plus, Codex Plus and Agent Tower, to reach conversations on this machine across VS Code windows and workspaces.
+Use Agent Tower, the VS Code extension that runs Claude Code, Codex and OpenCode conversations, to reach conversations on this machine across VS Code windows and workspaces.
 
 Send a message when the work needs another conversation to know or do something. For example, send a result the other conversation is waiting for, or pass on something the user asked you to tell it. Skip chat and unrequested progress reports.
 

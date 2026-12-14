@@ -7,8 +7,8 @@
  * The chat pages ship copies of Agent Tower's shared files: the work plan plugin's Python, the page fragments and a few
  * host modules, because shared/ is not packed and the plugin is copied into the agent's folder as one directory. Each
  * copy here has to be the same as the file it is copied from; a change goes into that file, then is copied over.
- * The skills' SKILL.md files are filled in for OpenCode from templates and plan_agent.py is the chat's own, so neither
- * is listed.
+ * plan_agent.py is the chat's own, so it is not listed. The skills' SKILL.md files are the shared templates with each
+ * {{name}} line filled from shared/plugin/opencode/, so each has to be what that fill gives.
  */
 const fs = require('fs');
 const path = require('path');
@@ -65,11 +65,41 @@ const COPIES = Object.freeze([
   ['chat/opencode-plugin/agent-work-plan/vendor/skillfind/skillfind/store.py', 'shared/vendor/skillfind/skillfind/store.py'],
 ]);
 
-module.exports = async ({ eq, root }) => {
+/* The skills of the OpenCode plugin, in chat/opencode-plugin/skills/. */
+const SKILLS = Object.freeze(['messages', 'retitle', 'skill-search', 'supervisor']);
+
+/** The skills under `dir` that are missing or are not their template filled with render() from shared/plugin/opencode/. */
+function staleSkills(dir, render, names = SKILLS) {
+  return names.filter((n) => {
+    try {
+      const want = render(fs.readFileSync(path.join(dir, 'shared', 'plugin', 'skills', n, 'SKILL.md'), 'utf8'),
+        fs.readFileSync(path.join(dir, 'shared', 'plugin', 'opencode', `${n}-skill.txt`), 'utf8'));
+      return fs.readFileSync(path.join(dir, 'chat', 'opencode-plugin', 'skills', n, 'SKILL.md'), 'utf8') !== want;
+    } catch (_) { return true; }
+  }).map((n) => `chat/opencode-plugin/skills/${n}/SKILL.md (fill shared/plugin/skills/${n}/SKILL.md from shared/plugin/opencode/${n}-skill.txt)`);
+}
+
+module.exports = async ({ eq, tmp, root }) => {
   const differ = COPIES.filter(([copy, from]) => {
     try { return !fs.readFileSync(path.join(root, copy)).equals(fs.readFileSync(path.join(root, from))); } catch (_) { return true; }
   }).map(([copy, from]) => `${copy} (copy ${from} over it)`);
   eq(differ, [], `the chat's ${COPIES.length} copies of shared files match their originals`);
+
+  const { render } = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
+  eq([fs.readdirSync(path.join(root, 'chat', 'opencode-plugin', 'skills')).sort(), staleSkills(root, render)], [[...SKILLS], []],
+    `each of the OpenCode plugin's ${SKILLS.length} skills is its shared template filled from shared/plugin/opencode/`);
+
+  const dir = tmp('opencode-skills');
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); };
+  put('shared/plugin/skills/a/SKILL.md', 'Use it.\n{{who}}\n');
+  put('shared/plugin/opencode/a-skill.txt', '=== who\nOpenCode conversations.\n');
+  put('chat/opencode-plugin/skills/a/SKILL.md', 'Use it.\nOpenCode conversations.\n');
+  const before = staleSkills(dir, render, ['a']);
+  put('chat/opencode-plugin/skills/a/SKILL.md', 'Use it.\nAgent Tower conversations.\n');
+  eq([before, staleSkills(dir, render, ['a']), staleSkills(dir, render, ['b']).length],
+    [[], ['chat/opencode-plugin/skills/a/SKILL.md (fill shared/plugin/skills/a/SKILL.md from shared/plugin/opencode/a-skill.txt)'], 1],
+    'and a skill whose text differs from its filled template, or that is missing, is reported');
 };
 
 module.exports.COPIES = COPIES;
+module.exports.SKILLS = SKILLS;
