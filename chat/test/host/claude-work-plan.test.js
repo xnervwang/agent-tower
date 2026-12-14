@@ -62,11 +62,10 @@ test('while Claude Code loads another copy of the plugin, a pass registers nothi
   t.plan.dispose();
 });
 
-test('a pass registers the plugin and writes config.json and the time zone, and writes no switch record', async () => {
+test('a pass registers the plugin and writes config.json and the time zone', async () => {
   const t = make();
   await t.plan.start();
   const dir = cw.planDir(t.config);
-  assert.equal(fs.existsSync(path.join(t.home, 'switch.json')), false);
   assert.deepEqual(t.calls(), [`plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
   const config = json(path.join(dir, 'config.json'));
   assert.deepEqual([config.enabled, config.brief, config.tellTimeZone, config.replyImages, config.skillSearch, config.extensionMarkers], [true, true, true, true, 'auto', [t.storage]]);

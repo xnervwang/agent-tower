@@ -22,7 +22,6 @@ const COPIED = Object.freeze([
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',
-  'src/switch-record.js',
   'src/token-mode.js',
   'chat/src/opencode',
   'chat/src/workplan',

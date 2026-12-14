@@ -16,7 +16,6 @@ const path = require('path');
 /* [copy, the file it is copied from], from the repository root. */
 const COPIES = Object.freeze([
   ['chat/src/shared/files.js', 'src/files.js'],
-  ['chat/src/shared/switch-record.js', 'src/switch-record.js'],
   ['chat/src/shared/source-ids.js', 'src/source-ids.js'],
   ['chat/src/shared/hook-settings.js', 'shared/host/hook-settings.js'],
   ['chat/src/shared/python-runtime.js', 'shared/host/python-runtime.js'],
@@ -27,7 +26,6 @@ const COPIES = Object.freeze([
   ['chat/src/shared/notice-time.js', 'src/notice-time.js'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_path.py', 'shared/plugin/hooks/plan_path.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/claude_data.py', 'shared/plugin/hooks/claude_data.py'],
-  ['chat/opencode-plugin/agent-work-plan/hooks/switch_record.py', 'shared/plugin/hooks/switch_record.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_common.py', 'shared/plugin/hooks/plan_common.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan-row.py', 'shared/plugin/hooks/plan-row.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/changes.py', 'shared/plugin/hooks/changes.py'],

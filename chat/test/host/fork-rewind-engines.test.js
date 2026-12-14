@@ -54,7 +54,7 @@ function sources(t, { fork, canFork = () => true }) {
   const regs = [];
   const all = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
     open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {},
-    env: {}, home, switchRecord: { read: () => 'legacy' }, ...(fork ? { fork } : {}) });
+    env: {}, home, ...(fork ? { fork } : {}) });
   t.after(() => all.dispose());
   return { codex: regs.find((s) => s.id === 'codex'), claude: regs.find((s) => s.id === 'claude-code') };
 }

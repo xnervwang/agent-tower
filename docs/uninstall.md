@@ -24,7 +24,7 @@ Then uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
-| `~/.agent-tower/` | The machine's switch record, `switch.json`, which says which parts of the Plus extensions' work Agent Tower has taken over; and the background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
+| `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
 | `~/.agent-tower/backup/plans-<time>/codex/` | The plans of Agent Tower's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |

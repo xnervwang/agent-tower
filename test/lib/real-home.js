@@ -3,8 +3,8 @@
 // All rights reserved.
 'use strict';
 /*
- * Keeps tests off the real home folder. The chat pages take Claude Code's plans over, register plugins with the real
- * claude program and write the machine's switch record, all under the home folder, so a test that starts them with the
+ * Keeps tests off the real home folder. The chat pages register plugins with the real claude program and write under
+ * ~/.agent-tower, all under the home folder, so a test that starts them with the
  * real one changes the user's setup. isolate() points HOME and every folder derived from it into a temporary folder;
  * snapshot() and changed() record and compare what the real home folder holds of Agent Tower's, so a run can say whether
  * it touched it. The real home folder is the account's (os.userInfo()), which no HOME a test sets moves.

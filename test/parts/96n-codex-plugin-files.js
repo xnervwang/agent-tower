@@ -40,7 +40,6 @@ const COPIES = Object.freeze([
   ['chat/codex-plugin/agent-work-plan/hooks/tell-reply-images.py', 'shared/plugin/hooks/tell-reply-images.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/tell-skill-search.py', 'shared/plugin/hooks/tell-skill-search.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/tell-time-zone.py', 'shared/plugin/hooks/tell-time-zone.py'],
-  ['chat/codex-plugin/agent-work-plan/hooks/switch_record.py', 'shared/plugin/hooks/switch_record.py'],
   ['chat/codex-plugin/agent-work-plan/vendor/skillfind/LICENSE.txt', 'shared/vendor/skillfind/LICENSE'],
   ['chat/codex-plugin/agent-work-plan/vendor/skillfind/skillfind/__init__.py', 'shared/vendor/skillfind/skillfind/__init__.py'],
   ['chat/codex-plugin/agent-work-plan/vendor/skillfind/skillfind/__main__.py', 'shared/vendor/skillfind/skillfind/__main__.py'],

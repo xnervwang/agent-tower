@@ -107,7 +107,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     onDidChange: () => ({ dispose() {} }),
   };
   const home = tmp('codex-rows-home');
-  /* Codex Plus's plan folder: the switch record leaves Codex to it. */
+  /* Codex's plan folder, Agent Tower's plugin's. */
   const planDir = path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-agent-tower');
   const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
     folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home });
