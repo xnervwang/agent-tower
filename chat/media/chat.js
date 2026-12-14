@@ -4060,7 +4060,7 @@
           else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); queueEditing = ''; paintAgentQueue(agentQueueNow || q); input.focus(); }
         });
         row.append(box);
-        setTimeout(() => { if (box.isConnected) { box.focus(); box.select(); } }, 0);
+        setTimeout(() => { if (box.isConnected) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } }, 0);
       } else {
         const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
         const text = el('span', 'chip-text', words);

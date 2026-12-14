@@ -2548,7 +2548,8 @@ body.vscode-light .rail-btn {
   border-radius: 6px;
 }
 .goal-chip {
-  display: flex;
+  display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: 4px;
   align-self: flex-start;
