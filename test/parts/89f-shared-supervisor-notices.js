@@ -23,9 +23,9 @@ module.exports = async ({ eq, root }) => {
   const notices = flat((skill.split(/^## Notices$/m)[1] || '').split(/^## /m)[0]);
   eq([['"Queued, not sent yet:"', 'exits 0', 'Do not send it again by any means', 'When a newer message replaces it',
     '"This message replaces your earlier one, which the panel had not taken yet"', 'after 30 minutes, you get a notice']
-    .filter((x) => step7.includes(x)),
-  ['the message you sent" and says the message "was not sent"', 'Send it again if it still applies',
-    '"it is unclear whether the message you sent"', 'send the message again only if it is missing',
+    .filter((x) => step7.includes(x)).concat(['the message you sent" and says the message "was not sent"', 'Send it again if it still applies']
+    .filter((x) => notices.includes(x))),
+  ['"it is unclear whether the message you sent"', 'send the message again only if it is missing',
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
     '"finished a turn the user started by typing in it directly, not through you"',
     '"Its plan says:"', '"Its reply began:"', 'Do not pass on a question the user answered there',

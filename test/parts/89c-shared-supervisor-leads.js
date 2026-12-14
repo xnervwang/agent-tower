@@ -187,7 +187,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const sent = await relay(d, LEAD, [M], { input: 'Run the tests again.\n', skip: [b, c] });
     const r = sent.asked[0] || {};
     eq([sent.code, sent.out.trim(), sent.asked.length, /^[0-9a-f-]{36}\.v4\.json$/.test(r.file || ''), r.action, r.to, r.steward, r.text, r.term, r.seq],
-      [0, 'Sent: it was typed into the conversation\'s message input and sent as the user\'s message.', 1, true, 'send', M, LEAD,
+      [0, 'Sent: it reached the conversation as the user\'s message.', 1, true, 'send', M, LEAD,
         'Run the tests again.', 3, 9],
       'the lead\'s message is written as <id>.v4.json with the conversation\'s lead term and a sequence number above every '
       + 'request for that conversation, including those already taken or being carried out');
@@ -197,7 +197,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([queued.code, queued.out.trim()], [0, 'Queued, not sent yet: the panel showing it did not answer within 10 seconds.'],
       'a message the window queued because its panel did not answer is reported as queued, and the script exits 0');
     const replaced = await relay(world(), LEAD, [M], { input: 'Run the tests again.\n', answer: () => ({ outcome: 'submitted', dropped: ['Wait for the build.'] }) });
-    eq([replaced.code, replaced.out.trim().split('\n')], [0, ['Sent: it was typed into the conversation\'s message input and sent as the user\'s message.',
+    eq([replaced.code, replaced.out.trim().split('\n')], [0, ['Sent: it reached the conversation as the user\'s message.',
       'This message replaces your earlier one, which the panel had not taken yet: "Wait for the build.".']],
     'a message sent while an earlier one waited for its panel says that the earlier one is dropped');
     const first = await relay(world({ noLeads: true }), LEAD, [M2], { input: 'Carry on.' });

@@ -95,7 +95,7 @@ function createSupervisorMarks({ file = null, log = () => {} } = {}) {
     stamp = now;
     if (next.size === ids.size && [...next].every((id) => ids.has(id))) return false;
     ids = next;
-    say(ids.size ? `supervisors in Claude Code Plus's table: ${[...ids].join(', ')}` : 'no supervisors in Claude Code Plus\'s table');
+    say(ids.size ? `supervisors in the supervisors' table: ${[...ids].join(', ')}` : 'no supervisors in the supervisors\' table');
     for (const fn of [...moved]) { try { fn(); } catch (e) { say(`a supervisor marks listener failed: ${(e && e.message) || e}`); } }
     return true;
   }

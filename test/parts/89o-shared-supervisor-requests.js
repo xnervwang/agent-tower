@@ -313,7 +313,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
         call: { tool: 'supervise_hand_over', text: 'Over to the night supervisor.', key: M } }))]],
     'steward-relay.py writes each of its plain message, rename, --take, --all, --take-lead and --hand-over requests with the fields it always had, '
       + 'and caller, "command" as via and the call as given');
-    eq(runs.map((r) => r.out), ['Sent: it was typed into the conversation\'s message input and sent as the user\'s message.', 'Renamed.', 'Done: submitted.',
+    eq(runs.map((r) => r.out), ['Sent: it reached the conversation as the user\'s message.', 'Renamed.', 'Done: submitted.',
       'Done: submitted.', 'Not done: submitted.', `Handed over: the note was sent to "Fix the build", and "Night supervisor" (${OBS}) leads it now; you observe it.`],
     'and prints what it always printed for the window\'s answer');
   }
