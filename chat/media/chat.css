@@ -3971,3 +3971,40 @@ body.read-only #composer {
 body.read-only #welcome {
   display: none;
 }
+
+/* Codex's Plan and IDE context toggles beside the model: pills with an icon, lit while on (media/codex-turn.js). */
+#tools .turn-toggle {
+  gap: 4px;
+  cursor: pointer;
+}
+#tools .turn-toggle .codicon {
+  font-size: 12px;
+}
+#tools .turn-toggle.on {
+  background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
+}
+#tools .turn-toggle:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+/* Implement this plan? over the box once a turn in plan mode proposed one, as Codex's panel asks it. */
+#implementAsk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+#implementAsk[hidden] {
+  display: none;
+}
+#implementAsk .implement-q {
+  flex: 1 1 auto;
+  font-weight: 600;
+}

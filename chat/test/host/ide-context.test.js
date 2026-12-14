@@ -1,0 +1,45 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* The IDE context a Codex conversation's messages carry (src/host/ide-context.js): its words, and what it reads. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createIdeContext, ideContextText, MAX_SELECTION } = require('../../src/host/ide-context');
+
+test('the text is written as Codex\'s panel writes it', () => {
+  assert.equal(ideContextText({ active: 'src/a.js', selection: 'const a = 1;', tabs: [{ label: 'a.js', path: 'src/a.js' }, { label: 'b.md', path: 'docs/b.md' }] }),
+    '# Context from my IDE setup:\n\n## Active file: src/a.js\n\n## Active selection of the file:\nconst a = 1;\n## Open tabs:\n- a.js: src/a.js\n- b.md: docs/b.md');
+  assert.equal(ideContextText({ active: 'src/a.js', tabs: [] }), '# Context from my IDE setup:\n\n## Active file: src/a.js\n', 'no selection, no section for it');
+  assert.equal(ideContextText({ tabs: [{ label: 'b.md', path: 'docs/b.md' }] }), '# Context from my IDE setup:\n\n## Open tabs:\n- b.md: docs/b.md');
+  assert.equal(ideContextText({}), '', 'nothing to say, nothing sent');
+  const many = Array.from({ length: 8 }, (_, i) => ({ label: `f${i}`, path: `f${i}` }));
+  assert.equal(ideContextText({ tabs: many }).split('\n').filter((l) => l.startsWith('- ')).length, 5, 'at most five tabs');
+  assert.equal(ideContextText({ active: 'a', selection: 'x'.repeat(MAX_SELECTION + 10) }).split('\n')[5].length, MAX_SELECTION);
+});
+
+function editor(file, selected = '') {
+  return { document: { uri: { scheme: 'file', fsPath: file }, getText: () => selected }, selection: { isEmpty: !selected } };
+}
+
+test('it reads the file the user was in, its selection and the files activated last, relative to the folders', async () => {
+  const changed = [];
+  let onActive = null;
+  const a = editor('/w/app/src/a.js', 'let x;');
+  const vscode = { window: { activeTextEditor: editor('/w/app/README.md'), onDidChangeActiveTextEditor: (fn) => { onActive = fn; return { dispose() {} }; } } };
+  const store = new Map();
+  const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
+  const ide = createIdeContext({ vscode, memo, selection: { lastEditor: () => a }, folders: () => ['/w/app'] });
+  ide.onDidChange((v) => changed.push(v));
+  onActive(editor('/elsewhere/notes.txt'));
+  onActive(a);
+  assert.equal(ide.on(), true, 'on until turned off');
+  assert.equal(ide.text('/w/app'),
+    '# Context from my IDE setup:\n\n## Active file: src/a.js\n\n## Active selection of the file:\nlet x;\n## Open tabs:\n- a.js: src/a.js\n- notes.txt: /elsewhere/notes.txt\n- README.md: README.md');
+  await ide.set(false);
+  assert.deepEqual([ide.on(), changed], [false, [false]]);
+  await ide.set(true);
+  assert.equal(ide.on(), true);
+  ide.dispose();
+});

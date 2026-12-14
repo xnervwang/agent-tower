@@ -29,7 +29,8 @@
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Plus's temporary conversations: which tabs get an hourglass, and deleting them
  *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
- *   src/host/rewind.js            rewinding a conversation to before one of the user's messages (OpenCode 2)
+ *   src/host/rewind.js            rewinding a conversation to before one of the user's messages
+ *   src/host/ide-context.js       the IDE context a Codex conversation's messages carry while its toggle is on
  *   src/host/reply-images.js      reads the local image files a reply shows
  *   src/host/conversation-links.js   links to the conversations a reply names
  *   src/host/trust-gate.js        what the commands, the chat tabs and the view do before the workspace is trusted
@@ -86,6 +87,7 @@ const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
+const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
 const { createPlanAsks, dotOf } = require('./src/host/plan-asks');
 const { createWindowStates } = require('./src/host/window-states');
@@ -583,6 +585,10 @@ function start(context, log, gate, channel, core) {
   const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
+  /* One IDE context toggle for every chat page; each page that shows it hears a change. */
+  const ideContext = createIdeContext({ vscode, memo, selection,
+    folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath) });
+  subs.push(ideContext);
 
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
@@ -660,6 +666,9 @@ function start(context, log, gate, channel, core) {
         },
       },
       forkFrom: backend.canForkBefore(entry.id) ? (target) => forkFromMessage(entry.id, target) : undefined,
+      /* Codex's Branch in new chat: the copy through a reply's turn, named as Codex's panel names it. */
+      branch: typeof conv.forkThrough === 'function' ? (turnId) => branchThrough(entry.id, conv, turnId) : undefined,
+      ideContext,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
@@ -839,6 +848,15 @@ function start(context, log, gate, channel, core) {
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}`);
+    return openSession(f.id);
+  }
+
+  async function branchThrough(id, conv, turnId) {
+    const f = await conv.forkThrough(turnId);
+    if (!f || !f.id) throw new Error('Codex did not return the new conversation.');
+    titleRecords.noteCreated(f.id);
+    if (f.cwd) folders.set(f.id, f.cwd);
+    log(`branched ${id} through turn ${turnId} as ${f.id}`);
     return openSession(f.id);
   }
 

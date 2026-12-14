@@ -94,6 +94,17 @@
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
  *              `busy` says the conversation is being opened again, and Retry waits meanwhile
  *   retry      called when the banner's Retry is pressed ('retry')
+ *   ideContext { on(), set(on), onDidChange(fn), text(cwd) }: the IDE context toggle for a conversation whose agent takes
+ *              it (attachments().ideContext, Codex's): on() and set() keep the one setting every page shares, text(cwd)
+ *              writes the editor's state as the agent is told it, sent with each message as `extra.ideContext` while
+ *              the toggle is on ('ideContext' { shown, on } out, 'setIdeContext' { on } back)
+ *   branch     (turnId) => Promise: Codex's Branch in new chat under a reply ('branch' { itemId }), a new conversation
+ *              with everything through that reply's turn, opened in a tab of its own; for a conversation with
+ *              forkThrough()
+ *
+ * For a conversation with implementPlan() (Codex's plan mode), 'implementPlan' asks it to carry out the plan it
+ * proposed, as Implement this plan? in Codex's panel; 'savePlan' { text } saves a proposed plan as PLAN.md where the
+ * user picks, beside the conversation's folder to start with.
  *
  * A long transcript's replay begins with an earlierHistory event (view-model's `earlier`); the page then offers Load
  * earlier messages ('loadEarlier'), when the conversation has history(). The panel keeps the events its view was
@@ -173,6 +184,8 @@ const codexPolicy = require('../host/codex-policy');
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
   detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
+const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
 
@@ -377,6 +390,8 @@ class ChatPanel {
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
     this.readOnly = readOnlyOf(opts.readOnly);
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
+    this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
+    this.branch = typeof opts.branch === 'function' ? opts.branch : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -434,6 +449,9 @@ class ChatPanel {
     }
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
       this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else this.postMap(); })));
+    }
+    if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
+      this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
     }
   }
 
@@ -500,6 +518,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
     <div id="ctxBox" role="dialog" aria-label="Context usage" hidden></div>
     <div id="queued"></div>
     <div id="note" hidden></div>
+    <div id="implementAsk" role="group" aria-label="Implement this plan?" hidden><span class="implement-q">Implement this plan?</span><button class="implement-yes primary" type="button">Yes</button><button class="implement-no secondary" type="button">No</button></div>
     <div id="menu" role="listbox" hidden></div>
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
@@ -512,7 +531,9 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
         <span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>
+        <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
+        <button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>
         <span class="spacer"></span>
         <button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button>
         <button id="sound" class="tool-btn" type="button" hidden></button>
@@ -532,6 +553,7 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
+<script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
@@ -963,7 +985,27 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: !!this.loadImage, connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function' });
+      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
+      implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch });
+    this.postIdeContext();
+  }
+
+  /* Whether the conversation's agent takes the IDE context, and the toggle every page shares is on. */
+  ideContextShown() {
+    return !!this.ideContext && this.read('attachments', {}).ideContext === true;
+  }
+  ideContextOn() {
+    if (!this.ideContextShown()) return false;
+    try { return this.ideContext.on() !== false; } catch (_) { return false; }
+  }
+  postIdeContext() {
+    const shown = this.ideContextShown();
+    this.post({ type: 'ideContext', shown, on: shown && this.ideContextOn() });
+  }
+  /* The IDE context for a message, '' when the toggle is off or there is nothing to say. */
+  ideContextText() {
+    if (!this.ideContextOn()) return '';
+    try { return String(this.ideContext.text((this.conversation && this.conversation.cwd) || '') || ''); } catch (_) { return ''; }
   }
 
   /* Whether the conversation's agent takes words with a denial (DENY_MESSAGE_ENGINES). */
@@ -1231,6 +1273,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.readOnly) break;
         const text = String(msg.text || '');
         const extra = this.extraOf(msg);
+        const ide = this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images or a selection added with its
            button. The file or selection the editor offers on its own does not count. */
         const attached = (extra.images && extra.images.length) || (Array.isArray(msg.selections) && msg.selections.length);
@@ -1239,7 +1282,24 @@ ${hl}<script src="${media('kit.js')}"></script>
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         }
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
-          .then(() => (Object.keys(extra).length ? this.conversation.send(text, extra) : this.conversation.send(text))).catch((err) => this.showError(err));
+          .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
+          .catch((err) => this.showError(err));
+        break;
+      }
+      case 'setIdeContext':
+        if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
+        break;
+      case 'implementPlan':
+        this.implementPlan();
+        break;
+      case 'savePlan':
+        this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
+        break;
+      case 'branch': {
+        const item = this.branch && this.state.items.find((it) => it.id === String(msg.itemId || ''));
+        if (!item || !item.turn) break;
+        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before branching.')); break; }
+        Promise.resolve().then(() => this.branch(item.turn)).catch((err) => this.showError(err));
         break;
       }
       case 'question':
@@ -1443,6 +1503,29 @@ ${hl}<script src="${media('kit.js')}"></script>
       default:
         break;
     }
+  }
+
+  /* Implement this plan?: the conversation leaves plan mode and carries out the plan it proposed. The page is sent the
+     options again, as the mode changed. */
+  implementPlan() {
+    if (typeof this.conversation.implementPlan !== 'function') return;
+    if (this.state.status !== 'idle') { this.showError(new Error('Wait for the turn to end before implementing the plan.')); return; }
+    const again = () => { if (!this.disposed) { this.options = this.readOptions(); this.postOptions(); } };
+    Promise.resolve().then(() => this.conversation.implementPlan()).then(again, (err) => { this.showError(err); again(); });
+    setTimeout(again, 0);
+  }
+
+  /* Saves a proposed plan where the user picks, PLAN.md in the conversation's folder to start with. */
+  async savePlan(text) {
+    const w = this.vscode.window;
+    if (!text || !w || typeof w.showSaveDialog !== 'function') return false;
+    const cwd = (this.conversation && this.conversation.cwd) || '';
+    const uri = await w.showSaveDialog({ ...(cwd ? { defaultUri: this.vscode.Uri.file(path.join(cwd, 'PLAN.md')) } : {}), filters: { Markdown: ['md'] }, saveLabel: 'Save Plan' });
+    if (!uri) return false;
+    const fsApi = this.vscode.workspace && this.vscode.workspace.fs;
+    if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
+    else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
+    return true;
   }
 
   /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every

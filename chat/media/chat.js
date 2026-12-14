@@ -13,7 +13,7 @@
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
  *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
- *               earlier, compact },
+ *               earlier, compact, implementPlan, savePlan, branch }, ideContext { shown, on },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -32,7 +32,8 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo.
+ *               dropFiles { paths }, loadEarlier, compact, meterInfo, setIdeContext { on }, implementPlan, savePlan { text },
+ *               branch { itemId }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -788,6 +789,7 @@
   const A = window.ChatAsks;
   const R = window.ChatRing;
   const X = window.ChatExtras;
+  const T = window.ChatTurn;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   /* The coloured HTML of the latest code blocks, since a reply that is still streaming is drawn again as it grows; the
      block it is still writing stays plain until it is closed (drawEntry). */
@@ -845,6 +847,12 @@
   const outlineFilter = outlineEl.querySelector('.outline-filter');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
   const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
+  /* Codex's Plan and IDE context toggles beside the model, and its question once a plan is proposed. */
+  const planBtn = $('planToggle');
+  const ideBtn = $('ideCtx');
+  const implementBox = $('implementAsk');
+  /* The IDE context toggle's state from the host ('ideContext'). */
+  let ideState = { shown: false, on: true };
   const ring = $('ring');
   const ringFill = ring.querySelector('.fill');
   const ringLabel = el('span', 'ring-label');
@@ -939,6 +947,8 @@
   /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
      'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`. */
   const kept = api.getState() || {};
+  /* The plans Implement this plan? was answered for. */
+  const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
   let subView = C.savedSubagentView(kept);
   /* Whether the page has drawn a reset since it loaded, so a subagent the saved filter names can be looked for. */
@@ -1776,8 +1786,9 @@
   /* The words an image a call made is described by: the prompt it was made from, as the row's line has it. */
   const summarizedPrompt = (item) => String((item && item.summary) || 'Generated image').slice(0, 300);
 
-  /* A plan Codex proposes, as its own page draws it: a card titled Plan with its Markdown, a copy button and a button that
-     folds it to its title. A long plan shows its start until Expand plan; the card watches its size to know. */
+  /* A plan Codex proposes, as its own page draws it: a card titled Plan with its Markdown, buttons that save it as PLAN.md
+     (while the host can, caps.savePlan) and copy it, and one that folds it to its title. A long plan shows its start
+     until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
   function createPlan(entry) {
@@ -1797,7 +1808,12 @@
     entry.foldBtn = el('button', 'plan-act plan-fold');
     entry.foldBtn.type = 'button';
     entry.foldBtn.append(icon('chevron-up'));
-    top.append(entry.label, entry.state, entry.copyBtn, entry.foldBtn);
+    entry.saveBtn = el('button', 'plan-act plan-save');
+    entry.saveBtn.type = 'button';
+    entry.saveBtn.title = 'Download the plan as PLAN.md';
+    entry.saveBtn.setAttribute('aria-label', 'Download the plan as PLAN.md');
+    entry.saveBtn.append(icon('desktop-download'));
+    top.append(entry.label, entry.state, entry.saveBtn, entry.copyBtn, entry.foldBtn);
     entry.body = el('div', 'md plan-md');
     entry.moreBtn = el('button', 'plan-more');
     entry.moreBtn.type = 'button';
@@ -1811,6 +1827,7 @@
       entry.copyBtn.replaceChildren(icon('check'));
       setTimeout(() => { entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy')); }, 1500);
     });
+    entry.saveBtn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'savePlan', text: (entry.item && entry.item.text) || '' }); });
     entry.foldBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planFolded = !entry.planFolded; paintPlan(entry); });
     entry.moreBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planWhole = !entry.planWhole; paintPlan(entry); });
     planOf.set(entry.body, entry);
@@ -1835,6 +1852,7 @@
     entry.el.classList.toggle('plan-folded', folded);
     entry.el.classList.toggle('plan-whole', !!entry.planWhole);
     entry.body.hidden = folded;
+    entry.saveBtn.hidden = !caps.savePlan || !(entry.item && entry.item.text) || (entry.item && entry.item.state === 'running');
     entry.foldBtn.replaceChildren(icon(folded ? 'chevron-down' : 'chevron-up'));
     entry.foldBtn.title = folded ? 'Show the plan' : 'Fold the plan to its title';
     entry.foldBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -2347,15 +2365,19 @@
   function showReplyForks() {
     const idle = !!head && head.status === 'idle';
     const whole = hostCommands.some((c) => c.name === 'fork');
-    const key = `${idle} ${caps.forkFrom} ${whole} ${ordered.length}`;
+    const key = `${idle} ${caps.forkFrom} ${caps.branch} ${whole} ${ordered.length}`;
     if (key === replyForkKey) return;
     replyForkKey = key;
-    const rows = ordered.map((e) => ({ id: e.item ? e.item.id : '', kind: e.item ? e.item.kind : '', reply: !!e.branchBtn }));
-    const to = X.replyForks(rows, { idle, before: caps.forkFrom, whole });
+    const rows = ordered.map((e) => ({ id: e.item ? e.item.id : '', kind: e.item ? e.item.kind : '', reply: !!e.branchBtn, turn: e.item ? e.item.turn : '' }));
+    /* A Codex conversation's replies branch through their turn (Branch in new chat), once that turn ended as it should. */
+    const ended = new Set(ordered.filter((e) => e.item && e.item.kind === 'figures' && e.item.reason !== 'aborted' && e.item.reason !== 'error').map((e) => e.item.turn));
+    const to = caps.branch ? T.branchTurns(rows, { idle, ended }) : X.replyForks(rows, { idle, before: caps.forkFrom, whole });
     for (const e of ordered) {
       if (!e.branchBtn) continue;
       e.branchTo = (e.item && to.get(e.item.id)) || null;
       e.branchBtn.hidden = !e.branchTo;
+      const title = caps.branch ? T.BRANCH_TITLE : X.BRANCH_TITLE;
+      if (e.branchBtn.title !== title) { e.branchBtn.title = title; e.branchBtn.setAttribute('aria-label', title); }
     }
   }
   function paintMark(host) {
@@ -3494,6 +3516,7 @@
     showRewinds();
     showReplyForks();
     paintEarlier();
+    paintImplement();
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
@@ -4427,7 +4450,60 @@
     paintModelBtn(!lastModels);
     paintRing();
     if (!modelMenu.hidden) renderEffort();
+    paintTurnControls();
   }
+
+  /* ---------- Codex's plan mode and IDE context (media/codex-turn.js) ---------- */
+
+  function paintTurnControls() {
+    const p = T.planToggle(lastOptions);
+    planBtn.hidden = !p.shown;
+    planBtn.classList.toggle('on', p.on);
+    planBtn.setAttribute('aria-pressed', p.on ? 'true' : 'false');
+    planBtn.title = p.title;
+    planBtn.lastChild.textContent = p.label;
+    const i = T.ideToggle(ideState);
+    ideBtn.hidden = !i.shown;
+    ideBtn.classList.toggle('on', i.on);
+    ideBtn.setAttribute('aria-pressed', i.on ? 'true' : 'false');
+    ideBtn.title = i.title;
+    placeholder();
+    paintImplement();
+  }
+  /* Implement this plan? over the box, for the plan the last turn proposed in plan mode; only the log's rows after
+     your last message are read. */
+  function paintImplement() {
+    const tail = [];
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const it = ordered[i].item;
+      if (!it) continue;
+      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
+      if (it.kind === 'user') break;
+    }
+    const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    if (implementBox.dataset.plan === id && implementBox.hidden === !id) return;
+    implementBox.dataset.plan = id;
+    implementBox.hidden = !id;
+  }
+  function answerPlan(yes) {
+    const id = implementBox.dataset.plan || '';
+    if (!id) return;
+    planAnswered.add(id);
+    api.setState({ ...(api.getState() || {}), planAnswered: [...planAnswered].slice(-50) });
+    if (yes) api.postMessage({ type: 'implementPlan' });
+    paintImplement();
+  }
+  implementBox.querySelector('.implement-yes').addEventListener('click', () => answerPlan(true));
+  implementBox.querySelector('.implement-no').addEventListener('click', () => answerPlan(false));
+  planBtn.addEventListener('click', () => {
+    const value = T.planToggleValue(lastOptions);
+    if (value) api.postMessage({ type: 'setOption', id: T.PLAN_OPTION, value });
+  });
+  ideBtn.addEventListener('click', () => {
+    ideState = { ...ideState, on: !T.ideToggle(ideState).on };
+    paintTurnControls();
+    api.postMessage({ type: 'setIdeContext', on: ideState.on });
+  });
 
   for (const [id, sel] of Object.entries(optionSels)) {
     sel.addEventListener('change', () => {
@@ -4448,6 +4524,7 @@
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     const more = [];
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
@@ -4644,6 +4721,9 @@
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
+    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : 'Turn plan mode on: Codex works out a plan with you before it changes anything', 'checklist', planBtn);
+    button('ide', T.ideToggle(ideState).on ? 'Stop telling Codex the state of the editor with each message'
+      : "Tell Codex the editor's file, selection and the files opened last with each message", 'code', ideBtn);
     return list;
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
@@ -5021,7 +5101,8 @@
     if (branch) {
       const entry = nodes.get(branch.closest('[data-id]').dataset.id);
       const to = entry && entry.branchTo;
-      if (to && to.whole) api.postMessage({ type: 'pageCommand', name: 'fork' });
+      if (to && to.turn) api.postMessage({ type: 'branch', itemId: entry.item.id });
+      else if (to && to.whole) api.postMessage({ type: 'pageCommand', name: 'fork' });
       else if (to && to.before) api.postMessage({ type: 'forkFrom', itemId: to.before, branch: true });
       return;
     }
@@ -5326,8 +5407,9 @@
     } else if (m.type === 'caps') {
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
+      for (const e of nodes.values()) if (e.plan) paintPlan(e);
       paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);
@@ -5337,6 +5419,10 @@
       showRewinds();
       showReplyForks();
       paintEarlier();
+      paintTurnControls();
+    } else if (m.type === 'ideContext') {
+      ideState = { shown: m.shown === true, on: m.on !== false };
+      paintTurnControls();
     } else if (m.type === 'sound') {
       sound = { shown: m.shown === true, on: m.on === true };
       paintSound();
