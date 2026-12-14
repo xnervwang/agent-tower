@@ -4,10 +4,11 @@
 
 /* The history list's box (history-list.js), over the chat page or the sidebar's empty page. Its rows are the session
    list's (src/page/session-row.css); what they take from the Conversations view's own page is set here, inside the box.
-   The box is a widget of VS Code's kind: the quick input's colours, an 8 px corner and the widget shadow. */
+   The box is a widget of VS Code's kind: the quick input's colours, an 8 px corner and the widget shadow. As Claude
+   Code's session history, it is at most 480 px wide and keeps to the right, under the button that opened it. */
 .hl-root {
   --hl-bg: var(--vscode-quickInput-background, var(--vscode-editorWidget-background, var(--vscode-sideBar-background)));
-  position: fixed; z-index: 60; top: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; box-sizing: border-box;
+  position: fixed; z-index: 60; top: 8px; right: 8px; width: min(480px, calc(100vw - 16px)); display: flex; flex-direction: column; box-sizing: border-box;
   max-height: 480px; padding: 4px; border-radius: 8px; background: var(--hl-bg); color: var(--vscode-quickInput-foreground, var(--vscode-foreground));
   border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, #00000059);
   font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px); user-select: none;

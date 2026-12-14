@@ -173,13 +173,16 @@
     mark(input.value.trim() && at < 0 && rows.length ? 0 : at, false);
   }
 
-  /* `where` 'top' puts the box at the page's top, as under the sidebar's title bar; 'bottom' just above the message box,
-     whose history button opened it. */
+  /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar; 'bottom' just above the message
+     box, whose history button opened it, its right edge at the box's. */
   function place(where) {
     const dock = document.getElementById('bottom');
     const above = where === 'bottom' && dock ? Math.max(8, Math.round(window.innerHeight - dock.getBoundingClientRect().top + 8)) : 0;
+    const form = above ? document.getElementById('composer') : null;
+    const right = form ? Math.max(8, Math.round(window.innerWidth - form.getBoundingClientRect().right)) : 0;
     box.classList.toggle('hl-bottom', !!above);
     box.style.bottom = above ? `${above}px` : '';
+    box.style.right = right ? `${right}px` : '';
     box.style.maxHeight = `${Math.max(160, Math.min(480, window.innerHeight - 16 - above))}px`;
   }
 
