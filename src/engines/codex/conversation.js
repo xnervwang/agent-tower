@@ -52,9 +52,11 @@
  * with the command's item started and not completed, and its item/completed comes when the process exits, with the
  * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
  * 'done' once it exits; its late end is the toolResult of the call already drawn, never a new call, which would start a
- * turn on the page that no turnEnd closes. Codex lists these commands with thread/backgroundTerminals/list and stops one
- * with thread/backgroundTerminals/terminate (backgroundWork(), checkBackground(), stopBackground()). They run inside
- * the app-server, so one that exits takes them with it.
+ * turn on the page that no turnEnd closes. Codex lists these commands with thread/backgroundTerminals/list, stops one
+ * with thread/backgroundTerminals/terminate and all of them with thread/backgroundTerminals/clean (backgroundWork(),
+ * checkBackground(), stopBackground(), stopAllBackground()). They run inside the app-server, so one that exits takes
+ * them with it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops
+ * them all.
  *
  * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
  * detached command's end (src/engines/codex/background.js): its turnStart is `unsolicited`, and its text a `synthetic`
@@ -178,6 +180,8 @@ const ENDED_KEPT = 50;
 const GONE_KEPT = 200;
 /* Pages of thread/backgroundTerminals/list read at most. */
 const TERMINAL_PAGES = 5;
+/* Pages of a conversation's sub-agents (thread/list) read at most when it is stopped. */
+const SUBAGENT_PAGES = 5;
 /* An app-server that does not have a method answers with one of these. */
 const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
@@ -366,6 +370,15 @@ function createConversation(opts) {
   };
   /* Whether this app-server lists background terminals; false once it has answered that it has no such method. */
   let terminals = true;
+  /* The commands thread/backgroundTerminals/clean stopped, until their item/completed: Codex answers the clean, and a
+     list read after it no longer has them, before that item comes, which is still the late end of their call. */
+  const cleaned = new Set();
+  const noteCleaned = (key) => {
+    cleaned.add(key);
+    while (cleaned.size > GONE_KEPT) cleaned.delete(cleaned.values().next().value);
+  };
+  /* Set when the user stops a turn whose turn/start Codex has not answered yet: it is stopped once Codex names it. */
+  let stopOnStart = false;
   /* Set while a turn from sendNotice() is starting: its turnStart is the next one. */
   let noticeText = null;
   /* The turn/start requests on their way, before their answer says which turn they began. */
@@ -576,6 +589,23 @@ function createConversation(opts) {
     return { ok: false, said: 'It had already ended.' };
   }
 
+  /* Stops every command the conversation left running, as Codex's panel's "Stop all background terminals" does:
+     thread/backgroundTerminals/clean, which stops all of them, and then the list is read again (checkBackground). Each
+     stopped command ends with its call's result, failed, as its item/completed comes. Promise of { ok, said }, as
+     stopBackground's. */
+  async function stopAllBackground() {
+    if (server.exited) { settleLeft(); return { ok: true, said: '' }; }
+    for (const key of left.keys()) noteCleaned(key);
+    try {
+      await server.request('thread/backgroundTerminals/clean', { threadId: id });
+    } catch (e) {
+      for (const key of left.keys()) cleaned.delete(key);
+      return { ok: false, said: unknownMethod(e) ? 'This Codex cannot stop the commands it left running.' : `Codex could not stop them: ${e.message}` };
+    }
+    await checkBackground();
+    return { ok: true, said: '' };
+  }
+
   /* An item of a turn that has ended: a command left running ends with its call's result and the end of its
      background work; any other item gives at most its call's result. Either way no new call is drawn. */
   function lateItem(method, p) {
@@ -606,14 +636,22 @@ function createConversation(opts) {
     if (turnId) turnStatus = last ? 'waiting' : 'working';
   }
 
+  /* Answers every request still waiting: with `action` 'cancel' as a turn ends or the conversation closes; with 'stop'
+     as the user stops the conversation, each as Codex's panel answers it then: an approval declined, a request for
+     permissions granted nothing, a request for input with no answers, an MCP server's request declined. Returns how many
+     it answered. */
   function settleAll(action) {
+    const stop = action === 'stop';
+    const count = pending.size;
     for (const [requestId, p] of [...pending]) {
       pending.delete(requestId);
       if (p.timer) clearTimeout(p.timer);
-      p.resolve(p.answerFor(action));
-      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action });
+      const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';
+      p.resolve(p.answerFor(a));
+      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a });
     }
     refreshWaiting();
+    return count;
   }
 
   function inputOf(text, extra = {}) {
@@ -718,8 +756,10 @@ function createConversation(opts) {
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
       if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+      if (stopOnStart) { stopOnStart = false; if (started && !ended.has(started)) interruptTurn(started); }
     } catch (e) {
       starting--;
+      stopOnStart = false;
       answered('');
       const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
@@ -1072,14 +1112,65 @@ function createConversation(opts) {
     return ev;
   }
 
-  /* Stops the running turn; what the engine's parts do first (opts.beforeAbort: an active goal is paused, so that Codex
-     does not start its next turn) comes before turn/interrupt. */
+  const interruptTurn = (tid) => server.request('turn/interrupt', { threadId: id, turnId: tid }).catch((e) => log(`codex turn/interrupt: ${e.message}`));
+
+  /*
+   * The user stops the conversation, as Codex's panel stops one. What the engine's parts do first (opts.beforeAbort: an
+   * active goal is paused, so that Codex does not start its next turn toward it) comes before anything else; then each
+   * request still waiting is answered (settleAll('stop')). With a turn running, turn/interrupt stops it: Codex ends the
+   * turn at once, and the commands it runs go on as background work, as Codex leaves them. A turn whose turn/start Codex
+   * has not answered yet is stopped once it has. With no turn, thread/backgroundTerminals/clean stops every command the
+   * conversation left running, and the list is read again. Either way the turns its sub-agents still run are stopped
+   * after (stopSubagents). Resolves once all that is through; it never rejects.
+   */
   function abort() {
     for (const q of queued.splice(0)) q.resolve({ type: 'turnEnd', turnId: '', reason: 'aborted', at: now() });
-    if (!turnId) return;
     const stopping = turnId;
+    const onItsWay = !stopping && starting > 0;
+    if (onItsWay) stopOnStart = true;
     const first = typeof opts.beforeAbort === 'function' ? Promise.resolve().then(opts.beforeAbort).catch((e) => log(`before the stop: ${e.message}`)) : Promise.resolve();
-    first.then(() => server.request('turn/interrupt', { threadId: id, turnId: stopping })).catch((e) => log(`codex turn/interrupt: ${e.message}`));
+    return first.then(async () => {
+      /* The answers go to Codex before the stop, as Codex's panel sends them: each is written once its request's
+         promise settles, before the next turn of the event loop. */
+      if (settleAll('stop')) await new Promise((r) => setImmediate(r));
+      if (stopping) await interruptTurn(stopping);
+      else if (!onItsWay) await stopAllBackground().then((r) => { if (!r.ok) log(`codex stop of ${id}'s background terminals: ${r.said}`); });
+      await stopSubagents();
+    }).catch((e) => log(`codex stop of ${id}: ${e.message}`));
+  }
+
+  /*
+   * The turns this conversation's sub-agents still run, at any depth, as Codex's panel stops them after a stop: each
+   * sub-agent it knows of (`children`, from its turns' events) and each Codex lists as spawned under it (thread/list with
+   * ancestorThreadId, which gives descendants at any depth) whose status is active, gets turn/interrupt when its latest
+   * turn is in progress. A sub-agent listed and not active is left alone; one known and not listed is asked.
+   */
+  async function stopSubagents() {
+    if (server.exited) return;
+    const s = server;
+    const listed = new Map();
+    try {
+      let cursor = null;
+      for (let i = 0; i < SUBAGENT_PAGES; i++) {
+        const r = await s.request('thread/list', { ancestorThreadId: id, sourceKinds: ['subAgentThreadSpawn'], sortKey: 'created_at', sortDirection: 'desc',
+          limit: 200, useStateDbOnly: true, ...(cursor ? { cursor } : {}) });
+        for (const t of (r && Array.isArray(r.data) ? r.data : [])) if (t && t.id && String(t.id) !== id) listed.set(String(t.id), t);
+        cursor = r && r.nextCursor;
+        if (!cursor) break;
+      }
+    } catch (e) {
+      log(`codex thread/list of ${id}'s sub-agents: ${e.message}`);
+    }
+    const ids = new Set([...children.keys(), ...listed.keys()]);
+    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map(async (child) => {
+      try {
+        const r = await s.request('thread/turns/list', { threadId: child, limit: 1, itemsView: 'notLoaded' });
+        const last = r && Array.isArray(r.data) ? r.data[0] : null;
+        if (last && last.id && last.status === 'inProgress') await s.request('turn/interrupt', { threadId: child, turnId: String(last.id) });
+      } catch (e) {
+        log(`codex stop of sub-agent ${child}: ${e.message}`);
+      }
+    }));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
@@ -1271,7 +1362,9 @@ function createConversation(opts) {
     if ((method === 'item/started' || method === 'item/completed') && p.item) {
       const key = String(p.item.id || '');
       const of = String(p.turnId || '');
-      if (left.has(key) || (of && of !== turnId && ended.has(of))) { lateItem(method, p); return; }
+      /* A command the clean stopped is forgotten there with its item/completed, whichever way it comes. */
+      const stoppedByClean = method === 'item/completed' && cleaned.delete(key);
+      if (stoppedByClean || left.has(key) || (of && of !== turnId && ended.has(of))) { lateItem(method, p); return; }
       if (p.item.type === 'commandExecution' && key) noteCommand(method, p);
     }
     if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'fileChange') items.set(String(p.item.id), p.item);
@@ -1498,6 +1591,8 @@ function createConversation(opts) {
     /* Stops the command of backgroundWork() whose id is `itemId`: Promise of { ok, said }, `said` a sentence for the user
        when nothing was stopped. */
     stopBackground,
+    /* Stops every command of backgroundWork() at once: Promise of { ok, said }, as stopBackground's. */
+    stopAllBackground,
     sendNotice,
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
