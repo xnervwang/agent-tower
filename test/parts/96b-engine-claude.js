@@ -1052,7 +1052,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   let chans = [channel('Fake')];
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: '99999999-9999-4999-8999-999999999999' };
   const storageDir = tmp('claude-storage');
-  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {} });
+  /* Bypass permissions is allowed, as the window's settings allow it, so that its mode can be checked. */
+  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {}, claudeSettings: () => ({ allowDangerouslySkipPermissions: true }) });
   const cwd = tmp('claude-conv-cwd');
   const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
   const starts = () => records().filter((r) => r.args);
@@ -1079,13 +1080,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const turn = evs.filter((e) => !['commands', 'options', 'pending'].includes(e.type));
       eq([c.engine, end.type, end.reason, text, turn[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
         'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
-      eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').values[0].name], ['claude/claude-fake-1', 'medium', 'Default (Medium)'],
-        'the first turn of a new conversation names the model and the effort the program runs with, none having been chosen, and the effort option\'s Default says that level');
+      eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values.map((v) => v.name)], ['claude/claude-fake-1', 'medium', 'medium', ['Low', 'Medium', 'High']],
+        'the first turn of a new conversation names the model and the effort the program runs with, none having been chosen, and the effort option lights that level among the model\'s levels, named as Claude Code\'s panel names them');
       const s = starts()[0] || { args: [], env: {} };
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', ',low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions']], 'claude/claude-fake-1', 'idle'],
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,auto,bypassPermissions'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
         'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
@@ -1262,7 +1263,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       await c.setModel('claude/claude-fake-2');
-      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'switchModelsOnFlag']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
       const proj = path.join(config, 'projects', require(path.join(root, 'src', 'engines', 'claude', 'sessions.js')).projectName(cwd));
@@ -1294,11 +1295,11 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const atHigh = events.length;
       await withTimeout(c.send('at high'), 20000, 'the turn at an effort');
       const started = events.slice(atHigh).find((e) => e.type === 'turnStart');
-      eq([started && started.effort, c.options().find((o) => o.id === 'effort').values[0].name], ['high', 'Default'],
-        'a turn starts with the effort chosen for the conversation, for the line under its reply, and Default does not name a level while another is chosen');
+      eq([started && started.effort, c.options().find((o) => o.id === 'effort').value], ['high', 'high'],
+        'a turn starts with the effort chosen for the conversation, for the line under its reply, and the option lights it');
       await c.setOption('effort', '');
-      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values[0]], ['high', '', { value: '', name: 'Default (Medium)' }],
-        'an effort is chosen, and the program\'s own level, shown as Default with that level, can be chosen again');
+      eq([high, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values.some((v) => v.value === '')], ['high', 'medium', false],
+        'an effort is chosen, and clearing it lights the program\'s own level again, with no Default of its own among the levels');
       const atDefault = events.length;
       await withTimeout(c.send('at default'), 20000, 'the turn at the program\'s own effort');
       const own = events.slice(atDefault).find((e) => e.type === 'turnStart');
@@ -1944,8 +1945,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq([chosen.start.modelId, chosen.model, chosen.end.reason], ['claude/claude-fake-3', 'claude/claude-fake-3', 'endTurn'],
       'a model the user\'s settings choose, which the default model\'s entry does not know, is the one the first turn names');
     const older = await firstTurn(withEnv('Older', { FAKE_NO_SETTINGS: '1' }));
-    eq([older.start.modelId, older.start.effort, older.effortName, older.end.reason], ['claude/claude-fake-1', undefined, 'Default', 'endTurn'],
-      'a program that does not say what it applies: the first turn names the default model and no effort, and Default names no level');
+    eq([older.start.modelId, older.start.effort, older.effortName, older.end.reason], ['claude/claude-fake-1', undefined, 'Auto', 'endTurn'],
+      'a program that does not say what it applies: the first turn names the default model and no effort, and the effort is Auto, as Claude Code\'s panel says it with no level set');
     const slow = await firstTurn(withEnv('Slow', { FAKE_SLOW_INIT: String(ANNOUNCE_WAIT_MS + 1500) }));
     eq([slow.start.after >= ANNOUNCE_WAIT_MS - 100 && slow.start.after < ANNOUNCE_WAIT_MS + 1000, slow.start.modelId, slow.end.reason], [true, undefined, 'endTurn'],
       'a program slow to start: the turn begins after a short wait without naming the model, and goes on once the program answers');

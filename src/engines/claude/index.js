@@ -46,6 +46,8 @@
  * drives, as the engine's processes file names it. A conversation opened here keeps the last activity of its
  * transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a new conversation with its
  * own id that starts from the other one's history, through the program's --fork-session; the original is not touched.
+ * The copy holds the conversation as it was when it was made: it goes on from the record that was its last then, or
+ * from where a rewind no message has followed yet went back to, so what the original says after it is not copied.
  * forkBefore makes one from before a typed message, and a rewind (rewindStage, rewindCommit) takes the conversation
  * itself back to before one, the conversation only: both go on from the record before that message
  * (--resume-session-at), and the files stay as they are.
@@ -87,7 +89,7 @@ const { createEditorTools } = require('./ide-tools');
 const effortEnv = require('./effort-env');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
-const { baseModel } = require('./history');
+const { baseModel, lastRecordOf } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
@@ -241,6 +243,13 @@ function createEngine(ctx = {}) {
   /* The folder a conversation with summary `s` starts in: the first of these that exists. */
   const folderFor = (asked, s) => [asked, s && s.cwd, s && s.startCwd].find(usable) || asked || (s && s.cwd) || process.cwd();
 
+  /* Thinking as last switched in a conversation, which the ones made after it start with; else the window's
+     (ctx.claudeSettings().thinkingLevel, 'off' or Claude Code's 'default_on'). */
+  let thinkingLevel = '';
+  const thinkingNow = () => {
+    if (thinkingLevel) return thinkingLevel;
+    try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return s && s.thinkingLevel === 'off' ? 'off' : ''; } catch (_) { return ''; }
+  };
   const make = (cwd, o) => {
     const c = createConversation({
       /* Each start names the program's session after the conversation and activates its folder's Python environment. */
@@ -254,6 +263,7 @@ function createEngine(ctx = {}) {
       onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
+      thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
     });
     open.set(c.id, c);
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
@@ -403,6 +413,19 @@ function createEngine(ctx = {}) {
     if (typeof processes.look === 'function') { try { await processes.look(id); } catch (_) { /* as far as known */ } }
     return elsewhereOf(id);
   };
+  /*
+   * The permission mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode names it
+   * (ctx.claudeSettings().initialPermissionMode): 'manual' is the default mode, and Bypass permissions is the default
+   * mode too unless allowDangerouslySkipPermissions is on; '' leaves it to the program's settings (defaultMode).
+   */
+  const initialMode = () => {
+    let s = null;
+    try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+    const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
+    const m = asked === 'manual' ? 'default' : asked;
+    if (!MODES.includes(m)) return '';
+    return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+  };
   /* The model, effort and permission mode a conversation starts with: those kept for it, else `fallback`'s. */
   const chosenFor = (id, fallback = {}) => {
     const k = choices.get(id);
@@ -431,13 +454,16 @@ function createEngine(ctx = {}) {
     if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
     const l = located(id);
     if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
+    const k = choices.get(id);
+    /* The whole conversation as it is now: as far as a rewind went back, else up to and with its last record. */
+    if (!place && k.rewindAt && k.rewindBefore) place = { at: k.rewindAt, before: k.rewindBefore };
+    if (!place) { const at = await lastRecordOf(l.file); if (at) place = { at }; }
     const s = sessions.summarize(l.file);
     const from = open.get(id);
     const kept = chosenFor(id);
     const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
-    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, forkBefore: place.before } : {}) };
+    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, ...(place.before ? { forkBefore: place.before } : {}) } : {}) };
     const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { ...fork, ...base });
-    const k = choices.get(id);
     if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });
     return c;
   };
@@ -548,7 +574,7 @@ function createEngine(ctx = {}) {
         }
         if (!row) continue;
         row.status = c.status;
-        if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
+        if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool, ...(c.waitingInput ? { input: c.waitingInput } : {}) };
         row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
         /* A turn that runs has not answered yet. */
         if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
@@ -570,7 +596,9 @@ function createEngine(ctx = {}) {
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
     createSession: async (cwd, o = {}) => {
-      const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel });
+      const first = MODES.includes(o.permissionMode) ? o.permissionMode : initialMode();
+      const c = make(cwd, { model: o.model, effort: o.effort, channel: o.channel, permissionMode: first || undefined });
+      if (first) choices.set(c.id, { mode: first });
       unsent.add(c.id, { cwd, channel: c.channel(), model: o.model, effort: o.effort });
       if (o.model || o.effort) choices.set(c.id, { model: o.model ? keptModel(o.model) : undefined, effort: EFFORTS.includes(o.effort) ? o.effort : undefined });
       return c;
