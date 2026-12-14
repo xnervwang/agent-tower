@@ -183,9 +183,10 @@ async function run(ctx) {
   await setting('agentTower.chat.useCtrlEnterToSend', undefined);
 
   // 11c. The permission modes; Edit automatically lets an edit in the folder through without a request.
+  /* The new conversation is the chat tab in front that was not open before, as earlier steps may leave other chat tabs. */
+  const known11c = (await chatUris()) || [];
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
-  await until(async () => ((await activeChat()) && (await activeChat()) !== uris[uris.length - 1].replace(/^agenttowerchat-session:\//, '') ? true : null), 20000);
-  const autoId = await activeChat();
+  const autoId = await until(async () => { const a = await activeChat(); return a && !known11c.includes(`agenttowerchat-session:/${a}`) ? a : null; }, 20000) || '';
   f = await chatPage();
   const modes = f ? await until(() => f.evaluate(() => { const s = document.getElementById('mode'); return s && !s.hidden ? [...s.options].map((o) => o.textContent) : null; }), 20000) : null;
   check(!!modes && modes[0] === 'Ask before edits' && modes[1] === 'Edit automatically' && (!real || line < 2 || modes.includes('Plan')),
