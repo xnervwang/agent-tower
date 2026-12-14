@@ -79,7 +79,7 @@ Each extension has its own setting for the bar, described in its handbook.
 | --- | --- |
 | Claude Code Plus | `claudeCodePlus.show.planBar` |
 | Codex Plus | `codexPlus.planBar` |
-| Agent Tower's chat pages | `agentTower.chat.planBar` |
+| Agent Tower's chat pages, for Claude Code, Codex and OpenCode conversations alike | `agentTower.chat.planBar` |
 
 ## Limits
 
