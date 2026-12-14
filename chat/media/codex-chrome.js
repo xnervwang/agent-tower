@@ -1057,7 +1057,7 @@
       if (refocus) b.focus();
     };
     const entry = { close, holds: (e) => !!menu && menu.contains(e) };
-    const open = () => {
+    const open = ({ keyboard = false } = {}) => {
       if (menu) { close(false); return; }
       menu = tagged(doc, 'div', 'cx-mp-speeds');
       menu.setAttribute('role', 'menu');
@@ -1096,11 +1096,12 @@
       b.setAttribute('aria-expanded', 'true');
       SPEED_MENUS.add(entry);
       menusHeard(win, doc);
-      const first = menu.querySelector('[aria-checked="true"]') || menu.querySelector('.cx-mp-row');
+      /* Opened by the keys the focus goes to the speed in use, by the mouse to the menu itself, no row lit, as Codex's. */
+      const first = keyboard ? menu.querySelector('[aria-checked="true"]') || menu.querySelector('.cx-mp-row') : menu;
       if (first) first.focus({ preventScroll: true });
     };
-    b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
-    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!menu) open(); } });
+    b.addEventListener('click', (e) => { e.stopPropagation(); open({ keyboard: e.detail === 0 }); });
+    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!menu) open({ keyboard: true }); } });
     b.closeMenu = () => close(false);
     return b;
   }

@@ -1118,6 +1118,11 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 .cx-mp-speeds .cx-mp-row-line {
   white-space: normal;
 }
+/* No ring for the focus on the rows, the head's button, Reset and the speed, as Codex's menu has none on its items:
+   their colour shows it, also where the page rings every button the keys reach. */
+.cx-mp-row:focus-visible, .cx-mp-list .menu-item:focus-visible, .cx-mp-toggle:focus-visible, .cx-mp-reset:focus-visible, .cx-mp-speed:focus-visible {
+  outline: none;
+}
 /* The knob under the pointer and while it is pressed 32/28 of its size, as Codex's, and a grabbing hand while it is
    dragged (codex-chrome.js pickerDrag). */
 .model-effort-box.cx-effort .cx-effort-stop.current, .home-effort-stop.current {

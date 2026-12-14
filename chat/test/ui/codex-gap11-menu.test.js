@@ -451,18 +451,26 @@ test('more speeds are a menu over the button: Standard and each with its line, t
   const rows = menu.querySelectorAll('.cx-mp-row');
   assert.deepEqual(rows.map((r) => [r.getAttribute('role'), r.querySelector('.cx-mp-row-name').textContent, (r.querySelector('.cx-mp-row-line') || {}).textContent, r.getAttribute('aria-checked')]),
     [['menuitemradio', 'Standard', 'Default speed', 'true'], ['menuitemradio', 'Fast', '1.5x speed, more usage', 'false'], ['menuitemradio', 'Ultrafast', '2x speed, most usage', 'false']]);
-  assert.equal(P.doc.activeElement, rows[0], 'the focus on the one in use');
+  assert.equal(P.doc.activeElement, menu, 'opened by the mouse, the focus on the menu, no row lit');
   /* Escape closes the menu alone, before the popup hears it. */
   const esc = P.key('Escape');
   assert.equal(esc.reached, false);
   assert.equal(P.body.querySelector('.cx-mp-speeds'), null);
   assert.equal(P.doc.activeElement, b);
+  b.click(0);
+  assert.equal(P.doc.activeElement, P.body.querySelector('.cx-mp-speeds').querySelectorAll('.cx-mp-row')[0], 'by the keys, on the one in use');
+  P.key('Escape');
   b.click();
   P.body.querySelector('.cx-mp-speeds').querySelectorAll('.cx-mp-row')[1].click();
   assert.deepEqual(sets, ['priority']);
   assert.equal(P.body.querySelector('.cx-mp-speeds'), null);
   const fast = CH.speedControl(P.doc, { speeds: { tiers, selected: 'priority' }, win: P.win });
   assert.equal(fast.getAttribute('aria-label'), 'Speed Fast');
+});
+
+test('the popup\'s rows, head button, Reset and speed show the focus by their colour, with no ring, as Codex\'s menu', () => {
+  assert.match(rule('.cx-mp-row:focus-visible, .cx-mp-list .menu-item:focus-visible, .cx-mp-toggle:focus-visible, .cx-mp-reset:focus-visible, .cx-mp-speed:focus-visible'), /outline: none;/);
+  assert.ok(CSS.indexOf('.cx-mp-speed:focus-visible {') < CSS.indexOf('/* ---- Model popup: end ---- */'), 'in the part the home page has too');
 });
 
 test('the speeds are the head\'s on both pages, none in the list', () => {
