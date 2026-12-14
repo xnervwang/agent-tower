@@ -186,6 +186,7 @@ function createHostSupervisors(api, deps) {
       sessions: () => ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
+      arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)),
       deliver,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
       close, resume, open, draft, archive, setModel,

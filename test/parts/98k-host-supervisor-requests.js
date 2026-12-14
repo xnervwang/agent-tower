@@ -8,7 +8,8 @@
  * stand-in for the host's moduleApi and its own call always confirmed:
  *   - resume: a conversation the host has open whose tab the user closed (no window attached) is opened in a window and
  *     given the message; one a window shows is refused, naming that window;
- *   - send: a message to a conversation no window shows has a window show it first; one shown goes straight in;
+ *   - send: a message to a conversation no window shows has a window show it first; one shown goes straight in; the end
+ *     of the turn it starts is told to the supervisor, counted from when the message reached the conversation;
  *   - open: refused while no window has the folder as its first folder, with nothing started; carried out once one has;
  *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
  *     others go to a window;
@@ -103,6 +104,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     log.delivered.length = 0; log.actions.length = 0;
     const s2 = await send(M, 'And this.');
     eq([s2 && s2.outcome, log.actions.length, log.delivered.length], ['submitted', 0, 1], 'one a window shows gets it without being shown again');
+
+    /* ── the end of the turn the message started ── */
+    const signed = log.delivered[0][1];
+    const came = Date.now() + 5;
+    for (const fn of listeners) fn({ key: `claude:${M}`, id: M, engine: 'claude', ev: { type: 'userMessage', text: signed, at: came } });
+    Object.assign(rows.get(M), { lastUserAt: came, activity: 'working' });
+    await svc.pass();
+    rows.get(M).activity = 'stopped';
+    await svc.pass();
+    await wait(2300);
+    await svc.pass();
+    const ended = log.delivered.filter(([k, t]) => k === `claude:${SUP}` && /finished its turn/.test(t));
+    eq(ended.length, 1, 'a supervisor is told of the end of a turn its message started, though the message, which Claude Code counts as typed by the user, reached the conversation a moment after the relay handed it over');
 
     /* ── open ── */
     const open = (folder, text) => ask({ action: 'open', to: folder, text, temp: false, call: { tool: SCRIPT, text, folder, temp: false } });

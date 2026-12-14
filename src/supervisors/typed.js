@@ -14,8 +14,10 @@
  *
  * noteTyped(dir, text, now) records one; typedForOthers(dir, text, now) says whether one was typed in the last KEEP_MS.
  * createLastTyped({ onEvent }) follows the events of the conversations a place runs (the conversation host's moduleApi
- * onEvent) for the latest message typed in each: { of(hostKey) -> { text, at } or null, dispose() }. A synthetic
- * message, a hook's, a notice and a message from another conversation (chat/src/notices.js notTyped) are not typed.
+ * onEvent) for the latest message typed in each: { of(hostKey) -> { text, at } or null, arrivedAt(hostKey), dispose() }.
+ * A synthetic message, a hook's, a notice and a message from another conversation (chat/src/notices.js notTyped) are not
+ * typed. A supervisor's message counts as typed, as the engines count it, and arrivedAt() says when the latest one
+ * reached the conversation, a moment after the relay handed it over.
  *
  * No editor API here.
  */
@@ -24,6 +26,7 @@ const path = require('path');
 const { writeAtomic } = require('../files');
 const { textHash } = require('./table');
 const { notTyped } = require('../../chat/src/notices');
+const { senderOf } = require('../supervisor-line');
 
 const TYPED_DIR = 'typed';
 const KEEP_MS = 24 * 3600000;
@@ -61,6 +64,8 @@ function typedForOthers(dir, text, now = Date.now()) {
 
 function createLastTyped({ onEvent } = {}) {
   const last = new Map();
+  const arrived = new Map();
+  const keep = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > MAX_KEPT) m.delete(m.keys().next().value); };
   let sub = null;
   try {
     sub = typeof onEvent === 'function' ? onEvent((x) => {
@@ -68,14 +73,16 @@ function createLastTyped({ onEvent } = {}) {
       if (!ev || ev.type !== 'userMessage' || ev.synthetic === true || ev.hook === true || typeof x.key !== 'string') return;
       const text = typeof ev.text === 'string' ? ev.text : '';
       if (!text.trim() || notTyped(text)) return;
-      last.delete(x.key);
-      last.set(x.key, { text, at: Number(ev.at) || Date.now() });
-      if (last.size > MAX_KEPT) last.delete(last.keys().next().value);
+      const at = Number(ev.at) || Date.now();
+      keep(last, x.key, { text, at });
+      if (senderOf(text)) keep(arrived, x.key, at);
     }) : null;
   } catch (_) { sub = null; }
   return {
     of: (k) => last.get(String(k || '')) || null,
-    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; last.clear(); },
+    /* When the latest message a supervisor sent (src/supervisor-line.js) reached conversation `k`, or 0. */
+    arrivedAt: (k) => arrived.get(String(k || '')) || 0,
+    dispose() { try { if (sub && typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } sub = null; last.clear(); arrived.clear(); },
   };
 }
 

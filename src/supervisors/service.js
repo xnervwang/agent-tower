@@ -23,6 +23,8 @@
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
  *   lastTyped(key)       optional, as relay.js takes it
+ *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
+ *                        (typed.js createLastTyped)
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -247,7 +249,15 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
-    started: (k) => lastSent.get(k) || '',
+    /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
+       turn it started is not taken for one the user started by typing after it. */
+    started: (k) => {
+      const e = lastSent.get(k);
+      if (!e) return '';
+      let came = 0;
+      try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
+      return came > e.at ? { s: e.s, at: came } : e;
+    },
     send: async (s, text) => { const r = await notice(s, text); return !!r && r.outcome === 'submitted'; },
   });
 
