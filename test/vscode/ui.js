@@ -4526,12 +4526,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       fs.copyFileSync(path.join(repo, 'shared', 'plugin', 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
       const config = path.join(path.dirname(profile.home), 'claude-config');
+      /* The supervisors' table and its relay folder are in Agent Tower's shared folder (claude_data.py
+         kept_by_agent_tower()), which the shared Python finds from the same environment as the window. */
       const rule = fs.readFileSync(path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
       const named = (constant) => rule.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
-      const claudeData = path.join(config, 'plugins', 'data', named('NAME'));
-      fs.mkdirSync(claudeData, { recursive: true });
-      fs.writeFileSync(path.join(claudeData, named('MARK')), '{}\n');
-      const relay = path.join(claudeData, 'relay');
+      const relay = path.join(profile.shared, named('SUPERVISORS'), 'relay');
       const supLine = require(path.join(repo, 'src', 'supervisor-line.js'));
       const write = (text) => new Promise((resolve) => {
         const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, sys.argv[1])\nimport supervising as S\n`
