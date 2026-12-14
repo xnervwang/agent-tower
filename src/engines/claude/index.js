@@ -60,9 +60,9 @@
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
  * ends. `processes` counts the processes that have the conversation open, this engine's own among them, when that is
  * more than one, and `procs` lists each of them, oldest first, with its pid, when it started and where it runs
- * (sessions.js processRow), for the supervisors. The Claude Code folders' sessions folders are watched (sessions.js watchOpen): when the processes in
- * them change, the list is read again, and each conversation open here that runs no turn gets the turns another
- * process added to its transcript (conversation.js catchUp).
+ * (sessions.js processRow), for the supervisors. The Claude Code folders' sessions folders are watched (sessions.js
+ * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
+ * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
  * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
