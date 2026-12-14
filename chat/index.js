@@ -1264,6 +1264,13 @@ function start(context, log, gate, channel, core) {
     log,
   });
   subs.push(tabRecord);
+  /* A chat tab in front that no extension host of this window answers, after the extension host started again while
+     the window stayed, is opened again so that this one resolves it (src/host/orphan-tabs.js). */
+  subs.push(require('./src/host/orphan-tabs').createOrphanTabs({ vscode, isChatTab: (t) => ap.isChatTab(t),
+    resolved: (uri) => editor.resolved(uri),
+    reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
+      { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
+    log }));
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) return;
     tabRecord.restore().catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
