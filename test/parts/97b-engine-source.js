@@ -297,6 +297,17 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([cxHosted.activity, cxHosted.waitingFor], ['waiting', { kind: 'question' }], 'a Codex one waiting in the host for an answer to its question shows that');
     snaps.set(CX, { sessionId: CX, title: 'Fix the parser', named: false, cwd: '/w/app', activity: 'stopped', running: true });
     eq((await codex.listSessions({ folders: ['/w'] })).sessions.find((s) => s.sessionId === CX).activity, 'stopped', 'one with a page here has that page\'s state, whatever the host\'s file says');
+    /* A copy that has had no message, its tab closed, while the host keeps its program running: the engine lists it
+       with no time. */
+    const EMPTY = 'cc000000-0000-4000-8000-0000000000e1';
+    engines[EMPTY] = 'claude';
+    rows.push({ id: EMPTY, engine: 'claude', title: '', cwd: '/w', createdAt: 0, lastActiveAt: 0, status: 'idle' });
+    const gone = (await claude.listSessions({ folders: ['/w'] })).sessions.some((s) => s.sessionId === EMPTY);
+    snaps.set(EMPTY, { sessionId: EMPTY, title: '', named: false, cwd: '/w', activity: 'stopped', running: true });
+    const shown = (await claude.listSessions({ folders: ['/w'] })).sessions.some((s) => s.sessionId === EMPTY);
+    snaps.delete(EMPTY);
+    rows.pop();
+    eq([gone, shown], [false, true], 'a conversation that has had no message is listed only while it is open here');
     eq(asked.slice(0, 2), ['claude', 'codex'], 'each source asks for its own engine\'s conversations');
     snaps.set(CX, cxHere);
     rows[2].status = 'working';

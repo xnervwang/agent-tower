@@ -19,9 +19,11 @@
  *   anything else  one reply naming the text
  *
  * Every event a conversation emits goes into its record, which history() gives back when it opens again.
+ * `duringHistory({ id, emit })`, when given, runs in history() after the record is read and before it answers, as an
+ * engine that sends events while it reads (Codex asking for the background terminals of a conversation it opens again).
  */
 
-function createFakeEngine({ reportsPending = true } = {}) {
+function createFakeEngine({ reportsPending = true, duringHistory = null } = {}) {
   const records = new Map();
   const live = new Map();
   const answers = [];
@@ -34,7 +36,11 @@ function createFakeEngine({ reportsPending = true } = {}) {
     const c = {
       id, cwd, engine: 'opencode', title: rec.title || '', status: 'idle', waitingTool: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0, disposed: false,
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
-      history: async () => rec.events.slice(),
+      history: async () => {
+        const read = rec.events.slice();
+        if (duringHistory) await duringHistory({ id, emit });
+        return read;
+      },
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
       setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },

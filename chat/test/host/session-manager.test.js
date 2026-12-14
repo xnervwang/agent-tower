@@ -131,6 +131,17 @@ test('historyFrom gives the events that come after the history answered, in thei
   assert.deepStrictEqual(h.took(), [], 'and none once they were taken');
 });
 
+test('historyFrom also gives the events that come while history() reads, less a tool call the history has already', async () => {
+  const c = fakeConversation();
+  const call = { type: 'toolCall', id: 'call_1', name: 'shell', input: { command: 'ls' }, at: 1 };
+  const running = { type: 'background', id: 'call_7', kind: 'shell', title: 'sleep 600', status: 'running', at: 2 };
+  c.history = async () => { c.fire(running); c.fire(call); await new Promise((r) => setImmediate(r)); return [call]; };
+  const h = await historyFrom(c);
+  c.fire({ type: 'text', delta: 'later' });
+  assert.deepStrictEqual(h.events, [call]);
+  assert.deepStrictEqual(h.took(), [running, { type: 'text', delta: 'later' }], 'the running command comes, in its order, and the tool call only once, in the history');
+});
+
 test('events that come while the info of a conversation being opened is read are taken, in their order', async () => {
   const made = [];
   const manager = createSessionManager({
@@ -849,6 +860,22 @@ test('a Claude Code conversation opened again takes the work it left running fro
   const codex = make('codex');
   await codex.open(A);
   assert.deepStrictEqual([codex.snapshot(A).activity, codex.snapshot(A).background], ['stopped', []], 'a Codex conversation is left as it was');
+});
+
+test('a Codex conversation opened again takes the background terminal its engine reported while the history was read, not one from its history', async () => {
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => {
+      const c = fakeConversation();
+      c.id = id; c.engine = 'codex';
+      c.saved = { events: [{ type: 'background', id: 'call_old', kind: 'shell', title: 'gone since', status: 'running', at: 11 }] };
+      c.sinceHistory = [{ type: 'background', id: 'exec-seed-1', kind: 'shell', title: 'sleep 600', status: 'running', at: 20 }];
+      return c;
+    },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  assert.deepStrictEqual(manager.snapshot(A).background.map((b) => [b.id, b.kind]), [['exec-seed-1', 'command']]);
 });
 
 test("the host's own account of the work left running, where it gives one, is taken over the events it gave", async () => {
