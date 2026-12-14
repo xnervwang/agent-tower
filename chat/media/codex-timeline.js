@@ -180,10 +180,10 @@
    * A call's row in Codex's words: { name, summary, icon, after? }, the name in front, the rest after it, the codicon
    * that stands for the icon Codex's page puts before the row, and `after`, words that follow the rest however much of
    * it the row cuts off (how long a command has run); null leaves the row as it is. `item` is the log's item,
-   * `background` whether the command runs on after its turn as a background terminal, `now` the time to count a
-   * running command's time to.
+   * `background` whether the command runs on after its turn as a background terminal, `stopped` whether the user
+   * stopped its turn, `now` the time to count a running command's time to.
    */
-  function callWords(item, { background = false, now = Date.now() } = {}) {
+  function callWords(item, { background = false, stopped = false, now = Date.now() } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const name = String(it.name || '');
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return null;
@@ -205,8 +205,11 @@
     if (explored) return { ...explored, icon: exploreIcon(it.actions) };
     const command = shellCommand(it.input);
     const left = Math.max(0, now - (Number(it.at) || now));
-    /* A command stopped part way is drawn with a stop; one that fetches from the web, with a globe. */
+    /* A command stopped part way is drawn with a stop; one that fetches from the web, with a globe. A command still
+       running once the user stopped its turn is a background terminal whose end Codex has not confirmed, which Codex's
+       page names so, without the command, until it ends. */
     if (it.state === 'aborted') return { name: 'Stopped', summary: command, icon: ICONS.stopped };
+    if (it.state === 'running' && stopped) return { name: 'Background terminal status unknown', summary: '', icon: ICONS.stopped };
     const icon = webCommand(command) ? ICONS.webCommand : ICONS.command;
     if (it.state === 'running') {
       if (background) return { name: 'Started background terminal with', summary: command, icon };
@@ -221,9 +224,9 @@
    * alone); and none for any other tool, whose call Codex's page draws by its words alone (it gives an icon only to
    * the tools of its own namespace), nor for a sleep or a plan update, which it does not draw.
    */
-  function rowIcon(item, words) {
+  function rowIcon(item, words, stopped) {
     const it = item && typeof item === 'object' ? item : {};
-    const w = words === undefined ? callWords(it) : words;
+    const w = words === undefined ? callWords(it, { stopped: !!(stopped && stopped.has(it.turn)) }) : words;
     if (w) return w.icon;
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return ICONS.mcp;
     const name = String(it.name || '');
@@ -305,20 +308,13 @@
    * Each ended turn's work, which folds under its Worked for line: by turn, { turn, before, ids, durationMs, denied },
    * `before` the id of its first row, `ids` the rows it holds, `durationMs` how long the turn took, `denied` how many
    * actions automatic review denied. A turn is ended once its figures came; one whose rows are all kept, or not drawn
-   * (unshown), has none, as Codex's page draws no Worked for over nothing. Nor has a turn that ended as it should
-   * while it slept on the way (Codex's page draws no Worked for over a completed turn with a sleep in it, whose time
-   * is mostly the wait), nor a turn the user stopped; their rows stand as they are.
+   * (unshown), has none, as Codex's page draws no Worked for over nothing (a turn that only slept, for one). Nor has a
+   * turn the user stopped: Codex's page writes nothing under it, its rows standing as they are.
    */
   function workFolds(items) {
     const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
-    const slept = new Set(list.filter(isSleep).map((it) => it.turn));
     const ended = new Map();
-    for (const it of list) {
-      if (it.kind !== 'figures' || it.turn == null) continue;
-      const reason = it.reason || 'endTurn';
-      if (reason === 'aborted' || (reason === 'endTurn' && slept.has(it.turn))) continue;
-      ended.set(it.turn, it);
-    }
+    for (const it of list) if (it.kind === 'figures' && it.turn != null && it.reason !== 'aborted') ended.set(it.turn, it);
     const kept = answers(list);
     const out = new Map();
     for (const it of list) {
@@ -329,6 +325,15 @@
       if (it.kind === 'other' && REVIEW_KIND.test(String(it.otherKind || '')) && it.state === 'error' && DENIED_TITLE.test(String(it.title || ''))) f.denied += 1;
     }
     return out;
+  }
+  /* A turn's time as the line over its reply writes it on Codex's page when the turn has no Worked for line (Codex
+     Plus's own figures): whole seconds, rounded; "2m6s"; "1h5m". */
+  function replyDuration(ms) {
+    const s = Math.round(Math.max(0, Number(ms) || 0) / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m${s % 60 ? `${s % 60}s` : ''}`;
+    return `${Math.floor(m / 60)}h${m % 60}m`;
   }
   /* The turns the user stopped: their figures say so. */
   function stoppedTurns(items) {
@@ -407,7 +412,8 @@
    * still running (the one the line speaks for); once done, the first call of the kind Codex's page names first in its
    * summary of the group, in its order: an MCP server's call, a skill's definition read (a tool loaded), a file
    * change, a read, search or listing of files, a command run, a web search (a web fetch with curl among them), any
-   * other tool. The line then has that call's icon, or none (groupIcon).
+   * other tool. The line then has that call's icon, or none (groupIcon; `stopped` the turns the user stopped,
+   * stoppedTurns').
    */
   const HEAD_ORDER = ['mcp', 'skill', 'edit', 'explore', 'command', 'web', 'tool'];
   function headKind(it) {
@@ -424,9 +430,9 @@
     return list[0] || null;
   }
   /* The codicon on a group's line: its heading call's (headCall), '' when that call's row has none. */
-  function groupIcon(calls) {
+  function groupIcon(calls, stopped) {
     const c = headCall(calls);
-    return c ? rowIcon(c) : '';
+    return c ? rowIcon(c, undefined, stopped) : '';
   }
   /* What a call still running says on the line of the group it is alone in, as Codex's page heads that group with
      the call itself: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
@@ -669,6 +675,8 @@
       return new Set((h && Array.isArray(h.background) ? h.background : []).filter((b) => b && b.kind === 'shell' && b.itemId).map((b) => b.itemId));
     };
     let bgRows = new Set();
+    /* The turns the user stopped, as the last drawing of the log found them (stoppedTurns). */
+    let stoppedNow = new Set();
 
     /* ---- a call's row ---- */
 
@@ -683,7 +691,7 @@
     function paintTool(entry, item) {
       if (!entry || !entry.head || !item) return;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
-      const w = callWords(item, { background: bgRows.has(item.id), now: now() });
+      const w = callWords(item, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now() });
       entry.el.classList.add('cx-call');
       entry.el.classList.toggle('cx-mcp', !!mcp);
       const shell = isShell(item.name);
@@ -1301,6 +1309,7 @@
       const items = entries.map((e) => e.item);
       const byId = new Map(entries.map((e) => [e.item.id, e]));
       bgRows = backgroundRows();
+      stoppedNow = stoppedTurns(items);
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const folds = workFolds(items);
       const groups = activityGroups(items);
@@ -1336,7 +1345,7 @@
         if (!r) { r = lineRow('cx-group-line', () => { groupOpen.set(g.key, !r.open); paintTimeline(); }); groupRows.set(g.key, r); r.mark = el('span', 'cx-row-icon'); r.el.prepend(r.mark); }
         const first = byId.get(g.calls[0]);
         /* The line has the icon of the call Codex's page heads it with, or none (groupIcon). */
-        const iconName = groupIcon(g.calls.map((id) => (byId.get(id) || {}).item));
+        const iconName = groupIcon(g.calls.map((id) => (byId.get(id) || {}).item), stoppedNow);
         if (r.markName !== iconName) { r.markName = iconName; r.mark.replaceChildren(...(iconName ? [icon(iconName)] : [])); }
         r.mark.hidden = !iconName;
         /* A call running alone starts folded, its line saying what it does, as on Codex's page. */
@@ -1360,7 +1369,6 @@
           && !e.el.classList.contains('cx-in-group') && !endedTurns.has(it.turn);
         if (e.head) shine(e.head, lone);
       }
-      for (const n of [...shining]) if (!n.isConnected) shine(n, false);
 
       const repKeys = new Set(reps.map((x) => x.key));
       drop(repRows, repKeys);
@@ -1385,12 +1393,20 @@
 
       for (const [id, nodes] of lead) { const e = byId.get(id); if (e && e.el.parentNode) placeBefore(e.el, nodes); }
       const live = liveReasoning(items);
-      const stopped = stoppedTurns(items);
+      const stopped = stoppedNow;
       for (const e of entries) {
         const id = e.item.id;
         /* A stopped turn's figures go only where no reply carries them (a row of their own). */
         const quiet = stopNote(e.item, stopped);
-        if (e.item.kind === 'figures') { if (e.row) e.row.classList.toggle('cx-unshown', quiet); e.el.classList.toggle('cx-unshown', unshown(e.item, live)); }
+        if (e.item.kind === 'figures') {
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet);
+          e.el.classList.toggle('cx-unshown', unshown(e.item, live));
+          /* The turn's time stands over its reply when no Worked for line says it, in the words of Codex's page. */
+          const own = !folds.has(e.item.turn);
+          e.el.classList.toggle('cx-own-dur', own);
+          const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
+          if (d) put(d, replyDuration(e.item.durationMs));
+        }
         else e.el.classList.toggle('cx-unshown', unshown(e.item, live) || quiet);
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
@@ -1443,6 +1459,8 @@
         put(t, e.item.at ? replyTime(e.item.at, now()) : '');
         if (t.parentNode !== e.acts) e.acts.append(t);
       }
+      /* Lines no longer on the page shimmer no more; this is done last, once the lines of this drawing are in place. */
+      for (const n of [...shining]) if (!n.isConnected) shine(n, false);
     }
 
     /* Each second: the time on the rows of commands that run. */
@@ -1455,6 +1473,6 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, webCommand, rowIcon, clockName, reasoningTitle,
-    liveReasoning, unshown, workFolds, stoppedTurns, stopNote, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
+    liveReasoning, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

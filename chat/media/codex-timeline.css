@@ -19,16 +19,17 @@ body.cx-tl #log details.reasoning.tl {
   padding-top: 5px;
   padding-bottom: 5px;
 }
-/* A call's row has no time of its own; a reply's text keeps its time and figures, without the turn's duration, which
-   its Worked for line says, and without the delay after your message. */
+/* A call's row has no time of its own; a reply's text keeps its time and figures, without the delay after your
+   message, and without the turn's duration where its Worked for line says it (codex-timeline.js marks the figures of a
+   turn without one cx-own-dur). */
 body.cx-tl #log .tool.cx-call > .meta,
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
 body.cx-tl #log .plan-card > .meta,
 body.cx-tl #log details.reasoning .time,
 body.cx-tl #log .elapsed,
-body.cx-tl #log .figures .dur,
-body.cx-tl #log .figures .dur-sep {
+body.cx-tl #log .figures:not(.cx-own-dur) .dur,
+body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
   display: none;
 }
 /* Codex's page shows neither the reasoning's raw text nor a row for it. */

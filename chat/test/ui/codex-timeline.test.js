@@ -386,7 +386,7 @@ function fakeEl(tag = 'div') {
     get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); },
     set textContent(t) { this._text = String(t); this.children = []; },
     get parentNode() { return this.parent; },
-    get isConnected() { return !!this.parent; },
+    get isConnected() { let n = this; while (n.parent) n = n.parent; return n.root === true; },
     get classList() {
       const self = this;
       const list = () => self.className.split(/\s+/).filter(Boolean);
@@ -427,6 +427,7 @@ test("any other tool still running alone is a group of one headed by the words i
   /* The page: the group's line says what the call's row says, as chat.js drew it, and holds the row folded. */
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
+  log.root = true;
   const row = { el: el('div', 'tool'), head: el('div', 'head'), name: el('span', 'tool-name', 'lookup_order'), summary: el('span', 'tool-summary', '1042'), dir: el('span', 'dir') };
   row.dir.hidden = true;
   row.head.append(row.name, row.summary, row.dir);
@@ -550,7 +551,7 @@ test("a group's line has the icon Codex's page heads it with: the call running l
   assert.equal(head([{ type: 'toolCall', id: 'd1', name: 'lookup_order', input: {}, at: 2 }, done('d1'), shell('c1', 'ls', null, 4), done('c1', 5)]), 'terminal', "another tool comes last among the kinds");
 });
 
-test("Codex's page leaves a sleep out of its log: no row, the calls either side of it one group, and no Worked for over a turn that slept and ended", () => {
+test("Codex's page leaves a sleep out of its log: no row, the calls either side of it one group under the turn's Worked for, and none over a turn that only slept", () => {
   const start = { type: 'turnStart', turnId: 't1', at: 1 };
   const web = (id, q, at) => [{ type: 'toolCall', id, name: 'websearch', input: { query: q }, at }, done(id, at + 1)];
   const sleepCall = (id, at, ms = 8000) => [{ type: 'toolCall', id, name: 'sleep', input: { durationMs: ms }, at }, done(id, at + ms)];
@@ -562,9 +563,12 @@ test("Codex's page leaves a sleep out of its log: no row, the calls either side 
   const groups = CT.activityGroups(ended);
   assert.deepEqual(groups.map((g) => [g.label, g.calls.length]), [['Searched the web', 2]], 'the two searches are one group');
   assert.ok(groups[0].ids.includes(z.id), 'which holds the sleep out of sight');
-  assert.equal(CT.workFolds(ended).size, 0, 'no Worked for over the turn, its rows standing as they are');
+  const fold = [...CT.workFolds(ended).values()][0];
+  assert.ok(fold && fold.ids.includes(groups[0].calls[0]) && !fold.ids.includes(z.id), "the turn's Worked for holds the searches, not the sleep");
+  const slept = itemsOf([{ type: 'userMessage', text: 'Wait.', at: 1 }, start, ...sleepCall('z1', 2, 4000), { type: 'text', delta: 'Waited.', at: 4100 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 4200 }]);
+  assert.equal(CT.workFolds(slept).size, 0, 'a turn that only slept has no Worked for, as nothing of it is drawn');
   const stopped = itemsOf([...turn.slice(0, 5), { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 5000 }]);
-  assert.equal(CT.workFolds(stopped).size, 0, 'nor over a turn stopped while it slept (Codex\'s page draws none over a stopped turn)');
+  assert.equal(CT.workFolds(stopped).size, 0, "a turn stopped while it slept has none either, as Codex's page draws none over a stopped turn");
   const plain = itemsOf([...turn.filter((ev) => ev.id !== 'z1' && !(ev.type === 'toolResult' && ev.id === 'z1')), { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 9200 }]);
   assert.equal(CT.workFolds(plain).size, 1, 'and a turn without a sleep has one');
   const thinking = itemsOf([{ type: 'userMessage', text: 'Wait.', at: 1 }, start, { type: 'reasoning', delta: '**Waiting for the build**', at: 2 }, { type: 'toolCall', id: 'z1', name: 'sleep', input: { durationMs: 8000 }, at: 3 }]);
@@ -574,6 +578,7 @@ test("Codex's page leaves a sleep out of its log: no row, the calls either side 
 test("the lines of the log draw those icons, none where there is none, and a running line's words shimmer as on Codex's page", () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
+  log.root = true;
   const rowOf = (item, name, summary) => {
     const r = { el: el('div', 'tool'), head: el('div', 'head'), name: el('span', 'tool-name', name), summary: el('span', 'tool-summary', summary || ''), dir: el('span', 'dir'), item };
     r.dir.hidden = true;
@@ -641,11 +646,17 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.ok(note && note.text === 'Stopped.', 'the view model notes the stop');
   assert.deepEqual([CT.stopNote(note, stopped), CT.stopNote(figures, stopped), CT.stopNote(items.find((it) => it.kind === 'tool'), stopped)], [true, true, false],
     'the note and the figures are not drawn; the call is');
+  const left = { ...tools(itemsOf([evs[1], shell('c1', 'sleep 40; echo late', null, 2)]))[0], turn: items.find((it) => it.kind === 'tool').turn };
+  assert.deepEqual(CT.callWords(left, { stopped: true }), { name: 'Background terminal status unknown', summary: '', icon: 'debug-stop' },
+    "a command still running once its turn was stopped is a background terminal whose end is not known, as Codex's page names it");
+  assert.equal(CT.rowIcon(left, undefined, stopped), 'debug-stop');
+  assert.equal(CT.callWords(left).name, 'Running', 'one whose turn was not stopped runs on as before');
   const ended = itemsOf([...evs.slice(0, 3), done('w1', 3), { type: 'text', delta: 'May was cheaper.', at: 4 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 5 }]);
   assert.equal(CT.stoppedTurns(ended).size, 0, 'a turn that ended as it should is no stopped turn');
   /* The page: the note is put away, and the figures' row of their own. */
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
+  log.root = true;
   const rows = items.filter((it) => it.kind !== 'user').map((it) => {
     const r = { el: el('div', it.kind), item: it };
     if (it.kind === 'tool') { r.head = el('div', 'head'); r.name = el('span', 'tool-name', 'Searched the web'); r.summary = el('span', 'tool-summary', 'for may grocery prices'); r.head.append(r.name, r.summary); r.el.append(r.head); }
@@ -660,4 +671,30 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.ok(of('figures').row.classList.contains('cx-unshown'), 'nor the figures on a row of their own');
   assert.ok(!of('tool').el.classList.contains('cx-unshown'), 'the call stands');
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
+});
+
+test("a turn without a Worked for line has its time over its reply, in the words of Codex's page", () => {
+  assert.deepEqual([400, 4000, 59600, 126800, 120000, 3905000].map(CT.replyDuration), ['0s', '4s', '1m', '2m7s', '2m', '1h5m']);
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const turn = (id, evs) => [{ type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: id, at: 1 }, ...evs, { type: 'text', delta: 'Done.', at: 4000 }, { type: 'turnEnd', turnId: id, reason: 'endTurn', at: 126800 }];
+  const items = itemsOf([...turn('t1', [shell('c1', 'ls', null, 2), done('c1', 3)]), ...turn('t2', [{ type: 'toolCall', id: 'z1', name: 'sleep', input: { durationMs: 4000 }, at: 2 }, done('z1', 4002)])]);
+  const rows = items.map((it) => {
+    const r = { el: el(it.kind === 'figures' ? 'span' : 'div', it.kind), item: it };
+    if (it.kind === 'figures') {
+      r.dur = el('span', 'dur', '2m07s');
+      r.el.append(r.dur);
+      r.el.querySelector = (sel) => (sel === '.dur' ? r.dur : null);
+    }
+    log.append(r.el);
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 200000 });
+  page.paintTimeline();
+  const [first, second] = rows.filter((r) => r.item.kind === 'figures');
+  assert.ok(!first.el.classList.contains('cx-own-dur'), 'a turn with a Worked for line leaves its time to it');
+  assert.ok(second.el.classList.contains('cx-own-dur'), 'one without has it over its reply');
+  assert.equal(second.dur.textContent, '2m7s', "written as Codex's page writes it");
+  assert.match(CSS, /body\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur,\nbody\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur-sep \{/);
 });
