@@ -89,6 +89,7 @@ const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
+const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -658,6 +659,9 @@ function start(context, log, gate, channel, core) {
     const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
+    /* /instructions: the folder the conversation works in, else the window's first. */
+    const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
+    const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onCommands: () => chat.postCommands() }) : null;
     const chat = new ChatPanel({
@@ -683,6 +687,10 @@ function start(context, log, gate, channel, core) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
+        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js). */
+        if (instructionsFile(engine, instructionsFolder())) list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
+        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
+          { name: 'docs', description: "Open Agent Tower's help", icon: 'question' });
         return list;
       },
       runPageCommand: (name, text) => {
@@ -697,6 +705,9 @@ function start(context, log, gate, channel, core) {
         if (name === 'mcp') return showMcp(entry.id);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
+        if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
+        if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
+        if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
