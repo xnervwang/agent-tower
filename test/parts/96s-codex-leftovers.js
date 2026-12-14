@@ -45,7 +45,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g1', status: 'completed', savedPath: '/w/.codex/fox.png' }),
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g2', status: 'failed', failure: { message: 'The prompt was refused' } }),
       mapper.toolResultOf({ type: 'mcpToolCall', id: 'm1', server: 'db', tool: 'q', status: 'completed', result: { content: [], structuredContent: { rows: 2 } } }),
-    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false }],
+    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false, display: { image: { path: '/w/.codex/fox.png' } } }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false }],
     'a generated image\'s result is where Codex saved it or why it failed, and an MCP tool that answers with structured content alone shows that');
     const got = [];
     const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });
@@ -121,11 +121,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
       evs.length = 0;
       end = conv.send('mcp-approval');
-      await until(() => evs.some((e) => e.type === 'question'));
-      const m = evs.find((e) => e.type === 'question');
-      eq([m.approval, m.blocking, conv.status, conv.waitingKind, conv.waitingTool], [{ tool: 'mcp__docs__search' }, undefined, 'waiting', 'permission', 'mcp__docs__search'],
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const m = evs.find((e) => e.type === 'permission');
+      eq([m.request.tool, m.request.choices.map((c) => c.id), conv.status, conv.waitingKind, conv.waitingTool], ['mcp__docs__search', ['accept', 'decline'], 'waiting', 'permission', 'mcp__docs__search'],
         'Codex asking to approve an MCP tool\'s call is waiting for a permission, named as Codex\'s hooks name the tool');
-      conv.respondQuestion(m.requestId, { action: 'accept', content: {} });
+      conv.respondPermission(m.requestId, 'accept');
       await end;
       eq(replyOf(evs), 'The tool call was accept.', 'and accepting it approves the call');
       conv.dispose();

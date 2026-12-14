@@ -100,12 +100,14 @@ function fileOfOrigin(origin) {
   if (src.type === 'project' && typeof src.dotCodexFolder === 'string' && src.dotCodexFolder) return path.join(src.dotCodexFolder, 'config.toml');
   return typeof src.file === 'string' ? src.file : '';
 }
-/* What a folder's config/read answer says of the window and of compacting: { limit, window, file }. */
+/* What a folder's config/read answer says of the window and of compacting, and the model a conversation started there
+   runs when none is asked for: { limit, window, file?, model? }. */
 const folderOf = (answer) => {
   const c = (answer && answer.config) || {};
   const window = n(c.model_context_window);
   const file = window ? fileOfOrigin(answer && answer.origins && answer.origins.model_context_window) : '';
-  return { limit: limitOf(answer), window, ...(file ? { file } : {}) };
+  const model = typeof c.model === 'string' && c.model.trim() ? c.model.trim() : '';
+  return { limit: limitOf(answer), window, ...(file ? { file } : {}), ...(model ? { model } : {}) };
 };
 
 const reportedOf = (full) => Math.floor((n(full) * REPORTED_PERCENT) / 100);

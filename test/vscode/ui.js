@@ -439,7 +439,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   writeSettings({ 'agentTower.webviewRequestLimit': 'leave' });
   await open('alone', []);
   await step('alone', async () => {
-    check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
+    /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
+       screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
+       which no notice about being alone may come are still running. */
+    const quiet = noToast(ALONE, 15000).catch((e) => e);
     /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
        window below has the same profile, and does not ask again. */
     const ask = await toastWith(ASK_TOKEN, 30000);
@@ -454,6 +457,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
     await pick('All features');
     check(await until(async () => (await userValue('agentTower.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentTower.tokenMode'));
+    check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));
       return labels.length >= 2 && labels;

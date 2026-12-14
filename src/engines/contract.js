@@ -84,7 +84,9 @@
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it.
- *   session(id, { cwd })       Promise of a Conversation for an existing conversation id
+ *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
+ *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
+ *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once
@@ -590,6 +592,10 @@
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
  *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
+ *   stopAllBackground optional (Codex, among its remoteCalls): stops every command the conversation left running at once,
+ *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
+ *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
+ *                    stops them all when no turn runs.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
@@ -614,6 +620,7 @@
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
+ *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,

@@ -129,23 +129,25 @@ function diffFiles(diff) {
 }
 
 const { diffTitleOf: diffTitle } = require('./items');
+const approvals = require('./approvals');
 
 const HOOK_STATUS = { completed: 'done', stopped: 'done', failed: 'failed', blocked: 'failed', running: 'running' };
 /* Output a hook gives on every turn: context it adds for the model, and a Stop hook's feedback, which Codex also
-   gives as a hookPrompt item the page shows already. */
+   gives as a hookPrompt item the page shows already. A run that blocked keeps its feedback: that is why it blocked,
+   and the command it stopped has no item of its own. */
 const QUIET_HOOK_ENTRIES = new Set(['context', 'feedback']);
-
-const REVIEW_ACTION = {
-  command: (a) => a.command,
-  execve: (a) => [a.program, ...(Array.isArray(a.argv) ? a.argv.slice(1) : [])].join(' '),
-  writeStdin: () => 'input to a running command',
-  applyPatch: (a) => `edit ${(a.files || []).length === 1 ? a.files[0] : `${(a.files || []).length} files`}`,
-  networkAccess: (a) => `network access to ${a.host}${a.port ? `:${a.port}` : ''}`,
-  mcpToolCall: (a) => [a.server, a.tool].filter(Boolean).join(' '),
-  requestPermissions: () => 'more permissions',
-};
-const REVIEW_OUTCOME = { inProgress: 'running', approved: 'done', denied: 'failed', timedOut: 'failed', aborted: 'failed' };
-const reviewActionText = (a) => (a && REVIEW_ACTION[a.type] ? String(REVIEW_ACTION[a.type](a) || a.type) : words((a && a.type) || 'action'));
+/* A hook's event as Codex's own page names it: preToolUse reads as PreToolUse. */
+const hookEventName = (name) => { const s = String(name || '').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Hook'; };
+/* A hook run as a turn's hookRuns lists it (createTracker's hookRuns). */
+function hookRunOf(run) {
+  const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && typeof e.kind === 'string')
+    .map((e) => ({ kind: e.kind, text: clip(String(e.text == null ? '' : e.text), DETAIL_MAX) }));
+  return { id: String(run.id || ''), eventName: String(run.eventName || ''), source: String(run.source || 'unknown'), status: String(run.status || ''),
+    statusMessage: typeof run.statusMessage === 'string' && run.statusMessage.trim() ? run.statusMessage.trim() : null, entries,
+    durationMs: Number.isFinite(Number(run.durationMs)) && run.durationMs !== null ? Number(run.durationMs) : null };
+}
+/* The most hook runs a turn keeps for its end. */
+const HOOK_RUNS_KEPT = 200;
 
 /*
  * Turn-level notifications that show nothing: deltas and progress, and what other parts of the engine already handle
@@ -162,13 +164,36 @@ const QUIET_NOTICES = new Set([
 /*
  * The tracker for one conversation's events or one replay. item(item, phase, at) answers for an item type the mapper
  * has no handling of, notice(method, p, at) for a notification; each returns the events to give, [] for none, or null
- * when the call is not one it handles.
+ * when the call is not one it handles. hookRuns(turnId) gives the hook runs that finished in a turn, for its end:
+ * [{ id, eventName, source, status, statusMessage, entries: [{ kind, text }], durationMs }], Codex's own names for the
+ * event, source, status and output kinds (status 'completed', 'blocked', 'failed' or 'stopped'; kind 'warning', 'stop',
+ * 'feedback', 'context' or 'error'), statusMessage null when the hook gives none.
  */
 function createTracker() {
   let review = null;
+  /* The model the last rerouted request went to. */
+  let rerouted = '';
   const exited = new Set();
   const warned = new Set();
   const diffs = new Map();
+  /* Turn id -> its finished hook runs, by run id and start, in the order they finished. */
+  const hookRunsByTurn = new Map();
+  function noteHookRun(turnId, run) {
+    if (!run || typeof run !== 'object') return;
+    let runs = hookRunsByTurn.get(turnId);
+    if (!runs) { runs = new Map(); hookRunsByTurn.set(turnId, runs); }
+    const key = `${run.id || ''}:${run.startedAt || ''}`;
+    if (!runs.has(key) && runs.size >= HOOK_RUNS_KEPT) return;
+    runs.set(key, hookRunOf(run));
+  }
+  /* The hook runs that finished in turn `turnId`, which a turn's end lists: those are then forgotten. */
+  function hookRuns(turnId) {
+    const key = String(turnId || '');
+    const runs = [...((hookRunsByTurn.get(key) || new Map()).values()), ...(key ? (hookRunsByTurn.get('') || new Map()).values() : [])];
+    hookRunsByTurn.delete(key);
+    hookRunsByTurn.delete('');
+    return runs;
+  }
 
   /* A review's one row, its text the prompt Codex wrote for it. */
   const reviewRow = (kind, r, at, status) => other(kind, r.hint ? `Code review: ${r.hint}` : 'Code review', at,
@@ -245,32 +270,36 @@ function createTracker() {
         const files = diffFiles(diff);
         return [other(method, diffTitle(files), at, { id: `diff:${turnId}`, status: 'done', text: clip(diff), detail: { files } })];
       }
+      /* A run that blocked, failed or stopped the turn is a row, and so is one with output for the user (a warning, an
+         error); every run that finished is kept for the turn's end. */
       case 'hook/completed': {
         const run = p.run || {};
-        const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && !QUIET_HOOK_ENTRIES.has(e.kind));
+        if (run.status !== 'running') noteHookRun(turnId, run);
+        const blocked = run.status === 'blocked';
+        const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && (blocked || !QUIET_HOOK_ENTRIES.has(e.kind)));
         const status = HOOK_STATUS[run.status] || 'done';
         if (!entries.length && run.status !== 'failed' && run.status !== 'blocked' && run.status !== 'stopped') return [];
-        const what = `${words(run.eventName || 'hook')} hook`;
+        const what = `${hookEventName(run.eventName)} hook`;
         const word = run.status === 'completed' ? '' : ` ${run.status}`;
         const said = run.statusMessage || (entries[0] && entries[0].text) || '';
+        const summary = hookRunOf(run);
         return [other(method, `${what}${word}${said ? `: ${lineOf(said)}` : ''}`, at, { id: `hook:${run.id || turnId}`, status,
           text: entries.length ? clip(entries.map((e) => `${e.kind}: ${e.text}`).join('\n')) : undefined,
-          detail: detailOf({ eventName: run.eventName, status: run.status, source: run.source, sourcePath: run.sourcePath, durationMs: run.durationMs }) })];
+          detail: detailOf({ eventName: summary.eventName, status: summary.status, source: summary.source, sourcePath: run.sourcePath, durationMs: summary.durationMs,
+            statusMessage: summary.statusMessage, entries: summary.entries }) })];
       }
+      /* As Codex's panel words a review: how it went, then the action, what the outcome means and the rationale. */
       case 'item/autoApprovalReview/started':
       case 'item/autoApprovalReview/completed': {
-        const r = p.review || {};
-        const done = method.endsWith('completed');
-        const outcome = done ? (r.status === 'approved' ? 'approved' : r.status ? words(r.status).toLowerCase() : 'done') : '';
-        const risk = r.riskLevel ? `, ${r.riskLevel} risk` : '';
-        return [other(method, `Auto-review of ${reviewActionText(p.action)}${outcome ? `: ${outcome}${risk}` : ''}`, at,
-          { id: `autoReview:${p.reviewId || p.targetItemId || turnId}`, status: done ? (REVIEW_OUTCOME[r.status] || 'done') : 'running',
-            text: r.rationale ? clip(r.rationale) : undefined, detail: detailOf({ action: p.action, review: r, decisionSource: p.decisionSource }) })];
+        const r = approvals.reviewOf(method, { ...p, turnId: p.turnId || turnId });
+        return [other(method, r.title, at, { id: r.id, status: r.status, text: clip(r.text), detail: detailOf(r.detail) })];
       }
       case 'autoApprovalReview/strictReviewRequired':
         return [other(method, 'Codex reviews every command in this turn before it runs', at, { id: `strictReview:${turnId}`, status: 'done' })];
-      /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk. */
+      /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk; the warning Codex
+         sends with it says the same and is not shown again. */
       case 'model/rerouted':
+        rerouted = String(p.toModel || '');
         return [other(method, `Your request was routed to ${modelLabel(p.toModel)}.`, at,
           { id: `rerouted:${turnId}`, status: 'done', ...(p.reason === 'highRiskCyberActivity' ? { text: REROUTED_WARNING } : {}),
             detail: { fromModel: String(p.fromModel || ''), toModel: String(p.toModel || ''), reason: String(p.reason || '') } })];
@@ -286,12 +315,14 @@ function createTracker() {
         const id = `buffering:${turnId}`;
         if (!p.showBufferingUi && !warned.has(id)) return [];
         warned.add(id);
-        const why = (Array.isArray(p.reasons) ? p.reasons : []).join(', ');
-        return [other(method, `Codex holds ${p.model}'s reply for a safety check${why ? `: ${why}` : ''}`, at,
-          { id, status: p.showBufferingUi ? 'running' : 'done', detail: detailOf({ fasterModel: p.fasterModel, useCases: p.useCases }) })];
+        const b = approvals.bufferingOf(p);
+        return [other(method, b.title, at, { id, status: b.status, text: b.text, detail: detailOf(b.detail) })];
       }
       case 'warning':
       case 'guardianWarning':
+        if (method === 'warning' && rerouted && String(p.message || '').includes(`routed to ${rerouted}`)) return [];
+        /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
+        if (method === 'guardianWarning' && /^Automatic approval review\b/.test(String(p.message || ''))) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
       /* Codex starts the conversation's MCP servers itself; one that fails is worth a row, one starting is not. */
       case 'mcpServer/startupStatus/updated':
@@ -304,7 +335,7 @@ function createTracker() {
     }
   }
 
-  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent };
+  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent, hookRuns };
 }
 
 /*
@@ -424,16 +455,21 @@ function permissionWords(kind, facts = {}, from = null) {
   return { heading: networkOnly ? 'Internet access' : 'Permissions', title: `Allow ${who} to ${listWords(actions)}?` };
 }
 
-/* Bounds of a countdown Codex takes from an elicitation's _meta; outside them, or without one, it waits for the user. */
+/* Bounds of the countdown an elicitation's _meta gives, as Codex's panel takes it; outside them, or without one, the
+   request waits for the user. */
 const COUNTDOWN_MS = Object.freeze({ min: 5000, max: 5 * 60 * 1000 });
+/* How long Codex's panel waits before it answers an input request that is not isBlocking with no answers. */
+const INPUT_AUTO_MS = 90 * 1000;
 /* The prefix of a question's id that makes it Codex asking to approve an MCP tool call (mcp_tool_call.rs). */
 const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
 
 /*
- * How a question request waits, as { blocking, autoResolveMs, approval }: `blocking` false for one Codex answers by
- * itself when nobody does, an input request that is not isBlocking or an elicitation with a countdown, with the
- * countdown in `autoResolveMs` when Codex gives it; `approval` ({ tool? }) for Codex asking to approve an MCP tool's
- * call, which it does through a question.
+ * How a question request waits, as { blocking, autoResolveMs, timeout, approval }: `blocking` false for one that is
+ * answered without the user when nobody does, an input request that is not isBlocking or an elicitation with a
+ * countdown. Codex's panel answers those itself, and so does the engine (`timeout`: { ms, answer } to send then): an
+ * input request with no answers after INPUT_AUTO_MS, unless Codex says it answers sooner (`autoResolveMs`), and an
+ * elicitation with a decline when its countdown ends. `approval` ({ tool? }) marks Codex asking to approve an MCP
+ * tool's call through a question.
  */
 function questionWaitOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
@@ -441,7 +477,7 @@ function questionWaitOf(method, p) {
     const asks = Array.isArray(params.questions) ? params.questions : [];
     const ms = Number(params.autoResolutionMs);
     const blocking = typeof params.isBlocking === 'boolean' ? params.isBlocking : !(ms > 0);
-    return { blocking, ...(!blocking && ms > 0 ? { autoResolveMs: ms } : {}),
+    return { blocking, ...(!blocking ? { autoResolveMs: ms > 0 ? ms : INPUT_AUTO_MS, timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
       ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
   }
   const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
@@ -449,7 +485,7 @@ function questionWaitOf(method, p) {
   const countdown = Number.isInteger(ms) && ms >= COUNTDOWN_MS.min && ms <= COUNTDOWN_MS.max && params.mode !== 'openai/userVerification';
   const server = String(params.serverName || '');
   const tool = String(meta.tool_name || '');
-  return { blocking: !countdown, ...(countdown ? { autoResolveMs: ms } : {}),
+  return { blocking: !countdown, ...(countdown ? { autoResolveMs: ms, timeout: { ms, answer: { action: 'decline', content: null, _meta: null }, action: 'decline' } } : {}),
     ...(meta.codex_approval_kind === 'mcp_tool_call' ? { approval: server && tool ? { tool: `mcp__${server}__${tool}` } : {} } : {}) };
 }
 
@@ -521,4 +557,4 @@ function modelLabel(name) {
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
 module.exports = { modelLabel, create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
-  questionWaitOf, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
+  questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };

@@ -98,7 +98,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('warning', { threadId: 'th', message: 'clamping a hook timeout to 3s' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'starting' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'failed', error: 'spawn docs ENOENT' });
-    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'Pre tool use hook blocked: rm is not allowed'], ['warning', 'warning:0', 'done', 'clamping a hook timeout to 3s'],
+    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'PreToolUse hook blocked: rm is not allowed'], ['warning', 'warning:0', 'done', 'clamping a hook timeout to 3s'],
       ['mcpServer/startupStatus/updated', 'mcp:docs', 'failed', 'MCP server docs did not start: spawn docs ENOENT']],
       'a hook that only adds context gives no row and one that blocks does; a warning Codex repeats every turn shows once; an MCP server that fails is a row and one starting is not');
 
@@ -111,8 +111,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('item/novel/delta', { threadId: 'th', turnId: 't1', delta: 'x' });
     m.handle('thread/goal/updated', { threadId: 'th', turnId: 't1', goal: {} });
     m.handle('item/mcpToolCall/progress', { threadId: 'th', turnId: 't1', itemId: 'm1', message: '50%' });
-    eq(others(got), [['item/autoApprovalReview/started', 'autoReview:rv1', 'running', 'Auto-review of curl example.com'],
-      ['item/autoApprovalReview/completed', 'autoReview:rv1', 'failed', 'Auto-review of curl example.com: denied, high risk'],
+    eq(others(got), [['item/autoApprovalReview/started', 'autoReview:rv1', 'running', 'Auto-reviewing'],
+      ['item/autoApprovalReview/completed', 'autoReview:rv1', 'failed', 'Command declined by auto-review: curl example.com'],
       ['model/rerouted', 'rerouted:t1', 'done', 'Your request was routed to GPT-b.'], ['turn/novel/updated', 'turn/novel/updated:t1', undefined, 'Turn novel updated']],
       'an auto-review of an approval is one row ending in its outcome, a rerouted model is a row, and a turn-level notification nobody knows is a row with its method; deltas, progress and what other parts handle are not');
   });
