@@ -11,6 +11,17 @@
  * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
  * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
  * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are.
+ *
+ * Beside each conversation's plan, <id>.json, the plugin's hooks and the extension keep files of their own named
+ * <id><suffix> (SIDE_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last note about its lead supervisor in
+ * stewards-told/, and the lock folder <id>.json.lock while a hook writes the plan. sideFiles() lists them for a
+ * conversation, removeSessionFiles() deletes them with it, and sweepOrphans() deletes those of conversations whose
+ * transcript is gone and that nothing wrote for SETTLED_MS: Claude Code cannot resume such a conversation, so nothing
+ * reads them again.
+ *
+ * stopLoading() disables the plugin in Claude Code, as the user asked, and load() enables and registers it again;
+ * unregister() takes it out of Claude Code when no editor holds a copy of Agent Tower any more, the plans copied to
+ * ~/.agent-tower/backup/plans-<time>/claude/ first, since unregistering deletes the folder they are in.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -18,13 +29,28 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
+const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
 const REF = `${PLUGIN}@${MARKETPLACE}`;
-const DATA = 'agent-work-plan-agent-tower';
+const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
+   model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
+   deletes them with the conversation. */
+const SIDE_SUFFIXES = PLAN_SUFFIXES;
+const CLOSED_DIR = 'closed';
+const TOLD_DIR = 'stewards-told';
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* The session id of a file the plans folder keeps for a conversation: no suffix has a session id's shape before it. */
+const SIDE_FILE = new RegExp(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(${SIDE_SUFFIXES.map((s) => s.replace(/\./g, '\\.')).join('|')})$`, 'i');
+/* A conversation's files are left alone for this long after the last of them was written, whatever its transcript does:
+   nothing still being written is touched. */
+const SETTLED_MS = 7 * 24 * 60 * 60 * 1000;
+/* A hook's lock folder (<plan>.lock) or temporary file (<plan>.<pid>.tmp) a day old belongs to a hook that was killed. */
+const STALE_MS = 24 * 60 * 60 * 1000;
 /* A cold start of the claude program on a machine that has just booted can take long. */
 const TIMEOUT_MS = 60000;
 const ALREADY = /not enabled|already disabled|is disabled|already enabled|is enabled/i;
@@ -220,7 +246,135 @@ async function followTokenMode({ unload, claude, env = process.env, config = con
   return 'loaded';
 }
 
+/** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan
+    itself and the rows closed from it (sessions.js planFilesOf). */
+const sideFiles = (id, dir = planDir()) => planFilesOf(dir, id);
+
+/** Deletes the files sideFiles() lists for conversation `id`, and its plan's lock folder when it is empty. Returns the
+    paths removed. */
+const removeSessionFiles = (id, dir = planDir()) => removePlanFiles(dir, id);
+
+/*
+ * The session ids that still have a transcript under the projects folder `projects` (projects/<name>/<id>.jsonl), or
+ * null when a project folder could not be read: then nothing is taken as gone.
+ */
+function liveSessions(projects) {
+  let dirs;
+  try { dirs = fs.readdirSync(projects, { withFileTypes: true }); } catch (e) { return e && e.code === 'ENOENT' ? new Set() : null; }
+  const out = new Set();
+  for (const d of dirs) {
+    if (!d.isDirectory() && !d.isSymbolicLink()) continue;
+    let names;
+    try { names = fs.readdirSync(path.join(projects, d.name)); } catch (_) { return null; }
+    for (const n of names) if (n.endsWith('.jsonl') && SESSION_ID.test(n.slice(0, -6))) out.add(n.slice(0, -6));
+  }
+  return out;
+}
+
+/**
+ * Deletes the files of conversations whose transcript is gone from the Claude Code folder `config` and none of whose
+ * files changed in SETTLED_MS, and the lock folders and temporary files hooks left a day ago. Returns { deleted, kept,
+ * why }, `why` saying why nothing was looked at.
+ */
+function sweepOrphans({ config = configDir(), dir = planDir(config), now = Date.now() } = {}) {
+  let names;
+  try { names = fs.readdirSync(dir); } catch (_) { return { deleted: 0, kept: 0, why: 'there is no plans folder' }; }
+  let deleted = 0, kept = 0;
+  for (const name of names) {
+    const lock = /\.lock$/i.test(name), temp = !lock && /\.\d+\.tmp$/i.test(name);
+    if (!lock && !temp) continue;
+    try {
+      const st = fs.lstatSync(path.join(dir, name));
+      if (now - st.mtimeMs <= STALE_MS) continue;
+      if (lock && st.isDirectory()) { fs.rmdirSync(path.join(dir, name)); deleted++; } else if (temp && st.isFile()) { fs.unlinkSync(path.join(dir, name)); deleted++; }
+    } catch (_) { /* released meanwhile, or not empty */ }
+  }
+  const live = liveSessions(path.join(config, 'projects'));
+  if (!live) return { deleted, kept: 0, why: 'the transcripts could not all be read, so no conversation was taken as gone' };
+  const ids = new Set();
+  for (const name of names) { const m = SIDE_FILE.exec(name); if (m) ids.add(m[1]); }
+  for (const sub of [CLOSED_DIR, TOLD_DIR]) {
+    let more = [];
+    try { more = fs.readdirSync(path.join(dir, sub)); } catch (_) { more = []; }
+    for (const n of more) { const m = /^([0-9a-f-]{36})(?:\.supervisor)?\.json$/i.exec(n); if (m && SESSION_ID.test(m[1])) ids.add(m[1]); }
+  }
+  for (const id of ids) {
+    if (live.has(id)) { kept++; continue; }
+    const files = sideFiles(id, dir);
+    let newest = 0;
+    for (const f of files) { try { newest = Math.max(newest, fs.statSync(f.path).mtimeMs); } catch (_) { /* gone */ } }
+    if (now - newest < SETTLED_MS) { kept++; continue; }
+    deleted += removeSessionFiles(id, dir).length;
+  }
+  return { deleted, kept, why: '' };
+}
+
+/**
+ * Has Claude Code stop loading the plugin, as the user asked: it is disabled in Claude Code's settings and the plans
+ * stay. The token mode's mark goes, so that leaving Interface features does not load it again. Resolves to { ok, said }.
+ */
+async function stopLoading({ claude, env = process.env, config = configDir(env) } = {}) {
+  if (!listed(config, REF)) return { ok: true, said: `${REF} is not registered in Claude Code` };
+  if (!claude) return { ok: false, said: 'no claude program was found' };
+  const r = await run(claude, ['plugin', 'disable', REF], env);
+  if (!r.ok && !ALREADY.test(r.said)) return { ok: false, said: r.said };
+  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  return { ok: true, said: r.ok ? `Claude Code stops loading ${REF} in the conversations it starts from now on` : `${REF} was not being loaded` };
+}
+
+/**
+ * Has Claude Code load the plugin again: staged and registered as register() does, then enabled in Claude Code's
+ * settings when it was disabled there. Resolves to register()'s answer, `enabled` saying whether it was enabled here.
+ */
+async function load(opts = {}) {
+  const env = opts.env || process.env;
+  const config = opts.config || configDir(env);
+  const reg = await register({ ...opts, env, config });
+  if (!reg.ok) return reg;
+  if (enabledIn(config, REF)) return { ...reg, enabled: false };
+  if (!opts.claude) return { ok: false, step: 'finding the claude program', said: 'no claude program was found', changed: reg.changed };
+  const r = await run(opts.claude, ['plugin', 'enable', REF], env);
+  if (!r.ok && !ALREADY.test(r.said)) return { ok: false, step: `claude plugin enable ${REF}`, said: r.said, changed: reg.changed };
+  try { fs.unlinkSync(path.join(planDir(config), UNLOADED_MARKER)); } catch (_) { /* none */ }
+  return { ...reg, said: `Claude Code loads ${REF} again`, enabled: true };
+}
+
+/* Copies every file of the plans folder to `to`, folder by folder; resolves to the number of files copied. */
+function copyPlans(from, to) {
+  let n = 0;
+  for (const rel of filesUnder(from, () => true)) {
+    fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true });
+    fs.copyFileSync(path.join(from, rel), path.join(to, rel));
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Takes the plugin out of Claude Code, for the uninstall hook once no editor holds a copy of Agent Tower: the plans
+ * folder is copied to <home>/backup/plans-<stamp>/claude/ first (home is ~/.agent-tower), and nothing is removed when
+ * that fails. Then `claude plugin uninstall` and `claude plugin marketplace remove`. A plugin Claude Code does not list
+ * is left alone. Resolves to { ok, said, kept }, `kept` the folder the plans were copied to, '' when there were none.
+ */
+async function unregister({ claude, env = process.env, config = configDir(env), home, stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '') } = {}) {
+  if (!listed(config, REF)) return { ok: true, said: `${REF} is not registered in Claude Code`, kept: '' };
+  if (!claude) return { ok: false, said: 'no claude program was found', kept: '' };
+  const from = planDir(config);
+  let kept = '';
+  try {
+    if (fs.existsSync(from) && filesUnder(from, () => true).length) {
+      kept = path.join(home || path.join(os.homedir(), '.agent-tower'), 'backup', `plans-${stamp}`, 'claude');
+      copyPlans(from, kept);
+    }
+  } catch (e) { return { ok: false, said: `the plans could not be copied, so the plugin was left registered: ${(e && e.message) || e}`, kept: '' }; }
+  const un = await run(claude, ['plugin', 'uninstall', REF], env);
+  if (!un.ok && listed(config, REF)) return { ok: false, said: un.said, kept };
+  await run(claude, ['plugin', 'marketplace', 'remove', MARKETPLACE], env);
+  return { ok: true, said: `${REF} was taken out of Claude Code`, kept };
+}
+
 module.exports = {
-  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, configDir, planDir, marketDir, sourceDir,
+  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
   listed, enabledIn, others, digest, fitHooks, stage, run, register, followTokenMode,
+  sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, unregister,
 };

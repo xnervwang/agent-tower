@@ -46,6 +46,24 @@
  * itself back to before one, the conversation only: both go on from the record before that message
  * (--resume-session-at), and the files stay as they are.
  *
+ * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
+ * (choices.js keepShown). With setRemember({ model: false }) a model picked in a chat page is Claude Code's own default,
+ * written to the user's settings.json as Claude Code's panel writes it, and is not kept for the conversation; with
+ * { effort: false } the same for the effort, except Max, which Claude Code does not keep. A `/model` message the user
+ * sends is the conversation's model from then on, and the default of the conversations started after it, as Claude
+ * Code's own /model makes it.
+ *
+ * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
+ * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
+ * ends. `processes` counts the processes that have the conversation open, this engine's own among them, when that is
+ * more than one. The Claude Code folders' sessions folders are watched (sessions.js watchOpen): when the processes in
+ * them change, the list is read again, and each conversation open here that runs no turn gets the turns another
+ * process added to its transcript (conversation.js catchUp).
+ *
+ * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
+ * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
+ * describeDeletion() says what that is, for the confirmation.
+ *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
  * program's aliases (default, opus, sonnet, haiku), marked as not known.
@@ -64,7 +82,7 @@ const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
-const { createChoices } = require('./choices');
+const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
 
@@ -99,6 +117,10 @@ function createEngine(ctx = {}) {
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
   const choices = createChoices({ dir: ctx.storageDir, log });
+  /* Whether a pick in a chat page stays in its conversation (setRemember). */
+  const remember = { model: true, effort: true };
+  /* The watchers of the sessions folders, by Claude Code folder. */
+  const watchers = new Map();
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
      conversation waits for it before it starts (processes.js). */
   const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log });
@@ -200,6 +222,8 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      onApplied: (a) => choices.keepShown(c.id, { model: keptModel(a.model), effort: EFFORTS.includes(a.effort) ? a.effort : '' }),
+      onModelCommand: (name) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', keptModel(name) || undefined); },
     });
     open.set(c.id, c);
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
@@ -209,10 +233,16 @@ function createEngine(ctx = {}) {
     Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
     const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload;
-    c.setModel = async (m) => { await setModel(m); if (modelName(m)) choices.set(c.id, { model: keptModel(m) }); };
+    c.setModel = async (m) => {
+      await setModel(m);
+      if (!modelName(m)) return;
+      if (remember.model) choices.set(c.id, { model: keptModel(m) });
+      else userDefault('model', keptModel(m) || undefined);
+    };
     c.setOption = async (id, value) => {
       await setOption(id, value);
-      if (id === 'effort') choices.set(c.id, { effort: value });
+      if (id === 'effort' && remember.effort) choices.set(c.id, { effort: value });
+      else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
       else if (id === 'mode') choices.set(c.id, { mode: value });
     };
     c.history = async (...a) => withWindows(await history(...a));
@@ -246,6 +276,29 @@ function createEngine(ctx = {}) {
     follow(c, { followers, ctx, log, onRows: () => account.changed() });
   };
 
+  /* Writes `key` of the user settings in every Claude Code folder the channels use. */
+  const userDefault = (key, value) => {
+    for (const h of homes()) { try { userSetting(h.dir, key, value); } catch (e) { log(`${key} could not be written to ${h.dir}: ${e.message}`); } }
+  };
+  /* Watches the sessions folder of each Claude Code folder the channels use, once. */
+  const watchHomes = () => {
+    for (const h of homes()) {
+      if (watchers.has(h.dir)) continue;
+      watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
+    }
+  };
+  /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
+     look at a time each. */
+  const catching = new Set();
+  const catchUp = () => {
+    for (const c of open.values()) {
+      if (typeof c.catchUp !== 'function' || c.status !== 'idle' || catching.has(c.id)) continue;
+      catching.add(c.id);
+      c.catchUp().then((n) => { if (n) { log(`${n} turn(s) another process added to ${c.id} are shown`); changed({ sessionId: c.id }); } }, () => {})
+        .finally(() => catching.delete(c.id));
+    }
+  };
+
   /*
    * The pids of the claude processes another window's extension host drives: processes.js keeps the ones the engine
    * starts in the storage folder, each with the extension host that started it and its start time. A process whose
@@ -264,7 +317,7 @@ function createEngine(ctx = {}) {
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
         const left = processes.left(id);
-        const places = list.filter((p) => p.machine || !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, ...(tty ? { tty } : {}) }));
+        const places = list.filter((p) => p.machine || !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) }));
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
       }
     }
@@ -365,12 +418,14 @@ function createEngine(ctx = {}) {
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
-    remoteCalls: ['keepFromCleanup'],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember'],
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
     /* opts: { folders }, the folders whose conversations to list; without, the most recent anywhere. */
     listSessions: async (opts = {}) => {
+      watchHomes();
+      catchUp();
       const out = [];
       const seen = new Set();
       let found = [];
@@ -401,11 +456,17 @@ function createEngine(ctx = {}) {
         row.status = c.status;
         if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
         row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
-        row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
+        /* A turn that runs has not answered yet. */
+        if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
         row.channel = c.channel();
       }
       const places = placesOf(new Set(out.map((r) => r.id)));
-      for (const r of out) if (places.has(r.id)) r.elsewhere = places.get(r.id);
+      for (const r of out) {
+        if (places.has(r.id)) r.elsewhere = places.get(r.id);
+        const c = open.get(r.id);
+        const n = (places.get(r.id) || []).length + (c && c.running() ? 1 : 0);
+        if (n > 1) r.processes = n;
+      }
       return out;
     },
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
@@ -435,12 +496,46 @@ function createEngine(ctx = {}) {
         c.dispose();
         open.delete(id);
       }
-      const file = fileOf(id);
+      const l = located(id);
+      const file = l ? l.file : '';
+      const also = l ? sessions.sessionFilesOf(l.home.dir, id) : [];
       if (file) { sessions.removeTranscript(file); summaries.delete(file); }
+      for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
+      for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
       account.forget(id);
       unsent.drop(id);
       choices.drop(id);
       changed({});
+    },
+    /* What deleting each of `ids` removes, for the confirmation: [{ sessionId, what }]. */
+    describeDeletion: async (ids) => {
+      const out = [];
+      for (const id of [...new Set(Array.isArray(ids) ? ids : [])]) {
+        if (!SESSION_ID.test(String(id || ''))) continue;
+        const l = located(id);
+        const found = l ? [{ kind: 'transcript', ...(sessions.measure(l.file) || { files: 1, bytes: 0 }) }, ...sessions.sessionFilesOf(l.home.dir, id, l.file)] : [];
+        const plan = [];
+        for (const h of homes()) plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
+        const count = (kind) => found.filter((f) => f.kind === kind).reduce((n, f) => n + f.files, 0);
+        const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+        const subs = found.filter((f) => f.kind === 'subagent').reduce((k, f) => { try { return k + fs.readdirSync(f.path).filter((x) => x.endsWith('.jsonl')).length; } catch (_) { return k; } }, 0);
+        const parts = [
+          ...(l ? [n(1, 'transcript')] : []), ...(subs ? [n(subs, 'sub-agent conversation')] : []),
+          ...(count('tool output') ? [n(count('tool output'), 'saved tool output')] : []), ...(count('file checkpoint') ? [n(count('file checkpoint'), 'file checkpoint')] : []),
+          ...(plan.some((f) => f.plan) ? ['the work plan'] : []), ...(found.some((f) => f.kind === 'debug log') ? ['the debug log'] : []),
+        ];
+        const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0);
+        const size = bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024 >= 10 ? Math.round(bytes / 1024) : Math.round(bytes / 102.4) / 10)} KB` : `${Math.round(bytes / 104857.6) / 10} MB`;
+        out.push({ sessionId: id, what: `${parts.length ? parts.join(', ') : 'session data'} (${size})` });
+      }
+      return out;
+    },
+    /* Whether a model and an effort picked in a chat page stay in its conversation: { model, effort }, each true by
+       default; false makes a pick Claude Code's own default. */
+    setRemember: async (o = {}) => {
+      if (typeof o.model === 'boolean') remember.model = o.model;
+      if (typeof o.effort === 'boolean') remember.effort = o.effort;
+      return { ...remember };
     },
     forkSession: async (id) => copyOf(id),
     canForkBefore: () => true,
@@ -515,6 +610,8 @@ function createEngine(ctx = {}) {
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       open.clear();
       listeners.clear();
+      for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
+      watchers.clear();
       account.dispose();
     },
   };
