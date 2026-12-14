@@ -93,6 +93,19 @@ const toolOfInfo = (info) => {
   const w = info.waitingFor;
   return String((w && w.tool) || info.waitingTool || info.tool || '');
 };
+/* What the call a waiting conversation asks to approve is about: its command, file, address or pattern. */
+const inputOfInfo = (info) => {
+  const w = info && info.waitingFor;
+  return String((w && typeof w.input === 'string' && w.input) || (info && typeof info.waitingInput === 'string' && info.waitingInput) || '');
+};
+/* The same for a permission event: as the engine's conversation says it (waitingInput), else from the request. */
+function inputOfRequest(ev, conversation) {
+  let own = '';
+  try { own = conversation && typeof conversation.waitingInput === 'string' ? conversation.waitingInput : ''; } catch (_) { own = ''; }
+  const r = ev.request && typeof ev.request === 'object' ? ev.request : {};
+  const words = own || [r.command, r.path, r.url, r.pattern].find((v) => typeof v === 'string' && v.trim()) || '';
+  return words.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
 const modelOf = (conv) => {
   try { return conv && typeof conv.modelName === 'string' ? conv.modelName.slice(0, 200) : ''; } catch (_) { return ''; }
 };
@@ -210,6 +223,12 @@ function createSessionManager(deps) {
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
     else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
+    /* What the call to approve is about, for the notices and the status bar's hover (src/wait-reason.js). */
+    if (out.waitingFor && out.waitingFor.kind === 'permission') {
+      const last = [...e.asking.keys()].pop();
+      const input = last !== undefined ? e.inputs.get(last) : e.asking.size ? '' : e.infoInput;
+      if (input) out.waitingFor.input = input;
+    }
     if (e.lastTurnByUser === false) out.lastTurnByUser = false;
     /* The model the next message goes to, as <provider>/<model>: the one picked in the chat tab, or else the session's
        own (src/host/model-choice.js modelName). Account & usage shows it before the conversation has any record. */
@@ -231,8 +250,17 @@ function createSessionManager(deps) {
     if (e.state === 'waiting' && !e.asking.size) { e.state = 'stopped'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
+  /* What each open permission request is about, by request id. */
+  function noteInput(e, ev) {
+    if (ev.type === 'permission') e.inputs.set(ev.requestId, inputOfRequest(ev, e.conversation));
+    else if (ev.type === 'permissionSettled') e.inputs.delete(ev.requestId);
+    else if (ev.type === 'turnEnd') e.inputs.clear();
+    if (ev.type === 'permission' || ev.type === 'turnStart' || ev.type === 'turnEnd') e.infoInput = '';
+  }
+
   function onEvent(e, ev) {
     if (!ev || typeof ev !== 'object') return;
+    noteInput(e, ev);
     const at = num(ev.at) || now();
     switch (ev.type) {
       case 'turnStart':
@@ -381,6 +409,8 @@ function createSessionManager(deps) {
         afterTurn: false,
         unsub: () => {},
       };
+      e.inputs = new Map();
+      e.infoInput = e.state === 'waiting' ? inputOfInfo(info) : '';
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
       /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event

@@ -796,6 +796,24 @@ test("the host's own account of the work left running, where it gives one, is ta
     'what the host keeps, not a command whose end the reloaded events lost');
 });
 
+test('a waiting permission says what its call is about: the engine\'s waitingInput, else the request\'s command or file, for the latest request open', async () => {
+  const { manager, made } = setup({ infos: { [B]: { id: B, cwd: '/w', status: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash', input: 'make deploy' } } } });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't', at: 1 });
+  c.fire({ type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'Bash', command: 'npm  test\n' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' });
+  c.waitingInput = '/w/src/a.js';
+  c.fire({ type: 'permission', requestId: 'p2', request: { kind: 'edit', tool: 'Edit', path: 'src/a.js' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Edit', input: '/w/src/a.js' }, "the engine's own words win");
+  c.fire({ type: 'permissionSettled', requestId: 'p2', decision: 'allowOnce' });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' }, 'back to the one still open');
+  c.fire({ type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 9 });
+  assert.strictEqual(manager.snapshot(A).waitingFor, undefined);
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'permission', tool: 'Bash', input: 'make deploy' }, "and a conversation opened while it waits, from the backend's row");
+});
+
 test("the host's account also gives the claude --bg sessions and the subagents with a report that ended, which the map keeps", async () => {
   const work = [{ type: 'background', id: 'aa11bb22', kind: 'session', title: 'bg one', status: 'done', state: 'done', result: 'BG-DONE', costPending: true, endedAt: 40, at: 41 },
     { type: 'subagent', childId: 'toolu_1', title: 'Look for the bug', status: 'done', summary: 'REPORT-OK', at: 42 }];

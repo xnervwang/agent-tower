@@ -66,6 +66,11 @@
  *   start { key }                         true once the conversation's program runs, where its engine's conversation
  *                                         has start() (the snap's `starts`), so that it says its mode, commands and
  *                                         model before the first message; false where it has none
+ *   queued { key }                        the messages the conversation's program keeps queued, where its engine's
+ *                                         conversation can take them back (the snap's `takesBack`): [{ messageId,
+ *                                         text, attachments }]
+ *   takeBack, sendNow { key, messageId }  true once the program took that queued message back, or stopped what it did
+ *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
@@ -87,7 +92,7 @@
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args }.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
- * lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
+ * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
  *
  * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
  * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
@@ -264,6 +269,8 @@ function createHost(deps) {
   const waitingOf = (conv) => {
     const w = { kind: kindOf(conv) || 'permission', tool: String(conv.waitingTool || '') };
     if (conv.turnRunning === false) w.afterTurn = true;
+    /* What the call is about (its command, file, address or pattern), where the engine's conversation says. */
+    if (typeof conv.waitingInput === 'string' && conv.waitingInput) w.input = conv.waitingInput.slice(0, 300);
     return w;
   };
 
@@ -278,6 +285,8 @@ function createHost(deps) {
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,
+      /* What a waiting call is about, where the engine's conversation says (Claude Code's waitingInput). */
+      waitingInput: String(c.waitingInput || ''),
       /* Where the engine's conversation has it: false while it waits only for the answer to a question its reply
          left, so a window tells that wait from one inside a turn. */
       ...(typeof c.turnRunning === 'boolean' ? { turnRunning: c.turnRunning } : {}),
@@ -297,6 +306,8 @@ function createHost(deps) {
       ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
       /* Whether it can start its program before a message (start()). */
       ...(typeof c.start === 'function' ? { starts: true } : {}),
+      /* Whether it can take a queued message back or send it at once, and what its program lets it do now. */
+      ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -736,12 +747,16 @@ function createHost(deps) {
       await rec.conv.setOption(p.id, p.value);
       return true;
     },
-    /* First come, first served: false when the request is no longer open, answered from another window maybe. */
+    /* First come, first served: false when the request is no longer open, answered from another window maybe. The
+       words of a Deny go on as a string; with the input an allow changes (a part of an edit accepted) they go as
+       { message, input } (src/engines/contract.js). */
     respondPermission(p) {
       const rec = recordOrThrow(p && p.key);
       const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
-      const words = typeof p.message === 'string' ? [p.message] : [];
-      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...words) === true : false;
+      const input = p.input && typeof p.input === 'object' && !Array.isArray(p.input) ? p.input : null;
+      const words = typeof p.message === 'string' ? p.message : undefined;
+      const more = input ? [{ ...(words !== undefined ? { message: words } : {}), input }] : words !== undefined ? [words] : [];
+      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...more) === true : false;
     },
     async runInBackground(p) {
       const rec = recordOrThrow(p && p.key);
@@ -766,6 +781,19 @@ function createHost(deps) {
     respondQuestion(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.respondQuestion === 'function' ? rec.conv.respondQuestion(p.requestId, p.answer) === true : false;
+    },
+    async queued(p) {
+      const rec = recordOrThrow(p && p.key);
+      const list = typeof rec.conv.takeBack === 'function' && typeof rec.conv.queued === 'function' ? await rec.conv.queued() : [];
+      return Array.isArray(list) ? list : [];
+    },
+    async takeBack(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.takeBack === 'function' ? (await rec.conv.takeBack(String((p && p.messageId) || ''))) === true : false;
+    },
+    async sendNow(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.sendNow === 'function' ? (await rec.conv.sendNow(String((p && p.messageId) || ''))) === true : false;
     },
     checkBackground(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); return true; },
     async reload(p, c) {
@@ -867,7 +895,8 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground']);
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+    'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {
     if (!leftDone && !UNGATED.has(method)) {

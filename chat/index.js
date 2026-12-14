@@ -48,7 +48,8 @@
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
- *   src/host/left-running-notices.js  the settings the Claude Code engine reads: its notices about the work left running
+ *   src/host/claude-settings.js   the settings the Claude Code engine reads: its notices about the work left running,
+ *                                 the permission mode new conversations start in, Bypass permissions, and Thinking
  *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
  * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
@@ -70,7 +71,7 @@ const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
-const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings } = require('./src/host/left-running-notices');
+const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -302,7 +303,7 @@ function start(context, log, gate, channel, core) {
       log,
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
-        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
+        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
         codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
@@ -490,6 +491,15 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
+      /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
+         in Claude Code (src/host/claude-settings.js noteChoice). */
+      if ((inner.engine || 'opencode') === 'claude') {
+        const set = conv.setOption.bind(conv);
+        conv.setOption = (optionId, value) => Promise.resolve(set(optionId, value)).then((r) => {
+          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value)).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
+          return r;
+        });
+      }
       autoEditing.guard(conv, { enabled: () => autoEdit.get(id), folder: () => conv.cwd || (folders.get(id) || ''),
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
       conv.saved = historyFor(events);
@@ -814,7 +824,8 @@ function start(context, log, gate, channel, core) {
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : saveEdited().then(() => conv.respond(requestId, decision))),
+      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
+        : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
@@ -1943,7 +1954,7 @@ function start(context, log, gate, channel, core) {
       return r.outcome === 'done';
     }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
-    vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
+    vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { showHostLog(); channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
@@ -2053,6 +2064,12 @@ function start(context, log, gate, channel, core) {
        conversation in front (src/host/claude-extras.js). */
     vscode.commands.registerCommand(`${brand.prefix}.refreshSessionChanges`, (uri) => require('./src/host/claude-extras').refreshTab(uri)),
     vscode.commands.registerCommand(`${brand.prefix}.reviewSessionChanges`, () => require('./src/host/claude-extras').reviewActive(vscode)),
+    /* One change of a Claude Code request's diff at a time: from the cursor (the editor's context menu), or from the
+       bar under the change, which hands over its comment thread. */
+    vscode.commands.registerCommand(`${brand.prefix}.acceptChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, true) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, false) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.acceptChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, true) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, false) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().catch((e) => fail('The models could not be listed', e))),
     vscode.commands.registerCommand(fetcher.COMMAND, () => { usedEngine('opencode'); return fetcher.run(); }),
     vscode.commands.registerCommand(`${brand.prefix}.setBedrockApiKey`, () => settings.setApiKey()),
@@ -2098,6 +2115,17 @@ function start(context, log, gate, channel, core) {
     mcpChannel.appendLine('Add a server with `opencode mcp add` in a terminal, or in OpenCode\'s configuration file.');
     mcpChannel.show(true);
     return text;
+  }
+
+  /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
+     it, goes into this log before it is shown (src/host/host-log.js). */
+  const hostLog = require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') });
+  function showHostLog() {
+    if (!backend || !backend.usesHost) return;
+    const lines = hostLog.newLines();
+    if (!lines.length) return;
+    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here:`);
+    for (const l of lines) channel.appendLine(`  ${l}`);
   }
 
   /* The Allow and Deny buttons in the title bar of a permission request's diff answer the request and close the

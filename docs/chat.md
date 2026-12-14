@@ -57,7 +57,8 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
 - In the `/` list, Enter runs the command you moved to with the arrow keys, or one of the page's own that you typed in full; otherwise it sends what you typed. Tab puts the highlighted command in the box.
 - `@` lists files and folders. A folder goes in as `@<folder>/`. Files git ignores are left out while `agentTower.chat.respectGitIgnore` is on.
-- A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**.
+- A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**. Each change in it has a bar with a check (**Accept this change**) and a discard icon (**Reject this change**); **Accept Change at Cursor** and **Reject Change at Cursor** are in the editor's context menu. A rejected change shows the file's lines again, and allowing the request then makes only the changes left.
+- A message you send while a Claude Code turn runs waits above the message box, marked Queued. Hover over it for **Remove from queue**, **Edit**, which puts its words back in the message box, and on the last one **Send now** (**Send all now** for more than one), which has Claude stop what it is doing and start on it.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
 - `/instructions` opens the folder's `CLAUDE.md` in a Claude Code conversation, or its `AGENTS.md` in the others, made empty if there is none. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick. In a Claude Code conversation, `/hooks` and `/permissions` open the Claude Code settings file you pick (the user's, the project's or the project's local one), made if there is none, and `/memory` a `CLAUDE.md` file.
 - Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
@@ -187,6 +188,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default model in its user settings instead |
 | `agentTower.chat.rememberEffortPerConversation` | `true` | Keeps an effort you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default effort in its user settings instead, except Max, which Claude Code does not keep |
+| `agentTower.chat.claude.initialPermissionMode` | empty (last used) | The permission mode new Claude Code conversations start in: `manual` (or `default`), `acceptEdits`, `plan` or `bypassPermissions`; empty, the mode you picked last, except Plan and Bypass permissions, and until you pick one, Claude Code's own default, usually Auto. Bypass permissions needs `agentTower.chat.claude.allowDangerouslySkipPermissions`, without which a conversation starts in `manual` |
+| `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | Lets Claude Code conversations use Bypass permissions, in which Claude runs even dangerous commands without asking. Off, the mode menu leaves it out. Use it only in a sandbox with no internet access |
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | Starts Claude Code conversations in the virtual or Conda environment the Python extension has selected for their folder, as Claude Code's own panel does. Applies to conversations that start or open again afterwards |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | The ways to start Codex: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
@@ -306,7 +309,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode and Claude Code conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
-| **Show Logs** | Opens the **Agent Tower Chat** output channel |
+| **Show Logs** | Opens the **Agent Tower Chat** output channel, with what the conversation host and the agents' programs logged since it was last shown, their error output among it |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |
 | **Restart Background Host** | Restarts the background process with the newest Agent Tower installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |
 | **Toggle Focus View** | Turns `agentTower.chat.focusView` on or off |
@@ -318,6 +321,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Allow Once**, **Allow in This Project**, **Deny** | In the diff a permission request opens for a file edit, answers that request |
 | **Review Session Changes** | Opens the changes of the Claude Code conversation in the active chat tab, as its `+N −M` does |
 | **Show Latest Changes** | In the title bar of a Claude Code conversation's changes, opens them again as they are now |
+| **Accept Change at Cursor**, **Reject Change at Cursor** | In the diff of a Claude Code request to edit a file, keeps the change at the cursor or puts the file's lines back in its place |
 
 ## See also
 

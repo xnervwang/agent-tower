@@ -53,6 +53,8 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.claude.initialPermissionMode` | empty (last used) | [Chat pages](chat.md#settings) |
+| `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | [Chat pages](chat.md#settings) |
@@ -192,5 +194,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Review Session Changes** | yes | | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 | **Show Latest Changes** | no | The title bar of a Claude Code conversation's changes | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
+| **Accept Change at Cursor** | yes, in such a diff | The context menu of the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |
+| **Reject Change at Cursor** | yes, in such a diff | The context menu of the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |
+| **Accept this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |
+| **Reject this change** | no | The bar under a change in the diff a Claude Code request to edit a file opens | [Chat pages](chat.md#commands) |
 
 You see the commands marked "yes" whose rows link to [Chat pages](chat.md#commands) in the Command Palette only in a trusted workspace, with `Agent Tower: ` before each title. It lists the other commands marked "yes" in every window, with or without an extension that uses Agent Tower.

@@ -81,7 +81,7 @@ test('an OpenCode or Codex page has no deny box, and words sent for one are not 
   }
 });
 
-test('the model-choice facade passes the words of a denial on to the conversation, and nothing more without them', () => {
+test('the model-choice facade passes the words of a denial on to the conversation, an allow\'s edited input as { input }, and nothing more without them', () => {
   const calls = [];
   const inner = { on: () => () => {}, respondPermission: (...a) => { calls.push(a); return true; } };
   const f = withModelChoice(inner, { needsChoice: false });
@@ -89,14 +89,15 @@ test('the model-choice facade passes the words of a denial on to the conversatio
   f.respond('p2', 'deny');
   f.respondPermission('p3', 'deny', { message: 'No' });
   f.respondPermission('p4', 'allowOnce');
-  assert.deepEqual(calls, [['p1', 'deny', 'Run it with --watch'], ['p2', 'deny'], ['p3', 'deny', 'No'], ['p4', 'allowOnce']]);
+  f.respond('p6', 'allowOnce', { input: { content: 'kept' } });
+  assert.deepEqual(calls, [['p1', 'deny', 'Run it with --watch'], ['p2', 'deny'], ['p3', 'deny', 'No'], ['p4', 'allowOnce'], ['p6', 'allowOnce', { input: { content: 'kept' } }]]);
   const older = [];
   const g = withModelChoice({ on: () => () => {}, respond: (...a) => { older.push(a); return true; } }, { needsChoice: false });
   g.respond('p5', 'deny', { message: 'Stop' });
   assert.deepEqual(older, [['p5', 'deny', 'Stop']], "a conversation with only respond() gets them too");
 });
 
-test('through the conversation host, a denial with words reaches the engine\'s respondPermission as a string, and one without with two arguments', async () => {
+test('through the conversation host, a denial with words reaches the engine\'s respondPermission as a string, one without with two arguments, and an allow with an edited input as { input }', async () => {
   const H = (f) => require(path.join(REPO, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -142,8 +143,11 @@ test('through the conversation host, a denial with words reaches the engine\'s r
     const second = await ask();
     assert.equal(c.respondPermission(second.requestId, 'deny'), true);
     await second.turn;
-    await until(() => got.length >= 2);
-    assert.deepEqual(got, [[first.requestId, 'deny', 'Use yarn test instead'], [second.requestId, 'deny']]);
+    const third = await ask();
+    assert.equal(c.respondPermission(third.requestId, 'allowOnce', { input: { new_string: 'kept' } }), true);
+    await third.turn;
+    await until(() => got.length >= 3);
+    assert.deepEqual(got, [[first.requestId, 'deny', 'Use yarn test instead'], [second.requestId, 'deny'], [third.requestId, 'allowOnce', { input: { new_string: 'kept' } }]]);
     c.dispose();
     await w.dispose();
   } finally {

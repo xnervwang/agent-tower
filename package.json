@@ -42,6 +42,8 @@
         "agentTower.chat.bedrock.region",
         "agentTower.chat.opencode.environment",
         "agentTower.chat.claude.channels",
+        "agentTower.chat.claude.initialPermissionMode",
+        "agentTower.chat.claude.allowDangerouslySkipPermissions",
         "agentTower.chat.codex.channels"
       ]
     }
@@ -516,6 +518,28 @@
         "category": "Agent Tower",
         "icon": "$(refresh)",
         "enablement": "resource in agentTower.chat.oldChangesTabs"
+      },
+      {
+        "command": "agentTower.chat.acceptChangeAtCursor",
+        "title": "Accept Change at Cursor",
+        "category": "Agent Tower",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectChangeAtCursor",
+        "title": "Reject Change at Cursor",
+        "category": "Agent Tower",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "agentTower.chat.acceptChange",
+        "title": "Accept this change",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectChange",
+        "title": "Reject this change",
+        "icon": "$(discard)"
       }
     ],
     "viewsContainers": {
@@ -851,6 +875,22 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.acceptChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.rejectChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.acceptChange",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.rejectChange",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversation",
           "when": "isWorkspaceTrusted"
         },
@@ -1151,6 +1191,28 @@
           "command": "agentTower.chat.addToConversation",
           "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
+        },
+        {
+          "command": "agentTower.chat.acceptChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs",
+          "group": "agentTower@1"
+        },
+        {
+          "command": "agentTower.chat.rejectChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs",
+          "group": "agentTower@2"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "agentTower.chat.acceptChange",
+          "when": "commentController == agenttower-changes",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.chat.rejectChange",
+          "when": "commentController == agenttower-changes",
+          "group": "inline@2"
         }
       ],
       "explorer/context": [
@@ -1514,6 +1576,37 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "When on (the default), Claude Code conversations that start or open again run in the Python environment the Python extension has selected for their folder, when it is a virtual or Conda environment, as in Claude Code's own panel."
+        },
+        "agentTower.chat.claude.initialPermissionMode": {
+          "type": "string",
+          "scope": "machine",
+          "enum": [
+            "",
+            "manual",
+            "acceptEdits",
+            "plan",
+            "bypassPermissions",
+            "default"
+          ],
+          "enumItemLabels": [
+            "last used"
+          ],
+          "enumDescriptions": [
+            "The mode you picked last, except Plan and Bypass permissions. Until you pick one, it’s usually Auto.",
+            "Asks before edits and most commands.",
+            "Edits and deletes project files without asking.",
+            "Explores and presents a plan before editing.",
+            "Runs even dangerous commands without asking. Requires `#agentTower.chat.claude.allowDangerouslySkipPermissions#`.",
+            "Same as manual."
+          ],
+          "default": "",
+          "markdownDescription": "The permission mode that new Claude Code conversations start in. `default` is the same as `manual`, not Auto."
+        },
+        "agentTower.chat.claude.allowDangerouslySkipPermissions": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
         "agentTower.chat.codex.channels": {
           "type": "array",

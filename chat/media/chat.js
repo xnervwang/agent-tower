@@ -5150,6 +5150,54 @@
     queueMenu.style.left = `${Math.max(8, Math.min(at.right - queueMenu.offsetWidth, window.innerWidth - queueMenu.offsetWidth - 8))}px`;
     queueMenu.style.top = `${Math.max(8, at.top - queueMenu.offsetHeight - 4)}px`;
   }
+  /* The messages Claude Code's program keeps queued (head.claudeQueue), as Claude Code's own page draws them: your
+     message's box with Queued at its top right, which gives way on hover to Remove from queue, Edit (for words you
+     typed) and, on the last one, Send now (Send all now for more than one). A button pressed says what it does until
+     the program has answered. */
+  const CLAUDE_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
+  const claudeBusy = new Map();
+  function claudeQueueRows(q, h) {
+    for (const id of [...claudeBusy.keys()]) if (!q.items.some((it) => it.id === id)) claudeBusy.delete(id);
+    const answering = h.status === 'waiting';
+    return q.items.map((it, i) => {
+      const row = el('div', 'msg user queued-msg');
+      row.dataset.queued = it.id;
+      const busy = claudeBusy.get(it.id) || '';
+      if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
+      const box = el('div', 'user-box');
+      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+      box.append(el('div', 'bubble', words));
+      const state = el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued');
+      const acts = el('div', 'queued-actions');
+      acts.setAttribute('role', 'group');
+      acts.setAttribute('aria-label', 'Queued message');
+      const act = (action, name, label, title, disabled = false) => {
+        const b = el('button', 'queued-act');
+        b.type = 'button';
+        b.dataset.action = action;
+        b.setAttribute('aria-label', label);
+        b.title = title;
+        if (disabled) b.setAttribute('aria-disabled', 'true');
+        b.append(icon(name));
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (disabled || claudeBusy.has(it.id)) return;
+          claudeBusy.set(it.id, action);
+          api.postMessage({ type: 'claudeQueue', action, id: it.id });
+          paintQueued(h);
+        });
+        return b;
+      };
+      acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
+      if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+      if (q.sendNow && i === q.items.length - 1) {
+        const label = q.items.length > 1 ? 'Send all now' : 'Send now';
+        acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. Claude may stop what it’s doing.`, answering));
+      }
+      row.append(box, state, acts);
+      return row;
+    });
+  }
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
@@ -5158,7 +5206,8 @@
       if (agentQueueNow) return;
     }
     queuedNow = h.queued || [];
-    queuedEl.replaceChildren(...(h.queued || []).map((q) => {
+    const held = h.claudeQueue && h.claudeQueue.items.length ? claudeQueueRows(h.claudeQueue, h) : [];
+    queuedEl.replaceChildren(...held, ...(h.queued || []).map((q) => {
       const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
       const words = C.queuedText(q);
       const text = el('span', 'chip-text', words);
@@ -6208,6 +6257,43 @@
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
 
+  /* Claude Code's switches under the efforts, as its own model menu has them: Ultracode, Thinking and Switch models when
+     a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
+     conversation offers, as on/off options. */
+  const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  const switchBox = el('div', 'model-switch-box');
+  switchBox.setAttribute('role', 'group');
+  switchBox.setAttribute('aria-label', 'Model switches');
+  modelMenu.appendChild(switchBox);
+  function switchesNow() {
+    return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
+      && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
+  }
+  function renderSwitches() {
+    const list = switchesNow();
+    switchBox.hidden = !list.length;
+    switchBox.replaceChildren(...list.map((o) => {
+      const on = o.value === 'on';
+      const row = el('button', 'model-switch');
+      row.type = 'button';
+      row.dataset.option = o.id;
+      row.setAttribute('role', 'switch');
+      row.setAttribute('aria-checked', on ? 'true' : 'false');
+      const words = el('span', 'model-switch-words');
+      words.append(el('span', 'model-switch-name', o.name || o.id), ...(o.description ? [el('span', 'model-switch-desc', o.description)] : []));
+      const track = el('span', `switch-track${on ? ' on' : ''}${o.id === 'ultracode' ? ' ultracode' : ''}`);
+      track.append(el('span', 'switch-thumb'));
+      row.append(words, track);
+      return row;
+    }));
+  }
+  switchBox.addEventListener('click', (e) => {
+    const row = e.target.closest('button.model-switch');
+    if (!row) return;
+    const o = switchesNow().find((x) => x.id === row.dataset.option);
+    if (o) api.postMessage({ type: 'setOption', id: o.id, value: o.value === 'on' ? 'off' : 'on' });
+  });
+
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
@@ -6273,6 +6359,7 @@
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...out);
     renderEffort();
+    renderSwitches();
     markModel();
   }
 
@@ -6421,7 +6508,7 @@
     optionSels.effort.hidden = true;
     paintModelBtn(!lastModels);
     paintRing();
-    if (!modelMenu.hidden) renderEffort();
+    if (!modelMenu.hidden) { renderEffort(); renderSwitches(); }
     paintTurnControls();
   }
 
@@ -7578,6 +7665,9 @@
       renderAttachments();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
+    } else if (m.type === 'claudeQueueSettled') {
+      /* The program has answered a queued message's button: the message shows as it is now. */
+      if (claudeBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
     } else if (m.type === 'parent') {

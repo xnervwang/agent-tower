@@ -97,6 +97,13 @@ function createFakeEngine({ reportsPending = true } = {}) {
             const call = JSON.parse(cmd.slice(5));
             emit({ type: 'toolCall', id: `call${n}`, name: call.name, input: call.input || {}, at: Date.now() });
             emit({ type: 'toolResult', id: `call${n}`, content: 'done', isError: false, at: Date.now() });
+          } else if (cmd === 'askinput') {
+            /* A permission request whose call says what it is about (waitingInput), as Claude Code's does. */
+            const requestId = `p${n}`;
+            c.status = 'waiting'; c.waitingTool = 'Bash'; c.waitingKind = 'permission'; c.waitingInput = 'npm test';
+            const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'Bash', command: 'npm test' } }); });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = ''; c.waitingInput = '';
+            emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
           } else {
             emit({ type: 'text', delta: `you said ${text}` });
           }

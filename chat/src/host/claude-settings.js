@@ -1,0 +1,91 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Claude engine's ctx.claudeSettings() (src/engines/claude/follow.js, index.js, conversation.js), read anew on each
+ * call:
+ *
+ *   detachedEndNotices   whether a conversation is told, in a turn of its own, when a command it left running
+ *                        detached stops or a `claude --bg` session it started has news (src/engines/claude/notices.js).
+ *                        That starts a turn nobody asked for, so it is off in Restricted Mode. Otherwise the token mode
+ *                        decides (src/shared/token-mode.js): outside Custom its table, and in Custom
+ *                        agentTower.chat.claude.detachedEndNotices, on until it is turned off
+ *   initialPermissionMode  the mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode
+ *                        has it: agentTower.chat.claude.initialPermissionMode, and while that is '' (last used) the mode
+ *                        picked last in a conversation of this window's, Plan and Bypass permissions aside (noteChoice);
+ *                        '' when none was
+ *   allowDangerouslySkipPermissions  agentTower.chat.claude.allowDangerouslySkipPermissions, which lets a conversation
+ *                        switch to Bypass permissions; never in Restricted Mode
+ *   thinkingLevel        'off' once Thinking was last turned off in a conversation of this window's, else 'default_on',
+ *                        as Claude Code's panel keeps it (noteChoice)
+ *
+ * The choices are kept in `memo` (the extension's globalState), as Claude Code keeps them in its own; without one they
+ * are left out. onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: a setting, the token mode,
+ * the workspace being trusted, or a choice noted. The conversation host keeps the values of the window's latest
+ * configure, which the window sends again then (src/agent-host/remote.js).
+ */
+const brand = require('../brand');
+const tokenMode = require('../shared/token-mode');
+
+const KEYS = Object.freeze({
+  detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
+  initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
+  allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
+});
+/* Where the choices are kept in the memo. */
+const MEMO = Object.freeze({ thinkingLevel: 'claude.thinkingLevel', lastMode: 'claude.lastPermissionMode' });
+/* The values of the initial permission mode setting, '' being the mode used last. */
+const INITIAL_MODES = Object.freeze(['', 'manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default']);
+/* The modes a conversation's choice is remembered for as the one used last. */
+const KEPT_MODES = Object.freeze(['default', 'acceptEdits', 'auto']);
+
+function claudeSettings(vscode, memo) {
+  const trusted = vscode.workspace.isTrusted !== false;
+  const config = vscode.workspace.getConfiguration(brand.prefix);
+  const asked = String(config.get('claude.initialPermissionMode', '') || '');
+  const last = memo && typeof memo.get === 'function' ? String(memo.get(MEMO.lastMode) || '') : '';
+  const initial = INITIAL_MODES.includes(asked) && asked ? asked : KEPT_MODES.includes(last) ? last : '';
+  const off = memo && typeof memo.get === 'function' && memo.get(MEMO.thinkingLevel) === 'off';
+  return {
+    detachedEndNotices: trusted && tokenMode.effective(vscode, KEYS.detachedEndNotices) !== false,
+    initialPermissionMode: initial,
+    allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
+    thinkingLevel: off ? 'off' : 'default_on',
+  };
+}
+
+/* Whether a configuration change `e` may change what claudeSettings() gives. */
+function affects(e) {
+  if (!e || typeof e.affectsConfiguration !== 'function') return false;
+  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING);
+}
+
+/* Those told when a choice is noted. */
+const noted = new Set();
+
+function onDidChangeSettings(vscode, fn) {
+  const subs = [vscode.workspace.onDidChangeConfiguration((e) => { if (affects(e)) fn(); })];
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => fn()));
+  noted.add(fn);
+  subs.push({ dispose: () => noted.delete(fn) });
+  return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
+}
+
+/*
+ * Keeps in `memo` what option `id` of a Claude Code conversation was set to, when it is one claudeSettings() gives new
+ * conversations: Thinking, and the permission mode as the one used last. Resolves with whether anything changed.
+ */
+async function noteChoice(memo, id, value) {
+  if (!memo || typeof memo.update !== 'function') return false;
+  let key = '', next;
+  if (id === 'thinking' && (value === 'on' || value === 'off')) { key = MEMO.thinkingLevel; next = value === 'off' ? 'off' : 'default_on'; }
+  else if (id === 'mode' && KEPT_MODES.includes(value)) { key = MEMO.lastMode; next = value; }
+  if (!key || memo.get(key) === next) return false;
+  await memo.update(key, next);
+  for (const fn of [...noted]) { try { fn(); } catch (_) { /* the listener's own */ } }
+  return true;
+}
+
+module.exports = { claudeSettings, onDidChangeSettings, noteChoice, affects, KEYS, MEMO, INITIAL_MODES, KEPT_MODES };

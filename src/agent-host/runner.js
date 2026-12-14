@@ -31,7 +31,9 @@
  *   host → follow { from }                        the output from byte `from` on, then as it comes:
  *   runner → out { at, data }                     data: base64 of the bytes from position `at`
  *   runner → gap { from }                         the output before `from` is no longer kept
- *   runner → err { data }                         standard error as it comes (not kept, past a short tail)
+ *   runner → err { data }                         standard error as it comes (not kept, past a short tail); what the
+ *                                                 program wrote before any host followed comes first, on the first
+ *                                                 follow, so that what it says as it starts reaches the host's log
  *   runner → exit { code, signal }                the program has exited, after the last `out`
  *   host → write { data } / end                   bytes (base64) to the program's standard input / closes it
  *   host → signal { name }                        sends a signal to the program's process group
@@ -53,6 +55,8 @@ const SEGMENTS_KEPT = 4;
 const KEEP_MS = 10 * 60 * 1000;
 const CHUNK = 1024 * 1024;
 const STDERR_TAIL = 16 * 1024;
+/* The most of the standard error written before any host followed that the first follow is sent. */
+const STDERR_EARLY = 64 * 1024;
 const MAX_LINE = 64 * 1024 * 1024;
 
 function socketOf(dir) {
@@ -80,6 +84,9 @@ function run(dir, specText) {
   let segFd = null;
   let exit = null;
   let stderrTail = '';
+  /* Standard error that came while no host followed yet, for the first one that does; null once it has been sent. */
+  let early = [];
+  let earlyBytes = 0;
   let released = false;
 
   const send = (c, msg) => { if (!c.destroyed && c.writable) { try { c.write(`${JSON.stringify(msg)}\n`); } catch (_) { /* gone */ } } };
@@ -110,6 +117,11 @@ function run(dir, specText) {
   });
   child.stderr.on('data', (buf) => {
     stderrTail = (stderrTail + buf.toString('utf8')).slice(-STDERR_TAIL);
+    if (early && earlyBytes < STDERR_EARLY) {
+      const part = buf.subarray(0, STDERR_EARLY - earlyBytes);
+      early.push(part);
+      earlyBytes += part.length;
+    }
     for (const c of conns) if (c.following) send(c, { t: 'err', data: buf.toString('base64') });
   });
   let exited = false;
@@ -146,6 +158,10 @@ function run(dir, specText) {
   }
 
   function follow(c, from) {
+    if (early) {
+      for (const part of early) send(c, { t: 'err', data: part.toString('base64') });
+      early = null;
+    }
     let at = Math.max(0, Number(from) || 0);
     const kept = segments();
     const oldest = kept.length ? kept[0] : size;
