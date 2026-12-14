@@ -32,11 +32,13 @@ module.exports = async ({ eq, tmp, root }) => {
     const dir = path.join(tmp('figures-store'), RF.DIR);
     const store = RF.create({ dir });
     const S1 = ID(1);
+    const round = RF.create({ dir: path.join(tmp('figures-round'), RF.DIR) });
     eq([store.keep(S1, { id: ID(11), contextUsed: 5000, contextWindow: 200000, costUsd: 0.2, turnCostUsd: 0.05 }),
       store.keep(S1, { id: ID(12), contextUsed: 6000, contextWindow: 0, costUsd: 0.25, turnCostUsd: 0.05 }),
-      store.keep(S1, { id: ID(13), contextUsed: 7000 }), store.keep(S1, { id: 'not-a-uuid', costUsd: 1 }), store.keep('not-a-session', { id: ID(14), costUsd: 1 })],
-    [true, true, false, false, false],
-    'a reply is kept with its figures; a context without its window is not a figure, so a reply with nothing else is not kept, nor one or a conversation whose id is not a uuid');
+      store.keep(S1, { id: ID(13), contextUsed: 7000 }), store.keep(S1, { id: 'not-a-uuid', costUsd: 1 }), store.keep('not-a-session', { id: ID(14), costUsd: 1 }),
+      round.keep(ID(6), { id: ID(15), costUsd: 0.1 + 0.2, turnCostUsd: 0.06155059999999998 }) && RF.read(round.fileOf(ID(6)))[0].slice(3)],
+    [true, true, false, false, false, [0.3, 0.061551]],
+    'a reply is kept with its figures, a cost to a millionth of a dollar; a context without its window is not a figure, so a reply with nothing else is not kept, nor one or a conversation whose id is not a uuid');
     eq([...store.of([S1]).entries()], [[ID(11), { contextUsed: 5000, contextWindow: 200000, costUsd: 0.2, turnCostUsd: 0.05 }],
       [ID(12), { contextUsed: null, contextWindow: null, costUsd: 0.25, turnCostUsd: 0.05 }]],
     'the replies kept read back by uuid, a figure not kept being null');

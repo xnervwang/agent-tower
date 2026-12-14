@@ -35,13 +35,15 @@ const MAX_FILES = 500;
 
 const fileOf = (dir, id) => (typeof dir === 'string' && dir && ID.test(String(id || '')) ? path.join(dir, `${id}.json`) : '');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+/* A cost to a millionth of a dollar, as the replay counts it. */
+const dollars = (v) => (num(v) === null ? null : Math.round(v * 1e6) / 1e6);
 
 /* A reply's figures as a row, or null when it has none: [uuid, context, window, cost, turnCost]. */
 function rowOf(f) {
   if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !ID.test(f.id)) return null;
   const used = num(f.contextUsed), win = num(f.contextWindow);
   const share = used > 0 && win > 0;
-  const cost = num(f.costUsd), turn = num(f.turnCostUsd);
+  const cost = dollars(f.costUsd), turn = dollars(f.turnCostUsd);
   if (!share && cost === null && turn === null) return null;
   return [f.id.toLowerCase(), share ? used : null, share ? win : null, cost, turn];
 }
