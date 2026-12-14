@@ -215,14 +215,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const status = require(path.join(dir, 'status.js'));
     const home = tmp('codex-leftovers-plugin-home');
     const want = plugin.pluginVersion();
-    const copy = path.join(home, 'plugins', 'cache', 'agent-plus', 'agent-work-plan', want);
+    const copy = path.join(home, 'plugins', 'cache', 'agent-tower', 'agent-work-plan', want);
     fs.mkdirSync(path.join(copy, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), `${plugin.sourceDigest()}\n${plugin.SHIPPED}\n`);
-    fs.writeFileSync(path.join(home, 'config.toml'), '[plugins."agent-work-plan@agent-plus"]\nenabled = true\n');
-    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-plus ${want}); the same as the copy Agent Plus ships`,
-      'Show Status says when the copy Codex loads is the one Agent Plus ships');
+    fs.writeFileSync(path.join(home, 'config.toml'), '[plugins."agent-work-plan@agent-tower"]\nenabled = true\n');
+    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-tower ${want}); the same as the copy Agent Tower ships`,
+      'Show Status says when the copy Codex loads is the one Agent Tower ships');
     fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), 'another digest\npython3\n');
-    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-plus ${want}); NOT the copy Agent Plus ships (files differ: Agent Plus ships ${want})`,
+    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-tower ${want}); NOT the copy Agent Tower ships (files differ: Agent Tower ships ${want})`,
       'and when it is not, why');
     eq([status.shown('C:\\hostedtoolcache\\node\\node.exe'), status.shown('/opt/my tools/codex'), status.shown('')], ['C:\\hostedtoolcache\\node\\node.exe', '"/opt/my tools/codex"', '""'],
       'Show Status writes a Windows path as it is and quotes only an argument with a space or a quote in it');
@@ -259,31 +259,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       sl.judgeFromCatalog(usable, sl.lastCatalog(`${line(`- deploy: Deploys the site (file: ${md})`)}\n${line(`- deploy: Deploys... (file: ${md})`)}`)).fits],
     [true, false], 'after one, the list Codex last gave the model decides, and a shortened description does not fit');
 
-    const agentPlusHome = tmp('codex-leftovers-agent-plus');
+    const agentTowerHome = tmp('codex-leftovers-agent-tower');
     const codexHome = tmp('codex-leftovers-codex-home');
     const rollout = path.join(tmp('codex-leftovers-rollout'), 'rollout.jsonl');
     fs.writeFileSync(rollout, `${line(`- deploy: Deploys the site (file: ${md})`)}\n`);
     const env = { CODEX_HOME: codexHome, FAKE_CODEX_SKILL_LIST: JSON.stringify(skills), FAKE_CODEX_CONFIG: JSON.stringify(shown), FAKE_CODEX_ROLLOUT: rollout };
     const listed = async (aph) => {
-      const e = createEngine({ channels: () => [channel(env)], env: process.env, agentPlusHome: aph });
+      const e = createEngine({ channels: () => [channel(env)], env: process.env, agentTowerHome: aph });
       try {
         const conv = await e.createSession('/w');
         await e._writeSkillList(conv.id);
-        const file = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-plus', `${conv.id}.skills`);
+        const file = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', `${conv.id}.skills`);
         return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
       } finally { await e.dispose(); }
     };
-    eq(await listed(agentPlusHome), null, 'while the switch record leaves Codex\'s plugin to Codex Plus, no list is written');
-    fs.writeFileSync(path.join(agentPlusHome, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-plus', since: 1 } } }));
-    const got = await listed(agentPlusHome);
+    eq(await listed(agentTowerHome), null, 'while the switch record leaves Codex\'s plugin to Codex Plus, no list is written');
+    fs.writeFileSync(path.join(agentTowerHome, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-tower', since: 1 } } }));
+    const got = await listed(agentTowerHome);
     eq(got && [got.format, got.agent, got.fits, got.skills], [1, 'codex', true, [{ name: 'deploy', path: md }]],
-      'once it gives the plugin to Agent Plus, each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
+      'once it gives the plugin to Agent Tower, each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
   });
 
   await section('an approval asked for in another window', async () => {
     const wm = require(path.join(dir, 'waiting-marks.js'));
     const codexHome = tmp('codex-leftovers-marks-home');
-    const marksDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-plus', 'waiting');
+    const marksDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'waiting');
     fs.mkdirSync(marksDir, { recursive: true });
     /* The stand-in lists this one, idle, for the folder /old-project, as last written at 1797000100 s. */
     const listedId = '01a2ffff-0000-7000-8000-0000000000f0';

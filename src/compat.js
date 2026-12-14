@@ -18,9 +18,9 @@ const gallery = require('./gallery');
 const noticeTime = require('./notice-time');
 const { older } = require('./update-notice');
 
-const OFFERED_KEY = 'agentPlus.updateOffered';
+const OFFERED_KEY = 'agentTower.updateOffered';
 const KEEP = 50;
-const SELF = { id: 'xnervwang.agent-plus', name: 'Agent Plus' };
+const SELF = { id: 'xnervwang.agent-tower', name: 'Agent Tower' };
 
 /* 'core' when this build is older than `protocol`, 'source' when it has dropped it, '' when they fit or it is unknown. */
 function behind(protocol, accepts = sources.ACCEPTS) {

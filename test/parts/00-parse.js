@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Everything shipped parses, every source file carries the license header, and the numbers package.json states under
- * "agentPlus" are the ones the code uses.
+ * "agentTower" are the ones the code uses.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,7 +36,7 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(files.filter((f) => !fs.readFileSync(path.join(root, f), 'utf8').startsWith(header)), [], 'every source file carries the license header');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const sources = require(path.join(root, 'src', 'sources.js'));
-  eq([pkg.agentPlus.protocol, pkg.agentPlus.accepts], [sources.PROTOCOL, sources.ACCEPTS], 'package.json states the protocol and accepted majors the code uses');
+  eq([pkg.agentTower.protocol, pkg.agentTower.accepts], [sources.PROTOCOL, sources.ACCEPTS], 'package.json states the protocol and accepted majors the code uses');
   eq(Number(pkg.version.split('.')[0]), sources.PROTOCOL, 'the first number of the version is the protocol major');
   if (sources.ACCEPTS.includes(sources.PROTOCOL)) ok('the host accepts its own protocol major'); else bad('ACCEPTS leaves out PROTOCOL');
   eq([pkg.extensionKind, pkg.activationEvents], [['workspace'], ['onStartupFinished']], 'it runs beside its sources and starts after startup');
@@ -47,13 +47,13 @@ module.exports = async ({ ok, bad, eq, root }) => {
     [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg'], true],
     'the containers use images/sidebar.svg, the session list\'s images/sessions.svg and the Supervisor panel\'s images/supervisor.svg, all in the repository');
   /* VS Code puts an extension's activity bar containers in the order package.json lists them. */
-  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentPlusSessions', 'agentPlus', 'agentPlusChat'],
+  eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
      and it shows the name once. */
-  eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentPlusSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
-    ['Agent Plus - Conversations', ['Agent Plus - Conversations'], 'Conversations'],
-    'the session list\'s container and its one view are both titled Agent Plus - Conversations, and the panel\'s container Conversations');
+  eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentTowerSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
+    ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations'],
+    'the session list\'s container and its one view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
   /* The package carries extension.js, src/, chat/ and images/, and .vscodeignore leaves shared/ and chat/test/ out: a
      module of the extension that required a file elsewhere would load in the tests and fail once installed. */
   const walkJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []));
@@ -75,8 +75,8 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(leftOut, [], 'no module the package carries requires a file .vscodeignore leaves out');
   eq(pack.ignored(rules, 'src/engines/codex/protocol-known.js'), true, 'the Codex engine\'s protocol lists stay out of the package');
   const ids = JSON.stringify(pkg.contributes).match(/"(?:command|id|view)":"[^"]+"/g) || [];
-  const foreign = ids.filter((s) => !/"(agentPlus[.A-Za-z]*)"/.test(s));
-  eq(foreign, [], 'every container, view and command id is in the agentPlus namespace');
+  const foreign = ids.filter((s) => !/"(agentTower[.A-Za-z]*)"/.test(s));
+  eq(foreign, [], 'every container, view and command id is in the agentTower namespace');
   const settings = Object.keys(pkg.contributes.configuration.properties);
-  eq(settings.filter((k) => !k.startsWith('agentPlus.')), [], 'every setting is in the agentPlus namespace');
+  eq(settings.filter((k) => !k.startsWith('agentTower.')), [], 'every setting is in the agentTower namespace');
 };

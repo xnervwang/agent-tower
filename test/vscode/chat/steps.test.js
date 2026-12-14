@@ -48,5 +48,5 @@ test('a pattern that matches no step picks none, and one that is not a regular e
 test('run by hand, the vscode workflow takes the system and the steps, and passes the steps to the chat window test too', () => {
   assert.match(WORKFLOW, /workflow_dispatch:\n\s+inputs:\n\s+os:[\s\S]*?options: \[all, ubuntu-latest, macos-latest, windows-latest\][\s\S]*?steps:\n[\s\S]*?type: string/);
   assert.match(WORKFLOW, /os: \$\{\{ fromJSON\(inputs\.os && inputs\.os != 'all' && format\('\["\{0\}"\]', inputs\.os\) \|\| '\["ubuntu-latest", "macos-latest", "windows-latest"\]'\) \}\}/);
-  assert.match(WORKFLOW, /AGENT_PLUS_CHAT_UI_STEPS: \$\{\{ inputs\.steps \}\}/);
+  assert.match(WORKFLOW, /AGENT_TOWER_CHAT_UI_STEPS: \$\{\{ inputs\.steps \}\}/);
 });

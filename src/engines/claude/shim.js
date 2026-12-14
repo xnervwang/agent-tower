@@ -242,13 +242,13 @@ function windowsLaunch(launch, { readFile = (f) => fs.readFileSync(f, 'utf8'), e
   if (shim && /\.exe$/i.test(shim.command) && !program(shim.command)) {
     throw new Error(`${shim.command}, which ${command} starts, is not a program: Claude Code's install script did not run when it was installed. `
       + 'Install it again with its script allowed (npm install -g @anthropic-ai/claude-code --allow-scripts=@anthropic-ai/claude-code), '
-      + 'or set "program" in a channel of the agentPlus.chat.claude.channels setting to a claude.exe.');
+      + 'or set "program" in a channel of the agentTower.chat.claude.channels setting to a claude.exe.');
   }
   if (shim && (!shim.cmd || cmdSafe([...shim.args, ...args]))) return { command: shim.command, args: [...shim.args, ...args], via: shim.cmd ? 'volta' : 'shim' };
   /* With `call` the line does not start with a quote, which cmd.exe /s would take off with the line's last one. */
   if (!PATH_SPECIAL.test(command) && cmdSafe(args)) return { command: cmdExe(env), args: ['/d', '/s', '/c', 'call', command, ...args], via: 'cmd' };
   throw new Error(`${command} is a script that only cmd.exe can start, and its path or arguments hold characters cmd.exe would change `
-    + '(such as " % ! ^ & | < > or parentheses). Set "program" in a channel of the agentPlus.chat.claude.channels setting to the program it runs, '
+    + '(such as " % ! ^ & | < > or parentheses). Set "program" in a channel of the agentTower.chat.claude.channels setting to the program it runs, '
     + 'such as claude.exe.');
 }
 

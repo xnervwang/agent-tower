@@ -7,7 +7,7 @@
  * What the core tells sources about the session list (docs/protocol.md): 'sessionList' among its features,
  * sessionListManages() true while the list archives and deletes on its own in this window and false in Restricted Mode,
  * sessionDeletionDue() with when each conversation will be deleted, and the event that fires when that changes, here
- * because the user turned off agentPlus.sessions.deleteArchived.
+ * because the user turned off agentTower.sessions.deleteArchived.
  */
 const path = require('path');
 const { boot } = require('../boot');
@@ -25,7 +25,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
 
   {
-    const b = boot(root, tmp, { config: { 'agentPlus.sessions.deleteAfterDays': 90 } });
+    const b = boot(root, tmp, { config: { 'agentTower.sessions.deleteAfterDays': 90 } });
     b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws')) }];
     const r = b.api.registerSource(source(b.vscode));
     await wait(600);
@@ -34,11 +34,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with the session list here, sessionListManages() is true, and sessionDeletionDue() says when each conversation goes: 90 days after it was archived');
     const heard = [];
     b.api.onDidChangeSessionDeletionDue((e) => heard.push(e));
-    b.control.state.config['agentPlus.sessions.deleteArchived'] = false;
-    b.control.changeConfig(['agentPlus.sessions.deleteArchived']);
+    b.control.state.config['agentTower.sessions.deleteArchived'] = false;
+    b.control.changeConfig(['agentTower.sessions.deleteArchived']);
     await wait(1200);
     eq([heard.slice(0, 1), b.api.sessionDeletionDue('codex').a, b.api.sessionDeletionDue('nobody')], [[{ sourceId: 'codex' }], null, {}],
-      'turning off agentPlus.sessions.deleteArchived is reported, and then nothing is due; a source with no conversations in the list has none');
+      'turning off agentTower.sessions.deleteArchived is reported, and then nothing is due; a source with no conversations in the list has none');
     b.close();
   }
   {

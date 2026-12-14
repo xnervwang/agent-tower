@@ -37,7 +37,7 @@ module.exports = async ({ eq, root, wait }) => {
     page.globalThis = page;
     page.AudioContext = function () { this.state = 'suspended'; this.currentTime = 0; this.resume = () => new Promise(() => {}); };
     vm.runInContext(text, page);
-    page.agentPlusKit.chime('question', (kind, state) => told.push([kind, state]));
+    page.agentTowerKit.chime('question', (kind, state) => told.push([kind, state]));
     await wait(350);
     eq(told, [['question', 'suspended']], 'a chime whose context the browser will not resume is dropped after 300 ms, and says so');
     const played = [];
@@ -47,7 +47,7 @@ module.exports = async ({ eq, root, wait }) => {
       this.createGain = () => ({ gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} });
     };
     vm.runInContext(text, page);
-    page.agentPlusKit.chime('approval', () => {});
+    page.agentTowerKit.chime('approval', () => {});
     eq(played, [[880, 1.01], [880, 1.14], [880, 1.27]], 'a permission is three equal notes, under either name the pages give it');
   }
 
@@ -62,7 +62,7 @@ module.exports = async ({ eq, root, wait }) => {
     page.document = { body: { appendChild(b) { b.parentNode = this; made.push(b); }, removeChild(b) { b.parentNode = null; } },
       createElement: () => Object.assign(el({ width: 100, height: 30 }), { style: {} }) };
     vm.runInContext(text, page);
-    const tips = page.agentPlusKit.labels({ mark: ['data-x', 'label'], css: 'z-index:9;' });
+    const tips = page.agentTowerKit.labels({ mark: ['data-x', 'label'], css: 'z-index:9;' });
     const low = el({ top: 300, bottom: 320, left: 380, width: 20, height: 20 });
     tips.wire(low, 'Says what it does', 'data-x-labelled');
     low.listeners.mouseenter();

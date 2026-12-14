@@ -35,7 +35,7 @@ const LOOK = {
   greenRing: ['circle', 'charts.green'],
   '': ['blank', ''],
 };
-const UNSEEN_SCHEME = 'agent-plus-unseen';
+const UNSEEN_SCHEME = 'agent-tower-unseen';
 
 /*
  * The question a row is asking, in the shape the Answer view is handed it in. Built in one place, so the question the
@@ -155,7 +155,7 @@ class ConversationsProvider {
     const from = c.source && c.source.id ? c.source : null;
     const sourceId = from ? from.id : c.sourceId || '';
     const target = { sourceId, sessionId: c.sessionId, cwd: c.cwd, title: c.title };
-    const open = { command: 'agentPlus.openConversation', title: 'Go to the conversation', arguments: [target] };
+    const open = { command: 'agentTower.openConversation', title: 'Go to the conversation', arguments: [target] };
     /* Encoded so that ('a', 'b/c') and ('a/b', 'c') give different ids. */
     const where = (c.running ? '' : 'stopped/') + keyPart(sourceId) + '/' + keyPart(c.sessionId);
     if (element.kind === 'conversation') {
@@ -174,9 +174,9 @@ class ConversationsProvider {
         c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
       item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
-      item.contextValue = 'agentPlusConversation';
+      item.contextValue = 'agentTowerConversation';
       item.command = c.briefs
-        ? { command: 'agentPlus.showBrief', title: 'Show where it stands', arguments: [briefOf(c, sourceId)] } : open;
+        ? { command: 'agentTower.showBrief', title: 'Show where it stands', arguments: [briefOf(c, sourceId)] } : open;
       return item;
     }
     if (element.kind === 'question') {
@@ -186,7 +186,7 @@ class ConversationsProvider {
       item.iconPath = new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'));
       item.description = t.asked(ageSince(q.since));
       item.tooltip = `${q.question}\n\n${q.row}. ${q.title}`;
-      item.command = { command: 'agentPlus.answerQuestion', title: 'Answer it', arguments: [questionOf(c, q, sourceId)] };
+      item.command = { command: 'agentTower.answerQuestion', title: 'Answer it', arguments: [questionOf(c, q, sourceId)] };
       return item;
     }
     const d = element.d;

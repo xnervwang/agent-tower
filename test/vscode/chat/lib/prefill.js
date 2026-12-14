@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Agent Plus's prefill, through the source's prefill(): it opens a conversation whose tab is closed, brings it to the
+ * Agent Tower's prefill, through the source's prefill(): it opens a conversation whose tab is closed, brings it to the
  * front and puts the text in its message box after whatever the box already holds, and sends nothing. An id with no
  * conversation behind it gets notReceived.
  */
-const SCHEME = 'agentpluschat-session:';
+const SCHEME = 'agenttowerchat-session:';
 const FIRST = 'About row 1 (list the files): ';
 const SECOND = 'About row 2 (check the box): ';
 const MISSING = 'ses_prefillwindowtestmissing00';
@@ -17,9 +17,9 @@ const MISSING = 'ses_prefillwindowtestmissing00';
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real } = t;
   const idOf = (uri) => decodeURIComponent(uri.slice(SCHEME.length).replace(/^\/+/, ''));
-  const tabOf = 'vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agentpluschat-session:/" + x.input.uri.path.split("/")[1] === arg)';
+  const tabOf = 'vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && "agenttowerchat-session:/" + x.input.uri.path.split("/")[1] === arg)';
   const close = (uri) => call(`const t = ${tabOf}; if (t) await vscode.window.tabGroups.close(t); return true;`, uri);
-  const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agentpluschat-session:/" + t.input.uri.path.split("/")[1] : "";');
+  const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : "";');
   const boxes = async () => {
     const out = [];
     for (const f of page.frames()) {
@@ -76,7 +76,7 @@ async function run(t) {
   };
 
   const had = await ext('return api.test.source.features;');
-  check(Array.isArray(had) && had.includes('prefill'), "the source tells Agent Plus it has the 'prefill' feature", had);
+  check(Array.isArray(had) && had.includes('prefill'), "the source tells Agent Tower it has the 'prefill' feature", had);
   const r1 = await prefill(id, FIRST);
   const box1 = await until(() => ending(FIRST), 15000);
   check(!!r1 && r1.outcome === 'drafted' && !!box1 && (await inFront()) === target && box1.start === box1.value.length && box1.end === box1.value.length && box1.focused,

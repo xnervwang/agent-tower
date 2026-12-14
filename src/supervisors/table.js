@@ -8,7 +8,7 @@
  * conversation for it in the Supervisor panel (src/supervisors/view.js), and stops being one when nothing is ticked.
  *
  * Claude Code Plus keeps this table while it is installed (its src/stewards.js, from which this file comes, keeps the
- * same file by the same rules). While it is not, Agent Plus keeps it, in its supervisors folder (src/supervisors/home.js),
+ * same file by the same rules). While it is not, Agent Tower keeps it, in its supervisors folder (src/supervisors/home.js),
  * and every function here takes that folder as `dir`. Every window and the plugins' supervisor scripts
  * (shared/plugin/claude/steward.py, steward_table.py) read the same answer. The panel writes it, and so does
  * src/supervisors/relay.js in the window that shows a supervisor: when that supervisor asks to change its own list, and
@@ -32,8 +32,8 @@
  * A key is a Claude Code session id, or `<source id>:<session id>` for another agent's conversation
  * (src/supervisors/keys.js), for a supervisor as for a conversation it manages, and in "leads" and "tickets" too. "paths"
  * holds the plan file of each managed conversation, as its source named it when the conversation was ticked: the
- * plugin's hooks cannot ask Agent Plus, and only the source knows that name. Claude Code Plus records one only for
- * another agent's conversation; Agent Plus records one for a Claude Code conversation too. Version 1 had only session
+ * plugin's hooks cannot ask Agent Tower, and only the source knows that name. Claude Code Plus records one only for
+ * another agent's conversation; Agent Tower records one for a Claude Code conversation too. Version 1 had only session
  * ids and no "paths", version 2 allowed one supervisor per conversation, version 3 had no leads, and version 4 allowed
  * only Claude Code conversations as supervisors; such a table is read unchanged and is written as version 5 at its next
  * change, with a lead for each managed conversation. This build reads what it understands of a table of a later version
@@ -802,9 +802,9 @@ function withoutFrom(text) {
 const textHash = (text) => crypto.createHash('sha256').update(String(text || '').replace(/[\s\u200b]+/g, ''), 'utf8').digest('hex');
 
 /* Every notice begins this way (docs/protocol.md, "Notices and hand-offs"). Claude Code Plus and OpenCode Agent Plus
-   name themselves where this says Agent Plus. */
-const NOTICE_HEAD = 'Supervisor notice from Agent Plus';
-const NOTICE = /^(?:Supervisor|Steward) notice from (Agent Plus|Claude Code Plus|OpenCode Agent Plus)/i;
+   name themselves where this says Agent Tower. */
+const NOTICE_HEAD = 'Supervisor notice from Agent Tower';
+const NOTICE = /^(?:Supervisor|Steward) notice from (Agent Tower|Claude Code Plus|OpenCode Agent Plus)/i;
 const isNotice = (text) => NOTICE.test(String(text || ''));
 
 /*

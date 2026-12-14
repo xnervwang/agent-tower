@@ -13,7 +13,7 @@
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, real } = t;
   if (real) return;
-  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentPlus.chat.newConversation");').catch(() => {});
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   await sleep(1500);
   const chat = await frameWith(page, '#input', 20000);
   if (!check(!!chat, 'a new conversation opens for the retry')) return;

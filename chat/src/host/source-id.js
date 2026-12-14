@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * This extension registers its conversations under one of two source ids in Agent Plus (Agent Plus's docs/protocol.md,
+ * This extension registers its conversations under one of two source ids in Agent Tower (Agent Tower's docs/protocol.md,
  * "Source ids"). The id 'opencode-plus' comes from this extension's earlier name.
  *
  * decide() runs once at activation, before this extension registers under the chosen id and before OpenCode starts with
- * that id in its environment. It picks 'opencode' if Agent Plus is installed and enabled in this extension host and
- * declares agentPlus.sourceIds of at least 2 in its package.json. Claude Code Plus and Codex Plus must each make the
+ * that id in its environment. It picks 'opencode' if Agent Tower is installed and enabled in this extension host and
+ * declares agentTower.sourceIds of at least 2 in its package.json. Claude Code Plus and Codex Plus must each make the
  * same declaration if installed. Otherwise the id stays 'opencode-plus'.
  *
  * With 'opencode', decide() also writes it to source-ids.json in the shared folder, unless the file already names
  * 'opencode'. Readers outside this window read the id in use from that file.
  *
- * current() returns the chosen id. Processes started by this extension get the id in AGENT_PLUS_OPENCODE_ID through
+ * current() returns the chosen id. Processes started by this extension get the id in AGENT_TOWER_OPENCODE_ID through
  * pluginEnv() in src/workplan/index.js. They use it in preference to source-ids.json.
  */
 const fs = require('fs');
@@ -23,9 +23,9 @@ const path = require('path');
 const ids = require('../shared/source-ids');
 const { writeAtomic, sharedHome } = require('../shared/files');
 
-const CORE = 'xnervwang.agent-plus';
+const CORE = 'xnervwang.agent-tower';
 const READERS = [CORE, 'xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
-const ENV = 'AGENT_PLUS_OPENCODE_ID';
+const ENV = 'AGENT_TOWER_OPENCODE_ID';
 
 let picked = '';
 
@@ -37,7 +37,7 @@ function holdingBack(extensions) {
     if (!ext) { if (id === CORE) out.push(id); continue; }
     let pkg = null;
     try { pkg = ext.packageJSON; } catch (_) { pkg = null; }
-    if (!ids.readsBoth(pkg && pkg.agentPlus)) out.push(id);
+    if (!ids.readsBoth(pkg && pkg.agentTower)) out.push(id);
   }
   return out;
 }

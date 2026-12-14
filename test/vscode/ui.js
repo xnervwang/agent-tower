@@ -8,7 +8,7 @@
  * Playwright. ui-features.json lists the features and the steps that reach them; test/parts/77-ui-features.js checks the
  * two against each other and against package.json. Three windows, one after another, on one profile:
  *
- *   alone        the helper only, so nothing uses Agent Plus: no view, no status bar entry, one notice
+ *   alone        the helper only, so nothing uses Agent Tower: no view, no status bar entry, one notice
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
  *                needs: the first-install notices, the request limit, the Conversations view's dots, envelopes and
  *                rows, the Answer view, briefs, the Work plan view, notifications and their count, the token mode,
@@ -19,7 +19,7 @@
  * a click in the window runs. Every look() saves a screenshot to <out>/shots; with --look each also writes a close view
  * and an entry of <out>/look.json.
  *
- * AGENT_PLUS_UI_STEPS, a regular expression, runs only the steps whose names match it, together with the steps they
+ * AGENT_TOWER_UI_STEPS, a regular expression, runs only the steps whose names match it, together with the steps they
  * name in their needs('…') calls, followed through (lib/steps.js); when a step it needs did not finish, the step fails
  * and names it. A step with a failed check keeps a screenshot, and the window's HTML and text in <out>/state/.
  */
@@ -41,23 +41,23 @@ const SW = 'out/vs/workbench/contrib/webview/browser/pre/service-worker.js';
 const HOUR = 3600e3;
 const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
 const ASK_LIMIT = 'VS Code lets webview tabs';
-const ALONE = 'Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves.';
+const ALONE = 'Agent Tower is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves.';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
-/* What Agent Plus's tooltip lists for the five features, in the order of FEATURES in src/token-mode.js. */
+/* What Agent Tower's tooltip lists for the five features, in the order of FEATURES in src/token-mode.js. */
 const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
-/* Skill search ends the hover's list. No step changes agentPlus.skillSearch, so it stays at auto and the item reads
+/* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
 const CODEX_SWITCHES = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'codexPlus.conversationBrief', 'codexPlus.wakeUps',
   'codexPlus.detachedEndNotices'];
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
-   container is titled Agent Plus - Conversations. */
-const SESSIONS_ENTRY = '^Agent Plus - Conversations', PLAN_ENTRY = '^Agent Plus(?! - Conversations)';
+   container is titled Agent Tower - Conversations. */
+const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations)';
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,13 +69,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   fs.mkdirSync(shotsDir, { recursive: true });
   const linux = process.platform === 'linux';
   let w = null, page = null, call = null, launchedAt = 0;
-  const picked = steps.chosen({ names: steps.namesIn(__filename), only: process.env.AGENT_PLUS_UI_STEPS ? new RegExp(process.env.AGENT_PLUS_UI_STEPS) : null,
+  const picked = steps.chosen({ names: steps.namesIn(__filename), only: process.env.AGENT_TOWER_UI_STEPS ? new RegExp(process.env.AGENT_TOWER_UI_STEPS) : null,
     needs: steps.needsIn(__filename) });
   const done = new Set();
   let current = '';
   /*
    * Kept in <out>/state/<step>/ when a step fails: the workbench's HTML, the text of each frame in it (the webviews of
-   * Agent Plus's views among them) with their addresses, and the notifications shown.
+   * Agent Tower's views among them) with their addresses, and the notifications shown.
    */
   const keepState = async (name) => {
     const dir = path.join(out, 'state', name.replace(/[^\w.-]+/g, '-').slice(0, 80));
@@ -168,12 +168,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const focused = () => call('return vscode.window.state.focused === true;');
   const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
-  /* Agent Plus's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
+  /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
      of OpenCode Agent Plus's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
      'codex' while Claude Code Plus and Codex Plus are not installed. With the chat pages' test handle (run.js sets
-     AGENT_PLUS_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
+     AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
-  const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-plus").exports.chat; const t = c && c.test;'
+  const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
     + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
   const conversations = (list) => src('return src.set(arg);', list);
   const patch = (id, fields) => src('return src.patch(arg[0], arg[1]);', [id, fields]);
@@ -195,10 +195,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     return c;
   }, name);
   /* How the aria-label of each view's pane header starts; a pane is found by it. */
-  const HEADERS = { 'agentPlus.conversations': 'Conversations Section', 'agentPlus.answer': 'Answer Section', 'agentPlus.workPlan': 'Work plan' };
+  const HEADERS = { 'agentTower.conversations': 'Conversations Section', 'agentTower.answer': 'Answer Section', 'agentTower.workPlan': 'Work plan' };
   const treeRows = (view) => page.evaluate((h) => {
     const pane = [...document.querySelectorAll('.pane')].find((p) => { const x = p.querySelector(':scope > .pane-header'); return x && (x.getAttribute('aria-label') || '').startsWith(h)
-      && !p.closest('[id="workbench.view.extension.agentPlusSessions"]'); });
+      && !p.closest('[id="workbench.view.extension.agentTowerSessions"]'); });
     if (!pane || !pane.offsetParent) return null;
     const view = pane.getBoundingClientRect();
     /* The label and description as far as they can be read: each character that ends inside the label's box, short of
@@ -240,23 +240,23 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         aria: el.getAttribute('aria-label') || '' };
     }).filter((r) => r.title);
   }, HEADERS[view]);
-  const convRows = () => treeRows('agentPlus.conversations');
-  const planRows = () => treeRows('agentPlus.workPlan');
+  const convRows = () => treeRows('agentTower.conversations');
+  const planRows = () => treeRows('agentTower.workPlan');
   const convRow = async (title) => (await convRows() || []).find((r) => r.title === title) || null;
   /* The part of the window each view is in, as the session list's view in the side bar is titled Conversations too. */
-  const SCOPES = { 'agentPlus.workPlan': '[id="workbench.view.extension.agentPlus"]', 'agentPlus.conversations': '[id="workbench.parts.panel"]',
-    'agentPlus.answer': '[id="workbench.parts.panel"]' };
+  const SCOPES = { 'agentTower.workPlan': '[id="workbench.view.extension.agentTower"]', 'agentTower.conversations': '[id="workbench.parts.panel"]',
+    'agentTower.answer': '[id="workbench.parts.panel"]' };
   /* The Answer view is titled Brief while it shows a brief, and VS Code names its pane header after the title. */
-  const RETITLED = { 'agentPlus.answer': ['Brief Section'] };
+  const RETITLED = { 'agentTower.answer': ['Brief Section'] };
   const pane = (view) => page.locator([HEADERS[view], ...(RETITLED[view] || [])]
     .map((h) => `${SCOPES[view] || ''} .pane:has(> .pane-header[aria-label^="${h}"])`).join(', ')).first();
-  const answerTitle = () => pane('agentPlus.answer').locator('.pane-header .title').first().textContent({ timeout: 5000 })
+  const answerTitle = () => pane('agentTower.answer').locator('.pane-header .title').first().textContent({ timeout: 5000 })
     .then((t) => t.trim()).catch(() => null);
   const rowLoc = (view, title) => pane(view).locator('.monaco-list-row').filter({ has: page.locator('.label-name', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
   /* A window that opens small, as on the macOS and Windows runners, has a panel too short for every row: the tree draws
      only the rows in view, so the panel is maximized there. */
   const showConversations = async () => {
-    await exec('agentPlus.conversations.focus');
+    await exec('agentTower.conversations.focus');
     await sleep(300);
     const small = await page.evaluate(() => innerHeight < 850);
     const maximized = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
@@ -266,7 +266,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      it is, since the tree scrolls itself and Playwright cannot bring such a row into view on its own. The pointer is
      moved off the trees first, as the hover box of a row the previous step pointed at can cover this one. */
   const clickRow = async (view, title, opts) => {
-    if (view === 'agentPlus.conversations') await showConversations();
+    if (view === 'agentTower.conversations') await showConversations();
     await clearToasts();
     await unhover();
     const row = rowLoc(view, title), list = pane(view).locator('.monaco-list').first();
@@ -284,7 +284,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
     return row.click(opts);
   };
-  const showPlanView = async () => { await exec('workbench.view.extension.agentPlus'); await sleep(500); };
+  const showPlanView = async () => { await exec('workbench.view.extension.agentTower'); await sleep(500); };
   /* Drags the edge of the side bar until it is about `want` CSS pixels wide, or as close to that as the window allows. */
   const sideBarWidth = async (want) => {
     const edge = await page.evaluate(() => {
@@ -304,17 +304,17 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   };
   const welcome = (view) => page.evaluate((h) => {
     const p = [...document.querySelectorAll('.pane')].find((x) => { const y = x.querySelector(':scope > .pane-header'); return y && (y.getAttribute('aria-label') || '').startsWith(h)
-      && !x.closest('[id="workbench.view.extension.agentPlusSessions"]'); });
+      && !x.closest('[id="workbench.view.extension.agentTowerSessions"]'); });
     const m = p && p.querySelector('.welcome-view-content');
     return m && m.offsetParent ? m.innerText.trim() : '';
   }, HEADERS[view]);
 
   const entry = (name) => page.evaluate((id) => {
-    const e = document.getElementById(`xnervwang.agent-plus.agentPlus.${id}`);
+    const e = document.getElementById(`xnervwang.agent-tower.agentTower.${id}`);
     return e && e.offsetParent ? { text: e.innerText.trim(), label: e.getAttribute('aria-label') || '', warning: e.classList.contains('warning-kind'),
       error: e.classList.contains('error-kind') } : null;
   }, name);
-  const entryLoc = (name) => page.locator(`[id="xnervwang.agent-plus.agentPlus.${name}"]`);
+  const entryLoc = (name) => page.locator(`[id="xnervwang.agent-tower.agentTower.${name}"]`);
   /* The N of the Conversations entry's "N conversations need you", or 0. */
   const bell = async () => { const e = await entry('conversations'); const m = e && /(\d+) conversations? needs? you/.exec(e.text); return m ? Number(m[1]) : 0; };
   const anyHover = () => page.evaluate(() => !![...document.querySelectorAll('.monaco-hover, .workbench-hover')].find((e) => e.offsetParent && e.innerText.trim()));
@@ -384,10 +384,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     return pixels.encode({ width: wd, height: ht, data });
   };
   const walk = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).flatMap((n) => (n.isDirectory() ? walk(path.join(d, n.name)) : [path.join(d, n.name)])); } catch (_) { return []; } };
-  /* The lines Agent Plus and the extension host logged since the last picture. */
+  /* The lines Agent Tower and the extension host logged since the last picture. */
   const newLogLines = () => {
     const lines = [];
-    for (const f of walk(path.join(profile.user, 'logs')).filter((x) => /(Agent Plus\.log|exthost\.log)$/.test(x))) {
+    for (const f of walk(path.join(profile.user, 'logs')).filter((x) => /(Agent Tower\.log|exthost\.log)$/.test(x))) {
       let text = '';
       try { text = fs.readFileSync(f, 'utf8'); } catch (_) { continue; }
       const from = logAt.get(f) || 0;
@@ -432,20 +432,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     fs.writeFileSync(path.join(out, 'look.json'), JSON.stringify(entries, null, 2));
   };
 
-  /* ═══ alone: nothing else uses Agent Plus ═══ */
+  /* ═══ alone: nothing else uses Agent Tower ═══ */
   /* Its own chat pages use it, so with nothing else installed it shows its views and says nothing about being alone.
      The request limit is left alone here: the window would ask about it, and the main run's first-start step is where
      that question is checked, once per VS Code build. */
-  writeSettings({ 'agentPlus.webviewRequestLimit': 'leave' });
+  writeSettings({ 'agentTower.webviewRequestLimit': 'leave' });
   await open('alone', []);
   await step('alone', async () => {
-    check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Plus says nothing about being alone, as its chat pages use it', await toasts());
+    check(await noToast(ALONE, 15000), 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
        window below has the same profile, and does not ask again. */
     const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Plus features run/.test(ask.text),
-      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Plus\'s features, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
+    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Tower features run/.test(ask.text),
+      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Tower\'s features, with one button for the list and one to learn more', ask || await toasts());
+    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Tower features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
       toastLoc(ASK_TOKEN));
     await press(ASK_TOKEN, 'Choose a Mode...');
     const rows = await pickRows();
@@ -453,18 +453,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'its button opens the list of the four modes', rows);
     check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
     await pick('All features');
-    check(await until(async () => (await userValue('agentPlus.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentPlus.tokenMode'));
+    check(await until(async () => (await userValue('agentTower.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentTower.tokenMode'));
     const bar = await until(() => page.evaluate(() => {
-      const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Plus/.test(t));
+      const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));
       return labels.length >= 2 && labels;
     }), 15000, 300);
-    check(!!bar && bar.some((t) => /^Agent Plus - Conversations/.test(t)) && bar.some((t) => /^Agent Plus(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
-    await look('alone-window', { expect: 'The whole window with only Agent Plus installed. The activity bar on the left has the icon of Agent Plus - Conversations (a box over two boxes) and the list icon of Agent Plus. No notification says that Agent Plus does nothing on its own.' });
+    check(!!bar && bar.some((t) => /^Agent Tower - Conversations/.test(t)) && bar.some((t) => /^Agent Tower(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
+    await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a box over two boxes) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
   });
   await shut();
 
   /* ═══ main: the stand-in source ═══ */
-  writeSettings({ 'agentPlus.webviewRequestLimit': undefined });
+  writeSettings({ 'agentTower.webviewRequestLimit': undefined });
   await open('main', [SOURCE]);
   appRoot = await call('return vscode.env.appRoot;');
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
@@ -474,7 +474,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('first-start', async () => {
     const r = await src('return src.result;');
-    check(!!r && r.accepted, 'the stand-in source is registered with Agent Plus', r);
+    check(!!r && r.accepted, 'the stand-in source is registered with Agent Tower', r);
 
     check(swLimit() === 32, 'VS Code\'s service-worker.js starts with the request limit at 32', { appRoot, limit: swLimit() });
     const lim = await toastWith(ASK_LIMIT, 30000);
@@ -482,42 +482,42 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
        have been asked there before the window closed, so this window may ask. */
     if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
-    check(!!lim && sameList(lim.buttons, want), `with agentPlus.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
+    check(!!lim && sameList(lim.buttons, want), `with agentTower.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
-    check(!!lim && /^\[[^\]]+\] /.test(lim.text) && !/^\[[^\]]+\] Agent Plus:/.test(lim.text),
-      'its text starts with the time and then the question, with no Agent Plus: before it, as VS Code names the source below', lim && lim.text);
-    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time and this machine's zone in brackets, such as [14:05 UTC], then Across all windows, with no Agent Plus: in front. Source: Agent Plus is written at the bottom left. No text cut off.` },
+    check(!!lim && /^\[[^\]]+\] /.test(lim.text) && !/^\[[^\]]+\] Agent Tower:/.test(lim.text),
+      'its text starts with the time and then the question, with no Agent Tower: before it, as VS Code names the source below', lim && lim.text);
+    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time and this machine's zone in brackets, such as [14:05 UTC], then Across all windows, with no Agent Tower: in front. Source: Agent Tower is written at the bottom left. No text cut off.` },
       toastLoc(ASK_LIMIT));
     await press(ASK_LIMIT, 'Raise it this time');
     check(!!await until(() => swLimit() === 1000000, 20000, 250), 'Raise it this time raises the limit to 1000000 in VS Code\'s service-worker.js', swLimit());
     const said = await toastWith('request limit is now 1000000', 15000);
     check(!!said && /Quit and reopen VS Code/.test(said.text), 'and says to quit and reopen VS Code for it to apply', said || await toasts());
-    check(await userValue('agentPlus.webviewRequestLimit') === null, 'and leaves the setting at ask, so the next VS Code build is asked about again');
+    check(await userValue('agentTower.webviewRequestLimit') === null, 'and leaves the setting at ask, so the next VS Code build is asked about again');
   });
 
   await step('request-limit', async () => {
     needs('first-start');
     await clearToasts();
-    await exec('agentPlus.restoreWebviewRequestLimit');
+    await exec('agentTower.restoreWebviewRequestLimit');
     check(swLimit() === 32, 'Put Back VS Code\'s Request Limit returns it to 32', swLimit());
     const back = await toastWith('request limit is back to 32', 10000);
     check(!!back, 'and says so', back || await toasts());
-    check(await userValue('agentPlus.webviewRequestLimit') === 'leave', 'and sets agentPlus.webviewRequestLimit to leave, so nothing raises it again');
+    check(await userValue('agentTower.webviewRequestLimit') === 'leave', 'and sets agentTower.webviewRequestLimit to leave, so nothing raises it again');
     await clearToasts();
-    await exec('agentPlus.restoreWebviewRequestLimit');
+    await exec('agentTower.restoreWebviewRequestLimit');
     check(!!await toastWith('request limit is already 32', 10000), 'run again, it says the limit is already 32', await toasts());
     await clearToasts();
-    await setting('agentPlus.webviewRequestLimit', 'raise');
+    await setting('agentTower.webviewRequestLimit', 'raise');
     if (linux) {
       check(await noToast(ASK_LIMIT, 6000) && swLimit() === 32, 'on Linux, with raise the limit is not raised without asking, and a build already asked about is not asked about again', swLimit());
     } else {
       check(!!await until(() => swLimit() === 1000000, 20000, 250), `on ${process.platform}, raise raises the limit at once`, swLimit());
       check(await noToast(ASK_LIMIT, 1000), 'without asking');
       check(!!await toastWith('request limit is now 1000000', 10000), 'and says it is now 1000000', await toasts());
-      await exec('agentPlus.restoreWebviewRequestLimit');
+      await exec('agentTower.restoreWebviewRequestLimit');
       check(swLimit() === 32, 'and putting it back returns it to 32 again', swLimit());
     }
-    await setting('agentPlus.webviewRequestLimit', 'leave');
+    await setting('agentTower.webviewRequestLimit', 'leave');
     await sleep(1500);
     check(swLimit() === 32 && await noToast(ASK_LIMIT, 1500), 'with leave, the file is left alone', swLimit());
     await clearToasts();
@@ -559,11 +559,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('notice-time', async () => {
     needs('request-limit');
     /* The Answer view's page runs on the reader's machine and reports its time zone. */
-    await exec('agentPlus.answer.focus');
+    await exec('agentTower.answer.focus');
     let last = '';
     const said = await until(async () => {
       await clearToasts();
-      await exec('agentPlus.showAttention');
+      await exec('agentTower.showAttention');
       const t = await toastWith('No conversation needs you now.', 5000);
       last = t ? t.text : '';
       const s = stampOf(last);
@@ -588,7 +588,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const run = await convRow('Running a turn');
     check(!!run && /working · no work plan/.test(run.description), 'a row\'s description says its state and that it keeps no work plan', run && run.description);
     await look('conversation-dots', { expect: 'The Conversations view in the panel lists eight conversations. Running a turn and Running, with a reply not read yet have a filled green dot; Only background work left and Background work, reply not read have a hollow green ring; At a permission prompt has a filled red dot, the only red one; Stopped with a reply not read, Stopped, nothing new and the row with the long title have no dot, their titles lined up with the others. An envelope ends the rows Running, with a reply not read yet; Background work, reply not read; Stopped with a reply not read; and the long one, and no other row. No row has a blue dot; the blue count on the panel\'s Conversations tab is not a row\'s dot.' },
-      pane('agentPlus.conversations'));
+      pane('agentTower.conversations'));
   });
 
   await step('envelope-read', async () => {
@@ -602,7 +602,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const others = (await convRows() || []).filter((r) => r.badge).map((r) => r.title);
     check(sameList(others.sort(), ['Background work, reply not read', LONG, 'Running, with a reply not read yet'].sort()), 'and leaves the others\' envelopes', others);
     await look('envelope-read', { expect: 'The same eight rows. Stopped with a reply not read now has no envelope and no dot (its long title may leave no room for the idle after it); Running, with a reply not read yet, Background work, reply not read and the long-titled row still end with an envelope.' },
-      pane('agentPlus.conversations'));
+      pane('agentTower.conversations'));
     await patch('done-new', { unseen: true, state: 'unread' });
     await openNotes();
   });
@@ -619,17 +619,17 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       ? 'as a plain envelope in a dark grey outline, a little lighter than the row\'s text as VS Code draws every file decoration, easy to see on the light background, not a white or faint emoji'
       : 'as the envelope with a downward arrow, in colour where the machine has a colour emoji font, and otherwise as an outline: the text is the character the window test checks'}; the dots are the theme's colours: green, filled for running a turn and hollow for only background work left, and a filled red one on At a permission prompt; the stopped rows have none.` });
     await inTheme(THEMES.light, TEXT);
-    await look('envelope-light', said(THEMES.light, TEXT), pane('agentPlus.conversations'));
+    await look('envelope-light', said(THEMES.light, TEXT), pane('agentTower.conversations'));
     await inTheme(THEMES.hcLight, TEXT);
-    await look('envelope-high-contrast-light', said(THEMES.hcLight, TEXT), pane('agentPlus.conversations'));
+    await look('envelope-high-contrast-light', said(THEMES.hcLight, TEXT), pane('agentTower.conversations'));
     await inTheme(THEMES.dark, COLOUR);
-    await look('envelope-dark', said(THEMES.dark, COLOUR), pane('agentPlus.conversations'));
+    await look('envelope-dark', said(THEMES.dark, COLOUR), pane('agentTower.conversations'));
   });
 
   await step('narrow-panel', async () => {
     needs('conversation-dots');
     await showConversations();
-    const view = pane('agentPlus.conversations');
+    const view = pane('agentTower.conversations');
     const box = await view.boundingBox();
     const sash = await view.evaluate((p) => {
       const right = p.getBoundingClientRect().right;
@@ -664,14 +664,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const group = await until(async () => (await convRows() || []).find((r) => r.title === '1 not running, with open rows'), 15000, 300);
     check(!!group && group.icon === 'codicon-history' && group.expanded === 'false', 'a stopped conversation with open rows is listed under 1 not running, with open rows, folded', group);
     await clearToasts();
-    await rowLoc('agentPlus.conversations', '1 not running, with open rows').locator('.monaco-tl-twistie').click();
+    await rowLoc('agentTower.conversations', '1 not running, with open rows').locator('.monaco-tl-twistie').click();
     const child = await until(async () => (await convRows() || []).find((r) => r.title === 'Paused for the night'), 10000, 300);
     check(!!child && child.level === 2 && child.icon === 'codicon-blank' && /^1 open · idle$/.test(child.description), 'unfolded, it shows the conversation with no dot and its one open row', child);
     const read = await convRows() || [];
     const seen = { group: (read.find((r) => r.title === '1 not running, with open rows') || {}).shown || '', child: (read.find((r) => r.title === 'Paused for the night') || {}).shown || '' };
     check(seen.group.startsWith('1 not running') && /Paused for the night 1 open/.test(seen.child),
       'in the panel\'s half width neither the group\'s count nor the conversation\'s 1 open is cut off', seen);
-    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it. Where the view is too narrow for the whole row, the · idle may be cut off, but not the 1 at the start of the group row or the 1 open.' }, pane('agentPlus.conversations'));
+    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it. Where the view is too narrow for the whole row, the · idle may be cut off, but not the 1 at the start of the group row or the 1 open.' }, pane('agentTower.conversations'));
   });
 
   await step('problem-row', async () => {
@@ -680,7 +680,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const row = await until(async () => { const r = await convRows(); return r && r[0] && r[0].title === 'Could not list the running conversations' && r[0]; }, 15000, 300);
     check(!!row && row.icon === 'codicon-warning' && row.aria.includes('could not read its sessions folder'),
       'a source that says what went wrong with its list gets a warning row at the top, with what it said in the tooltip', row || await convRows());
-    await look('problem-row', { expect: 'The Conversations view\'s first row is Could not list the running conversations, with an orange warning icon; a view this narrow may cut that title short. Any conversations listed follow it.' }, pane('agentPlus.conversations'));
+    await look('problem-row', { expect: 'The Conversations view\'s first row is Could not list the running conversations, with an orange warning icon; a view this narrow may cut that title short. Any conversations listed follow it.' }, pane('agentTower.conversations'));
     await src('return src.setProblem("");');
     check(!!await until(async () => { const r = await convRows(); return r && !r.some((x) => x.title === 'Could not list the running conversations'); }, 15000, 300),
       'and the row goes once the list comes back without one');
@@ -730,7 +730,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
     check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
     await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (amber question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 1, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
-      pane('agentPlus.conversations'));
+      pane('agentTower.conversations'));
   });
 
   /* Waits for the Answer view's page to show the conversation titled `want.title`, with a question, or with its brief
@@ -765,7 +765,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      pane, the frame VS Code lays over it, the width the page is given, and the right edge of the box and the buttons. */
   const answerBox = async (f) => {
     const frame = await (async () => { try { const e = await f.frameElement(); return e ? await e.boundingBox() : null; } catch (_) { return null; } })();
-    const p = await pane('agentPlus.answer').boundingBox().catch(() => null);
+    const p = await pane('agentTower.answer').boundingBox().catch(() => null);
     const shown = await page.evaluate(() => { const c = document.querySelector('[id="workbench.parts.panel"] .content'); return c ? c.getBoundingClientRect().right : null; });
     const doc = await f.evaluate(() => ({ width: document.documentElement.clientWidth,
       edge: Math.max(...[document.getElementById('text'), ...document.querySelectorAll('#bar button')].filter((e) => e.offsetParent)
@@ -780,7 +780,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('answer-sent', async () => {
     needs('question-rows');
     await showConversations();
-    await viaUi('agentPlus.answerQuestion', () => clickRow('agentPlus.conversations', `1. ${Q1}`));
+    await viaUi('agentTower.answerQuestion', () => clickRow('agentTower.conversations', `1. ${Q1}`));
     answer = await answerFrame({ title: 'Asked about the release branch' });
     check(!!answer, 'a click on the question shows it in the Answer view, under its conversation\'s title');
     if (!answer) return;
@@ -789,7 +789,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       && /Ctrl\+Enter sends it/.test(shown.placeholder),
       'with its row, how long ago it was asked, and an empty box to answer in that says Ctrl+Enter sends, Send disabled until something is typed', shown);
     await look('answer-question', { expect: 'The Answer view, right of Conversations: Asked about the release branch in bold, Row 1: Pick the release branch · asked 1m ago, the question Release from main or from the hotfix branch?, a folded Row details, an empty box with its placeholder, and the buttons Go to the conversation and Send, Send greyed out.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     const before = (await answers()).length;
     await clearToasts();
     await answer.locator('#text').fill('From main.');
@@ -799,7 +799,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'Send hands the conversation the answer with its row and question, through the window that shows it', got);
     const sent = await until(async () => { const s = await answerSays(answer); return /^Sent at \d\d:\d\d\.$/.test(s.status) && s; }, 15000, 300);
     check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(answer));
-    await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them where the view is narrow. No error text.' }, pane('agentPlus.answer'));
+    await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them where the view is narrow. No error text.' }, pane('agentTower.answer'));
   });
 
   await step('answer-drafted', async () => {
@@ -813,7 +813,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!said && said.text === 'From the hotfix branch.', 'for an answer left in the conversation\'s input box, the view says it is there and was not sent, and keeps the draft', said || await answerSays(answer));
     const fits = await answerFits(answer);
     check(fitsWide(fits), 'in the panel\'s half width that line takes at least half the view, and nothing runs past the view\'s edge', fits);
-    await look('answer-drafted', { expect: 'The Answer view keeps From the hotfix branch. in the box, and says it was put in the conversation\'s input box at a time, not sent, and to press Enter there. That text runs across the view, on its own lines above the buttons where it does not fit beside them; both buttons are whole, inside the view, and nothing scrolls sideways.' }, pane('agentPlus.answer'));
+    await look('answer-drafted', { expect: 'The Answer view keeps From the hotfix branch. in the box, and says it was put in the conversation\'s input box at a time, not sent, and to press Enter there. That text runs across the view, on its own lines above the buttons where it does not fit beside them; both buttons are whole, inside the view, and nothing scrolls sideways.' }, pane('agentTower.answer'));
   });
 
   await step('answer-not-received', async () => {
@@ -828,7 +828,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(fitsWide(fits), 'that line too takes at least half the view, and nothing runs past the view\'s edge', fits);
     const clip = await call('return vscode.env.clipboard.readText();');
     check(clip === `My answer to row 1 ("${Q1}"):\nFrom the hotfix branch.`, 'the clipboard holds the answer as it would have been sent', clip);
-    await look('answer-not-received', { expect: 'The Answer view keeps the draft and says, in red, Not sent: no VS Code window with this conversation open took it. Copied to the clipboard. The text runs across the view rather than in a narrow column, the buttons are whole and inside the view, and there is no sideways scroll bar.' }, pane('agentPlus.answer'));
+    await look('answer-not-received', { expect: 'The Answer view keeps the draft and says, in red, Not sent: no VS Code window with this conversation open took it. Copied to the clipboard. The text runs across the view rather than in a narrow column, the buttons are whole and inside the view, and there is no sideways scroll bar.' }, pane('agentTower.answer'));
     await src('return src.configure({ canDeliver: true });');
     await openNotes();
     await clearToasts();
@@ -840,7 +840,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* A supervisor's suggested answer, through the core's answerDraft(): it never replaces what the user typed, fills an empty
      box with a line naming the supervisor, and is sent as the user's own answer once they change and send it. */
   const SUGGESTION = 'From main, after the two fixes are merged.';
-  const suggest = (text) => call('const core = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus; '
+  const suggest = (text) => call('const core = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower; '
     + 'return core.answerDraft({ sourceId: "codex", sessionId: "asks-new", row: "1", text: arg, from: "Release supervisor" });', text);
   const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
   await step('answer-suggested', async () => {
@@ -865,7 +865,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
        Send. */
     await showConversations();
     await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled, with no status text beside it.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
     const gone = await hintOf(answer);
     const later = await suggest('From the hotfix branch.');
@@ -888,7 +888,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await conversations(QCONVS().concat([conv('asks-stopped', 'Stopped with a question', 'idle', 'stopped', false, { running: false })]));
     await src('return src.close("asks-stopped");');
     await src('return src.configure({ canDeliver: "tabs", outcome: { outcome: "submitted" } });');
-    await viaUi('agentPlus.answerQuestionOf', () => exec('agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: 'asks-stopped' }));
+    await viaUi('agentTower.answerQuestionOf', () => exec('agentTower.answerQuestionOf', { sourceId: 'codex', sessionId: 'asks-stopped' }));
     const f = await answerFrame({ title: 'Stopped with a question' });
     check(!!f, 'the question of a conversation that is not running shows in the Answer view');
     if (!f) return;
@@ -897,7 +897,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'its box takes an answer, Send waits for text, and the view says that Send opens the conversation first', idle);
     await showConversations();
     await look('answer-not-running', { expect: 'The Answer view: Stopped with a question in bold, Row 1: Decide on the importer, the question Keep the old importer for one more release?, an empty box with its placeholder, Not running. Send opens the conversation first, then sends the answer. in grey beside or above the buttons, and Send greyed out.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     /* The session list reads the new conversation within a second of the change. */
     await sleep(1500);
     const before = (await answers()).length;
@@ -913,7 +913,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(f));
     await showConversations();
     await look('answer-not-running-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them. No error text.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     await src('return src.configure({ canDeliver: true });');
     await src('return src.close("asks-stopped");');
     await conversations(QCONVS());
@@ -933,7 +933,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await showConversations();
     await until(async () => !!await convRow('Keeps a brief'), 15000, 300);
     const named = await answerTitle();
-    await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps a brief'));
+    await viaUi('agentTower.showBrief', () => clickRow('agentTower.conversations', 'Keeps a brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps a brief' });
     check(!!f, 'a click on a conversation whose agent keeps a brief shows the brief in the Answer view');
     if (!f) return;
@@ -952,13 +952,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const bars = await f.evaluate(() => ['brief', 'main'].map((id) => getComputedStyle(document.getElementById(id)).scrollbarColor));
     check(bars.every((x) => x === 'auto'), 'the brief and the question have the thin scroll bar of VS Code\'s views, without arrows', bars);
     await look('brief-page', { expect: 'The Answer view, headed Brief, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     /* A question put while the turn runs makes the conversation need the user, and the turn goes on. */
     const plain = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
     const putAt = Date.now() - 30e3;
     writePlan('briefed', Object.assign({}, plain, { nodes: [...plain.nodes, { title: 'Pick the storage', state: 'waiting', waitingOn: 'user',
       question: 'Keep the old storage readable?', asked: iso(putAt), since: iso(putAt), opened: iso(putAt) }] }));
-    await exec('agentPlus.refreshWorkPlan');
+    await exec('agentTower.refreshWorkPlan');
     const busy = await until(async () => {
       const r = await convRows() || [];
       const c = r.find((x) => x.title === 'Keeps a brief'), d = r.find((x) => x.title === '1. Port the importer');
@@ -974,14 +974,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('brief-new-question', { expect: 'The panel with the Conversations view and the brief of Keeps a brief beside it. Keeps a brief, the selected row, has a hollow ring, drawn in the row\'s text colour as VS Code draws the icon of a selected row, and says 1 question; under it are the question 3. Keep the old storage readable? with an amber question mark, which may be cut short, and the doing row 1. Port the importer with a blue triangle (not a grey pause) and doing for 5m, which may be cut short. The brief still has the blue line Now: working · 1. Port the importer (doing for 5m).' },
       page.locator('#workbench\\.parts\\.panel'));
     writePlan('briefed', plain);
-    await exec('agentPlus.refreshWorkPlan');
+    await exec('agentTower.refreshWorkPlan');
     check(!!await until(async () => { const r = await convRows() || []; const c = r.find((x) => x.title === 'Keeps a brief');
       return c && !/needs you/.test(c.description) && !r.some((x) => x.title === '3. Keep the old storage readable?'); }, 15000, 300),
     'with the question gone again it no longer needs the user', await convRows());
     const plan = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
     plan.brief.statusAt = iso(at - 900e3);
     writePlan('briefed', plan);
-    await exec('agentPlus.refreshWorkPlan');
+    await exec('agentTower.refreshWorkPlan');
     const stale = await until(() => f.evaluate(() => document.getElementById('bsections').innerText).then((s) => /May be out of date: the conversation has run since this was written\./.test(s) && s), 15000, 500);
     check(!!stale, 'a status written more than five minutes before the conversation was last active is marked as possibly out of date', stale);
   });
@@ -989,11 +989,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('brief-built', async () => {
     needs('brief-page');
     needs('question-rows');
-    await viaUi('agentPlus.answerQuestion', () => clickRow('agentPlus.conversations', `1. ${Q1}`));
+    await viaUi('agentTower.answerQuestion', () => clickRow('agentTower.conversations', `1. ${Q1}`));
     const q = await answerFrame({ title: 'Asked about the release branch' });
     const asked = q && await until(async () => { const t = await answerTitle(); return t === 'Answer' && t; }, 10000, 300);
     check(!!q && asked === 'Answer', 'a question shown after a brief titles the view Answer again', { shown: !!q, title: asked || await answerTitle() });
-    await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps no brief'));
+    await viaUi('agentTower.showBrief', () => clickRow('agentTower.conversations', 'Keeps no brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps no brief' });
     const titled = f && await until(async () => { const t = await answerTitle(); return t === 'Brief' && t; }, 10000, 300);
     check(titled === 'Brief', 'and the next brief sets the title back to Brief', titled || await answerTitle());
@@ -1002,20 +1002,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       && /Doing\s*2\. Sketch the new one · half done/.test(text) && /Last active\s*3m ago/.test(text),
     'for a plan with no brief, the page is put together from the plan\'s rows and marked so in both sections', text);
     await look('brief-built', { expect: 'The Answer view, headed Brief, shows Keeps no brief. Its Summary lists the plan\'s rows (2. Sketch the new one (doing) first, then 1. Read the old importer (done)), and Where it stands has Doing 2. Sketch the new one · half done and Last active 3m ago; each section says in italics that it was put together from the work plan, not written by the conversation.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
   });
 
   await step('go-to-conversation', async () => {
     needs('brief-page');
     await openNotes();
-    const row = rowLoc('agentPlus.conversations', 'Keeps a brief');
+    const row = rowLoc('agentTower.conversations', 'Keeps a brief');
     await showConversations();
     await clearToasts();
     await row.hover();
-    await viaUi('agentPlus.goToConversation', () => row.locator('.action-label[aria-label="Agent Plus: Go to the Conversation"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.goToConversation', () => row.locator('.action-label[aria-label="Agent Tower: Go to the Conversation"]').click({ timeout: 10000 }));
     check(!!await frontIs('Keeps a brief'), 'the arrow at the end of a conversation\'s row brings its tab to the front', await frontTab());
     await openNotes();
-    await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps a brief'));
+    await viaUi('agentTower.showBrief', () => clickRow('agentTower.conversations', 'Keeps a brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps a brief' });
     await clearToasts();
     if (f) await f.locator('#bopen').click({ timeout: 10000 });
@@ -1026,14 +1026,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('doing-row', async () => {
     needs('question-rows');
     await showConversations();
-    await viaUi('agentPlus.openConversation', () => clickRow('agentPlus.conversations', '2. Rewrite the parser'));
+    await viaUi('agentTower.openConversation', () => clickRow('agentTower.conversations', '2. Rewrite the parser'));
     check(!!await frontIs('Asked about the release branch'), 'a click on a doing row brings its conversation\'s tab to the front', await frontTab());
     await look('doing-row', { expect: 'The tab of Asked about the release branch is in front, showing its stand-in page; the Conversations view below has the row 2. Rewrite the parser selected.' });
     await openNotes();
-    await exec('agentPlus.openConversation', { sourceId: 'codex', sessionId: 'briefed', title: 'Keeps a brief', cwd: profile.folder });
+    await exec('agentTower.openConversation', { sourceId: 'codex', sessionId: 'briefed', title: 'Keeps a brief', cwd: profile.folder });
     check(!!await frontIs('Keeps a brief'), 'and Go to a Conversation does the same for any conversation it is handed', await frontTab());
     await clearToasts();
-    await exec('agentPlus.openConversation', { sourceId: 'codex', sessionId: 'nowhere', title: 'Not open anywhere', cwd: profile.folder });
+    await exec('agentTower.openConversation', { sourceId: 'codex', sessionId: 'nowhere', title: 'Not open anywhere', cwd: profile.folder });
     check(!!await toastWith('"Not open anywhere" is not open in any VS Code window on this machine.', 15000), 'for a conversation no window shows, it says it is not open anywhere', await toasts());
     await clearToasts();
     await openNotes();
@@ -1057,11 +1057,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await unhover();
     await exec('workbench.action.closePanel');
     await clearToasts();
-    await viaUi('agentPlus.showConversations', () => entryLoc('conversations').click());
+    await viaUi('agentTower.showConversations', () => entryLoc('conversations').click());
     check(!!await until(async () => !!await convRows(), 10000, 300), 'a click on it shows the Conversations view');
     await exec('workbench.action.closePanel');
     await showPlanView();
-    await viaUi('agentPlus.showConversations', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Plus: Show Conversations"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.showConversations', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Show Conversations"]').click({ timeout: 10000 }));
     check(!!await until(async () => !!await convRows(), 10000, 300), 'and so does the Conversations button in the Work plan view\'s title bar');
     await conversations([conv('run', 'Running a turn', 'working', 'working'), conv('bg', 'Only background work left', 'working', 'background')]);
     const idle = await until(async () => { const e = await entry('conversations'); return e && /Conversations 2/.test(e.text) && !e.error && !e.warning && e; }, 15000, 300);
@@ -1079,9 +1079,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('asks-new');
     await showPlanView();
     await sideBarWidth(640);
-    const a = await until(async () => { const r = await treeRows('agentPlus.workPlan'); return r && sameList(r.map((x) => x.title), ['3. Update the changelog', '2. Rewrite the parser', '1. Pick the release branch']) && r; }, 15000, 300);
+    const a = await until(async () => { const r = await treeRows('agentTower.workPlan'); return r && sameList(r.map((x) => x.title), ['3. Update the changelog', '2. Rewrite the parser', '1. Pick the release branch']) && r; }, 15000, 300);
     check(!!a, 'with a conversation\'s tab in front, the Work plan view shows its plan, the newest row first, each numbered by its place in the file', await planRows());
-    const head = await page.evaluate(() => { const h = document.querySelector('#workbench\\.view\\.extension\\.agentPlus .pane-header'); return h ? h.getAttribute('aria-label') : ''; });
+    const head = await page.evaluate(() => { const h = document.querySelector('#workbench\\.view\\.extension\\.agentTower .pane-header'); return h ? h.getAttribute('aria-label') : ''; });
     check(/^Work plan - Codex/.test(head || ''), 'and names the agent', head);
     const badge = await page.evaluate((re) => {
       const a = [...document.querySelectorAll('.activitybar .action-item')].find((x) => { const l = x.querySelector('.action-label'); return !!l && new RegExp(re).test(l.getAttribute('aria-label') || ''); });
@@ -1098,9 +1098,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'each row\'s icon shows its state, or a question mark on a row waiting for the user\'s answer, with when it was opened beside it, and a doing or waiting row says how long it has been in that state', a);
       check(/ for 10m\b/.test(a[1].shown) && / for 1m\b/.test(a[2].shown), 'and the duration is not cut off at the side bar\'s width', a.map((r) => r.shown));
     }
-    await look('plan-follows-tab', { expect: 'The Agent Plus side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an amber question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. The Agent Plus icon in the activity bar carries a badge of 1.' },
+    await look('plan-follows-tab', { expect: 'The Agent Tower side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an amber question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. The Agent Tower icon in the activity bar carries a badge of 1.' },
       page.locator('#workbench\\.parts\\.sidebar'));
-    await viaUi('agentPlus.answerQuestionOf', () => clickRow('agentPlus.workPlan', '1. Pick the release branch'));
+    await viaUi('agentTower.answerQuestionOf', () => clickRow('agentTower.workPlan', '1. Pick the release branch'));
     const asked = await answerFrame({ title: 'Asked about the release branch' });
     check(!!asked && (await answerSays(asked)).question === Q1, 'a click on that row opens its question in the Answer view', asked && await answerSays(asked));
     await showConversations();
@@ -1123,7 +1123,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('asks-new');
     await showPlanView();
     await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '1. Pick the release branch'); }, 15000, 300);
-    const tip = await hoverText(rowLoc('agentPlus.workPlan', '1. Pick the release branch'));
+    const tip = await hoverText(rowLoc('agentTower.workPlan', '1. Pick the release branch'));
     check(/Pick the release branch/.test(tip) && /waiting on you for \d+m/.test(tip) && tip.includes(`Question: ${Q1}`) && /The hotfix branch has two fixes/.test(tip),
       'hovering a row shows its title, who it waits on and for how long, its question and its description', tip);
     /* The step before leaves this question in the Answer view; in a short window the panel is too low for all of it. */
@@ -1139,7 +1139,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('plan-row-detail', async () => {
     needs('plan-follows-tab');
     await showPlanView();
-    await viaUi('agentPlus.showWorkPlanDetail', () => clickRow('agentPlus.workPlan', '2. Rewrite the parser'));
+    await viaUi('agentTower.showWorkPlanDetail', () => clickRow('agentTower.workPlan', '2. Rewrite the parser'));
     const d = await until(dialog, 10000, 300);
     check(!!d && /Rewrite the parser/.test(d.text) && /doing for \d+m/.test(d.text) && /The old parser reads only the first format/.test(d.text),
       'clicking a row with no question opens a dialog with its title, state and description', d);
@@ -1154,12 +1154,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('asks-new');
     await showPlanView();
     await src('src.state.prefilled.length = 0; src.configure({ prefillOutcome: { outcome: "drafted" } }); return true;');
-    const row = rowLoc('agentPlus.workPlan', '2. Rewrite the parser');
-    const pen = row.locator('.action-label[aria-label="Agent Plus: Write About This Row in Its Conversation"]');
+    const row = rowLoc('agentTower.workPlan', '2. Rewrite the parser');
+    const pen = row.locator('.action-label[aria-label="Agent Tower: Write About This Row in Its Conversation"]');
     await row.hover();
     await look('write-about-row', { pointer: true, expect: 'The row 2. Rewrite the parser in the Work plan view, under the pointer, with a pen button at its right end.' },
       page.locator('#workbench\\.parts\\.sidebar'));
-    await viaUi('agentPlus.writeAboutRow', () => pen.click({ timeout: 10000 }));
+    await viaUi('agentTower.writeAboutRow', () => pen.click({ timeout: 10000 }));
     const got = await until(async () => { const p = await src('return src.state.prefilled;'); return p && p.length && p; }, 10000, 300);
     check(!!got && got[0].sessionId === 'asks-new' && got[0].text === 'About row 2 (Rewrite the parser): ',
       'the pen on a row asks the conversation\'s agent to put "About row 2 (Rewrite the parser): " in its message box', got);
@@ -1179,19 +1179,19 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('plan-follows-tab');
     await openConv('asks-new');
     await showPlanView();
-    await viaUi('agentPlus.openWorkPlanFile', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Plus: Open the Work Plan File"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.openWorkPlanFile', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Open the Work Plan File"]').click({ timeout: 10000 }));
     const t = await until(async () => { const x = await frontTab(); return x && x.label === 'asks-new.json' && x; }, 15000, 300);
     check(!!t && path.basename(t.file) === 'asks-new.json', 'Open the Work Plan File in the title bar opens the plan of the conversation in front in an editor', await frontTab());
     await look('plan-file', { expect: 'An editor tab asks-new.json in front, showing the plan as indented JSON beginning with its rows; the Work plan view still shows that plan.' });
     await openConv('briefed');
     await showPlanView();
     await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '1. Port the importer'); }, 15000, 300);
-    await clickRow('agentPlus.workPlan', '1. Port the importer', { button: 'right' });
+    await clickRow('agentTower.workPlan', '1. Port the importer', { button: 'right' });
     const item = page.locator('.monaco-menu .action-item').filter({ hasText: 'Open the Work Plan File' }).first();
     if (await item.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
-      await look('plan-file-menu', { pointer: true, toasts: true, expect: 'A right-click menu beside the row 1. Port the importer in the Work plan view, with the entry Agent Plus: Open the Work Plan File.' },
+      await look('plan-file-menu', { pointer: true, toasts: true, expect: 'A right-click menu beside the row 1. Port the importer in the Work plan view, with the entry Agent Tower: Open the Work Plan File.' },
         page.locator('.monaco-menu-container, .context-view').first());
-      await viaUi('agentPlus.openWorkPlanFile', () => item.click());
+      await viaUi('agentTower.openWorkPlanFile', () => item.click());
       check(!!await until(async () => { const x = await frontTab(); return x && x.label === 'briefed.json'; }, 15000, 300), 'and the same entry on a row\'s right-click menu opens the file too', await frontTab());
     } else {
       note(`no right-click menu was drawn in the window on ${process.platform}, so the row's menu entry was not clicked`);
@@ -1208,7 +1208,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     fs.utimesSync(file, stamp, stamp);
     await openConv('asks-new');
     await showPlanView();
-    await exec('agentPlus.refreshWorkPlan');
+    await exec('agentTower.refreshWorkPlan');
     await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '2. Rewrite the parser'); }, 15000, 300);
     const text = fs.readFileSync(file, 'utf8');
     fs.writeFileSync(file, text.replace('Rewrite the parser', 'Rewrite the lexers'));
@@ -1216,7 +1216,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(2500);
     const kept = await planRows();
     check(!!kept && kept.some((x) => x.title === '2. Rewrite the parser'), 'a plan rewritten with the same size and modification time is not read again by itself', kept);
-    await viaUi('agentPlus.refreshWorkPlan', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Plus: Refresh"]').click({ timeout: 10000 }));
+    await viaUi('agentTower.refreshWorkPlan', () => page.locator('#workbench\\.parts\\.sidebar .title-actions .action-label[aria-label="Agent Tower: Refresh"]').click({ timeout: 10000 }));
     check(!!await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '2. Rewrite the lexers'); }, 10000, 300),
       'Refresh in the title bar reads it afresh', await planRows());
     QPLANS();
@@ -1225,7 +1225,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('plan-summary', async () => {
     needs('plan-follows-tab');
     QPLANS();
-    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const sum = await until(() => call(`${API} return api.features.includes("planSummary") && api.planSummary("codex", "asks-new");`), 10000, 300);
     check(!!sum && sum.total === 3 && sum.done === 0 && !!sum.current && sum.current.number === '2' && sum.current.state === 'doing' && sum.questions === 1
       && sameList(sum.open.map((r) => r.number), ['1', '2', '3']),
@@ -1244,15 +1244,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('briefed');
     await showPlanView();
     await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '1. Port the importer'); }, 15000, 300);
-    await exec('agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: 'asks-new' });
+    await exec('agentTower.showWorkPlanOf', { sourceId: 'codex', sessionId: 'asks-new' });
     const rows = await until(async () => { const r = await planRows(); return r && sameList(r.map((x) => x.title), ['3. Update the changelog', '2. Rewrite the parser', '1. Pick the release branch']) && r; }, 15000, 300);
-    check(!!rows, 'agentPlus.showWorkPlanOf moves the Work plan view to the conversation it is handed, though another conversation\'s tab is in front', await planRows());
-    await look('plan-summary-plan', { expect: 'The Agent Plus side bar shows the Work plan of Asked about the release branch (3. Update the changelog, 2. Rewrite the parser, 1. Pick the release branch), while the tab in front is Keeps a brief.' },
+    check(!!rows, 'agentTower.showWorkPlanOf moves the Work plan view to the conversation it is handed, though another conversation\'s tab is in front', await planRows());
+    await look('plan-summary-plan', { expect: 'The Agent Tower side bar shows the Work plan of Asked about the release branch (3. Update the changelog, 2. Rewrite the parser, 1. Pick the release branch), while the tab in front is Keeps a brief.' },
       page.locator('#workbench\\.parts\\.sidebar'));
-    await exec('agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: 'asks-new' });
+    await exec('agentTower.answerQuestionOf', { sourceId: 'codex', sessionId: 'asks-new' });
     const f = await answerFrame({ title: 'Asked about the release branch' });
     const shown = f && await answerSays(f);
-    check(!!shown && shown.question === Q1 && /^Row 1: Pick the release branch/.test(shown.row), 'agentPlus.answerQuestionOf shows that conversation\'s question in the Answer view', shown);
+    check(!!shown && shown.question === Q1 && /^Row 1: Pick the release branch/.test(shown.row), 'agentTower.answerQuestionOf shows that conversation\'s question in the Answer view', shown);
     /* In a short window the box takes the focus and the page scrolls the question out of a panel that low. */
     await showConversations();
     if (f) {
@@ -1263,7 +1263,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(where.edge !== null && where.shown !== null && where.edge <= where.shown + 0.5, 'and the box and the buttons end inside what the panel shows', where);
     }
     await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in. The box and the buttons end a little inside the right edge of the panel.' },
-      pane('agentPlus.answer'));
+      pane('agentTower.answer'));
     await openNotes();
   });
 
@@ -1281,16 +1281,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       { title: 'List the states', state: 'done', opened: iso(at - 2 * HOUR) }] });
   };
   const barFrame = () => until(async () => {
-    for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar] .apb-b'))) return f; } catch (_) { /* not that frame */ } }
+    for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar] .apb-b'))) return f; } catch (_) { /* not that frame */ } }
     return null;
   }, 20000, 300);
   /* The computed colours of each bubble's icon and fill, of "to decide"'s fill and words, and of the row icons in the
      hover list. */
   const barColours = (f) => f.evaluate(() => {
-    const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
+    const bar = document.querySelector('[data-agent-tower-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
     const bubbles = {};
     for (const b of bar.querySelectorAll('.apb-b')) bubbles[b.dataset.state] = { icon: cs(b.querySelector('.apb-icon')).color, fill: cs(b).backgroundColor, edge: cs(b).borderTopColor, edgeWidth: cs(b).borderTopWidth };
-    const q = bar.querySelector('.apb-q'), list = document.querySelector('[data-agent-plus-plan-bar-list]');
+    const q = bar.querySelector('.apb-q'), list = document.querySelector('[data-agent-tower-plan-bar-list]');
     const listed = {};
     for (const li of list ? list.querySelectorAll('.apb-li') : []) listed[li.textContent.replace(/^\d+ /, '')] = cs(li.querySelector('.apb-icon')).color;
     return { bubbles, ask: q ? { fill: cs(q).backgroundColor, text: cs(q).color } : null, listed,
@@ -1325,7 +1325,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await openConv('bar');
       await frontIs('Plan bar colours');
       const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
-      check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
+      check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Tower\'s plan summary', drew);
       const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
       /* Whether the bar last checked is narrow, as it marks itself; its picture's expect says so. */
       let narrow = null;
@@ -1337,10 +1337,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         if (!f) { check(false, `${name}: the plan bar is drawn`); return null; }
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
         await sleep(500);
-        narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-plus-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
+        narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-tower-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
         /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
-        await f.locator('[data-agent-plus-plan-bar] > .apb-icon').first().hover();
-        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
+        await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover();
+        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
         const c = await barColours(f);
         const icon = (s) => (c.bubbles[s] ? over(c.bubbles[s].icon, c.under) : null);
         const states = ['doing', 'waiting', 'discussing', 'todo'];
@@ -1367,8 +1367,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
           `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
         check(apart(askRow, icon('discussing')) <= 2, `${name}: and the hover list's row waiting for the user's answer has that same amber`, { askRow, discussing: icon('discussing') });
-        const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
-        const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
+        const bar = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
+        const list = await f.locator('[data-agent-tower-plan-bar-list]').boundingBox().catch(() => null);
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
@@ -1406,7 +1406,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const statesIn = async (name) => {
         await theme(name);
         await sleep(800);
-        const rows = await until(async () => { const r = await treeRows('agentPlus.workPlan'); return r && r.some((x) => /Wait for the CI run$/.test(x.title)) && r; }, 15000, 300);
+        const rows = await until(async () => { const r = await treeRows('agentTower.workPlan'); return r && r.some((x) => /Wait for the CI run$/.test(x.title)) && r; }, 15000, 300);
         const of = (t) => (rows || []).find((x) => x.title.endsWith(t)) || {};
         const want = { 'Draw the bubbles': 'charts.blue', 'Wait for the CI run': 'descriptionForeground', 'Talk over the palette': 'charts.yellow', 'Write the docs': 'charts.purple',
           'Port to Windows': 'disabledForeground', 'Pick the grey': 'charts.yellow' };
@@ -1415,7 +1415,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
           `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
       };
-      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Plus side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with ${clockOf(name)}, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
+      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Tower side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with ${clockOf(name)}, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
       await statesIn(THEMES.dark);
       await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
       await statesIn(THEMES.light);
@@ -1447,10 +1447,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* Moves the pointer off the bar, then onto `part`, and reads the list that opens. */
       const listOf = async (part, head) => {
         await page.mouse.move(5, 5);
-        await until(() => f.evaluate(() => !document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
-        await f.locator(`[data-agent-plus-plan-bar] ${part}`).first().hover();
+        await until(() => f.evaluate(() => !document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
+        await f.locator(`[data-agent-tower-plan-bar] ${part}`).first().hover();
         return until(() => f.evaluate((want) => {
-          const l = document.querySelector('[data-agent-plus-plan-bar-list]'), h = l && l.querySelector('.apb-head');
+          const l = document.querySelector('[data-agent-tower-plan-bar-list]'), h = l && l.querySelector('.apb-head');
           if (!h || !want.test(h.textContent)) return null;
           const m = l.querySelector('.apb-more');
           return { head: h.textContent, rows: [...l.querySelectorAll('.apb-li .apb-text')].map((e) => e.textContent), more: m ? m.textContent : '' };
@@ -1460,8 +1460,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!doing && sameList(doing.rows, ['34 Port module 1', '35 Port module 2']) && !doing.more,
         'the doing bubble lists both doing rows, though 33 open rows come before them in the plan', doing);
       const box = async () => {
-        const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
-        const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
+        const bar = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
+        const list = await f.locator('[data-agent-tower-plan-bar-list]').boundingBox().catch(() => null);
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
@@ -1493,18 +1493,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const LEAD = { sourceId: 'claude-code', sessionId: 'sup-lead', title: 'Plus supervisor', lead: true };
     const WATCH = { sourceId: 'claude-code', sessionId: 'sup-watch', title: 'Night watch', lead: false };
     const labelOf = (f) => f.evaluate(() => {
-      const l = document.querySelector('[data-agent-plus-plan-bar] .apb-sup');
+      const l = document.querySelector('[data-agent-tower-plan-bar] .apb-sup');
       if (!l) return null;
-      const dim = l.querySelector('.apb-sup-dim'), q = document.querySelector('[data-agent-plus-plan-bar] .apb-q');
+      const dim = l.querySelector('.apb-sup-dim'), q = document.querySelector('[data-agent-tower-plan-bar] .apb-q');
       return { text: l.querySelector('.apb-text').textContent, dim: dim ? dim.textContent : '', role: l.getAttribute('role'), lang: l.lang,
         ask: q ? q.textContent : null, askLang: q ? q.lang : '',
-        next: l.nextElementSibling ? l.nextElementSibling.className : '', compact: document.querySelector('[data-agent-plus-plan-bar]').getAttribute('data-compact') === '1' };
+        next: l.nextElementSibling ? l.nextElementSibling.className : '', compact: document.querySelector('[data-agent-tower-plan-bar]').getAttribute('data-compact') === '1' };
     });
     /* "to decide" in the bar's language: only the number on a compact bar. */
     const askIs = (l, words) => !!l && l.ask === (l.compact ? '1' : '1' + words);
     const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
     const pillsOf = (f) => f.evaluate(() => {
-      const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => getComputedStyle(e);
+      const bar = document.querySelector('[data-agent-tower-plan-bar]'), cs = (e) => getComputedStyle(e);
       const sup = bar && bar.querySelector('.apb-sup'), q = bar && bar.querySelector('.apb-q'), b = bar && bar.querySelector('.apb-b');
       if (!sup || !q || !b) return null;
       const part = (e) => { const r = e.getBoundingClientRect(), s = cs(e);
@@ -1539,13 +1539,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }, 10000, 200);
     };
     const hoverLabel = async (f) => {
-      await f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
-      await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
+      await f.locator('[data-agent-tower-plan-bar] .apb-sup').hover();
+      await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
     };
     /* The bar's box, or with `list` the box around the bar and its hover list. */
     const barBox = async (f, list) => {
       const boxOf = async (sel) => ((await f.locator(sel).count().catch(() => 0)) ? f.locator(sel).first().boundingBox().catch(() => null) : null);
-      const bar = await boxOf('[data-agent-plus-plan-bar]'), hover = list ? await boxOf('[data-agent-plus-plan-bar-list]') : null;
+      const bar = await boxOf('[data-agent-tower-plan-bar]'), hover = list ? await boxOf('[data-agent-tower-plan-bar-list]') : null;
       return bar && hover ? { x: Math.min(bar.x, hover.x), y: Math.min(bar.y, hover.y), width: Math.max(bar.x + bar.width, hover.x + hover.width) - Math.min(bar.x, hover.x),
         height: Math.max(bar.y + bar.height, hover.y + hover.height) - Math.min(bar.y, hover.y) } : bar;
     };
@@ -1561,7 +1561,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!got && named(got.l, 'Supervisor: ') && got.l.dim === 'not open' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
         'with a lead, the bar ends with "Supervisor: Plus supervisor" and "not open", just before the arrow', got && got.l);
       const clicks = (await src('return src.state.supervisorClicks;')).length;
-      if (got) await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
+      if (got) await got.f.locator('[data-agent-tower-plan-bar] .apb-sup').click();
       const clicked = await until(async () => { const c = await src('return src.state.supervisorClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
       check(!!clicked && clicked.sourceId === 'claude-code' && clicked.sessionId === 'sup-lead' && clicked.title === 'Plus supervisor',
         'clicking the label asks the page to open the lead', clicked);
@@ -1571,7 +1571,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(askIs(got && got.l, ' \u5f85\u4f60\u5b9a') && got.l.askLang === 'zh-CN', 'and "to decide" reads \u5f85\u4f60\u5b9a after the number, or only the number on a compact bar', got && got.l);
       if (got) {
         await hoverLabel(got.f);
-        const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] > div')].map((d) => d.textContent));
+        const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] > div')].map((d) => d.textContent));
         check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1', 'Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09']),
           'its hover marks the lead \u76d1\u7763 and the observer \u65c1\u89c2', rows);
         await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill, which reads 1 \u5f85\u4f60\u5b9a (only 1 where the bar is narrow). At its right end, before the arrow (a narrow bar has none), a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
@@ -1600,7 +1600,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         'in Traditional Chinese it reads \u4e3b\u7ba1\uff1a and the title, then \u672a\u6253\u958b, and "to decide" reads \u5f85\u4f60\u5b9a', got && got.l);
       if (got) {
         await hoverLabel(got.f);
-        const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] > div')].map((d) => d.textContent));
+        const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] > div')].map((d) => d.textContent));
         check(JSON.stringify(rows) === JSON.stringify(['\u9019\u500b\u5c0d\u8a71\u7684\u4e3b\u7ba1', 'Plus supervisor\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'Night watch\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09']),
           'and its hover marks the lead \u76e3\u7763 and the observer \u65c1\u89c0', rows);
         await unhover();
@@ -1623,7 +1623,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const fitted = (f) => f.evaluate(async () => {
           /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          const bar = document.querySelector('[data-agent-plus-plan-bar]'), sup = bar && bar.querySelector('.apb-sup');
+          const bar = document.querySelector('[data-agent-tower-plan-bar]'), sup = bar && bar.querySelector('.apb-sup');
           if (!bar) return null;
           const cs = (e) => getComputedStyle(e), at = (e) => e.getBoundingClientRect(), b = at(bar);
           const end = b.right - parseFloat(cs(bar).borderRightWidth) - parseFloat(cs(bar).paddingRight), q = bar.querySelector('.apb-q');
@@ -1636,7 +1636,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           const shown = [compass, text, dim].filter(on);
           return Object.assign(out, { hidden: false, pad: parseFloat(cs(sup).paddingRight), inBar: s.right <= end + 0.5, compass: on(compass),
             room: shown.length ? +(inner - Math.max.apply(null, shown.map((e) => at(e).right))).toFixed(2) : null,
-            title: on(text) ? { text: text.textContent, cw: text.clientWidth, sw: text.scrollWidth, least: window.agentPlusPlanBar.READABLE * parseFloat(cs(text).fontSize) } : null,
+            title: on(text) ? { text: text.textContent, cw: text.clientWidth, sw: text.scrollWidth, least: window.agentTowerPlanBar.READABLE * parseFloat(cs(text).fontSize) } : null,
             dim: on(dim) ? { text: dim.textContent, whole: dim.scrollWidth <= dim.clientWidth + 1 } : null });
         });
         const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
@@ -1753,7 +1753,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await src('return src.setManaged(arg);', { 'codex:bar': {
         leads: [{ sourceId: 'codex', sessionId: 'mg-export', title: 'Export the ledger' }, { sourceId: 'claude-code', sessionId: 'mg-port', title: 'Port to Windows' }],
         observes: [{ sourceId: 'codex', sessionId: 'mg-docs', title: 'Write the docs' }] } });
-      const listOf = (f) => f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] > div')].map((d) => d.textContent));
+      const listOf = (f) => f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] > div')].map((d) => d.textContent));
       got = await drawIn('en', (l) => ['Leads 2 · Observes 1', 'Lead 2 · Obs 1', 'L2 · O1'].includes(l.text));
       check(!!got && got.l.dim === '' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
         'a supervisor\'s own bar ends with "Leads 2 · Observes 1" (or a shorter form where it has no room), a button, just before the arrow', got && got.l);
@@ -1764,7 +1764,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           'its hover lists the conversations it leads, then the one it observes, with "not open" on those no window shows', rows);
         await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule holding a compass and Leads 2 · Observes 1, underlined while the pointer is on it (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
         const before = (await src('return src.state.managedClicks;')).length;
-        await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
+        await got.f.locator('[data-agent-tower-plan-bar] .apb-sup').click();
         const clicked = await until(async () => { const c = await src('return src.state.managedClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
         check(!!clicked && clicked.sourceId === 'codex' && clicked.sessionId === 'bar' && Object.keys(clicked).length === 2,
           'clicking it gives the page the supervisor\'s own ids, for it to open the Supervisor panel', clicked);
@@ -1808,7 +1808,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         /* A narrower page: the bar's own ResizeObserver draws it compact. */
         await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '340px'; });
         const narrowed = await until(() => labelOf(got.f).then((l) => l && l.compact && l), 5000, 200).catch(() => null);
-        const whole = await got.f.evaluate(() => { const t = document.querySelector('[data-agent-plus-plan-bar] .apb-sup .apb-text'); return !!t && t.scrollWidth <= t.clientWidth + 1; }).catch(() => null);
+        const whole = await got.f.evaluate(() => { const t = document.querySelector('[data-agent-tower-plan-bar] .apb-sup .apb-text'); return !!t && t.scrollWidth <= t.clientWidth + 1; }).catch(() => null);
         check(!!narrowed && (narrowed.text === 'Lead 2 · Obs 1' || narrowed.text === 'L2 · O1') && whole === true,
           'a compact bar shows "Lead 2 · Obs 1", or "L2 · O1" when that does not fit, without cutting it', Object.assign({ whole }, narrowed));
         const box = await barBox(got.f, false);
@@ -1817,7 +1817,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         /* A little wider and still under the compact width, where the short form has room again. */
         await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '396px'; });
         const roomier = await until(() => got.f.evaluate(() => {
-          const b = document.querySelector('[data-agent-plus-plan-bar]'), t = b && b.querySelector('.apb-sup .apb-text');
+          const b = document.querySelector('[data-agent-tower-plan-bar]'), t = b && b.querySelector('.apb-sup .apb-text');
           return b && t && b.getAttribute('data-compact') === '1' && b.getBoundingClientRect().width > 390
             ? { text: t.textContent, whole: t.scrollWidth <= t.clientWidth + 1 } : null;
         }), 5000, 200).catch(() => null);
@@ -1831,7 +1831,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', 'en']), 15000, 500), 'the bar is drawn again with no supervisors');
       const bare = await until(async () => {
         for (const f of page.frames()) {
-          const s0 = await f.evaluate(() => ({ bar: !!document.querySelector('[data-agent-plus-plan-bar] .apb-b'), label: !!document.querySelector('.apb-sup') })).catch(() => null);
+          const s0 = await f.evaluate(() => ({ bar: !!document.querySelector('[data-agent-tower-plan-bar] .apb-b'), label: !!document.querySelector('.apb-sup') })).catch(() => null);
           if (s0 && s0.bar && !s0.label) return s0;
         }
         return null;
@@ -1864,7 +1864,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const listed = await src('return src.conversations();');
     await conversations([...listed.filter((c) => !['waits', 'briefed'].includes(c.sessionId)), conv('briefed', 'Keeps a brief', 'working', 'working'),
       conv('waits', 'Ships the release', 'working', 'working')]);
-    const selected = () => pane('agentPlus.workPlan').locator('.monaco-list-row.selected .label-name').first().textContent({ timeout: 2000 })
+    const selected = () => pane('agentTower.workPlan').locator('.monaco-list-row.selected .label-name').first().textContent({ timeout: 2000 })
       .then((t) => t.trim()).catch(() => '');
     const hoverLink = (text) => page.locator('.monaco-hover a, .workbench-hover a').filter({ hasText: text }).first();
     try {
@@ -1877,26 +1877,26 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         && /^waiting for "Keeps a brief" · 3h · /.test(desc('3. Review')) && /^waiting for "An old helper" · 10m · /.test(desc('4. Old helper')),
       'a waiting row names its target before how long it has waited: the other row with its title and (done), a listed conversation by its current title, and one no source lists by the title the row recorded',
       rows && rows.map((r) => [r.title, r.description]));
-      await look('plan-waits-for', { expect: 'The Agent Plus side bar shows the Work plan of Ships the release: 4. Old helper, 3. Review, 2. Publish, each with a grey clock, and 1. Build with a green check. Beside the waiting rows: waiting for "An old helper" · 10m, waiting for "Keeps a brief" · 3h, and waiting for row 1 "Build" (done) · 30m, in that order, each cut with an ellipsis where the side bar has no room for the rest (the time first, then the duration).' },
+      await look('plan-waits-for', { expect: 'The Agent Tower side bar shows the Work plan of Ships the release: 4. Old helper, 3. Review, 2. Publish, each with a grey clock, and 1. Build with a green check. Beside the waiting rows: waiting for "An old helper" · 10m, waiting for "Keeps a brief" · 3h, and waiting for row 1 "Build" (done) · 30m, in that order, each cut with an ellipsis where the side bar has no room for the rest (the time first, then the duration).' },
         page.locator('#workbench\\.parts\\.sidebar'));
 
       /* The row's hover: a link to the row it waits for, then one to the conversation. */
-      const tip2 = await hoverText(rowLoc('agentPlus.workPlan', '2. Publish'));
+      const tip2 = await hoverText(rowLoc('agentTower.workPlan', '2. Publish'));
       check(tip2.includes('waiting for row 1 "Build" (done)'), 'the hover of a row waiting for another row has a link to it', tip2);
       const link2 = hoverLink('waiting for row 1');
       if (await link2.count()) {
-        await viaUi('agentPlus.showWorkPlanOf', () => link2.click({ timeout: 5000 }));
+        await viaUi('agentTower.showWorkPlanOf', () => link2.click({ timeout: 5000 }));
         check(!!await until(async () => (await selected()) === '1. Build', 10000, 300), 'a click on the link selects that row in the Work plan view', await selected());
       } else check(false, 'the hover\'s waiting words are a link', tip2);
       await unhover();
-      const tip3 = await hoverText(rowLoc('agentPlus.workPlan', '3. Review'));
+      const tip3 = await hoverText(rowLoc('agentTower.workPlan', '3. Review'));
       check(tip3.includes('waiting for "Keeps a brief"') && tip3.includes('It is doing: Port the importer'),
         'the hover of a row waiting for a conversation links to it and says what that conversation is doing', tip3);
       await look('plan-waits-for-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row 3. Review in the Work plan view: the title in bold, waiting on another conversation for 3h, then just under it a link reading waiting for "Keeps a brief" in the link colour, then It is doing: Port the importer, and last the date and time the row was opened.' },
         page.locator('.monaco-hover, .workbench-hover').first());
       const link3 = hoverLink('waiting for "Keeps a brief"');
       if (await link3.count()) {
-        await viaUi('agentPlus.openConversation', () => link3.click({ timeout: 5000 }));
+        await viaUi('agentTower.openConversation', () => link3.click({ timeout: 5000 }));
         check(!!await frontIs('Keeps a brief'), 'a click on it opens that conversation', await frontTab());
       } else check(false, 'the hover\'s waiting words are a link', tip3);
       await unhover();
@@ -1905,7 +1905,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await openConv('waits');
       await frontIs('Ships the release');
       await showPlanView();
-      await viaUi('agentPlus.showWorkPlanDetail', () => clickRow('agentPlus.workPlan', '2. Publish'));
+      await viaUi('agentTower.showWorkPlanDetail', () => clickRow('agentTower.workPlan', '2. Publish'));
       const d2 = await until(dialog, 10000, 300);
       check(!!d2 && d2.buttons.includes('Open row 1') && /waiting for row 1 "Build" \(done\)/.test(d2.text),
         'the dialog of a row waiting for another row says so and has an Open row 1 button', d2);
@@ -1916,7 +1916,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!d1 && (await selected()) === '1. Build', 'Open row 1 closes it, selects row 1 in the Work plan view and opens that row\'s dialog', { d1, selected: await selected() });
       await page.keyboard.press('Escape');
       await until(async () => !await dialog(), 5000, 200);
-      await clickRow('agentPlus.workPlan', '3. Review');
+      await clickRow('agentTower.workPlan', '3. Review');
       const d3 = await until(dialog, 10000, 300);
       check(!!d3 && d3.buttons.includes('Open "Keeps a brief"') && /It is doing: Port the importer/.test(d3.text),
         'the dialog of a row waiting for a conversation has an Open "<title>" button', d3);
@@ -1930,19 +1930,19 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['waits', lang]), 15000, 500), `the stand-in draws the plan bar in ${lang}`);
         const f = await until(async () => {
           for (const fr of page.frames()) {
-            try { if (await fr.evaluate((w) => !!document.querySelector('[data-agent-plus-plan-bar]') && document.documentElement.innerHTML.includes(w), want)) return fr; } catch (_) { /* not that frame */ }
+            try { if (await fr.evaluate((w) => !!document.querySelector('[data-agent-tower-plan-bar]') && document.documentElement.innerHTML.includes(w), want)) return fr; } catch (_) { /* not that frame */ }
           }
           return null;
         }, 10000, 200);
         if (!f) return null;
-        await f.locator('[data-agent-plus-plan-bar] > .apb-icon').first().hover();
-        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list] .apb-wait')), 5000, 100);
-        const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
+        await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover();
+        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list] .apb-wait')), 5000, 100);
+        const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
         return { f, words };
       };
       const box = async (f) => {
-        const a = await f.locator('[data-agent-plus-plan-bar]').first().boundingBox().catch(() => null);
-        const b = await f.locator('[data-agent-plus-plan-bar-list]').first().boundingBox().catch(() => null);
+        const a = await f.locator('[data-agent-tower-plan-bar]').first().boundingBox().catch(() => null);
+        const b = await f.locator('[data-agent-tower-plan-bar-list]').first().boundingBox().catch(() => null);
         return a && b ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.max(a.x + a.width, b.x + b.width) - Math.min(a.x, b.x),
           height: Math.max(a.y + a.height, b.y + b.height) - Math.min(a.y, b.y) } : a;
       };
@@ -1953,7 +1953,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (got) {
         /* Measure text with ranges, since a grid cell is always as wide as its column. */
         const fit = await got.f.evaluate(() => {
-          const l = document.querySelector('[data-agent-plus-plan-bar-list]');
+          const l = document.querySelector('[data-agent-tower-plan-bar-list]');
           const px = (v) => parseFloat(v) || 0;
           const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
           const ls = getComputedStyle(l);
@@ -1970,13 +1970,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         check(fit.inner - fit.widest <= 4, 'a waiting line under a row\'s title does not widen the plan bar\'s hover list', fit);
         await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish, 3 Review and 4 Old helper, each with a grey clock, and under each, on its own line indented to the title of its row, its waiting words in full in the link colour: waiting for row 1 "Build" (done), waiting for "Keeps a brief" and waiting for "An old helper".' }, await box(got.f));
         const clicks = (await src('return src.state.openClicks;')).length;
-        await got.f.locator('[data-agent-plus-plan-bar-list] .apb-wait').filter({ hasText: 'waiting for row 1' }).first().click({ timeout: 5000 });
+        await got.f.locator('[data-agent-tower-plan-bar-list] .apb-wait').filter({ hasText: 'waiting for row 1' }).first().click({ timeout: 5000 });
         const opened = await until(async () => { const c = await src('return src.state.openClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
         check(!!opened && opened.row === '1' && !!await until(async () => (await selected()) === '1. Build', 10000, 300),
           'a click on the row\'s words asks the page to show row 1, which the Work plan view selects', { opened, selected: await selected() });
         got = await waitsIn('en', 'Old helper');
         const before = (await src('return src.state.conversationClicks;')).length;
-        if (got) await got.f.locator('[data-agent-plus-plan-bar-list] .apb-wait').filter({ hasText: 'Keeps a brief' }).first().click({ timeout: 5000 });
+        if (got) await got.f.locator('[data-agent-tower-plan-bar-list] .apb-wait').filter({ hasText: 'Keeps a brief' }).first().click({ timeout: 5000 });
         const conv1 = await until(async () => { const c = await src('return src.state.conversationClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
         check(!!conv1 && conv1.sourceId === 'codex' && conv1.sessionId === 'briefed' && !!await frontIs('Keeps a brief'),
           'and a click on the conversation\'s asks the page to open it, which brings that conversation to the front', conv1);
@@ -2004,18 +2004,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('asks-new');
     await showPlanView();
     await src('return src.setNotice(arg);', { title: 'The work plan plugin is not installed', description: 'click to install it',
-      detail: 'The made-up agent could not install its plugin.', command: 'agentPlusTest.installPlugin', arguments: [] });
+      detail: 'The made-up agent could not install its plugin.', command: 'agentTowerTest.installPlugin', arguments: [] });
     const row = await until(async () => { const r = await planRows(); return r && r[0] && r[0].title === 'The work plan plugin is not installed' && r[0]; }, 15000, 300);
     check(!!row && row.icon === 'codicon-warning' && row.description === 'click to install it', 'the agent\'s notice is the first row of the plan, with a warning icon', row || await planRows());
     await look('plan-notice', { expect: 'The Work plan view\'s first row is The work plan plugin is not installed, with an orange warning icon and click to install it beside it; a side bar this narrow may cut the title and leave no room for click to install it. The plan\'s rows follow.' },
       page.locator('#workbench\\.parts\\.sidebar'));
-    const hover = await hoverText(rowLoc('agentPlus.workPlan', 'The work plan plugin is not installed'));
+    const hover = await hoverText(rowLoc('agentTower.workPlan', 'The work plan plugin is not installed'));
     check(hover.includes('click to install it') && hover.includes('could not install its plugin'),
       'the row\'s hover shows the description and the detail, which a narrow side bar cuts off', hover);
     await look('plan-notice-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row The work plan plugin is not installed in the Work plan view, with three lines: the title The work plan plugin is not installed, then click to install it, then The made-up agent could not install its plugin.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
-    await clickRow('agentPlus.workPlan', 'The work plan plugin is not installed');
+    await clickRow('agentTower.workPlan', 'The work plan plugin is not installed');
     check(!!await until(async () => (await src('return src.state.ran;')).includes('installPlugin'), 10000, 300), 'a click on it runs the agent\'s command');
     await src('return src.setNotice(null);');
     check(!!await until(async () => { const r = await planRows(); return r && r[0] && r[0].title !== 'The work plan plugin is not installed'; }, 10000, 300), 'and it goes once the agent takes it back');
@@ -2029,13 +2029,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     plan.nodes.push({ title: 'Review the change', state: 'reviewing' });
     writePlan('asks-new', plan);
     const row = await until(async () => (await planRows() || []).find((x) => x.title === '4. Review the change'), 15000, 300);
-    check(!!row && row.icon === 'codicon-question' && row.description === '"reviewing": this version of Agent Plus does not know this state',
+    check(!!row && row.icon === 'codicon-question' && row.description === '"reviewing": this version of Agent Tower does not know this state',
       'a row in a state this version does not know is drawn with a question mark and says so', row || await planRows());
     await showConversations();
     const c = await until(async () => { const r = await convRow('Asked about the release branch'); return r && /1 in a state this version does not know/.test(r.description) && r; }, 15000, 300);
     check(!!c, 'and the conversation\'s row in Conversations says how many such rows it has', await convRow('Asked about the release branch'));
     await showPlanView();
-    await look('plan-unknown', { expect: 'The Work plan view has 4. Review the change with a grey question mark and "reviewing": this version of Agent Plus does not know this state beside it, after the other rows; a side bar this narrow may cut that text short after "reviewing".' },
+    await look('plan-unknown', { expect: 'The Work plan view has 4. Review the change with a grey question mark and "reviewing": this version of Agent Tower does not know this state beside it, after the other rows; a side bar this narrow may cut that text short after "reviewing".' },
       page.locator('#workbench\\.parts\\.sidebar'));
     writePlan('asks-new', Object.assign({}, plan, { format: 2 }));
     check(!!await until(async () => { const r = await planRows(); return r && r[0] && r[0].title === 'This plan is in a newer format' && /^format 2; this version reads 1$/.test(r[0].description); }, 15000, 300),
@@ -2050,8 +2050,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('plan-follows-tab');
     await src('return src.openNew();');
     await showPlanView();
-    const shown = await until(async () => { const r = await planRows(); const m = await welcome('agentPlus.workPlan'); return (!r || !r.length) && m && m; }, 15000, 300);
-    check(shown === 'No work plan for the conversation in front.', 'a tab of the agent with no conversation yet shows the view\'s welcome text and no rows', { rows: await planRows(), welcome: await welcome('agentPlus.workPlan') });
+    const shown = await until(async () => { const r = await planRows(); const m = await welcome('agentTower.workPlan'); return (!r || !r.length) && m && m; }, 15000, 300);
+    check(shown === 'No work plan for the conversation in front.', 'a tab of the agent with no conversation yet shows the view\'s welcome text and no rows', { rows: await planRows(), welcome: await welcome('agentTower.workPlan') });
     await look('plan-no-conversation', { expect: 'A tab New conversation in front; the Work plan view has no rows and says No work plan for the conversation in front.' },
       page.locator('#workbench\\.parts\\.sidebar'));
     await src('return src.close("");');
@@ -2078,7 +2078,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!kept && kept.box && !/no longer asking/.test(kept.status),
       'a question whose conversation left the list can still be answered while its plan row asks it', kept);
     await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left and on Background work, reply not read), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
-      pane('agentPlus.conversations'));
+      pane('agentTower.conversations'));
     await src('return src.removeOther();');
     check(!!await until(async () => { const r = await convRow('Running a turn'); return r && r.icon === 'codicon-circle-filled' && !/conversation-icons/.test(r.image); }, 15000, 300),
       'and once only one agent is left, the rows have their plain dots again', await convRow('Running a turn'));
@@ -2142,10 +2142,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('notify-finished');
     const before = await bell();
     if (canFocus && (await toasts()).some((x) => x.text.includes(`"${NFIN}" finished.`))) {
-      await viaUi('agentPlus.openAttention', () => press(`"${NFIN}" finished.`, 'Open'));
+      await viaUi('agentTower.openAttention', () => press(`"${NFIN}" finished.`, 'Open'));
     } else {
       if (canFocus) note('the notification had left the screen before Open was clicked, so Open a Conversation That Needs You was run directly');
-      await exec('agentPlus.openAttention', 'codex', 'n-fin');
+      await exec('agentTower.openAttention', 'codex', 'n-fin');
     }
     check(!!await frontIs(NFIN), 'Open brings the conversation\'s tab to the front', await frontTab());
     await settle();
@@ -2260,7 +2260,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await settle();
     check((await bell()) === before, 'and once another tab is in front it is still not counted', { before, now: await bell() });
     check(await noToast(NFRONT, 4000), 'but not announced after the fact');
-    await look('attention-count', { expect: 'The status bar at the bottom right has N conversations need you in the bar\'s own colours; there is no separate bell entry of Agent Plus, and no notification is on screen.' },
+    await look('attention-count', { expect: 'The status bar at the bottom right has N conversations need you in the bar\'s own colours; there is no separate bell entry of Agent Tower, and no notification is on screen.' },
       page.locator('#workbench\\.parts\\.statusbar'));
   });
 
@@ -2300,10 +2300,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const area = await until(() => boxOf(true), 5000, 100) || await boxOf(false);
     await look('notify-several', { toasts: true, expect: 'Two notifications at the bottom right, one above the other in either order: "First of two" is waiting for you. and "Second of two" is waiting for you., each with the buttons Open and Dismiss, and no other notification about either.' },
       area);
-    await viaUi('agentPlus.openAttention', () => press(SECOND, 'Open'));
+    await viaUi('agentTower.openAttention', () => press(SECOND, 'Open'));
     check(!!await frontIs('Second of two'), 'Open on the notification about the second brings the second to the front', await frontTab());
     if ((await toasts()).some((x) => x.text.includes(FIRST))) {
-      await viaUi('agentPlus.openAttention', () => press(FIRST, 'Open'));
+      await viaUi('agentTower.openAttention', () => press(FIRST, 'Open'));
       check(!!await frontIs('First of two'), 'and Open on the one about the first, still on screen, brings the first to the front', await frontTab());
     } else note('the notification about the first had left the screen before its Open was clicked');
     await openNotes();
@@ -2313,7 +2313,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('notify-waiting');
     await startWorking([conv('n-a', 'First of two', 'prompt', 'waiting'), conv('n-fin2', 'Stopped while you were away', 'unread', 'stopped', true)]);
     await clearToasts();
-    await start('agentPlus.showAttention');
+    await start('agentTower.showAttention');
     const rows = await pickRows();
     check(!!rows && rows.some((r) => /First of two.*waiting for you/.test(r.text)) && rows.some((r) => /Stopped while you were away.*finished/.test(r.text)),
       'Show the Conversations That Need You lists the conversations waiting for you and those that finished with a reply not read', rows);
@@ -2326,7 +2326,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openNotes();
     await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
     await clearToasts();
-    await exec('agentPlus.showAttention');
+    await exec('agentTower.showAttention');
     check(!!await toastWith('No conversation needs you now.', 10000), 'with nothing counted, Show the Conversations That Need You says so', await toasts());
     check((await bell()) === 0, 'and the status bar counts none', await entry('conversations'));
     await clearToasts();
@@ -2337,16 +2337,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openNotes();
     await startWorking([conv('s-wait', 'Waits with waiting off', 'working', 'working'), conv('s-fin', 'Finishes with finished off', 'working', 'working'),
       conv('s-all', 'Waits with notifications off', 'working', 'working')]);
-    await setting('agentPlus.notifications.waiting', false);
+    await setting('agentTower.notifications.waiting', false);
     await patch('s-wait', { state: 'prompt', activity: 'waiting' });
-    check(await noToast('Waits with waiting off', 6000), 'with agentPlus.notifications.waiting off, a conversation starting to wait is not announced');
+    check(await noToast('Waits with waiting off', 6000), 'with agentTower.notifications.waiting off, a conversation starting to wait is not announced');
     check((await bell()) === 1, 'but the status bar still counts it', await bell());
-    await setting('agentPlus.notifications.waiting', true);
-    await setting('agentPlus.notifications.finished', false);
+    await setting('agentTower.notifications.waiting', true);
+    await setting('agentTower.notifications.finished', false);
     await patch('s-fin', { state: 'unread', activity: 'stopped', unseen: true });
-    check(await noToast('Finishes with finished off', 10000), 'with agentPlus.notifications.finished off, a conversation stopping with a reply is not announced');
+    check(await noToast('Finishes with finished off', 10000), 'with agentTower.notifications.finished off, a conversation stopping with a reply is not announced');
     check((await bell()) === 1, 'and the status bar does not count it, as it leaves an unread reply to its notification', await bell());
-    await setting('agentPlus.notifications.finished', true);
+    await setting('agentTower.notifications.finished', true);
     if (canFocus) {
       await patch('s-wait', { state: 'working', activity: 'working' });
       await settle();
@@ -2354,15 +2354,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!await toastWith('"Waits with waiting off" is waiting for you.', 10000), 'turned back on, the next wait is announced again', await toasts());
     }
     await clearToasts();
-    await setting('agentPlus.notifications.enabled', false);
+    await setting('agentTower.notifications.enabled', false);
     await settle();
-    check((await bell()) === 1, 'with agentPlus.notifications.enabled off, the status bar still counts the conversation waiting, as the session list does', await entry('conversations'));
+    check((await bell()) === 1, 'with agentTower.notifications.enabled off, the status bar still counts the conversation waiting, as the session list does', await entry('conversations'));
     await patch('s-all', { state: 'prompt', activity: 'waiting' });
     check(await noToast('Waits with notifications off', 6000), 'and a conversation starting to wait is not announced');
     check(!!await until(async () => (await bell()) === 2, 10000, 300), 'but it is counted', await bell());
-    await look('notify-settings', { expect: 'The Conversations entry of Agent Plus in the status bar reads 2 conversations need you in the bar\'s own colours, and no notification is on screen.' },
+    await look('notify-settings', { expect: 'The Conversations entry of Agent Tower in the status bar reads 2 conversations need you in the bar\'s own colours, and no notification is on screen.' },
       page.locator('#workbench\\.parts\\.statusbar'));
-    await setting('agentPlus.notifications.enabled', true);
+    await setting('agentTower.notifications.enabled', true);
     await settle();
     check((await bell()) === 2, 'turned back on, the count is the same two', await bell());
     await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
@@ -2388,7 +2388,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('token-mode-switch', async () => {
     await clearToasts();
-    await viaUi('agentPlus.chooseTokenMode', () => entryLoc('tokenMode').click());
+    await viaUi('agentTower.chooseTokenMode', () => entryLoc('tokenMode').click());
     const rows = await pickRows();
     check(!!rows && sameList(rows.map((r) => r.label), ['Interface features', 'Essential features', 'All features', 'Custom'])
       && /no tokens/.test(rows[0].text) && /current/.test(rows[2].text), 'a click on it lists the four modes, Interface saying it costs no tokens and All marked current', rows);
@@ -2399,28 +2399,28 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('token-mode-list', { toasts: true, expect: 'A list at the top of the window titled Token mode with Interface features (no tokens), Essential features, All features (default, with a tick and current) and Custom, each with a line under it saying what it adds. No line ends in an ellipsis.' },
       page.locator('.quick-input-widget'));
     await pick('Interface features');
-    check(!!await until(async () => (await userValue('agentPlus.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
+    check(!!await until(async () => (await userValue('agentTower.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Interface'; }, 5000, 200), 'and the entry says Interface', await entry('tokenMode'));
     check(!!await tipIs(tipFor('Interface features', [], [...ALL_FEATURES, ...PLUGIN_NOTES, 'skill search'])), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
     await unhover();
     await clearToasts();
-    await viaUi('agentPlus.chooseTokenMode', () => entryLoc('tokenMode').click());
+    await viaUi('agentTower.chooseTokenMode', () => entryLoc('tokenMode').click());
     await pickRows();
     await pick('Essential features');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
     check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES, SEARCH_AUTO], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note, the plugin\'s notes and skill search only', await tip());
     await unhover();
-    await setting('agentPlus.tokenMode', 'all');
+    await setting('agentTower.tokenMode', 'all');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));
   });
 
   await step('token-mode-custom', async () => {
     try {
       await clearToasts();
-    await viaUi('agentPlus.chooseTokenMode', () => entryLoc('tokenMode').click());
+    await viaUi('agentTower.chooseTokenMode', () => entryLoc('tokenMode').click());
       await pickRows();
       await pick('Custom');
-      check(!!await until(async () => (await userValue('agentPlus.tokenMode')) === 'custom', 5000, 200), 'picking Custom sets the mode');
+      check(!!await until(async () => (await userValue('agentTower.tokenMode')) === 'custom', 5000, 200), 'picking Custom sets the mode');
       const settings = await until(async () => {
         const x = await page.evaluate(() => {
           const ed = document.querySelector('.settings-editor');
@@ -2446,7 +2446,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await unhover();
     } finally {
       await setting('codexPlus.wakeUps', undefined);
-      await setting('agentPlus.tokenMode', undefined);
+      await setting('agentTower.tokenMode', undefined);
     }
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'with the setting removed the mode is All, the default', await entry('tokenMode'));
     await openNotes();
@@ -2455,27 +2455,27 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* ── the view settings and Show Status ── */
   await step('view-settings', async () => {
     await startWorking([conv('run', 'Running a turn', 'working', 'working'), conv('s-wait', 'Still waits', 'prompt', 'waiting')]);
-    await setting('agentPlus.workPlanView', false);
+    await setting('agentTower.workPlanView', false);
     const gone = await until(async () => !await page.evaluate((re) => [...document.querySelectorAll('.activitybar .action-item .action-label')].some((a) => new RegExp(re).test(a.getAttribute('aria-label') || '')), PLAN_ENTRY), 10000, 300);
-    check(!!gone, 'with agentPlus.workPlanView off, the Work plan view goes, and with it the Agent Plus side bar');
-    await setting('agentPlus.workPlanView', true);
+    check(!!gone, 'with agentTower.workPlanView off, the Work plan view goes, and with it the Agent Tower side bar');
+    await setting('agentTower.workPlanView', true);
     await showPlanView();
-    check(!!await until(async () => !!await planRows() || !!await welcome('agentPlus.workPlan'), 10000, 300), 'turned back on, it is there again');
-    await setting('agentPlus.conversationsView', false);
+    check(!!await until(async () => !!await planRows() || !!await welcome('agentTower.workPlan'), 10000, 300), 'turned back on, it is there again');
+    await setting('agentTower.conversationsView', false);
     const off = await until(async () => {
       const tabs = await page.evaluate(() => [...document.querySelectorAll('.part.panel .composite-bar .action-label')].map((a) => (a.getAttribute('aria-label') || a.innerText || '').trim()));
       return !tabs.some((t) => /^Conversations/.test(t)) && tabs;
     }, 10000, 300);
-    check(!!off, 'with agentPlus.conversationsView off, the Conversations and Answer views go', off);
+    check(!!off, 'with agentTower.conversationsView off, the Conversations and Answer views go', off);
     check((await bell()) === 1, 'while the status bar entry still counts the conversation waiting', await entry('conversations'));
     await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you in the bar\'s own colours and the token mode entry All.' },
       page.locator('#workbench\\.parts\\.statusbar'));
-    await setting('agentPlus.conversationsView', true);
+    await setting('agentTower.conversationsView', true);
     await showConversations();
     check(!!await until(async () => !!await convRows() && !!await entry('conversations'), 10000, 300), 'turned back on, the Conversations view and its status bar entry are back');
     await sleep(2000);
     const missingCsp = walk(path.join(profile.user, 'logs')).filter((f) => /exthost\.log$/.test(f) && fs.statSync(f).mtimeMs > launchedAt)
-      .flatMap((f) => fs.readFileSync(f, 'utf8').split('\n')).filter((l) => /xnervwang\.agent-plus created a webview without a content security policy/.test(l));
+      .flatMap((f) => fs.readFileSync(f, 'utf8').split('\n')).filter((l) => /xnervwang\.agent-tower created a webview without a content security policy/.test(l));
     check(!missingCsp.length, 'and VS Code reports no missing content security policy for the Answer view it builds again', missingCsp);
     await startWorking([conv('quiet', 'Nothing to see', 'idle', 'stopped')]);
   });
@@ -2489,7 +2489,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* Shows the session list's container and finds its page; `view` is the view's id, under that name because the feature
      list check looks for it. */
   const showSessions = async (view) => {
-    await exec('workbench.view.extension.agentPlusSessions');
+    await exec('workbench.view.extension.agentTowerSessions');
     await sleep(500);
     sl = await slFrame();
     if (!sl) throw new Error(`the page of ${view} did not load`);
@@ -2591,13 +2591,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const img = pixels.decode(png);
     return [img.data[0], img.data[1], img.data[2]];
   };
-  const slTheme = async (name) => { await theme(name); await showSessions('agentPlus.sessions'); await sleep(800); };
+  const slTheme = async (name) => { await theme(name); await showSessions('agentTower.sessions'); await sleep(800); };
   /* Puts the pointer on the blank top edge of the list's page, above the New bar: off the sections and every control.
      Moving it out of the page, to the window's corner for instance, would not do: the page is not told the pointer
      left, so its hover stays where it was. */
   const slAway = async () => { await sl.locator('.sl-top').hover({ position: { x: 2, y: 2 } }).catch(() => {}); await sleep(200); };
   /*
-   * The two activity bar entries, Agent Plus - Conversations for the session list and Agent Plus for the Work plan, once
+   * The two activity bar entries, Agent Tower - Conversations for the session list and Agent Tower for the Work plan, once
    * both are drawn. Null while either is missing or has no size yet.
    */
   const barEntries = () => page.evaluate(([sessionsRe, planRe]) => {
@@ -2631,7 +2631,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     return { x: left, y: top - 8, width: right - left, height: bottom - top + 16 };
   };
   /* What both close views of the two entries should show, after the theme's own words. */
-  const BAR_LOOK = 'on top the Conversations session list (an outlined box whose lower edge narrows, over two boxes side by side that meet under it), and right under it the Work plan of Agent Plus (three small rings joined by a line down the left, each with a line to its right). The two icons look the same size and line weight, each drawn to the edges of its square; the Conversations one, wider than it is tall, reaches the left and right edges and leaves a little room above and below. The Conversations entry is the active one, so its square is lit or it may have a marker line at its left edge. Neither icon is cut off, and nothing but a number badge covers either.';
+  const BAR_LOOK = 'on top the Conversations session list (an outlined box whose lower edge narrows, over two boxes side by side that meet under it), and right under it the Work plan of Agent Tower (three small rings joined by a line down the left, each with a line to its right). The two icons look the same size and line weight, each drawn to the edges of its square; the Conversations one, wider than it is tall, reaches the left and right edges and leaves a little room above and below. The Conversations entry is the active one, so its square is lit or it may have a marker line at its left edge. Neither icon is cut off, and nothing but a number badge covers either.';
   const DAY = 86400e3;
   /* A stand-in for another VS Code window: an entry in each source's windows/<pid>.json, with this test's own process
      as the window. */
@@ -2682,7 +2682,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.addThird(arg[0], arg[1]);', [slOpenCode(slAt),
       { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
     otherWindow(['sl-other']);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sideBarWidth(420);
     const bar = await barShown();
     check(!!bar && bar.sessions.index < bar.plan.index && bar.sessions.y + bar.sessions.height <= bar.plan.y + 1
@@ -2720,9 +2720,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* The Conversations tab's badge is read from the panel's tab bar. The tab is in that bar only while the panel is open,
        and other tabs can push it into the bar's overflow unless it is the tab shown. A run that starts with these steps
        has not shown it yet. */
-    await exec('agentPlus.conversations.focus');
+    await exec('agentTower.conversations.focus');
     await sleep(500);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
     check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
     /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
@@ -2758,7 +2758,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -2827,7 +2827,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-themes', async () => {
     needs('sessions-rows');
     await theme(THEMES.light);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     await look('sessions-light', { expect: 'The same list in a light theme: dark text on a light background, section bands a little darker than the rows, each logo the same picture as in the dark theme (one with a dark frame and a light inside reads differently on a light background), the five dots in the same colours as there, and the stripes visible.' }, sidebarBox());
     const bar = await barShown();
@@ -2836,7 +2836,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       bar ? barBox(bar) : null);
     await theme(THEMES.dark);
     await sideBarWidth(230);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     const over = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r.offsetParent && r.scrollWidth > r.clientWidth + 1)
       .map((r) => [r.querySelector('.sl-title').textContent, r.scrollWidth, r.clientWidth]));
@@ -2895,14 +2895,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-title', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const titleOf = () => page.evaluate(() => { const h = document.querySelector('[id="workbench.parts.sidebar"] .composite.title .title-label h2');
       return h && h.offsetParent ? h.textContent.trim() : null; });
     const title = await until(titleOf, 10000, 300);
-    check(title === 'Agent Plus - Conversations', 'the side bar of the session list is titled Agent Plus - Conversations, once, with no view name after it', title);
+    check(title === 'Agent Tower - Conversations', 'the side bar of the session list is titled Agent Tower - Conversations, once, with no view name after it', title);
     /* The activity bar entry's label is drawn under its badge, so the pointer is put on the middle of the entry rather
        than asked to hover the label. */
-    const entryBox = await page.locator('.activitybar .action-item').filter({ has: page.locator('.action-label[aria-label^="Agent Plus - Conversations"]') }).first()
+    const entryBox = await page.locator('.activitybar .action-item').filter({ has: page.locator('.action-label[aria-label^="Agent Tower - Conversations"]') }).first()
       .boundingBox().catch(() => null);
     await page.mouse.move(5, 5);
     await until(async () => !await anyHover(), 3000, 200);
@@ -2911,16 +2911,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const h = [...document.querySelectorAll('.monaco-hover, .workbench-hover')].find((e) => e.offsetParent && e.innerText.trim());
       return h ? h.innerText.trim() : '';
     }), 6000, 200)) || '';
-    check(/^Agent Plus - Conversations/.test(said), 'and the hover of its activity bar entry says Agent Plus - Conversations', said);
+    check(/^Agent Tower - Conversations/.test(said), 'and the hover of its activity bar entry says Agent Tower - Conversations', said);
     const barBox = await page.locator('#workbench\\.parts\\.activitybar').boundingBox().catch(() => null);
-    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Plus - Conversations. To the right of that entry, over the side bar, a hover says Agent Plus - Conversations, possibly followed by a number of conversations needing you.' },
+    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Tower - Conversations. To the right of that entry, over the side bar, a hover says Agent Tower - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
-    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Plus - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
+    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.light);
-    check(await titleOf() === 'Agent Plus - Conversations', 'the title is the same in a light theme', await titleOf());
-    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Plus - Conversations once, dark text on a light background, and the three buttons at the right.' },
+    check(await titleOf() === 'Agent Tower - Conversations', 'the title is the same in a light theme', await titleOf());
+    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, dark text on a light background, and the three buttons at the right.' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.dark);
   });
@@ -2929,7 +2929,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-stripes', async () => {
     needs('sessions-rows');
     otherWindow(['sl-other']);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const BLUE = { dark: [37, 99, 235], light: [29, 78, 216], hcDark: [48, 112, 240], hcLight: [30, 64, 175] };
     const drawn = async () => {
       await slAway();
@@ -3081,7 +3081,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-order', async () => {
     needs('sessions-rows');
     otherWindow(['sl-other']);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await slAway();
     const FRESH = 'A conversation started just now';
     const CLOSED = [SLT.cc, SLT.bg, SLT.oc, SLT.perm, SLT.ask, SLT.askrun, SLT.unread, SLT.quiet, SLT.ccStop, SLT.weeks, SLT.month];
@@ -3200,7 +3200,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-hover', async () => {
     needs('sessions-rows');
     otherWindow(['sl-other']);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await slRowLoc(SLT.other).hover();
     const said = await until(async () => { const t = await slHover(); return /Open in the VS Code window "proj-b \[SSH: host-b\]"/.test(t) && t; }, 5000, 200);
     check(!!said && /Session ID: sl-other/.test(said) && /Ungrouped/.test(said), 'the hover box of a conversation open in another window names that window, the section and the session id', said || await slHover());
@@ -3256,7 +3256,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      hover names the sidebar only when the source's shownIn says so. */
   await step('sessions-place', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* The hover box is filled when the pointer enters the row, so each try moves the pointer off the row and back. */
     const placeSaid = async (place, want) => {
       await src('return src.showIn(arg[0], arg[1], arg[2]);', ['opencode', ['oc-1'], place]);
@@ -3286,7 +3286,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* A source can learn a tab's conversation after the tab opened, and reports it with onDidFocus only. */
   await step('sessions-late-tab', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     check(!!await slWait((r) => (slFind(r, SLT.run) || {}).stripe === 'here'), 'the conversation in its tab is open here');
     await src('return src.forgetTab(arg);', 'sl-run');
     check(!!await slWait((r) => (slFind(r, SLT.run) || {}).stripe !== 'here'), 'while its source answers \'\' for its tab, the row is not open here');
@@ -3300,7 +3300,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-actions', async () => {
     needs('sessions-rows');
     otherWindow(['sl-other']);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const ungroupedNow = async () => (await slRows()).filter((x) => x.section === 'ungrouped').map((x) => x.title);
     const toView = (titles) => sl.evaluate((ts) => { const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')];
       const r = rows.filter((x) => ts.includes(x.querySelector('.sl-title').textContent)); if (r.length) r[r.length - 1].scrollIntoView({ block: 'end' }); if (r.length) r[0].scrollIntoView({ block: 'nearest' }); }, titles);
@@ -3343,7 +3343,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-unpin-dark', { pointer: true, expect: 'The pointer is on Nothing going on in Ungrouped, just above Claude Code, stopped. Its buttons show at the right: an Unpin button (a pin with a line through it) drawn in purple, then a pencil and an archive box in the plain colour of the other icons.' }, sidebarBox());
     await page.mouse.move(5, 5);
     await theme(THEMES.light);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     const paintLight = await pinPaint();
     check(purplePin(paintLight), 'and in a light theme the same, in that theme\'s purple', paintLight);
@@ -3356,7 +3356,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(300);
     await look('sessions-pinned-light', { expect: 'The same list in a light theme. The pin on Nothing going on is a darker purple and stands out on the light background.' }, sidebarBox());
     await theme(THEMES.dark);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     /* Three pinned rows whose times read some minutes, 4d and 21d: their pins line up in one column. */
     await patch('sl-month', { lastActiveAt: Date.now() - 4 * DAY });
@@ -3475,7 +3475,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
        hover look. */
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
-    /* agentPlus.sessions.deleteArchived and deleteAfterDays stay at their defaults here, on and 90 days: changing one
+    /* agentTower.sessions.deleteArchived and deleteAfterDays stay at their defaults here, on and 90 days: changing one
        makes the list check at once what to archive and delete, which would archive Quiet for a month and Quiet for
        three weeks, just unpinned, and sessions-rules counts on finding them unarchived. The countdown at other
        settings is shot there. */
@@ -3486,14 +3486,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-unarchive-dark', unarchiveSpec('in a dark theme'), sidebarBox());
     await page.mouse.move(5, 5);
     await theme(THEMES.light);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     await slRowLoc(SLT.quiet, 'archived').hover();
     await sleep(500);
     await look('sessions-unarchive-light', unarchiveSpec('in a light theme, the arrow dark on the light background'), sidebarBox());
     await page.mouse.move(5, 5);
     await theme(THEMES.dark);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await sleep(800);
     /* Renames an archived conversation, then puts its title back. */
     const archivedTitle = `${SLT.quiet}, renamed while archived`;
@@ -3513,7 +3513,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-unread-open', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const envelope = (section) => sl.evaluate(([t, sec]) => [...document.querySelectorAll(`.sl-section[data-key="${sec}"] .sl-row`)]
       .some((r) => r.querySelector('.sl-title').textContent === t && !!r.querySelector('.sl-unread svg')), [SLT.quiet, section]);
     const markUnread = async () => {
@@ -3550,8 +3550,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   let slGroup = '';
   await step('sessions-groups', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
-    await exec('agentPlus.newSessionGroup');
+    await showSessions('agentTower.sessions');
+    await exec('agentTower.newSessionGroup');
     const editing = await until(() => sl.evaluate(() => !!document.querySelector('.sl-head-label.sl-editing')), 8000, 200);
     check(!!editing, 'New Group makes a group and puts its name up for editing');
     await page.keyboard.press('ControlOrMeta+A');
@@ -3635,7 +3635,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      right arrow key and Enter still open it. */
   await step('sessions-submenus', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const subItems = () => sl.evaluate(() => { const b = document.querySelector('.sl-ctx-sub'); return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => x.textContent.trim()) : null; });
     const placed = () => sl.evaluate(() => {
       const sub = document.querySelector('.sl-ctx-sub'), item = document.querySelector('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-open');
@@ -3657,7 +3657,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const y = m.y - 10 > v.y + 40 ? m.y - 10 : m.y + m.height + 10;
       await page.mouse.move(m.x + 12, y, { steps: 4 });
     };
-    await exec('agentPlus.newSessionGroup');
+    await exec('agentTower.newSessionGroup');
     await until(() => sl.evaluate(() => !!document.querySelector('.sl-head-label.sl-editing')), 8000, 200);
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('Hover group');
@@ -3712,7 +3712,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(await until(subFocus, 3000, 100) === ticked, 'and Enter opens it as well');
     await slClose();
     await sideBarWidth(230);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* The menu can open with Title Color under the pointer that right-clicked it, and the pointer stays there. Title
        Color gets the events a browser sends to an element that appears under a still pointer, from the right-click's
        own point, and its submenu has to stay closed. */
@@ -3759,7 +3759,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-delete', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await slRowLoc(SLT.ccStop).click({ button: 'right' });
     await slItem('Archive').click();
     await slOpen('Archived');
@@ -3791,7 +3791,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await openConv('sl-quiet');
     await frontIs(SLT.quiet);
     await src('return src.close(arg);', 'sl-quiet');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const closed = await slWait((r) => slFind(r, SLT.quiet, 'closed') && (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'closed');
     check(!!closed, 'a conversation whose tab closes is in Recently closed, and its row in its own section gets the stripe for closed here lately', closed && closed.filter((r) => r.title === SLT.quiet));
     await slOpen('Recently closed');
@@ -3804,22 +3804,22 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slTheme(THEMES.light);
     await look('sessions-closed-light', { expect: 'The same RECENTLY CLOSED section in a light theme: Nothing going on with a grey stripe that is plainly visible on the light background.' }, sidebarBox());
     await slTheme(THEMES.dark);
-    await setting('agentPlus.sessions.recentlyClosed', 0);
+    await setting('agentTower.sessions.recentlyClosed', 0);
     check(!!await until(() => sl.evaluate(() => { const s = document.querySelector('.sl-section[data-key="closed"]'); return !s || s.classList.contains('sl-hidden'); }), 8000, 300),
-      'with agentPlus.sessions.recentlyClosed 0 the section goes');
-    await setting('agentPlus.sessions.recentlyClosed', null);
-    await exec('agentPlus.reopenClosedConversation');
+      'with agentTower.sessions.recentlyClosed 0 the section goes');
+    await setting('agentTower.sessions.recentlyClosed', null);
+    await exec('agentTower.reopenClosedConversation');
     check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens it again in a tab');
   });
 
   await step('sessions-search', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
        conversation. */
     const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
     await slOpen('Archived');
-    await exec('agentPlus.searchSessions');
+    await exec('agentTower.searchSessions');
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
     const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 2 && s.every((x) => /archive/i.test(x.title)); });
@@ -3858,7 +3858,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sl.locator('.sl-chip[data-chip="all"]').click();
     const chipsNow = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     const allChips = await chipsNow();
-    await exec('agentPlus.filterSessions');
+    await exec('agentTower.filterSessions');
     const agents = await slMenu();
     check(!!agents && ['Codex', 'Claude Code', 'OpenCode'].every((x) => agents.includes(x)), 'Choose the Agents Shown lists the three agents', agents);
     await slItem('OpenCode').click();
@@ -3877,7 +3877,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await slWait((r) => r.some((x) => x.shown && x.title === SLT.oc)), 'ticking it again shows them again');
     const backChips = await chipsNow();
     check(JSON.stringify(backChips) === JSON.stringify(allChips), 'with OpenCode shown again, the chips have their first counts back', { allChips, backChips });
-    await viaUi('agentPlus.findConversation', () => start('agentPlus.findConversation'));
+    await viaUi('agentTower.findConversation', () => start('agentTower.findConversation'));
     await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.quick-input-widget'))), 10000, 100);
     await page.keyboard.type('sl-ask');
     const found2 = await until(async () => { const r = await pickRows(); return r && r.length >= 1 && r.every((x) => /sl-ask/.test(x.text)) && r; }, 10000, 300);
@@ -3904,8 +3904,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await frontIs(SLT.ask), 'the step starts with Asked which branch to release in front');
     await src('return src.configure(arg);', { account: { rows: [{ label: 'Signed in with', value: 'API key' }, { label: 'Tokens today', value: '1.9M' }],
       bars: [{ label: '5-hour limit', percent: 32, resetsAt: Date.now() + 2 * HOUR + 600e3 }, { label: 'Weekly limit', percent: 86, resetsAt: Date.now() + 3 * DAY }],
-      links: [{ label: 'View details', command: 'agentPlusTest.installPlugin' }], conversation: { title: SLT.ask, rows: [{ label: 'Tokens', value: '412k' }] } } });
-    await showSessions('agentPlus.sessions');
+      links: [{ label: 'View details', command: 'agentTowerTest.installPlugin' }], conversation: { title: SLT.ask, rows: [{ label: 'Tokens', value: '412k' }] } } });
+    await showSessions('agentTower.sessions');
     const folded = await until(() => sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-hidden') && !a.classList.contains('sl-open'); }), 10000, 300);
     check(!!folded, 'Account & usage starts collapsed');
     await slAway();
@@ -3963,7 +3963,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-new', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label')), 5000, 200);
     check(/starts? in Claude Code\b/.test(first || ''), 'the New bar starts with Claude Code, the first of Claude Code, Codex and OpenCode in the order it picks from, though Codex registered earlier', first);
     for (const sel of ['.sl-new-agent', '.sl-new-half[data-where="tab"]', '.sl-new-half[data-where="sidebar"]', '.sl-new-temp']) {
@@ -4046,7 +4046,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-temporary', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     await slAway();
     /* The stand-in Codex starts temporary conversations; the stand-in Claude Code does not. */
     const pickAgent = async (label) => {
@@ -4165,9 +4165,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);
     check(!!gone, 'Delete Now has its agent delete it, with temporary set');
     await clearToasts();
-    await setting('agentPlus.temporaryConversations.deleteAfterMinutes', 2);
+    await setting('agentTower.temporaryConversations.deleteAfterMinutes', 2);
     const n2 = (await calls('codex')).filter((c) => c[0] === 'create').length;
-    await exec('agentPlus.newTemporaryConversation');
+    await exec('agentTower.newTemporaryConversation');
     const made2 = await until(async () => { const c = (await calls('codex')).filter((x) => x[0] === 'create'); return c.length > n2 ? c[c.length - 1] : null; }, 10000, 300);
     check(!!made2 && !!made2[2] && made2[2].temporary === true, 'New Temporary Conversation starts one in the New bar\'s agent', made2);
     const second = { conv: await until(async () => (await src('return src.conversations();')).filter((c) => c.temp && c.sessionId !== first.conv.sessionId).pop() || null, 10000, 300) };
@@ -4195,27 +4195,27 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await press(`"${title2}" was closed`, 'Delete Now');
     check(!!await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [second.conv.sessionId])), 15000, 300), 'and Delete Now deletes it once closed');
     await clearToasts();
-    await setting('agentPlus.temporaryConversations.deleteAfterMinutes', null);
+    await setting('agentTower.temporaryConversations.deleteAfterMinutes', null);
     const was = /start in ([A-Za-z ]+?)\./.exec(agentBefore);
     if (was && was[1] !== 'Codex') await pickAgent(was[1]);
   });
 
   await step('sessions-rules', async () => {
     needs('sessions-rows');
-    await showSessions('agentPlus.sessions');
-    await setting('agentPlus.sessions.hideBackground', false);
+    await showSessions('agentTower.sessions');
+    await setting('agentTower.sessions.hideBackground', false);
     const kid = await slWait((r) => { const u = r.filter((x) => x.section === 'ungrouped'); const i = u.findIndex((x) => x.title === SLT.kid); return i > 0 && u[i - 1].title === SLT.run && parseInt(u[i].indent, 10) > 8; });
-    check(!!kid, 'with agentPlus.sessions.hideBackground off, a sub-agent is shown, indented under the conversation that started it', kid && kid.filter((x) => x.section === 'ungrouped').map((x) => [x.title, x.indent]));
+    check(!!kid, 'with agentTower.sessions.hideBackground off, a sub-agent is shown, indented under the conversation that started it', kid && kid.filter((x) => x.section === 'ungrouped').map((x) => [x.title, x.indent]));
     await slAway();
     await look('sessions-background', { expect: 'A sub-agent listed straight under Fix the sessions page filter, indented further than the other rows.' }, sidebarBox());
-    await setting('agentPlus.sessions.hideBackground', null);
-    await setting('agentPlus.sessions.archiveAfterDays', 25);
+    await setting('agentTower.sessions.hideBackground', null);
+    await setting('agentTower.sessions.archiveAfterDays', 25);
     const archived = await slWait((r) => slFind(r, SLT.month, 'archived') && slFind(r, SLT.weeks, 'ungrouped'), 15000);
-    check(!!archived && !!slFind(archived, SLT.ocOld, 'archived'), 'with agentPlus.sessions.archiveAfterDays 25, a conversation inactive for a month is archived at once but one inactive for three weeks is not; '
+    check(!!archived && !!slFind(archived, SLT.ocOld, 'archived'), 'with agentTower.sessions.archiveAfterDays 25, a conversation inactive for a month is archived at once but one inactive for three weeks is not; '
       + 'one archived 60 days ago is not deleted at 90 days', archived && archived.filter((x) => [SLT.month, SLT.weeks, SLT.ocOld].includes(x.title)).map((x) => [x.title, x.section]));
     /* With deleteAfterDays at 65, Quiet for a month, archived just now, has 65 days left, and Archived long ago,
        archived 60 days ago, has 5, so that only the second is in the warning colour. */
-    await setting('agentPlus.sessions.deleteAfterDays', 65);
+    await setting('agentTower.sessions.deleteAfterDays', 65);
     const archivedTimes = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')].map((r) => {
       const t = r.querySelector('.sl-time'), n = t.querySelector('.sl-time-n');
       return { title: r.querySelector('.sl-title').textContent, time: t.textContent, n: n ? n.textContent : '', first: t.firstChild === n,
@@ -4238,28 +4238,28 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!deleting, 'the hover box of Archived long ago gives the deletion date and the rule at 65 days', deleting || await slHover());
     await look('sessions-archived-hover', { pointer: true, expect: 'A hover box next to the row Archived long ago in ARCHIVED, saying OpenCode · Archived, its session ID and times, and a line beginning Deleted on with a date five days from now, "(in 5 days)", and that it is deleted 65 days after it was archived or last active, whichever is later.' }, sidebarBox());
     await page.mouse.move(5, 5);
-    await setting('agentPlus.sessions.deleteArchived', false);
-    await setting('agentPlus.sessions.deleteAfterDays', 30);
+    await setting('agentTower.sessions.deleteArchived', false);
+    await setting('agentTower.sessions.deleteAfterDays', 30);
     await sleep(3000);
-    check(!(await calls('opencode')).some((c) => c[0] === 'delete'), 'with agentPlus.sessions.deleteArchived off nothing is deleted, even at 30 days');
+    check(!(await calls('opencode')).some((c) => c[0] === 'delete'), 'with agentTower.sessions.deleteArchived off nothing is deleted, even at 30 days');
     const kept = await until(async () => { const old = (await archivedTimes()).find((x) => x.title === SLT.ocOld); return old && !/left/.test(old.time) && old; }, 8000, 300);
     await slRowLoc(SLT.ocOld, 'archived').hover();
-    const notDeleted = await until(async () => { const t = await slHover(); return /Not deleted automatically: agentPlus\.sessions\.deleteArchived is off/.test(t) && t; }, 5000, 200);
+    const notDeleted = await until(async () => { const t = await slHover(); return /Not deleted automatically: agentTower\.sessions\.deleteArchived is off/.test(t) && t; }, 5000, 200);
     check(!!kept && /^\d+(mo|d)$/.test(kept.time) && !kept.soon && !!notDeleted,
       'and an archived row then shows how long ago it was last active, with its hover saying it is not deleted automatically', { kept, hover: notDeleted || await slHover() });
     await page.mouse.move(5, 5);
-    await setting('agentPlus.sessions.deleteArchived', null);
+    await setting('agentTower.sessions.deleteArchived', null);
     const deleted = await until(async () => (await calls('opencode')).some((c) => c[0] === 'delete' && sameList(c[1], ['oc-old'])), 15000, 300);
-    check(!!deleted && !!await slWait((r) => !slFind(r, SLT.ocOld)), 'and with it on again, one archived for 60 days is deleted at agentPlus.sessions.deleteAfterDays 30');
-    for (const k of ['archiveAfterDays', 'deleteAfterDays']) await setting(`agentPlus.sessions.${k}`, null);
+    check(!!deleted && !!await slWait((r) => !slFind(r, SLT.ocOld)), 'and with it on again, one archived for 60 days is deleted at agentTower.sessions.deleteAfterDays 30');
+    for (const k of ['archiveAfterDays', 'deleteAfterDays']) await setting(`agentTower.sessions.${k}`, null);
   });
 
   await step('sessions-empty', async () => {
     needs('sessions-rows');
     await src('return src.removeOther() && src.removeThird();');
     await conversations([]);
-    await src('return src.configure(arg);', { sessionsNotice: { text: 'Codex was not found on this machine.', actions: [{ label: 'Install Codex', command: 'agentPlusTest.installPlugin' }] } });
-    await showSessions('agentPlus.sessions');
+    await src('return src.configure(arg);', { sessionsNotice: { text: 'Codex was not found on this machine.', actions: [{ label: 'Install Codex', command: 'agentTowerTest.installPlugin' }] } });
+    await showSessions('agentTower.sessions');
     const empty = await until(() => sl.evaluate(() => { const e = [...document.querySelectorAll('.sl-empty')].find((x) => !x.classList.contains('sl-hidden')); const n = document.querySelector('.sl-notice'); return e && n && { empty: e.textContent, note: n.innerText }; }), 10000, 300);
     check(!!empty && empty.empty === 'No conversations yet' && /Codex was not found on this machine\./.test(empty.note) && /Install Codex/.test(empty.note),
       'with no conversation the list says so, and an agent\'s note is shown above it with its button', empty);
@@ -4270,21 +4270,21 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   });
 
   await step('show-status', async () => {
-    await exec('agentPlus.showStatus');
+    await exec('agentTower.showStatus');
     const said = await until(() => {
-      const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Plus\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+      const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
-      return /Agent Plus \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from xnervwang\.codex-plus/.test(text) && text;
+      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from xnervwang\.codex-plus/.test(text) && text;
     }, 10000, 300);
     check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: xnervwang\.codex-plus 0\.0\.1 \(protocol 1\)/.test(said)
-      && /Token mode: All features \(agentPlus\.tokenMode\)/.test(said) && said.includes(`plans in ${profile.plans}`),
-    'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Plus output', said && said.split('\n').filter((l) => /^(Agent Plus|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
+      && /Token mode: All features \(agentTower\.tokenMode\)/.test(said) && said.includes(`plans in ${profile.plans}`),
+    'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Tower output', said && said.split('\n').filter((l) => /^(Agent Tower|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
     const shown = await until(() => page.evaluate(() => { const o = document.querySelector('.part.panel .output-view, .part.panel [id="workbench.panel.output"]'); return !!o && !!o.offsetParent; }), 10000, 300);
     check(!!shown, 'and opens the Output panel');
     /* The Output view keeps its last line in view, and in a short window that is all that shows under the editor. */
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('show-status', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the Agent Plus version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list; the first few of them may be scrolled above the picture.' },
+    await look('show-status', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the Agent Tower version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list; the first few of them may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
@@ -4296,7 +4296,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* Each agent comes back when its extension starts; until Codex is back, the bar names the first agent that is. */
     const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.getAttribute('aria-label') : null; });
     const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
@@ -4308,7 +4308,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* sessions-empty and the reload in sessions-new-remembered leave the stand-in agent with no conversations, and
        with none the list has no Ungrouped section to fold. */
     await conversations(slConvs(slAt));
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* A reload keeps each section folded or open: Account & usage is opened and collapsed again, and Ungrouped, which
        starts open, is collapsed. */
     const ACCOUNT = { rows: [{ label: 'Signed in with', value: 'API key' }] };
@@ -4326,14 +4326,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!foldedBefore, 'before the reload Account & usage and Ungrouped are collapsed', foldedBefore || await folds());
     const searchNow = () => sl.evaluate(() => { const b = document.querySelector('.sl-search'), i = b && b.querySelector('input');
       return { open: !!b && !b.classList.contains('sl-hidden') && !!b.offsetParent, text: i ? i.value : null }; });
-    await exec('agentPlus.searchSessions');
+    await exec('agentTower.searchSessions');
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
     await until(async () => (await searchNow()).text === 'archive', 5000, 200);
     /* The session list's page is not kept while hidden, so showing it again builds a new page in the same extension host. */
     await exec('workbench.view.explorer');
     await sleep(800);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const redrawn = await until(async () => { const s = await searchNow(); return s.open && s.text === 'archive' && s; }, 10000, 300);
     check(!!redrawn, 'hidden and shown again in the same window, the session list keeps its search', redrawn || await searchNow());
     const before = Date.now();
@@ -4342,7 +4342,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     /* The stand-in agent's conversations and its part of Account & usage are gone with the reload, as its extension
        started again; the list would drop the rows it kept the next time the agent reports its conversations. */
     await conversations(slConvs(slAt));
@@ -4372,7 +4372,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return until(() => { try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); fs.unlinkSync(file); return r; } catch (_) { return null; } }, 30000, 200);
     };
     const FROM = { sourceId: 'codex', sessionId: 'msg-from' };
-    await setting('agentPlus.messages.maxInARow', 1);
+    await setting('agentTower.messages.maxInARow', 1);
     await conversations([conv('msg-from', 'Sender of the message', 'working', 'working'), conv('msg-to', 'Receiver of the message', 'idle', 'stopped'),
       conv('msg-cx', 'Another Codex conversation', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" }, confirms: ["msg-from"] });');
@@ -4381,7 +4381,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const before = (await answers()).length;
     const sent = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Please run the tests.' });
     check(!!sent && sent.outcome === 'submitted' && sent.count === 1 && sent.max === 1 && sent.to === 'codex:msg-to',
-      'a request from one of the agent\'s conversations is taken by this window and its message sent, counted against the limit in agentPlus.messages.maxInARow', sent);
+      'a request from one of the agent\'s conversations is taken by this window and its message sent, counted against the limit in agentTower.messages.maxInARow', sent);
     const typed = (await answers()).slice(before);
     check(typed.length === 1 && typed[0].sessionId === 'msg-to'
       && typed[0].text === 'Message from "Sender of the message" (codex:msg-from), not from the user:\nPlease run the tests.',
@@ -4395,12 +4395,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!again && again.outcome === 'submitted' && again.count === 1, 'once the user writes in either conversation the count starts again', again);
     const listed = await ask({ kind: 'list', from: FROM });
     const row = listed && (listed.conversations || []).find((c) => c.key === 'codex:msg-to');
-    check(!!row && row.open === true && row.channel === 'agent-plus' && row.agent === 'Codex' && !(listed.conversations || []).some((c) => c.key === 'codex:msg-from'),
-      'the list gives the other conversation as open in a window and reached on Agent Plus\'s channel, and leaves out the sender', listed);
+    check(!!row && row.open === true && row.channel === 'agent-tower' && row.agent === 'Codex' && !(listed.conversations || []).some((c) => c.key === 'codex:msg-from'),
+      'the list gives the other conversation as open in a window and reached on Agent Tower\'s channel, and leaves out the sender', listed);
     const forged = await ask({ kind: 'send', from: { sourceId: 'codex', sessionId: 'msg-to' }, to: 'codex:msg-from', text: 'Pretending to be it.' });
     check(!!forged && forged.outcome === 'refused' && /found no record/.test(forged.reason) && (await answers()).length === before + 2,
       'a request its agent finds no record of is refused, and nothing is typed', forged);
-    await setting('agentPlus.messages.maxInARow', undefined);
+    await setting('agentTower.messages.maxInARow', undefined);
     await sleep(500);
 
     /* Stand-ins for Claude Code's and OpenCode's extensions next to Codex, and a message in each of the nine directions
@@ -4412,7 +4412,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       confirms: ['claude-code:msg-cc-1', 'opencode-plus:ses_msgOpen1'], quiet: ['msg-cc-quiet'] });
     check(added === true, 'stand-ins for Claude Code\'s and OpenCode\'s extensions take part in messages beside Codex', added);
     await sleep(1500);
-    await exec('agentPlus.showStatus');
+    await exec('agentTower.showStatus');
     const keyed = (k) => { const i = k.indexOf(':'); return { sourceId: k.slice(0, i), sessionId: k.slice(i + 1) }; };
     const via = (k) => (keyed(k).sourceId === 'claude-code' ? 'command' : 'tool');
     const SENDERS = { 'claude-code:msg-cc-1': 'Claude Code sender', 'codex:msg-from': 'Sender of the message', 'opencode-plus:ses_msgOpen1': 'OpenCode sender' };
@@ -4423,7 +4423,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const typedBefore = (await answers()).length;
     const results = await Promise.all(NINE.map(([from, to]) => ask({ kind: 'send', from: keyed(from), to, text: `From ${from} to ${to}.`, via: via(from) })));
     check(NINE.every(([, to], i) => !!results[i] && results[i].outcome === 'submitted' && results[i].count === 1 && results[i].to === to),
-      'a message in each of the nine directions between Claude Code, Codex and OpenCode is sent on Agent Plus\'s channel and counted once for its pair', results);
+      'a message in each of the nine directions between Claude Code, Codex and OpenCode is sent on Agent Tower\'s channel and counted once for its pair', results);
     const typedNow = (await answers()).slice(typedBefore).map((a) => ({ sourceId: 'codex', sessionId: a.sessionId, text: a.text }))
       .concat(await src('return src.messengerAnswers();'));
     const each = (list) => list.map((x) => `${x.sourceId}:${x.sessionId} | ${x.text}`).sort();
@@ -4435,9 +4435,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const way = (l, key) => { const c = l && (l.conversations || []).find((x) => x.key === key); return c ? [c.agent, c.channel, c.instruction || ''] : null; };
     const ways = [way(fromCc, 'claude-code:msg-cc-2'), way(fromCc, 'claude-code:msg-cc-quiet'), way(fromCc, 'codex:msg-cx'), way(fromCc, 'opencode-plus:ses_msgOpen2'),
       way(fromOc, 'claude-code:msg-cc-2'), way(fromOc, 'codex:msg-cx'), way(fromOc, 'opencode-plus:ses_msgOpen2')];
-    check(JSON.stringify(ways) === JSON.stringify([['Claude Code', 'claude-code-send-message', 'Send it with SendMessage to "name-msg-cc-2".'], ['Claude Code', 'agent-plus', ''],
-      ['Codex', 'agent-plus', ''], ['OpenCode Agent Plus', 'agent-plus', ''], ['Claude Code', 'agent-plus', ''], ['Codex', 'agent-plus', ''], ['OpenCode Agent Plus', 'agent-plus', '']]),
-    'the list from Claude Code gives SendMessage, with its sentence, for the Claude Code conversation it reaches and Agent Plus\'s channel for the others; from OpenCode, Agent Plus\'s channel for all', ways);
+    check(JSON.stringify(ways) === JSON.stringify([['Claude Code', 'claude-code-send-message', 'Send it with SendMessage to "name-msg-cc-2".'], ['Claude Code', 'agent-tower', ''],
+      ['Codex', 'agent-tower', ''], ['OpenCode Agent Plus', 'agent-tower', ''], ['Claude Code', 'agent-tower', ''], ['Codex', 'agent-tower', ''], ['OpenCode Agent Plus', 'agent-tower', '']]),
+    'the list from Claude Code gives SendMessage, with its sentence, for the Claude Code conversation it reaches and Agent Tower\'s channel for the others; from OpenCode, Agent Tower\'s channel for all', ways);
     const typedThen = (await answers()).length + (await src('return src.messengerAnswers();')).length;
     const nat = await ask({ kind: 'send', from: keyed(NATIVE[0]), to: NATIVE[1], text: `From ${NATIVE[0]} to ${NATIVE[1]}.`, via: via(NATIVE[0]) });
     const typedLater = (await answers()).length + (await src('return src.messengerAnswers();')).length;
@@ -4446,7 +4446,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     'Claude Code to a Claude Code conversation that SendMessage reaches gets the SendMessage instruction back, and nothing is typed for it', nat);
     const roomy3 = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-pairs', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last line ends "(send from claude-code:msg-cc-1 '
+    await look('messages-pairs', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last line ends "(send from claude-code:msg-cc-1 '
       + 'to claude-code:msg-cc-2): native". The two lines above it end "(list from claude-code:msg-cc-1): listed" and "(list from opencode-plus:ses_msgOpen1): listed". Above those '
       + 'are lines of the form "message <key> (send from <sender> to <receiver>): submitted", in no fixed order, for senders and receivers among claude-code:msg-cc-1, claude-code:msg-cc-2, '
       + 'claude-code:msg-cc-quiet, codex:msg-from, codex:msg-cx, opencode-plus:ses_msgOpen1 and opencode-plus:ses_msgOpen2. Each line may wrap onto two to four rows, and the '
@@ -4454,18 +4454,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeMessengers();');
     await sleep(500);
-    await exec('agentPlus.showStatus');
+    await exec('agentTower.showStatus');
     const said = await until(() => {
-      const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Plus\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+      const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
       return /Messages folder: .*in use, at most 5 in a row/.test(text) && text;
     }, 10000, 300);
     check(!!said && /message \w+ \(send from codex:msg-from to codex:msg-to\): submitted/.test(said) && /\(list from codex:msg-from\): listed/.test(said)
       && /\(send from codex:msg-to to codex:msg-from\): refused/.test(said),
-    'the Agent Plus output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
+    'the Agent Tower output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 5 in a row)", the conversation in front, the "Source codex" line and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 5 in a row)", the conversation in front, the "Source codex" line and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
@@ -4477,10 +4477,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      window. */
   await step('supervisors', async () => {
     needs('first-start');
-    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const SUP = 'ses_supLead1', KEY = 'opencode-plus:ses_supLead1', LOOKED = 'codex:sup-cx', TEXT = 'Please rerun the failing suite.';
     const NO_RECORD = 'the supervisor\'s agent has no record of that call.';
-    await exec('agentPlus.showStatus');
+    await exec('agentTower.showStatus');
     await conversations([conv('sup-cx', 'Codex conversation looked after', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" } });');
     const added = await src('return src.addSupervisor(arg);', [conv(SUP, 'OpenCode supervisor', 'working', 'working')]);
@@ -4565,7 +4565,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         return { request: r, tool, ok };
       };
       /* The shared Python writes an OpenCode caller's key with the id that source-ids.json in the shared folder names
-         (canonical_key in source_ids.py), which Agent Plus's chat pages write as they start. */
+         (canonical_key in source_ids.py), which Agent Tower's chat pages write as they start. */
       const inUse = (() => {
         try { const d = JSON.parse(fs.readFileSync(path.join(profile.shared, 'source-ids.json'), 'utf8')); return ['opencode', 'opencode-plus'].includes(d.opencode) ? d.opencode : 'opencode-plus'; } catch (_) { return 'opencode-plus'; }
       })();
@@ -4584,7 +4584,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('supervisors-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines each start with a time, and most wrap onto a second row. '
+    await look('supervisors-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines each start with a time, and most wrap onto a second row. '
       + 'From the top they say "confirm request relay from opencode-plus:ses_supLead1: confirmed", then the same line ending "not confirmed" two times, '
       + 'then "confirm request relay from opencode-plus:ses_supOther: not confirmed", "confirm request: no, relay from codex:sup-cx: its extension does not list \'supervise\'", '
       + '"message for opencode-plus: submitted", "confirm request relay from opencode-plus:ses_supLead1: confirmed", "message for codex: submitted" and last '
@@ -4598,21 +4598,21 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
      resumeConversation() and archive()). The step calls them through the interface, as a Claude Code Plus window does
      for a supervisor. */
-  /* The Supervisor panel (src/supervisors/view.js) once the machine's switch record has Agent Plus keep the supervisors:
+  /* The Supervisor panel (src/supervisors/view.js) once the machine's switch record has Agent Tower keep the supervisors:
      the record is written in this run's home folder, which the window watches. The Codex stand-in offers its
      conversations as supervisors for this step, so the conversation in front can supervise the others. */
   await step('supervisor-panel', async () => {
     needs('first-start');
-    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
-    const VIEW_ID = 'agentPlus.supervisor';
-    const record = path.join(profile.home, '.agent-plus', 'switch.json');
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
+    const VIEW_ID = 'agentTower.supervisor';
+    const record = path.join(profile.home, '.agent-tower', 'switch.json');
     const part = (state) => ({ state, since: Date.now(), by: 'take-over' });
     await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
     await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
-    await setting('agentPlus.takeOverFromPlusExtensions', true);
+    await setting('agentTower.takeOverFromPlusExtensions', true);
     fs.mkdirSync(path.dirname(record), { recursive: true });
-    fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-plus'), supervisors: part('agent-plus') } }, null, 2) + '\n');
+    fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-tower'), supervisors: part('agent-tower') } }, null, 2) + '\n');
     const frameOf = (title) => until(async () => {
       for (const f of page.frames()) {
         try { if (await f.evaluate((t) => { const h = document.querySelector('#body h2'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
@@ -4627,7 +4627,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await frontIs('Release supervisor');
       const entry = path.join(profile.shared, 'supervisors', 'windows', `${await call('return process.pid;')}.json`);
       const kept = await until(() => fs.existsSync(entry), 90000, 500);
-      check(!!kept, 'once the switch record has the supervisors at agent-plus, the window keeps them in the shared folder and writes its entry beside the table', entry);
+      check(!!kept, 'once the switch record has the supervisors at agent-tower, the window keeps them in the shared folder and writes its entry beside the table', entry);
       await exec(`${VIEW_ID}.focus`);
       /* Room for the whole list in the pictures; put back at the end. */
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
@@ -4662,7 +4662,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('conversation-actions', async () => {
     needs('first-start');
-    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const core = (name, arg) => call(`${API} return api.${name}(arg);`, arg);
     const T = { busy: 'Busy conversation', idle: 'Idle conversation', stored: 'Stored conversation', old: 'Old conversation' };
     const WORDS = 'Carry on with the parser, then run the tests again.';
@@ -4672,7 +4672,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       conv('act-stored', T.stored, 'idle', 'stopped', false, { running: false }), conv('act-old', T.old, 'idle', 'stopped', false, { running: false })]);
     await openConv('act-busy');
     await openConv('act-idle');
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     check(!!await slWait((r) => Object.values(T).every((t) => !!slFind(r, t))), 'the session list shows all four conversations', await slRows().catch(() => null));
     const tabsOpen = async () => (await src('return src.tabs();')).sort();
     const idle = await core('closeConversation', { sourceId: 'codex', sessionId: 'act-idle' });
@@ -4720,7 +4720,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      window calls it for a supervisor. */
   await step('set-model', async () => {
     needs('first-start');
-    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const core = (name, arg) => call(`${API} return api.${name}(arg);`, arg);
     const BY = { key: '0199aaaa-0000-4000-8000-0000000000aa', title: 'Release supervisor' };
     await src('return src.closeAll();');
@@ -4728,7 +4728,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await conversations([conv('model-shown', 'Model shown here', 'idle', 'stopped'), conv('model-hidden', 'Model shown nowhere', 'idle', 'stopped')]);
     await openConv('model-shown');
     const features = await call(`${API} return api.features;`);
-    check(Array.isArray(features) && features.includes('setModel'), 'Agent Plus lists setModel among its features', features);
+    check(Array.isArray(features) && features.includes('setModel'), 'Agent Tower lists setModel among its features', features);
     const calls = () => src('return src.state.modelCalls;');
     const shown = await core('setModel', { sourceId: 'codex', sessionId: 'model-shown', model: 'stand-in/b', effort: 'high', by: BY });
     const first = (await calls())[0];
@@ -4759,7 +4759,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      runs it. The editor neither restarts the extension nor tells it, so the extension shows a notice that the window
      runs the earlier version until it is reloaded (src/update-notice.js). */
   await step('update-notice', async () => {
-    const ID = 'xnervwang.agent-plus';
+    const ID = 'xnervwang.agent-tower';
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
     const listed = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).filter((e) => e.identifier && e.identifier.id === ID).map((e) => e.version); } catch (_) { return []; } };
     /* A machine with no inotify instance or watch left for this user refuses the watch itself, which the extension logs
@@ -4767,7 +4767,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
        extension host, which is this window's. */
     const refused = () => {
       const at = (f) => path.basename(path.dirname(f));
-      const newest = walk(path.join(profile.user, 'logs')).filter((f) => /[\\/]output_logging_[^\\/]+[\\/]\d+-Agent Plus\.log$/.test(f))
+      const newest = walk(path.join(profile.user, 'logs')).filter((f) => /[\\/]output_logging_[^\\/]+[\\/]\d+-Agent Tower\.log$/.test(f))
         .sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0)).pop();
       let text = '';
       try { text = newest ? fs.readFileSync(newest, 'utf8') : ''; } catch (_) { /* gone */ }
@@ -4821,7 +4821,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const r = cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((a) => `"${a}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
       return { ok: r.status === 0, said: `${r.status} ${(r.stdout || '').trim()} ${(r.stderr || '').trim()}`.slice(0, 600) };
     };
-    const said = (version) => `Agent Plus ${version} is installed. Reload the window once to start it; until then this window runs ${was.version}.`;
+    const said = (version) => `Agent Tower ${version} is installed. Reload the window once to start it; until then this window runs ${was.version}.`;
     /* Notifications drawn in the window, as toasts or in the list, with this extension's leading timestamp stripped. */
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent).map((n) => {
       const m = n.querySelector('.notification-list-item-message');
@@ -4848,7 +4848,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       verdict(!fromWindow && !!listed1 && !!n1 && n1.buttons.includes('Reload Window') && !!r1 && r1.version === was.version && r1.pid === was.pid,
         `installed from the window, ${later[0]} gets a notice with a Reload Window button, and the window keeps running ${was.version} in the same extension host`,
         { install: fromWindow, listed: listed(), notices: await shown(), running: r1 });
-      await look('update-notice-window', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[0]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. VS Code may show a notification of its own about the install above or below it.` },
+      await look('update-notice-window', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Tower ${later[0]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. VS Code may show a notification of its own about the install above or below it.` },
         toastLoc(said(later[0])));
 
       /* 2: from the command line. */
@@ -4860,7 +4860,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         && (await shown()).filter((n) => n.text === said(later[0])).length <= 1,
         `installed from the command line, ${later[1]} gets the same notice, and the notice for ${later[0]} is not shown a second time`,
         { install: fromCli.said, listed: listed(), notices: await shown(), running: r2 });
-      await look('update-notice-cli', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[1]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. The notification about ${later[0]} may still show below it; no other notification names a version of Agent Plus.` },
+      await look('update-notice-cli', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Tower ${later[1]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. The notification about ${later[0]} may still show below it; no other notification names a version of Agent Tower.` },
         toastLoc(said(later[1])));
 
       /* 3: the run's own package back, an earlier version than the one installed. */
@@ -4871,7 +4871,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await sleep(800);
       const all3 = await shown();
       verdict(!!listed3 && all3.filter((n) => n.text === said(later[0])).length <= 1 && all3.filter((n) => n.text === said(later[1])).length === 1
-        && !all3.some((n) => n.text.startsWith(`Agent Plus ${was.version} is installed.`)),
+        && !all3.some((n) => n.text.startsWith(`Agent Tower ${was.version} is installed.`)),
         `with ${was.version} installed back over ${later[1]}, no new notice appears`, { install: back.said, listed: listed(), notices: all3 });
 
       /* 4: Reload Window. */
@@ -4924,7 +4924,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const listed = await until(async () => !!await convRow(`1. ${Q1}`), 20000, 300);
     check(!!listed, 'the Conversations view still lists the conversations and their questions', await convRows());
     if (!listed) return;
-    await clickRow('agentPlus.conversations', `1. ${Q1}`);
+    await clickRow('agentTower.conversations', `1. ${Q1}`);
     const f = await answerFrame({ title: 'Asked about the release branch' });
     const s = f && await answerSays(f);
     check(!!s && s.status === 'Restricted Mode: this window does not send answers. Trust the workspace to send one.' && !s.box && !s.send
@@ -4934,7 +4934,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(faded > 0 && faded < 1, 'the disabled box is drawn faded, like the disabled Send, rather than as an empty box to type in', faded);
     const mine = (() => { try { return fs.readdirSync(path.join(profile.shared, 'attention')).filter((n) => fs.statSync(path.join(profile.shared, 'attention', n)).mtimeMs > launchedAt); } catch (_) { return []; } })();
     check(!mine.length, 'and the window writes nothing to the folder the windows share', mine);
-    await showSessions('agentPlus.sessions');
+    await showSessions('agentTower.sessions');
     const note = await until(() => sl.evaluate(() => { const n = document.querySelector('.sl-notice'); return n && n.innerText; }), 10000, 300);
     check(!!note && /Restricted Mode/.test(note) && /Manage Workspace Trust/.test(note) && !!await slWait((r) => r.some((x) => x.title === 'Asked about the release branch')),
       'the session list still shows the conversations, says it changes nothing in Restricted Mode, and offers Manage Workspace Trust', note);

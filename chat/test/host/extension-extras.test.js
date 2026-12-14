@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: the reader's time zone written for the plugin, the info
- * box's rows, the chimes' setting shared by the pages, forking from Agent Plus's list, the MCP list in an output
+ * box's rows, the chimes' setting shared by the pages, forking from Agent Tower's list, the MCP list in an output
  * channel, and a diff's title bar on a request already answered.
  */
 const test = require('node:test');
@@ -18,9 +18,9 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
-process.env.AGENT_PLUS_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext3-'));
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext3-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -31,7 +31,7 @@ const context = {
   secrets: control.secrets,
   extensionPath: ROOT,
   extensionUri: vscode.Uri.file(ROOT),
-  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_PLUS_CHAT_HOME, 'storage')),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
   globalState: { get: (k, d) => (memo.has(k) ? memo.get(k) : d), update: async (k, v) => { memo.set(k, v); } },
   extension: { packageJSON: { version: '0.0.1' } },
 };
@@ -41,18 +41,18 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
   const api = extension.activate(context);
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
-  await control.state.handlers['agentPlus.chat.newConversation']();
-  const id = opened[0].slice('agentpluschat-session:/'.length).split('/')[0];
-  const provider = control.state.editors['agentPlus.chat.chat'].provider;
+  await control.state.handlers['agentTower.chat.newConversation']();
+  const id = opened[0].slice('agenttowerchat-session:/'.length).split('/')[0];
+  const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agentpluschat-session', path: `/${id}` })), panel);
+  await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   assert.strictEqual(api.test.chats(), 1);
 
   /* The page's zone goes to the plans folder, where the plugin's time-zone hook reads it. */
   panel.fromPage({ type: 'ready', tz: 'America/Los_Angeles' });
   await settle();
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(api.test.zoneFile(), 'utf8')), { timeZone: 'America/Los_Angeles' });
-  assert.strictEqual(memo.get('agentPlus.chat.timeZone'), 'America/Los_Angeles');
+  assert.strictEqual(memo.get('agentTower.chat.timeZone'), 'America/Los_Angeles');
   const caps = panel.webview.posted.filter((m) => m.type === 'caps').pop();
   assert.deepStrictEqual([caps.rewind, caps.info, caps.replyImages], [false, true, true], 'the fake backend cannot rewind');
 
@@ -69,10 +69,10 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
   panel.fromPage({ type: 'setSound', on: false });
   await settle();
   assert.strictEqual(api.test.sound(), false);
-  assert.strictEqual(memo.get('agentPlus.chat.sound'), false);
+  assert.strictEqual(memo.get('agentTower.chat.sound'), false);
   assert.strictEqual(panel.webview.posted.filter((m) => m.type === 'sound').pop().on, false);
 
-  /* Fork, the action this extension's source adds to its rows in Agent Plus's list: the copy opens in a tab of its own. */
+  /* Fork, the action this extension's source adds to its rows in Agent Tower's list: the copy opens in a tab of its own. */
   const folder = api.test.snapshot(id).cwd;
   const before = (await api.test.source.listSessions({ folders: [folder] })).sessions;
   assert.deepStrictEqual(before.map((r) => [r.sessionId, r.actions]), [[id, ['fork']]]);
@@ -80,18 +80,18 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
   assert.deepStrictEqual((await api.test.source.runSessionAction('fork', [id], {})).results, [{ sessionId: id, outcome: 'done' }]);
   assert.strictEqual(opened.length, 2);
   assert.notStrictEqual(opened[1], opened[0]);
-  assert.strictEqual(control.state.context['agentPlus.chat.canFork'], true);
+  assert.strictEqual(control.state.context['agentTower.chat.canFork'], true);
   const after = (await api.test.source.listSessions({ folders: [folder] })).sessions;
   assert.strictEqual(after.length, 2, 'the fork is listed beside it');
 
   /* The MCP list goes to an output channel of its own. */
-  const text = await control.state.handlers['agentPlus.chat.showMcpServers']();
+  const text = await control.state.handlers['agentTower.chat.showMcpServers']();
   assert.match(text, /No MCP servers configured/);
-  assert.strictEqual(control.state.shownChannel, 'Agent Plus: MCP Servers');
+  assert.strictEqual(control.state.shownChannel, 'Agent Tower: MCP Servers');
   assert.ok(control.state.log.some((l) => /opencode mcp add/.test(String(l))));
 
   const said = control.state.said.length;
-  assert.strictEqual(await control.state.handlers['agentPlus.chat.diffAllowOnce'](vscode.Uri.from({ scheme: 'agentpluschat-diff', path: '/p9/after/a.js' })), false);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.diffAllowOnce'](vscode.Uri.from({ scheme: 'agenttowerchat-diff', path: '/p9/after/a.js' })), false);
   assert.match(control.state.said[said].message, /already been answered/);
   extension.deactivate();
 });

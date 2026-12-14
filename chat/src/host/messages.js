@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Messages between conversations (Agent Plus docs/protocol.md, "Messages between conversations"), on this extension's
- * side of sending. Before Agent Plus sends a message, it asks the sender's source through madeRequest() whether the
+ * Messages between conversations (Agent Tower docs/protocol.md, "Messages between conversations"), on this extension's
+ * side of sending. Before Agent Tower sends a message, it asks the sender's source through madeRequest() whether the
  * conversation asked for it, so that no other process on the machine can send in its name. How a conversation asks
  * depends on its agent:
  *
@@ -19,7 +19,7 @@
  * text, made around the time the request was written, and made the way the request says (`via` 'tool' or 'command').
  * A subagent's calls are not the conversation's: the engines report them inside `subagent` events, which are not read.
  * Each call confirms one request. "Here" is a window's chat pages, or the conversation host, which feeds it the events
- * of the conversations it runs (Agent Plus's src/agent-host/checks.js).
+ * of the conversations it runs (Agent Tower's src/agent-host/checks.js).
  *
  * No editor API here: the conversation host loads this file too.
  */
@@ -36,7 +36,7 @@ const CALL_BEFORE_MS = 60000;
 const COMMAND_BEFORE_MS = 5 * 60 * 1000;
 /* OpenCode reports the call to this window at about the time the tool starts, which may be just after the request. */
 const CALL_AFTER_MS = 8000;
-/* How long madeRequest() waits for the call: under the 10 seconds Agent Plus allows. */
+/* How long madeRequest() waits for the call: under the 10 seconds Agent Tower allows. */
 const CONFIRM_MS = 8000;
 const POLL_MS = 200;
 const KEPT = 16;
@@ -93,7 +93,7 @@ function createMessageChecks(deps = {}) {
       && (!at || (c.at >= at - (via === 'command' ? COMMAND_BEFORE_MS : CALL_BEFORE_MS) && c.at <= at + CALL_AFTER_MS)));
   }
 
-  /* Agent Plus's madeRequest(sessionId, kind, text, details): resolves to true once a matching call is seen within
+  /* Agent Tower's madeRequest(sessionId, kind, text, details): resolves to true once a matching call is seen within
      confirmMs, and to false otherwise. */
   async function madeRequest(id, kind, text, details) {
     if (kind !== 'send' || typeof id !== 'string' || typeof text !== 'string' || !open(id)) return false;

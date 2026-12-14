@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisors while Agent Plus keeps them: the table (src/supervisors/table.js), the requests (relay.js), the
+ * The supervisors while Agent Tower keeps them: the table (src/supervisors/table.js), the requests (relay.js), the
  * notices (notices.js), and what the Supervisor panel shows and changes. It runs where the conversations are run and
  * touches no editor API: everything it knows of the conversations comes from the session table, and everything only a
  * window can do comes in as a function (`deps`). In the extension host the window gives these (src/supervisors/window.js);
@@ -211,7 +211,7 @@ function create(deps) {
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
     const tools = keys.isOther(c.to);
     notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
-      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Plus starts that `
+      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Tower starts that `
       + 'message with a line saying how you came to lead it.');
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });

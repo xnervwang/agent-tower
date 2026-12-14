@@ -207,7 +207,7 @@
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
      new request, 'done' for a turn going idle. Null otherwise, and for the first head after a reset. */
-  /* A turn started only by another conversation's message ends without a chime (`byMessage`), as Agent Plus sends no
+  /* A turn started only by another conversation's message ends without a chime (`byMessage`), as Agent Tower sends no
      notice for its reply; a request in it still chimes, since it waits for the user. */
   function chimeKind(was, now) {
     if (!was || !now) return null;
@@ -403,7 +403,7 @@
        cost           "Cost so far: …", or ''
        compact        null when the agent offers no compact command (`compact` false), else { disabled, title }:
                       compacting waits for the turn to end
-     `kfmt` and `pct` format a count and a share, as Agent Plus's kit (media/kit.js) does. */
+     `kfmt` and `pct` format a count and a share, as Agent Tower's kit (media/kit.js) does. */
   const MEMORY_ROWS = 5;
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
   function contextBox(h, { compact = false, kfmt, pct } = {}) {

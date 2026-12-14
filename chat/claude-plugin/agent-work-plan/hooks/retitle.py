@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/retitle.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/retitle.py; sync-shared.js copies it, so edit it there.
 
 """Rename the conversation that runs this command, or note a new title to suggest to the user.
 

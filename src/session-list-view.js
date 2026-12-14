@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The session list's webview view (agentPlus.sessions). It posts the model of src/session-list.js to the page
+ * The session list's webview view (agentTower.sessions). It posts the model of src/session-list.js to the page
  * (src/page/session-list-page.js) and passes the page's requests back to the list. The model goes to the page only
  * while the page is on screen, and only when it has changed since the last one sent.
  *

@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Moving the supervisors' table from Claude Code Plus to Agent Plus (docs/protocol.md, "Supervisors in any agent").
+ * Moving the supervisors' table from Claude Code Plus to Agent Tower (docs/protocol.md, "Supervisors in any agent").
  * Which extension keeps it is the part `supervisors` of the machine's switch record (src/switch-record.js, given here
  * as `record`). The part follows the part `claude`: once `claude` is no longer `legacy`, step() takes the record's lock
- * once, moves `supervisors` to `migrating`, carries out the move and moves it to `agent-plus`.
+ * once, moves `supervisors` to `migrating`, carries out the move and moves it to `agent-tower`.
  *
  * While both parts are `legacy` and Claude Code Plus's data folder holds a table, step() copies the table and its
- * records into the precopy folder under ~/.agent-plus at most every PRECOPY_MS, read only and again only for a file that
+ * records into the precopy folder under ~/.agent-tower at most every PRECOPY_MS, read only and again only for a file that
  * changed: Claude Code deletes a plugin's data folder when the plugin is uninstalled, and the folder Claude Code Plus
  * leaves then holds only plans.
  *
@@ -91,14 +91,14 @@ function mergeTables(tables) {
  *   record           the switch record: src/switch-record.js, or a stand-in with read(part) and withLock(fn), fn given
  *                    { read(part), advance(part, to, by) } and resolving to what fn returns
  *   home             the home folder, os.homedir()
- *   shared           Agent Plus's shared folder, src/files.js sharedHome()
+ *   shared           Agent Tower's shared folder, src/files.js sharedHome()
  *   env              for Claude Code Plus's data folder (chat/src/host/claude-data.js folder())
  *   now(), log(line)
  */
 function create(deps = {}) {
   const home = deps.home || os.homedir();
   const target = path.join(deps.shared || sharedHome(), DIR);
-  const work = path.join(home, '.agent-plus', 'migrate', PART);
+  const work = path.join(home, '.agent-tower', 'migrate', PART);
   const precopyDir = path.join(work, 'precopy');
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -189,7 +189,7 @@ function create(deps = {}) {
   /*
    * Moves the part on as far as it can go now, and resolves to its state afterwards: while `claude` is `legacy` too, a
    * precopy when one is due; once `claude` is not, under the record's lock, `supervisors` to `migrating`, the move and
-   * `agent-plus`. A move that fails leaves the part `migrating`, and the next step runs it again.
+   * `agent-tower`. A move that fails leaves the part `migrating`, and the next step runs it again.
    */
   let precopiedAt = 0;
   async function step() {
@@ -208,7 +208,7 @@ function create(deps = {}) {
         }
         if (stateOf(rec, PART) !== 'migrating') return { ok: true };
         transaction();
-        return rec.advance(PART, 'agent-plus', 'host');
+        return rec.advance(PART, 'agent-tower', 'host');
       });
       if (r && r.ok === false) say(`supervisors: the move waits: ${r.error || 'the switch record was not changed'}`);
     } catch (e) {

@@ -49,7 +49,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listConversations: async () => [{ sessionId: 'S', title: 'Task', cwd: ws, state: 'idle' }, { sessionId: 'T', title: 'Other', cwd: ws, state: 'idle' }],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) });
   await wait(80);
-  const view = control.state.webviews['agentPlus.answer'];
+  const view = control.state.webviews['agentTower.answer'];
   const posted = [];
   view.resolveWebviewView({ webview: { options: {}, html: '', postMessage: (m) => posted.push(m), onDidReceiveMessage: () => {} }, onDidDispose() {} });
   const draft = (row, text, sessionId = 'S', extra = {}) => b.api.answerDraft(Object.assign({ sourceId: 'codex', sessionId, row, text, from: 'Lead' }, extra));

@@ -38,40 +38,40 @@ function settings(values, { trusted, folders = [], refuse = '' } = {}) {
 module.exports = async ({ eq, root, tmp, wait }) => {
   {
     const { vscode, writes } = settings({ 'claudeCodeWorkPlan.conversations': { globalValue: false } });
-    eq(await oldSettings.adopt(vscode), [['agentPlus.conversationsView', 'Global', false]], 'a switch turned off under the old id is taken over');
-    eq(writes, [['agentPlus.conversationsView', false, 1]], 'at the scope it was set at');
+    eq(await oldSettings.adopt(vscode), [['agentTower.conversationsView', 'Global', false]], 'a switch turned off under the old id is taken over');
+    eq(writes, [['agentTower.conversationsView', false, 1]], 'at the scope it was set at');
     eq(await oldSettings.adopt(vscode), [], 'and once only: the second start finds this extension\'s own already set');
   }
   {
     const { vscode } = settings({ 'claudeCodeExtras.conversations': { workspaceValue: false } });
-    eq(await oldSettings.adopt(vscode), [['agentPlus.conversationsView', 'Workspace', false]], 'the older id too, in a workspace');
+    eq(await oldSettings.adopt(vscode), [['agentTower.conversationsView', 'Workspace', false]], 'the older id too, in a workspace');
   }
   {
     const { vscode, writes } = settings({ 'claudeCodeWorkPlan.conversations': { globalValue: false },
-      'agentPlus.conversationsView': { globalValue: true } });
+      'agentTower.conversationsView': { globalValue: true } });
     eq([await oldSettings.adopt(vscode), writes], [[], []], 'a value set for this extension wins over the old one');
   }
   {
     const { vscode, writes } = settings({ 'claudeCodeWorkPlan.conversations': { globalValue: false },
       'claudeCodeExtras.conversations': { globalValue: true } });
     await oldSettings.adopt(vscode);
-    eq(writes, [['agentPlus.conversationsView', false, 1]], 'of the two old ids, the later one is taken');
+    eq(writes, [['agentTower.conversationsView', false, 1]], 'of the two old ids, the later one is taken');
   }
   {
     const { vscode, writes } = settings({});
     eq([await oldSettings.adopt(vscode), writes], [[], []], 'nothing set under either old id: nothing written');
   }
   /* The request limit: a string from the new setting's enum, and only from the user's settings, since
-     agentPlus.webviewRequestLimit is an application setting. */
+     agentTower.webviewRequestLimit is an application setting. */
   for (const value of ['ask', 'raise', 'leave']) {
     const { vscode, writes } = settings({ 'claudeCodeWorkPlan.webviewRequestLimit': { globalValue: value } });
     await oldSettings.adopt(vscode);
-    eq(writes, [['agentPlus.webviewRequestLimit', value, 1]], `the request limit set to ${value} under the old id is taken over`);
+    eq(writes, [['agentTower.webviewRequestLimit', value, 1]], `the request limit set to ${value} under the old id is taken over`);
   }
   {
     const { vscode, writes } = settings({ 'claudeCodeExtras.webviewRequestLimit': { globalValue: 'leave' } });
     await oldSettings.adopt(vscode);
-    eq(writes, [['agentPlus.webviewRequestLimit', 'leave', 1]], 'the request limit under the older id too');
+    eq(writes, [['agentTower.webviewRequestLimit', 'leave', 1]], 'the request limit under the older id too');
   }
   {
     const { vscode, writes } = settings({ 'claudeCodeWorkPlan.webviewRequestLimit': { globalValue: 'sometimes', workspaceValue: 'raise' },
@@ -92,9 +92,9 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     const { vscode, writes } = settings(values, { folders: [{}] });
     const context = { globalState: fake.memento(), workspaceState: fake.memento() };
     await oldSettings.adopt(vscode, context);
-    delete values['agentPlus.conversationsView'];
+    delete values['agentTower.conversationsView'];
     await oldSettings.adopt(vscode, context);
-    eq(writes, [['agentPlus.conversationsView', false, 1], ['agentPlus.conversationsView', false, 2]],
+    eq(writes, [['agentTower.conversationsView', false, 1], ['agentTower.conversationsView', false, 2]],
       'each scope is taken over once, and a value reset afterwards is not written back at the next start');
   }
   /* A scope that could not be written is tried again next time; the one that was written is not. */
@@ -105,7 +105,7 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     await oldSettings.adopt(first.vscode, context);
     const second = settings(values, { folders: [{}] });
     await oldSettings.adopt(second.vscode, context);
-    eq([first.writes, second.writes], [[['agentPlus.conversationsView', false, 1]], [['agentPlus.conversationsView', false, 2]]],
+    eq([first.writes, second.writes], [[['agentTower.conversationsView', false, 1]], [['agentTower.conversationsView', false, 2]]],
       'a scope whose write failed is tried again at the next start, and only that one');
   }
   /* The extension's own start: in an untrusted window it waits for trust. */
@@ -124,7 +124,7 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     const before = store.writes.slice();
     control.grantTrust();
     await wait(20);
-    eq([before, store.writes], [[], [['agentPlus.conversationsView', false, 1]]],
+    eq([before, store.writes], [[], [['agentTower.conversationsView', false, 1]]],
       'an untrusted window takes over nothing until the workspace is trusted, and then does');
     for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
     undo();

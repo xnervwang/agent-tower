@@ -38,7 +38,7 @@ process.stdin.on('end', () => {
   let payload = null;
   try { payload = JSON.parse(input); } catch (_) {}
   const name = require('path').basename(__filename);
-  const entry = { name, args: process.argv.slice(2), payload, tools: process.env.AGENT_PLUS_CHAT_PLAN_TOOLS };
+  const entry = { name, args: process.argv.slice(2), payload, tools: process.env.AGENT_TOWER_CHAT_PLAN_TOOLS };
   if (payload && payload.transcript_path) entry.record = fs.readFileSync(payload.transcript_path, 'utf8');
   fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(entry) + '\\n');
   main(payload, process.argv.slice(2));
@@ -68,12 +68,12 @@ function makeEnv({ python = process.execPath } = {}) {
   for (const [name, text] of Object.entries(SCRIPTS)) fs.writeFileSync(path.join(hooks, name), text);
   fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [python] }));
   const log = path.join(root, 'scripts.jsonl');
-  process.env.AGENT_PLUS_CHAT_HOOKS_DIR = hooks;
-  process.env.AGENT_PLUS_CHAT_HOME = home;
-  /* This test's own Agent Plus folder, so that a messages folder on this machine does not add the message tools. */
-  process.env.AGENT_WORK_PLAN_HOME = path.join(root, 'agent-plus');
+  process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
+  process.env.AGENT_TOWER_CHAT_HOME = home;
+  /* This test's own Agent Tower folder, so that a messages folder on this machine does not add the message tools. */
+  process.env.AGENT_WORK_PLAN_HOME = path.join(root, 'agent-tower');
   process.env.FAKE_LOG = log;
-  delete process.env.AGENT_PLUS_CHAT_PLAN_NUDGE;
+  delete process.env.AGENT_TOWER_CHAT_PLAN_NUDGE;
   delete process.env.FAKE_QUIET;
   return {
     root, hooks, home, plans: path.join(home, 'plans'),
@@ -381,7 +381,7 @@ test('without Python, or without the scripts folder, nothing is injected and the
   await f.hooks.prompt(ev);
   assert.deepEqual(ev.metadata, { source: 'x' });
   assert.match((await f.tool('add_row').execute({ state: 'todo', title: 't' }, { sessionID: SID })).content, /needs Python 3/);
-  process.env.AGENT_PLUS_CHAT_HOOKS_DIR = '';
+  process.env.AGENT_TOWER_CHAT_HOOKS_DIR = '';
   const ev2 = prompt(SID, 'msg_2', 'x');
   await f.hooks.prompt(ev2);
   assert.deepEqual(ev2.metadata, { source: 'x' });
@@ -581,7 +581,7 @@ test('a message typed while the turn runs joins it: the turn record still has th
   await stop();
 });
 
-test('nothing said at the end of a turn means no message; AGENT_PLUS_CHAT_PLAN_NUDGE picks resume or off', async () => {
+test('nothing said at the end of a turn means no message; AGENT_TOWER_CHAT_PLAN_NUDGE picks resume or off', async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -592,17 +592,17 @@ test('nothing said at the end of a turn means no message; AGENT_PLUS_CHAT_PLAN_N
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(f.synthetics.length, 0);
   delete process.env.FAKE_QUIET;
-  process.env.AGENT_PLUS_CHAT_PLAN_NUDGE = 'resume';
+  process.env.AGENT_TOWER_CHAT_PLAN_NUDGE = 'resume';
   await f.hooks.prompt(prompt(SID, 'msg_2', 'x'));
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   await until(() => f.synthetics.length === 1);
   assert.equal(f.synthetics[0].resume, true);
-  process.env.AGENT_PLUS_CHAT_PLAN_NUDGE = 'off';
+  process.env.AGENT_TOWER_CHAT_PLAN_NUDGE = 'off';
   await f.hooks.prompt(prompt(SID, 'msg_3', 'x'));
   f.events.push({ type: 'session.execution.succeeded', data: { sessionID: SID } });
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(env.runs().filter((r) => r.name === 'nudge-work-plan.py').length, 2);
-  delete process.env.AGENT_PLUS_CHAT_PLAN_NUDGE;
+  delete process.env.AGENT_TOWER_CHAT_PLAN_NUDGE;
   await stop();
 });
 
@@ -755,8 +755,8 @@ test("Claude Code Plus's data folder is the earlier one until the new folder has
   env.config({ enabled: true, tellTimeZone: false, replyImages: false });
   const claude = path.join(env.root, 'claude');
   const logFile = path.join(env.root, 'plugin.jsonl');
-  const saved = { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, AGENT_PLUS_CHAT_PLAN_LOG: process.env.AGENT_PLUS_CHAT_PLAN_LOG };
-  Object.assign(process.env, { CLAUDE_CONFIG_DIR: claude, AGENT_PLUS_CHAT_PLAN_LOG: logFile });
+  const saved = { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, AGENT_TOWER_CHAT_PLAN_LOG: process.env.AGENT_TOWER_CHAT_PLAN_LOG };
+  Object.assign(process.env, { CLAUDE_CONFIG_DIR: claude, AGENT_TOWER_CHAT_PLAN_LOG: logFile });
   t.after(() => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
   const { name, earlier, mark } = claudeData.names();
   const data = path.join(claude, 'plugins', 'data');
@@ -965,7 +965,7 @@ async function answerNext(env, result) {
 
 test('steward_handoff writes a request beside the plan, waits for the result, and reports it', async () => {
   const env = makeEnv();
-  process.env.AGENT_PLUS_CHAT_HANDOFF_WAIT_MS = '800';
+  process.env.AGENT_TOWER_CHAT_HANDOFF_WAIT_MS = '800';
   try {
     watch(env);
     const f = fakeCtx();
@@ -1021,7 +1021,7 @@ test('steward_handoff writes a request beside the plan, waits for the result, an
     assert.match(await run({ text: '  ' }), /^Not done: the text was empty/);
     assert.deepEqual(handoffFiles(env), []);
     await stop();
-  } finally { delete process.env.AGENT_PLUS_CHAT_HANDOFF_WAIT_MS; }
+  } finally { delete process.env.AGENT_TOWER_CHAT_HANDOFF_WAIT_MS; }
 });
 
 test("the plugin and the extension together: the tool's request is sent with Claude Code Plus's wording, and the tool says it was handed off", async () => {
@@ -1041,11 +1041,11 @@ test("the plugin and the extension together: the tool's request is sent with Cla
     const ev = prompt(SID, 'msg_1', 'x');
     await f.hooks.prompt(ev);
     assert.ok(ev.metadata.agentWorkPlan.includes(naming(LEAD_TEXT, { sessionId: DOCS.sessionId })),
-      'an Agent Plus without stewardList: the lead stewardOf() gives, with no title');
+      'an Agent Tower without stewardList: the lead stewardOf() gives, with no title');
     const out = await f.tool('steward_handoff').execute({ text: 'The user asked for release notes; that is the docs conversation\'s job.' }, { sessionID: SID });
     assert.equal(out.content, `Handed off to your lead supervisor ${STEWARD_ID}, marked as not from the user. Tell the user so in one sentence and leave the rest to the supervisor.`);
     assert.deepEqual(delivered, [{ sourceId: 'claude-code', sessionId: STEWARD_ID,
-      text: `Handoff from "Fix the build" (opencode-plus:${SID}), passed on by Agent Plus. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe user asked for release notes; that is the docs conversation's job.` }]);
+      text: `Handoff from "Fix the build" (opencode-plus:${SID}), passed on by Agent Tower. It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user's own words in that conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe user asked for release notes; that is the docs conversation's job.` }]);
     assert.deepEqual(handoffFiles(env), []);
     await stop();
   } finally { host.dispose(); }
@@ -1094,13 +1094,13 @@ test("the plugin and the extension with a lead and an observer: only the lead is
 
 test('set_title writes a retitle request for its own session, answers with what the window wrote back, and withdraws one nobody takes', async () => {
   const env = makeEnv();
-  process.env.AGENT_PLUS_CHAT_RETITLE_WAIT_MS = '1500';
+  process.env.AGENT_TOWER_CHAT_RETITLE_WAIT_MS = '1500';
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   try {
     const tool = f.tool('set_title');
     assert.match(tool.description, /\n## When to rename\n/, "the shared retitle skill is the tool's description");
-    assert.doesNotMatch(tool.description, /## How to rename|^---|Source: vscode-agent-plus/m, 'without its frontmatter, source line and calling section');
+    assert.doesNotMatch(tool.description, /## How to rename|^---|Source: vscode-agent-tower/m, 'without its frontmatter, source line and calling section');
     assert.deepEqual([tool.input.required, Object.keys(tool.input.properties), tool.options], [['title'], ['title', 'asked', 'suggest'], { codemode: false }]);
     assert.deepEqual([tool.input.properties.asked.type, tool.input.properties.suggest.type], ['boolean', 'boolean']);
     assert.match(tool.input.properties.title.description, /at most 32 wide, a CJK character counting 2/);
@@ -1163,7 +1163,7 @@ test('set_title writes a retitle request for its own session, answers with what 
     assert.equal((await tool.execute({ title: '   ' }, { sessionID: SID })).content, 'Not renamed: the title is empty.');
     assert.match((await tool.execute({ title: 'x' }, { sessionID: 'not-a-session' })).content, /^Not renamed: this conversation's id/);
   } finally {
-    delete process.env.AGENT_PLUS_CHAT_RETITLE_WAIT_MS;
+    delete process.env.AGENT_TOWER_CHAT_RETITLE_WAIT_MS;
     await stop();
   }
 });
@@ -1266,7 +1266,7 @@ function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventN
   const text = fs.readFileSync(file, 'utf8');
   assert.deepEqual([skill.id, skill.name, skill.path, f.liveSkills().length], ['skill-search', 'skill-search', file, 1], 'added at setup');
   assert.equal(skill.description, /^description: (.+)$/m.exec(text)[1]);
-  assert.ok(!skill.content.includes('---') && !skill.content.includes('Source: vscode-agent-plus') && text.includes(skill.content),
+  assert.ok(!skill.content.includes('---') && !skill.content.includes('Source: vscode-agent-tower') && text.includes(skill.content),
     'its text is the file without the frontmatter and the source line');
   const on = prompt(SID, 'msg_1', 'hello');
   await f.hooks.prompt(on);

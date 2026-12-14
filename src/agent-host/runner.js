@@ -12,7 +12,7 @@
  *   <node> runner.js <runner folder> <spec>
  *
  * <spec> is base64 of JSON { id, command, args, cwd }. The program gets the runner's environment, less
- * AGENT_PLUS_RUNNER_ELECTRON and, when that is set, ELECTRON_RUN_AS_NODE (which only the runner needed). The folder
+ * AGENT_TOWER_RUNNER_ELECTRON and, when that is set, ELECTRON_RUN_AS_NODE (which only the runner needed). The folder
  * (dirs.js runnerDirs) holds `key`, written by the host before the start, and the runner writes there:
  *
  *   runner.json        { id, protocol, pid, childPid, command, startedAt, socket }
@@ -59,20 +59,20 @@ function socketOf(dir) {
   if (process.platform === 'win32') {
     let user = '';
     try { user = require('os').userInfo().username; } catch (_) { user = process.env.USERNAME || ''; }
-    return `\\\\.\\pipe\\agent-plus-runner-${crypto.createHash('sha256').update(`${user}\0${path.join(dir, 'runner.sock')}`).digest('hex').slice(0, 16)}`;
+    return `\\\\.\\pipe\\agent-tower-runner-${crypto.createHash('sha256').update(`${user}\0${path.join(dir, 'runner.sock')}`).digest('hex').slice(0, 16)}`;
   }
   const p = path.join(dir, 'runner.sock');
   if (Buffer.byteLength(p) <= 100) return p;
   let user = '';
   try { user = require('os').userInfo().username; } catch (_) { user = process.env.USER || ''; }
-  return path.join(require('os').tmpdir(), `agent-plus-runner-${crypto.createHash('sha256').update(`${user}\0${p}`).digest('hex').slice(0, 16)}.sock`);
+  return path.join(require('os').tmpdir(), `agent-tower-runner-${crypto.createHash('sha256').update(`${user}\0${p}`).digest('hex').slice(0, 16)}.sock`);
 }
 
 function run(dir, specText) {
   const spec = JSON.parse(Buffer.from(String(specText), 'base64').toString('utf8'));
   const key = fs.readFileSync(path.join(dir, 'key'), 'utf8').trim();
   const env = { ...process.env };
-  if (env.AGENT_PLUS_RUNNER_ELECTRON) { delete env.ELECTRON_RUN_AS_NODE; delete env.AGENT_PLUS_RUNNER_ELECTRON; }
+  if (env.AGENT_TOWER_RUNNER_ELECTRON) { delete env.ELECTRON_RUN_AS_NODE; delete env.AGENT_TOWER_RUNNER_ELECTRON; }
   const socket = socketOf(dir);
   const conns = new Set();
   let size = 0;

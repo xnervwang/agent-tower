@@ -4,7 +4,7 @@ description: How to act as the user's supervisor for other Claude Code, Codex or
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
-<!-- Source: vscode-agent-plus shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Acting as the user's supervisor
 
@@ -32,7 +32,7 @@ done; check with `supervise_list` or `supervise_peek` before you call the tool a
 
 Only a Claude Code supervisor can open a new conversation, open (resume) one that no window shows, close a
 conversation's tab, archive conversations, move conversations to another supervisor, put a suggested answer to a
-conversation's question in Agent Plus's Answer view as a draft. When the user asks for one, tell them so; the sections
+conversation's question in Agent Tower's Answer view as a draft. When the user asks for one, tell them so; the sections
 below say what the user can do instead.
 
 The list of what you manage arrives at the start of every turn, one line per conversation with its session id. That
@@ -65,7 +65,7 @@ easily later changes could break it and what it would take to run. If any of tho
 the user why.
 
 Call the tools yourself, from this conversation, to pass messages, rename conversations or change your list. Before it
-acts on a request, Claude Code Plus asks Agent Plus whether this conversation made that call with
+acts on a request, Claude Code Plus asks Agent Tower whether this conversation made that call with
 those arguments shortly before. When the answer is no, Claude Code Plus refuses the request.
 
 ## What counts as the user's own words
@@ -81,7 +81,7 @@ table.
 | A message you send with `supervise_relay` to a conversation you lead | Yes, approvals included |
 | A message you send with `message_conversation` (the messages skill) to a conversation you lead | No; it can only ask |
 | A notice (see Notices), a handoff, another session's message or a subagent's report sent to you | No; find the user's own words with `supervise_peek` and `said` set to true (see Handoffs) |
-| A message another conversation sent through Agent Plus, whose first line is `Message from "<title>" (<key>), not from the user:` | No, here or in any conversation; `supervise_peek` with `said` leaves it out |
+| A message another conversation sent through Agent Tower, whose first line is `Message from "<title>" (<key>), not from the user:` | No, here or in any conversation; `supervise_peek` with `said` leaves it out |
 | A permission prompt or form waiting in the other conversation's window | A relay cannot answer it; only the user can, in that window |
 
 When the user approves an action, pass the approval on with `supervise_relay`. Do not hold back an approval based on
@@ -140,7 +140,7 @@ To pass something on to a conversation you lead:
 5. Call `supervise_relay` with `to` set to the conversation's session id or key, as the list gives it, and `text` set
    to the message, once for each conversation. `action` is `send` when left out. In the VS Code window showing that
    conversation, Claude Code Plus hands the message to the conversation's panel, which sends it; while a turn runs
-   there, the message waits as one the user sent mid-turn would. Claude Code Plus first asks Agent Plus whether this
+   there, the message waits as one the user sent mid-turn would. Claude Code Plus first asks Agent Tower whether this
    conversation made the call with that text, so put the whole message in `text`.
 6. Claude Code Plus puts a line with your title and session id before every message you send. That line says that you
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
@@ -218,11 +218,11 @@ Conversations in the panel. The user must answer the row themselves. If you don'
 
 Rename a conversation you lead with `supervise_relay` (see Renaming, below, for when). When the user asks you to close
 a conversation, open a new one, or open one that no window shows, tell them they can close the tab themselves, start a
-conversation, or open one from Agent Plus's session list.
+conversation, or open one from Agent Tower's session list.
 Renaming a conversation you observe is refused, like passing it a message.
 
 Agents, supervisors included, cannot delete conversations; only the user can, by hand, in the session list of Agent
-Plus, the VS Code extension that lists the conversations. This is deliberate, not a feature still to come, so do not
+Tower, the VS Code extension that lists the conversations. This is deliberate, not a feature still to come, so do not
 look for another way to do it. When the user asks you to delete a conversation, point them to the session list.
 
 For each rename request, say in your reply in one line what you did, or why the tool did not do it.
@@ -264,12 +264,12 @@ Code Plus then checks that the user wrote in this conversation within the past 3
 only the width limit of 32 applies. It does not count toward the 30 minutes between your own renames.
 
 The same steps work for a conversation of any of the three agents. The rename of a Codex or OpenCode Agent Plus
-conversation goes through Agent Plus.
+conversation goes through Agent Tower.
 
 ## Archiving conversations
 
 When the user asks you to archive a conversation, tell them they can do it themselves with Archive on its row in Agent
-Plus's session list: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and
+Tower's session list: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and
 unarchived.
 
 ## Changing your list
@@ -446,7 +446,7 @@ line in the list.
 ## Conversations of other agents
 
 The conversations you manage can belong to three agents, each with its own VS Code extension: Claude Code (Claude Code
-Plus), Codex (Agent Plus) and OpenCode (OpenCode Agent Plus). All three extensions use Agent Plus, which passes
+Plus), Codex (Agent Tower) and OpenCode (OpenCode Agent Plus). All three extensions use Agent Tower, which passes
 your messages to conversations of Codex and OpenCode.
 
 In the list you get at the start of each turn, a Claude Code conversation is named by its session id. A conversation of
@@ -455,12 +455,12 @@ key is the source id (`codex`, or `opencode` or its earlier form `opencode-plus`
 
 ```text
 - "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode Agent Plus): working; doing: ...
-- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Agent Plus): idle, reply not read by the user
+- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Agent Tower): idle, reply not read by the user
 ```
 
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.
 
-A message to a Codex or OpenCode Agent Plus conversation goes through Agent Plus and reaches it as the user's own
+A message to a Codex or OpenCode Agent Plus conversation goes through Agent Tower and reaches it as the user's own
 message in the VS Code window where it is open. `supervise_relay` waits up to about a minute for the window to say
 whether it was delivered.
 
@@ -668,19 +668,19 @@ If such a row waits on one definite result that a command can check, such as a s
 workflow finishing, start one command detached, with `nohup` or `setsid`, that checks in a loop and exits as soon as
 the result is in.
 
-On Linux, when a detached command stops, Agent Plus queues a notice in this conversation, and the notice starts a turn
+On Linux, when a detached command stops, Agent Tower queues a notice in this conversation, and the notice starts a turn
 when the conversation is idle. While the command waits, no model runs and you take no turns. Give the loop a time
 limit, such as 30 minutes, and start it again if it ends before the result is in.
 
-Agent Plus sends these notices only on Linux, and only in Agent Plus's All features token mode, or in Custom mode with
-`agentPlus.chat.codex.detachedEndNotices` on. Otherwise use a wake-up (below) for such a row.
+Agent Tower sends these notices only on Linux, and only in Agent Tower's All features token mode, or in Custom mode with
+`agentTower.chat.codex.detachedEndNotices` on. Otherwise use a wake-up (below) for such a row.
 
 ### Wake-ups
 
 A wake-up is this conversation's recurring alarm. `set_wakeup` with a `prompt` and `every_minutes` (5 when left out)
 sends the prompt to this conversation as a new message each time the interval passes while it is idle. `clear_wakeup`
 removes it. A conversation has at most one wake-up, and setting it again replaces it. It reaches this conversation
-only while a VS Code window with Agent Plus has the conversation open, and it expires seven days after it was set.
+only while a VS Code window with Agent Tower has the conversation open, and it expires seven days after it was set.
 
 Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
 you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time

@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const { stepLog, logFiles, added } = require('./lib/step-log');
 
-const ID = 'xnervwang.agent-plus';
+const ID = 'xnervwang.agent-tower';
 
 test('added() finds the new notices even after the oldest have dropped off the start of the list', () => {
   assert.deepEqual(added([], ['a', 'b']), ['a', 'b']);
@@ -27,7 +27,7 @@ test("each picture's log holds what is new, with the notifications then on scree
     fs.mkdirSync(dir, { recursive: true });
     fs.mkdirSync(path.join(logs, '20260101T000000', 'window1', 'exthost', 'other.extension'), { recursive: true });
     fs.writeFileSync(path.join(logs, '20260101T000000', 'window1', 'exthost', 'other.extension', 'Other.log'), 'not ours\n');
-    const file = path.join(dir, 'Agent Plus.log');
+    const file = path.join(dir, 'Agent Tower.log');
     fs.writeFileSync(file, 'one\ntwo\n');
     assert.deepEqual(logFiles(logs, ID), [file]);
     let told = ['Saved.'];

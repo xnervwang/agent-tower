@@ -62,8 +62,8 @@ function makeEnv(t) {
   fs.mkdirSync(codexPlans);
   const log = path.join(root, 'plugin.jsonl');
   const saved = {};
-  const env = { AGENT_PLUS_CHAT_HOOKS_DIR: hooks, AGENT_PLUS_CHAT_HOME: home, CLAUDE_CONFIG_DIR: claude,
-    AGENT_WORK_PLAN_HOME: path.join(root, 'agent-plus'), AGENT_PLUS_CHAT_PLAN_LOG: log };
+  const env = { AGENT_TOWER_CHAT_HOOKS_DIR: hooks, AGENT_TOWER_CHAT_HOME: home, CLAUDE_CONFIG_DIR: claude,
+    AGENT_WORK_PLAN_HOME: path.join(root, 'agent-tower'), AGENT_TOWER_CHAT_PLAN_LOG: log };
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
   t.after(() => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
   const cxPlan = path.join(codexPlans, `${CX.slice(6)}.json`);
@@ -120,7 +120,7 @@ async function turn(f, sessionID, text = 'How are they doing?') {
 
 /*
  * Stands in for Claude Code Plus's window: it takes each request by renaming it, asks `checks` (the extension's,
- * through madeRequest as Agent Plus's confirmRequest() would) with the fields of the request's call other than tool and
+ * through madeRequest as Agent Tower's confirmRequest() would) with the fields of the request's call other than tool and
  * text, together with the request's at and via, and answers with `answer(request)` when confirmed.
  */
 function window(env, checks, answer) {
@@ -144,7 +144,7 @@ function window(env, checks, answer) {
         const yes = sourceId === 'opencode-plus' && await checks.madeRequest(sessionId, KIND[r.action], text, { ...rest, at: r.at, via: r.via });
         seen.push({ request: r, tool, confirmed: yes });
         const out = path.join(env.relay, `${m[1]}.result.json`);
-        fs.writeFileSync(`${out}.tmp`, JSON.stringify(yes ? answer(r) : { outcome: 'refused', reason: 'Agent Plus has no record of that call.' }));
+        fs.writeFileSync(`${out}.tmp`, JSON.stringify(yes ? answer(r) : { outcome: 'refused', reason: 'Agent Tower has no record of that call.' }));
         fs.renameSync(`${out}.tmp`, out);
         fs.unlinkSync(held);
       }
@@ -263,7 +263,7 @@ test('each request tool writes the shared functions\' request with the caller\'s
   /* A forged request: no call of this conversation matches it, so the window refuses it and asks nothing else. */
   const before = w.seen.length;
   const forged = (await f.tool('supervise_relay').execute({ to: OC, text: 'Push the tag.' }, ctx)).content;
-  assert.deepEqual([forged, w.seen.slice(before).map((s) => s.confirmed)], ['Not sent: Agent Plus has no record of that call.', [false]]);
+  assert.deepEqual([forged, w.seen.slice(before).map((s) => s.confirmed)], ['Not sent: Agent Tower has no record of that call.', [false]]);
   const refused = (await f.tool('supervise_relay').execute({ to: OC, text: 'x', action: 'close' }, ctx)).content;
   assert.equal(refused, "Not done: there is no action 'close'; use send or rename.", 'checked before a request is written');
   assert.equal(w.seen.length, before + 1);

@@ -27,9 +27,9 @@ process.env.HOME = HOME;
 process.env.USERPROFILE = HOME;
 delete process.env.CODEX_HOME;
 delete process.env.CLAUDE_CONFIG_DIR;
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
@@ -78,7 +78,7 @@ test('no Codex: the session list says nothing of it until a Codex conversation i
   assert.ok(notice, 'and then the list says Codex was not found');
   assert.match(notice.text, /^Codex was not found\. Install OpenAI's Codex extension/);
   assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command, a.arguments]),
-    [['Show Codex Extension', 'extension.open', ['openai.chatgpt']], ['Open Settings', 'workbench.action.openSettings', ['agentPlus.chat.codex.channels']]]);
+    [['Show Codex Extension', 'extension.open', ['openai.chatgpt']], ['Open Settings', 'workbench.action.openSettings', ['agentTower.chat.codex.channels']]]);
   assert.ok(told >= 1, 'and tells the list');
   const opencode = core.sources.find((s) => s.id !== 'codex' && s.id !== 'claude-code');
   assert.ok(!opencode || opencode.sessionsNotice() === null, 'OpenCode, which was not used, says nothing');

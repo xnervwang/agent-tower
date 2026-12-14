@@ -15,9 +15,9 @@
  *
  * Each Codex engine also keeps a host record, <storage folder>/hosts/<machine>/<extension host pid>.json: the
  * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares
- * the storage folder, so a lock held by Agent Plus's app-server can be told apart: one whose extension host has gone (the
+ * the storage folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has gone (the
  * window reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open.
- * Off Linux the records alone say which Agent Plus window has a conversation open.
+ * Off Linux the records alone say which Agent Tower window has a conversation open.
  *
  * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
  * Machines that share a home folder over NFS share the storage folder too, and a process id, /proc and the lock list
@@ -31,15 +31,15 @@ const { hostName } = require('../../agent-host/dirs');
 const LOCK_DIR = 'thread-writer-locks';
 const HOSTS_DIR = 'hosts';
 /* Set in the environment of each app-server this engine starts, to the pid of the extension host that started it, so
-   that another window can tell its holder is Agent Plus rather than Codex's own panel. */
-const HOST_ENV = 'AGENT_PLUS_CODEX_HOST';
+   that another window can tell its holder is Agent Tower rather than Codex's own panel. */
+const HOST_ENV = 'AGENT_TOWER_CODEX_HOST';
 const HELD = /already has an active writer|failed to acquire thread writer lock/i;
 /* How long a conversation a window let go of counts as being let go: Codex keeps the lock about 62 seconds after
    thread/unsubscribe. */
 const LET_GO_MS = 70000;
-/* The holders that let go of the lock by themselves: an Agent Plus app-server whose extension host has gone, one whose
+/* The holders that let go of the lock by themselves: an Agent Tower app-server whose extension host has gone, one whose
    window has let the conversation go or is closing, and one of this window's that is stopping. */
-const LEAVING = Object.freeze(['agentPlusGone', 'agentPlusLeaving', 'agentPlusHere']);
+const LEAVING = Object.freeze(['agentTowerGone', 'agentTowerLeaving', 'agentTowerHere']);
 /* The protocol's limits for a place (docs/protocol.md, Limits). */
 const LABEL_MAX = 80;
 const DETAIL_MAX = 200;
@@ -84,7 +84,7 @@ const argvOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
 const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
   try { return String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { return []; }
 };
-/* An editor's extension host, or Agent Plus's conversation host (src/agent-host/main.js), which starts this engine's
+/* An editor's extension host, or Agent Tower's conversation host (src/agent-host/main.js), which starts this engine's
    app-servers through runners when the engine runs there. */
 const isHost = (argv) => argv.some((a) => a === '--type=extensionHost' || a.includes('extensionHost') || /[\\/]agent-host[\\/]main\.js$/.test(a));
 
@@ -226,15 +226,15 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
 /*
  * What a holder is, read from /proc/<pid>/cmdline, /proc/<pid>/environ and /proc/<pid>/stat up the parent chain:
  *   'exec'              `codex exec`
- *   'agentPlus'         an app-server this engine started in another window: HOST_ENV in its environment names another
+ *   'agentTower'         an app-server this engine started in another window: HOST_ENV in its environment names another
  *                       extension host, which runs and, as its host record says, has the conversation open
- *   'agentPlusGone'     one whose extension host is gone, as after a reload or once the window closed
- *   'agentPlusLeaving'  one whose window is closing or let `threadId` go lately (its record in `hosts`)
- *   'agentPlusHere'     one HOST_ENV names `hostPid`, this window's, for an app-server this window is stopping
+ *   'agentTowerGone'     one whose extension host is gone, as after a reload or once the window closed
+ *   'agentTowerLeaving'  one whose window is closing or let `threadId` go lately (its record in `hosts`)
+ *   'agentTowerHere'     one HOST_ENV names `hostPid`, this window's, for an app-server this window is stopping
  *   'panel'             any other process under an editor's extension host, as Codex's own extension runs its
  *                       app-server; 'panelHere' when that extension host is `hostPid`
  *   ''                  anything else, such as Codex's terminal interface
- * Without `hosts` (no storage folder) an app-server of another live extension host is 'agentPlus'.
+ * Without `hosts` (no storage folder) an app-server of another live extension host is 'agentTower'.
  */
 function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', threadId = '', now = Date.now() } = {}) {
   const own = argvOf(pid, { proc, readFile });
@@ -242,10 +242,10 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid =
   const mark = envOf(pid, { proc, readFile }).find((e) => e.startsWith(`${HOST_ENV}=`));
   if (mark) {
     const host = Number(mark.slice(HOST_ENV.length + 1));
-    if (host === Number(hostPid)) return 'agentPlusHere';
-    if (!hostAlive(host, { proc, readFile })) return 'agentPlusGone';
-    if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return 'agentPlusLeaving';
-    return 'agentPlus';
+    if (host === Number(hostPid)) return 'agentTowerHere';
+    if (!hostAlive(host, { proc, readFile })) return 'agentTowerGone';
+    if (hosts && lettingGo(readHostRecord(hosts, host), threadId, now)) return 'agentTowerLeaving';
+    return 'agentTower';
   }
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
     if (isHost(argvOf(p, { proc, readFile }))) return p === Number(hostPid) ? 'panelHere' : 'panel';
@@ -281,12 +281,12 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   const at = (k, label) => ({ kind: k, label: label.slice(0, LABEL_MAX), detail: detail.map((d) => d.slice(0, DETAIL_MAX)), running: false });
   switch (kind) {
     case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
-    case 'agentPlus': return { where: 'Agent Plus in another window', place: at('vscode', 'Agent Plus in another VS Code window') };
+    case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', 'Agent Tower in another VS Code window') };
     case 'panel': return { where: 'Codex\'s panel in another editor window', place: at('vscode', 'Codex\'s panel in another VS Code window') };
     case 'panelHere': return { where: 'Codex\'s panel in this window', place: at('other', 'Codex\'s panel in this window') };
-    case 'agentPlusGone': return { where: 'Agent Plus in a window that has reloaded or closed', place: null };
-    case 'agentPlusLeaving': return { where: 'Agent Plus in another window, which has let it go', place: null };
-    case 'agentPlusHere': return { where: 'an app-server of this window that is stopping', place: null };
+    case 'agentTowerGone': return { where: 'Agent Tower in a window that has reloaded or closed', place: null };
+    case 'agentTowerLeaving': return { where: 'Agent Tower in another window, which has let it go', place: null };
+    case 'agentTowerHere': return { where: 'an app-server of this window that is stopping', place: null };
     default: break;
   }
   if (tty) {
@@ -324,11 +324,11 @@ function holderOfThread(threadId, opts = {}) {
   }
   /* A record names an extension host, not the app-server holding the lock, so its place has the host's pid. */
   const ofRecord = (rec, kind) => ({ pid: rec.pid, kind, leaving: LEAVING.includes(kind), where: placeOf(rec.pid, kind, { readFile: () => '', readLink: () => '' }).where,
-    place: kind === 'agentPlus' ? { kind: 'vscode', label: 'Agent Plus in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
+    place: kind === 'agentTower' ? { kind: 'vscode', label: 'Agent Tower in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
   for (const rec of readHostRecords(hosts)) {
     const mine = rec.pid === Number(hostPid);
-    if (!mine && rec.open.includes(id)) return ofRecord(rec, !alive(rec.pid) ? 'agentPlusGone' : rec.stopping ? 'agentPlusLeaving' : 'agentPlus');
-    if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) return ofRecord(rec, mine ? 'agentPlusHere' : 'agentPlusLeaving');
+    if (!mine && rec.open.includes(id)) return ofRecord(rec, !alive(rec.pid) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');
+    if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) return ofRecord(rec, mine ? 'agentTowerHere' : 'agentTowerLeaving');
   }
   return null;
 }

@@ -20,14 +20,14 @@
  */
 const crypto = require('crypto');
 
-const VIEW = 'agentPlus.chat.sidebar';
-const VIEW_SECONDARY = 'agentPlus.chat.sidebarSecondary';
+const VIEW = 'agentTower.chat.sidebar';
+const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
 const VIEWS = Object.freeze([VIEW, VIEW_SECONDARY]);
 /* True where VS Code has no secondary side bar, so the view is in its own activity bar container. */
-const NO_SECONDARY = 'agentPlus.chat.noSecondarySidebar';
+const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
-const SHOWS = 'agentPlus.chat.sidebarShows';
-const KEY = 'agentPlus.chat.sidebarConversation';
+const SHOWS = 'agentTower.chat.sidebarShows';
+const KEY = 'agentTower.chat.sidebarConversation';
 const EMPTY = 'No conversation in the sidebar.';
 const START = 'New Conversation';
 const HINT = 'Or right-click a conversation in the Conversations sidebar and choose Open in Sidebar.';
@@ -93,7 +93,7 @@ function viewPanel(vscode, view, show) {
  * deps:
  *   vscode
  *   editor          the chat editor (resolveCustomEditor(document, panel)), which opens the conversation in a panel
- *   uriOf(id)       the conversation's agentpluschat-session URI
+ *   uriOf(id)       the conversation's agenttowerchat-session URI
  *   tabOf(id)       the panel of the conversation in this window, or null
  *   memo            the workspace state, which keeps the conversation shown
  *   start()         starts a conversation in the view, for the empty page's button

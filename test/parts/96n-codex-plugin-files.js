@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The work plan plugin Agent Plus installs into Codex, chat/codex-plugin: a marketplace named agent-plus holding the
+ * The work plan plugin Agent Tower installs into Codex, chat/codex-plugin: a marketplace named agent-tower holding the
  * plugin agent-work-plan. Most of its Python is copied from shared/, where the same scripts serve every agent; a change
  * goes into the file there and is copied over. Its skills are the shared templates with each {{name}} line filled from
  * chat/codex-skill-fills/. The files below in OWN are this plugin's own, plan_agent.py among them: it names the data
- * directory agent-work-plan-agent-plus, which Codex gives a plugin of that marketplace.
+ * directory agent-work-plan-agent-tower, which Codex gives a plugin of that marketplace.
  */
 const fs = require('fs');
 const path = require('path');
@@ -90,13 +90,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const named = [...OWN.filter((f) => !f.endsWith('.png')), ...SKILLS.map((n) => `chat/codex-skill-fills/${n}-skill.txt`)]
     .filter((f) => /Codex Plus|codex-plus|codexPlus/.test(read(f).toString('utf8')));
   const market = JSON.parse(read(`${ROOT}/.agents/plugins/marketplace.json`));
-  eq([named, market.name, market.plugins.map((p) => p.name)], [[], 'agent-plus', ['agent-work-plan']],
-    'its own files and fills name Agent Plus, not Codex Plus, and its marketplace is agent-plus with the one plugin agent-work-plan');
+  eq([named, market.name, market.plugins.map((p) => p.name)], [[], 'agent-tower', ['agent-work-plan']],
+    'its own files and fills name Agent Tower, not Codex Plus, and its marketplace is agent-tower with the one plugin agent-work-plan');
 
   /* The plugin's MCP server, started as Codex starts it, writes a plan in the data directory Codex gives this plugin. */
   const home = tmp('codex-plugin-home');
   const thread = '5e000000-0000-7000-8000-000000000042';
-  const plan = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-plus', `${thread}.json`);
+  const plan = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower', `${thread}.json`);
   const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
     { id: 3, method: 'tools/call', params: { name: 'add_row', arguments: { plan, state: 'doing', title: 'Port the parser' } } }];
   const python = process.platform === 'win32' ? 'python' : 'python3';
@@ -111,5 +111,5 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([((answers.find((a) => a.id === 1) || {}).result || {}).serverInfo, ['set_row', 'add_row', 'set_wakeup', 'set_title'].every((n) => tools.some((t) => t.name === n)),
     written && written.nodes.map((n) => [n.title, n.state])],
   [{ name: 'work_plan', version: '1.0.0' }, true, [['Port the parser', 'doing']]],
-  'the plugin\'s MCP server is work_plan, offers the row, wake-up and title tools, and add_row writes the plan in the agent-work-plan-agent-plus data directory');
+  'the plugin\'s MCP server is work_plan, offers the row, wake-up and title tools, and add_row writes the plan in the agent-work-plan-agent-tower data directory');
 };

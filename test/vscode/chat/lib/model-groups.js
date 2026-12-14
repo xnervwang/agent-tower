@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The chat page's model list: each provider's models under its name. With agentPlus.chat.openCodeModels at auto,
+ * The chat page's model list: each provider's models under its name. With agentTower.chat.openCodeModels at auto,
  * the default, OpenCode's own free models are left out while another provider is listed; show puts them under their
  * own heading, and hide leaves them out again. The fake backend lists one such model beside its own.
  */
@@ -15,7 +15,7 @@ const { modelChoices, pickModel, helpers } = require('./window');
 async function run(t) {
   const { page, call, check, until, sleep, shot, frameWith, real } = t;
   const { setting } = helpers(call);
-  const conf = (value) => setting('agentPlus.chat.openCodeModels', value);
+  const conf = (value) => setting('agentTower.chat.openCodeModels', value);
   const f = await frameWith(page, '#model', 20000);
   if (!f) { check(false, 'the window has a chat page with a model list'); return; }
   const groups = async () => (await modelChoices(f)).groups;

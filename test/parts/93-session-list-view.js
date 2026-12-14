@@ -181,8 +181,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(tmp('shared'), n),
       planOf: (sourceId, id) => ({ plan: plans.get(id) || null }), openElsewhere: async () => 'nowhere' }, { tickMs: 3600e3 });
     eq(Object.keys(control.state.webviews), [H.VIEW_ID], 'it puts up the session list\'s view');
-    Object.assign(control.state.config, { 'agentPlus.sessions.archiveAfterDays': -3, 'agentPlus.sessions.deleteAfterDays': 99999, 'agentPlus.sessions.recentlyClosed': 7.9,
-      'agentPlus.sessions.deleteArchived': false });
+    Object.assign(control.state.config, { 'agentTower.sessions.archiveAfterDays': -3, 'agentTower.sessions.deleteAfterDays': 99999, 'agentTower.sessions.recentlyClosed': 7.9,
+      'agentTower.sessions.deleteArchived': false });
     const ev = new fake.EventEmitter();
     const conv = (id, o) => Object.assign({ sessionId: id, title: id, cwd: folder, running: false, activity: 'stopped', lastActiveAt: now - DAY, lastReplyAt: now - DAY,
       lastUserAt: now - 2 * DAY }, o);
@@ -198,10 +198,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(rows, [['answered', ''], ['asks', 'red'], ['old', '']],
       'a plan question newer than the user\'s last message counts as asking the user; one answered since does not, nor one in a conversation inactive for weeks');
     const st = s.list.store();
-    eq([s.list.deletionDue('codex').asks], [null], 'the settings are read: with agentPlus.sessions.deleteArchived off, no deletion is due');
+    eq([s.list.deletionDue('codex').asks], [null], 'the settings are read: with agentTower.sessions.deleteArchived off, no deletion is due');
     st.archive([['codex', 'asks']], true);
     st.flush();
-    control.state.config['agentPlus.sessions.deleteArchived'] = true;
+    control.state.config['agentTower.sessions.deleteArchived'] = true;
     await s.list.refresh();
     const due = s.list.deletionDue('codex').asks;
     eq(Math.round((due - Math.max(now - DAY, Date.now() - 5000)) / DAY), 3650, 'and held to their limits: at most 3650 days');

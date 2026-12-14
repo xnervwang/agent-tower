@@ -191,7 +191,7 @@ function tooOld(version) {
 
 function tooOldError(version) {
   const v = version && version.text ? version.text : [version.major, version.minor, version.patch].join('.');
-  return new OpenCodeError('tooOld', `OpenCode ${v} is too old: Agent Plus needs ${OLDEST.text} or later. ${UPDATE_HINT}`);
+  return new OpenCodeError('tooOld', `OpenCode ${v} is too old: Agent Tower needs ${OLDEST.text} or later. ${UPDATE_HINT}`);
 }
 
 /* Default rules: ask before edits, commands, web fetches and paths outside the project. From QUESTIONS_FROM on, the

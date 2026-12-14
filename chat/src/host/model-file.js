@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The model file beside a conversation's plan, <plans>/<session id>.model.json (Agent Plus's docs/protocol.md, "Model
+ * The model file beside a conversation's plan, <plans>/<session id>.model.json (Agent Tower's docs/protocol.md, "Model
  * files"), which a supervisor's list and supervise_peek read:
  *
  *   { format: 1, agent: <source id>, writtenAt, model, label, effort, choices: [{ model, label, efforts }], change }

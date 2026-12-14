@@ -54,7 +54,7 @@ test('a read-only page gets its banner each time it loads, and a new one when it
 });
 
 test('a read-only page sends no message, and a page that is not read-only gets no banner and ignores Retry', async () => {
-  const ro = setup({ readOnly: { text: 'Open in Agent Plus in another window. This tab opens it here once it is closed there.' } });
+  const ro = setup({ readOnly: { text: 'Open in Agent Tower in another window. This tab opens it here once it is closed there.' } });
   ro.panel.fromPage({ type: 'ready' });
   ro.panel.fromPage({ type: 'send', text: 'hello' });
   await settle();

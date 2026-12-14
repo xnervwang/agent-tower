@@ -65,7 +65,7 @@ test('the first notFound in a window offers the download once; other errors and 
   const { lib, calls } = fakeLib();
   const told = [];
   const d = createOpenCodeDownload({ vscode, lib, tell: (t) => told.push(t) });
-  assert.equal(COMMAND, 'agentPlus.chat.downloadOpenCode');
+  assert.equal(COMMAND, 'agentTower.chat.downloadOpenCode');
   assert.equal(await d.offer(Object.assign(new Error('x'), { code: 'configuredNotFound' })), false);
   assert.equal(await d.offer(new Error('something else')), false);
   assert.equal(d.offered, false);
@@ -97,7 +97,7 @@ test('the button downloads with the percentage shown, and done() gets the result
   const d = createOpenCodeDownload({ vscode, lib, done: (r) => done.push(r), ask: (text, ...b) => vscode.window.showInformationMessage(text, ...b) });
   assert.equal(await d.offer(notFound()), true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].userAgent, 'agent-plus', 'the request\'s user agent is the package name');
+  assert.equal(calls[0].userAgent, 'agent-tower', 'the request\'s user agent is the package name');
   assert.deepEqual(state.progress, [{ location: 15, cancellable: true, title: 'Downloading OpenCode 2.4.1 from GitHub (125 MB)' }]);
   assert.deepEqual(state.reports, [{ increment: 10, message: '10%' }, { increment: 40, message: '50%' }, { increment: 50, message: '100%' }, { message: 'Unpacking' }],
     'one report per new percent');
@@ -145,7 +145,7 @@ test('a failed download shows an error and nothing is used', async () => {
   const done = [];
   const d = createOpenCodeDownload({ vscode, lib, done: (r) => done.push(r) });
   assert.equal(await d.run(), false);
-  assert.deepEqual(state.errors, ['Agent Plus: downloading OpenCode failed. opencode-linux-x64-baseline.tar.gz did not match its recorded size and SHA-256 and was deleted.']);
+  assert.deepEqual(state.errors, ['Agent Tower: downloading OpenCode failed. opencode-linux-x64-baseline.tar.gz did not match its recorded size and SHA-256 and was deleted.']);
   assert.deepEqual(done, []);
 });
 

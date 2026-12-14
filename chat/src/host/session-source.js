@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * This extension's part of Agent Plus's session list (its docs/protocol.md, Session list): the conversations of the
+ * This extension's part of Agent Tower's session list (its docs/protocol.md, Session list): the conversations of the
  * window's folders as rows, and the actions on them.
  *
  *   rows       OpenCode's own records (src/opencode/session-index.js), with what this window knows of the ones it has
@@ -25,12 +25,12 @@
  *   processes  this window, another VS Code window holding it, and each place elsewhere: more than one is a warning.
  *   delete     only a session that no VS Code window and no terminal interface has open, and that runs no turn
  *              anywhere. The core adds its own rules (archived, not pinned) before it asks.
- *   temporary  while Agent Plus keeps temporary conversations (src/host/temporary.js), create can start one. Delete
- *              with `temporary` removes a conversation only when Agent Plus has registered it as temporary and nothing
+ *   temporary  while Agent Tower keeps temporary conversations (src/host/temporary.js), create can start one. Delete
+ *              with `temporary` removes a conversation only when Agent Tower has registered it as temporary and nothing
  *              has it open, and then removes only that conversation's own files.
  *   seen       written back to OpenCode's own record of what was read (/api/session/:id/view), which the terminal
  *              interface reads.
- *   rename     the user's from the list (`by` 'user', the default) is taken as typed; a supervisor's through Agent Plus
+ *   rename     the user's from the list (`by` 'user', the default) is taken as typed; a supervisor's through Agent Tower
  *              (`by` 'supervisor', its session id in `steward`) must meet the rules of src/host/title-record.js.
  *   notice     why the rows could not be read, above the list: OpenCode not found (no rows, with a button to download
  *              it where a build exists for this platform), or the error; gone once a reading succeeds.
@@ -101,7 +101,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    supervisor's rename when the title is too wide, the user set the current one, or the last rename
  *                    by the conversation or a supervisor was less than a day ago
  *   remove(id)       Promise: deletes it and its subagents' sessions
- *   temporary        optional: src/host/temporary.js createTemporary, which conversations Agent Plus has registered as
+ *   temporary        optional: src/host/temporary.js createTemporary, which conversations Agent Tower has registered as
  *                    temporary
  *   removeTemporary(id, { children, gone })  optional, needed with `temporary`: Promise, deletes a temporary conversation
  *                    and its own things (src/host/temporary.js remover); `children` its subagents' session ids, `gone`
@@ -154,7 +154,7 @@ function createSessionSource(deps) {
       if (!noted) { setNotice(null); log(text); return true; }
       /* The list draws the note as plain text. */
       setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli and reload the window, ${can
-        ? 'or download it with the button here.' : 'or set the path of the one you have in agentPlus.chat.opencode.path.'}`, actions: [...download, ...logs] });
+        ? 'or download it with the button here.' : 'or set the path of the one you have in agentTower.chat.opencode.path.'}`, actions: [...download, ...logs] });
       log(text);
       return true;
     }
@@ -299,7 +299,7 @@ function createSessionSource(deps) {
      would look as if this extension had no usage figures at all. */
   function stateRow() {
     const m = typeof deps.models === 'function' ? deps.models() || {} : {};
-    if (missing) return { label: 'OpenCode', value: 'Not found', tooltip: 'Install OpenCode 2, or set agentPlus.chat.opencode.path to the one you have' };
+    if (missing) return { label: 'OpenCode', value: 'Not found', tooltip: 'Install OpenCode 2, or set agentTower.chat.opencode.path to the one you have' };
     if (old) return { label: 'OpenCode', value: 'Too old', tooltip: old.slice(0, 300) };
     if (m.listed && !m.count) return { label: 'Provider', value: 'No provider configured', tooltip: 'Connect one from the model picker in a chat tab' };
     if (statsFailed) return { label: 'Usage', value: 'Not available', tooltip: 'OpenCode\'s statistics could not be read; Show Logs has the error' };
@@ -453,7 +453,7 @@ function createSessionSource(deps) {
   };
   const canClose = () => typeof deps.tabbed === 'function' && typeof deps.closeTabs === 'function';
 
-  /* Agent Plus asks for this delete once a temporary conversation's grace period has run out. */
+  /* Agent Tower asks for this delete once a temporary conversation's grace period has run out. */
   async function removeTemporary(id) {
     if (!canTemporary()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
     if (!deps.temporary.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
@@ -501,7 +501,7 @@ function createSessionSource(deps) {
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
       }
-      /* Agent Plus's closeConversation() sends this only for a conversation that is not working, running background
+      /* Agent Tower's closeConversation() sends this only for a conversation that is not working, running background
          work or waiting for an answer, or once its caller has confirmed. Closing the last tab releases the conversation
          in this window; a running turn goes on in the conversation host and is stopped without one (session-manager.js
          detach). OpenCode keeps the conversation. */
@@ -518,7 +518,7 @@ function createSessionSource(deps) {
         return { sessionId: id, outcome: 'done' };
       }
       default:
-        return { sessionId: id, outcome: 'refused', reason: `Agent Plus has no action named ${action}.` };
+        return { sessionId: id, outcome: 'refused', reason: `Agent Tower has no action named ${action}.` };
     }
   }
 
@@ -594,7 +594,7 @@ function createSessionSource(deps) {
       }
     },
 
-    /* Agent Plus does not wait for this: it returns the last reading, and reads again (firing onDidChangeAccountInfo
+    /* Agent Tower does not wait for this: it returns the last reading, and reads again (firing onDidChangeAccountInfo
        when the result changes) when that reading is of another conversation or older than ACCOUNT_MS. */
     accountInfo({ sessionId = '' } = {}) {
       if (account.id !== sessionId || now() - account.at > ACCOUNT_MS) readAccount(sessionId);

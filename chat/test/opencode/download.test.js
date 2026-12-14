@@ -109,17 +109,17 @@ test('findOpenCode\'s notFound names the download command where there is an arch
   const opts = { env: { PATH: '' }, home: '/h', downloaded: '/d/opencode', isExecutable: () => false, readVersion: () => null };
   assert.throws(() => findOpenCode({ ...opts, platform: 'linux', arch: 'x64' }),
     (e) => e.code === 'notFound' && e.message.endsWith(DOWNLOAD_HINT) && /opencode\.ai\/install/.test(e.message));
-  assert.match(DOWNLOAD_HINT, /^Or run "Agent Plus: Download OpenCode 2\.4\.1" from the Command Palette\.$/);
+  assert.match(DOWNLOAD_HINT, /^Or run "Agent Tower: Download OpenCode 2\.4\.1" from the Command Palette\.$/);
   assert.throws(() => findOpenCode({ ...opts, platform: 'win32', arch: 'ia32' }), (e) => e.code === 'notFound' && !e.message.includes(DOWNLOAD_HINT));
-  /* By default the downloaded copy is looked for under AGENT_PLUS_CHAT_HOME. */
-  const saved = process.env.AGENT_PLUS_CHAT_HOME;
-  process.env.AGENT_PLUS_CHAT_HOME = '/agent-home';
+  /* By default the downloaded copy is looked for under AGENT_TOWER_CHAT_HOME. */
+  const saved = process.env.AGENT_TOWER_CHAT_HOME;
+  process.env.AGENT_TOWER_CHAT_HOME = '/agent-home';
   try {
     const seen = [];
     assert.throws(() => findOpenCode({ env: { PATH: '' }, home: '/h', platform: 'linux', isExecutable: (p) => { seen.push(p); return false; }, readVersion: () => null }));
     assert.equal(seen[seen.length - 1], path.join('/agent-home', 'opencode', '2.4.1', 'opencode'), 'the downloaded copy is the last path tried');
   } finally {
-    if (saved === undefined) delete process.env.AGENT_PLUS_CHAT_HOME; else process.env.AGENT_PLUS_CHAT_HOME = saved;
+    if (saved === undefined) delete process.env.AGENT_TOWER_CHAT_HOME; else process.env.AGENT_TOWER_CHAT_HOME = saved;
   }
 });
 
@@ -260,12 +260,12 @@ test('fetchFile follows the redirect, hashes what it writes and reports each chu
     'https://objects.example/a?sig=1': { status: 200, chunks: ['abc', 'def', 'gh'] },
   }, seen);
   const progress = [];
-  const r = await dl.fetchFile('https://github.com/x/a.tar.gz', file, { get, userAgent: 'agent-plus-chat', onProgress: (n) => progress.push(n) });
+  const r = await dl.fetchFile('https://github.com/x/a.tar.gz', file, { get, userAgent: 'agent-tower-chat', onProgress: (n) => progress.push(n) });
   assert.deepEqual(r, { sha256: sha(Buffer.from('abcdefgh')), bytes: 8 });
   assert.equal(fs.readFileSync(file, 'utf8'), 'abcdefgh');
   assert.deepEqual(progress, [3, 6, 8]);
   assert.deepEqual(seen.map((s) => s.url), ['https://github.com/x/a.tar.gz', 'https://objects.example/a?sig=1']);
-  assert.ok(seen.every((s) => s.agent === 'agent-plus-chat'));
+  assert.ok(seen.every((s) => s.agent === 'agent-tower-chat'));
   await assert.rejects(dl.fetchFile('https://github.com/x/b', file, { get: fakeGet({ 'https://github.com/x/b': { status: 404 } }) }), /answered 404/);
   const loop = fakeGet({ 'https://l/1': { status: 302, location: 'https://l/1' } });
   await assert.rejects(dl.fetchFile('https://l/1', file, { get: loop }), /answered 302/, 'redirects stop after five hops');

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A message another conversation sent through Agent Plus, in the chat tab: how the view model, the page and the chat
+ * A message another conversation sent through Agent Tower, in the chat tab: how the view model, the page and the chat
  * panel treat it.
  */
 const test = require('node:test');
@@ -139,7 +139,7 @@ test("the page's style: a grey fill and a 3 pixel bar, each title colour from th
   }
 });
 
-test('the conversations list keeps the title colour Agent Plus gives a conversation, and only the names it uses', () => {
+test('the conversations list keeps the title colour Agent Tower gives a conversation, and only the names it uses', () => {
   const got = links.entries([{ sourceId: 'claude-code', sessionId: CC, title: 'Release work', color: 'red' },
     { sourceId: 'codex', sessionId: CX, title: 'Docs pass', color: 'magenta' }, { sourceId: 'opencode-plus', sessionId: OC2, title: 'Parser fix' }]);
   assert.deepEqual(got.map((e) => e.color), ['red', undefined, undefined]);
@@ -154,7 +154,7 @@ function setup(opts = {}) {
   let keys = opts.keys || [];
   const supervisor = {
     badge: () => ({ mode: 'auto' }),
-    open: async () => 'agentPlus',
+    open: async () => 'agentTower',
     of: (id) => (id === 'ses_target0001' ? keys : []),
     onDidChange: (fn) => { moved.add(fn); return { dispose: () => moved.delete(fn) }; },
   };

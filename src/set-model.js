@@ -83,7 +83,7 @@ function create({ registry, trusted, closing, shows, elsewhere, say = () => {}, 
       const who = sources.get(target, 'by');
       const by = { key: text(sources.get(who, 'key')), title: text(sources.get(who, 'title')) };
       if (closing()) return refused('this window is closing');
-      if (!trusted()) return refused('Agent Plus changes nothing in Restricted Mode');
+      if (!trusted()) return refused('Agent Tower changes nothing in Restricted Mode');
       const local = registry.get(sourceId);
       if (local && !sources.supports(local, 'setModel')) return refused(`${sources.labelOf(local)} cannot change a conversation's model from here`);
       const args = { model, effort, by };

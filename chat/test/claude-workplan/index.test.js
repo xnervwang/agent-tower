@@ -80,16 +80,16 @@ test('the registration of Claude Code Plus\'s plugin is gone when the record doe
   const broken = cw.legacyGone(config);
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@claude-code-extras': [] } }));
   const earlier = cw.legacyGone(config);
-  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@agent-plus': [], 'other@x': [] } }));
+  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@agent-tower': [], 'other@x': [] } }));
   assert.deepEqual([none, broken, earlier, cw.legacyGone(config)], [true, false, false, true]);
 });
 
 test('oldTraces lists what of Claude Code Plus\'s work plan is on the machine, and a record that does not parse', () => {
   const config = tmp();
   const none = cw.oldTraces({ config });
-  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@agent-plus': [] } }));
-  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@agent-plus': true } }));
-  write(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-plus', 'config.json'), '{}');
+  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'agent-work-plan@agent-tower': [] } }));
+  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@agent-tower': true } }));
+  write(path.join(config, 'plugins', 'data', 'agent-work-plan-agent-tower', 'config.json'), '{}');
   const own = cw.oldTraces({ config });
   write(path.join(config, 'plugins', 'installed_plugins.json'), '{ broken');
   write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@claude-code-extras': false } }));
@@ -177,7 +177,7 @@ test('the staged plugin is fitted to the Python found: as it ships for python3, 
   assert.deepEqual(json(path.join(cw.marketDir(home), '.claude-plugin', 'marketplace.json')).name, cw.MARKETPLACE);
 });
 
-test('migrate takes the plans over: merged into this plugin\'s folder, this plugin registered, Claude Code Plus\'s disabled, the part at agent-plus', async () => {
+test('migrate takes the plans over: merged into this plugin\'s folder, this plugin registered, Claude Code Plus\'s disabled, the part at agent-tower', async () => {
   const config = tmp(), home = tmp(), bin = tmp();
   const old = legacyConfig(config);
   const t0 = Date.now() - 50000;
@@ -190,17 +190,17 @@ test('migrate takes the plans over: merged into this plugin\'s folder, this plug
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   const r = await cw.migrate({ claude: claude.file, env, config, home, python: { launcher: ['python3'], executable: '/usr/bin/python3' }, by: 'take-over' });
   const plans = cw.planDir(config);
-  assert.deepEqual([r.ok, r.state, r.copied], [true, 'agent-plus', 3]);
+  assert.deepEqual([r.ok, r.state, r.copied], [true, 'agent-tower', 3]);
   assert.deepEqual([json(path.join(plans, `${SID}.json`)), json(path.join(plans, `${OTHER}.json`)), json(path.join(plans, `${NEW}.json`))],
     [{ from: 'old' }, { from: 'precopy' }, { from: 'rescue' }]);
   assert.deepEqual(claude.calls(), [`plugin marketplace add ${cw.marketDir(home)}`, `plugin install ${cw.REF}`, 'plugin disable agent-work-plan@claude-code-plus']);
   const settings = json(path.join(config, 'settings.json'));
   assert.deepEqual([settings.theme, settings.enabledPlugins['agent-work-plan@claude-code-plus'], settings.enabledPlugins[cw.REF]], ['dark', false, true]);
   const rec = json(path.join(home, 'switch.json'));
-  assert.deepEqual([rec.parts.claude.state, rec.parts.claude.by, switchRecord.read('supervisors', { home })], ['agent-plus', 'take-over', 'legacy']);
+  assert.deepEqual([rec.parts.claude.state, rec.parts.claude.by, switchRecord.read('supervisors', { home })], ['agent-tower', 'take-over', 'legacy']);
   assert.ok(fs.existsSync(path.join(old, `${SID}.json`)), 'Claude Code Plus\'s folder is only read');
   const twice = await cw.migrate({ claude: claude.file, env, config, home, python: null });
-  assert.deepEqual([twice.ok, twice.state, claude.calls().length], [true, 'agent-plus', 3], 'once taken over, running again does nothing');
+  assert.deepEqual([twice.ok, twice.state, claude.calls().length], [true, 'agent-tower', 3], 'once taken over, running again does nothing');
 });
 
 test('a migration a step of which fails stays at migrating and says which step; run again it ends the same', async () => {
@@ -216,7 +216,7 @@ test('a migration a step of which fails stays at migrating and says which step; 
   const bin2 = tmp();
   const working = fakeClaude(bin2, config);
   const done = await cw.migrate({ claude: working.file, env, config, home, python: null });
-  assert.deepEqual([done.ok, done.state, working.calls()], [true, 'agent-plus', ['plugin disable agent-work-plan@claude-code-plus']],
+  assert.deepEqual([done.ok, done.state, working.calls()], [true, 'agent-tower', ['plugin disable agent-work-plan@claude-code-plus']],
     'registered already, so only the step that failed is done again');
   assert.deepEqual(json(path.join(cw.planDir(config), `${SID}.json`)), { from: 'old' });
 });
@@ -246,7 +246,7 @@ test('the token mode unloads the plugin in Interface features and loads it again
   assert.deepEqual(claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
 });
 
-test('gated.py runs a hook only while the switch record gives Agent Plus the claude part, and only a hook beside it', (t) => {
+test('gated.py runs a hook only while the switch record gives Agent Tower the claude part, and only a hook beside it', (t) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { t.skip('no Python 3.7 or later here'); return; }
   const home = tmp();
@@ -259,10 +259,10 @@ test('gated.py runs a hook only while the switch record gives Agent Plus the cla
   /* Python takes the home folder from USERPROFILE on Windows, as Node does. */
   const run = (script) => cp.spawnSync(python, ['-B', path.join(dir, 'gated.py'), script, '/data'], { encoding: 'utf8', input: '{"x":1}', env: { ...process.env, HOME: home, USERPROFILE: home } });
   const before = run(path.join(dir, 'probe.py'));
-  fs.mkdirSync(path.join(home, '.agent-plus'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.agent-plus', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'migrating' } } }));
+  fs.mkdirSync(path.join(home, '.agent-tower'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.agent-tower', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'migrating' } } }));
   const migrating = run(path.join(dir, 'probe.py'));
-  fs.writeFileSync(path.join(home, '.agent-plus', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus' } } }));
+  fs.writeFileSync(path.join(home, '.agent-tower', 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-tower' } } }));
   const after = run(path.join(dir, 'probe.py'));
   const outside = run(path.join(elsewhere, 'probe.py'));
   assert.deepEqual([before.status, before.stdout, migrating.status, migrating.stdout], [0, '', 0, '']);

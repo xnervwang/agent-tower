@@ -5,14 +5,14 @@
 'use strict';
 /*
  * The OpenCode engine wraps chat/src/opencode/index.js, which drives OpenCode's server over ACP; the window tests put
- * the module named by AGENT_PLUS_CHAT_TEST_BACKEND in its place. ctx.opencode() gives the options that module starts
+ * the module named by AGENT_TOWER_CHAT_TEST_BACKEND in its place. ctx.opencode() gives the options that module starts
  * OpenCode with (its path, environment, permissions and folder); ctx.spawn, when there is one (the conversation
  * host's runners), starts `opencode acp`, and ctx.env is the environment it starts from. It reports `pending` when the
  * module says it does (REPORTS_PENDING).
  */
 
 function createEngine(ctx) {
-  const mod = require(process.env.AGENT_PLUS_CHAT_TEST_BACKEND || '../../../chat/src/opencode');
+  const mod = require(process.env.AGENT_TOWER_CHAT_TEST_BACKEND || '../../../chat/src/opencode');
   const factory = mod.createOpenCode || mod.createBackend || mod.create;
   if (typeof factory !== 'function') throw new Error('the OpenCode module exports no factory');
   const opts = typeof ctx.opencode === 'function' ? { ...ctx.opencode() } : {};

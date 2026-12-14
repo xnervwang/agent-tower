@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for src/host/temporary.js and the parts of src/host/session-source.js and src/host/agentplus-source.js that
- * serve Agent Plus's temporary conversations.
+ * Tests for src/host/temporary.js and the parts of src/host/session-source.js and src/host/agenttower-source.js that
+ * serve Agent Tower's temporary conversations.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,7 @@ const { vscode } = fake.create();
 fake.install(vscode);
 const temporary = require('../../src/host/temporary');
 const { createSessionSource } = require('../../src/host/session-source');
-const { createAgentPlusSource } = require('../../src/host/agentplus-source');
+const { createAgentTowerSource } = require('../../src/host/agenttower-source');
 const workplan = require('../../src/workplan');
 
 const SOURCE = 'opencode-plus';
@@ -28,7 +28,7 @@ const GRANDKID = 'ses_temporary0000000000k2';
 const OTHER = 'ses_temporary0000000other';
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-/* A fake Agent Plus with the members of its feature 'temporary'; `ids` are the conversations it has registered as
+/* A fake Agent Tower with the members of its feature 'temporary'; `ids` are the conversations it has registered as
    temporary for this source. */
 function fakeCore({ features = ['temporary'], addAnswer = { ok: true, reason: '' }, members = true } = {}) {
   const listeners = new Set();
@@ -69,7 +69,7 @@ test('descendants: a conversation\'s subagents and theirs, from OpenCode\'s reco
   assert.deepEqual(temporary.descendants(records, 'ses_none'), []);
 });
 
-test('the tracker is supported only by an Agent Plus with the feature and all its members', () => {
+test('the tracker is supported only by an Agent Tower with the feature and all its members', () => {
   const { t } = tracker();
   let told = 0;
   t.onDidChange(() => { told++; });
@@ -94,7 +94,7 @@ test('the tracker is supported only by an Agent Plus with the feature and all it
   assert.equal(t.is(ID), false, 'kept as an ordinary conversation: no hourglass');
   t.attach(null);
   assert.equal(t.supported(), false);
-  assert.equal(core.listeners.size, 0, 'the listener is disposed with the Agent Plus it was attached to');
+  assert.equal(core.listeners.size, 0, 'the listener is disposed with the Agent Tower it was attached to');
 });
 
 test('the tracker marks a conversation started here at once', async () => {
@@ -102,13 +102,13 @@ test('the tracker marks a conversation started here at once', async () => {
   const { t, timers, run } = tracker();
   t.attach(core);
   t.starting(ID);
-  assert.equal(t.is(ID), true, 'marked before Agent Plus has heard of it');
+  assert.equal(t.is(ID), true, 'marked before Agent Tower has heard of it');
   assert.equal(t.registered(ID), false);
   t.answered(ID);
   assert.equal(timers.length, 1);
   core.ids.add(ID);
   core.fire();
-  assert.equal(timers[0].cleared, true, 'Agent Plus registered it from the answer, so the timer is cancelled');
+  assert.equal(timers[0].cleared, true, 'Agent Tower registered it from the answer, so the timer is cancelled');
   await run();
   assert.deepEqual(core.added, []);
   core.ids.delete(ID);
@@ -116,7 +116,7 @@ test('the tracker marks a conversation started here at once', async () => {
   assert.equal(t.is(ID), false, 'Keep takes the mark off');
 });
 
-test('the tracker: this window registers a conversation Agent Plus left unregistered', async () => {
+test('the tracker: this window registers a conversation Agent Tower left unregistered', async () => {
   const core = fakeCore();
   const { t, timers, run } = tracker({ confirmMs: 1234 });
   t.attach(core);
@@ -133,7 +133,7 @@ test('the tracker: this window registers a conversation Agent Plus left unregist
   const second = tracker({ log: (l) => logged.push(l) });
   second.t.attach(refusing);
   second.t.answered(OTHER);
-  assert.equal(second.t.is(OTHER), true, 'an answer without a start still marks it until Agent Plus replies');
+  assert.equal(second.t.is(OTHER), true, 'an answer without a start still marks it until Agent Tower replies');
   await second.run();
   assert.equal(second.t.is(OTHER), false);
   assert.ok(logged.some((l) => /did not register .* as temporary: only a new conversation/.test(l)), logged.join('\n'));
@@ -168,7 +168,7 @@ test('one record per source: each engine\'s conversations are marked and registe
   core.ids.codex.add(THREAD);
   const before = told;
   core.fire('codex');
-  assert.equal(all.is(THREAD), true, 'a Codex conversation Agent Plus registered under Codex gets the hourglass');
+  assert.equal(all.is(THREAD), true, 'a Codex conversation Agent Tower registered under Codex gets the hourglass');
   assert.equal(all.of('opencode').is(THREAD), false, 'OpenCode\'s record does not have it');
   assert.ok(told > before, 'a change of either source tells the tabs to look again');
   delete engines[THREAD];
@@ -216,21 +216,21 @@ function sessions({ core = null, records = [], here = {}, holders = {}, places =
 }
 const rec = (id, extra = {}) => ({ id, title: id, cwd: '/w/p', parentId: '', createdAt: 1, lastActiveAt: 2, lastReplyAt: 2, busy: false, ...extra });
 
-test('features: \'temporary\' is listed with the session list\'s features while the attached Agent Plus has it', () => {
+test('features: \'temporary\' is listed with the session list\'s features while the attached Agent Tower has it', () => {
   const plain = ['sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo'];
   const core = fakeCore();
   const { source, t } = sessions();
-  assert.deepEqual(source.features, plain, 'before Agent Plus is attached');
+  assert.deepEqual(source.features, plain, 'before Agent Tower is attached');
   t.attach(fakeCore({ features: ['deliver'] }));
-  assert.deepEqual(source.features, plain, 'an Agent Plus without temporary conversations');
+  assert.deepEqual(source.features, plain, 'an Agent Tower without temporary conversations');
   t.attach(core);
   assert.deepEqual(source.features, [...plain, 'temporary']);
   const manager = { list: () => [], has: () => false, panelOf: () => null, snapshot: () => null };
-  const link = createAgentPlusSource({ manager, planDir: () => '/p', sessions: source, reveal: async () => false, openHere: async () => false });
-  assert.ok(link.source.features.includes('temporary'), 'the source registered with Agent Plus lists it');
+  const link = createAgentTowerSource({ manager, planDir: () => '/p', sessions: source, reveal: async () => false, openHere: async () => false });
+  assert.ok(link.source.features.includes('temporary'), 'the source registered with Agent Tower lists it');
   assert.equal(link.source.features.filter((f) => f === 'temporary').length, 1);
   t.attach(null);
-  assert.ok(!link.source.features.includes('temporary'), 'the source drops it once no Agent Plus is attached');
+  assert.ok(!link.source.features.includes('temporary'), 'the source drops it once no Agent Tower is attached');
   link.dispose();
   const bare = createSessionSource({ index: {}, elsewhere: {}, manager: {}, holder: () => null, canRename: () => false, create: async () => '' });
   assert.deepEqual(bare.features, plain, 'a source with no tracker never lists it');
@@ -240,9 +240,9 @@ test('create with temporary starts a marked conversation and answers its id', as
   const core = fakeCore();
   const { source, calls, t } = sessions({ core });
   const r = await source.runSessionAction('create', [], { where: 'tab', temporary: true });
-  assert.deepEqual(r.results, [{ sessionId: ID, outcome: 'done' }], 'the id, for Agent Plus to register');
+  assert.deepEqual(r.results, [{ sessionId: ID, outcome: 'done' }], 'the id, for Agent Tower to register');
   assert.deepEqual(calls[0], ['create', 'tab', { temporary: true }]);
-  assert.equal(t.is(ID), true, 'marked until Agent Plus registers it');
+  assert.equal(t.is(ID), true, 'marked until Agent Tower registers it');
   const plainCreate = await source.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(plainCreate.results, [{ sessionId: ID, outcome: 'done' }]);
   assert.deepEqual(calls.find((c) => c[0] === 'create' && !c[2].temporary), ['create', 'tab', {}], 'an ordinary one is started without the option');
@@ -254,7 +254,7 @@ test('create with temporary starts a marked conversation and answers its id', as
   assert.deepEqual(off.calls.filter((c) => c[0] === 'create'), [], 'nothing is started');
 });
 
-test('delete with temporary: refused unless Agent Plus has registered it as temporary and nothing has it open or running', async () => {
+test('delete with temporary: refused unless Agent Tower has registered it as temporary and nothing has it open or running', async () => {
   const core = fakeCore();
   const records = [rec(ID), rec(KID, { parentId: ID }), rec(GRANDKID, { parentId: KID }), rec(OTHER)];
   const del = async (opts) => {

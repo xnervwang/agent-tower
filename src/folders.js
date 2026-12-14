@@ -1,11 +1,11 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/folders.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/folders.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * Whether a conversation's folder is in this window's workspace, and which rows of a plan wait on the user. Agent Plus
+ * Whether a conversation's folder is in this window's workspace, and which rows of a plan wait on the user. Agent Tower
  * filters Conversations with the first, and Claude Code Plus and Codex Plus each ship a copy.
  *
  * Paths are compared after resolving symbolic links, because VS Code can report a workspace folder as /home/<user>/...

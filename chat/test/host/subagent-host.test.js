@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The host's side of subagents and settings: a turn the agent began itself in the session manager, a subagent's session
- * kept from Agent Plus, the model-choice wrapper passing settings through, and the arguments of OpenCode subcommands.
+ * kept from Agent Tower, the model-choice wrapper passing settings through, and the arguments of OpenCode subcommands.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -18,7 +18,7 @@ const { vscode } = fake.create();
 fake.install(vscode);
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createLocks } = require('../../src/host/locks');
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { withModelChoice } = require('../../src/host/model-choice');
 const server = require('../../src/opencode/server');
 
@@ -38,7 +38,7 @@ const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
 async function managerWith(looking) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-sh-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-sh-'));
   dirs.push(dir);
   const made = [];
   const manager = createSessionManager({
@@ -76,12 +76,12 @@ test('in a tab the user is looking at, a turn the agent began itself leaves no u
   assert.strictEqual(manager.snapshot(A).unseen, false);
 });
 
-test("Agent Plus is not given a subagent's session even when a tab restored it", async () => {
+test("Agent Tower is not given a subagent's session even when a tab restored it", async () => {
   const rows = [{ sessionId: A, activity: 'stopped' }, { sessionId: CHILD, activity: 'stopped' }];
   const manager = { list: () => rows, has: () => true, panelOf: () => null };
-  const made = ap.createAgentPlusSource({ manager, planDir: () => '/p', logo: () => null, reveal: async () => true, openHere: async () => true, hidden: (id) => id === CHILD });
+  const made = ap.createAgentTowerSource({ manager, planDir: () => '/p', logo: () => null, reveal: async () => true, openHere: async () => true, hidden: (id) => id === CHILD });
   assert.deepStrictEqual((await made.source.listConversations()).map((c) => c.sessionId), [A]);
-  const broken = ap.createAgentPlusSource({ manager, planDir: () => '/p', logo: () => null, reveal: async () => true, openHere: async () => true, hidden: () => { throw new Error('x'); } });
+  const broken = ap.createAgentTowerSource({ manager, planDir: () => '/p', logo: () => null, reveal: async () => true, openHere: async () => true, hidden: () => { throw new Error('x'); } });
   assert.strictEqual((await broken.source.listConversations()).length, 2, 'a failing check hides nothing');
 });
 

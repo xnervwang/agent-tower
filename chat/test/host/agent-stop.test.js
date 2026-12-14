@@ -18,7 +18,7 @@ const startOf = (ticks) => Math.round((BTIME + ticks / 100) * 1000);
 /* This conversation's detached sleep 777 with what it started under it, a shell OpenCode (500) runs for it (501) with
    its children, another conversation's process, one whose environment cannot be read, and a zombie. */
 function fakeProc(t) {
-  const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-stop-'));
+  const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-stop-'));
   t.after(() => fs.rmSync(proc, { recursive: true, force: true }));
   fs.writeFileSync(path.join(proc, 'stat'), `cpu  1 2 3\nbtime ${BTIME}\nprocesses 9\n`);
   const mine = [`OPENCODE_SESSION_ID=${SESSION}`, 'HOME=/h'];

@@ -4,7 +4,7 @@ name: supervisor
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
-<!-- Source: vscode-agent-plus shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Acting as the user's supervisor
 

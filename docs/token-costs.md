@@ -1,6 +1,6 @@
 # Token costs
 
-Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations, for Claude Code conversations when you don't have Claude Code Plus installed, and for Codex conversations when you don't have Codex Plus installed. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
+Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Tower's own chat pages set up the same plugin for OpenCode conversations, for Claude Code conversations when you don't have Claude Code Plus installed, and for Codex conversations when you don't have Codex Plus installed. You choose which features run in the extensions and on the chat pages with one Agent Tower setting, the token mode; nothing the extensions show in VS Code uses tokens.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -10,16 +10,16 @@ The token mode entry in the status bar shows your current mode. Hover over it to
 
 The entry appears next to **Conversations**. Look for a dashboard icon beside the short name of your current mode, such as `All`.
 
-When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief, and wake-ups and detached-command notices in Codex conversations. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus's work plan plugin is not in Codex conversations.` appears only in a mode that adds something.
+When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Tower's chat pages, which add the work plan, the time-zone note and the conversation brief, and wake-ups and detached-command notices in Codex conversations. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Tower's work plan plugin is not in Codex conversations.` appears only in a mode that adds something.
 
 - `Token mode: <mode>`
 - `Adds to the agent's context: <features>`
 - `Left out: <features>`
-- `Agent Plus's work plan plugin is not in Codex conversations.`
+- `Agent Tower's work plan plugin is not in Codex conversations.`
 - `What the extensions show in VS Code costs no tokens.`
 - `Click to choose another mode.`
 
-You can also open the list of modes with **Agent Plus: Choose the Token Mode**. Choosing **Custom** opens the **Settings** editor at the per-feature settings for your installed extensions. Your choice applies across workspaces: `agentPlus.tokenMode` is a user setting and defaults to `all`.
+You can also open the list of modes with **Agent Tower: Choose the Token Mode**. Choosing **Custom** opens the **Settings** editor at the per-feature settings for your installed extensions. Your choice applies across workspaces: `agentTower.tokenMode` is a user setting and defaults to `all`.
 
 The features are described in [What each feature adds](#what-each-feature-adds).
 
@@ -34,15 +34,15 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 
 ## The first time
 
-When you first install Agent Plus or an extension that uses it, a trusted window shows this notice once:
+When you first install Agent Tower or an extension that uses it, a trusted window shows this notice once:
 
 `Some features add text to the agent's context and use tokens. Choose which <extensions> features run. You can change this later from the token mode entry in the status bar.`
 
-If you have only Agent Plus installed, the notice reads `Choose which Agent Plus features run.` If you have other extensions that use Agent Plus installed, it names them and Agent Plus, as in `Choose which Claude Code Plus and Agent Plus features run.`
+If you have only Agent Tower installed, the notice reads `Choose which Agent Tower features run.` If you have other extensions that use Agent Tower installed, it names them and Agent Tower, as in `Choose which Claude Code Plus and Agent Tower features run.`
 
 **Choose a Mode...** opens the list of modes, and **Learn More** opens this chapter. If you close the notice, **All features** stays selected and the notice does not appear again.
 
-After an upgrade from a version without token modes, Agent Plus selects **Custom** if you had changed a per-feature setting from its default, so that setting still applies.
+After an upgrade from a version without token modes, Agent Tower selects **Custom** if you had changed a per-feature setting from its default, so that setting still applies.
 
 ## Custom: each feature's own setting
 
@@ -58,15 +58,15 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
-| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan`, `agentPlus.chat.workPlan` |
-| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellClaudeYourTimeZone`, `agentPlus.chat.tellCodexYourTimeZone` |
-| Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when an update of the brief is due | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief`, `agentPlus.chat.conversationBrief` |
-| Wake-ups (Codex Plus, Codex conversations on the chat pages) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps`, `agentPlus.chat.codex.wakeUps` |
-| Detached-command notices (Claude Code Plus, Codex Plus, Codex conversations on the chat pages) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `claudeCodePlus.detachedEndNotices`, `codexPlus.detachedEndNotices`, `agentPlus.chat.codex.detachedEndNotices` |
+| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan`, `agentTower.chat.workPlan` |
+| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone`, `agentTower.chat.tellOpenCodeYourTimeZone`, `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone` |
+| Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when an update of the brief is due | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief`, `agentTower.chat.conversationBrief` |
+| Wake-ups (Codex Plus, Codex conversations on the chat pages) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps`, `agentTower.chat.codex.wakeUps` |
+| Detached-command notices (Claude Code Plus, Codex Plus, Codex conversations on the chat pages) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `claudeCodePlus.detachedEndNotices`, `codexPlus.detachedEndNotices`, `agentTower.chat.codex.detachedEndNotices` |
 | Image note | Where to save an image so that the extension's conversation page shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | On | On | No setting: on |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, which conversation leads it. Only while supervisors are in use | 300, plus 160 for each conversation managed; 1,200 the first time in a supervised conversation, then 320 | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
-| [Skill search](skill-search.md) | A note with the command that searches the skills the extension lists for the conversation: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: in Claude Code and Codex whenever the plugin is loaded (by default Codex lists it without its description), in OpenCode only while search is on. The results of each search the model runs | 420 for the note; 235 for the skill's description; 1,000 to 2,000 for each search | Off | `agentPlus.skillSearch` | `agentPlus.skillSearch` | `agentPlus.skillSearch` |
+| [Skill search](skill-search.md) | A note with the command that searches the skills the extension lists for the conversation: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: in Claude Code and Codex whenever the plugin is loaded (by default Codex lists it without its description), in OpenCode only while search is on. The results of each search the model runs | 420 for the note; 235 for the skill's description; 1,000 to 2,000 for each search | Off | `agentTower.skillSearch` | `agentTower.skillSearch` | `agentTower.skillSearch` |
 
 Each extension's handbook has the details of its own features, for example [Token costs for Claude Code Plus](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/token-costs.md).
 
@@ -80,8 +80,8 @@ In Claude Code and Codex, the change loads or unloads the work plan plugin and i
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.tokenMode` | `all` | Which features may add to the agent's context: `interface`, `essential`, `all` or `custom`; a user setting |
-| `agentPlus.skillSearch` | `auto` | Where skill search is on: `auto` (where the agent's list leaves skills out or cuts descriptions short), `on` or `off`; applies in every mode but **Interface features**, which turns search off; a user setting ([Skill search](skill-search.md)) |
+| `agentTower.tokenMode` | `all` | Which features may add to the agent's context: `interface`, `essential`, `all` or `custom`; a user setting |
+| `agentTower.skillSearch` | `auto` | Where skill search is on: `auto` (where the agent's list leaves skills out or cuts descriptions short), `on` or `off`; applies in every mode but **Interface features**, which turns search off; a user setting ([Skill search](skill-search.md)) |
 
 ## See also
 

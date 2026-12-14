@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-"""Codex's side of the work plan hooks in the plugin Agent Plus installs into Codex: its plugin data directory, how a
+"""Codex's side of the work plan hooks in the plugin Agent Tower installs into Codex: its plugin data directory, how a
 rollout line is read, its MCP server, and what it calls things. plan_common.py imports this module, which imports nothing
 from the plugin. It is this plugin's own, not a copy from shared/.
 """
@@ -11,15 +11,15 @@ import os
 import re
 
 AGENT = "Codex"
-SETTING_PREFIX = "agentPlus.chat"
-# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
+SETTING_PREFIX = "agentTower.chat"
+# The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it).
 SOURCE_ID = "codex"
 
 # Codex gives every plugin a data directory named <plugin>-<marketplace> under $CODEX_HOME/plugins/data, and puts it in
 # the hook's environment as PLUGIN_DATA. This is that same name spelled out, for a caller started outside a hook (the
 # MCP server, the row command run by hand). It is also the one directory the VS Code extension reads, so falling back to
 # it keeps the two halves looking at one place.
-PLUGIN_DIR_NAME = "agent-work-plan-agent-plus"
+PLUGIN_DIR_NAME = "agent-work-plan-agent-tower"
 DATA_ENV = ("PLUGIN_DATA", "CLAUDE_PLUGIN_DATA")
 
 
@@ -318,8 +318,8 @@ def remind_how(path):
 
 """Where a conversation is shown, and the folder it keeps its own files in (tell-reply-images.py)."""
 # The clients that started a conversation, as its rollout's first record names it, whose pages draw the images a reply
-# links to: Agent Plus's chat page and Codex's own VS Code panel. `codex exec` and the terminal client do not.
-PANEL_ORIGINATORS = ("agent_plus", "codex_vscode")
+# links to: Agent Tower's chat page and Codex's own VS Code panel. `codex exec` and the terminal client do not.
+PANEL_ORIGINATORS = ("agent_tower", "codex_vscode")
 META_FIELD = re.compile(r'"(originator|cwd)"\s*:\s*"((?:[^"\\]|\\.)*)"')
 # Enough of the first record to reach both fields, which Codex writes ahead of the long instructions.
 META_HEAD = 256 * 1024

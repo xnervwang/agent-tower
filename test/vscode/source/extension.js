@@ -5,20 +5,20 @@
 'use strict';
 /*
  * The conversation source of the window test (test/vscode/ui.js), loaded as a development extension. It goes by Codex
- * Plus's extension id and declares Codex Plus's five feature settings, because Agent Plus's token mode reads those
+ * Plus's extension id and declares Codex Plus's five feature settings, because Agent Tower's token mode reads those
  * settings only from extensions it knows.
  *
  * Each conversation is a webview tab of its own. Opening a conversation's tab marks its reply as seen, as Claude Code
  * and Codex do. ui.js changes the conversations by calling the object activate() returns, through the helper
  * extension's control folder.
  *
- * The plans are read from AGENT_PLUS_UI_PLANS, one <session id>.json each, which ui.js writes.
+ * The plans are read from AGENT_TOWER_UI_PLANS, one <session id>.json each, which ui.js writes.
  */
 const fs = require('fs');
 const path = require('path');
 const vscode = require('vscode');
 
-const VIEW = 'agentPlusTest.conversation';
+const VIEW = 'agentTowerTest.conversation';
 /* The session fields a conversation of the window test has unless it gives them: started an hour before its last
    message, its last reply then, and seen unless it is marked unseen. */
 const sessionDefaults = (c) => ({ createdAt: (c.lastActiveAt || Date.now()) - 3600e3, lastReplyAt: c.lastActiveAt,
@@ -26,7 +26,7 @@ const sessionDefaults = (c) => ({ createdAt: (c.lastActiveAt || Date.now()) - 36
 const NEW_TITLE = 'New conversation';
 
 function activate(context) {
-  const plans = process.env.AGENT_PLUS_UI_PLANS || path.join(context.globalStorageUri.fsPath, 'plans');
+  const plans = process.env.AGENT_TOWER_UI_PLANS || path.join(context.globalStorageUri.fsPath, 'plans');
   fs.mkdirSync(plans, { recursive: true });
   const folder = () => ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: '' } }).uri.fsPath;
   const changed = new vscode.EventEmitter();
@@ -56,8 +56,8 @@ function activate(context) {
 
   const html = (title) => `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"></head>`
     + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
-    + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><p>A stand-in conversation of the Agent Plus window test.</p></body></html>`;
-  /* A conversation's tab with the plan bar of shared/page/plan-bar.js under its title, drawn from Agent Plus's
+    + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><p>A stand-in conversation of the Agent Tower window test.</p></body></html>`;
+  /* A conversation's tab with the plan bar of shared/page/plan-bar.js under its title, drawn from Agent Tower's
      planSummary as the agents' own extensions draw it above their input box. */
   const PLAN_BAR = path.join(__dirname, '..', '..', '..', 'shared', 'page', 'plan-bar.js');
   const barHtml = (title, summary, lang) => {
@@ -67,7 +67,7 @@ function activate(context) {
       + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
       + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><div id="plan-bar-host" style="max-width: 680px; margin-top: 360px"></div>`
       + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar api = acquireVsCodeApi();`
-      + `var bar = agentPlusPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); },`
+      + `var bar = agentTowerPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); },`
       + ` onManaged: function (t) { api.postMessage({ type: 'managed', target: t }); },`
       + ` onConversation: function (t) { api.postMessage({ type: 'conversation', target: t }); },`
       + ` onOpen: function (x) { api.postMessage({ type: 'open', target: x || null }); } });`
@@ -106,12 +106,12 @@ function activate(context) {
       /* As the agents' own extensions answer the bar's clicks (Plan bar, The commands, in docs/protocol.md). */
       if (m && m.type === 'conversation') {
         state.conversationClicks.push(m.target);
-        Promise.resolve(vscode.commands.executeCommand('agentPlus.openConversation', m.target)).catch(() => {});
+        Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', m.target)).catch(() => {});
       }
       if (m && m.type === 'open') {
         state.openClicks.push(m.target);
         if (m.target && typeof m.target.row === 'string') {
-          Promise.resolve(vscode.commands.executeCommand('agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: id, row: m.target.row })).catch(() => {});
+          Promise.resolve(vscode.commands.executeCommand('agentTower.showWorkPlanOf', { sourceId: 'codex', sessionId: id, row: m.target.row })).catch(() => {});
         }
       }
     });
@@ -234,9 +234,9 @@ function activate(context) {
     },
   };
 
-  const api = vscode.extensions.getExtension('xnervwang.agent-plus');
-  const core = ((api && api.exports) || {}).agentPlus;
-  const result = core ? core.registerSource(source) : { accepted: false, reason: 'Agent Plus gave no interface' };
+  const api = vscode.extensions.getExtension('xnervwang.agent-tower');
+  const core = ((api && api.exports) || {}).agentTower;
+  const result = core ? core.registerSource(source) : { accepted: false, reason: 'Agent Tower gave no interface' };
   if (result.registration) context.subscriptions.push(result.registration);
   /* After Keep, a conversation is ordinary again and its tab loses the mark. */
   if (core && typeof core.onDidChangeTemporary === 'function') {
@@ -244,9 +244,9 @@ function activate(context) {
       for (const [id, p] of panels) { const c = id && list.get(id); if (!c) continue; if (c.temp && !core.isTemporary('codex', id)) delete c.temp; p.title = tabTitle(id, c); }
     }));
   }
-  context.subscriptions.push(vscode.commands.registerCommand('agentPlusTest.installPlugin', () => { state.ran.push('installPlugin'); }));
+  context.subscriptions.push(vscode.commands.registerCommand('agentTowerTest.installPlugin', () => { state.ran.push('installPlugin'); }));
 
-  /* A second source: once two are registered, Agent Plus draws each row with its agent's logo. */
+  /* A second source: once two are registered, Agent Tower draws each row with its agent's logo. */
   let other = null;
   const otherList = new Map();
   const otherChanged = new vscode.EventEmitter();
@@ -257,7 +257,7 @@ function activate(context) {
   context.subscriptions.push(thirdChanged);
   /* Stand-ins for Claude Code's and OpenCode's extensions in messages (docs/protocol.md, Messages between
      conversations): Claude Code with SendMessage as a channel of its own, on which a conversation in `quiet` has no
-     address, and OpenCode with Agent Plus's channel alone. Each keeps what is typed into its conversations,
+     address, and OpenCode with Agent Tower's channel alone. Each keeps what is typed into its conversations,
      and confirms a request from a conversation whose key is in `confirms`. */
   const messengers = { regs: [], answers: [], lists: { 'claude-code': [], 'opencode-plus': [] }, confirms: [], quiet: [] };
   const SEND_MESSAGE = 'claude-code-send-message';
@@ -445,7 +445,7 @@ function activate(context) {
     },
     supervisorCalled({ sessionId, tool, params, ago }) { supervisor.calls.push({ sessionId, tool, params, at: Date.now() - (ago || 1000) }); return true; },
     supervisorAnswers: () => supervisor.answers.slice(),
-    /* allConversations() as Agent Plus gives it, with 'none' where an entry has no supervises field. */
+    /* allConversations() as Agent Tower gives it, with 'none' where an entry has no supervises field. */
     everyone: () => core.allConversations().map((c) => ({ sourceId: c.sourceId, sessionId: c.sessionId, title: c.title,
       supervises: Object.prototype.hasOwnProperty.call(c, 'supervises') ? c.supervises : 'none' })),
     setOther(which, conversations) {
@@ -457,7 +457,7 @@ function activate(context) {
     },
     otherState: (which) => (which === 'opencode' ? thirdState : otherState),
     /* Sets fields on the state of source `which` (its Account & usage part, say) and fires its account change event, so
-       that Agent Plus reads it again. */
+       that Agent Tower reads it again. */
     configureOther(which, fields) {
       const st = which === 'opencode' ? thirdState : otherState;
       Object.assign(st, fields);

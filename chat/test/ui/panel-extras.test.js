@@ -76,19 +76,19 @@ test('a request answered in the page, or a turn that ends, takes its diff off th
 test('the title bar buttons are in package.json for those diffs only, and Fork shows where OpenCode can fork', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const title = pkg.contributes.menus['editor/title'];
-  const buttons = title.filter((m) => /^agentPlus.chat\.diff/.test(m.command));
-  assert.deepEqual(buttons.map((b) => b.command), ['agentPlus.chat.diffAllowOnce', 'agentPlus.chat.diffAllowInProject', 'agentPlus.chat.diffDeny']);
+  const buttons = title.filter((m) => /^agentTower.chat\.diff/.test(m.command));
+  assert.deepEqual(buttons.map((b) => b.command), ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffDeny']);
   for (const b of buttons) {
-    assert.equal(b.when, 'resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs');
-    assert.match(DIFF_SCHEME, /^agentpluschat-diff$/i, "the condition names the scheme the diffs are opened under");
+    assert.equal(b.when, 'resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs');
+    assert.match(DIFF_SCHEME, /^agenttowerchat-diff$/i, "the condition names the scheme the diffs are opened under");
     assert.match(b.group, /^navigation@/);
   }
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Deny']);
-  const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentPlus.chat.forkConversation').map((m) => [where, m.when]));
-  assert.deepEqual(fork.map((f) => f[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context', 'webview/context'], 'and in Agent Plus\'s list, as the source\'s own action');
-  for (const [, when] of fork) assert.match(when, /agentPlus.chat\.canFork/);
-  assert.ok(pkg.contributes.commands.some((c) => c.command === 'agentPlus.chat.showMcpServers' && c.title === 'Show MCP Servers'));
+  const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentTower.chat.forkConversation').map((m) => [where, m.when]));
+  assert.deepEqual(fork.map((f) => f[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context', 'webview/context'], 'and in Agent Tower\'s list, as the source\'s own action');
+  for (const [, when] of fork) assert.match(when, /agentTower.chat\.canFork/);
+  assert.ok(pkg.contributes.commands.some((c) => c.command === 'agentTower.chat.showMcpServers' && c.title === 'Show MCP Servers'));
 });
 
 test('rewinding: offered when a rewinder is given, it passes on the message and its position, and is refused while a turn runs', async () => {
@@ -360,7 +360,7 @@ test('media/composer.js without a page: Esc, the chimes, the ring\'s outline, im
   assert.equal(C.mapSummary({ shown: true, subagents: [{}], background: [{}, {}] }), '1 subagent · 2 commands');
 });
 
-test("the page loads Agent Plus's kit for the chimes before its own script, and the kit has the tones and chime() the page uses", () => {
+test("the page loads Agent Tower's kit for the chimes before its own script, and the kit has the tones and chime() the page uses", () => {
   const { panel, chat } = setup({}, []);
   assert.match(panel.webview.html, /media\/kit\.js"><\/script>\n<script src="[^"]*media\/composer\.js/);
   chat.dispose();

@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/skill-search.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/skill-search.py; sync-shared.js copies it, so edit it there.
 
 """List the skills a conversation can use that best match a few keywords.
 
@@ -10,7 +10,7 @@
 
 The model runs the command line that tell-skill-search.py puts in its note. The script reads the skill list that the
 extension writes beside the conversation's plan and ranks those skills with skillfind, kept as released in
-../vendor/skillfind (Agent Plus's shared/vendor/skillfind.json names the release). Each search goes into skillfind's
+../vendor/skillfind (Agent Tower's shared/vendor/skillfind.json names the release). Each search goes into skillfind's
 own search log, unless SKILLFIND_NO_LOG says not to.
 
 Results leave out the skill-search skill, which the model is already using.

@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([nobody, gone && [gone.format, gone.kind, gone.sourceId, gone.model, gone.effort, gone.by]],
       [{ taken: false }, [2, 'model', 'opencode-plus', 'm/b', 'low', BY]], 'a model request nobody takes is withdrawn');
     /* What earlier builds take: format 1, and format 2 of kind answer or close. */
-    eq((gone.format === 1) || (gone.format === 2 && ['answer', 'close'].includes(gone.kind)), false, 'so no earlier build of Agent Plus takes it');
+    eq((gone.format === 1) || (gone.format === 2 && ['answer', 'close'].includes(gone.kind)), false, 'so no earlier build of Agent Tower takes it');
     asker.dispose(); taker.dispose(); closer.dispose();
   }
 
@@ -122,7 +122,7 @@ module.exports = async ({ eq, tmp, root }) => {
       ['refused', 'name a model, an effort or both'], ['refused', 'name a model, an effort or both']],
     'a target without usable ids, a model that is not a short plain string, and nothing to change are refused');
     trusted = false;
-    eq((await set('here')).reason, 'Agent Plus changes nothing in Restricted Mode', 'nothing is changed in Restricted Mode');
+    eq((await set('here')).reason, 'Agent Tower changes nothing in Restricted Mode', 'nothing is changed in Restricted Mode');
     trusted = true; closing = true;
     eq((await set('here')).reason, 'this window is closing', 'nor while the window is closing');
     eq(said.some((x) => /^set model opencode-plus\/here \(shown here\): set$/.test(x)), true, 'the output channel has a line for each change');
@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const u = boot(root, tmp, { trusted: false });
     const n = boot(root, tmp, { views: false });
     eq([await u.api.setModel({ sourceId: 'opencode-plus', sessionId: 'a', model: 'm' }), await n.api.setModel({ sourceId: 'opencode-plus', sessionId: 'a', model: 'm' })].map((x) => [x.outcome, x.reason, Object.isFrozen(x)]),
-      [['refused', 'Agent Plus changes nothing in Restricted Mode', true], ['refused', 'nothing in this window uses Agent Plus', true]],
+      [['refused', 'Agent Tower changes nothing in Restricted Mode', true], ['refused', 'nothing in this window uses Agent Tower', true]],
       'in Restricted Mode, and without the views, it is refused');
     u.close(); n.close();
     eq(views !== null, true, 'the views were built');

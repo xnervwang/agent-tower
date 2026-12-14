@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Conversation sources registered by other extensions through `agentPlus.registerSource()` (docs/protocol.md). A
+ * Conversation sources registered by other extensions through `agentTower.registerSource()` (docs/protocol.md). A
  * source object belongs to another extension but runs in this process, so every read and call on it goes through get()
  * or call(), and nothing it does may throw out of here.
  *
@@ -16,14 +16,14 @@ const titleMarks = require('./title-marks');
 const waitReason = require('./wait-reason');
 
 /* The protocol major this build implements, the source majors it accepts, and the optional host capabilities it offers.
-   package.json repeats the first two under "agentPlus" so they can be read without running this code; the tests hold the
+   package.json repeats the first two under "agentTower" so they can be read without running this code; the tests hold the
    two together. The extension's marketplace major is PROTOCOL. */
 const PROTOCOL = 1;
 const ACCEPTS = [1];
 /* With 'allConversations' the interface has allConversations() and onDidChangeAllConversations (docs/protocol.md). With
    'waitingFor' a conversation's waitingFor is read and named in the notifications, and a source can call
-   announcesWaits(). 'planSummary' adds planSummary(), onDidChangePlanSummary and the commands agentPlus.showWorkPlanOf
-   and agentPlus.answerQuestionOf, for the plan bar a feature extension draws; 'deliver' and 'planPathOf' add the
+   announcesWaits(). 'planSummary' adds planSummary(), onDidChangePlanSummary and the commands agentTower.showWorkPlanOf
+   and agentTower.answerQuestionOf, for the plan bar a feature extension draws; 'deliver' and 'planPathOf' add the
    methods of those names. 'stewards' adds stewardOf() and onDidChangeStewards; a source that answers them lists it
    too. 'stewardList' adds stewardsOf(); the same onDidChangeStewards serves it. With 'stewardLead' the core keeps the
    `lead` mark of a source's stewardsOf() answer and puts the marked entry first. Sources

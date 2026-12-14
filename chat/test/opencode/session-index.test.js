@@ -45,7 +45,7 @@ test('a folder contains itself and the folders below it, and not a folder whose 
 });
 
 function setup(t, { service = null, pages = [], answers = {}, statuses = {}, refuse = '', http = false, clock = null } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-index-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-index-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const state = path.join(root, 'state');
   fs.mkdirSync(state);
@@ -137,7 +137,7 @@ test('the database is read again only after a write to it', async (t) => {
 /* Two windows' indexes over one database, whose private server writes the database each time it starts, as 2.4.1's
    does. */
 function twoWindows(t, clock = { at: 1e12 }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-reads-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-reads-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const state = path.join(root, 'state');
   fs.mkdirSync(state);
@@ -237,7 +237,7 @@ test('with no background service, a change made elsewhere waits until 30 seconds
    the database and returns the title in `ctl.title` at that time. It answers at once unless ctl.manual is set; then it
    waits until the test calls answer() on its entry in `runs`. write() is a write by someone else. */
 function sharedWindows(t, clock = { at: 1e12 }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-plus-chat-shared-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-shared-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const state = path.join(root, 'state');
   fs.mkdirSync(state);
@@ -492,7 +492,7 @@ test('a backend with its own records (the window tests\' fake) is read instead o
   assert.equal(calls.length + requests.length, 0);
 });
 
-test('a session started in a folder opened through a symbolic link is listed when Agent Plus asks with the real path', async (t) => {
+test('a session started in a folder opened through a symbolic link is listed when Agent Tower asks with the real path', async (t) => {
   const os = require('os');
   const fsx = require('fs');
   const base = fsx.realpathSync(fsx.mkdtempSync(path.join(os.tmpdir(), 'oc-real-')));

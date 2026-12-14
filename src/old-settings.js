@@ -19,13 +19,13 @@ const REQUEST_LIMIT = ['ask', 'raise', 'leave'];
    request limit is an application setting, which VS Code refuses to write to a workspace, so it is taken from the
    user's settings only. */
 const ADOPTED = [
-  { to: 'agentPlus.conversationsView', from: ['claudeCodeWorkPlan.conversations', 'claudeCodeExtras.conversations'],
+  { to: 'agentTower.conversationsView', from: ['claudeCodeWorkPlan.conversations', 'claudeCodeExtras.conversations'],
     takes: (v) => typeof v === 'boolean' },
-  { to: 'agentPlus.webviewRequestLimit', from: ['claudeCodeWorkPlan.webviewRequestLimit', 'claudeCodeExtras.webviewRequestLimit'],
+  { to: 'agentTower.webviewRequestLimit', from: ['claudeCodeWorkPlan.webviewRequestLimit', 'claudeCodeExtras.webviewRequestLimit'],
     takes: (v) => REQUEST_LIMIT.includes(v), only: 'Global' },
 ];
 const SCOPES = [['globalValue', 'Global', 'globalState'], ['workspaceValue', 'Workspace', 'workspaceState']];
-const DONE_KEY = 'agentPlus.oldSettingsAdopted';
+const DONE_KEY = 'agentTower.oldSettingsAdopted';
 
 const split = (key) => { const i = key.indexOf('.'); return [key.slice(0, i), key.slice(i + 1)]; };
 function inspect(vscode, key) {

@@ -14,7 +14,7 @@ The [status bar](notifications.md#the-status-bar-count) counts conversations tha
 
 ### Where is a conversation's plan file?
 
-In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan File**. Rows closed for more than a day can move to a second file beside the [plan file](work-plan.md#open-the-plan-file).
+In the **Work plan** view's title bar, select **Agent Tower: Open the Work Plan File**. Rows closed for more than a day can move to a second file beside the [plan file](work-plan.md#open-the-plan-file).
 
 ### My Claude Code or Codex tab stays blank.
 
@@ -26,19 +26,19 @@ Click the token mode entry in the status bar, which shows a dashboard icon and t
 
 ### Does it work over Remote-SSH?
 
-Yes. Install Agent Plus and the extension that uses it on the remote machine. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
+Yes. Install Agent Tower and the extension that uses it on the remote machine. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
 
 ### What happens to an archived conversation?
 
-You can still open the conversation from **Archived**. Agent Plus deletes it 90 days after you archive it or 90 days after its last message, whichever is later, unless the conversation is pinned, open, running or waiting for you. You can also [delete it by hand](archive-and-delete.md) sooner.
+You can still open the conversation from **Archived**. Agent Tower deletes it 90 days after you archive it or 90 days after its last message, whichever is later, unless the conversation is pinned, open, running or waiting for you. You can also [delete it by hand](archive-and-delete.md) sooner.
 
 ### How do I get back a conversation I just closed?
 
 Open **Recently closed** in the sidebar and choose the conversation. Right after you close it, you can also press Ctrl+Shift+T (Cmd+Shift+T on macOS) to [reopen the conversation](conversations.md#reopen-a-closed-conversation).
 
-### A row says "this version of Agent Plus does not know this state".
+### A row says "this version of Agent Tower does not know this state".
 
-A newer version of Agent Plus wrote the plan. Your version leaves that row out of the counts by state. Update Agent Plus; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
+A newer version of Agent Tower wrote the plan. Your version leaves that row out of the counts by state. Update Agent Tower; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
 
 ### Can I answer a question in another window's conversation?
 

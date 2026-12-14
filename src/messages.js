@@ -10,9 +10,9 @@
  * conversations it can reach or to send one a message.
  *
  * A source takes part by listing 'messages' in its features and giving `messaging` ({ generic, channels, addressOf,
- * instructionFor }) and `madeRequest(sessionId, kind, text, details)`. Agent Plus's own channel, 'agent-plus', sends
+ * instructionFor }) and `madeRequest(sessionId, kind, text, details)`. Agent Tower's own channel, 'agent-tower', sends
  * through deliver(), and a source receives on it with canDeliver and deliverAnswer. A native channel is one an agent
- * has of its own, such as Claude Code's SendMessage; Agent Plus never sends on one, it tells the sender's model how.
+ * has of its own, such as Claude Code's SendMessage; Agent Tower never sends on one, it tells the sender's model how.
  *
  * Any window can take a request, by renaming <key>.json to <key>.claimed, as long as the sender's source is registered
  * in it, since that source confirms the request. A window that shows the sender takes it at once and the others after
@@ -29,7 +29,7 @@ const { writeAtomic, privateDir } = require('./files');
 
 const DIR = 'messages';
 const FORMAT = 1;
-const GENERIC = 'agent-plus';
+const GENERIC = 'agent-tower';
 const KEY = /^[0-9a-z]{12,40}$/;
 const PAIRS = 'pairs.json';
 /* deliver() takes 20000 characters, and the first line goes before the text. */
@@ -85,7 +85,7 @@ function messagingOf(source) {
   };
 }
 
-/* Whether a source takes messages on Agent Plus's channel: it lists 'messages', so it can tell such messages from the
+/* Whether a source takes messages on Agent Tower's channel: it lists 'messages', so it can tell such messages from the
    user's own, and it can be handed text to type. */
 const receivesGeneric = (source) => !!source && sources.supports(source, 'messages')
   && typeof sources.get(source, 'deliverAnswer') === 'function' && typeof sources.get(source, 'canDeliver') === 'function';
@@ -108,7 +108,7 @@ function route(from, to) {
     const instruction = mine.instructionFor(c.id, address);
     if (instruction) return { channel: c.id, address, instruction };
   }
-  if (!mine.generic) return { channel: '', reason: `${from.label || from.sourceId}'s extension does not support sending messages through Agent Plus` };
+  if (!mine.generic) return { channel: '', reason: `${from.label || from.sourceId}'s extension does not support sending messages through Agent Tower` };
   if (to.source && !receivesGeneric(to.source)) {
     return { channel: '', reason: `${to.label || to.sourceId}'s extension does not take messages from other conversations; it may need updating` };
   }
@@ -197,7 +197,7 @@ function writeMax(home, max) {
 /* Why a message was not sent: the pair is at its limit. Python's messaging.limit_reason() says the same. */
 const limitReason = (n, max, other) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} in a row `
   + 'since the user last wrote in either of them. '
-  + `The limit is the agentPlus.messages.maxInARow setting, now ${max}`;
+  + `The limit is the agentTower.messages.maxInARow setting, now ${max}`;
 
 /* ── Requests ── */
 

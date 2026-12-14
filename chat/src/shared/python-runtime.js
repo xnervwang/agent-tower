@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/host/python-runtime.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/host/python-runtime.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
@@ -11,7 +11,7 @@
  * machine: macOS and Linux have it, the python.org installer for Windows provides `python` and the `py` launcher but no
  * `python3`, and a clean Windows has no Python at all. So the names are tried in turn (findPython), and for a machine
  * with none, python.org's embeddable build is offered - a zip of a complete interpreter that needs no installer and no
- * administrator, unpacked into the folder Agent Plus and its extensions share (src/files.js sharedHome), so that with
+ * administrator, unpacked into the folder Agent Tower and its extensions share (src/files.js sharedHome), so that with
  * both extensions installed it is fetched once.
  *
  * The plugin is already written for this: plan_path.py reads the launcher command out of hooks/launcher.json, and
@@ -98,7 +98,7 @@ function pythons(storage) {
   return PYTHONS.concat(got.map((exe) => [exe.replace(/\\/g, '/')]));
 }
 
-function fetchTo(url, file, hops = 5, agent = 'agent-plus') {
+function fetchTo(url, file, hops = 5, agent = 'agent-tower') {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { headers: { 'User-Agent': agent } }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && hops > 0) {
@@ -136,7 +136,7 @@ function unzip(zip, dir, run = cp.execFile) {
  * step leaves nothing that findPython could pick up and try to run. The temporary names carry the process id because
  * every window of the editor runs this code.
  */
-async function download(base = sharedHome(), { fetch = fetchTo, extract = unzip, userAgent = 'agent-plus' } = {}) {
+async function download(base = sharedHome(), { fetch = fetchTo, extract = unzip, userAgent = 'agent-tower' } = {}) {
   const b = build();
   if (!b) return { ok: false, said: 'There is no embeddable Python for this machine.' };
   const target = home(base, b);

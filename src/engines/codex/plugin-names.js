@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The names the work plan plugin for Codex goes by, and where Codex keeps what belongs to it, as Agent Plus installs it
+ * The names the work plan plugin for Codex goes by, and where Codex keeps what belongs to it, as Agent Tower installs it
  * and as Codex Plus left it. Codex names a plugin's data directory, its load setting and the keys of the trust in its
  * hooks after the plugin and its marketplace, so every one of these follows from the two names.
  *
@@ -12,13 +12,13 @@
  *                                                 [hooks.state."<plugin>@<marketplace>:hooks/hooks.json:..."]
  *   $CODEX_HOME/plugins/cache/<marketplace>/<plugin>/<version>/   Codex's copy of the plugin
  *   $CODEX_HOME/plugins/data/<plugin>-<marketplace>/              the plans, one <thread id>.json per conversation
- *   <home>/.agent-plus/marketplace/codex/                         the marketplace Agent Plus stages for Codex
+ *   <home>/.agent-tower/marketplace/codex/                         the marketplace Agent Tower stages for Codex
  */
 const os = require('os');
 const path = require('path');
 const switchRecord = require('../../switch-record');
 
-const MARKETPLACE = 'agent-plus';
+const MARKETPLACE = 'agent-tower';
 const PLUGIN = 'agent-work-plan';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 const DATA_DIR = `${PLUGIN}-${MARKETPLACE}`;
@@ -40,16 +40,16 @@ const LEGACY_BACKUP = /^agent-work-plan-plans-/;
 const dataRoot = (home) => path.join(home, 'plugins', 'data');
 const planDir = (home) => path.join(dataRoot(home), DATA_DIR);
 const cacheDir = (home, marketplace = MARKETPLACE) => path.join(home, 'plugins', 'cache', marketplace, PLUGIN);
-/* <home>/.agent-plus, the switch record's folder, unless `agentPlusHome` names another. */
-const agentPlusDir = (agentPlusHome) => switchRecord.homeDir(agentPlusHome);
-const stageDir = (agentPlusHome) => path.join(agentPlusDir(agentPlusHome), 'marketplace', 'codex');
+/* <home>/.agent-tower, the switch record's folder, unless `agentTowerHome` names another. */
+const agentTowerDir = (agentTowerHome) => switchRecord.homeDir(agentTowerHome);
+const stageDir = (agentTowerHome) => path.join(agentTowerDir(agentTowerHome), 'marketplace', 'codex');
 /* Where the conversation host copies Codex Plus's plans while Codex Plus still keeps them, so that they survive its
    uninstall, which may delete its data directory (CORE-DESIGN, "how old data moves"). */
-const precopyDir = (agentPlusHome) => path.join(agentPlusDir(agentPlusHome), 'migrate', PART, 'precopy');
-/* Where the plans are copied before Agent Plus removes its own plugin from Codex. */
-const backupRoot = (agentPlusHome) => path.join(agentPlusDir(agentPlusHome), 'backup');
+const precopyDir = (agentTowerHome) => path.join(agentTowerDir(agentTowerHome), 'migrate', PART, 'precopy');
+/* Where the plans are copied before Agent Tower removes its own plugin from Codex. */
+const backupRoot = (agentTowerHome) => path.join(agentTowerDir(agentTowerHome), 'backup');
 /* The CODEX_HOME a codex program started with `env` uses: its CODEX_HOME, else ~/.codex. */
 const codexHomeIn = (env = process.env, home = os.homedir()) => (env && env.CODEX_HOME) || path.join(home, '.codex');
 
 module.exports = { MARKETPLACE, PLUGIN, PLUGIN_ID, DATA_DIR, PART, LEGACY, LEGACY_BACKUP, dataRoot, planDir, cacheDir,
-  agentPlusDir, stageDir, precopyDir, backupRoot, codexHomeIn };
+  agentTowerDir, stageDir, precopyDir, backupRoot, codexHomeIn };

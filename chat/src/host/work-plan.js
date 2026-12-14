@@ -7,15 +7,15 @@
  * The work plan in this window. The plugin and the shared scripts are copied to where OpenCode finds them
  * (src/workplan).
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Plus's token mode
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } from Agent Tower's token mode
  *                 (src/shared/token-mode.js): Interface turns them off and sets unloaded, which the plugin treats as
- *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Plus's
- *                 agentPlus.skillSearch, off in Interface (skillSearchValue).
+ *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Tower's
+ *                 agentTower.skillSearch, off in Interface (skillSearchValue).
  *                 Essential keeps the plan and the time-zone note without the brief, All keeps all three, and in Custom
- *                 agentPlus.chat.workPlan, agentPlus.chat.conversationBrief and
- *                 agentPlus.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface: the chat page
+ *                 agentTower.chat.workPlan, agentTower.chat.conversationBrief and
+ *                 agentTower.chat.tellOpenCodeYourTimeZone decide. replyImages is on outside Interface: the chat page
  *                 draws the local images a reply links. Written at activation and on every change of those settings
- *                 and of agentPlus.skillSearch;
+ *                 and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
  *   launcher.json the Python found (src/shared/python-runtime.js). With none, the plugin adds nothing, and a row above
  *                 the plan says so; on Windows python.org's build is offered once per machine and Python version
