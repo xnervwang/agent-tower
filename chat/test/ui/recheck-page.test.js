@@ -114,6 +114,30 @@ test("a running subagent's card says its step, how long it has run and its token
   assert.match(PAGE, /const kind = AGENT === 'Claude Code' && e\.kind === 'command' \? TASK_WORDS\[e\.taskKind\] \|\| String\(e\.taskKind \|\| 'shell'\)\.replace\(\/_\/g, ' '\) : MAP_WORDS\[e\.kind\] \|\| e\.kind;/);
 });
 
+test("a subagent's details are laid out as the Claude Code panel's: its tokens with its time, its report before its prompt, and Open transcript where the engine names the file", () => {
+  const DETAIL = PAGE.slice(PAGE.indexOf('  function subDetail(e) {'), PAGE.indexOf('  function subFold('));
+  assert.match(DETAIL, /e\.startMs > 0 \? seconds\(\(e\.ended && e\.endMs > e\.startMs \? e\.endMs : hostNow\(\)\) - e\.startMs\) : '', C\.tokenText\(e\)\]\.filter\(Boolean\);/, 'how long and its tokens');
+  assert.ok(DETAIL.indexOf("if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));") < DETAIL.indexOf("out.push(subFold(`${e.key}:prompt`"), 'the report comes before the prompt');
+  assert.match(DETAIL, /if \(e\.transcript\) \{\n\s*const open = el\('button', 'map-act map-transcript', 'Open transcript'\);\n\s*open\.type = 'button';\n\s*open\.dataset\.path = e\.transcript;/);
+  assert.match(PAGE, /const transcript = e\.target\.closest\('\.map-transcript'\);\n\s*if \(transcript\) \{ api\.postMessage\(\{ type: 'openFile', path: transcript\.dataset\.path \|\| '', line: 0, col: 0 \}\); return; \}/);
+  assert.deepEqual([C.tokenText({ tokens: 11900 }), C.tokenText({ tokens: 950 }), C.tokenText({})], ['11.9k tokens', '950 tokens', '']);
+});
+
+test("the agent map carries a subagent's transcript, running and ended, from the engine's events", async () => {
+  const listeners = new Set();
+  const conv = { on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  const manager = createSessionManager({ makeConversation: async () => conv, info: async (id) => ({ id, cwd: '/w', status: 'idle' }), isLooking: () => false, now: () => 5000 });
+  await manager.open('s2');
+  const file = '/home/u/.claude/projects/-w/s2/subagents/agent-a1.jsonl';
+  fire({ type: 'subagent', childId: 'toolu_1', title: 'bg counter', status: 'running', toolId: 'toolu_1', transcript: file, at: 110 });
+  let m = mapOf(manager.snapshot('s2'), [], { signals: false, engine: false });
+  assert.deepEqual(m.subagents.map((s) => s.transcript), [file]);
+  fire({ type: 'subagent', childId: 'toolu_1', title: 'bg counter', status: 'done', toolId: 'toolu_1', summary: 'BGDONE', at: 130 });
+  m = mapOf(manager.snapshot('s2'), [], { signals: false, engine: false });
+  assert.deepEqual(m.subagents.map((s) => [s.ended, s.transcript]), [[true, file]], 'kept once it ended');
+});
+
 test("the agent map carries a running subagent's tokens and a background task's kind from the engine's events", async () => {
   const listeners = new Set();
   const conv = { on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };

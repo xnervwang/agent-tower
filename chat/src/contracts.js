@@ -158,7 +158,8 @@
  *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own; `tokens`, where the agent counts them, the tokens it has used so far, which
- *                    the agent map shows on its card. `permission.subagent` and `toolCall.subagent` name the subagent
+ *                    the agent map shows on its card, and `transcript`, the absolute path of the subagent's own
+ *                    transcript, which its details open. `permission.subagent` and `toolCall.subagent` name the subagent
  *                    a request came from.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
@@ -188,7 +189,7 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent,
- *     tokens?: number } |
+ *     tokens?: number, transcript?: string } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number }
  * )} AgentEvent
  */

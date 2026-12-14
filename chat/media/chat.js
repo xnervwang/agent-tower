@@ -5747,14 +5747,15 @@
   }
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
   const inputField = (item, name) => P.inputField(item && item.input, name);
-  /* A subagent's details, which take the list's place: how it is doing and for how long, its kind, its last step while
-     it works, the prompt it was given, its tool calls, its report once it ended with one, and the buttons that show its
-     call in the conversation and stop it. */
+  /* A subagent's details, which take the list's place, in the Claude Code panel's order: how it is doing, for how long
+     and its tokens, its kind, its last step while it works, its report once it ended with one, the prompt it was given,
+     its tool calls, and the buttons that show its call in the conversation, open its transcript where the engine names
+     the file, and stop it. */
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
     const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
-      e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : ''].filter(Boolean);
+      e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
     const kind = [typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
@@ -5768,6 +5769,7 @@
       now.append(el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last));
       out.push(now);
     }
+    if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
     const prompt = item && typeof item.prompt === 'string' ? item.prompt : inputField(item, 'prompt');
     if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], true));
     const tools = child && Array.isArray(child.entries) ? child.entries.filter((x) => x && x.kind === 'tool') : [];
@@ -5781,7 +5783,6 @@
       }
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
-    if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
     const acts = el('div', 'map-acts');
     if (row) {
       const show = el('button', 'map-act map-show', 'Show in conversation');
@@ -5789,6 +5790,13 @@
       show.dataset.item = row;
       show.title = 'Closes the map and shows the call that started it.';
       acts.append(show);
+    }
+    if (e.transcript) {
+      const open = el('button', 'map-act map-transcript', 'Open transcript');
+      open.type = 'button';
+      open.dataset.path = e.transcript;
+      open.title = 'Opens the record of its steps in an editor.';
+      acts.append(open);
     }
     if (!e.ended) acts.append(stopButton(e, 'Stop agent'));
     if (acts.childNodes.length) out.push(acts);
@@ -6099,6 +6107,8 @@
       copy.title = 'Copied';
       return;
     }
+    const transcript = e.target.closest('.map-transcript');
+    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0 }); return; }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';
