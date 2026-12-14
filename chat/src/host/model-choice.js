@@ -127,7 +127,7 @@ function withModelChoice(inner, deps) {
      plan mode proposed, Branch in new chat, and what its agent map reads and does (src/host/codex-map.js): its goal and
      its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
-     messages, Persistent mode, stopping every command it left running, the actions automatic review denied and
+     messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
      Sandbox and Skills dialogs with their edits, restarting its program, and auto mode's offer and cards
      (src/engines/claude/extras.js); its taking a queued message back or sending it at once. Absent when the engine's
@@ -150,6 +150,7 @@ function withModelChoice(inner, deps) {
     'forkThrough',
     'givenEffort',
     'goal',
+    'hasThread',
     'implementPlan',
     'info',
     'onGoal',

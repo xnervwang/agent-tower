@@ -1604,6 +1604,9 @@ function createConversation(opts) {
       if (!policy) return null;
       return mode === 'full-access';
     },
+    /* Whether Codex keeps a thread of the conversation: one opened from Codex's records, or one that has had a turn.
+       A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
+    hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
        profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
     policy() {
