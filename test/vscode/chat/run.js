@@ -44,9 +44,8 @@
  * (lib/page-rebuild.js). On the fake backend, one of the chat's conversations messages another with the plugin's
  * message_conversation tool, stand-ins for Claude Code Plus's and Codex Plus's conversations message it too
  * (lib/messages.js). On the fake backend too, one of the chat's conversations supervises another: it calls
- * supervise_list and supervise_relay, the test plays the Claude Code Plus window that takes the request and has Agent
- * Tower confirm it with the chat, and the other conversation shows it as a message its supervisor sent for the user
- * (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
+ * supervise_list and supervise_relay, Agent Tower in the window takes the request and confirms it with the chat, and
+ * the other conversation shows it as a message its supervisor sent for the user (lib/supervisors.js). Agent Tower's closeConversation() closes an idle conversation's tab, and a busy one's only when
  * the call is confirmed; resumeConversation() then reopens the idle one with a message, and the conversation replies
  * (lib/conversation-actions.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
@@ -163,7 +162,7 @@ const { KNOWN } = require('./lib/known');
 function cleanEnv(home, extra) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
-  /* With a home of its own the window finds Claude Code Plus's folder in it, which the supervisors step writes to. */
+  /* With a home of its own the window keeps Claude Code's folder in it too. */
   if (home) delete env.CLAUDE_CONFIG_DIR;
   const homes = !home ? {} : process.platform === 'win32'
     ? { HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') }
