@@ -151,7 +151,7 @@ const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
 const windowEntries = require('./src/shared/window-entries');
 const { writeAtomic } = require('./src/shared/files');
-const { keepClosedDraft } = require('./src/host/kept-drafts');
+const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
@@ -897,6 +897,7 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
+    const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     links.settingChanged();
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -928,7 +929,7 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || '')).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keepClosedDraft({ chat, chats, drafts, engine: conv.engine }); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -1009,6 +1010,8 @@ function start(context, log, gate, channel, core) {
   const refOf = (file, editor) => mentions.refFor(file, { folders: folderPaths(), ...selectedIn(file, editor) });
 
   const drafts = new Map();
+  /* The drafts of this window's pages, which outlive the extension host (src/host/kept-drafts.js). */
+  const draftRecord = createDraftRecord({ memo: context.workspaceState });
 
   /*
    * Agent Tower's prefill: brings conversation `id` to the front in this window, opening its tab as openSession() does.
@@ -1768,7 +1771,7 @@ function start(context, log, gate, channel, core) {
     nudge();
   });
   /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
-  const forgetDeleted = (id) => { drafts.delete(id); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); };
+  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
