@@ -13,10 +13,13 @@
  * and a transcript whose cwd is in neither does not count. A row found under the real path is given the cwd in the
  * form of the folder asked for, so that the folder's list keeps it. Without folders the list holds the LIST_MAX
  * transcripts written most recently in any project folder. A transcript is read again only when its size or
- * modification time changed. A conversation the engine runs reports its own status and times. Sessions no person
- * started (`claude -p`, `claude --bg`, daemon sessions; sessions.js kindOf) are left out before the list is cut. The
- * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
- * sent in from here is kept in a file of the engine's storage folder (sent-ids.js) and listed all the same.
+ * modification time changed. A conversation the engine runs reports its own status and times. In a folder's list,
+ * `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted apart
+ * from the user's, so that the session list shows them only when it is set to; the list without folders, which the
+ * conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. The program writes
+ * the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was sent in from
+ * here is kept in a file of the engine's storage folder (sent-ids.js) and listed as the user's all the same. A file
+ * under a project folder that cannot be read as a transcript is left out of the list and named in the log, once.
  *
  * Each channel's program keeps its conversations in its own Claude Code folder: CLAUDE_CONFIG_DIR from the extension's
  * environment with the channel's on top, else ~/.claude. The list, the transcripts and the processes are looked for in
@@ -118,6 +121,8 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const listeners = new Set();
   const summaries = new Map();
+  /* When the user last typed a message in each conversation open here, by conversation. */
+  const typedAt = new WeakMap();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
   const choices = createChoices({ dir: ctx.storageDir, log });
@@ -243,7 +248,12 @@ function createEngine(ctx = {}) {
        here. A host that opens the conversation without sending takes this for its last activity, not the moment it
        opened it; 0 for one with no message yet. */
     const since = Number(o.since) || 0;
-    Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
+    /* lastUserAt is when the user last typed a message (sessions.js notByUser): a message from another conversation, a
+       notice or a hand-off counts only towards lastActiveAt. */
+    let sentAt = Number(c.lastUserAt) || 0;
+    typedAt.set(c, sentAt);
+    Object.defineProperty(c, 'lastUserAt', { get: () => typedAt.get(c) || 0, set: (v) => { sentAt = Math.max(sentAt, Number(v) || 0); }, enumerable: true, configurable: true });
+    Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, sentAt, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
     const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options, send = c.send;
     /* A new conversation is named after its first message, as conversation.js names it, before its program starts. */
@@ -288,6 +298,7 @@ function createEngine(ctx = {}) {
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });
     /* The program has a message sent from here: the conversation is one of a chat page. */
     c.on((ev) => { if (!noted && ev.type === 'userMessage' && ev.synthetic !== true) { noted = true; sent.add(c.id); } });
+    c.on((ev) => { if (ev.type === 'userMessage' && ev.synthetic !== true && !sessions.notByUser(ev.text)) typedAt.set(c, Math.max(typedAt.get(c) || 0, Number(ev.at) || Date.now())); });
     c.on((ev) => {
       if (ev.type === 'turnStart' && first) { first = false; changed({}); }
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
@@ -337,7 +348,11 @@ function createEngine(ctx = {}) {
     for (const h of homes()) {
       for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
         const left = processes.left(id);
-        const places = list.filter((p) => p.machine || !left.includes(p.pid)).map((p) => sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) }));
+        const shown = list.filter((p) => p.machine || !left.includes(p.pid));
+        /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
+        const c = open.get(id);
+        const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
+        const places = shown.map((p) => { const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) }); if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid)); return e; });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
       }
     }
@@ -405,23 +420,29 @@ function createEngine(ctx = {}) {
     return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
   };
 
-  /* The transcripts of `folder` in home `h`, most recently written first, at most LIST_MAX of those whose cwd is in the
-     folder; background sessions are left out before they count, but for `keep(id)`. [{ t, cwd }], `cwd` the row's. */
+  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose cwd is in
+     the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf; `keep(id)`'s are the user's).
+     [{ t, cwd, kind }], `cwd` the row's. */
   const inFolder = (folder, h, keep) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
     const forms = [...new Set(projects.map((p) => p.folder))];
     const out = [];
-    for (const t of sessions.transcriptsIn(projects.map((p) => p.dir))) {
-      if (out.length >= LIST_MAX) break;
-      if (!keep(t.id) && sessions.isBackground(t.file)) continue;
+    const counted = { user: 0, background: 0 };
+    for (const t of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
+      if (counted.user >= LIST_MAX && counted.background >= LIST_MAX) break;
+      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
+      if (!kind || counted[kind] >= LIST_MAX) continue;
       const s = summary(t);
-      if (!s || (s.background && !keep(t.id))) continue;
-      if (sessions.inside(s.cwd, folder)) { out.push({ t, cwd: s.cwd }); continue; }
-      const real = forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
-      if (real) out.push({ t, cwd: path.join(folder, path.relative(real, s.cwd)) });
+      if (!s) continue;
+      const real = sessions.inside(s.cwd, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
+      if (!real) continue;
+      counted[kind]++;
+      out.push({ t, kind, cwd: real === folder ? s.cwd : path.join(folder, path.relative(real, s.cwd)) });
     }
     return out;
   };
+  /* A transcript a list leaves out because it cannot be read; the rest are listed as before. */
+  const skipped = (file, why) => log(`${file} is left out of the conversation list: ${why}`);
 
   const summary = (t) => {
     const key = `${t.size}:${t.mtimeMs}`;
@@ -461,18 +482,19 @@ function createEngine(ctx = {}) {
       const keep = (id) => open.has(id) || mine.has(id);
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
       if (folders.length) {
-        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd });
+        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
       } else {
-        for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep })) found.push({ t, h });
+        for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped })) found.push({ t, h });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         found = found.slice(0, LIST_MAX);
       }
-      for (const { t, h, cwd } of found) {
+      for (const { t, h, cwd, kind } of found) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
         const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        if (kind === 'background') row.kind = 'background';
         /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
         out.push(row);
