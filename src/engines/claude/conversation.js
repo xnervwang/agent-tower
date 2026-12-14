@@ -56,6 +56,14 @@
  * to it again. A slash command shows as the program starts on it, before what it says. sendNotice() sends a notice of the
  * engine's own as a turn the user did not ask for.
  *
+ * A new conversation asks the program for a title (generate_session_title) with the user's first typed message, and with
+ * the next ones until it has one, TITLE_ASKS times at most, as Claude Code's own panel does; the program keeps it in the
+ * transcript. A conversation renamed, or with a title in its transcript, asks no more. At the end of each turn the
+ * transcript's title, a rename or one Claude Code gave the conversation, is the conversation's (a `title` event).
+ *
+ * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
+ * command, its file, its address or pattern, or the question asked ('' when its input names none).
+ *
  * A copy (forkFrom) has no transcript of its own until the program has taken its first message. Until then its history
  * is the original's as it was where the copy was made, and what the original says after that is neither shown in the
  * copy nor copied into it; turns another process adds are looked for in the copy's own transcript only.
@@ -80,6 +88,11 @@ const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
+/* How many times a new conversation asks the program for a title, and how long the program has to answer. */
+const TITLE_ASKS = 3;
+const TITLE_WAIT_MS = 60000;
+/* How much of a waiting call's subject waitingInput gives. */
+const SUBJECT_MAX = 200;
 /* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
 const SETTINGS_WAIT_MS = 5000;
 /* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. A
@@ -153,6 +166,20 @@ function contentOf(text, extra) {
     ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: f.name || f.path.split(/[\\/]/).pop(), path: f.path })),
   ];
   return { blocks, attachments };
+}
+
+/*
+ * What a call that waits for the user is about (waitingInput): the path a read outside the project asks for, its
+ * command, file, address, pattern or task, the first question asked; '' when its input names none. One line, at most
+ * SUBJECT_MAX characters.
+ */
+function callSubject(req) {
+  const input = req && req.input && typeof req.input === 'object' ? req.input : {};
+  const first = Array.isArray(input.questions) && input.questions[0] ? input.questions[0].question : '';
+  const found = [req && req.blocked_path, input.command, input.file_path, input.notebook_path, input.url, input.pattern, input.path, input.description, first]
+    .find((v) => typeof v === 'string' && v.trim());
+  const line = found ? found.trim().split('\n')[0] : '';
+  return line.length > SUBJECT_MAX ? `${line.slice(0, SUBJECT_MAX)}…` : line;
 }
 
 /* AskUserQuestion's questions as a JSON Schema form, one enum property per question. */
@@ -349,11 +376,43 @@ function createConversation(opts) {
     if (jobTimer.unref) jobTimer.unref();
   };
 
-  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
-  const setStatus = (status, kind = '', tool = '') => {
-    const changed = conv.status !== status || conv.waitingKind !== kind;
-    conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool;
+  const conv = { id, engine: PROVIDER, cwd, title: '', status: 'idle', waitingTool: '', waitingInput: '', waitingKind: '', lastUserAt: 0, lastReplyAt: 0 };
+  const setStatus = (status, kind = '', tool = '', input = '') => {
+    const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
+    conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool; conv.waitingInput = input;
     if (changed) { try { onChange(); } catch (_) { /* heard */ } }
+  };
+  /* After a prompt was answered: the one still waiting, last asked, else the turn at work. */
+  const stillWaiting = () => {
+    const last = [...pendingAsks.values()].pop();
+    if (last) setStatus('waiting', last.isQuestion ? 'question' : last.isPlan ? 'plan' : 'permission', String(last.req.tool_name || ''), callSubject(last.req));
+    else if (conv.status === 'waiting') setStatus('working');
+  };
+  /* Whether the conversation has a title of its own (a rename, one the program gave it), and how many times it asked the
+     program for one: only a new conversation asks. */
+  const fresh = !forkFrom && (!existing || opts.unsent === true);
+  let titled = false;
+  let titleAsks = 0;
+  /* Moves on with each rename, so that a title asked for before one is not taken. */
+  let titleEpoch = 0;
+  const askTitle = (e) => {
+    if (!fresh || titled || titleAsks >= TITLE_ASKS || e.notice || /^\s*\//.test(e.text) || !String(e.text || '').trim() || sessions.notByUser(e.text) || !proto || proto.closed) return;
+    titleAsks += 1;
+    const epoch = titleEpoch;
+    proto.request('generate_session_title', { description: e.text, persist: true }, { timeout: TITLE_WAIT_MS }).then((r) => {
+      const t = r && typeof r.title === 'string' ? r.title.trim() : '';
+      if (!t || titled || epoch !== titleEpoch) return;
+      titled = true;
+      emit({ type: 'title', title: t });
+    }, () => {});
+  };
+  /* The title the transcript holds, a rename or Claude Code's own, read at the end of a turn. */
+  const titleOfTranscript = () => {
+    const file = ownTranscript();
+    const s = file ? sessions.summarize(file) : null;
+    if (!s || (s.titleFrom !== 'custom' && s.titleFrom !== 'ai') || !s.title) return;
+    titled = true;
+    if (s.title !== conv.title) emit({ type: 'title', title: s.title });
   };
 
   const emit = (ev) => {
@@ -391,6 +450,7 @@ function createConversation(opts) {
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
     for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
+    if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
@@ -561,11 +621,11 @@ function createConversation(opts) {
     const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision }
       : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}) });
     pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan });
-    setStatus('waiting', isQuestion ? 'question' : isPlan ? 'plan' : 'permission', String(req.tool_name || ''));
+    setStatus('waiting', isQuestion ? 'question' : isPlan ? 'plan' : 'permission', String(req.tool_name || ''), callSubject(req));
     signal.addEventListener('abort', () => {
       if (!pendingAsks.delete(requestId)) return;
       emit(settled(isQuestion ? 'cancel' : 'deny'));
-      if (!pendingAsks.size && conv.status === 'waiting') setStatus('working');
+      stillWaiting();
     });
     const toolId = req.tool_use_id ? String(req.tool_use_id) : undefined;
     if (isQuestion) {
@@ -580,7 +640,7 @@ function createConversation(opts) {
     pendingAsks.delete(requestId);
     ask.resolve(response);
     emit(ask.settled(decision, choice));
-    if (!pendingAsks.size && conv.status === 'waiting') setStatus('working');
+    stillWaiting();
     return true;
   };
 
@@ -748,7 +808,7 @@ function createConversation(opts) {
       if (proto && !proto.closed && proc !== ending && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
         inbox.set(e.uuid, e);
         /* When the program is gone, its exit sends the message again. */
-        write(e);
+        if (write(e)) askTitle(e);
         return;
       }
       const turnId = turnOf(e);
@@ -786,6 +846,7 @@ function createConversation(opts) {
       inbox.set(e.uuid, e);
       c.sent = true;
       if (!write(e)) failTurn('Claude Code is not running.');
+      else askTitle(e);
     };
     queue = queue.then(run, run).then(() => {}, () => {});
   };
@@ -1076,6 +1137,8 @@ function createConversation(opts) {
   conv.rename = async (title) => {
     const t = String(title || '').trim();
     if (!t) throw new Error('A title cannot be empty.');
+    titled = true;
+    titleEpoch += 1;
     if (proto && !proto.closed && filed) await proto.request('rename_session', { title: t, source: 'host', session_id: id });
     else {
       const file = sessions.transcriptOf(id, { cwd, env: here() });
@@ -1215,7 +1278,7 @@ function createConversation(opts) {
   if (existing) {
     const file = sessions.transcriptOf(id, { cwd, env: here() });
     const s = file ? sessions.summarize(file) : null;
-    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; }
+    if (s) { conv.title = s.title; conv.lastReplyAt = s.lastReplyAt || s.lastActiveAt; conv.lastUserAt = s.lastUserAt; titled = s.titleFrom === 'custom' || s.titleFrom === 'ai'; }
   }
   if (forkFrom) {
     const file = sessions.transcriptOf(forkFrom, { cwd, env: here() });
@@ -1225,4 +1288,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, unusable, EFFORT_NAMES, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

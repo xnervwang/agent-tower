@@ -510,7 +510,7 @@ function createEngine(ctx = {}) {
         if (!row && c.running()) { row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: c.lastUserAt, lastActiveAt: Math.max(c.lastUserAt, c.lastReplyAt) }; out.unshift(row); }
         if (!row) continue;
         row.status = c.status;
-        if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
+        if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool, ...(c.waitingInput ? { input: c.waitingInput } : {}) };
         row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
         /* A turn that runs has not answered yet. */
         if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);

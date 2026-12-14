@@ -18,7 +18,8 @@ const path = require('path');
  * that transcript, to the record --resume-session-at names when given; with --fork-session it writes, once it takes
  * its first message, the records it goes on from into the transcript of --session-id, and goes on there. Each start
  * appends its arguments and pid to FAKE_FORK_LOG, and the MCP servers its initialize request names; FAKE_STDERR is
- * written to its error output as it starts.
+ * written to its error output as it starts. Asked for a title (generate_session_title), it logs the description and
+ * answers FAKE_TITLE, which it keeps in the transcript as Claude Code keeps a title it made, or no title without one.
  */
 function forkingProgram() {
   const fs = require('fs');
@@ -83,6 +84,12 @@ function forkingProgram() {
       ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', description: 'The default model', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }],
         current_permission_mode: 'default', account: {}, claude_code_version: '2.1.346', pid: process.pid });
     } else if (req.subtype === 'get_settings') ok({ effective: {}, sources: [], applied: { model, effort: 'medium' } });
+    else if (req.subtype === 'generate_session_title') {
+      if (process.env.FAKE_FORK_LOG) fs.appendFileSync(process.env.FAKE_FORK_LOG, `${JSON.stringify({ pid: process.pid, titleAsked: req.description, persist: req.persist })}\n`);
+      const title = process.env.FAKE_TITLE || null;
+      if (title && req.persist) write({ type: 'ai-title', aiTitle: title });
+      ok({ title });
+    }
     else ok({});
   };
   let buf = '';
@@ -135,6 +142,35 @@ module.exports = async ({ eq, tmp, root }) => {
       'a copy of the whole conversation goes on from its last user or assistant record, not a subagent\'s or a system one; the replay and the typed messages end with the record `through` names');
   }
 
+  /* A subagent started in the background ends, in the replay, with the notice of its task and the report it handed back */
+  {
+    const file = path.join(tmp('claude-bg-agent'), 'b0b0b0b0-0000-4000-8000-000000000000.jsonl');
+    const at = (s) => `2026-12-01T09:00:${String(s).padStart(2, '0')}.000Z`;
+    const rec = (o) => JSON.stringify({ isSidechain: false, sessionId: 'b0b0b0b0-0000-4000-8000-000000000000', ...o });
+    const call = (id, s, desc) => rec({ type: 'assistant', uuid: `a-${id}`, timestamp: at(s), message: { model: 'claude-x', id: `m-${id}`, role: 'assistant', stop_reason: 'tool_use',
+      content: [{ type: 'tool_use', id, name: 'Agent', input: { description: desc, prompt: 'p', run_in_background: true } }] } });
+    const launched = (id, s, agentId) => rec({ type: 'user', uuid: `r-${id}`, timestamp: at(s), toolUseResult: { isAsync: true, status: 'async_launched', agentId, description: 'd' },
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: 'Async agent launched successfully.' }] }] } });
+    const said = (s, text) => rec({ type: 'assistant', uuid: `s-${s}`, timestamp: at(s), message: { model: 'claude-x', id: `m-s${s}`, role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text }] } });
+    const handback = (s, agentId, report) => rec({ type: 'user', uuid: `h-${s}`, timestamp: at(s), turnOrigin: 'peer',
+      origin: { kind: 'peer', from: agentId, senderTaskId: agentId, handback: true, handbackReportText: report, name: 'general-purpose' },
+      message: { role: 'user', content: `Another Claude session sent a message:\n<agent-message from="${agentId}">${report}</agent-message>` } });
+    const notice = (s, id, agentId, status, verb, result) => rec({ type: 'user', uuid: `n-${s}`, timestamp: at(s), origin: { kind: 'task-notification' },
+      message: { role: 'user', content: `<task-notification>\n<task-id>${agentId}</task-id>\n<tool-use-id>${id}</tool-use-id>\n<status>${status}</status>\n<summary>Agent "${verb}"</summary>\n<result>${result}</result>\n</task-notification>` } });
+    fs.writeFileSync(file, [
+      rec({ type: 'user', uuid: 'u-1', timestamp: at(1), message: { role: 'user', content: [{ type: 'text', text: 'Start three helpers' }] } }),
+      call('t1', 2, 'Count files'), launched('t1', 3, 'agent1'), call('t2', 4, 'Read logs'), launched('t2', 5, 'agent2'), call('t3', 6, 'Never ends'), launched('t3', 7, 'agent3'),
+      said(8, 'They run in the background.'),
+      handback(10, 'agent1', 'There are 12 files.'), said(11, 'Twelve files.'),
+      notice(12, 't1', 'agent1', 'completed', 'Count files" finished', 'This agent\'s report was delivered to you as a message from "agent1".'),
+      notice(14, 't2', 'agent2', 'failed', 'Read logs" failed', 'No such file: logs.txt'),
+    ].join('\n') + '\n');
+    const evs = (await H.historyOf(file)).filter((e) => e.type === 'subagent' && !e.event).map((e) => [e.childId, e.status, e.title, e.summary || '', e.error || '']);
+    eq(evs, [['t1', 'running', 'Count files', '', ''], ['t2', 'running', 'Read logs', '', ''], ['t3', 'running', 'Never ends', '', ''],
+      ['t1', 'done', 'Count files', 'There are 12 files.', ''], ['t2', 'failed', 'Read logs', 'No such file: logs.txt', 'No such file: logs.txt'], ['t3', 'stopped', 'Never ends', '', '']],
+    'a subagent in the background is not over when its call says it was launched: it ends with its task\'s notice, with the report it handed back or the notice\'s own, and one never ended is stopped at the end');
+  }
+
   const engine = createEngine({ env, storageDir: tmp('claude-fork-store'), channels, log: () => {} });
   try {
     /* A copy made while the original's program runs, and the original going on after it */
@@ -184,7 +220,12 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* Starting the program: a program that is not there, its error output, the editor's tools, an older program */
   {
-    const { unusable, EFFORT_NAMES } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+    const { unusable, callSubject, EFFORT_NAMES } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
+    eq([callSubject({ tool_name: 'Bash', input: { command: 'make all\nmake test', description: 'Build' } }), callSubject({ tool_name: 'Edit', input: { file_path: '/w/a.js', old_string: 'x', new_string: 'y' } }),
+      callSubject({ tool_name: 'Read', input: { file_path: '/w/b.txt' }, blocked_path: '/etc/b.txt' }), callSubject({ tool_name: 'WebFetch', input: { url: 'https://example.com/x', prompt: 'p' } }),
+      callSubject({ tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Which colour?' }] } }), callSubject({ tool_name: 'ExitPlanMode', input: {} }), callSubject({ tool_name: 'Bash', input: { command: 'x'.repeat(300) } }).length],
+    ['make all', '/w/a.js', '/etc/b.txt', 'https://example.com/x', 'Which colour?', '', 201],
+    'what a waiting call is about: the first line of its command, its file, the path outside the project it reads, its address, the question asked; nothing for a call without one; long ones cut');
     const dir = tmp('claude-start-files');
     const plain = path.join(dir, 'plain.txt');
     fs.writeFileSync(plain, 'not a program');
@@ -220,6 +261,47 @@ module.exports = async ({ eq, tmp, root }) => {
         'each line of the program\'s error output goes to the log, the last unended one when the program exits; initialize names the editor\'s tools to the program');
     } finally {
       await e2.dispose();
+    }
+
+    /* A title for a new conversation, asked of the program as Claude Code's own panel asks it */
+    {
+      const e4 = createEngine({ env, storageDir: tmp('claude-title-store'), log: () => {},
+        channels: () => [{ name: 'Titled', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log, FAKE_TITLE: 'Counting the files' } },
+          { name: 'Untitled', program: process.execPath, args: [fake], env: { FAKE_FORK_LOG: log } }] });
+      try {
+        const n = records().length;
+        const c = await e4.createSession(cwd, { channel: 'Titled' });
+        const titles = [];
+        c.on((ev) => { if (ev.type === 'title') titles.push(ev.title); });
+        await withTimeout(c.send('How many files are in this folder?'), 20000, 'the first message of a new conversation');
+        await new Promise((r) => setTimeout(r, 300));
+        await withTimeout(c.send('And in the one above?'), 20000, 'its second message');
+        await new Promise((r) => setTimeout(r, 300));
+        const asked = records().slice(n).filter((r) => r.titleAsked !== undefined);
+        const row = (await e4.listSessions()).find((r) => r.id === c.id);
+        eq([asked.map((r) => [r.titleAsked, r.persist]), titles, c.title, row && row.title], [[['How many files are in this folder?', true]], ['Counting the files'], 'Counting the files', 'Counting the files'],
+          'a new conversation asks the program for a title with its first message and takes it; once it has one it asks no more, and the list shows it');
+
+        const m = records().length;
+        const d = await e4.createSession(cwd, { channel: 'Untitled' });
+        for (const t of ['one', 'two', 'three', 'four']) await withTimeout(d.send(t), 20000, `untitled message ${t}`);
+        await new Promise((r) => setTimeout(r, 300));
+        eq(records().slice(m).filter((r) => r.titleAsked !== undefined).map((r) => r.titleAsked), ['one', 'two', 'three'],
+          'without an answer it asks again with the next messages, three times in all');
+
+        fs.appendFileSync(fileOf(d.id), `${JSON.stringify({ type: 'custom-title', customTitle: 'Renamed in a terminal', sessionId: d.id })}\n`);
+        const seen = [];
+        d.on((ev) => { if (ev.type === 'title') seen.push(ev.title); });
+        await withTimeout(d.send('five'), 20000, 'the turn after a rename elsewhere');
+        eq([seen, d.title], [['Renamed in a terminal'], 'Renamed in a terminal'], 'at the end of a turn the transcript\'s rename is the conversation\'s title');
+
+        const k = records().length;
+        const resumed = await e4.session(c.id);
+        await withTimeout(resumed.send('Once more'), 20000, 'a message to a conversation with a title');
+        eq(records().slice(k).filter((r) => r.titleAsked !== undefined).length, 0, 'a conversation that has a title asks for none');
+      } finally {
+        await e4.dispose();
+      }
     }
 
     if (process.platform !== 'win32') {

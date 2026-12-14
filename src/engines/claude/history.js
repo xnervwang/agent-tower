@@ -44,8 +44,11 @@
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
- * did not finish. Records of subagents kept in the main transcript (isSidechain) and the ones Claude Code adds for the
- * model only (isMeta) are not part of the conversation shown.
+ * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
+ * it was launched: it ends with the notice of its task (<task-notification>), done, failed or stopped as that says, its
+ * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
+ * transcript does not end is stopped at its end. Records of subagents kept in the main transcript (isSidechain) and
+ * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
 const path = require('path');
@@ -72,6 +75,10 @@ const WINDOW = 200000;
 /* The price of a token of each kind, as a share of an input token's; Anthropic's prices keep these ratios. */
 const WEIGHTS = Object.freeze({ input: 1, output: 5, cacheRead: 0.1, cache5m: 1.25, cache1h: 2 });
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
+/* How the notice of a subagent's task names its end, and the <result> it has when the report came as a message. */
+const TASK_ENDS = Object.freeze({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' });
+const AGENT_ENDED = /^Agent "([\s\S]*)" (?:finished|failed|was stopped)/;
+const REPORT_ELSEWHERE = /^This agent's report was delivered to you as a message/;
 /* What a record holds when the replay reads it; other records are skipped unparsed. */
 const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"'];
 
@@ -434,6 +441,28 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
      and whether its last call asked for tools. */
   let turnUsage = null, turnModel = '', turnRequested = '', costSum = 0, costKnown = true, priced = new Set(), answered = false, working = false;
   const callsOpen = new Map();
+  /* The subagents started in the background that have not ended, by the id of their call: { title }; and the reports
+     subagents handed back, by their agent id. */
+  const inBackground = new Map();
+  const reports = new Map();
+  const tagOf = (text, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text); return m ? m[1].trim() : ''; };
+  /* The `subagent` event that ends a subagent from the notice of its task, the record `r`; null for another task's. */
+  const backgroundEnd = (r) => {
+    const text = userText(contentOf(r));
+    const toolId = tagOf(text, 'tool-use-id');
+    const known = inBackground.get(toolId);
+    const summary = tagOf(text, 'summary');
+    const named = AGENT_ENDED.exec(summary);
+    if (!toolId || (!known && !named)) return null;
+    inBackground.delete(toolId);
+    const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
+    const result = tagOf(text, 'result');
+    const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId };
+    if (report) ev.summary = report;
+    if (status === 'failed' && (report || summary)) ev.error = report || summary;
+    return ev;
+  };
 
   const addCost = (key, model, usage) => {
     if (!usage || priced.has(key)) return;
@@ -553,6 +582,9 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
     if (SYNTHETIC.has(o)) {
       flushCompaction();
       if (o === 'subagent-report' && !agents) agents = await subagentsOf(file);
+      const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
+      if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
+      if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); }
       const ev = syntheticMessage(r, o, at, { title: titleOf, dir });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
@@ -612,7 +644,9 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
         const c = callsOpen.get(id);
         if (c) {
           callsOpen.delete(id);
-          out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
+          const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
+          if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
+          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id });
         }
       }
     }
@@ -620,6 +654,7 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
   flushCompaction();
   end();
   release();
+  for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
   /* The turns shown cost less than the whole conversation when earlier ones are left out, or when the session paid
      for calls no turn made (titles, compaction): that part comes first, so that the cost the last reply shows is the
      session's as Claude Code counts it. */
