@@ -12,8 +12,8 @@
  * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
- * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host; the setting goes back
- * off.
+ * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
+ * no other by itself; the setting goes back off.
  */
 const cp = require('child_process');
 const path = require('path');
@@ -125,10 +125,14 @@ async function run(t) {
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on.
+  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
+  //      window counts the host it starts (H4 counts on that).
+  const startsThen = await ext('return api.test.hostStarts();');
   call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
   check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
+  const startsNow = await ext('return api.test.hostStarts();');
+  check(Number.isInteger(startsThen) && Number.isInteger(startsNow) && startsNow > startsThen, 'the window counts the host it started', { startsThen, startsNow });
   if (f) {
     await f.fill('#input', 'Say: after the restart');
     await f.press('#input', 'Enter');
@@ -150,8 +154,13 @@ async function run(t) {
     { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
-  //     when the window came back, so the count is the host's.
+  //     when the window came back, so the count is the host's. Afterwards the window starts no other host by itself:
+  //     the session list, read again as it is when the host's conversations close, keeps its rows and starts none.
   const n = ((await askHost('conversations', { d }).catch(() => null)) || []).length;
+  const was = hostProcesses(base);
+  const startsBefore = await ext('return api.test.hostStarts();');
+  const ids = (rows) => (Array.isArray(rows) ? rows.map((r) => r.id).sort().join() : null);
+  const listedBefore = ids(await ext('return api.test.sessions();').catch(() => null));
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
   call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
   const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
@@ -159,8 +168,13 @@ async function run(t) {
   await shot('ah2-stop-background', { features: ['background conversations', 'stop'],
     expect: `A dialog in the middle of the window: "Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?", a line saying none of them is doing anything (or naming those that are and what each is doing), and Stop and Cancel buttons.` });
   await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
-  const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-  check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
+  const gone = was.length === 1 ? await until(() => (!hostProcesses(base).some((h) => h.pid === was[0].pid) ? true : null), 20000) : null;
+  check(!!gone, 'after Stop the host process is gone', { was, now: hostProcesses(base) });
+  const listedAfter = ids(await ext('return api.test.sessions();').catch(() => null));
+  const startsAfter = await ext('return api.test.hostStarts();');
+  const left = hostProcesses(base);
+  check(Number.isInteger(startsBefore) && startsAfter === startsBefore && left.length === 0 && !!listedBefore && listedAfter === listedBefore,
+    'and the window starts no other: its session list, read again, keeps its rows', { startsBefore, startsAfter, left, listedBefore, listedAfter });
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
   await setting('agentTower.chat.runInBackground', false);
   await reloaded();
