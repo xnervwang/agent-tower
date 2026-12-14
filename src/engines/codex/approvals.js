@@ -264,7 +264,7 @@ function create(api) {
         const conv = row && api && api.open ? api.open.get(id) : null;
         if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
       }
-      else if (method === 'thread/deleted' || method === 'thread/closed') denied.delete(id);
+      else if (method === 'thread/deleted') denied.delete(id);
     },
     conversation(conv) {
       const id = String(conv.id);
