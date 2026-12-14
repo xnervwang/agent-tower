@@ -21,12 +21,18 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 }
+/* The sections stay in view while the page scrolls, as Codex's navigation does. */
 #nav {
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
   width: 192px;
+  position: sticky;
+  top: 24px;
+  align-self: flex-start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 .nav-item {
   display: flex;
@@ -303,4 +309,182 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .bar-fill.low {
   background: var(--vscode-editorWarning-foreground, var(--vscode-button-background));
+}
+
+/* The primary button, Plugins' Add. */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.secondary.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.head-side {
+  position: relative;
+}
+
+/* General's choices: two or three side by side, or a list. */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.seg-item {
+  padding: 3px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.seg-item:hover {
+  color: var(--vscode-foreground);
+}
+.seg-item.on {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-foreground);
+}
+.pick {
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-dropdown-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  font: inherit;
+}
+
+/* The tabs over MCP servers and Plugins, with their counts, and the search field at their right. */
+.tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+.tab {
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tab.on {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-foreground);
+}
+.tab-count {
+  opacity: 0.8;
+}
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: min(224px, 40%);
+  padding: 3px 10px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-input-background);
+}
+.search .codicon {
+  color: var(--muted);
+}
+.search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+/* A source of hooks folded into one line: its name and count, its issues and a chevron; it opens to its hooks. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fold-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.issues {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.issues .codicon {
+  color: var(--vscode-editorWarning-foreground);
+}
+.fold-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 0;
+}
+
+/* The Add menu under its button. */
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--vscode-menu-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.menu-item {
+  padding: 5px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-menu-selectionForeground, inherit);
 }
