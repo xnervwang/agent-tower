@@ -183,7 +183,7 @@
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
- *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
+ *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number }

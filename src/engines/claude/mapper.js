@@ -925,9 +925,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 }
 
+/* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
+   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
-    .map((c) => ({ name: c.name, description: String(c.description || '') }));
+    .map((c) => {
+      const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
+      return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };
+    });
 }
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
