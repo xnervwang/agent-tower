@@ -87,6 +87,9 @@
   const searchIcon = () => {
     const s = document.createElementNS(SVG, 'svg');
     s.setAttribute('viewBox', '0 0 16 16');
+    /* Its size is written on it too, so that it stays small while the stylesheet is not applied. */
+    s.setAttribute('width', '16');
+    s.setAttribute('height', '16');
     s.setAttribute('class', 'sl-icon');
     s.setAttribute('aria-hidden', 'true');
     for (const d of ['M7 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8z', 'M10 10l3.5 3.5']) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.appendChild(p); }
