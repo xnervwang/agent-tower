@@ -1192,7 +1192,16 @@ function start(context, log, gate, channel, core) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
     }
-    try { s = await making; } catch (e) { usedEngine(engine, e); fail('A new conversation could not be started', e); return ''; }
+    try { s = await making; } catch (e) {
+      usedEngine(engine, e);
+      /* Codex starts no conversation without a folder; its own page says so in these words. */
+      if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
+        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, 'OK')).catch(() => {});
+        return '';
+      }
+      fail('A new conversation could not be started', e);
+      return '';
+    }
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();

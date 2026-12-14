@@ -28,6 +28,12 @@
   const QUEUE_WORDS = Object.freeze({ label: 'Queued', steer: 'Submit without interrupting the model', remove: 'Remove from the queue; its words go back to the message box',
     more: 'More', edit: 'Edit message', turnOff: 'Turn off queueing', paused: 'Queue paused because you interrupted', resume: 'Resume' });
 
+  /* The two ways /review runs, as Codex's own page lists them under it; the second opens the list of branches. */
+  const REVIEW_ROWS = Object.freeze([
+    Object.freeze({ id: 'uncommitted', label: 'Review uncommitted changes', text: '/review' }),
+    Object.freeze({ id: 'base', label: 'Review against a base branch', next: true }),
+  ]);
+
   /* Whether a key press sends the message with the other follow-up behaviour (agentTower.chat.codex.followUpQueueMode),
      as Codex's own page has it while a turn runs: Ctrl or Cmd+Enter where Enter sends, Ctrl or Cmd+Shift+Enter where
      Ctrl or Cmd+Enter sends. `running` is whether a turn runs, `queue` whether the conversation has Codex's queue. */
@@ -108,5 +114,5 @@
   }
 
   return { PLAN_OPTION, PLAN_PLACEHOLDER, IMPLEMENT_QUESTION, IDE_LABEL, BRANCH_TITLE, planOption, planOn, planToggleValue, planToggle,
-    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey };
+    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS };
 }));

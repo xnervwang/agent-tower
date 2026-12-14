@@ -1194,6 +1194,8 @@ function reduce(s, ev, now) {
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
+      /* Codex's request for a code review (/review), which its page marks. */
+      if (ev.review === true) item.review = true;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */

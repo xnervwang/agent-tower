@@ -2165,6 +2165,12 @@
   }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
+  /* A request for a code review is marked Review mode, as on Codex's own page. */
+  function paintReview(entry, item) {
+    if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
+    if (!entry.reviewMark) { entry.reviewMark = el('span', 'wake-badge review-badge', 'Review mode'); entry.meta.appendChild(entry.reviewMark); }
+    entry.reviewMark.title = 'This message asked Codex for a code review';
+  }
   function paintWakeup(entry, item) {
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
@@ -2843,6 +2849,7 @@
         }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
+        paintReview(entry, item);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -5395,18 +5402,21 @@
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
+    if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'slash') {
+      if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
+      else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
       } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
@@ -5446,9 +5456,33 @@
     closeMenu();
   }
 
+  /* /review in a Codex conversation opens its two ways, as Codex's own page does: the uncommitted changes, or a base
+     branch, whose list the extension reads from git ('reviewBranches'). Picking one sends /review [branch] at once. */
+  let branchSeq = 0;
+  function openReviewMenu() {
+    input.value = '';
+    menu = { kind: 'review', items: T.REVIEW_ROWS.slice(), index: 0, branches: false };
+    renderMenu();
+  }
+  function sendReview(text) {
+    closeMenu();
+    input.value = text;
+    submit();
+  }
+  function acceptReview(it) {
+    if (menu.branches) { sendReview(`/review ${it.label}`); return; }
+    if (!it.next) { sendReview(it.text); return; }
+    menu = { kind: 'review', items: [], index: 0, branches: true, loading: true };
+    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
+    renderMenu();
+  }
+
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
+    if (menu.kind === 'review') { acceptReview(it); return; }
+    /* /review offers its two ways first where the extension can list the branches. */
+    if (menu.kind === 'slash' && !it.page && it.name === 'review' && caps.reviewBranches) { openReviewMenu(); return; }
     let r;
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
@@ -6134,7 +6168,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
@@ -6190,6 +6224,10 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+    } else if (m.type === 'reviewBranches') {
+      if (!menu || menu.kind !== 'review' || !menu.branches || m.seq !== branchSeq) return;
+      menu = { kind: 'review', items: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101).map((b) => ({ label: b })), index: 0, branches: true, loading: false };
+      renderMenu();
     } else if (m.type === 'files') {
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);

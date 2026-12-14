@@ -184,6 +184,31 @@ const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
+const { execFile } = require('child_process');
+/* The branches /review compares with, as Codex's own page lists them: the remote's default branch first (origin/main),
+   or main when there is no remote, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
+   without the one checked out. `remoteHead` is origin/HEAD's branch, `locals` the local branches newest first. */
+const REVIEW_BRANCHES = 100;
+function reviewBranches({ remoteHead = '', locals = [], current = '' } = {}) {
+  const local = (Array.isArray(locals) ? locals : []).filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim());
+  const first = remoteHead || (local.includes('main') ? 'main' : '');
+  const out = [];
+  for (const b of [first, ...local]) if (b && b !== current && !out.includes(b) && out.length < REVIEW_BRANCHES + 1) out.push(b);
+  return out;
+}
+const git = (cwd, args) => new Promise((resolve) => {
+  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? '' : String(out || '')));
+});
+async function branchesIn(cwd) {
+  if (typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) return [];
+  const [head, refs, current] = await Promise.all([
+    git(cwd, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
+    git(cwd, ['for-each-ref', '--sort=-committerdate', `--count=${REVIEW_BRANCHES}`, '--format=%(refname:short)', 'refs/heads']),
+    git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
+  ]);
+  return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
+}
+
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -1043,7 +1068,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
-      editMessage: typeof this.conversation.editMessage === 'function' });
+      editMessage: typeof this.conversation.editMessage === 'function',
+      reviewBranches: this.conversation.engine === 'codex' });
     this.postIdeContext();
   }
 
@@ -1504,6 +1530,12 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* The branches /review can compare with, for its list under Review against a base branch. */
+      case 'reviewBranches': {
+        const seq = Number(msg.seq) || 0;
+        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [] }));
+        break;
+      }
       case 'findFiles': {
         const seq = Number(msg.seq) || 0;
         const query = String(msg.query || '').slice(0, 200);
@@ -1843,4 +1875,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor, reviewBranches, branchesIn };
