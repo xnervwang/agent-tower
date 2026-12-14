@@ -23,11 +23,14 @@
  *   resumeFailed(s, id, err)  thread/resume of `id` on handle `s` failed with `err`: a Promise of an answer to open the
  *                             conversation with in its place ({ thread, model, reasoningEffort }), or of null
  *   beforeOpen(s, thread)     a Promise session() waits for before it makes the conversation of `thread`
+ *   aborting(conv)            the user is stopping `conv`'s turn: a Promise that turn/interrupt waits for
  *   dispose()                 when the engine is disposed
  * `api` is { ctx, log, server(channel), open, fireSessions(ev), holderOf(id, s), subAgentsOf(s, id), codexHomeOf(s),
- * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id) }: open is the Map of this window's open
- * conversations by id, features the list of the others' objects, openConfig the `config` a request that opens a
- * conversation of `model` gets, and modelOf the model a thread last ran with.
+ * ownServers(), pick(channel), features, openConfig(s, model), modelOf(s, id), choiceOf(s, id), forkParams(s, id),
+ * noteFork(id, model) }: open is the Map of this window's open conversations by id, features the list of the others'
+ * objects, openConfig the `config` a request that opens a conversation of `model` gets, modelOf the model a thread last
+ * ran with, choiceOf its { model, effort } now, forkParams what a thread/fork of it carries besides where it forks, and
+ * noteFork records a fork the engine made.
  */
 module.exports = [
   require('./temporary'),

@@ -113,7 +113,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('item/mcpToolCall/progress', { threadId: 'th', turnId: 't1', itemId: 'm1', message: '50%' });
     eq(others(got), [['item/autoApprovalReview/started', 'autoReview:rv1', 'running', 'Auto-review of curl example.com'],
       ['item/autoApprovalReview/completed', 'autoReview:rv1', 'failed', 'Auto-review of curl example.com: denied, high risk'],
-      ['model/rerouted', 'rerouted:t1', 'done', 'Codex switched from gpt-a to gpt-b: high risk cyber activity'], ['turn/novel/updated', 'turn/novel/updated:t1', undefined, 'Turn novel updated']],
+      ['model/rerouted', 'rerouted:t1', 'done', 'Your request was routed to GPT-b.'], ['turn/novel/updated', 'turn/novel/updated:t1', undefined, 'Turn novel updated']],
       'an auto-review of an approval is one row ending in its outcome, a rerouted model is a row, and a turn-level notification nobody knows is a row with its method; deltas, progress and what other parts handle are not');
   });
 

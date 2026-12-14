@@ -7,9 +7,19 @@
  * Implements the Conversation of src/engines/contract.js for one Codex thread, which is loaded in its channel's
  * app-server.
  *
- * A message starts a turn with turn/start. While a turn runs, a new message goes into it with turn/steer, as in Codex's
- * own extension, and when Codex refuses to steer, the message waits and starts the next turn. send() resolves with the
- * turnEnd of the turn that took the message and never rejects.
+ * A message starts a turn with turn/start. A message sent while a turn runs is a follow-up, which goes as Codex's own
+ * panel sends one (followUpOf): queued, into Codex's queue for the conversation (thread/queue/add), from which Codex
+ * starts each one as a turn of its own once the turn before it has completed; or steered into the running turn
+ * (turn/steer). Queue is the default, the setting followUpQueueMode ('queue' or 'steer', from opts.followUp(), as
+ * Codex's panel's chatgpt.followUpQueueMode) changes it, and a message's extra.followUp does the other for that one
+ * message. A queued message's userMessage comes when its turn starts, as Codex reports the message with the
+ * clientUserMessageId it was queued under; until then the queue event lists it, and it can be taken back (unqueue),
+ * changed (editQueued) or steered into the running turn instead (steerQueued). Codex keeps the queue with the
+ * conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
+ * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
+ * message is steered, or a message starts a turn, after which Codex goes on with the queue. Where Codex has no queue, or
+ * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
+ * took the message, null for a message taken back, and never rejects.
  *
  * The model and effort chosen here go with the next turn/start. The approval modes are those of Codex's own panel (MODES),
  * each a permission profile with an approval policy and a reviewer of approvals: a conversation is started in one
@@ -48,9 +58,12 @@
  * userMessage, live and when the conversation is replayed.
  */
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
-const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf } = require('./native');
+const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
+const review = require('./review-init');
 const { readWhole } = require('./history-read');
+const { forkOf, markFork } = require('./forked');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -73,6 +86,29 @@ const PROFILE_SANDBOX = Object.freeze({
   ':danger-full-access': { type: 'dangerFullAccess' },
 });
 const COMMANDS = Object.freeze([{ name: 'compact', description: 'Summarize the conversation to free context' }]);
+/* Offered in a git repository, and in a folder of a project (review-init.js), as Codex's panel offers them. */
+const REVIEW_COMMAND = Object.freeze({ name: 'review', description: 'Review uncommitted changes or compare against a branch' });
+const INIT_COMMAND = Object.freeze({ name: 'init', description: 'Create an AGENTS.md file with instructions for Codex' });
+/* The tiers of a model family, lowest first: a change up them, or to a later version of the family, is an upgrade. */
+const TIERS = Object.freeze(['luna', 'terra', 'sol']);
+const FAMILY = /^([a-z][a-z0-9-]*?)-(\d+(?:\.\d+)*)(?:-|$)/i;
+/* Whether `to` is an upgrade of `from`, as Codex's panel judges it before it says a model changed. */
+function isUpgrade(from, to) {
+  if (from === to) return false;
+  const v = (m) => { const x = FAMILY.exec(m); return x ? { family: x[1].toLowerCase(), parts: x[2].split('.').map(Number) } : null; };
+  const a = v(from);
+  const b = v(to);
+  if (a && b && a.family === b.family) {
+    for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
+      const d = (b.parts[i] || 0) - (a.parts[i] || 0);
+      if (d) return d > 0;
+    }
+  }
+  const tier = (m) => { const words = m.toLowerCase().split(/[^a-z0-9]+/); const t = TIERS.filter((x) => words.includes(x)); return t.length === 1 ? t[0] : null; };
+  const ta = tier(from);
+  const tb = tier(to);
+  return !!ta && !!tb && TIERS.indexOf(tb) > TIERS.indexOf(ta);
+}
 /* Codex's reviewer that approves for the user; guardian_subagent is its earlier name. */
 const autoReviewer = (r) => r === 'auto_review' || r === 'guardian_subagent';
 /* The settings a mode gives, as a policy (policyOf in index.js). */
@@ -141,6 +177,49 @@ const TERMINAL_PAGES = 5;
 const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
 const posMs = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+/* The clientUserMessageIds of messages whose userMessage was given, kept at most. */
+const ECHOED_KEPT = 200;
+/* The client time context Codex's panel gives with each message: the reader's time zone and date there, which the
+   model is to use for dates and times in place of the machine's. A zone Intl does not know is Etc/UTC, as there. */
+const TIME_CONTEXT_KEY = 'codex_apps_client_time_context';
+function clientTimeText(zone, now = new Date()) {
+  const dateIn = (z) => {
+    const parts = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: z }).formatToParts(now);
+    const part = (t) => (parts.find((x) => x.type === t) || {}).value || '';
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+  let z = String(zone || 'Etc/UTC');
+  let date;
+  try { date = dateIn(z); } catch (_) { z = 'Etc/UTC'; date = dateIn(z); }
+  return `<timezone>${z}</timezone>\n<current_date>${date}</current_date>\nUse this client time context for user-facing dates, times, and schedules instead of the execution host's timezone and current date.`;
+}
+
+/* A message's UserInput with `text` in place of its words, as Codex's panel edits one: the first text keeps what comes
+   before its "## My request:" (the IDE's context, say), and everything else the message carried stays as it was. */
+function editedInput(content, text) {
+  const words = String(text == null ? '' : text);
+  const list = Array.isArray(content) ? content.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : [];
+  const at = list.findIndex((c) => c && c.type === 'text');
+  if (at < 0) return [{ type: 'text', text: words, text_elements: [] }, ...list];
+  const old = String(list[at].text || '');
+  const head = old.lastIndexOf('## My request:');
+  list[at] = { type: 'text', text: head >= 0 ? `${old.slice(0, head)}## My request:\n${words}` : words, text_elements: [] };
+  return list;
+}
+
+/* A message's images and files, as send()'s extra gives them, from the UserInput Codex keeps of it. */
+function extraOf(input) {
+  const images = [];
+  const files = [];
+  for (const c of Array.isArray(input) ? input : []) {
+    if (!c || typeof c !== 'object') continue;
+    const m = c.type === 'image' && typeof c.url === 'string' ? /^data:([^;,]+);base64,(.*)$/s.exec(c.url) : null;
+    if (m) images.push({ mediaType: m[1], data: m[2] });
+    else if ((c.type === 'mention' || c.type === 'skill') && c.path) files.push({ path: String(c.path), ...(c.name ? { name: String(c.name) } : {}) });
+    else if (c.type === 'localImage' && c.path) files.push({ path: String(c.path) });
+  }
+  return { images, files };
+}
 
 /* The script of a command line Codex wraps in a shell, `/bin/bash -lc '<script>'`, as Codex's own list of background
    terminals shows it; any other command line as it is. */
@@ -289,7 +368,8 @@ function createConversation(opts) {
   function solicited(tid) {
     if (asked.delete(tid)) return true;
     if (asking > 0) { asking--; begun.add(tid); return true; }
-    return false;
+    /* Codex starts a queued message's turn by itself. */
+    return mine.size > 0 || listed.length > 0;
   }
   /* A request's answer: '' when it failed, so no turn of its own will start. */
   function answered(tid) {
@@ -298,6 +378,22 @@ function createConversation(opts) {
     if (tid) asked.add(tid);
   }
   let disposed = false;
+  /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
+     `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
+     the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
+     its queue id. `echoed` holds the clientUserMessageIds of the messages whose userMessage was given already. */
+  let codexQueue = true;
+  /* Whether Codex's queue waits because the user stopped the turn before it. */
+  let queuePaused = false;
+  const mine = new Map();
+  let listed = [];
+  const inputs = new Map();
+  const echoed = new Set();
+  const noteEchoed = (c) => {
+    echoed.delete(c);
+    echoed.add(c);
+    while (echoed.size > ECHOED_KEPT) echoed.delete(echoed.values().next().value);
+  };
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
@@ -305,6 +401,30 @@ function createConversation(opts) {
      answered that it has no thread/settings/update. */
   let settingsKept = true;
   let windowSent = Number(opts.windowSent) > 0 ? Number(opts.windowSent) : 0;
+  /* The model the conversation ran with before the user changed it, until the next turn says so (modelChangeRow). */
+  let modelBefore = null;
+  /* The user changed the model from `was`: kept as Codex's panel keeps it, the first change's starting point, and
+     forgotten when the model goes back to it. Only a conversation with a turn has one. */
+  const notePick = (was) => {
+    if (!persisted || !was || was === model) return;
+    if (modelBefore === null) modelBefore = was;
+    else if (model === modelBefore) modelBefore = null;
+  };
+  /* The model's name as Codex's panel says it: model/list's display name, else Custom. */
+  const nameOf = (m) => {
+    const e = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x && (x.id === m || x.model === m));
+    const n = e && String(e.displayName || '').trim();
+    return n ? modelLabel(n) : 'Custom';
+  };
+  /* Before the user message of a turn: the row saying the model changed since the last turn, as Codex's panel puts it
+     above that message, unless the new model is an upgrade of the old. */
+  function modelChangeRow() {
+    const from = modelBefore;
+    modelBefore = null;
+    if (!from || !model || from === model || isUpgrade(from, model)) return;
+    emit({ type: 'other', kind: 'modelChanged', id: `modelChanged:${randomUUID()}`, title: `Model changed from ${nameOf(from)} to ${nameOf(model)}.`,
+      text: 'Switching models mid-chat may affect response quality and compact context', detail: { fromModel: from, toModel: model }, status: 'done', at: now() });
+  }
 
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
@@ -341,9 +461,11 @@ function createConversation(opts) {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
     }
+    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
       if (ev.turnId) endTurnId(ev.turnId);
       if (asksOpen) ev = { ...ev, waitingFor: 'question' };
+      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
       settleAll('cancel');
@@ -494,19 +616,24 @@ function createConversation(opts) {
    *   ideContext          the IDE's state as text (the open file, its selection, the open tabs), which goes as the
    *                       untrusted entry ide_context, as Codex's panel sends it
    *   additionalContext   entries of the map as they are
+   * and each message carries, as Codex's panel's does, the application entry codex_apps_client_time_context with the
+   * reader's time zone and date (opts.clientZone(): the zone, or null when the user turned telling it off).
    */
   function contextOf(extra) {
     const x = extra && !Array.isArray(extra) ? extra : {};
     const given = x.additionalContext && typeof x.additionalContext === 'object' && !Array.isArray(x.additionalContext) ? x.additionalContext : null;
     const ide = typeof x.ideContext === 'string' && x.ideContext.trim() ? x.ideContext : '';
-    if (!given && !ide) return {};
+    let zone = null;
+    try { zone = typeof opts.clientZone === 'function' ? opts.clientZone() : null; } catch (_) { zone = null; }
+    const time = zone ? { [TIME_CONTEXT_KEY]: { kind: 'application', value: clientTimeText(zone, new Date(now())) } } : null;
+    if (!given && !ide) return time ? { additionalContext: time } : {};
     const out = {};
     for (const [key, e] of Object.entries(given || {})) {
       if (!key || !e || typeof e !== 'object' || typeof e.value !== 'string') continue;
       out[key] = { kind: e.kind === 'untrusted' ? 'untrusted' : 'application', value: e.value, ...(typeof e.name === 'string' && e.name ? { name: e.name } : {}) };
     }
     if (ide) out.ide_context = { kind: 'untrusted', name: 'ide_context', value: ide };
-    return { additionalContext: out };
+    return { additionalContext: { ...out, ...(time || {}) } };
   }
 
   function attachmentsOf(input) {
@@ -528,13 +655,13 @@ function createConversation(opts) {
     return server;
   }
 
-  /* `more` holds the fields of this message alone (contextOf). */
-  async function startTurn(input, more = {}) {
-    /* In plan mode the mode carries the model and effort, which then go nowhere else. */
-    const plan = collab === 'plan' ? { collaborationMode: collabOf('plan') } : leftPlan ? { collaborationMode: collabOf('default') } : null;
-    leftPlan = false;
+  /* `more` holds the fields of this message alone (contextOf); `clientId` is the clientUserMessageId it goes with. */
+  async function startTurn(input, more = {}, clientId = '', { outsidePlan = false } = {}) {
+    /* In plan mode the mode carries the model and effort, which then go nowhere else. A review runs outside it. */
+    const plan = outsidePlan ? null : collab === 'plan' ? { collaborationMode: collabOf('plan') } : leftPlan ? { collaborationMode: collabOf('default') } : null;
+    if (!outsidePlan) leftPlan = false;
     const params = { threadId: id, input, ...(model && !(plan && collab === 'plan') ? { model } : {}), ...(effort && !(plan && collab === 'plan') ? { effort } : {}),
-      ...(turnSettings || {}), ...(plan || {}), ...more };
+      ...(turnSettings || {}), ...(plan || {}), ...more, ...(clientId ? { clientUserMessageId: clientId } : {}) };
     const end = waitTurnEnd();
     starting++;
     asking++;
@@ -556,10 +683,194 @@ function createConversation(opts) {
     return end.promise;
   }
 
+  /* The next message waiting here starts a turn; one whose userMessage was not given yet gives it now. */
   function startQueued() {
     if (!queued.length || turnId) return;
     const next = queued.shift();
-    startTurn(next.input, next.more).then(next.resolve);
+    if (next.shown) { noteEchoed(next.clientId); emit(next.shown); }
+    startTurn(next.input, next.more, next.clientId).then(next.resolve);
+  }
+
+  /* What follows a message sent while a turn runs: extra.followUp for this message, else the setting. */
+  function followUpOf(extra) {
+    const x = extra && !Array.isArray(extra) ? extra.followUp : undefined;
+    if (x === 'queue' || x === 'steer') return x;
+    const set = typeof opts.followUp === 'function' ? opts.followUp() : '';
+    return set === 'steer' || set === 'interrupt' ? 'steer' : 'queue';
+  }
+
+  /* The queue as the queue event and queued() give it: each message's queue id, text and attachments, and whether this
+     conversation queued it. */
+  const queueItems = () => listed.map((q) => ({ id: q.id, text: q.text, ...(q.attachments.length ? { attachments: q.attachments.map((a) => ({ ...a })) } : {}),
+    mine: mine.has(q.clientId) }));
+  /* The queue event: the items, and `paused` while the queue waits after a stopped turn. */
+  const queueEvent = () => ({ type: 'queue', items: queueItems(), ...(queuePaused && listed.length ? { paused: 'interrupted' } : {}) });
+  let lastQueue = '';
+  const emitQueue = () => {
+    if (disposed) return;
+    const ev = queueEvent();
+    const key = JSON.stringify(ev);
+    if (key === lastQueue) return;
+    lastQueue = key;
+    emit(ev);
+  };
+  /* Reads Codex's queue and gives it as a queue event when it changed; a read asked for while one runs runs again
+     after it. */
+  let listing = null;
+  async function refreshQueue() {
+    if (!codexQueue || disposed) return;
+    if (listing) { listing.again = true; return listing.done; }
+    let finish;
+    listing = { again: false, done: new Promise((r) => { finish = r; }) };
+    try {
+      do {
+        listing.again = false;
+        const r = await (await live()).request('thread/queue/list', { threadId: id });
+        const data = r && Array.isArray(r.data) ? r.data : [];
+        inputs.clear();
+        const next = data.filter((q) => q && q.id).map((q) => {
+          inputs.set(String(q.id), Array.isArray(q.input) ? q.input : []);
+          const u = userInputOf(q.input);
+          return { id: String(q.id), clientId: String(q.clientUserMessageId || ''), text: u.text, attachments: attachmentsOf(Array.isArray(q.input) ? q.input : []) };
+        });
+        listed = next;
+        emitQueue();
+      } while (listing.again && !disposed);
+    } catch (e) {
+      if (unknownMethod(e)) codexQueue = false;
+      else log(`codex thread/queue/list of ${id}: ${e.message}`);
+    } finally {
+      const l = listing;
+      listing = null;
+      finish();
+      if (l && l.again && !disposed) refreshQueue();
+    }
+    return undefined;
+  }
+
+  /* Puts the message into Codex's queue: { done }, done resolving as send() does, or null when this app-server has no
+     queue. The entry is made before the request, since Codex may start the message's turn before it answers. */
+  async function enqueue(input, clientId) {
+    let resolve;
+    const done = new Promise((r) => { resolve = r; });
+    mine.set(clientId, { resolve });
+    try {
+      await (await live()).request('thread/queue/add', { threadId: id, clientUserMessageId: clientId, input });
+    } catch (e) {
+      mine.delete(clientId);
+      if (unknownMethod(e)) codexQueue = false;
+      else log(`codex thread/queue/add to ${id}: ${e.message}`);
+      return null;
+    }
+    refreshQueue();
+    return { done };
+  }
+
+  /* A user message Codex reports with a clientUserMessageId this conversation has not given: one Codex started from
+     its queue. Its userMessage is given now, and the send() that queued it resolves with its turn's end. */
+  function queuedStarted(item, at) {
+    const c = String(item.clientId || '');
+    if (!c || echoed.has(c)) return;
+    noteEchoed(c);
+    const u = userInputOf(item.content);
+    const attachments = attachmentsOf(Array.isArray(item.content) ? item.content : []);
+    lastUserAt = at;
+    modelChangeRow();
+    emit({ type: 'userMessage', text: u.text, at, ...(attachments.length ? { attachments } : {}), messageId: String(item.id || '') });
+    const entry = mine.get(c);
+    if (entry) { mine.delete(c); waiters.push(entry.resolve); }
+  }
+
+  /* Takes the queued message `queueId` out of Codex's queue: Promise of { text, images, files } as send() would take it
+     again, or null when it is no longer queued (its turn has started, say). The send() that queued it resolves with
+     null. */
+  async function unqueue(queueId) {
+    const key = String(queueId || '');
+    const q = listed.find((x) => x.id === key);
+    const input = inputs.get(key) || [];
+    const r = await (await live()).request('thread/queue/delete', { threadId: id, queuedSubmissionId: key });
+    if (!r || !r.deleted) { await refreshQueue(); return null; }
+    const entry = q && mine.get(q.clientId);
+    if (entry) { mine.delete(q.clientId); entry.resolve(null); }
+    await refreshQueue();
+    return { text: userInputOf(input).text, ...extraOf(input) };
+  }
+
+  /* Changes the text of the queued message `queueId`, keeping what went with it: Promise of whether it was changed. */
+  async function editQueued(queueId, text) {
+    const key = String(queueId || '');
+    const input = inputs.get(key);
+    if (!input) return false;
+    const next = [{ type: 'text', text: String(text == null ? '' : text), text_elements: [] }, ...input.filter((c) => !c || c.type !== 'text')];
+    try {
+      await (await live()).request('thread/queue/update', { threadId: id, queuedSubmissionId: key, input: next });
+    } catch (e) {
+      log(`codex thread/queue/update of ${id}: ${e.message}`);
+      await refreshQueue();
+      return false;
+    }
+    await refreshQueue();
+    return true;
+  }
+
+  /* Sends the queued message `queueId` now, as Codex's panel's Steer does: into the running turn, and then out of the
+     queue; with no turn running, Codex starts it as its turn (thread/queue/start), as after a turn that was stopped.
+     Promise of whether it went. */
+  async function steerQueued(queueId) {
+    const key = String(queueId || '');
+    const q = listed.find((x) => x.id === key);
+    const input = inputs.get(key);
+    if (!q || !input) return false;
+    const s = await live();
+    if (!turnId) {
+      try { await s.request('thread/queue/start', { threadId: id, queuedSubmissionId: key }); } catch (e) {
+        log(`codex thread/queue/start of ${id}: ${e.message}`);
+        await refreshQueue();
+        return false;
+      }
+      return true;
+    }
+    const entry = mine.get(q.clientId);
+    const resolve = entry ? entry.resolve : () => {};
+    const end = waitTurnEnd();
+    try {
+      await s.request('turn/steer', { threadId: id, input, expectedTurnId: turnId, clientUserMessageId: q.clientId });
+    } catch (e) {
+      waiters = waiters.filter((w) => w !== end.resolve);
+      log(`codex could not steer the queued message into turn ${turnId}: ${e.message}`);
+      return false;
+    }
+    if (entry) mine.delete(q.clientId);
+    end.promise.then(resolve);
+    if (!echoed.has(q.clientId)) {
+      noteEchoed(q.clientId);
+      lastUserAt = now();
+      emit({ type: 'userMessage', text: q.text, at: lastUserAt, ...(q.attachments.length ? { attachments: q.attachments } : {}) });
+    }
+    try { await s.request('thread/queue/delete', { threadId: id, queuedSubmissionId: key }); } catch (e) { log(`codex thread/queue/delete of ${id}: ${e.message}`); }
+    await refreshQueue();
+    return true;
+  }
+
+  /* Starts Codex's queue again after a stopped turn, as Codex's panel's Resume does: Codex runs the next queued message
+     as a turn and goes on with the rest. Promise of whether it started one. */
+  async function resumeQueue() {
+    if (turnId || !listed.length) return false;
+    try { await (await live()).request('thread/queue/start', { threadId: id }); } catch (e) {
+      log(`codex thread/queue/start of ${id}: ${e.message}`);
+      await refreshQueue();
+      return false;
+    }
+    return true;
+  }
+
+  /* Empties Codex's queue, each message's send() resolving with null: Promise of how many were taken out. */
+  async function clearQueue() {
+    let n = 0;
+    for (const q of listed.slice()) if (await unqueue(q.id)) n++;
+    queuePaused = false;
+    emitQueue();
+    return n;
   }
 
   async function compact() {
@@ -574,19 +885,31 @@ function createConversation(opts) {
   async function send(text, extra = {}) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
     if (/^\/compact\s*$/.test(String(text || ''))) return compact();
+    const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
+    if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
+    if (command && command[1] === 'init' && !command[2] && review.initOffered(thread.cwd, opts.home)) return runInit();
     const input = inputOf(text, extra);
     const more = contextOf(extra);
     asksOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input);
-    emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
+    const clientId = randomUUID();
+    const shown = { type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
+    const give = () => { noteEchoed(clientId); emit(shown); };
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
-    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more, resolve }));
+    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId, shown }));
+    if (turnId && followUpOf(extra) === 'queue') {
+      const inQueue = codexQueue ? await enqueue(input, clientId) : null;
+      if (inQueue) return inQueue.done;
+      if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId, shown }));
+    }
+    if (!turnId) modelChangeRow();
+    give();
     if (turnId) {
       try {
         const end = waitTurnEnd();
         try {
-          await (await live()).request('turn/steer', { threadId: id, input, expectedTurnId: turnId, ...more });
+          await (await live()).request('turn/steer', { threadId: id, input, expectedTurnId: turnId, clientUserMessageId: clientId, ...more });
         } catch (e) {
           waiters = waiters.filter((w) => w !== end.resolve);
           throw e;
@@ -594,10 +917,98 @@ function createConversation(opts) {
         return end.promise;
       } catch (e) {
         log(`codex could not add the message to turn ${turnId}: ${e.message}`);
-        if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve }));
+        /* As Codex's panel does with a message Codex will not steer, it is queued. */
+        const inQueue = turnId && codexQueue ? await enqueue(input, clientId) : null;
+        if (inQueue) return inQueue.done;
+        if (turnId) return new Promise((resolve) => queued.push({ input, more, resolve, clientId }));
       }
     }
-    return startTurn(input, more);
+    return startTurn(input, more, clientId);
+  }
+
+  /* A row of the engine's own in the timeline, saying what a command did. */
+  const commandRow = (kind, title, extra = {}) => emit({ type: 'other', kind, id: `${kind}:${randomUUID()}`, title, status: 'done', at: now(), ...extra });
+
+  /* /review [branch] (review-init.js): in this conversation, or with the reviewDelivery setting at 'detached' in a new
+     one (opts.reviewElsewhere), whose id the row of kind 'review' gives for the page to open. Resolves as send() does;
+     a detached review resolves with null once it has started. */
+  async function runReview(arg) {
+    const r = await review.reviewOf(thread.cwd, arg);
+    if (r.error) {
+      const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: r.error } };
+      emit(ev);
+      return ev;
+    }
+    const delivery = typeof opts.reviewDelivery === 'function' && opts.reviewDelivery() === 'detached' ? 'detached' : 'inline';
+    if ((delivery === 'detached' || turnId) && typeof opts.reviewElsewhere === 'function') {
+      try {
+        const started = await opts.reviewElsewhere(r.text);
+        commandRow('review', 'Code review started in a new chat', { detail: { sessionId: started.id, cwd: started.cwd } });
+      } catch (e) {
+        commandRow('review', `Failed to start code review: ${e.message}`);
+      }
+      return null;
+    }
+    const input = [{ type: 'text', text: r.text, text_elements: [] }];
+    const clientId = randomUUID();
+    lastUserAt = now();
+    modelChangeRow();
+    noteEchoed(clientId);
+    emit({ type: 'userMessage', text: r.ask, at: lastUserAt, review: true });
+    return startTurn(input, { turnTrigger: 'code_review', collaborationMode: null }, clientId, { outsidePlan: true });
+  }
+  /* Starts a review whose message is `text` in this conversation, when it was made for one (index.js). */
+  function startReview(text) {
+    const input = [{ type: 'text', text, text_elements: [] }];
+    const clientId = randomUUID();
+    const shown = review.reviewShown(text) || { text };
+    lastUserAt = now();
+    noteEchoed(clientId);
+    emit({ type: 'userMessage', text: shown.text, at: lastUserAt, ...(shown.review ? { review: true } : {}) });
+    return startTurn(input, { turnTrigger: 'code_review', collaborationMode: null }, clientId, { outsidePlan: true });
+  }
+
+  /* /init: Codex writes an AGENTS.md for the folder, as Codex's panel asks it to; with one there already, nothing is
+     sent and a row says so. */
+  async function runInit() {
+    if (review.hasAgentsFile(thread.cwd)) {
+      commandRow('init', review.INIT_EXISTS);
+      return null;
+    }
+    return send(review.INIT_PROMPT);
+  }
+
+  /*
+   * Edits the user's message `messageId` (a replayed userMessage's) and sends it again, as Codex's panel does: Codex
+   * drops that message's turn and every later one (thread/revert), a `rewound` event { messageId } tells the page to
+   * drop them too, and the message goes again with `text` in place of its words and whatever else it carried (images,
+   * files) as it was, as a turn of trigger edit_user_message with the conversation's model and effort now. Rejects,
+   * changing nothing, while a turn runs or when Codex has no turn for that message; once the history is reverted it
+   * resolves as send() does.
+   */
+  async function editMessage(messageId, text) {
+    if (disposed) throw new Error('The conversation is closed');
+    if (turnId || starting || pending.size) throw new Error('Cannot edit a message while a turn is in progress.');
+    const s = await live();
+    const whole = await readWhole(s, id);
+    let turn = null;
+    let item = null;
+    for (const t of (whole && whole.thread && Array.isArray(whole.thread.turns) ? whole.thread.turns : [])) {
+      const found = (t.items || []).find((i) => i && i.type === 'userMessage' && String(i.id) === String(messageId));
+      if (found) { turn = t; item = found; break; }
+    }
+    if (!turn) throw new Error('Codex has no turn that begins with that message.');
+    await s.request('thread/revert', { threadId: id, beforeTurnId: String(turn.id) });
+    replay = null;
+    emit({ type: 'rewound', messageId: String(messageId) });
+    const input = editedInput(item.content, text);
+    const attachments = attachmentsOf(input);
+    const clientId = randomUUID();
+    lastUserAt = now();
+    modelChangeRow();
+    noteEchoed(clientId);
+    emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
+    return startTurn(input, { turnTrigger: 'edit_user_message' }, clientId);
   }
 
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
@@ -612,10 +1023,14 @@ function createConversation(opts) {
     return ev;
   }
 
+  /* Stops the running turn; what the engine's parts do first (opts.beforeAbort: an active goal is paused, so that Codex
+     does not start its next turn) comes before turn/interrupt. */
   function abort() {
     for (const q of queued.splice(0)) q.resolve({ type: 'turnEnd', turnId: '', reason: 'aborted', at: now() });
     if (!turnId) return;
-    server.request('turn/interrupt', { threadId: id, turnId }).catch((e) => log(`codex turn/interrupt: ${e.message}`));
+    const stopping = turnId;
+    const first = typeof opts.beforeAbort === 'function' ? Promise.resolve().then(opts.beforeAbort).catch((e) => log(`before the stop: ${e.message}`)) : Promise.resolve();
+    first.then(() => server.request('turn/interrupt', { threadId: id, turnId: stopping })).catch((e) => log(`codex turn/interrupt: ${e.message}`));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
@@ -767,6 +1182,10 @@ function createConversation(opts) {
   }
 
   function onNotification(method, p) {
+    if (method === 'thread/queue/changed') { refreshQueue(); return; }
+    if ((method === 'item/started' || method === 'item/completed') && p.item && p.item.type === 'userMessage' && p.item.clientId) {
+      queuedStarted(p.item, posMs(p.startedAtMs) || posMs(p.completedAtMs) || now());
+    }
     if ((method === 'item/started' || method === 'item/completed') && p.item) {
       const key = String(p.item.id || '');
       const of = String(p.turnId || '');
@@ -799,7 +1218,9 @@ function createConversation(opts) {
       const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
       const e = typeof t.effort === 'string' ? t.effort : effort;
       let changed = m !== model || e !== effort;
+      const was = model;
       model = m; effort = e;
+      notePick(was);
       const cm = t.collaborationMode && typeof t.collaborationMode === 'object' ? (t.collaborationMode.mode === 'plan' ? 'plan' : 'default') : collab;
       if (cm !== collab) { collab = cm; changed = true; }
       if (t.approvalPolicy) {
@@ -925,7 +1346,9 @@ function createConversation(opts) {
     send,
     abort,
     async setModel(m) {
+      const was = model;
       model = modelIdOf(m);
+      notePick(was);
       const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
       const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
       if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
@@ -955,7 +1378,7 @@ function createConversation(opts) {
       return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox ? { ...policy.sandbox } : null, approvalsReviewer: policy.approvalsReviewer || 'user',
         ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
-    commands: () => COMMANDS.map((c) => ({ ...c })),
+    commands: () => [...COMMANDS, ...(review.inRepository(thread.cwd) ? [REVIEW_COMMAND] : []), ...(review.initOffered(thread.cwd, opts.home) ? [INIT_COMMAND] : [])].map((c) => ({ ...c })),
     /* ideContext: a message may carry the IDE's state for the model (contextOf). */
     attachments: () => ({ images: true, files: true, selection: true, ideContext: true }),
     respondPermission,
@@ -963,14 +1386,24 @@ function createConversation(opts) {
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
        are looked for once its history has been read. */
     async history() {
-      if (opts.existing && !historyRead) { historyRead = true; Promise.resolve().then(checkBackground).catch(() => {}); }
+      if (opts.existing && !historyRead) {
+        historyRead = true;
+        Promise.resolve().then(checkBackground).catch(() => {});
+        Promise.resolve().then(refreshQueue).catch(() => {});
+      }
       if (replay) return replay.slice();
       if (!persisted) return [];
       return this.reload();
     },
+    /* A fork's turns taken over have their source's figures, and the replay of one this engine made says where it goes
+       on from its source (forked.js). */
     async reload() {
-      const r = await readWhole(await live(), id);
-      replay = replayOf(r && r.thread);
+      const s = await live();
+      const r = await readWhole(s, id);
+      const t = r && r.thread;
+      const fork = await forkOf(s, t);
+      const made = typeof opts.forkMade === 'function' && opts.forkMade();
+      replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
       return replay.slice();
     },
     checkBackground,
@@ -982,10 +1415,22 @@ function createConversation(opts) {
        when nothing was stopped. */
     stopBackground,
     sendNotice,
+    /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
+       paused? }. */
+    queued: () => { const ev = queueEvent(); delete ev.type; return ev; },
+    unqueue,
+    editQueued,
+    steerQueued,
+    resumeQueue,
+    clearQueue,
+    editMessage,
+    /* For the engine (index.js): starts the review it made this conversation for. */
+    _startReview: startReview,
     dispose() {
       if (disposed) return;
       disposed = true;
       settleAll('cancel');
+      for (const [c, entry] of [...mine]) { mine.delete(c); entry.resolve(null); }
       listeners.clear();
       if (typeof opts.onDispose === 'function') opts.onDispose(id);
     },
@@ -1006,4 +1451,5 @@ function createConversation(opts) {
   };
 }
 
-module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, markAsks, NOTICE_HEAD };
+module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, markAsks, NOTICE_HEAD, isUpgrade, editedInput,
+  clientTimeText, TIME_CONTEXT_KEY };

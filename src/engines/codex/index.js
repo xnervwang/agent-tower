@@ -27,6 +27,7 @@ const path = require('path');
 const { startAppServer } = require('./app-server');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
 const { readWhole } = require('./history-read');
+const { forkOf, markFork } = require('./forked');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
@@ -38,8 +39,8 @@ const FEATURES = require('./features');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly']);
-const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan']);
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued']);
+const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
@@ -65,6 +66,8 @@ const NO_RECORD = /no rollout found/i;
 const ARCHIVED = /\bis archived\b/i;
 /* What thread/name/set answers for a thread Codex keeps nothing of on disk. */
 const NO_METADATA = /does not support metadata updates/i;
+/* What Codex's panel says when a message is sent with no folder open. */
+const NO_FOLDER = 'Please open a folder or workspace to continue';
 /* The approval mode picked for a new conversation, kept in the engine's storage folder for the next one. */
 const MODE_FILE = 'codex-mode.json';
 /* The keys of config.toml that set how Codex asks for approval: with any of them, a new conversation takes them. */
@@ -192,7 +195,9 @@ function modelInfoOf(m) {
 /*
  * ctx (src/engines/contract.js): this engine reads log, channels() and env, and codexSettings() when given: the
  * contextWindow, skillsListBudget and disabledSkills settings (src/engines/codex/codex-config.js), applied to each
- * conversation it starts, resumes or forks. For tests also spawn, proc (the /proc folder), hostPid (in place of this
+ * conversation it starts, resumes or forks; followUpQueueMode, what a message sent while a turn runs does, and
+ * reviewDelivery, where /review runs (conversation.js); and tellTimeZone and timeZone, whether each message tells Codex
+ * the reader's time zone and which one. For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
  * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program).
@@ -411,6 +416,36 @@ function createEngine(ctx = {}) {
     } catch (_) { /* not known */ }
     return threadModels.get(id) || '';
   }
+  /* The model and effort `id` runs with, as its open conversation has them, else as Codex records them: { model,
+     effort }, each '' when nothing says. */
+  async function choiceOf(s, id) {
+    const conv = open.get(id);
+    if (conv) {
+      const effort = ((typeof conv.options === 'function' ? conv.options() : []).find((o) => o && o.id === 'effort') || {}).value;
+      return { model: modelIdOfConv(conv), effort: String(effort || '') };
+    }
+    try {
+      const r = await s.request('thread/read', { threadId: id, includeTurns: false });
+      const t = (r && r.thread) || {};
+      noteModel(id, t.model);
+      return { model: String(t.model || threadModels.get(id) || '').replace(/^codex\//, ''), effort: String(t.reasoningEffort || '') };
+    } catch (_) {
+      return { model: threadModels.get(id) || '', effort: '' };
+    }
+  }
+  /*
+   * What thread/fork of `id` on handle `s` carries beside where it forks: the source's model and effort, which Codex
+   * would otherwise replace with config.toml's (Codex 0.177 measured), the `config` openConfig gives for that model, and
+   * the approval settings of the source's mode, which Codex would also take from config.toml.
+   */
+  async function forkParams(s, id) {
+    const { model, effort } = await choiceOf(s, id);
+    const config = await openConfig(s, model || await modelOf(s, id));
+    const withEffort = effort ? { ...(config || {}), model_reasoning_effort: effort } : config;
+    const conv = open.get(id);
+    const mode = conv && typeof conv.options === 'function' ? ((conv.options() || []).find((o) => o && o.id === 'mode') || {}).value : '';
+    return { ...(model ? { model } : {}), ...(withEffort ? { config: withEffort } : {}), ...(MODE_SETTINGS[mode] || {}) };
+  }
   /* The `config` for a request that opens a conversation of `model` on handle `s` (codex-config.js), or null.
      config.toml's skills.config list is read once for each app-server, and only when some skill is turned off. */
   async function openConfig(s, model) {
@@ -453,12 +488,39 @@ function createEngine(ctx = {}) {
 
   /* The threads whose thread/resume is on its way. */
   const opening = new Set();
+  /* The forks this engine made, whose replays say where they go on from their source (forked.js), as Codex's panel
+     marks a fork it has just made; one opened anew elsewhere, or after the engine restarts, is not marked. */
+  const madeForks = new Set();
+  const noteFork = (id, model) => { if (!id) return; madeForks.add(String(id)); noteModel(id, model); };
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       windowSent: windowSentOf(extra.config),
       keepMode,
+      forkMade: () => madeForks.has(String(thread.id)),
+      home: ctx.home || os.homedir(),
+      /* The reader's time zone for each message's client time context: ctx.codexSettings().timeZone, the zone the
+         panel reports (this host's own, when not given), or null with tellTimeZone false. */
+      clientZone: () => {
+        const set = (typeof ctx.codexSettings === 'function' && ctx.codexSettings()) || {};
+        if (set.tellTimeZone === false) return null;
+        if (typeof set.timeZone === 'string' && set.timeZone) return set.timeZone;
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC'; } catch (_) { return 'Etc/UTC'; }
+      },
+      /* How /review is delivered: ctx.codexSettings().reviewDelivery, 'inline' (Codex's default) or 'detached'. */
+      reviewDelivery: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).reviewDelivery) || ''); } catch (_) { return ''; } },
+      /* A review in a conversation of its own, as Codex's panel starts a detached one: Promise of { id, cwd }. */
+      reviewElsewhere: async (text) => {
+        const other = await engine.createSession(conv.cwd, { model: modelIdOfConv(conv), channel: conv._channel, threadSource: 'code_review' });
+        other._startReview(text).catch((e) => log(`the review in ${other.id}: ${e.message}`));
+        return { id: other.id, cwd: other.cwd };
+      },
+      /* Before the user's stop reaches Codex: the parts' aborting(conv), awaited. */
+      beforeAbort: () => Promise.all(each('aborting', conv)),
+      /* What a message sent while a turn runs does: ctx.codexSettings().followUpQueueMode, 'queue' (Codex's default)
+         or 'steer'. */
+      followUp: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).followUpQueueMode) || ''); } catch (_) { return ''; } },
       collaborationModes: () => (conv && conv._server && conv._server._collabList) || s._collabList || [],
       collaborationMode: extra.collaborationMode || null,
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
@@ -630,7 +692,12 @@ function createEngine(ctx = {}) {
       return listed.map((info) => ({ ...info, channel: open.get(info.id) ? open.get(info.id)._channel : channel }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
-    async createSession(cwd, opts = {}) {
+    /* With no folder, as when the window has none open, no conversation is started, as Codex's panel starts none
+       ("Please open a folder or workspace to continue"): Codex would run it in the app-server's own working folder,
+       which is the extension host's. The refusal is an EngineError 'unsupported' with `noFolder` true. */
+    async createSession(folder, opts = {}) {
+      const cwd = String(folder || '');
+      if (!cwd || cwd === '/') throw Object.assign(new EngineError('unsupported', NO_FOLDER), { engine: ID, noFolder: true });
       const channel = pick(opts.channel);
       const s = await server(channel.name);
       await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
@@ -640,7 +707,8 @@ function createEngine(ctx = {}) {
       const def = models.find((m) => m && m.isDefault);
       const config = await openConfig(s, model || (def ? String(def.model || def.id || '') : ''));
       const approval = await startSettings(s, cwd);
-      const r = await s.request('thread/start', { ...(cwd ? { cwd } : {}), ...(model ? { model } : {}), ...(config ? { config } : {}), ...(approval || {}) });
+      const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(config ? { config } : {}), ...(approval || {}),
+        ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config });
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
@@ -747,15 +815,6 @@ function createEngine(ctx = {}) {
       }
       fireSessions({});
     },
-    canFork: () => true,
-    async forkSession(id) {
-      const s = await server();
-      const config = await openConfig(s, await modelOf(s, id));
-      const r = await s.request('thread/fork', { threadId: id, ...(config ? { config } : {}) });
-      noteModel(r.thread && r.thread.id, r.model || threadModels.get(id));
-      fireSessions({});
-      return { id: String(r.thread.id), cwd: String(r.thread.cwd || '') };
-    },
     async userMessages(id) {
       const s = await server();
       const r = await readWhole(s, id);
@@ -772,7 +831,9 @@ function createEngine(ctx = {}) {
     async readHistory(id) {
       const s = await server();
       const r = await readWhole(s, id);
-      return historyEvents(r && r.thread);
+      const t = r && r.thread;
+      const fork = await forkOf(s, t);
+      return markFork(historyEvents(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t), t, madeForks.has(String(id)) ? fork : null);
     },
     async dispose() {
       each('dispose');
@@ -782,7 +843,7 @@ function createEngine(ctx = {}) {
       await Promise.all(all.map((e) => e.ready.then((h) => h.stop(), () => {})));
     },
   };
-  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf };
+  const api = { ctx, log, server, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

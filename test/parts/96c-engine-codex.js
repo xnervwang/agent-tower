@@ -409,8 +409,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         const sent = fs.readFileSync(logCfg, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
         const skills = { max_context_tokens: 5000, config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }] };
         eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
-          [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills }],
-          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
+          [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills, model_reasoning_effort: 'high' }],
+          'a new conversation gets the window set for the default model; one opened again or forked gets its own model\'s, read from Codex, and a fork its source\'s effort; each gets the skills budget and config.toml\'s skill entries with the turned-off one');
         eq(sent.filter((r) => r.method === 'config/read' && !(r.params && r.params.cwd)).length, 1, 'config.toml\'s skill entries are read once for the app-server');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }

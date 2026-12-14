@@ -228,7 +228,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('the IDE\'s context with a message', async () => {
-    const engine = engineWith();
+    /* Without the client time context each message also carries (96u). */
+    const engine = engineWith({ settings: { tellTimeZone: false } });
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       const evs = watch(conv);
@@ -248,7 +249,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const running = conv.send('wait');
       await until(() => conv.status === 'working');
       /* It ends with the turn it went into. */
-      const steered = conv.send('more', { ideContext: ide });
+      const steered = conv.send('more', { ideContext: ide, followUp: 'steer' });
       await until(() => sent('turn/steer').length > 0);
       eq((sent('turn/steer').pop() || {}).additionalContext, { ide_context: { kind: 'untrusted', name: 'ide_context', value: ide } }, 'a message that goes into a running turn carries it too');
       conv.abort();

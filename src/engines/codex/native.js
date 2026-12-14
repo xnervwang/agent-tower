@@ -269,9 +269,11 @@ function createTracker() {
       }
       case 'autoApprovalReview/strictReviewRequired':
         return [other(method, 'Codex reviews every command in this turn before it runs', at, { id: `strictReview:${turnId}`, status: 'done' })];
+      /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk. */
       case 'model/rerouted':
-        return [other(method, `Codex switched from ${p.fromModel} to ${p.toModel}${p.reason ? `: ${words(p.reason).toLowerCase()}` : ''}`, at,
-          { id: `rerouted:${turnId}`, status: 'done' })];
+        return [other(method, `Your request was routed to ${modelLabel(p.toModel)}.`, at,
+          { id: `rerouted:${turnId}`, status: 'done', ...(p.reason === 'highRiskCyberActivity' ? { text: REROUTED_WARNING } : {}),
+            detail: { fromModel: String(p.fromModel || ''), toModel: String(p.toModel || ''), reason: String(p.reason || '') } })];
       case 'model/verification': {
         const v = (Array.isArray(p.verifications) ? p.verifications : []).map((x) => words(x).toLowerCase());
         return v.length ? [other(method, `Model verification: ${v.join(', ')}`, at, { id: `verification:${turnId}`, status: 'done' })] : [];
@@ -507,5 +509,16 @@ function create() {
   };
 }
 
-module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf,
-  questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
+/* A model's name as Codex's panel writes it: a gpt name with GPT in capitals, its version after a hyphen and the rest
+   in words, as "GPT-5.1 Codex" for gpt-5.1-codex; any other name as it is. */
+function modelLabel(name) {
+  const n = String(name || '').trim();
+  if (!/^gpt(?:-|$)/i.test(n)) return n;
+  const parts = n.split('-');
+  const rest = parts.slice(2).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+  return `GPT${parts[1] ? `-${parts[1]}` : ''}${rest.length ? ` ${rest.join(' ')}` : ''}`;
+}
+const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
+
+module.exports = { modelLabel, create, createTracker, commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
+  questionWaitOf, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
