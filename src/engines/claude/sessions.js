@@ -12,7 +12,8 @@
  * ~/.claude otherwise.
  *
  * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
- * it (ai-title), else from its first prompt. Records of subagents (isSidechain), the ones Claude Code adds for the
+ * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the transcript is
+ * read back from there for one (olderTitles), as Claude Code itself lets no generated title replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
  * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
  * Its replay is history.js's.
  *
@@ -169,6 +170,50 @@ function promptOf(rec) {
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
+/*
+ * The last custom-title and ai-title records before byte `end` of the transcript open as `fd`, read back from there
+ * OLDER_SCAN_MAX bytes at most: { custom, ai }. Kept per file while it is the same file and has not shrunk, since a
+ * transcript only grows and what lies before `end` does not change.
+ */
+const OLDER_SCAN_MAX = 16 * 1024 * 1024;
+const OLDER_CHUNK = 1024 * 1024;
+const olderSeen = new Map();
+/* The last custom-title and ai-title of the bytes from `from` back to `to`, a custom title ending the search. */
+function titlesBack(fd, from, to) {
+  const out = { custom: '', ai: '' };
+  let pos = from, carry = '';
+  while (pos > to && !out.custom) {
+    const len = Math.min(OLDER_CHUNK, pos - to);
+    const b = Buffer.alloc(len);
+    const n = fs.readSync(fd, b, 0, len, pos - len);
+    pos -= len;
+    const lines = (b.toString('utf8', 0, n) + carry).split('\n');
+    carry = pos > to ? lines.shift() : '';
+    for (let i = lines.length - 1; i >= 0 && !out.custom; i--) {
+      const l = lines[i];
+      if (!l || l[0] !== '{') continue;
+      if (l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string' && r.customTitle.trim()) out.custom = r.customTitle.trim(); }
+      else if (!out.ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string' && r.aiTitle.trim()) out.ai = r.aiTitle.trim(); }
+    }
+  }
+  return out;
+}
+function olderTitles(fd, file, end, st) {
+  const key = String(file);
+  const had = olderSeen.get(key);
+  let out;
+  if (had && had.ino === st.ino && had.dev === st.dev && had.end <= end) {
+    /* Only what was added since the last read can hold a newer title. */
+    const newer = had.end < end ? titlesBack(fd, end, Math.max(had.end, end - OLDER_SCAN_MAX)) : { custom: '', ai: '' };
+    out = { ino: st.ino, dev: st.dev, end, custom: newer.custom || had.custom, ai: newer.ai || had.ai };
+  } else {
+    out = { ino: st.ino, dev: st.dev, end, ...titlesBack(fd, end, Math.max(0, end - OLDER_SCAN_MAX)) };
+  }
+  if (!olderSeen.has(key) && olderSeen.size >= 500) olderSeen.delete(olderSeen.keys().next().value);
+  olderSeen.set(key, out);
+  return out;
+}
+
 /* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd,
    startCwd, background }: `cwd` the folder its last message was written in and `startCwd` its first one, `background`
    saying that no person started the session (kindOf); null when it has no messages. */
@@ -210,6 +255,12 @@ function summarize(file) {
       }
     }
     if (!messages) return null;
+    /* No rename in the tail: one before it still names the conversation. */
+    if (!custom && tailLen < size) {
+      const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
+      custom = older.custom;
+      if (!ai) ai = older.ai;
+    }
     /* A transcript's records of model requests can be long enough that its tail holds no typed message; the head's
        last one is then the latest known. */
     if (!out.lastUserAt) out.lastUserAt = headTyped;

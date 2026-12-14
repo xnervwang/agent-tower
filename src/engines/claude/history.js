@@ -56,7 +56,8 @@ const READ_MAX = 128 << 20;
 const SUB_MAX = 8 << 20;
 /* How far back from the end a cost-state record is looked for when the turns read hold none. */
 const COST_SCAN_MAX = 256 << 20;
-const TAIL_TITLE = 256 * 1024;
+/* How far back from the end a rename (custom-title) is looked for when the last records hold none. */
+const TITLE_SCAN_MAX = 16 * 1024 * 1024;
 const WINDOW_LONG = 1000000;
 const WINDOW = 200000;
 /* The price of a token of each kind, as a share of an input token's; Anthropic's prices keep these ratios. */
@@ -273,7 +274,9 @@ async function costSoFar(file) {
 /* The title given last in the transcript's tail: a rename's, else Claude Code's own; '' when neither is there. */
 async function tailTitle(fh, size) {
   let custom = '', ai = '';
-  const from = Math.max(0, size - TAIL_TITLE);
+  /* A rename counts wherever it is, as Claude Code lets no generated title replace one: without one near the end, the
+     search goes on back, TITLE_SCAN_MAX bytes at most, the latest generated title kept meanwhile. */
+  const from = Math.max(0, size - TITLE_SCAN_MAX);
   await eachLineBack(fh, size, (line, offset) => {
     if (offset < from) return false;
     if (!custom && line.indexOf('"type":"custom-title"') >= 0) { const r = parse(line.toString('utf8')); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); }
