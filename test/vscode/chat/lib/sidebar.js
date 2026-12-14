@@ -44,7 +44,12 @@ async function run(t) {
     return null;
   }, ms);
 
-  // S1. A conversation started in the sidebar, with no tab open beside it.
+  // S1. A conversation started in the sidebar, with no tab open beside it. The step before may have just reloaded the
+  // window: a moment after it starts, Agent Tower opens again the chat tabs VS Code did not restore and brings forward
+  // the restored ones that wait for a load, which would undo the closing below and move the focus while the step
+  // types. The step begins once both are done.
+  const settled = await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
+  check(settled === true, "the window's chat tabs are done with what Agent Tower does to them at the start", settled);
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
   const id = await until(async () => ((await state()) || {}).current || null, 20000);
   check(!!id, 'New Conversation in the Sidebar starts a conversation in the sidebar', await state());
