@@ -473,6 +473,7 @@ class ChatPanel {
     };
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
+    this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
@@ -791,7 +792,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       const was = JSON.stringify(kept());
       this.mapKept[name] = got == null ? fallback : got;
       if (JSON.stringify(this.mapKept[name]) !== was) this.postMap();
-    }, () => { this.mapAskedAt[name] = Date.now(); });
+    }, (e) => {
+      this.mapAskedAt[name] = Date.now();
+      /* Said once for each part of the map, so that a map that never shows it can be told from one with nothing in it. */
+      if (!this.mapFailed) this.mapFailed = new Set();
+      if (!this.mapFailed.has(name) && typeof this.logLine === 'function') { this.mapFailed.add(name); this.logLine(`the agent map's ${name} could not be read: ${(e && e.message) || e}`); }
+    });
     return kept();
   }
 
