@@ -10,7 +10,8 @@ conversation with a supervisor gets a note naming its lead. Both come from stewa
 every agent (docs/protocol.md there, "Shared functions"), run here as Agent Tower's key for the conversation,
 codex:<thread>, and its output goes into the turn unchanged.
 
-The table is Claude Code Plus's stewards.json (steward_table.claude_data_dir()), which only its VS Code windows write.
+The table is the supervisors' stewards.json (steward_table.claude_data_dir()), which only Agent Tower's VS Code windows
+write.
 This hook reads it once and stops there when the table does not name this conversation (named() below). A table older
 than FIRST_VERSION (5) is treated the same way.
 """

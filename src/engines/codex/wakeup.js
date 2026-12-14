@@ -59,7 +59,8 @@ const STATE = '.woke';
 const CLAIM = '.waking';
 /* A claim is held for as long as it takes to read and write one small file. */
 const CLAIM_STALE_MS = 60e3;
-/* The first line of every message a wake-up sends, as Codex Plus wrote it, so that a conversation it woke reads the same. */
+/* The first line of every message a wake-up sends, by which the chat page tells it from what the user typed
+   (chat/src/ui/view-model.js WAKEUP_LINE). */
 const PREFIX = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything '
   + 'waiting for one.]\n';
 const THREAD = /^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$/;

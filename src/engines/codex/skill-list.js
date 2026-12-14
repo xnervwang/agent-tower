@@ -8,8 +8,7 @@
  * beside its work plan, which the work plan plugin's hooks read (chat/codex-plugin/agent-work-plan/hooks/plan_common.py
  * read_skills): the skills the model can load in it, and whether Codex's own list gives the model each of them with its
  * whole description. Without the file the hooks take the list as fitting, and the plugin's search has nothing to
- * search. It is written only while the switch record gives Codex's work plan plugin to Agent Tower; before that Codex
- * Plus writes its own, beside its own plans.
+ * search.
  *
  * The skills come from the conversation's app-server (skills/list for its folder): the host skills the session loads,
  * without those its config turns off, and with a SKILL.md file on disk. Skills Codex serves from a remote environment
@@ -32,7 +31,6 @@
  */
 const fs = require('fs');
 const path = require('path');
-const switchRecord = require('../../switch-record');
 const names = require('./plugin-names');
 const replaceFile = require('./replace-file');
 
@@ -163,11 +161,10 @@ function create(api) {
      its rollout, and whether that look found the list Codex gave the model. */
   const known = new Map();
   let disposed = false;
-  const legacy = () => switchRecord.isLegacy(names.PART, { home: ctx.agentTowerHome || undefined });
 
   /* Writes the list of open conversation `conv`; resolves with { file, written } or null when nothing was written. */
   async function update(conv) {
-    if (disposed || legacy()) return null;
+    if (disposed) return null;
     const k = known.get(conv.id) || {};
     known.set(conv.id, { ...k, at: now() });
     const s = conv._server;

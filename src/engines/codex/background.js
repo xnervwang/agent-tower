@@ -7,8 +7,7 @@
  * What a Codex conversation open in this window started that has left Codex and still runs. Codex sets
  * CODEX_THREAD_ID to the thread's id in the environment of every command it runs; whatever such a command starts
  * inherits it, and /proc/<pid>/environ keeps the environment a process started with. So on Linux a process outside
- * every codex and claude process that carries an open conversation's id is that conversation's work. The kinds, as
- * Codex Plus counts them:
+ * every codex and claude process that carries an open conversation's id is that conversation's work. The kinds:
  *
  *   detached   a shell or `timeout` by argv[0] (`nohup … &` from a shell that has since exited, a script), or the
  *              leader of a session of its own (`setsid <program>`). Only the top of each tree is listed. A leader
