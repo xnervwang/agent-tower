@@ -1540,3 +1540,139 @@ test("on a Codex page the line over the message box saying a turn works is put a
   }
   assert.match(PAGE, /statusEl\.className = 'working';/, "chat.js's working line has the class this puts away");
 });
+
+/* ---------- the conversation detail mode ---------- */
+
+const echo = (id, line, at) => shell(id, `/bin/bash -lc '${line}'`, [{ type: 'unknown', command: line }], at);
+const failedAs = (id, at, code = 3) => ({ type: 'toolResult', id, content: `Exit code ${code}`, isError: true, at, display: { exitCode: code } });
+
+test("the detail mode is Codex's three, STEPS_EXECUTION drawn as STEPS_COMMANDS and anything else the default, as Codex's page reads its setting", () => {
+  assert.deepEqual(CT.DETAIL_MODES, ['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION']);
+  assert.deepEqual(['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION', undefined, 'everyday', ''].map(CT.detailLevel),
+    ['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_COMMANDS', 'STEPS_COMMANDS', 'STEPS_COMMANDS', 'STEPS_COMMANDS']);
+});
+
+test("in the everyday detail mode a command is named only as one, however it ended, as Codex's page names it there; other rows say the same as in the default", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const items = itemsOf([start, echo('c1', 'echo one', 2), done('c1', 3), echo('c2', "sh -c 'exit 3'", 4), failedAs('c2', 5),
+    shell('d1', "/bin/bash -lc 'touch made.txt'", [{ type: 'unknown', command: 'touch made.txt' }], 6),
+    { type: 'toolResult', id: 'd1', content: 'The command was declined.', isError: true, at: 7, display: { exitCode: null } },
+    shell('r1', 'cat README.md', [{ type: 'read', command: 'cat README.md', name: 'README.md', path: 'README.md' }], 8), done('r1', 9),
+    { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'march grocery prices' }, at: 10 }, done('w1', 11),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 12 }, done('p1', 12),
+    echo('s1', 'sleep 30; echo late', 13)]);
+  const [ok, failed, declined, read, web, patch, running] = tools(items);
+  const both = (it, o = {}) => [CT.callWords(it, o), CT.callWords(it, { ...o, prose: true })].map((w) => `${w.name}|${w.summary}`);
+  assert.deepEqual(both(ok), ['Ran|echo one', 'Ran command|']);
+  assert.deepEqual(both(failed), ["Command failed|(sh -c 'exit 3')", 'Ran command|'], "one that failed is Ran command too, as Codex's page writes it there");
+  assert.deepEqual(both(declined), ["Declined|/bin/bash -lc 'touch made.txt'", 'Ran command|'], 'and one that was declined');
+  assert.deepEqual(both(running, { now: 16000 }), ['Running|sleep 30; echo late', 'Running command|']);
+  assert.equal(CT.callWords(running, { now: 16000, prose: true }).after, undefined, 'without how long it has run');
+  assert.deepEqual(both(running, { background: true }), ['Started background terminal with|sleep 30; echo late', 'Started background terminal|']);
+  assert.deepEqual(both({ ...ok, state: 'aborted' }), ['Stopped|echo one', 'Stopped command|']);
+  assert.deepEqual(both(running, { stopped: true }), [`${CT.UNKNOWN_END}|`, `${CT.UNKNOWN_END}|`], 'a command whose turn was stopped while it ran says the same in both');
+  assert.equal(CT.callWords(ok, { prose: true }).icon, 'terminal', 'with the same icon');
+  for (const it of [read, web, patch]) assert.deepEqual(CT.callWords(it, { prose: true }), CT.callWords(it), 'a read, a web search and a file change say the same in both');
+});
+
+test("in the everyday detail mode a running line speaks of a command only as one, and of a search with its words in quotes, as Codex's page writes them there", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const search = (id, query) => shell(id, `rg -n '${query}' report.py`, [{ type: 'search', command: `rg -n '${query}' report.py`, query, path: 'report.py' }], 4);
+  const [first, sleeper, slow, words, three, pattern] = tools(itemsOf([start, echo('c1', 'echo first', 2), done('c1', 3), echo('c2', 'sleep 6; echo second', 4),
+    shell('r1', 'cat slow.txt', [{ type: 'read', command: 'cat slow.txt', name: 'slow.txt', path: 'slow.txt' }], 5), search('s1', 'total|rent'), search('s2', 'a|b|c'), search('s3', 'tot.*l')]));
+  assert.equal(CT.runningLabel(sleeper), 'Running sleep 6; echo second');
+  assert.equal(CT.runningLabel(sleeper, { prose: true }), 'Running command');
+  assert.equal(CT.runningLabel(slow, { prose: true }), 'Reading slow.txt', 'a read says what it reads in both');
+  assert.deepEqual([words, three, pattern].map((it) => CT.runningLabel(it, { prose: true })), ['Searching for “total” and “rent”', 'Searching for “a”, “b”, and “c”', 'Searching for “tot.*l”']);
+  assert.equal(CT.runningLabel(words), 'Searching for total|rent', 'as it stands in the default');
+  assert.deepEqual(['total', "'total'", 'to\\.tal', 'a\\db', 'x|y.z'].map(CT.quotedTerms), ['“total”', '“total”', '“to.tal”', '“a\\db”', '“x|y.z”']);
+  const running = itemsOf([start, echo('c1', 'echo first', 2), done('c1', 3), echo('c2', 'sleep 6; echo second', 4)]);
+  assert.deepEqual(CT.activityGroups(running, { prose: true }).map((g) => g.label), ['Running command'], "a group's line while its command runs");
+  assert.deepEqual(CT.activityGroups(running).map((g) => g.label), ['Running sleep 6; echo second']);
+  const exploring = itemsOf([start, echo('c1', 'echo first', 2), done('c1', 3), shell('r1', 'cat slow.txt', [{ type: 'read', command: 'cat slow.txt', name: 'slow.txt', path: 'slow.txt' }], 5)]);
+  const slowRead = tools(exploring)[1];
+  assert.equal(CT.callWords(slowRead, { exploring: true }).name, 'cat slow.txt', 'a read running in a group says the command it runs');
+  assert.equal(CT.callWords(slowRead, { exploring: true, prose: true }).name, 'Reading slow.txt', 'and in the everyday mode what it reads');
+  void first;
+});
+
+test("in the everyday detail mode a run of a command is Ran command · N runs, and a compaction speaks of optimizing the conversation, as on Codex's page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const exp = (items) => CT.expandCalls(items);
+  const ran = (id, at) => ({ type: 'toolResult', id, content: 'ok', isError: false, at, display: { exitCode: 0 } });
+  const items = exp(itemsOf([start, echo('c1', 'echo same', 2), ran('c1', 3), echo('c2', 'echo same', 4), ran('c2', 5), echo('c3', 'echo other', 6), ran('c3', 7)]));
+  assert.deepEqual(CT.repeatRuns(items).map((r) => `${r.label} · ${r.count} ${r.unit}`), ['echo same · 2 runs']);
+  assert.deepEqual(CT.repeatRuns(items, { prose: true }).map((r) => `${r.label} · ${r.count} ${r.unit}`), ['Ran command · 2 runs']);
+  const c = (status, trigger) => ({ kind: 'compaction', status, trigger });
+  assert.deepEqual([c('running'), c('completed', 'auto'), c('completed', 'manual'), c('failed')].map((it) => CT.compactionWords(it, { prose: true })),
+    ['Optimizing the conversation', 'Optimized the conversation', 'Context compacted', 'Optimization interrupted']);
+  assert.deepEqual([c('running'), c('completed', 'auto'), c('completed', 'manual'), c('failed')].map((it) => CT.compactionWords(it)),
+    ['Compacting context', 'Context automatically compacted', 'Context compacted', 'Compaction interrupted'], 'and as they stand in the default');
+});
+
+test("a change of the detail mode draws the log again, rows drawn so far as well: in the everyday mode a command's and a file change's rows do not open and a turn's change card is not drawn", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const evs = [{ type: 'userMessage', text: 'Do it.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 4 }, done('p1', 4),
+    { type: 'turnEnd', reason: 'done', at: 5 }];
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status: 'idle' }), now: () => 6000 });
+  const card = { el: el('div', 'changes-card tl'), item: { id: 'diff:1', kind: 'other', otherKind: 'turn/diff/updated', files: ['notes.txt'], turn: 't' }, changes: true };
+  f.log.append(card.el);
+  const fold = { el: el('div', 'compaction'), label: el('span', 'label'), item: { id: 'cmp:1', kind: 'compaction', status: 'completed', trigger: 'auto' } };
+  fold.el.append(fold.label);
+  f.log.append(fold.el);
+  const entries = f.entries;
+  let posted = [];
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [...entries(), card, fold], head: () => ({ status: 'idle' }), now: () => 6000,
+    api: { postMessage: (m) => posted.push(m) } });
+  assert.deepEqual(posted, [{ type: 'cxTimelineReady' }], 'the page tells the host it is there, which sends it the mode');
+  const draw = () => { for (const r of entries()) if (r.item.kind === 'tool') page.paintTool(r, r.item); page.paintItem(fold, fold.item); page.paintTimeline(); };
+  draw();
+  const row = (id) => [...f.rows.values()].find((r) => r.item.toolId === id);
+  row('c1').open = true;
+  row('c1').el.classList.add('open');
+  assert.equal(page.detail(), 'STEPS_COMMANDS', 'the default until the host says otherwise');
+  assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran', 'echo one']);
+  assert.ok(!card.el.classList.contains('cx-prose-out'), 'the change card is drawn');
+  assert.equal(fold.label.textContent, 'Context automatically compacted');
+  assert.equal(page.setDetail('STEPS_EXECUTION'), false, 'STEPS_EXECUTION draws nothing anew');
+  assert.equal(page.setDetail('STEPS_PROSE'), true);
+  assert.equal(page.detail(), 'STEPS_PROSE');
+  assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran command', ''], 'a row drawn before says it anew');
+  assert.ok(row('c1').el.classList.contains('cx-noopen') && !row('c1').el.classList.contains('open') && row('c1').open === false, 'and its open card closes, not to open');
+  assert.ok(row('p1').el.classList.contains('cx-noopen'), "nor does a file change's row");
+  assert.ok(card.el.classList.contains('cx-prose-out'), "the turn's change card is not drawn");
+  assert.equal(fold.label.textContent, 'Optimized the conversation');
+  /* chat.js opens a row on a click on its head, which reaches the log; in the everyday mode the click stops at the head. */
+  const click = (r, type = 'click', key) => { let stopped = false; for (const fn of r.head.listeners[type] || []) fn({ type, key, stopPropagation() { stopped = true; }, preventDefault() {} }); return stopped; };
+  assert.equal(click(row('c1')), true, "a click on the row's head goes no further");
+  assert.equal(click(row('c1'), 'keydown', 'Enter'), true, 'nor Enter on it');
+  page.setDetail('STEPS_COMMANDS');
+  assert.deepEqual([row('c1').name.textContent, row('c1').summary.textContent], ['Ran', 'echo one'], 'back in the default, the words it had');
+  assert.ok(!row('c1').el.classList.contains('cx-noopen') && !card.el.classList.contains('cx-prose-out'));
+  assert.equal(click(row('c1')), false, 'and its clicks reach chat.js again');
+  assert.equal(fold.label.textContent, 'Context automatically compacted');
+  posted = [];
+  void posted;
+});
+
+test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and its stylesheet keeps the everyday mode's rows from opening", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const evs = [{ type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3)];
+  const heard = {};
+  const saved = global.window;
+  global.window = { addEventListener: (type, fn) => { (heard[type] = heard[type] || []).push(fn); } };
+  let f;
+  try { f = fakeLog(() => itemsOf(evs)); } finally { global.window = saved; }
+  f.paint();
+  const row = [...f.rows.values()][0];
+  assert.equal(row.name.textContent, 'Ran');
+  for (const fn of heard.message || []) fn({ data: { type: 'cxTimelineDetail', mode: 'STEPS_PROSE' } });
+  assert.equal(f.page.detail(), 'STEPS_PROSE');
+  assert.equal(row.name.textContent, 'Ran command', 'the log is drawn again in it');
+  for (const fn of heard.message || []) fn({ data: { type: 'somethingElse', mode: 'STEPS_COMMANDS' } });
+  assert.equal(f.page.detail(), 'STEPS_PROSE', 'other messages are not its');
+  void el;
+  assert.match(CSS, /body\.cx-tl #log \.tool\.cx-noopen > \.tool-head \.chev,\nbody\.cx-tl #log \.tool\.cx-noopen > \.tool-body \{\n  display: none;\n\}/);
+  assert.match(CSS, /body\.cx-tl #log \.cx-prose-out \{\n  display: none !important;\n\}/);
+});

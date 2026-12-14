@@ -1165,3 +1165,17 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   font-size: var(--small);
   background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
 }
+
+/* The everyday detail mode (codex-timeline.js marks rows cx-noopen and the change card cx-prose-out): a command's row
+   and a file change's row are lines with nothing to open, and a turn's change card is not drawn, as Codex's page draws
+   them there. */
+body.cx-tl #log .tool.cx-noopen > .tool-head .chev,
+body.cx-tl #log .tool.cx-noopen > .tool-body {
+  display: none;
+}
+body.cx-tl #log .tool.cx-noopen > .tool-head {
+  cursor: default;
+}
+body.cx-tl #log .cx-prose-out {
+  display: none !important;
+}

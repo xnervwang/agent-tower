@@ -282,6 +282,52 @@
   /* What Codex's page says of a command still running once its turn was stopped, its end not known: on its row and
      under its card. */
   const UNKNOWN_END = 'Background terminal status unknown';
+
+  /*
+   * How much of a turn's detail the log shows, as Codex's page has it by its conversation detail mode (its setting
+   * conversationDetailMode; agentTower.chat.codex.conversationDetailMode here): STEPS_COMMANDS, the default, names each
+   * command and opens its card; STEPS_PROSE, the "everyday" one, says only that a command ran ("Ran command", "Running
+   * command"), as it says the same of one that failed or was declined, and opens neither a command's card nor a file
+   * change's diff, nor draws a turn's change card. Reads, searches, listings, web searches, MCP and other tools'
+   * calls, and the groups' lines, say the same in both. STEPS_EXECUTION is drawn as STEPS_COMMANDS, as Codex's page
+   * reads it; any other value is the default.
+   */
+  const DETAIL_MODES = Object.freeze(['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION']);
+  const PROSE = 'STEPS_PROSE';
+  const detailLevel = (v) => (v === PROSE ? PROSE : 'STEPS_COMMANDS');
+  /* A search's words in the everyday mode, as Codex's page writes them while it runs: each word it searches for in
+     quotes, those of a pattern that is only words joined by | listed with "and" ("“total” and “rent”"), any other
+     pattern quoted as it is. */
+  function literalPattern(p) {
+    let out = '';
+    let esc = false;
+    for (const c of String(p)) {
+      if (esc) { if (/^[A-Za-z0-9]$/.test(c)) return null; out += c; esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if ('.*+?^${}()|[]'.includes(c)) return null;
+      out += c;
+    }
+    return esc ? null : out;
+  }
+  function quotedTerms(query) {
+    const q = String(query || '');
+    const parts = [];
+    let from = 0;
+    let esc = false;
+    for (let i = 0; i < q.length; i++) {
+      if (esc) { esc = false; continue; }
+      if (q[i] === '\\') { esc = true; continue; }
+      if (q[i] === '|') { parts.push(q.slice(from, i)); from = i + 1; }
+    }
+    const quote = (t) => `“${String(t).replace(/^["']+/, '').replace(/["']+$/, '')}”`;
+    if (parts.length) {
+      parts.push(q.slice(from));
+      const terms = parts.map(literalPattern);
+      if (terms.every((t) => t)) return conjunction(terms.map(quote));
+    }
+    const one = literalPattern(q);
+    return quote(one == null ? q : one);
+  }
   /*
    * A call's row in Codex's words: { name, summary, icon, after? }, the name in front, the rest after it, the codicon
    * that stands for the icon Codex's page puts before the row, and `after`, words that follow the rest however much of
@@ -290,9 +336,12 @@
    * stopped its turn, `now` the time to count a running command's time to. A command that failed or was declined says
    * so, as Codex's page names a command in its log, in a group or by itself: Command failed (<command>), Declined
    * <the line it was handed to its shell as>. `exploring` is set for a read, search or listing still running in a
-   * group while its turn runs, which Codex's page writes as the command it runs (exploringWords).
+   * group while its turn runs, which Codex's page writes as the command it runs (exploringWords). With `prose` (the
+   * everyday detail mode, DETAIL_MODES) a command is named only as one, whatever its line and however it ended: Ran
+   * command, Running command, Started background terminal, Stopped command; and such a read, search or listing says
+   * what it does, as its group's line does (runningLabel).
    */
-  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false } = {}) {
+  function callWords(item, { background = false, stopped = false, now = Date.now(), exploring = false, prose = false } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const name = String(it.name || '');
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return null;
@@ -312,16 +361,20 @@
     if (!isShell(name)) return toolWords(it);
     const declined = declinedCommand(it);
     const explored = exploreWords(actionsOf(it), cwdOf(it));
-    if (explored && exploring && it.state === 'running') return { name: exploringWords(it), summary: '', icon: exploreIcon(it.actions, cwdOf(it)) };
+    if (explored && exploring && it.state === 'running') return { name: prose ? runningLabel(it, { prose }) : exploringWords(it), summary: '', icon: exploreIcon(it.actions, cwdOf(it)) };
     if (explored) return { ...explored, icon: exploreIcon(it.actions, cwdOf(it)) };
     const command = declined ? rawCommand(inputOf(it.input)) : shellCommand(it.input);
     const left = Math.max(0, now - (Number(it.at) || now));
     /* A command stopped part way is drawn with a stop; one that fetches from the web, with a globe. A command still
        running once the user stopped its turn is a background terminal whose end Codex has not confirmed, which Codex's
        page names so, without the command, until it ends. */
-    if (it.state === 'aborted') return { name: 'Stopped', summary: command, icon: ICONS.stopped };
+    if (it.state === 'aborted') return prose ? { name: 'Stopped command', summary: '', icon: ICONS.stopped } : { name: 'Stopped', summary: command, icon: ICONS.stopped };
     if (it.state === 'running' && stopped) return { name: UNKNOWN_END, summary: '', icon: ICONS.stopped };
     const icon = webCommand(command) ? ICONS.webCommand : ICONS.command;
+    if (prose) {
+      if (it.state !== 'running') return { name: 'Ran command', summary: '', icon };
+      return { name: background ? 'Started background terminal' : 'Running command', summary: '', icon };
+    }
     if (command && it.state === 'error') return declined ? { name: 'Declined', summary: command, icon } : { name: 'Command failed', summary: `(${command})`, icon };
     if (it.state === 'running') {
       if (background) return { name: 'Started background terminal with', summary: command, icon };
@@ -408,7 +461,7 @@
   }
   /*
    * Whether Codex's page draws no row for `it`. It lists neither a plan update (update_plan), a sleep nor a reasoning
-   * summary in its log, whatever its settings: its conversation detail mode changes how calls group, not these, and
+   * summary in its log, whatever its settings: its conversation detail mode changes how calls read, not these, and
    * this build shows no plan above the message box either. While a turn runs, the summary it is on gives Codex's working
    * line its words, so that one row stays: `live` is its id (liveReasoning).
    */
@@ -605,8 +658,9 @@
      its title or name, as the call's row says them), a command that reads, searches or lists files in the present
      tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does, any
      other command Running <command>, and any other tool its name (toolName). A command alone heads its group with its
-     own row (activityGroups). */
-  function runningLabel(item) {
+     own row (activityGroups). With `prose` (the everyday detail mode) any other command is Running command, and a
+     search names what it looks for in quotes (quotedTerms). */
+  function runningLabel(item, { prose = false } = {}) {
     const it = item && typeof item === 'object' ? item : {};
     const role = groupRole(it);
     if (role === 'mcp') return String(it.mcp.invoking || it.mcp.toolTitle || it.mcp.tool || it.summary || it.name || 'tool');
@@ -614,12 +668,12 @@
       const w = callWords({ ...it, state: 'running' });
       return w ? [w.name, w.summary].filter(Boolean).join(' ') : '';
     }
-    if (role === 'command') return `Running ${shellCommand(it.input)}`;
+    if (role === 'command') return prose ? 'Running command' : `Running ${shellCommand(it.input)}`;
     if (role === 'tool') return toolName(it.name) || 'Tool';
     if (role !== 'explore') return '';
     const a = it.actions.filter((x) => x && VERBS[x.type]).pop();
     if (a.type === 'read') return `Reading ${skillOf(a.path || a.name, cwdOf(it)) || a.name || a.path || 'a file'}`;
-    if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${a.path} folder` : 'Searching files';
+    if (a.type === 'search') return a.query ? `Searching for ${prose ? quotedTerms(a.query) : a.query}` : a.path ? `Searching files in ${a.path} folder` : 'Searching files';
     return a.path ? `Listing files in ${a.path} folder` : 'Listing files';
   }
   /* What kind of thing a running group's line says, which decides how its words change (the page's handoff): a
@@ -642,10 +696,11 @@
    *
    * `live` is the turn still running, whose last group Codex's page keeps live between its calls: a group still, one of
    * one call too (but a command's), its line saying what it said last (`label` '', which the page keeps) until a call in
-   * it runs again, something else comes after it, or the turn ends.
+   * it runs again, something else comes after it, or the turn ends. `prose` is the everyday detail mode, in which a
+   * running line speaks of a command only as one (runningLabel).
    */
   const RUNNING_ALONE = new Set(['mcp', 'web', 'edit', 'explore', 'tool']);
-  function activityGroups(items, { live = null } = {}) {
+  function activityGroups(items, { live = null, prose = false } = {}) {
     const out = [];
     let cur = null;
     const close = (last) => {
@@ -659,7 +714,7 @@
       const alone = calls.length === 1 && !single && !(role === 'edit' && patchFiles(calls[0]).size > 1);
       if (calls.length && !alone) {
         out.push({ key: `g:${calls[0].id}`, turn: cur.turn, before: cur.rows[0].id, ids: cur.rows.map((r) => r.id), calls: calls.map((c) => c.id),
-          label: lastRun ? runningLabel(lastRun) : liveHere ? '' : groupLabel(calls), action: lastRun ? actionOf(lastRun) : '',
+          label: lastRun ? runningLabel(lastRun, { prose }) : liveHere ? '' : groupLabel(calls), action: lastRun ? actionOf(lastRun) : '',
           running: !!lastRun, live: liveHere, single, ownWords: single && !!lastRun && role === 'tool' });
       }
       cur = null;
@@ -724,9 +779,10 @@
    * The calls of a group one after another that Codex's page folds under one line (two or more): calls to the same tool
    * of an MCP server, "<tool> · N calls", and runs of the same command, "<command> · N runs": [{ key, before, ids, label,
    * count, unit }]. Only a group's calls fold so; rows it holds without counting do not part them. `items` are the log's
-   * items, each call as the rows Codex's page draws for it (expandCalls).
+   * items, each call as the rows Codex's page draws for it (expandCalls). With `prose` (the everyday detail mode) a run
+   * of a command is "Ran command · N runs", as its rows name it.
    */
-  function repeatRuns(items) {
+  function repeatRuns(items, { prose = false } = {}) {
     const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
     const byId = new Map(list.map((it) => [it.id, it]));
     const out = [];
@@ -740,7 +796,7 @@
         const key = runKey(it);
         if (run && key && run.key === key) { run.ids.push(id); run.calls += 1; run.last = run.ids.length - 1; continue; }
         close();
-        if (key) run = { key, ids: [id], calls: 1, last: 0, label: key.startsWith('mcp\n') ? mcpWords(it) : shellCommand(it.input), unit: key.startsWith('mcp\n') ? 'calls' : 'runs' };
+        if (key) run = { key, ids: [id], calls: 1, last: 0, label: key.startsWith('mcp\n') ? mcpWords(it) : prose ? 'Ran command' : shellCommand(it.input), unit: key.startsWith('mcp\n') ? 'calls' : 'runs' };
       }
       close();
     }
@@ -748,12 +804,14 @@
   }
 
   /* A compaction's line in Codex's words: Compacting context while it runs, Context automatically compacted or Context
-     compacted once done, Compaction interrupted when it did not finish. */
-  function compactionWords(item) {
+     compacted once done, Compaction interrupted when it did not finish. In the everyday detail mode (`prose`) Codex's
+     page speaks of optimizing the conversation: Optimizing the conversation, Optimized the conversation, Optimization
+     interrupted; one asked for is Context compacted in both. */
+  function compactionWords(item, { prose = false } = {}) {
     const it = item && typeof item === 'object' ? item : {};
-    if (it.status === 'running') return 'Compacting context';
-    if (it.status === 'completed') return it.trigger === 'manual' ? 'Context compacted' : 'Context automatically compacted';
-    return 'Compaction interrupted';
+    if (it.status === 'running') return prose ? 'Optimizing the conversation' : 'Compacting context';
+    if (it.status === 'completed') return it.trigger === 'manual' ? 'Context compacted' : prose ? 'Optimized the conversation' : 'Context automatically compacted';
+    return prose ? 'Optimization interrupted' : 'Compaction interrupted';
   }
   /* A sub-agent's line, as Codex's page writes what it did: "Verify totals finished", "… started working", "… failed",
      "… stopped"; `child` is the view model's subagent ({ title, status, said }). Its words follow `said`: a sub-agent
@@ -972,6 +1030,30 @@
     let exploringNow = new Set();
     /* How many images the gallery a row of an image heads holds, as the last drawing of the log found them. */
     let galleryCounts = new Map();
+    /* The conversation detail mode the log is drawn in (DETAIL_MODES), which the host sends ('cxTimelineDetail',
+       chat/src/host/codex-timeline.js) once this page says it is there ('cxTimelineReady') and whenever the setting
+       changes; the default until then. A change draws the log again, its rows drawn so far as well, as Codex's page
+       draws its conversations anew in the mode chosen. The page is marked cx-prose in the everyday mode. */
+    let detail = 'STEPS_COMMANDS';
+    const prose = () => detail === PROSE;
+    function setDetail(mode) {
+      const next = detailLevel(mode);
+      if (next === detail) return false;
+      detail = next;
+      if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-prose', prose());
+      const entries = typeof deps.entries === 'function' ? deps.entries() : [];
+      for (const e of entries) {
+        if (!e || !e.item || !e.el) continue;
+        if (e.item.kind === 'tool' && e.head) paintTool(e, e.item);
+        else if (e.item.kind === 'compaction') paintCompaction(e, e.item);
+      }
+      paintTimeline();
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'cxTimelineDetail') setDetail(m.mode); });
+    }
+    if (deps.api && typeof deps.api.postMessage === 'function') deps.api.postMessage({ type: 'cxTimelineReady' });
 
     /* ---- a call's row ---- */
 
@@ -998,17 +1080,26 @@
       const split = partsOf(item);
       const one = split ? split.parts[split.host] : item;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
-      const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now(), exploring: exploringNow.has(one.id) });
+      const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now(), exploring: exploringNow.has(one.id), prose: prose() });
       entry.el.classList.add('cx-call');
       entry.el.classList.toggle('cx-mcp', !!mcp);
       const shell = isShell(item.name);
       const explored = shell && !!exploreWords(actionsOf(one), cwdOf(one));
       entry.el.classList.toggle('cx-shell', shell && !explored);
+      const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* A command's card starts closed, as Codex's page draws it, also once the command failed; chat.js opens it then. */
-      if (shell && (entry.cxState === undefined || (item.state === 'error' && entry.cxState !== 'error')) && entry.open) {
-        entry.open = false;
-        entry.el.classList.remove('open');
-        entry.head.setAttribute('aria-expanded', 'false');
+      if (shell && (entry.cxState === undefined || (item.state === 'error' && entry.cxState !== 'error')) && entry.open) shut();
+      /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
+         those rows there: the row is a line with nothing under it (cx-noopen), its clicks kept from chat.js, which
+         would open it. */
+      const noOpen = prose() && ((shell && !explored) || item.name === 'apply_patch');
+      entry.el.classList.toggle('cx-noopen', noOpen);
+      if (noOpen && entry.open) shut();
+      if (noOpen && !entry.cxNoOpen) {
+        entry.cxNoOpen = true;
+        const keep = (e) => { if (entry.el.classList.contains('cx-noopen') && (e.type === 'click' || e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); } };
+        entry.head.addEventListener('click', keep, true);
+        entry.head.addEventListener('keydown', keep, true);
       }
       entry.cxState = item.state;
       markIcon(entry, rowIcon(one, w));
@@ -1167,7 +1258,7 @@
       return r;
     }
     function paintPart(r, part) {
-      const w = callWords(part, { background: bgRows.has(part.cxOf), stopped: stoppedNow.has(part.turn), now: now(), exploring: exploringNow.has(part.id) });
+      const w = callWords(part, { background: bgRows.has(part.cxOf), stopped: stoppedNow.has(part.turn), now: now(), exploring: exploringNow.has(part.id), prose: prose() });
       for (const c of String(r.el.className).split(/\s+/)) if (/^state-/.test(c) && c !== `state-${part.state}`) r.el.classList.remove(c);
       r.el.classList.add(`state-${part.state}`);
       const name = rowIcon(part, w);
@@ -1534,7 +1625,7 @@
     /* A compaction is a row of the turn in Codex's words, not a line across the log. */
     function paintCompaction(entry, item) {
       entry.el.classList.add('cx-compaction');
-      if (entry.label) put(entry.label, compactionWords(item));
+      if (entry.label) put(entry.label, compactionWords(item, { prose: prose() }));
       if (!entry.cxIcon) { entry.cxIcon = el('span', 'cx-row-icon'); entry.cxIcon.append(icon('fold')); if (entry.label) entry.label.before(entry.cxIcon); }
     }
     /* A sub-agent is one line of what it did, its name first, as Codex's page writes it. */
@@ -2095,8 +2186,8 @@
          page shows the form's line alone, and the call once the form is answered (heldCalls). */
       const held = heldCalls(items);
       const drawn = held.size ? items.filter((it) => !held.has(it.id)) : items;
-      const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn });
-      const reps = repeatRuns(drawn);
+      const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn, prose: prose() });
+      const reps = repeatRuns(drawn, { prose: prose() });
       const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
@@ -2324,6 +2415,8 @@
         if (e.review) paintReview(e);
         else if (e.item.kind === 'aside') paintAside(e);
         else if (e.changes) paintChanges(e);
+        /* A turn's change card is not drawn in the everyday detail mode, as on Codex's page. */
+        if (e.changes) e.el.classList.toggle('cx-prose-out', prose());
       }
 
       const shown = new Set(entries);
@@ -2354,10 +2447,11 @@
       for (const rows of partRows.values()) for (const r of rows.values()) if (r.part && r.part.state === 'running') paintPart(r, r.part);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
+    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,
+    DETAIL_MODES, detailLevel, quotedTerms,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));
