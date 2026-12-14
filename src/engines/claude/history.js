@@ -504,9 +504,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* Messages nobody typed that came once the turn before them was over, waiting for the model's answer to begin a
      turn: [{ ev, at, offset, origin }]. */
   let held = [];
-  /* The lines of informational records the program wrote as it started on a message, waiting for that message. */
+  /* The lines of informational records the program wrote as it started on a message, waiting for that message. A line
+     comes no earlier than what comes before it: the time the program gives one it wrote as it started is when it
+     began, which can be well before the message. */
   let waiting = [];
-  const lineUp = () => { for (const l of waiting) out.push(l); waiting = []; };
+  const lineUp = (after) => { for (const l of waiting) out.push({ ...l, at: Math.max(l.at || 0, after || 0) }); waiting = []; };
   /* The Claude Code folder the transcript is in (<folder>/projects/<project>/<session>.jsonl). */
   const dir = path.dirname(path.dirname(path.dirname(file)));
   /* A subagent's title by its agent id, from the metadata beside its transcript. */
@@ -617,7 +619,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           release();
           start(at, offset, '');
           out.push(ev);
-          lineUp();
+          lineUp(at);
           lastAt = at;
           end('endTurn', at);
         } else {
@@ -627,7 +629,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           else if (line) {
             flushCompaction();
             if (when === 'switch' && open && answered && !working) end('endTurn', lastAt);
-            out.push(line);
+            out.push({ ...line, at: Math.max(at, lastAt) });
           }
         }
       }
@@ -675,7 +677,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const ide = ideContextOf(contentOf(r));
       if (ide.length || images.length) ev.attachments = [...ide, ...images];
       out.push(ev);
-      lineUp();
+      lineUp(at);
       if (compacted) { out.push(compacted); compaction = null; }
       continue;
     }
@@ -700,8 +702,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       start(last.at, last.offset, last.origin);
       for (const h of held) out.push(h.ev);
       held = [];
-      lineUp();
-    } else if (!open) { start(at, offset, '', true); lineUp(); }
+      lineUp(last.at);
+    } else if (!open) { start(at, offset, '', true); lineUp(at); }
     if (r.type === 'assistant') {
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
@@ -764,7 +766,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
   }
   flushCompaction();
-  lineUp();
+  lineUp(lastAt);
   end();
   release();
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });

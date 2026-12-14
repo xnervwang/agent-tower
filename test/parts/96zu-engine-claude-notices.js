@@ -18,7 +18,8 @@ const path = require('path');
  * The stand-in: FAKE_ALLOWED, a comma list, stands for the organization's availableModels; a --model not on it is
  * refused as the first turn starts, and a set_model to one not on it as it is asked, the program running on
  * FAKE_FALLBACK, or keeping its model. Each refusal is an informational message, and a record in the transcript with
- * the same time and words and another uuid, written before the message the program starts on, as Claude Code does.
+ * the same time and words and another uuid, written before the message the program starts on, as Claude Code does; the
+ * time of a refusal as the first turn starts is when the program began.
  * FAKE_TURN_INFO is the words of a message of level 'info' it gives as each turn starts; FAKE_STARTUP, a JSON list of
  * { content, level, tag }, the messages it gives after its first initialize; with FAKE_NO_REPLAY it does not replay the
  * messages it is sent.
@@ -38,6 +39,7 @@ function noticeProgram() {
   let refusal = allows(asked) ? null : { requested: asked, effective: fallback, at: 'start' };
   const served = () => bare(model).replace(/^.*?(?=claude-)/, '');
   let seq = 0, cost = 0, last = null, initialized = false;
+  const began = new Date().toISOString();
   const out = (m) => process.stdout.write(JSON.stringify(m) + '\n');
   const uuid = () => `00000000-0000-4000-9200-${String(process.pid % 1000).padStart(4, '0')}${String(++seq).padStart(8, '0')}`;
   const file = path.join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
@@ -49,15 +51,14 @@ function noticeProgram() {
     last = id;
   };
   /* An informational message, given with one uuid and kept with another, at the same time and in the same words. */
-  const inform = (content, level, given = {}, kept = {}) => {
-    const timestamp = new Date().toISOString();
+  const inform = (content, level, given = {}, kept = {}, timestamp = new Date().toISOString()) => {
     out({ type: 'system', subtype: 'informational', content, isMeta: false, timestamp, uuid: uuid(), level, ...given, session_id: sessionId });
     write({ type: 'system', subtype: 'informational', content, isMeta: false, level, ...kept }, timestamp);
   };
   const refuse = (r) => {
     const content = `Model "${r.requested}" is restricted by your organization's settings. Using ${r.effective} instead.`;
     inform(content, 'warning', { model_restriction: { requested_model: r.requested, effective_model: r.effective, at: r.at } },
-      { modelRestriction: { requestedModel: r.requested, effectiveModel: r.effective, at: r.at } });
+      { modelRestriction: { requestedModel: r.requested, effectiveModel: r.effective, at: r.at } }, r.at === 'start' ? began : undefined);
     return content;
   };
   const usage = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 15000, cache_creation_input_tokens: 100 };
@@ -119,7 +120,7 @@ function noticeProgram() {
   process.stdin.on('end', () => process.exit(0));
 }
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, tmp, root, wait }) => {
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
   const ID = (n) => `${String(n).padStart(8, '0')}-7e7e-4e7e-8f7f-${String(n).padStart(12, '0')}`;
@@ -180,6 +181,12 @@ module.exports = async ({ eq, tmp, root }) => {
     return out;
   };
   const ids = (evs) => evs.filter((e) => e.type === 'other' && e.kind === 'localCommand').map((e) => e.id);
+  /* Whether the first line comes no earlier than the message before it. */
+  const inOrder = (evs) => {
+    const i = evs.findIndex((e) => e.type === 'other' && e.kind === 'localCommand');
+    const before = evs.slice(0, i).reverse().find((e) => e.type === 'userMessage');
+    return i >= 0 && !!before && before.at > 0 && evs[i].at >= before.at;
+  };
   const models = (evs) => evs.filter((e) => e.type === 'turnStart').map((e) => e.modelId || '');
   const replies = (evs) => {
     const out = [];
@@ -204,9 +211,12 @@ module.exports = async ({ eq, tmp, root }) => {
       id = c.id;
       const evs = [];
       c.on((ev) => evs.push(ev));
+      await withTimeout(c.start(), 20000, 'the program\'s start');
+      await wait(300);
       await withTimeout(c.send('One'), 20000, 'the first message');
       eq(seq(evs), ['turnStart', 'userMessage', `line:warning:${said(X, Y)}`, 'text', 'turnEnd'],
         'the refusal the program gives as it starts on the message, before it replays it, is a warning line after the message, as on Claude Code\'s panel; the message of level info is not shown');
+      eq(inOrder(evs), true, 'the line comes no earlier than the message, though the time the program gives it is when it began');
       eq([models(evs), replies(evs), c.getModel()], [[`claude/${Y}`], ['claude-fake-9'], `claude/${Y}`],
         'the turn, its reply and the conversation still name the model the program runs on instead');
       const from = evs.length;
@@ -217,7 +227,7 @@ module.exports = async ({ eq, tmp, root }) => {
       live = evs;
       eq(seq(evs.slice(from)), [`line:warning:${said('claude-fake-bad', Y)}`, 'turnStart', 'userMessage', 'text', 'turnEnd'], 'the next turn shows no line of its own');
       const replay = await c.history();
-      eq([seq(replay), ids(replay)], [seq(live), ids(live)], 'the replay while the program runs gives each line once, in the same place and by the same id');
+      eq([seq(replay), ids(replay), inOrder(replay)], [seq(live), ids(live), true], 'the replay while the program runs gives each line once, in the same place, by the same id and no earlier than the message');
       eq(t.logged.filter((l) => /^Claude Code: /.test(l)).length, 4, 'every message of the program\'s to the user is logged, the ones of level info too');
     } finally {
       await engine.dispose();

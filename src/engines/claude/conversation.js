@@ -625,9 +625,11 @@ function createConversation(opts) {
     if (s.title !== conv.title) emit({ type: 'title', title: s.title });
   };
 
-  /* The lines the program gave as it started on the turn's message before that message showed, which follow it. */
+  /* The lines the program gave as it started on the turn's message before that message showed, which follow it. A line
+     is given the time it shows: the time the program gives it is when it began, which can be well before the message. */
   let linesAfter = [];
-  const lineUp = () => { const held = linesAfter; linesAfter = []; for (const l of held) emit(l); };
+  const showLine = (l) => emit({ ...l, at: now() });
+  const lineUp = () => { const held = linesAfter; linesAfter = []; for (const l of held) showLine(l); };
   /* Whether the conversation shows anything yet: a turn, a message on its way, or the transcript it was opened with. */
   const showsAnything = () => shownTurns.size > 0 || !!current || inbox.size > 0 || (existing && opts.unsent !== true);
   const messageToShow = () => !!current && [...inbox.values()].some((e) => e.turn === current && !e.shown);
@@ -649,7 +651,7 @@ function createConversation(opts) {
       try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }
       if (!ev.line || !(ev.anytime || showsAnything())) return;
       if (ev.onStart && messageToShow()) linesAfter.push(ev.line);
-      else emit(ev.line);
+      else showLine(ev.line);
       return;
     }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
