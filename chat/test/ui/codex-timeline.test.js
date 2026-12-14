@@ -147,7 +147,7 @@ test('calls next to each other are one group, named as Codex names what they did
   const read = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('r1', 'cat SKILL.md', [{ type: 'read', command: 'cat SKILL.md', name: 'SKILL.md', path: '/c/plugins/cache/x/skills/maintain/SKILL.md' }]), done('r1'),
     { type: 'reasoning', delta: '**Next**', at: 4 }, { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'raw', at: 4 }]);
   assert.deepEqual(CT.activityGroups(read), [], 'so does one read, a reasoning row after it held by nothing');
-  assert.deepEqual(CT.callWords(tools(read)[0]), { name: 'Read', summary: 'Maintain skill', icon: 'book' }, "a skill's definition is named by the skill");
+  assert.deepEqual(CT.callWords(tools(read)[0]), { name: 'Read', summary: 'Maintain skill', icon: 'tools' }, "a skill's definition is named by the skill, and drawn with the wrench");
   const mcpOnly = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1')]);
   assert.deepEqual(CT.activityGroups(mcpOnly), [], "one MCP call that has ended stands by itself too, live or reopened, as on Codex's page");
   const mixed = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), shell('c1', 'ls -la x', null, 3), done('c1', 4), shell('c2', 'git status', null, 5), done('c2', 6)]);
@@ -439,12 +439,12 @@ test("any other tool still running alone is a group of one headed by the words i
   page.paintTimeline();
   const line = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
   assert.ok(line(), 'a line heads the call');
-  assert.equal(line().children.find((c) => c.className === 'cx-line-label').textContent, 'lookup_order 1042', "the line says the row's words");
+  assert.equal(line().children.find((c) => /\bcx-line-label\b/.test(c.className)).textContent, 'lookup_order 1042', "the line says the row's words");
   assert.equal(line().getAttribute('aria-expanded'), 'false', 'and starts folded');
   assert.ok(row.el.classList.contains('cx-group-out'), 'the row is folded under it');
   row.summary.textContent = 'order 1042';
   page.paintTimeline();
-  assert.equal(line().children.find((c) => c.className === 'cx-line-label').textContent, 'lookup_order order 1042', 'what the row says next, the line says');
+  assert.equal(line().children.find((c) => /\bcx-line-label\b/.test(c.className)).textContent, 'lookup_order order 1042', 'what the row says next, the line says');
   row.item = tools(itemsOf([start, call, done('d1')]))[0];
   page.paintTimeline();
   assert.equal(line(), undefined, 'once the call is done its line goes');
@@ -508,4 +508,156 @@ test("a sub-agent's page is headed by the name of its agent path, as Codex's pag
   assert.match(SRC, /const own = parentOwn \|\| \(h && typeof h\.title === 'string' \? h\.title\.trim\(\) : ''\);/, 'that name first, else the title');
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /\.\.\.\(own \? \{ agentName: own \} : \{\}\) \} : null;/, 'the host passes it on from the conversation\'s parent()');
+});
+
+test("each call's row has the icon Codex's page draws before it, or none where it draws none", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const icons = (evs) => tools(itemsOf([start, ...evs])).map((it) => CT.rowIcon(it));
+  const cmd = (id, line, actions) => shell(id, line, actions);
+  assert.deepEqual(icons([cmd('c1', 'python3 x.py'), done('c1'), cmd('c2', 'sleep 5')]), ['terminal', 'terminal'], 'a command, run or running, has the terminal');
+  assert.deepEqual(icons([cmd('c1', 'curl -s https://example.com/prices'), done('c1'), cmd('c2', 'curl http://localhost:8080/x'), done('c2'), cmd('c3', 'curl -X POST https://example.com/x'), done('c3')]),
+    ['globe', 'terminal', 'terminal'], 'a command that fetches a page from the web with curl has the globe; one of this machine or one that sends does not');
+  const read = (id, p) => cmd(id, `cat ${p}`, [{ type: 'read', command: `cat ${p}`, name: p.split('/').pop(), path: p }]);
+  assert.deepEqual(icons([read('r1', 'report.py'), done('r1'), read('r2', '/c/skills/maintain/SKILL.md'), done('r2'), read('r3', '/c/skills/.system/internal-knowledge/SKILL.md'), done('r3'),
+    cmd('s1', 'rg total', [{ type: 'search', command: 'rg total', query: 'total' }]), done('s1'), cmd('l1', 'ls src', [{ type: 'listFiles', command: 'ls src', path: 'src' }]), done('l1'),
+    cmd('m1', 'rg x; cat a.py', [{ type: 'search', command: 'rg x', query: 'x' }, { type: 'read', command: 'cat a.py', name: 'a.py', path: 'a.py' }]), done('m1')]),
+  ['book', 'tools', 'library', 'search', 'folder', 'search'], "a read has the open book, a skill's definition the wrench, a search the magnifier, a listing the folder; one of several things, its first's");
+  const items = itemsOf([start, cmd('c1', 'sleep 30'), { type: 'turnEnd', turnId: 't', reason: 'aborted', at: 9 }]);
+  assert.equal(CT.rowIcon(tools(items)[0]), 'debug-stop', 'a command stopped part way has the stop');
+  assert.deepEqual(icons([{ type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'x' }, at: 2 }, done('w1'),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: a.py\n+x\n*** End Patch' }, at: 3 }, done('p1'),
+    mcp('m1'), done('m1'), { type: 'toolCall', id: 'v1', name: 'read', input: { path: 'chart.png' }, at: 4 }, done('v1'),
+    { type: 'toolCall', id: 'a1', name: 'task', input: { description: 'Verify totals', prompt: 'Verify totals' }, at: 5 }, done('a1')]),
+  ['search', 'edit', 'extensions', 'file-media', 'hubot'], "a web search, a file change, an MCP call, a look at an image and a sub-agent's call");
+  assert.deepEqual(icons([{ type: 'toolCall', id: 'd1', name: 'lookup_order', input: { order: '1042' }, at: 2 }, done('d1'),
+    { type: 'toolCall', id: 'z1', name: 'sleep', input: { durationMs: 6000 }, at: 3 }, done('z1'),
+    { type: 'toolCall', id: 'i1', name: 'imageGeneration', input: { prompt: 'a chart' }, at: 4 }, done('i1')]),
+  ['', '', ''], "no icon for any other tool's call, a sleep, or an image Codex made, which Codex's page draws as the image alone");
+  const failed = itemsOf([start, { type: 'toolCall', id: 'i1', name: 'imageGeneration', input: { prompt: 'a chart' }, at: 2 }, { type: 'toolResult', id: 'i1', content: 'Image generation failed', isError: true, at: 3 }]);
+  assert.equal(CT.rowIcon(tools(failed)[0]), 'file-media', 'one it could not make says so beside the picture');
+});
+
+test("a group's line has the icon Codex's page heads it with: the call running last while it runs, then the first of the kind its line names first", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const head = (evs) => { const items = itemsOf([start, ...evs]); const g = CT.activityGroups(items)[0]; return g ? CT.groupIcon(g.calls.map((id) => items.find((it) => it.id === id))) : null; };
+  assert.equal(head(TURN.slice(1, -1)), 'edit', '"Edited a file, read files, searched the web" has the pencil, not the web search that came first');
+  assert.equal(head([shell('c1', 'ls'), done('c1'), mcp('m1', 'change_row', 3), done('m1', 4), shell('c2', 'git status', null, 5), done('c2', 6)]), 'extensions', '"Used Work Plan integration, ran commands" has the MCP grid');
+  const skill = shell('r1', 'cat SKILL.md', [{ type: 'read', command: 'cat SKILL.md', name: 'SKILL.md', path: '/c/skills/maintain/SKILL.md' }]);
+  assert.equal(head([shell('c1', 'ls'), done('c1'), skill, done('r1', 4)]), 'tools', 'a skill loaded comes before a command');
+  assert.equal(head([shell('c1', 'ls'), done('c1'), mcp('m1', 'change_row', 3)]), 'extensions', 'while the MCP call after the command runs, its icon');
+  assert.equal(head([mcp('m1'), done('m1'), shell('c1', 'sleep 9', null, 4)]), 'terminal', 'and while a command runs after it, the terminal');
+  assert.equal(head([{ type: 'toolCall', id: 'd1', name: 'lookup_order', input: { order: '1042' }, at: 2 }]), '', 'another tool running alone heads its line without an icon');
+  assert.equal(head([{ type: 'toolCall', id: 'd1', name: 'lookup_order', input: {}, at: 2 }, done('d1'), shell('c1', 'ls', null, 4), done('c1', 5)]), 'terminal', "another tool comes last among the kinds");
+});
+
+test("Codex's page leaves a sleep out of its log: no row, the calls either side of it one group, and no Worked for over a turn that slept and ended", () => {
+  const start = { type: 'turnStart', turnId: 't1', at: 1 };
+  const web = (id, q, at) => [{ type: 'toolCall', id, name: 'websearch', input: { query: q }, at }, done(id, at + 1)];
+  const sleepCall = (id, at, ms = 8000) => [{ type: 'toolCall', id, name: 'sleep', input: { durationMs: ms }, at }, done(id, at + ms)];
+  const turn = [{ type: 'userMessage', text: 'Check twice.', at: 1 }, start, ...web('w1', 'march', 2), ...sleepCall('z1', 4), ...web('w2', 'april', 9000), { type: 'text', delta: 'Prices rose.', at: 9100 }];
+  const ended = itemsOf([...turn, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 9200 }]);
+  const z = ended.find((it) => it.name === 'sleep');
+  assert.equal(CT.groupRole(z), 'skip');
+  assert.equal(CT.unshown(z), true, 'no row');
+  const groups = CT.activityGroups(ended);
+  assert.deepEqual(groups.map((g) => [g.label, g.calls.length]), [['Searched the web', 2]], 'the two searches are one group');
+  assert.ok(groups[0].ids.includes(z.id), 'which holds the sleep out of sight');
+  assert.equal(CT.workFolds(ended).size, 0, 'no Worked for over the turn, its rows standing as they are');
+  const stopped = itemsOf([...turn.slice(0, 5), { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 5000 }]);
+  assert.equal(CT.workFolds(stopped).size, 0, 'nor over a turn stopped while it slept (Codex\'s page draws none over a stopped turn)');
+  const plain = itemsOf([...turn.filter((ev) => ev.id !== 'z1' && !(ev.type === 'toolResult' && ev.id === 'z1')), { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 9200 }]);
+  assert.equal(CT.workFolds(plain).size, 1, 'and a turn without a sleep has one');
+  const thinking = itemsOf([{ type: 'userMessage', text: 'Wait.', at: 1 }, start, { type: 'reasoning', delta: '**Waiting for the build**', at: 2 }, { type: 'toolCall', id: 'z1', name: 'sleep', input: { durationMs: 8000 }, at: 3 }]);
+  assert.equal(CT.liveReasoning(thinking), thinking.find((it) => it.kind === 'reasoning').id, "while it sleeps, the reasoning before it is still the working line's words");
+});
+
+test("the lines of the log draw those icons, none where there is none, and a running line's words shimmer as on Codex's page", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  const rowOf = (item, name, summary) => {
+    const r = { el: el('div', 'tool'), head: el('div', 'head'), name: el('span', 'tool-name', name), summary: el('span', 'tool-summary', summary || ''), dir: el('span', 'dir'), item };
+    r.dir.hidden = true;
+    r.head.append(r.name, r.summary, r.dir);
+    r.el.append(r.head);
+    log.append(r.el);
+    return r;
+  };
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const evs = [start, { type: 'toolCall', id: 'd1', name: 'lookup_order', input: { order: '1042' }, at: 2 }];
+  let rows = [rowOf(tools(itemsOf(evs))[0], 'lookup_order', '1042')];
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 5000 });
+  for (const r of rows) page.paintTool(r, r.item);
+  page.paintTimeline();
+  const line = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
+  const mark = (node) => node.children.find((c) => c.className === 'cx-row-icon');
+  assert.equal(mark(rows[0].head).hidden, true, "another tool's row has no icon");
+  assert.equal(mark(line()).hidden, true, 'nor has the line of its group');
+  const label = () => line().children.find((c) => /cx-line-label/.test(c.className));
+  assert.ok(label().classList.contains('cx-shimmer'), "the running group's words shimmer");
+  rows[0].item = tools(itemsOf([...evs, done('d1')]))[0];
+  page.paintTimeline();
+  assert.equal(line(), undefined, 'once done the line goes, and its shimmer with it');
+  /* A command running by itself shimmers on its own row; once its turn is over it does not. */
+  log.children.length = 0;
+  const cmdEvs = [start, shell('c1', 'sleep 9', null, 2)];
+  rows = [rowOf(tools(itemsOf(cmdEvs))[0], 'Running', 'sleep 9')];
+  page.paintTool(rows[0], rows[0].item);
+  page.paintTimeline();
+  assert.ok(rows[0].head.classList.contains('cx-shimmer'), 'a command running by itself shimmers');
+  assert.equal(mark(rows[0].head).children[0].className, 'codicon codicon-terminal');
+  const after = itemsOf([...cmdEvs, { type: 'turnEnd', turnId: 't', reason: 'aborted', at: 9 }]);
+  rows[0].item = tools(after)[0];
+  page.paintTool(rows[0], rows[0].item);
+  page.paintTimeline();
+  assert.ok(!rows[0].head.classList.contains('cx-shimmer'), 'stopped, it does not');
+  assert.equal(mark(rows[0].head).children[0].className, 'codicon codicon-debug-stop');
+  /* A run of calls to one MCP tool has the tool's icon on its line. */
+  log.children.length = 0;
+  const runItems = itemsOf([start, mcp('m1'), done('m1'), mcp('m2', 'change_row', 4), done('m2', 5)]);
+  rows = tools(runItems).map((it) => rowOf(it, 'Work Plan', 'Change a work plan row'));
+  for (const r of rows) page.paintTool(r, r.item);
+  page.paintTimeline();
+  const rep = log.children.find((c) => /\bcx-rep-line\b/.test(c.className));
+  assert.ok(rep, 'the run has its line');
+  assert.equal(mark(rep).children[0].className, 'codicon codicon-extensions', "with the MCP grid, as Codex's page draws it");
+  assert.match(CSS, /\.cx-row-icon\[hidden\] \{\n  display: none;/, 'a row without an icon starts its words where the icon would stand');
+  assert.match(CSS, /\.cx-row-icon \{\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  align-self: center;\n  width: 16px;\n  margin-right: 2px;/,
+    "the icon in the middle of its 16px cell, 8px before the words, as on Codex's page");
+  assert.match(CSS, /@keyframes cx-sweep \{\n  0% \{ background-position-x: 87\.5%; \}\n  33\.333% \{ background-position-x: 0%; \}\n  100% \{ background-position-x: 0%; \}\n\}/,
+    'the band passes in the first second of every three');
+  assert.match(CSS, /@media \(prefers-reduced-motion: no-preference\) \{\n  body:not\(\.vscode-reduce-motion\) \.cx-shimmer \{/, 'not where motion is reduced');
+  assert.match(CSS, /animation: cx-sweep 3s steps\(48, end\) infinite;/, "in Codex's 48 steps");
+  assert.match(CSS, /--cx-shine: color-mix\(in srgb, var\(--muted\) 25%, #fff\);/, "whitened as Codex's light at 75% whitens it");
+});
+
+test("a turn the user stopped is drawn as Codex's page draws it: its rows as they are, no Worked for, no note that it stopped, no figures of its own", () => {
+  const evs = [{ type: 'userMessage', text: 'Search for May prices.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'may grocery prices' }, at: 2 }, { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 5000 }];
+  const items = itemsOf(evs);
+  assert.equal(CT.workFolds(items).size, 0, 'no Worked for');
+  const stopped = CT.stoppedTurns(items);
+  const note = items.find((it) => it.kind === 'notice');
+  const figures = items.find((it) => it.kind === 'figures');
+  assert.ok(note && note.text === 'Stopped.', 'the view model notes the stop');
+  assert.deepEqual([CT.stopNote(note, stopped), CT.stopNote(figures, stopped), CT.stopNote(items.find((it) => it.kind === 'tool'), stopped)], [true, true, false],
+    'the note and the figures are not drawn; the call is');
+  const ended = itemsOf([...evs.slice(0, 3), done('w1', 3), { type: 'text', delta: 'May was cheaper.', at: 4 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 5 }]);
+  assert.equal(CT.stoppedTurns(ended).size, 0, 'a turn that ended as it should is no stopped turn');
+  /* The page: the note is put away, and the figures' row of their own. */
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  const rows = items.filter((it) => it.kind !== 'user').map((it) => {
+    const r = { el: el('div', it.kind), item: it };
+    if (it.kind === 'tool') { r.head = el('div', 'head'); r.name = el('span', 'tool-name', 'Searched the web'); r.summary = el('span', 'tool-summary', 'for may grocery prices'); r.head.append(r.name, r.summary); r.el.append(r.head); }
+    if (it.kind === 'figures') { r.el = el('span', 'figures'); r.row = el('div', 'figures-row'); r.row.append(r.el); log.append(r.row); } else log.append(r.el);
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 6000 });
+  for (const r of rows) if (r.item.kind === 'tool') page.paintTool(r, r.item);
+  page.paintTimeline();
+  const of = (kind) => rows.find((r) => r.item.kind === kind);
+  assert.ok(of('notice').el.classList.contains('cx-unshown'), 'the note is not drawn');
+  assert.ok(of('figures').row.classList.contains('cx-unshown'), 'nor the figures on a row of their own');
+  assert.ok(!of('tool').el.classList.contains('cx-unshown'), 'the call stands');
+  assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
 });
