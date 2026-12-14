@@ -39,8 +39,9 @@ const CLAIM_LATER_MS = 2000;
 /* How long the sender's source has to confirm a request: an agent writes the call to its record a moment after making
    it, so a source may read the record again until it appears. */
 const VERIFY_MS = 10000;
-/* By this age a request has been withdrawn by whoever wrote it. */
-const LATE_MS = 20000;
+/* By this age a request has been withdrawn by whoever wrote it: messaging.py waits for a request to be taken for at
+   most MESSAGE_LIVE_WAIT, 45 seconds, while a window or the conversation host runs. */
+const LATE_MS = 50000;
 /* Files left behind in the folder, such as an answer nobody read, are removed after this long. */
 const KEEP_MS = 10 * 60e3;
 const MAX_LIST = 100;

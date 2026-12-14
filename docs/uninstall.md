@@ -35,11 +35,22 @@ VS Code removes Agent Tower's own storage folder, which holds the icons for the 
 
 An extension that uses Agent Tower keeps its own work plans. See that extension's handbook to remove them.
 
+The script uses the `CLAUDE_CONFIG_DIR` that VS Code runs with, or `~/.claude` if it is not set. In that folder, Claude Code registers the plugin in `plugins/installed_plugins.json`, `plugins/known_marketplaces.json` and the `enabledPlugins` and `extraKnownMarketplaces` entries in `settings.json`. Its plans are in `plugins/data/agent-work-plan-agent-tower/`.
+
+If another editor on the machine still has Agent Tower, nothing changes. The registration and plans also stay if the script cannot copy the plans, write a required Claude Code file or find `claude`. They stay in any other `CLAUDE_CONFIG_DIR` set for a Claude Code channel. With the last copy of Agent Tower gone, the script deletes `~/.agent-tower/marketplace/claude/`, so Claude Code no longer loads the plugin.
+
 When you uninstall Agent Tower, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
 
 ## Remove what is left
 
 On each machine, including remote machines, uninstall Agent Tower, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan ~/.agent-tower-chat ~/.agent-tower`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan, ~\.agent-tower-chat, ~\.agent-tower` in PowerShell.
+
+To remove a registration that stayed, run the commands below. They delete the plans folder. Copy it somewhere else first if you want to keep the plans. If the registration is in a different Claude Code folder, set `CLAUDE_CONFIG_DIR` to that folder for both commands.
+
+```
+claude plugin uninstall agent-work-plan@agent-tower
+claude plugin marketplace remove agent-tower
+```
 
 You can also remove the `agentTower.*` entries from your settings.
 

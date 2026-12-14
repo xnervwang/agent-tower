@@ -116,14 +116,25 @@ async function run(t) {
   const found = await exec('agentTower.chat.findPython');
   check(!!found && typeof found.executable === 'string' && !!found.executable, 'Look for Python Again for Work Plans finds a Python', found);
   await started('vscode.commands.executeCommand("agentTower.chat.downloadPython")');
-  const dialog = await until(() => page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d && /Download Python/.test(d.textContent) ? d.textContent.replace(/\s+/g, ' ').trim() : null; }), 15000);
-  if (dialog) {
-    await shot('palette-04-download-python', { features: ['download python'],
-      expect: 'A dialog in the window asks "Download Python … from python.org?" with its size and the folder it goes to, and has Download and Cancel buttons.' });
-    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});
+  /* python.org's embeddable build is for Windows only: elsewhere the command says so and offers nothing (work-plan.js). */
+  if (process.platform === 'win32') {
+    const dialog = await until(() => page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d && /Download Python/.test(d.textContent) ? d.textContent.replace(/\s+/g, ' ').trim() : null; }), 15000);
+    if (dialog) {
+      await shot('palette-04-download-python', { features: ['download python'],
+        expect: 'A dialog in the window asks "Download Python … from python.org?" with its size and the folder it goes to, and has Download and Cancel buttons.' });
+      await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});
+    }
+    const downloaded = await got();
+    check(!!dialog && downloaded === false, 'Download Python for Work Plans asks first, and Cancel downloads nothing', { dialog, downloaded });
+  } else {
+    const told = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent)
+      .find((x) => /embeddable Python for Windows only/.test(x) && /Look for Python Again for Work Plans/.test(x)) || null), 15000);
+    const dialog = await page.evaluate(() => !!document.querySelector('.monaco-dialog-box'));
+    const downloaded = await got();
+    check(!!told && !dialog && downloaded === false,
+      'off Windows, Download Python for Work Plans says python.org has an embeddable build for Windows only and how to find a Python, asks nothing and downloads nothing', { told, dialog, downloaded });
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   }
-  const downloaded = await got();
-  check(!!dialog && downloaded === false, 'Download Python for Work Plans asks first, and Cancel downloads nothing', { dialog, downloaded });
   await page.mouse.move(5, 5);
   await sleep(300);
 }

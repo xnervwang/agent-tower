@@ -31,6 +31,10 @@
  *                                having put them back already), commit carries it out, in opts.mode when given, and
  *                                resolves undefined or the new conversation it goes on in ({ id, warning? }), clear
  *                                undoes stage
+ *                                Codex's options also take scope: 'turn' (only that turn's files) and reapply: true
+ *   rewindCheck(id, messageId, opts?)
+ *                                whether staging with these options would put the files back: Promise of
+ *                                { ok, why, files }, where the engine has it
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
@@ -88,6 +92,10 @@ function normInfo(s) {
   if (['user', 'background', 'subagent'].includes(s.kind)) out.kind = s.kind;
   for (const k of ['parentId', 'branch', 'worktree']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
   if (s.unseen === true) out.unseen = true;
+  /* Whether Codex has named the conversation, and when it did (src/engines/codex/items.js), for who gave it its title
+     (src/host/codex-titles.js). */
+  if (s.named === true) out.named = true;
+  if (num(s.namedAt)) out.namedAt = num(s.namedAt);
   if (s.goal && typeof s.goal === 'object' && typeof s.goal.status === 'string') out.goal = s.goal;
   if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
   /* How many processes have it open, when more than one (src/engines/claude/index.js). */
@@ -172,6 +180,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
       return typeof b.canRewind === 'function' && b.canRewind(id) === true ? ['conversation'] : [];
     }).then((l) => (Array.isArray(l) ? l : []), () => []),
     rewindStage: (id, messageId, opts) => (opts ? call('rewindStage', id, messageId, opts) : call('rewindStage', id, messageId)),
+    rewindCheck: (id, messageId, opts) => (opts ? call('rewindCheck', id, messageId, opts) : call('rewindCheck', id, messageId)),
     rewindCommit: (id, opts) => (opts ? call('rewindCommit', id, opts) : call('rewindCommit', id)),
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),

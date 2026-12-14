@@ -1,0 +1,84 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The dialog of send-blocked.js, as Codex's own page draws it: centred over the dimmed page, wide, with round corners,
+   a semibold title, the reason in the description colour, a wide OK in the button colour and a close button at its
+   top right corner. The colours are the theme's. */
+.sb-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-widget-shadow);
+}
+.sb-cover[hidden] {
+  display: none;
+}
+.sb-dialog {
+  position: relative;
+  box-sizing: border-box;
+  width: 520px;
+  max-width: 92vw;
+  padding: 20px 16px 16px;
+  border-radius: 24px;
+  outline: 0;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  box-shadow: 0 8px 24px var(--vscode-widget-shadow);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.sb-title {
+  margin: 0 32px 12px 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sb-text {
+  margin: 0 4px 12px;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+.sb-ok {
+  display: block;
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 8px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sb-ok:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+.sb-ok:focus-visible,
+.sb-close:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+.sb-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  cursor: pointer;
+}
+.sb-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}

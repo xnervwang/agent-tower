@@ -35,6 +35,32 @@ body[data-agent="Codex"] .md:not(.tool-image) img.reply-image {
   object-fit: contain;
   cursor: zoom-in;
 }
+/* An image at a relative path, which Codex's panel cannot show: a 96px square in the hover fill with an image's icon,
+   in the line of text it is in, the text level with its icon. It is a disabled button, so a click does nothing. */
+body[data-agent="Codex"] .md button.cx-image-blank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 96px;
+  min-height: 96px;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 8%, transparent));
+  color: var(--vscode-descriptionForeground, var(--muted));
+  cursor: default;
+  opacity: 1;
+}
+body[data-agent="Codex"] .md button.cx-image-blank .codicon {
+  font-size: 28px;
+}
+body[data-agent="Codex"] .md button.cx-image-blank .cx-image-icon {
+  display: block;
+  flex: 0 0 auto;
+}
 /* An image with agentTower.chat.replyImages off: "[Image]" in the text, dimmed. */
 body[data-agent="Codex"] .cx-image-off {
   color: var(--muted);
@@ -110,20 +136,183 @@ body[data-agent="Codex"][data-off~="userMessageEdge"] #pinned {
   background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
 }
 
-/* What went with a message keeps its own height in the row, beside a picture. */
-body[data-agent="Codex"] .msg.user .user-att {
+/* What went with a message stands above it, as on Codex's panel (codex-messages.js userAttachments): its pictures in
+   a row, then a pill for each file and selection, 8px apart and 8px above the message. */
+body[data-agent="Codex"] .msg.user > .user-att.cx-att {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
 }
-/* A picture you sent: a 78px square of it, without its name and type. */
+body[data-agent="Codex"] .msg.user > .user-att.cx-att[hidden] {
+  display: none;
+}
+body[data-agent="Codex"] .cx-att-pics,
+body[data-agent="Codex"] .cx-att-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+body[data-agent="Codex"] .cx-att-pics {
+  align-items: flex-end;
+}
+body[data-agent="Codex"] .cx-att-pills {
+  align-items: center;
+}
+/* A picture you sent: a 78px square of it inside a thin edge, without its name and type. */
 body[data-agent="Codex"] .msg.user .att-card.att-image {
   padding: 0;
-  border: 0;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
+  border-radius: 10px;
   background: transparent;
 }
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-img {
   width: 78px;
   height: 78px;
+  border-radius: 8px;
+}
+/* A file or selection you sent: a pill with the file's icon, its name and the selection's lines in grey. */
+body[data-agent="Codex"] .msg.user .att-card.cx-pill {
+  gap: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 17px;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-editor-background, var(--page-bg)));
+  color: var(--vscode-foreground);
+}
+body[data-agent="Codex"] .msg.user .att-card.cx-pill .codicon {
+  font-size: 14px;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+body[data-agent="Codex"] .cx-pill-words {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 4px;
+}
+body[data-agent="Codex"] .cx-pill-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+body[data-agent="Codex"] .cx-pill-lines {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+
+/* The message box's cards, as on Codex's panel: bottoms in line, 8px apart. A selection the editor added is a card
+   with the file's icon in a square, its name, and its type and lines (codex-messages.js resourceCard); a picture is a
+   122px square of it. Each card's × shows while the pointer is on it. */
+body[data-agent="Codex"] #attachments {
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 12px 4px;
+}
+body[data-agent="Codex"] #attachments .att-card.cx-res {
+  position: relative;
+  gap: 10px;
+  max-width: 100%;
+  padding: 6px 24px 6px 6px;
+  font-size: 13px;
+  line-height: 19.5px;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
+  background: color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
+}
+body[data-agent="Codex"] .cx-res-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
+}
+body[data-agent="Codex"] #attachments .cx-res-icon .codicon {
+  font-size: 24px;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+body[data-agent="Codex"] .cx-res-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+body[data-agent="Codex"] .cx-res-name {
+  max-width: 144px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+body[data-agent="Codex"] .cx-res-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+body[data-agent="Codex"] #attachments .cx-res-remove,
+body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-editor-background, var(--page-bg)));
+  color: var(--vscode-foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  cursor: pointer;
+}
+body[data-agent="Codex"] #attachments .cx-res-remove {
+  top: 5px;
+  right: 5px;
+}
+body[data-agent="Codex"] #attachments .cx-res-remove .codicon {
+  font-size: 12px;
+  color: inherit;
+}
+body[data-agent="Codex"] #attachments .att-card.cx-res:hover .cx-res-remove,
+body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible,
+body[data-agent="Codex"] #attachments .att-chip.att-image:hover .att-remove,
+body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove:focus-visible {
+  opacity: 1;
+}
+body[data-agent="Codex"] #attachments .att-chip.att-image {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 78%, #000);
+}
+body[data-agent="Codex"] #attachments .att-chip.att-image img {
+  width: 122px;
+  height: 122px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+body[data-agent="Codex"] #attachments .att-chip.att-image .att-name {
+  display: none;
+}
+body[data-agent="Codex"] #attachments .att-chip.att-image .att-remove {
+  top: -2px;
+  right: -2px;
 }
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-name,
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {

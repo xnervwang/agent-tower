@@ -24,7 +24,7 @@ If no window shows a conversation reached through Agent Tower, Agent Tower neith
 
 ## Send through Agent Tower
 
-Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower and this agent's extension takes the request and asks the extension to confirm that this conversation made the call with that text. The window refuses a request it cannot confirm.
+Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page, Claude Code Plus for Claude Code Plus) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
 
 Call `message_conversation` with `to` set to the conversation key and `text` set to the message.
 
@@ -46,7 +46,7 @@ If "Not sent" says the message is empty or too long, fix the text. If the key is
 
 "Unclear" means a window took the request but no outcome came back in time. The message may still arrive. Do not send it again.
 
-If no VS Code window took the request, nothing was sent. Sending requires a VS Code window running Agent Tower and this agent's extension. Do not retry.
+Your request waits up to 15 seconds for something to take it, or up to 45 seconds while an Agent Tower VS Code window or Agent Tower's conversation host is running. If neither takes it in time, the request is withdrawn and nothing is sent. Do not retry.
 
 ## Handle a message you receive
 

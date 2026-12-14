@@ -155,6 +155,10 @@ body.cx-tl #log .cx-rep-line {
 .cx-rep-out {
   display: none !important;
 }
+/* Rows Codex's page does not draw: a plan update, and a reasoning summary other than the one a running turn is on. */
+body.cx-tl #log .cx-unshown {
+  display: none !important;
+}
 /* Focus view folds the turns its own way. */
 body.focus-view .cx-work-line {
   display: none;
@@ -336,6 +340,70 @@ body.cx-tl .question.cx-asking .perm-actions {
 }
 body.cx-tl .question.cx-asking .perm-actions > button {
   width: auto;
+}
+
+/* An MCP server's form, as Codex's page draws it: the server's words at the top with a × at the right that cancels
+   it, then its fields, then Cancel (a plain word, when there is no ×), Deny in an outline and Accept with Enter; once
+   answered, a row naming the server that asked, and how it was answered. The server's words are not repeated over the
+   first field. */
+.cx-form-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.cx-form-head > .codicon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.cx-form-title {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-form-close {
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  color: var(--muted);
+  background: none;
+  border-radius: 4px;
+}
+.cx-form-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, transparent);
+}
+.cx-form-close[hidden] {
+  display: none;
+}
+body.cx-tl .question.cx-form .q-ask {
+  display: none;
+}
+body.cx-tl .question.cx-form .perm-actions {
+  gap: 8px;
+}
+body.cx-tl .question.cx-form .perm-actions > .q-cancel {
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+body.cx-tl .question.cx-form .perm-actions > .q-cancel[hidden] {
+  display: none;
+}
+body.cx-tl .question.cx-form .perm-actions > .cx-form-deny {
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+body.cx-tl .question.cx-form .perm-actions > .q-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
 }
 
 /* A model changed between turns, or a request routed to another model: its words centred on a line across the log,

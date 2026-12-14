@@ -96,3 +96,11 @@ test('the box\'s look: theme colours only, the corners and the spaces of the cha
     for (const v of p.split(':')[1].match(/\d+px/g) || []) assert.ok(['0px', '4px', '8px', '12px', '16px', '24px', '28px'].includes(v) || p.trim() === 'gap: 1px', `${p.trim()}: ${v}`);
   }
 });
+
+test('the search icon has its size written on it, as every svg of the chat page does, so that it stays small without the stylesheet', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'history-list.js'), 'utf8');
+  const made = /const searchIcon = \(\) => \{([\s\S]*?)return s;/.exec(src);
+  assert.ok(made, 'history-list.js makes its search icon in searchIcon()');
+  assert.match(made[1], /setAttribute\('width', '16'\)/);
+  assert.match(made[1], /setAttribute\('height', '16'\)/);
+});

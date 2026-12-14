@@ -72,7 +72,8 @@ const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
-const { filesHead, mentionsOf } = require('./mapper');
+const { filesHead, mentionsOf, requestOf } = require('./mapper');
+const { refusal: folderRefusal } = require('./no-folder');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -316,7 +317,8 @@ function markAsks(events) {
  * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
- * [{ pid, argv }], which name the process of each command it left running).
+ * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
+ * started with no folder refuses each message with, '' for one that sends: no-folder.js).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -347,7 +349,7 @@ function createConversation(opts) {
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
-  let title = String(thread.name || review.previewTitle(thread.preview) || '').split('\n')[0];
+  let title = String(thread.name || requestOf(review.previewTitle(thread.preview)) || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
      questions Codex left in a reply (asksOpen). */
   let turnStatus = 'idle';
@@ -994,6 +996,8 @@ function createConversation(opts) {
 
   async function send(text, extra = {}) {
     if (disposed) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The conversation is closed' } };
+    /* No folder: nothing reaches Codex, nor the page's log (no-folder.js). */
+    if (opts.noFolder) return folderRefusal(now());
     if (/^\/compact\s*$/.test(String(text || ''))) return compact();
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
@@ -1124,7 +1128,7 @@ function createConversation(opts) {
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
      turn's turnEnd, or with null when the notice was not sent. */
   async function sendNotice(text) {
-    if (disposed || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
+    if (disposed || opts.noFolder || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
     const body = String(text || '');
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
@@ -1332,7 +1336,8 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}) });
+        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
+          ...(form && p.serverName ? { server: String(p.serverName) } : {}) });
         return;
       }
       reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });
@@ -1619,6 +1624,9 @@ function createConversation(opts) {
     /* Stops every command of backgroundWork() at once: Promise of { ok, said }, as stopBackground's. */
     stopAllBackground,
     sendNotice,
+    /* '' when a message can be sent, else the sentence it is refused with: Codex's words for a conversation started with
+       no folder open, which its page says before it sends anything (no-folder.js). */
+    sendBlocked: () => String(opts.noFolder || ''),
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
     queued: () => { const ev = queueEvent(); delete ev.type; return ev; },

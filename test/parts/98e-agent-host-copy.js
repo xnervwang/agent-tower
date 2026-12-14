@@ -42,4 +42,13 @@ module.exports = async ({ eq, root }) => {
   };
   starts.forEach(visit);
   eq([...missing].sort(), [], 'every file the host\'s copied files require is copied with them');
+
+  /* A place named twice in COPIED, or inside a folder COPIED names, puts its files in filesOf() more than once, and the
+     copy's manifest and the hash its build is named after then count them twice. */
+  const { filesOf } = require(path.join(root, 'src', 'agent-host', 'install.js'));
+  const twice = COPIED.filter((c, i) => COPIED.indexOf(c) !== i);
+  const inside = COPIED.filter((c) => COPIED.some((o) => o !== c && c.startsWith(`${o}/`)));
+  eq([twice, inside], [[], []], 'COPIED names each place once, and none inside a folder it names');
+  const files = filesOf(root);
+  eq(files.filter((f, i) => files.indexOf(f) !== i), [], 'each file the copy lists is listed once');
 };

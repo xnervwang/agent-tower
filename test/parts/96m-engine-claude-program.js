@@ -205,7 +205,8 @@ async function editorPart({ eq, wait, root }) {
   eq([engine.remoteCalls.includes('answerEditor'), engine.remoteCalls.includes('statusRows'), engine.remoteEvents], [true, true, ['onEditorRequest']],
     'the windows hear the editor requests and answer them through the engine\'s remote calls');
   const rows = await engine.statusRows();
-  eq(rows.length === 1 && /^Claude Code: /.test(rows[0]), true, 'Show Status gets one line about the program');
+  eq([rows.length, /^Claude Code: /.test(rows[0]), /^Claude Code work plan plugin in /.test(rows[1]), /^Token mode in Claude Code conversations: /.test(rows[2])], [3, true, true, true],
+    'Show Status gets one line about the program, then the work plan plugin\'s two');
   await engine.dispose();
 }
 

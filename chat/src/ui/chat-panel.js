@@ -205,6 +205,7 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
 const { execFile } = require('child_process');
@@ -358,6 +359,7 @@ function answerFromDiff(uri, decision) {
   const d = openDiffs.get(key);
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
+  if (input) d.panel.showReviewed(d.requestId);
   forgetDiffs(d.panel, d.requestId);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision))).catch((err) => d.panel.showError(err));
   return true;
@@ -711,6 +713,8 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
+<link rel="stylesheet" href="${media('send-blocked.css')}">
+<link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -762,6 +766,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('codex-undo.js')}"></script>
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('codex-messages.js')}"></script>
 <script src="${media('codex-cmds.js')}"></script>
@@ -770,6 +775,8 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
 <script src="${media('claude-extras.js')}"></script>
+<script src="${media('send-blocked.js')}"></script>
+<script src="${media('resume-failed.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -809,6 +816,11 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  /* Request `requestId`, allowed with some of its diff's changes rejected, and its call's row show the change made. */
+  showReviewed(requestId) {
+    for (const v of reviews.values()) if (v.panel === this && v.requestId === requestId) this.dispatch({ type: 'ui.reviewed', requestId, after: v.review.text });
+  }
+
   /* The tool request `requestId` asks for, as its card has it; '' for none. */
   requestTool(requestId) {
     const itemId = this.state.pending[requestId];
@@ -1311,14 +1323,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
-      /* Where putting back the code alone is offered: Codex's panel has it as Undo on a turn's change card, Claude
-         Code's as Rewind code to here in a message's menu. */
-      codeRewind: this.rewind && this.rewindModes.includes('code') ? (this.conversation.engine === 'codex' ? 'undo' : 'menu') : '',
+      /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
+         panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
+      codeRewind: this.rewind && this.rewindModes.includes('code') && this.conversation.engine !== 'codex' ? 'menu' : '',
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
-      reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function' });
+      reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
+      sendBlock: sendBlocked.blockOf(this.conversation) });
     this.postIdeContext();
   }
 
@@ -1329,23 +1342,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (next.join() === this.rewindModes.join()) return;
     this.rewindModes = next;
     if (this.ready) this.postCaps();
-  }
-
-  /* The user message a turn's change card answers: the one of its turn, else the last before the card. */
-  turnMessage(itemId) {
-    const at = this.state.items.findIndex((it) => it.id === itemId);
-    if (at < 0) return null;
-    const card = this.state.items[at];
-    let found = null;
-    let ordinal = -1;
-    for (let i = 0; i < this.state.items.length; i++) {
-      const it = this.state.items[i];
-      if (it.kind !== 'user') continue;
-      ordinal += 1;
-      if (i < at && !it.synthetic) found = { item: it, ordinal };
-      if (card.turn && it.turn === card.turn && !it.synthetic) return { item: it, ordinal, card };
-    }
-    return found ? { ...found, card } : null;
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
@@ -1745,7 +1741,12 @@ ${hl}<script src="${media('kit.js')}"></script>
         /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
-          .then((r) => { if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message))); })
+          .then((r) => {
+            /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
+            const blocked = sendBlocked.refusedOf(r);
+            if (blocked) { this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message)));
+          })
           .catch((err) => this.showError(err));
         break;
       }
@@ -1799,19 +1800,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         const how = msg.mode === 'code' && this.rewindModes.includes('code') ? { mode: 'code' } : undefined;
         Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
-        break;
-      }
-      /* Undo on a turn's change card, as Codex's panel has it: that turn's changes go back, the conversation stays.
-         The page hears 'undone' { itemId, ok }. */
-      case 'undoTurn': {
-        const itemId = String(msg.itemId || '');
-        const done = (ok) => this.post({ type: 'undone', itemId, ok });
-        const found = this.rewind && this.rewindModes.includes('code') ? this.turnMessage(itemId) : null;
-        if (!found) { done(false); break; }
-        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before undoing its changes.')); done(false); break; }
-        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal },
-          { mode: 'code', turnId: String(found.card.turn || ''), undo: true }))
-          .then((ok) => done(ok === true), (err) => { this.showError(err); done(false); });
         break;
       }
       case 'info':
@@ -1960,6 +1948,7 @@ ${hl}<script src="${media('kit.js')}"></script>
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          if (input) this.showReviewed(requestId);
           Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
             : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
@@ -2288,11 +2277,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
   }
 
-  /* The conversation that started this one, { id, title }, when it is a sub-agent's (the conversation's parent()). */
+  /* The conversation that started this one, { id, title, agentName? }, when it is a sub-agent's (the conversation's
+     parent()); `agentName` is the sub-agent's own name, which heads its page. */
   parentOf() {
     const p = this.read('parent', null);
+    const own = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
-      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200) } : null;
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(own ? { agentName: own } : {}) } : null;
   }
 
   postParent() {

@@ -24,7 +24,10 @@
  *
  * Conversation fields (read through the conversation host, as policy() is):
  *   parent()    { id, title } of the conversation that started this one, null when it is no sub-agent; `title` is that
- *               conversation's as this window last knew it, '' when it never did
+ *               conversation's as this window last knew it, '' when it never did. With `agentName` for a sub-agent
+ *               Codex gave an agent path: the name Codex's page heads the sub-agent's own page with, made from that
+ *               path ('Verify totals' for /root/verify_totals). Codex's lists and agent map name it by its nickname,
+ *               which stays the conversation's title.
  *   readOnly()  '' when the conversation takes messages; else the sentence saying why its message box sends nothing.
  *               send() then resolves at once with a turnEnd whose error carries that sentence, and sendNotice() with
  *               null, and neither reaches Codex.
@@ -33,12 +36,14 @@
  * the thread's canAcceptDirectInput when Codex gives it, else true only for a sub-agent with no agent path (one of the
  * earlier multi-agent kind, or a run Codex starts for itself, which Codex resumes on its own).
  */
+const { agentNameOf } = require('./mapper');
+
 const UNLOADED = /cannot resume an unloaded multi-agent v2 sub-agent/i;
 const READ_ONLY = 'Codex takes messages for this sub-agent only through the conversation that started it, so this tab shows its work and sends nothing.';
 
-/* The conversation that started thread `t` and whether `t` takes messages of its own: { parentId, direct }, or null
-   for a thread no conversation started. Codex fills parentThreadId in some answers; a spawned sub-agent also names its
-   parent inside its source. */
+/* The conversation that started thread `t`, whether `t` takes messages of its own, and its name from its agent path:
+   { parentId, direct, agentName }, or null for a thread no conversation started. Codex fills parentThreadId in some
+   answers; a spawned sub-agent also names its parent inside its source. */
 function originOf(t) {
   if (!t || typeof t !== 'object') return null;
   const src = t.source && typeof t.source === 'object' ? t.source : null;
@@ -47,7 +52,7 @@ function originOf(t) {
   const parentId = String(t.parentThreadId || (spawn && spawn.parent_thread_id) || '');
   if (!parentId) return null;
   const agentPath = spawn && spawn.agent_path ? String(spawn.agent_path) : '';
-  return { parentId, direct: typeof t.canAcceptDirectInput === 'boolean' ? t.canAcceptDirectInput : !agentPath };
+  return { parentId, direct: typeof t.canAcceptDirectInput === 'boolean' ? t.canAcceptDirectInput : !agentPath, agentName: agentNameOf(agentPath) };
 }
 
 const titleOf = (t) => String((t && (t.name || t.preview)) || '').split('\n')[0];
@@ -101,7 +106,7 @@ function create(api) {
         parent: () => {
           if (!o) return null;
           const open = api.open.get(o.parentId);
-          return { id: o.parentId, title: String((open && open.title) || titles.get(o.parentId) || '') };
+          return { id: o.parentId, title: String((open && open.title) || titles.get(o.parentId) || ''), ...(o.agentName ? { agentName: o.agentName } : {}) };
         },
         readOnly: () => (o && !o.direct ? READ_ONLY : ''),
       };

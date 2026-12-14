@@ -62,7 +62,7 @@ const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
-const { newFolder, NO_FOLDER_OK } = require('./src/host/new-folder');
+const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
@@ -134,6 +134,7 @@ const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer } = require('./src/host/codex-composer');
 const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
+const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
@@ -751,7 +752,7 @@ function start(context, log, gate, channel, core) {
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
-      onCommands: () => chat.postCommands(), memo }) : null;
+      undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
@@ -1128,8 +1129,8 @@ function start(context, log, gate, channel, core) {
    * its engine's rewindModes() offer (src/engines/contract.js). One mode: the engine stages it, the user confirms, and
    * the page is redrawn from the history the engine then returns; OpenCode's staging has put the files back already,
    * which Cancel undoes. More than one (Claude Code's): the user picks Code and conversation, Conversation only or Code
-   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is;
-   * `how.undo` the Undo on a Codex turn's change card (undoTurn). Resolves whether something was rewound.
+   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is.
+   * Resolves whether something was rewound.
    */
   const rewindsRunning = new Set();
   async function rewindTo(id, chat, target, how = {}) {
@@ -1139,7 +1140,6 @@ function start(context, log, gate, channel, core) {
     try {
       const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
       if (!mid) throw new Error(`${engineLabel(id)}'s copy of the conversation does not have this message, so nothing was rewound.`);
-      if (how && how.undo === true) return await undoTurn(id, chat, mid, String(how.turnId || ''));
       if (how && how.mode === 'code') return await rewindCode(id, e, chat, target, mid);
       const modes = await backend.rewindModes(id);
       if (modes.length > 1) return await rewindChoosing(id, e, chat, target, mid, modes);
@@ -1197,20 +1197,6 @@ function start(context, log, gate, channel, core) {
       return false;
     }
     return rewound(id, e, chat, target, mid, 'code', staged);
-  }
-
-  /* Codex's Undo on a turn's change card: that turn's changes go back at once, as Codex's panel undoes them, and
-     the page says so; a folder outside git, or a turn with nothing left to undo, is told and nothing changes. */
-  async function undoTurn(id, chat, mid, turnId) {
-    let staged;
-    try { staged = await backend.rewindStage(id, mid, { mode: 'code', ...(turnId ? { turnId } : {}) }); } catch (err) { throw new Error(`Failed to revert changes: ${(err && err.message) || err}`); }
-    const clear = () => backend.rewindClear(id).catch((err) => log(`clearing the staged undo of ${id}: ${(err && err.message) || err}`));
-    if (staged.tracked === false) { await clear(); throw new Error('Undo requires a Git repository. This action only works when running in a Git repository.'); }
-    if (!staged.files.length) { await clear(); throw new Error('No changes reverted'); }
-    try { await backend.rewindCommit(id); } catch (err) { throw new Error(`Failed to revert changes: ${(err && err.message) || err}`); }
-    log(`undid the changes of turn ${turnId || '?'} of ${id}: ${staged.files.length} files`);
-    chat.post({ type: 'note', text: 'Changes reverted' });
-    return true;
   }
 
   /* Carries out the staged rewind and shows what is left: the conversation redrawn with the message back in the box,
@@ -1592,11 +1578,6 @@ function start(context, log, gate, channel, core) {
     }
     try { s = await making; } catch (e) {
       usedEngine(engine, e);
-      /* Codex starts no conversation without a folder; its own page says so in these words. */
-      if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
-        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, NO_FOLDER_OK)).catch(() => {});
-        return '';
-      }
       fail('A new conversation could not be started', e);
       return '';
     }
@@ -2462,10 +2443,15 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => link.tabsChanged(activeTab())));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => noteRename()));
   const agentTower = { accepted: false, code: 'pending', reason: '' };
+  /* For Agent Tower's own window tests (AGENT_TOWER_CHAT_TEST_CONTROL with AGENT_TOWER_CHAT_TEST_SOURCES_OFF): these
+     pages register none of their sources when they start, so that the tests' stand-ins hold the ids from the first,
+     also after a reload; the test handle's start() registers them. */
+  const sourcesOff = !!process.env.AGENT_TOWER_CHAT_TEST_CONTROL && !!process.env.AGENT_TOWER_CHAT_TEST_SOURCES_OFF;
   const registered = ap.register(link.source, { log, core }).then((r) => {
     Object.assign(agentTower, { accepted: r.accepted, code: r.code, reason: r.reason });
     if (r.registration) {
-      if (running) running.registration = r.registration; else r.registration.dispose();
+      /* A registration that comes after the source was given up (openCodeSource.dispose() below) goes again at once. */
+      if (running && !running.sourcesOff) running.registration = r.registration; else r.registration.dispose();
       link.refocus();
       planBar.attach(r.core);
       links.attach(r.core);
@@ -2545,7 +2531,7 @@ function start(context, log, gate, channel, core) {
     if (was) { try { was.dispose(); } catch (_) { /* gone */ } }
     return true;
   };
-  startEngineSources();
+  if (!sourcesOff) startEngineSources();
   subs.push({ dispose: stopEngineSources });
   /* The Claude Code conversations the session list keeps are kept from Claude Code's transcript cleanup too
      (src/host/claude-keep.js). */
@@ -2564,7 +2550,7 @@ function start(context, log, gate, channel, core) {
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
-  running = { manager, backend, registration: null };
+  running = { manager, backend, registration: null, sourcesOff };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
@@ -2588,11 +2574,12 @@ function start(context, log, gate, channel, core) {
       openCodeSource: {
         dispose: () => {
           const r = running && running.registration;
-          if (running) running.registration = null;
+          if (running) { running.registration = null; running.sourcesOff = true; }
           if (r) { try { r.dispose(); } catch (_) { /* gone */ } }
           return true;
         },
         start: () => {
+          if (running) running.sourcesOff = false;
           if (!running || running.registration || !core) return !!(running && running.registration);
           let r = null;
           try { r = core.registerSource(link.source); } catch (e) { log(`registering again failed: ${(e && e.message) || e}`); }
