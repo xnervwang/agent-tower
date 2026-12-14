@@ -161,7 +161,7 @@ test("a Claude Code or OpenCode conversation's subagent card opens its details, 
   assert.match(PAGE, /if \(label !== 'Stop'\) b\.dataset\.busy = 'Stopping…';/);
   assert.match(PAGE, /if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;\n\s+api\.postMessage\(\{ type: 'stopWork', key \}\);/, 'it says Stopping… and stops only that one, as Stop did');
   assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : 'Working',/);
-  assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\]\)/);
+  assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], true\)/, 'the prompt shows open, as on the Claude Code panel');
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:tools`, `Tool calls \(\$\{tools\.length\}\)`, \[list\], true\)/);
   assert.match(PAGE, /const show = el\('button', 'map-act map-show', 'Show in conversation'\);/);
   assert.match(PAGE, /const row = e\.target\.closest\('\.map-card, \.map-show'\);/, 'which shows its call in the conversation, as a click on the card did');
@@ -174,6 +174,8 @@ test('in a subagent\'s details Esc and the back button go back to the list, and 
   assert.match(PAGE, /if \(mapDetail\) \{ mapDetail = ''; drawMap\(\); \}/);
   assert.match(PAGE, /if \(mapDetail && !\(m && listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\)\)\) mapDetail = '';/, 'a subagent no longer listed gives way to the list');
   assert.match(CSS, /\.map-close, \.map-back \{/, 'the back button looks like the close button');
+  assert.match(PAGE, /if \(bgEl\.open && !bgEl\.contains\(e\.target\) && !e\.composedPath\(\)\.includes\(bgEl\)\) bgEl\.open = false;/,
+    'a click that redraws the map (a card that opens its details, the back button) does not count as a click outside it, which closes it');
 });
 
 test("the prompt and kind of a subagent's call are read from its input, also when the view model cut it short", () => {

@@ -5658,7 +5658,7 @@
       out.push(now);
     }
     const prompt = item && typeof item.prompt === 'string' ? item.prompt : inputField(item, 'prompt');
-    if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)]));
+    if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], true));
     const tools = child && Array.isArray(child.entries) ? child.entries.filter((x) => x && x.kind === 'tool') : [];
     if (tools.length) {
       const list = el('ol', 'map-tools');
@@ -6226,7 +6226,9 @@
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();
     if (!ctxBox.hidden && !ctxBox.contains(e.target) && !ring.contains(e.target)) closeCtxBox();
-    if (bgEl.open && !bgEl.contains(e.target)) bgEl.open = false;
+    /* By the event's path, which still holds the map when the click redrew it (a subagent's card that opened its
+       details, the back button) and so took the clicked element out of the page. */
+    if (bgEl.open && !bgEl.contains(e.target) && !e.composedPath().includes(bgEl)) bgEl.open = false;
     /* The list of your messages closes on a click anywhere else, as a popup does. */
     if (outlineOpen && !outlineEl.contains(e.target) && !navBtn.contains(e.target)) closeOutline();
   });
