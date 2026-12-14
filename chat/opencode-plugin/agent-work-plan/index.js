@@ -26,7 +26,7 @@
  *   unloaded     while config.json says so (the token mode's Interface features), none of the above or below: no tool,
  *                and nothing added to a user message; the text kept with earlier messages still goes back with them
  *   steward      while <plans>/<session id>.steward.json exists (the extension writes it with the conversation's lead
- *                supervisor in Claude Code Plus, or with none while supervisors only observe it), each turn's text also
+ *                supervisor in Agent Tower, or with none while supervisors only observe it), each turn's text also
  *                names the lead, or says no supervisor watches it, and stewards-told/<session id>.json records the lead
  *                it named last;
  *                steward_handoff writes <session id>.handoff-<key>.json there, which the extension sends to the lead
@@ -35,8 +35,8 @@
  *   messages     list_conversations and message_conversation, while Agent Tower takes messages between conversations
  *                on this machine: each one run of message-tool.py, which writes Agent Tower's request in its shared
  *                folder (AGENT_WORK_PLAN_HOME, ~/.agent-work-plan by default) and says what came of it
- *   supervisor   while one of this instance's sessions supervises other conversations (the user picked it in Claude
- *                Code Plus's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.py with the
+ *   supervisor   while one of this instance's sessions supervises other conversations (the user picked it in Agent
+ *                Tower's Supervisor panel), the seven supervise_* tools, each one run of supervise-tool.py with the
  *                shared supervising.py, peeking.py and steward.py; each turn of such a session also carries the list
  *                steward.py --key prints of what it looks after, and the supervisor skill
  *                (../skills/supervisor/SKILL.md) on its first turn as one, after a compaction and when the skill
@@ -110,7 +110,7 @@ function enabled() {
 
 /* Everything a user message needs from the shared files, read once: config.json's settings, whether the extension is
    installed, which of plans, the brief and unloading are on (plans as enabled() decides, the brief as
-   plan_common.settings reads it), and Claude Code Plus's table of supervisors. */
+   plan_common.settings reads it), and Agent Tower's table of supervisors. */
 function snapshotNow() {
   const snap = settingsNow();
   const { given, installed } = snap;
@@ -300,18 +300,18 @@ const BRIEF_TOOLS = ['set_summary', 'set_status'];
 const MAX_TITLE = 200;
 /* In every line naming the lead; the plugin's log counts the messages that carry it. */
 const WATCHED_MARK = 'Your lead supervisor is ';
-/* The same naming as Claude Code Plus's steward_table.py name_of(). */
+/* The same naming as name_of() in steward_table.py (Agent Tower's shared/plugin/claude/, copied into hooks/). */
 const nameOf = (s) => (s.title && s.title !== s.sessionId ? `"${s.title}" (${s.sessionId})` : s.sessionId);
 
-/* Claude Code Plus's steward.py: FIRST_LINE, DECISIONS, NO_LEAD, and watched() and still_led(), with the
-   steward_handoff tool in place of the relay command. */
+/* FIRST_LINE, DECISIONS, NO_LEAD, and watched() and still_led() of steward.py (Agent Tower's shared/plugin/claude/,
+   copied into hooks/), with the steward_handoff tool in place of the relay command. */
 const FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`';
 const DECISIONS = "Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user "
   + "types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement.";
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 function watchedText(lead) {
-  return `Your lead supervisor is ${nameOf(lead)}. It watches this conversation for the user through Claude Code Plus: it reads your `
-    + 'work plan and latest reply, and speaks for the user by typing messages here, which come as the user\'s own. '
+  return `Your lead supervisor is ${nameOf(lead)}. It watches this conversation for the user through Agent Tower: it reads your `
+    + 'work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. '
     + `Each such message starts with the line ${FIRST_LINE}. ${DECISIONS} `
     + (lead.open ? 'Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them. '
       + 'If a plan row is waiting on something only the user can do and you are about to ask again in a reply, call steward_handoff '
@@ -501,13 +501,14 @@ async function messageTool(kind, sessionID, input, context) {
 }
 
 /*
- * A supervisor (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Claude Code Plus keeps the supervisors'
- * table, stewards.json in its data folder, and an OpenCode conversation it lists there under its key
+ * A supervisor (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Agent Tower keeps the supervisors' table,
+ * stewards.json in its supervisors folder (supervisorsDir()), and an OpenCode conversation it lists there under its key
  * "opencode:<session id>" (or "opencode-plus:<session id>", written before the move to "opencode") looks after the
  * conversations on its list. The shared Python does the work: the four
  * request functions of supervising.py, peeking.peek() and steward.py's list, all from supervise-tool.py, given the
- * caller's key. A request goes to a VS Code window running Claude Code Plus, which asks this extension, through Agent
- * Tower, whether this conversation made that call (src/host/supervise.js in the extension).
+ * caller's key. A request goes to the VS Code window where Agent Tower shows this conversation (Agent Tower's
+ * src/supervisors/relay.js), which asks this conversation's chat page whether it made that call
+ * (chat/src/host/supervise.js).
  *
  * One OpenCode process serves every conversation of its window and sends the tools' descriptions with every request,
  * so the tools are registered for all of them while any one supervises, and a session that does not supervise gets a
@@ -550,8 +551,8 @@ function supervisorsAmong(ids, table = stewardTable()) {
   const out = new Set();
   for (const id of ids) {
     if (!SESSION.test(String(id || ''))) continue;
-    /* The table names the session with either id until Claude Code Plus rewrites the table's keys; the key with sourceId()
-       wins. */
+    /* Agent Tower writes the table's keys with the id in use (its src/supervisors/keys.js), and a table written before
+       may name the session with the earlier id; the key with sourceId() wins. */
     const key = [supervisorKey(id), ...OPENCODE_IDS.map((x) => `${x}:${id}`)].find((k) => Object.prototype.hasOwnProperty.call(stewards, k));
     const e = key ? stewards[key] : null;
     if (!e || typeof e !== 'object') continue;
@@ -567,7 +568,7 @@ const SUPERVISE_SCRIPT = 'supervise-tool.py';
    a model change's and 25 for the others'. */
 const SUPERVISE_TIMEOUT_MS = { relay: 75000, manage: 50000, 'take-lead': 50000, 'hand-over': 50000, model: 60000 };
 const NOT_SUPERVISOR = 'Not done: this conversation is not a supervisor now. To make it one, the user picks it as the '
-  + 'supervisor in Claude Code Plus\'s Supervisor panel and ticks conversations for it.';
+  + 'supervisor in Agent Tower\'s Supervisor panel and ticks conversations for it.';
 const KEY_PARAM = { type: 'string', description: 'The conversation\'s key, <source id>:<session id>, or a Claude Code session id, exactly as supervise_list gives it.' };
 const SUPERVISE_TOOLS = [
   {

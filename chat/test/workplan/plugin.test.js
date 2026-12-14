@@ -767,20 +767,20 @@ test('after a compaction the notes are sent again, separately from the plan, so 
 
 /* ---------- the lead supervisor's note and steward_handoff ---------- */
 
-/* What Claude Code Plus's own conversations are told (its hooks/steward.py watched() and still_led(), with the lead
-   "Docs steward"), with this plugin's two changes: the steward_handoff tool for the relay command, and, while the lead is
-   open, the sentence on telling it once about a row that waits on the user. */
+/* What Claude Code conversations are told (watched() and still_led() of Agent Tower's shared/plugin/claude/steward.py,
+   with the lead "Docs steward"), with this plugin's two changes: the steward_handoff tool for the relay command, and,
+   while the lead is open, the sentence on telling it once about a row that waits on the user. */
 const DECISIONS = "Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement.";
-const CCPLUS_LEAD = `Your lead supervisor is "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). It watches this conversation for the user through Claude Code Plus: it reads your work plan and latest reply, and speaks for the user by typing messages here, which come as the user's own. Each such message starts with the line \`Sent by the supervisor "<title>" (<session id>) for the user:\`. ${DECISIONS} Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.`;
-const CCPLUS_CLOSED = 'It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now.';
-const CCPLUS_STILL = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). ${DECISIONS}`;
-const CCPLUS_STILL_CLOSED = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444); it is not open in a VS Code window now, so put questions for the user in your plan. ${DECISIONS}`;
-const CCPLUS_NOW = 'Your lead supervisor is now "Night steward" (was "Docs steward").';
+const CLAUDE_LEAD = `Your lead supervisor is "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line \`Sent by the supervisor "<title>" (<session id>) for the user:\`. ${DECISIONS} Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.`;
+const CLAUDE_CLOSED = 'It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now.';
+const CLAUDE_STILL = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444). ${DECISIONS}`;
+const CLAUDE_STILL_CLOSED = `Your lead supervisor is still "Docs steward" (aaaaaaaa-1111-4222-8333-444444444444); it is not open in a VS Code window now, so put questions for the user in your plan. ${DECISIONS}`;
+const CLAUDE_NOW = 'Your lead supervisor is now "Night steward" (was "Docs steward").';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 const once = (text, from, to) => { assert.equal(text.split(from).length, 2, `once in the original: ${from}`); return text.replace(from, to); };
 const SEES = 'Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them.';
 const WAITS_ON_USER = 'If a plan row is waiting on something only the user can do and you are about to ask again in a reply, call steward_handoff once with kind "user" instead. Give the row number, what is held up, and exactly what the user needs to do and where. This handoff is not a status message. Ask again only if the row is still waiting after the handoff.';
-const LEAD_TEXT = once(once(CCPLUS_LEAD, "run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding", 'call the steward_handoff tool with'),
+const LEAD_TEXT = once(once(CLAUDE_LEAD, "run python3 '<plugin>/hooks/steward-relay.py' --handoff with a here-document holding", 'call the steward_handoff tool with'),
   SEES, `${SEES} ${WAITS_ON_USER}`);
 const DOCS = { sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Docs steward' };
 const NIGHT = { sourceId: 'claude-code', sessionId: 'bbbbbbbb-1111-4222-8333-444444444444', title: 'Night steward' };
@@ -808,7 +808,7 @@ test("the lead's note after the plan and the steward_handoff tool come with a st
   watch(env);
   const second = prompt(SID, 'msg_2', 'x');
   await f.hooks.prompt(second);
-  assert.equal(second.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_2\n\n${LEAD_TEXT}\n</system-update>`, "the first turn with a lead gets Claude Code Plus's whole note");
+  assert.equal(second.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_2\n\n${LEAD_TEXT}\n</system-update>`, "the first turn with a lead gets the whole note a Claude Code conversation gets");
   assert.deepEqual(toolNames(f), [...PLAN_TOOLS, 'steward_handoff'], 'registered again as one set, steward_handoff last');
   assert.equal(f.liveTools().length, 1);
   const tool = f.tool('steward_handoff');
@@ -820,7 +820,7 @@ test("the lead's note after the plan and the steward_handoff tool come with a st
   assert.ok(tool.description.length < 250, 'a short description');
   const third = prompt(SID, 'msg_3', 'x');
   await f.hooks.prompt(third);
-  assert.equal(third.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_3\n\n${CCPLUS_STILL}\n</system-update>`, 'the next turn gets one line');
+  assert.equal(third.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_3\n\n${CLAUDE_STILL}\n</system-update>`, 'the next turn gets one line');
 
   /* Tools are per OpenCode process, so the other session gets steward_handoff as well; there it answers that the
      conversation has no lead. */
@@ -864,19 +864,19 @@ test('the note is whole on the first turn, after the lead changes and after a co
   assert.equal(await note('msg_1'), LEAD_TEXT);
   assert.deepEqual(JSON.parse(fs.readFileSync(told, 'utf8')), { lead: DOCS.sessionId, title: 'Docs steward', compacted: '' });
   if (POSIX_MODES) assert.equal(fs.statSync(told).mode & 0o777, 0o600);
-  assert.equal(await note('msg_2'), CCPLUS_STILL);
+  assert.equal(await note('msg_2'), CLAUDE_STILL);
   fs.writeFileSync(path.join(env.plans, `${SID}.compacted`), '2026-11-28T05:00:00+00:00\n');
   assert.equal(await note('msg_3'), LEAD_TEXT, 'after a compaction the whole note again');
-  assert.equal(await note('msg_4'), CCPLUS_STILL);
+  assert.equal(await note('msg_4'), CLAUDE_STILL);
 
   watch(env, SID, DOCS, false);
-  assert.equal(await note('msg_5'), CCPLUS_STILL_CLOSED, 'a lead no window shows: still one line, saying so');
+  assert.equal(await note('msg_5'), CLAUDE_STILL_CLOSED, 'a lead no window shows: still one line, saying so');
   watch(env, SID, NIGHT);
-  assert.equal(await note('msg_6'), `${CCPLUS_NOW}\n${naming(LEAD_TEXT, NIGHT)}`, 'a new lead is announced in one line, followed by the whole note');
-  assert.equal(await note('msg_7'), naming(CCPLUS_STILL, NIGHT));
+  assert.equal(await note('msg_6'), `${CLAUDE_NOW}\n${naming(LEAD_TEXT, NIGHT)}`, 'a new lead is announced in one line, followed by the whole note');
+  assert.equal(await note('msg_7'), naming(CLAUDE_STILL, NIGHT));
   watch(env, SID, NIGHT, false);
   fs.unlinkSync(told);
-  assert.equal(await note('msg_8'), naming(once(LEAD_TEXT, `${SEES} ${WAITS_ON_USER}`, CCPLUS_CLOSED), NIGHT),
+  assert.equal(await note('msg_8'), naming(once(LEAD_TEXT, `${SEES} ${WAITS_ON_USER}`, CLAUDE_CLOSED), NIGHT),
     'without the record the turn counts as the first; the whole note for a lead not open');
 
   watch(env, SID, null);
@@ -886,10 +886,10 @@ test('the note is whole on the first turn, after the lead changes and after a co
   assert.equal(await note('msg_11'), LEAD_TEXT, 'a lead again: the whole note, with no line about a change since none was named before');
 
   fs.writeFileSync(path.join(env.plans, `${SID}.steward.json`), JSON.stringify({ format: 1, sourceId: 'claude-code', sessionId: DOCS.sessionId }));
-  assert.equal(await note('msg_12'), naming(CCPLUS_STILL, { sessionId: DOCS.sessionId }), "a file of an earlier release, the lead by its session id alone");
+  assert.equal(await note('msg_12'), naming(CLAUDE_STILL, { sessionId: DOCS.sessionId }), "a file of an earlier release, the lead by its session id alone");
   fs.writeFileSync(path.join(env.plans, `${SID}.steward.json`), JSON.stringify({ format: 1, sourceId: 'claude-code', sessionId: NIGHT.sessionId,
     stewards: [{ ...NIGHT, title: 'Night\n   steward ' }, DOCS] }));
-  assert.equal(await note('msg_13'), `${CCPLUS_NOW.replace('"Docs steward"', `"${DOCS.sessionId}"`)}\n${naming(LEAD_TEXT, NIGHT)}`,
+  assert.equal(await note('msg_13'), `${CLAUDE_NOW.replace('"Docs steward"', `"${DOCS.sessionId}"`)}\n${naming(LEAD_TEXT, NIGHT)}`,
     'a file listing several supervisors names the first, with its title on one line; the previous lead had no title');
   await stop();
 });
@@ -972,7 +972,7 @@ test('steward_handoff writes a request beside the plan, waits for the result, an
   } finally { delete process.env.AGENT_TOWER_CHAT_HANDOFF_WAIT_MS; }
 });
 
-test("the plugin and the extension together: the tool's request is sent with Claude Code Plus's wording, and the tool says it was handed off", async () => {
+test("the plugin and the extension together: the tool's request is sent with Agent Tower's wording, and the tool says it was handed off", async () => {
   const env = makeEnv();
   const { createStewards } = require('../../src/host/steward');
   const delivered = [];
@@ -1023,8 +1023,8 @@ test("the plugin and the extension with a lead and an observer: only the lead is
 
     list = [{ ...NIGHT, open: true, lead: true }, { ...DOCS, open: true }];
     for (const fn of [...listeners]) fn();
-    assert.ok((await turn('msg_2')).endsWith(`${CCPLUS_NOW}\n${naming(LEAD_TEXT, NIGHT)}\n</system-update>`));
-    assert.ok((await turn('msg_3')).endsWith(`${naming(CCPLUS_STILL, NIGHT)}\n</system-update>`));
+    assert.ok((await turn('msg_2')).endsWith(`${CLAUDE_NOW}\n${naming(LEAD_TEXT, NIGHT)}\n</system-update>`));
+    assert.ok((await turn('msg_3')).endsWith(`${naming(CLAUDE_STILL, NIGHT)}\n</system-update>`));
     assert.match(await hand(), /^Handed off to your lead supervisor "Night steward"/);
     assert.equal(delivered.at(-1).sessionId, NIGHT.sessionId);
 

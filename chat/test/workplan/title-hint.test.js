@@ -21,7 +21,7 @@ const SID = 'ses_titlehint00000000000a';
 const HINT = /Rename this conversation with the retitle skill when its title is still a placeholder/;
 const DAY = 24 * 60 * 60 * 1000;
 const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-/* The hooks read Claude Code Plus's supervisors' table from here too; an empty one keeps this machine's own out. */
+/* The hooks read Claude Code's plans from here too; an empty one keeps this machine's own out. */
 const CLAUDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'na-title-hint-claude-'));
 
 function setup() {
