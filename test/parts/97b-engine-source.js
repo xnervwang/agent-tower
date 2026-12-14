@@ -128,9 +128,13 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([cc.sessions(), cc.shows(CC), cc.shows(CX), await cc.deliver(CC, 'From the supervisor'), calls], [[CC], true, false, { outcome: 'submitted' }, [['send', CC, 'From the supervisor']]],
       'it names the conversation its chat tab shows, and a message to it goes in as the user\'s while it works');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
-    eq([await cc.deliver(CC, 'Later'), await cc.close(CC, {}), closed], [{ outcome: 'notReceived', reason: 'Bash is waiting for approval in its window', waiting: true },
+    eq([await cc.deliver(CC, 'Later'), await cc.close(CC, {}), closed], [{ outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash', waiting: true },
       { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
     'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'question' } });
+    eq(await cc.deliver(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question', waiting: true },
+      'while it waits for an answer to its question a message is not sent either, in Claude Code Plus\'s words');
+    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
     eq([await cc.reveal(CC), revealed], [true, [1]], 'its tab is brought to the front');
     /* What the core joins to Claude Code Plus's source (src/chat-pages.js). */
     vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
@@ -363,7 +367,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([del.results.map((x) => x.outcome), calls.filter((c) => c[0] === 'delete')], [['refused', 'done'], [['delete', CX_OTHER]]],
       'delete refuses a conversation open here and deletes one that is not');
     eq((await codex.runSessionAction('open', [CC], {})).results[0].outcome, 'refused', 'a conversation of another engine is not opened through this source');
-    eq(await codex.deliverAnswer(CX, 'Go on', {}), { outcome: 'notReceived', reason: 'shell is waiting for approval in its window' }, 'an answer to a conversation waiting for an approval is refused');
+    eq(await codex.deliverAnswer(CX, 'Go on', {}), { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' }, 'an answer to a conversation waiting for an approval is refused, in Codex Plus\'s words');
     snaps.set(CX, { ...snaps.get(CX), activity: 'stopped', waitingFor: undefined });
     eq([await codex.deliverAnswer(CX, 'Go on', {}), calls.filter((c) => c[0] === 'send').pop(), codex.canDeliver(CX), codex.canDeliver(CX_OTHER)],
       [{ outcome: 'submitted' }, ['send', CX, 'Go on'], true, false], 'and once it stops waiting the answer is sent as a message; one not open here cannot take one');

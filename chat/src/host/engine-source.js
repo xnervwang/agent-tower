@@ -179,14 +179,16 @@ function toConversation(s) {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` now, or ''. */
-function busyReason(s) {
+/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words Codex Plus and Claude Code Plus
+   give for one of their conversations. */
+function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';
   const w = s.waitingFor || {};
   if (w.kind === 'heldMessage') return '';
-  if (w.kind === 'question') return 'a question in its window is waiting for an answer';
+  if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
+  if (w.kind === 'question') return 'it is waiting in its window for the user to answer its question';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
-  return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
+  return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
 
 /* The badge and row actions of a goal: the badge says its status, dimmed unless it is active, and its hover what it has
@@ -367,7 +369,7 @@ function createEngineSource(agent, deps) {
   async function deliver(sessionId, text) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !deps.manager.has(sessionId)) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
-    const busy = busyReason(snapshotOf(sessionId));
+    const busy = busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
