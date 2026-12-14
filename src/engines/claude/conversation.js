@@ -181,6 +181,11 @@ function settingsMode(cwd, home) {
   return '';
 }
 
+/* The work plan plugin's count of its notes in a transcript (chat/src/claude-workplan/injections.js planCategory), read
+   when the context is asked for. A copy of the engine that does not carry that file, as the conversation host's may not,
+   adds no category for it. */
+const planCounter = () => require(path.join(__dirname, '..', '..', '..', 'chat', 'src', 'claude-workplan', 'injections.js')).planCategory;
+
 const CONTEXT_KINDS = new Set(['used', 'free', 'buffer', 'deferred']);
 /* The kind of a category from a program that names no kinds, by its name, as Claude Code's own box tells them. */
 const NAMED_KINDS = Object.freeze({ 'Free space': 'free', 'Autocompact buffer': 'buffer', 'Compact buffer': 'buffer' });
@@ -240,6 +245,8 @@ function contextOf(u) {
  *   onModelCommand(name)   optional: hears the model a `/model` message the user sent left the conversation on
  *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
  *                    entered)
+ *   planCategory(file)   optional: Promise of the part of the context the work plan plugin's notes take in transcript
+ *                    `file`, a category contextUsage() adds; else planCounter()'s, when that file is there
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -1095,7 +1102,15 @@ function createConversation(opts) {
     if (!proto || proto.closed) return null;
     let u;
     try { u = await proto.request('get_context_usage', o && o.estimate === true ? { detail: 'summary' } : {}, { timeout: 30000 }); } catch (_) { return null; }
-    return contextOf(u);
+    const r = contextOf(u);
+    /* The work plan plugin's notes, a part of the messages (kind 'part'), which the total already counts. */
+    let plan = null;
+    try {
+      const of = typeof opts.planCategory === 'function' ? opts.planCategory : planCounter();
+      plan = r && typeof of === 'function' ? await of(transcript()) : null;
+    } catch (_) { plan = null; }
+    if (plan && typeof plan === 'object') r.categories.push(plan);
+    return r;
   };
   /*
    * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps

@@ -401,5 +401,64 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
       { type: 'turnEnd', turnId: 'p1', reason: 'endTurn', at: T0 }]);
     eq(items.filter((it) => it.kind === 'other').map((it) => it.otherKind), ['localCommand', 'promptBlocked'], 'the page draws a local command\'s line and a blocked message as rows of their own');
   }
+  /* A subagent's end carries its report as the transcript does; one handed back as a message does not. */
+  {
+    const report = M.noticeText({ task_id: 'a1', tool_use_id: 'tu-a', status: 'completed', summary: 'three', summary_is_report: true }, { type: 'local_agent', title: 'Count to three' });
+    const handed = M.noticeText({ task_id: 'a2', tool_use_id: 'tu-b', status: 'completed', summary: 'The report came to you as a message.', handback: 'send' }, { type: 'local_agent', title: 'Count' });
+    eq([report.includes('<summary>Agent "Count to three" finished</summary>'), report.includes('<result>three</result>'), handed.includes('<result>')], [true, true, false],
+      'the notice of a subagent whose summary is its report carries the report as <result>, and one whose report came as a message does not');
+  }
+
+  /* A task's end that comes while the turn's last model call runs is not in that call: it begins the program's next turn. */
+  {
+    const m = mapper();
+    m.startTurn('t-n');
+    const stream = (type, extra = {}) => ({ type: 'stream_event', event: { type, ...extra }, parent_tool_use_id: null, api_message_id: 'call-2', session_id: SID });
+    const evs = feedAll(m, [
+      { type: 'system', subtype: 'task_started', task_id: 'bg1', tool_use_id: 'tu-bg', description: 'Sleep a while', is_backgrounded: true, task_type: 'local_bash', session_id: SID },
+      stream('message_start', { message: { model: 'claude-fake-1', usage: { input_tokens: 1 } } }),
+      { type: 'system', subtype: 'task_notification', task_id: 'bg1', tool_use_id: 'tu-bg', status: 'completed', summary: 'Background command "Sleep a while" completed (exit code 0)', session_id: SID },
+      stream('content_block_delta', { delta: { type: 'text_delta', text: 'Waiting for it.' } }),
+      asst([{ type: 'text', text: 'Waiting for it.' }], { message: { model: 'claude-fake-1', id: 'call-2', role: 'assistant', content: [{ type: 'text', text: 'Waiting for it.' }] } }),
+      endTurn,
+    ]);
+    eq(evs.filter((e) => e.type === 'userMessage').length, 0, 'it is not given in the turn whose last call it came during');
+    const next = feedAll(m, [
+      { type: 'system', subtype: 'status', status: 'requesting', session_id: SID },
+      { type: 'stream_event', event: { type: 'message_start', message: { model: 'claude-fake-1', usage: {} } }, parent_tool_use_id: null, api_message_id: 'call-3', session_id: SID },
+      { type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'It finished.' } }, parent_tool_use_id: null, api_message_id: 'call-3', session_id: SID },
+      endTurn,
+    ]);
+    const start = next.find((e) => e.type === 'turnStart');
+    const msg = next.find((e) => e.type === 'userMessage');
+    eq([start && start.unsolicited, start && start.origin, msg && msg.origin, msg && /<task-id>bg1<\/task-id>/.test(msg.text)], [true, 'task-notification', 'task-notification', true],
+      'the turn the program begins for it says so, with the notice as its message');
+  }
+
+  /* The work plan plugin's part of the context is a category of its own. */
+  {
+    const fake = scripted(async (api) => {
+      const q = await api.next((x) => x.type === 'control_request' && x.request.subtype === 'get_context_usage');
+      api.out({ type: 'control_response', response: { subtype: 'success', request_id: q.request_id, response: { model: 'claude-fake-1', totalTokens: 5000, maxTokens: 200000, percentage: 3,
+        categories: [{ name: 'Messages', tokens: 4000 }, { name: 'Free space', tokens: 195000 }] } } });
+    });
+    let asked = '';
+    const c = conversation(fake, { planCategory: async (file) => { asked = String(file); return { id: 'work_plan', name: 'Work plan', tokens: 300, kind: 'part', count: 3, chars: 1200, since: 0 }; } });
+    await withTimeout(c.start(), 10000, 'the start');
+    const u = await withTimeout(c.contextUsage(), 10000, 'the context usage');
+    eq(u && u.categories.map((x) => [x.id, x.kind, x.tokens]), [['messages', 'used', 4000], ['free_space', 'free', 195000], ['work_plan', 'part', 300]],
+      'contextUsage adds the work plan plugin\'s part, a part of the messages, after the program\'s categories');
+    eq(typeof asked, 'string', 'and asks for it with the conversation\'s transcript');
+    c.dispose();
+    const plain = scripted(async (api) => {
+      const q = await api.next((x) => x.type === 'control_request' && x.request.subtype === 'get_context_usage');
+      api.out({ type: 'control_response', response: { subtype: 'success', request_id: q.request_id, response: { totalTokens: 10, maxTokens: 100, categories: [{ name: 'Messages', tokens: 10 }] } } });
+    });
+    const c2 = conversation(plain, { planCategory: async () => { throw new Error('no plan'); } });
+    await withTimeout(c2.start(), 10000, 'the start');
+    const u2 = await withTimeout(c2.contextUsage(), 10000, 'the context usage');
+    eq(u2 && u2.categories.map((x) => x.id), ['messages'], 'a plan that cannot be counted leaves the program\'s categories as they are');
+    c2.dispose();
+  }
   if (typeof ok !== 'function' || typeof bad !== 'function') throw new Error('the harness has no ok or bad');
 };

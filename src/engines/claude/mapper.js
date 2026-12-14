@@ -255,7 +255,7 @@ const ENDED = Object.freeze({ completed: 'finished', failed: 'failed', killed: '
  * The text of the notice the program gives the model when a background task ends, as its transcript writes it, from
  * the task_notification system message: the task, its status and its summary. A subagent's summary is `Agent "<title>"
  * finished` as the transcript has it, the message's own summary being its report or a note that the report came as a
- * message.
+ * message; the report itself, when the summary is one (summary_is_report), follows as the transcript's <result>.
  */
 function noticeText(msg, task) {
   const status = String(msg.status || 'completed');
@@ -266,6 +266,8 @@ function noticeText(msg, task) {
   if (msg.tool_use_id) lines.push(`<tool-use-id>${msg.tool_use_id}</tool-use-id>`);
   lines.push(`<status>${status}</status>`);
   if (summary) lines.push(`<summary>${summary}</summary>`);
+  const report = agent && msg.summary_is_report === true && typeof msg.summary === 'string' ? msg.summary.trim() : '';
+  if (report) lines.push(`<result>${report}</result>`);
   lines.push('</task-notification>');
   return lines.join('\n');
 }
@@ -399,6 +401,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let turn = null;
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
+  /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
+     message_start, or, without streaming, at its first assistant message. */
+  let callKey = '';
+  let streams = false;
   /* The notices of background tasks that ended, not yet taken up by the program: { ev, during, runId }, `during` the
      turn that ran when it came ('' for none). */
   let notices = [];
@@ -455,6 +461,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const begin = (out, at, unsolicited, origin = '') => {
     if (turn) return;
     lastText.clear();
+    callKey = '';
     turn = { id: newTurnId(), interrupted: false };
     const from = unsolicited && opening && opening < at ? opening : at;
     opening = 0;
@@ -466,8 +473,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (own) flushNotices(out, (n) => !n.during);
   };
 
-  /* A new model call of the turn that runs takes up the notices that came during it. */
-  const nextCall = (out) => { if (turn && notices.length) flushNotices(out, (n) => n.during === turn.id); };
+  /* A new model call of the turn that runs takes up the notices that came during it; one that came while the call
+     `key` ran is not in that call, and waits for the next one, or for the turn the program begins for it. */
+  const nextCall = (out, key = '') => {
+    if (key && key === callKey) return;
+    callKey = key;
+    if (turn && notices.length) flushNotices(out, (n) => n.during === turn.id);
+  };
 
   /* What a scheduled prompt that fired asked, from what firing it took off the conversation's list; '' when unknown. */
   const firedPrompt = (source, before, after) => {
@@ -499,7 +511,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) nextCall(out);
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { streams = true; nextCall(out, key); }
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
       if (d.type === 'text_delta' && d.text) { begin(out, at, true); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)) })); }
@@ -526,7 +538,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (title) out.push({ type: 'title', title });
       return;
     }
-    if (!msg.parent_tool_use_id) nextCall(out);
+    if (!msg.parent_tool_use_id && !streams) nextCall(out, key);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -659,6 +671,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push(ev);
     turn = null;
     opening = 0;
+    callKey = '';
     streamed.clear();
     /* What came during the turn and its calls did not take up waits for the next turn, as one that came between turns. */
     for (const n of notices) n.during = '';
@@ -753,7 +766,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
-    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; lastText.clear(); },
+    startTurn(turnId) { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; lastText.clear(); },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
     get turnId() { return turn ? turn.id : ''; },
