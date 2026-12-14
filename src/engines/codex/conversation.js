@@ -27,6 +27,14 @@
  * Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
  *
+ * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
+ * the user's next message, which may come long after the turn: from the turn's end until then the conversation waits
+ * for a question with no turn running. Each turnEnd in that time carries `waitingFor: 'question'`, also that of a turn
+ * Codex or this extension starts without a message of the user's, such as a goal's next turn or a notice; `status` is
+ * 'waiting' and `waitingKind` 'question', and `turnRunning` says that no turn runs, so that nothing needs Codex to stay
+ * up for it. A message of the user's ends the wait, sent here or in another client, as does reading the conversation
+ * again to find that one has.
+ *
  * A command Codex runs through its unified exec can outlive its turn: when the model stops waiting on it, the turn ends
  * with the command's item started and not completed, and its item/completed comes when the process exits, with the
  * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
@@ -169,6 +177,22 @@ function markNotices(events) {
 }
 
 /*
+ * A replay's questions in a reply (see the head of this file): each turnEnd from questions until the user's next
+ * message carries waitingFor 'question', a synthetic message (a notice, a hook's prompt) answering nothing. `open` says
+ * whether the last ones still wait.
+ */
+function markAsks(events) {
+  let open = false;
+  const out = events.map((ev) => {
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) open = true;
+    else if (ev.type === 'userMessage' && !ev.synthetic) open = false;
+    else if (ev.type === 'turnEnd' && open) return { ...ev, waitingFor: 'question' };
+    return ev;
+  });
+  return { events: out, open };
+}
+
+/*
  * opts: server (the app-server handle), thread (the Thread of thread/start or thread/resume), policy (the
  * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
@@ -177,7 +201,8 @@ function markNotices(events) {
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
  * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) (the approval mode for the next new
  * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
- * Codex reported as it opened the conversation).
+ * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
+ * usage event's contextWindowFrom, or null: page-info.js).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -207,7 +232,10 @@ function createConversation(opts) {
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || thread.preview || '').split('\n')[0];
-  let status = 'idle';
+  /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
+     questions Codex left in a reply (asksOpen). */
+  let turnStatus = 'idle';
+  let asksOpen = false;
   let waitingTool = '';
   let waitingKind = '';
   let lastUserAt = 0;
@@ -239,7 +267,14 @@ function createConversation(opts) {
   /* The turn/start requests on their way, before their answer says which turn they began. */
   let starting = 0;
   let historyRead = false;
-  let replay = thread.turns && thread.turns.length ? markNotices(historyEvents(thread)) : null;
+  let replay = null;
+  /* A replay of the conversation, which says whether questions in a reply still wait for the user. */
+  const replayOf = (t) => {
+    const r = markAsks(markNotices(historyEvents(t)));
+    if (!turnId && !starting) asksOpen = r.open;
+    return r.events;
+  };
+  if (thread.turns && thread.turns.length) replay = replayOf(thread);
   /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
      requests (turn/start, thread/compact/start) whose turn has not yet started, `asked` holds the ids turn/start
      answered with before their turn/started came, and `begun` the turns that started before their answer. */
@@ -286,7 +321,7 @@ function createConversation(opts) {
     ...(c.pid ? { pid: c.pid } : {}) });
   const mapper = createLiveMapper((ev) => {
     if (ev.type === 'turnStart') {
-      turnId = ev.turnId; status = 'working';
+      turnId = ev.turnId; turnStatus = 'working';
       if (noticeText !== null) {
         const text = noticeText;
         noticeText = null;
@@ -296,10 +331,16 @@ function createConversation(opts) {
       }
     }
     if (ev.type === 'title') title = ev.title;
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asksOpen = true;
+    if (ev.type === 'usage' && ev.contextWindow && typeof opts.windowFrom === 'function') {
+      const from = opts.windowFrom(ev.contextWindow);
+      if (from) ev = { ...ev, contextWindowFrom: from };
+    }
     if (ev.type === 'turnEnd') {
       if (ev.turnId) endTurnId(ev.turnId);
+      if (asksOpen) ev = { ...ev, waitingFor: 'question' };
       turnId = '';
-      status = 'idle';
+      turnStatus = 'idle';
       settleAll('cancel');
       /* A command whose item is still open is one Codex runs on after the turn, unless the app-server has exited, which
          stops them all. */
@@ -315,7 +356,9 @@ function createConversation(opts) {
       return;
     }
     emit(ev);
-  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited });
+  }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited,
+    /* A message of the user's answers the questions, but the text of a notice is not one. */
+    userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; } });
 
   /* The commands Codex still runs, as listed now; the end of one it no longer lists. Without the list, what the items
      said stands. */
@@ -400,7 +443,7 @@ function createConversation(opts) {
     const last = open[open.length - 1];
     waitingKind = last ? last.waitKind || last.kind : '';
     waitingTool = last ? last.tool : '';
-    if (turnId) status = last ? 'waiting' : 'working';
+    if (turnId) turnStatus = last ? 'waiting' : 'working';
   }
 
   function settleAll(action) {
@@ -490,7 +533,7 @@ function createConversation(opts) {
       persisted = true;
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
-      if (started && !turnId && !ended.has(started)) { turnId = started; status = 'working'; }
+      if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
     } catch (e) {
       starting--;
       answered('');
@@ -522,6 +565,7 @@ function createConversation(opts) {
     if (/^\/compact\s*$/.test(String(text || ''))) return compact();
     const input = inputOf(text, extra);
     const more = contextOf(extra);
+    asksOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input);
     emit({ type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) });
@@ -828,9 +872,11 @@ function createConversation(opts) {
     id,
     get cwd() { return String(thread.cwd || ''); },
     get title() { return title; },
-    get status() { return status; },
-    get waitingTool() { return waitingTool; },
-    get waitingKind() { return waitingKind; },
+    get status() { return turnStatus === 'idle' && asksOpen ? 'waiting' : turnStatus; },
+    get waitingTool() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingTool; },
+    get waitingKind() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingKind; },
+    /* Whether a turn runs or is waited for: `status` alone may be 'waiting' with none, for questions in a reply. */
+    get turnRunning() { return turnStatus !== 'idle'; },
     get lastUserAt() { return lastUserAt; },
     get lastReplyAt() { return lastReplyAt; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -885,7 +931,7 @@ function createConversation(opts) {
     },
     async reload() {
       const r = await readWhole(await live(), id);
-      replay = markNotices(historyEvents(r && r.thread));
+      replay = replayOf(r && r.thread);
       return replay.slice();
     },
     checkBackground,
@@ -906,6 +952,9 @@ function createConversation(opts) {
     },
     /* Used by the engine (src/engines/codex/index.js) to pass in this thread's app-server messages. */
     _onNotification: onNotification,
+    /* What another part of the engine knows of questions in a reply before the history is read, as a listing that
+       found them waiting (src/engines/codex/reply-questions.js); a turn under way keeps its own. */
+    _noteAsks: (v) => { if (!turnId && !starting) asksOpen = !!v; },
     get _channel() { return channel; },
     /* The model_context_window given to Codex when it last loaded the thread (0 for none), which the engine sets again
        when it loads it on another app-server. */
@@ -918,4 +967,4 @@ function createConversation(opts) {
   };
 }
 
-module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, NOTICE_HEAD };
+module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, markAsks, NOTICE_HEAD };

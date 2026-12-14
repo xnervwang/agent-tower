@@ -61,12 +61,12 @@ function create(api) {
       let busy = false;
       const check = async () => {
         if (typeof conv._isDisposed === 'function' && conv._isDisposed()) { clearInterval(timer); off(); return; }
-        if (busy || conv.status !== 'idle' || typeof conv._emit !== 'function') return;
+        if (busy || (conv.status !== 'idle' && conv.turnRunning !== false) || typeof conv._emit !== 'function') return;
         busy = true;
         try {
           const items = await itemsOf(conv);
           const key = JSON.stringify(items);
-          if (key !== last && conv.status === 'idle') { last = key; conv._emit({ type: 'pending', items }); }
+          if (key !== last && (conv.status === 'idle' || conv.turnRunning === false)) { last = key; conv._emit({ type: 'pending', items }); }
         } finally { busy = false; }
       };
       const off = conv.on((ev) => {

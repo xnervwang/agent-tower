@@ -405,7 +405,7 @@ function create(api) {
     const conv = convOf(id);
     if (disposed || !s || !s.ends.length || !conv || typeof conv.sendNotice !== 'function') return;
     if (!noticesOn()) { s.ends = []; return; }
-    if (conv.status !== 'idle' || now() - s.toldAt < BATCH_MS) return;
+    if ((conv.status !== 'idle' && conv.turnRunning !== false) || now() - s.toldAt < BATCH_MS) return;
     const ends = s.ends.slice().sort((a, b) => a.startedAt - b.startedAt || a.pid - b.pid);
     s.toldAt = now();
     s.ends = [];

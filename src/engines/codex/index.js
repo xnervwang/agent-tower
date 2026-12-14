@@ -306,7 +306,7 @@ function createEngine(ctx = {}) {
         onExit: () => {
           if (servers.get(key) === entry) servers.delete(key);
           for (const [tid, c] of open) {
-            if (c._channel !== key || c.status === 'idle') continue;
+            if (c._channel !== key || c.status === 'idle' || c.turnRunning === false) continue;
             c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
           }
         },
@@ -441,6 +441,8 @@ function createEngine(ctx = {}) {
 
   /* The part that keeps the window Codex works with for each conversation (page-info.js), or null. */
   const windows = () => (features.find((f) => f && f.windows) || {}).windows || null;
+  /* config.toml read for folder `cwd` on handle `s`, which says where the window of a conversation there comes from. */
+  const prepareWindow = (s, cwd) => { const w = windows(); return w && w.prepare ? w.prepare(s, cwd) : Promise.resolve(null); };
   const windowSentOf = (config) => (config && Number(config.model_context_window) > 0 ? Number(config.model_context_window) : 0);
   /* Codex loaded `conv` on handle `s` with `config`: what it was given, and that its window is to be reported again. */
   function loadedAgain(conv, config) {
@@ -460,6 +462,7 @@ function createEngine(ctx = {}) {
       collaborationModes: () => (conv && conv._server && conv._server._collabList) || s._collabList || [],
       collaborationMode: extra.collaborationMode || null,
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
+      windowFrom: (reported) => { const w = windows(); return w && w.from ? w.from(conv, reported) : null; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
@@ -477,7 +480,7 @@ function createEngine(ctx = {}) {
           await from.stop();
         }
         const to = await server(name);
-        const config = await openConfig(to, modelIdOfConv(conv));
+        const [config] = await Promise.all([openConfig(to, modelIdOfConv(conv)), prepareWindow(to, conv.cwd)]);
         await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config });
         loadedAgain(conv, config);
         log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
@@ -486,7 +489,7 @@ function createEngine(ctx = {}) {
       },
       reattach: async () => {
         const to = await server(conv._channel);
-        const config = await openConfig(to, modelIdOfConv(conv));
+        const [config] = await Promise.all([openConfig(to, modelIdOfConv(conv)), prepareWindow(to, conv.cwd)]);
         await resume(to, conv.id, { waitMs: 10000, config });
         loadedAgain(conv, config);
         log(`conversation ${conv.id} resumed after Codex restarted`);
@@ -630,7 +633,7 @@ function createEngine(ctx = {}) {
     async createSession(cwd, opts = {}) {
       const channel = pick(opts.channel);
       const s = await server(channel.name);
-      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. */
@@ -656,7 +659,7 @@ function createEngine(ctx = {}) {
       const kept = await stillUnsent(id, s);
       const h = kept ? null : holderInfo(id, s);
       if (h && !h.leaving) throw heldError(id, h);
-      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
+      await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), opts.cwd ? prepareWindow(s, opts.cwd) : null]);
       const waitMs = h ? (Number.isFinite(ctx.leavingWaitMs) ? ctx.leavingWaitMs : LEAVING_WAIT_MS)
         : kept || seesLocks({ proc: ctx.proc || '/proc' }) ? (Number.isFinite(ctx.openWaitMs) ? ctx.openWaitMs : OPEN_WAIT_MS) : 0;
       if (h) log(`opening ${id}: still held by ${h.where}; waiting up to ${Math.round(waitMs / 1000)} s for it to let go`);

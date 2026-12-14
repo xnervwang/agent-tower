@@ -64,6 +64,18 @@ function textOf(item) {
   return '';
 }
 
+/* The questions of an agent message, as the model asked them with request_user_input_async: [{ title, options }], []
+   for a message without any. */
+function questionsOf(item) {
+  const qs = item && Array.isArray(item.questions) ? item.questions : [];
+  return qs.filter((q) => q && typeof q.title === 'string' && q.title.trim())
+    .map((q) => ({ title: q.title, options: Array.isArray(q.options) ? q.options.filter((o) => o != null && String(o).trim()).map(String) : [] }));
+}
+/* Questions as Codex lists them in the text it gives their message: each title with its options under it. */
+const listingOf = (qs) => qs.map((q) => [q.title, ...q.options.map((o) => `- ${o}`)].join('\n')).join('\n\n');
+/* Whether an agent message's text is only Codex's listing of its questions, which their row shows. */
+const textListsQuestions = (item) => { const qs = questionsOf(item); return qs.length > 0 && String((item && item.text) || '').trim() === listingOf(qs).trim(); };
+
 const FAILED = new Set(['failed', 'declined', 'errored', 'error', 'denied', 'cancelled', 'aborted', 'timedOut']);
 const itemStatus = (item, phase) => (phase === 'started' ? 'running' : FAILED.has(String(item.status || '')) ? 'failed' : 'done');
 
@@ -205,13 +217,15 @@ function createTracker() {
     return [reviewRow('enteredReviewMode', review, at, 'running')];
   }
 
-  /* An agent message's questions for the user, answered by writing the next message. */
+  /* An agent message's questions for the user, answered by writing the next message: `detail.questions` holds each
+     one as { id, title, options }, `id` being its place (q0, q1…, as the page keys its answers) since Codex gives none,
+     and `options` [] for one answered in words alone. */
   function questions(it, at) {
-    const qs = Array.isArray(it && it.questions) ? it.questions.filter((q) => q && typeof q.title === 'string' && q.title.trim()) : [];
+    const qs = questionsOf(it);
     if (!qs.length) return [];
-    const text = qs.map((q) => [q.title, ...(Array.isArray(q.options) ? q.options.map((o) => `- ${o}`) : [])].join('\n')).join('\n\n');
+    const text = listingOf(qs);
     return [other('agentMessage', qs.length === 1 ? `Codex asks: ${qs[0].title}` : `Codex asks ${qs.length} questions`, at,
-      { id: `questions:${it.id}`, status: 'done', text })];
+      { id: `questions:${it.id}`, status: 'done', text, detail: { questions: qs.map((q, i) => ({ id: `q${i}`, title: q.title, options: q.options })) } })];
   }
 
   function onceFor(key, ev) {
@@ -396,4 +410,4 @@ function create() {
   };
 }
 
-module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, questionWaitOf, diffFiles, words, rawReasoningOf, other };
+module.exports = { create, createTracker, commandChoicesOf, fileChoicesOf, questionWaitOf, questionsOf, textListsQuestions, diffFiles, words, rawReasoningOf, other };
