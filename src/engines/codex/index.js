@@ -38,7 +38,7 @@ const FEATURES = require('./features');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup']);
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
@@ -667,6 +667,8 @@ function createEngine(ctx = {}) {
       opening.add(id);
       try {
         r = await again().catch(async (e) => {
+          /* A sub-agent Codex loads only with the conversation that started it opens unloaded (subagent-open.js). */
+          for (const instead of await Promise.all(each('resumeFailed', s, id, e))) if (instead) return instead;
           if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
           /* Opened from Agent Tower's list, where Codex's archive is imported: it leaves Codex's archive to open. */
           await s.request('thread/unarchive', { threadId: id });
@@ -681,6 +683,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
+      await Promise.all(each('beforeOpen', s, r.thread));
       opening.delete(id);
       /* Its name from Codex's session index when Codex's database row has none (src/engines/codex/items.js). */
       return wrap(s, channel.name, named(r.thread, codexHomeOf(s)), { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
