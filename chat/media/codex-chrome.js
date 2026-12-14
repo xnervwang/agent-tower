@@ -453,6 +453,243 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
 
+  /*
+   * The model popup, as Codex's composer has it on a conversation's page and on the home page alike: a box of two views
+   * that flip in place. The first is the effort's slider under a head that names the effort and the model; the head is
+   * the "Select model" button, which flips to the second, the list of models. A model picked there flips back to the
+   * slider; the box stays open until Escape, a click outside it or its button closes it, and opens on the slider again.
+   */
+  const PICKER_WORDS = Object.freeze({ toggle: 'Select model', heading: 'Select model', defaultName: 'Default', defaultLine: 'Recommended set of models',
+    unavailable: 'Could not load models', retry: 'Retry loading models', speed: 'Speed' });
+  /* The box's width, and how far its list may grow before it scrolls, as Codex's. */
+  const PICKER_WIDTH = 254;
+  const PICKER_LIST_MAX = 316;
+  /* The box's bottom PICKER_GAP pixels over its button, its right edge at the button's, and PICKER_EDGE pixels from
+     the page's sides at the least. */
+  const PICKER_GAP = 8;
+  const PICKER_EDGE = 7;
+  /*
+   * The rows of the list, as Codex's list has them: Default, the recommended set (Codex's default slider), while there
+   * is one, checked while the choice is not explicit; then each model in the order Codex lists them, by the name its
+   * composer gives it, the one in use checked while the choice is explicit. A model Codex does not list has no row.
+   *   [{ kind: 'default' | 'model', id, name, line?, checked }]
+   */
+  function pickerRows({ models = [], model = '', effort = '', set = [], explicit = false } = {}) {
+    const ids = Array.isArray(set) ? set.filter((x) => typeof x === 'string' && x.includes(':')) : [];
+    const onDefault = !explicit && ids.includes(`${slugOf(model)}:${effort}`);
+    const rows = ids.length ? [{ kind: 'default', id: '', name: PICKER_WORDS.defaultName, line: PICKER_WORDS.defaultLine, checked: onDefault }] : [];
+    for (const m of Array.isArray(models) ? models : []) {
+      if (m && typeof m.id === 'string' && m.id) rows.push({ kind: 'model', id: m.id, name: shortName(m.name || slugOf(m.id)), checked: !onDefault && m.id === model });
+    }
+    return rows;
+  }
+  /*
+   * Where the box goes against its button `a` (a client rect), at `size` ({ w, h }) in a page of `page` ({ w, h }):
+   * over the button while it fits there or there is more room over it than under it, else under it; `room` is the height
+   * the box may take on that side. { left, side: 'top', bottom, room } or { left, side: 'bottom', top, room }.
+   */
+  function pickerPlace(a, size, page) {
+    const w = Math.min(size.w, page.w - 2 * PICKER_EDGE);
+    const left = Math.max(PICKER_EDGE, Math.min(a.right - w, page.w - w - PICKER_EDGE));
+    const over = a.top - PICKER_GAP - PICKER_EDGE;
+    const under = page.h - a.bottom - PICKER_GAP - PICKER_EDGE;
+    if (size.h <= over || over >= under) return { left, side: 'top', bottom: page.h - (a.top - PICKER_GAP), room: Math.max(0, over) };
+    return { left, side: 'bottom', top: a.bottom + PICKER_GAP, room: Math.max(0, under) };
+  }
+  /* Where the focus goes from item `i` of `n` for `key`, as in Codex's popup: Down and Tab forward, Up and Shift+Tab back,
+     round both ways, Home and End to the ends where `ends`; from no item (-1) forward to the first, back to the last.
+     -1 for a key that does not move it. */
+  function pickerStep(i, n, key, { shift = false, ends = false } = {}) {
+    if (!n) return -1;
+    const back = key === 'ArrowUp' || (key === 'Tab' && shift);
+    if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Tab') return i < 0 ? (back ? n - 1 : 0) : (i + (back ? n - 1 : 1)) % n;
+    if (ends && key === 'Home') return 0;
+    if (ends && key === 'End') return n - 1;
+    return -1;
+  }
+  /* Codex's marks in the popup: the arrow after the model's name and the check on the row in use. */
+  const CHEVRON_MARK = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHECK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* Reset to default's round arrow, the home page's too. */
+  const RESET_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* The controls of a view the keys move along, in their order. */
+  const PICKER_FOCUS = '.cx-mp-toggle, .cx-mp-reset, [role="slider"], .cx-effort-persistent, .home-effort-persistent, .cx-mp-row, .cx-mp-more';
+  const tagged = (doc, tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  /*
+   * The slider view's head: the "Select model" button and, where given, Reset to default (`reset`, an element) in its
+   * top right corner. While the choice is explicit (`pair` false) the button holds the effort's name over the model
+   * and its arrow, else, on Codex's default slider, the model, its effort after it and the arrow in one line; either
+   * way the model comes first, as a screen reader reads Codex's ("6.3 Astra Light"), the page's style placing them.
+   * `effort` is { text, cls } for the effort's words, `model` the model's words. { top, toggle }
+   */
+  function pickerHead(doc, { pair = false, effort = { text: '', cls: '' }, model = '', reset = null } = {}) {
+    const top = tagged(doc, 'div', 'cx-mp-top');
+    top.dataset.explicit = pair ? 'false' : 'true';
+    const toggle = tagged(doc, 'button', 'cx-mp-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', PICKER_WORDS.toggle);
+    toggle.setAttribute('aria-haspopup', 'menu');
+    const inner = tagged(doc, 'span', 'cx-mp-toggle-in');
+    const eff = tagged(doc, 'span', `cx-mp-effort${effort.cls ? ` ${effort.cls}` : ''}`, effort.text || '');
+    const mod = tagged(doc, 'span', 'cx-mp-model', model || '');
+    const chev = tagged(doc, 'span', 'cx-mp-chev');
+    chev.innerHTML = CHEVRON_MARK;
+    inner.append(mod, eff, chev);
+    toggle.append(inner);
+    top.append(toggle);
+    if (reset) { reset.classList.add('cx-mp-reset'); top.append(reset); }
+    return { top, toggle };
+  }
+  /*
+   * The two views in `box` (the popup's element, shown and hidden by its page): pickerShell(box, { doc, win, close })
+   * gives { root, simple, list, open(anchor), flip(view, { keyboard }), fill(rows, { pick, extra, error, retry }), view() }.
+   * The page puts the slider's view in `simple`; fill() puts the list's rows in `list`. `close(refocus)` closes the box,
+   * for Escape and for the page losing the focus. The box takes its height from the view in front and changes it as Codex's does, the views fading and
+   * sliding 10px as they go; while the system asks for less motion nothing moves. The keys: Tab, Down and Up go round
+   * the view's controls, Home and End to the ends of the list, Escape closes; the "Select model" button flips to the
+   * list, where the focus goes to the row in use (else the first) when a key pressed it and to the box when the mouse did.
+   */
+  function pickerShell(box, { doc = box.ownerDocument, win = doc && doc.defaultView, close = () => {} } = {}) {
+    const root = tagged(doc, 'div', 'cx-mp');
+    const tracks = [tagged(doc, 'div', 'cx-mp-track'), tagged(doc, 'div', 'cx-mp-track')];
+    const simple = tagged(doc, 'div', 'cx-mp-panel cx-mp-simple');
+    const listPanel = tagged(doc, 'div', 'cx-mp-panel');
+    const motion = tagged(doc, 'div', 'cx-mp-list-motion');
+    const list = tagged(doc, 'div', 'cx-mp-list');
+    motion.append(list);
+    listPanel.append(motion);
+    tracks[0].append(simple);
+    tracks[1].append(listPanel);
+    root.append(...tracks);
+    let view = 'simple';
+    const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+    const hasSimple = () => [...simple.children].some((c) => !c.hidden && c.childElementCount > 0);
+    const front = () => tracks[view === 'simple' ? 0 : 1];
+    function size() { root.style.height = `${(view === 'simple' ? simple : listPanel).offsetHeight}px`; }
+    function setView(v) {
+      view = v === 'advanced' ? 'advanced' : 'simple';
+      box.dataset.cxView = view;
+      tracks.forEach((t, i) => {
+        const on = (i === 0) === (view === 'simple');
+        t.dataset.active = on ? 'true' : 'false';
+        t.inert = !on;
+        if (on) t.removeAttribute('aria-hidden');
+        else t.setAttribute('aria-hidden', 'true');
+      });
+      size();
+    }
+    if (win && typeof win.ResizeObserver === 'function') {
+      const ro = new win.ResizeObserver(() => size());
+      ro.observe(simple);
+      ro.observe(listPanel);
+    }
+    const items = () => [...front().querySelectorAll(PICKER_FOCUS)].filter((e) => shown(e) && !e.disabled);
+    const focus = (e, scroll = false) => { if (e && typeof e.focus === 'function') e.focus({ preventScroll: !scroll }); };
+    /* Into the list: the row in use or the first when a key flipped it, else the box itself. */
+    function flip(to, { keyboard = false } = {}) {
+      setView(to);
+      if (view === 'advanced') {
+        list.scrollTop = 0;
+        const rows = [...list.querySelectorAll('.cx-mp-row')];
+        focus(keyboard ? rows.find((r) => r.getAttribute('aria-checked') === 'true') || rows[0] : box, keyboard);
+      } else focus(box);
+    }
+    function place(anchor) {
+      const a = anchor.getBoundingClientRect();
+      const p = pickerPlace(a, { w: PICKER_WIDTH, h: simple.offsetHeight || 95 }, { w: win.innerWidth, h: win.innerHeight });
+      box.style.left = `${p.left}px`;
+      box.style.right = 'auto';
+      if (p.side === 'top') { box.style.bottom = `${p.bottom}px`; box.style.top = 'auto'; }
+      else { box.style.top = `${p.top}px`; box.style.bottom = 'auto'; }
+      box.dataset.cxSide = p.side;
+      root.style.setProperty('--cx-mp-room', `${Math.round(p.room)}px`);
+    }
+    function open(anchor) {
+      box.classList.add('cx-mp-box');
+      box.setAttribute('role', 'menu');
+      box.tabIndex = -1;
+      if (root.parentNode !== box) box.append(root);
+      root.dataset.ready = 'false';
+      setView(hasSimple() ? 'simple' : 'advanced');
+      if (anchor) place(anchor);
+      size();
+      /* The height and the views move only once the box is drawn where it opens. */
+      if (win && typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(() => win.requestAnimationFrame(() => { root.dataset.ready = 'true'; }));
+      if (view === 'simple') focus(simple.querySelector('[role="slider"]') || items()[0] || box);
+      else flip('advanced', { keyboard: true });
+    }
+    /* rows: pickerRows' rows; pick(row, { keyboard }) for a click or Enter on one; `extra` more rows after them (each an
+       element), `error` the reason the models could not be listed, with `retry` for the row that asks again. */
+    function fill(rows, { pick = () => {}, extra = [], error = '', retry = null } = {}) {
+      const out = [tagged(doc, 'div', 'cx-mp-heading', PICKER_WORDS.heading)];
+      if (error) {
+        out.push(tagged(doc, 'div', 'cx-mp-status', PICKER_WORDS.unavailable));
+        if (retry) {
+          const b = tagged(doc, 'button', 'cx-mp-row cx-mp-more');
+          b.type = 'button';
+          b.setAttribute('role', 'menuitem');
+          b.title = String(error).slice(0, 300);
+          b.append(tagged(doc, 'span', 'cx-mp-row-words', PICKER_WORDS.retry));
+          b.addEventListener('click', (e) => { e.stopPropagation(); retry(); });
+          out.push(b);
+        }
+      }
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const b = tagged(doc, 'button', 'cx-mp-row');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitemradio');
+        b.setAttribute('aria-checked', r.checked ? 'true' : 'false');
+        b.dataset.kind = r.kind;
+        if (r.id) b.dataset.modelId = r.id;
+        const words = tagged(doc, 'span', 'cx-mp-row-words');
+        words.append(tagged(doc, 'span', 'cx-mp-row-name', r.name));
+        if (r.line) words.append(tagged(doc, 'span', 'cx-mp-row-line', r.line));
+        b.append(words);
+        if (r.checked) { const c = tagged(doc, 'span', 'cx-mp-check'); c.innerHTML = CHECK_MARK; b.append(c); }
+        b.addEventListener('click', (e) => { e.stopPropagation(); pick(r, { keyboard: e.detail === 0 }); });
+        out.push(b);
+      }
+      for (const x of Array.isArray(extra) ? extra : []) if (x) out.push(x);
+      const had = doc.activeElement && list.contains(doc.activeElement) ? doc.activeElement.dataset.modelId || doc.activeElement.dataset.kind || '' : null;
+      list.replaceChildren(...out);
+      if (had !== null) focus([...list.querySelectorAll('.cx-mp-row')].find((b) => (b.dataset.modelId || b.dataset.kind || '') === had) || box);
+    }
+    /* A row the mouse moves over takes the focus, as Codex's do, so that the keys go on from it; a row the list brings
+       under a mouse that stays still does not. */
+    list.addEventListener('mousemove', (e) => {
+      const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
+      if (r && doc.activeElement !== r) focus(r);
+    });
+    /* The mouse leaving the row that has the focus gives the focus back to the box, as Codex's rows do, so that the
+       keys then start from the first row. */
+    list.addEventListener('mouseout', (e) => {
+      const r = e.target && e.target.closest ? e.target.closest('.cx-mp-row, .cx-mp-more, .menu-item') : null;
+      if (r && doc.activeElement === r && !(e.relatedTarget && r.contains(e.relatedTarget))) focus(box);
+    });
+    /* The page losing the focus, to a click outside it among others, closes the box, as Codex's. */
+    if (win && typeof win.addEventListener === 'function') win.addEventListener('blur', () => { if (!box.hidden && root.parentNode === box) close(false); });
+    /* While the box is open its keys are its own, before the page's: Escape would otherwise stop a turn. */
+    doc.addEventListener('keydown', (e) => {
+      if (box.hidden || root.parentNode !== box || e.isComposing || e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close(true);
+        return;
+      }
+      if (!['Tab', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (doc.activeElement !== box && !box.contains(doc.activeElement)) return;
+      const ctl = items();
+      const at = ctl.indexOf(doc.activeElement);
+      const next = pickerStep(at, ctl.length, e.key, { shift: e.shiftKey, ends: view === 'advanced' });
+      if (next < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      focus(ctl[next], view === 'advanced');
+    }, true);
+    return { root, simple, list, open, flip, fill, place, view: () => view };
+  }
+
   /* ---------- the page ---------- */
 
   function create(deps) {
@@ -820,6 +1057,8 @@
       if (!btn.querySelector('.cx-model-ico')) { const ico = icon('dashboard'); ico.classList.add('cx-model-ico'); btn.prepend(ico); }
       btn.removeAttribute('title');
       pillEffort = effort && typeof effort.value === 'string' ? effort.value : '';
+      /* The open popup's list follows the model and effort in use. */
+      if (listedModels && menuEl && !menuEl.hidden) paintModels({ ...listedModels, current });
     }
     /* The model pill's hover, as Codex's: "Select model", or "Select effort" while the choice is explicit, and its key. */
     const modelTip = () => {
@@ -835,12 +1074,52 @@
     /* The effort the pill names, as last painted. */
     let pillEffort = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
-    /* A model picked from the popup's list, by a click or Enter, makes the choice explicit, as on Codex's page. */
-    const pickRow = (row) => { if (row && row.dataset.modelId !== modelNow()) picked = true; };
+    /* The model popup as Codex's (pickerShell) in the page's #modelMenu: the efforts chat.js draws (paintEffort) in its
+       first view, the models (paintModels) in its second. Escape closes it and gives the focus back to the pill. */
     const menuEl = $('modelMenu');
-    if (menuEl) {
-      menuEl.addEventListener('click', (ev) => pickRow(ev.target && ev.target.closest ? ev.target.closest('.menu-item[data-model-id]') : null), true);
-      menuEl.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') pickRow(menuEl.querySelector('.menu-item.active[data-model-id]')); }, true);
+    function closeModels(refocus) {
+      const m = $('model');
+      if (menuEl) menuEl.hidden = true;
+      if (m) { m.setAttribute('aria-expanded', 'false'); if (refocus) m.focus({ preventScroll: true }); }
+    }
+    const shell = menuEl ? pickerShell(menuEl, { doc: document, win: window, close: closeModels }) : null;
+    window.addEventListener('resize', () => { if (shell && menuEl && !menuEl.hidden && $('model')) shell.place($('model')); });
+    /* What the list was last drawn from, and the effort the slider was last drawn with. */
+    let listedModels = null;
+    let lastEffort = null;
+    /* A row of the list: Default goes back to Codex's default slider, as Reset to default does; a model, the one in use
+       too, makes the choice explicit, as on Codex's page, the conversation's engine picking its effort; either flips
+       back to the slider. */
+    function pickModelRow(r) {
+      if (r.kind === 'default') {
+        const t = r.checked ? null : resetTarget(defaults.set, defaults);
+        if (t) { picked = false; goTo(t.model, t.effort); if (lastEffort) followReset(lastEffort); }
+      } else if (r.id) {
+        picked = true;
+        if (r.id !== modelNow()) api.postMessage({ type: 'setModel', id: r.id });
+      }
+      if (typeof deps.repaintModel === 'function') deps.repaintModel();
+      if (listedModels) paintModels(listedModels);
+      if (shell) shell.flip('simple');
+    }
+    /* The list's rows from the models chat.js has ({ list, error, current, speed }): Codex's list, with the rows of
+       the speeds after them where Codex offers some. */
+    function paintModels(m) {
+      if (!shell) return false;
+      listedModels = m || {};
+      const { list = [], error = '', current = '', speed = [] } = listedModels;
+      const s = sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: pillEffort, picked: picked === true });
+      const rows = pickerRows({ models: list, model: current, effort: pillEffort, set: defaults.set, explicit: s.kind !== 'default' });
+      const extra = Array.isArray(speed) && speed.length ? [el('div', 'cx-mp-heading', PICKER_WORDS.speed), ...speed] : [];
+      shell.fill(rows, { pick: pickModelRow, extra, error: String(error || ''), retry: () => api.postMessage({ type: 'reloadModels' }) });
+      return true;
+    }
+    /* Called once chat.js has shown #modelMenu and drawn it: the popup opens on the slider over the pill. */
+    function modelsOpened() {
+      const m = $('model');
+      if (!shell || !m) return false;
+      shell.open(m);
+      return true;
     }
     /* Goes to `model` ('<id>') at `effort`: the model first, then its effort once the conversation offers that
        model's efforts (followReset). */
@@ -853,7 +1132,10 @@
       const b = el('button', 'cx-effort-reset');
       b.type = 'button';
       b.setAttribute('aria-label', RESET_WORDS);
-      b.append(icon('discard'));
+      /* Codex's 32px button with its 26px face round the mark. */
+      const face = el('span', 'cx-mp-reset-in');
+      face.innerHTML = RESET_MARK;
+      b.append(face);
       tip(b, [RESET_WORDS]);
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -885,6 +1167,8 @@
        Reset to default in the corner while the choice is explicit. */
     function paintEffort(box, e, modelName) {
       if (!e || !Array.isArray(e.values) || !e.values.length) return false;
+      if (shell && box.parentNode !== shell.simple) shell.simple.append(box);
+      lastEffort = e;
       const current = slugOf(modelNow());
       /* The choice is explicit when, the first time the popup opens with the set known, it is no pair of the set. */
       if (picked === null && defaults.set.length) picked = !defaults.set.includes(`${current}:${e.value}`);
@@ -897,14 +1181,16 @@
       const at = apart.at;
       const all = n + (apart.persistent ? 1 : 0);
       const max = !apart.on && !!stops[at] && isMax(stops[at].effort);
-      const top = el('div', `cx-effort-head${s.kind === 'default' ? ' cx-effort-pair' : ''}`);
-      if (s.kind === 'default') {
-        const pair = el('span', 'cx-effort-pair-words');
-        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', `cx-effort-pair-effort${max ? ' cx-max' : ''}`, ` ${effortName(e.value)}`));
-        top.append(pair);
-      } else top.append(el('span', `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}`, effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
-      const reset = resetButton(e);
-      if (reset) top.append(reset);
+      /* The head is the "Select model" button, as on Codex's popup (pickerHead): on the default slider the pair in one
+         line, else the effort's name over the model. */
+      const pair = s.kind === 'default';
+      const { top, toggle } = pickerHead(document, {
+        pair,
+        effort: { text: effortName(e.value), cls: pair ? `cx-effort-pair-effort${max ? ' cx-max' : ''}` : `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}` },
+        model: pair ? shortName(defaults.names[current] || current) : modelName || '',
+        reset: resetButton(e),
+      });
+      toggle.addEventListener('click', (c) => { c.stopPropagation(); hideTip(); if (shell) shell.flip('advanced', { keyboard: c.detail === 0 }); });
       const track = el('div', `cx-effort-track${max ? ' max' : ''}`);
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
@@ -934,20 +1220,9 @@
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
-      /* Escape closes the popup from the slider too, as from anywhere in Codex's: the model button opens and closes it,
-         and takes the focus back. */
-      const escape = (k) => {
-        if (k.key !== 'Escape' || k.isComposing) return false;
-        const m = $('model');
-        if (!m || m.hidden) return false;
-        k.preventDefault();
-        k.stopPropagation();
-        m.click();
-        return true;
-      };
-      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
+      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button.
+         Escape, Tab, Up and Down are the popup's (pickerShell). */
       track.addEventListener('keydown', (k) => {
-        if (escape(k)) return;
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
         if (apart.on && k.key === 'ArrowRight') return;
@@ -972,7 +1247,6 @@
         b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
         b.setAttribute('aria-label', effortName('persistent'));
         b.innerHTML = PERSISTENT_MARK;
-        b.addEventListener('keydown', escape);
         /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
         b.addEventListener('click', (c) => {
           c.stopPropagation();
@@ -996,7 +1270,10 @@
          Codex's slider. */
       const had = document.activeElement;
       const focused = !!had && box.contains(had) && (had.classList.contains('cx-effort-track') || had.classList.contains('cx-effort-persistent'));
-      box.replaceChildren(top, row);
+      /* The slider in Codex's room round it: 6px over and under, 8px at its ends. */
+      const slide = el('div', 'cx-mp-slide');
+      slide.append(row);
+      box.replaceChildren(top, slide);
       if (focused) track.focus({ preventScroll: true });
       return true;
     }
@@ -1148,7 +1425,7 @@
     }
 
     return {
-      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick, slashTitle,
+      paint, paintModel, paintEffort, paintModels, modelsOpened, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick, slashTitle,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
@@ -1157,6 +1434,7 @@
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
+  return { PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, pickerPlace, pickerStep, pickerHead, pickerShell, CHEVRON_MARK, CHECK_MARK, RESET_MARK,
+    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));

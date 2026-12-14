@@ -97,7 +97,7 @@ test("an open edit request shows the call's change in the card, and names the fi
 test('the model pill names the model and the effort, and the effort is picked under the models in the same popup', () => {
   assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` · \$\{effort\.name\}`\)\] : \[\]\),/);
   assert.match(PAGE, /optionSels\.effort\.hidden = true;/, 'the drop-down list beside the pill is gone');
-  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
+  assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n[^\n]*\n\s*if \(CH\) CH\.paintModels\([^\n]*\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setOption', id: 'effort', value: b\.dataset\.effort \}\);/);
   assert.match(CSS, /#modelMenu \{\n\s*max-width: min\(100%, 480px\);/);
 });

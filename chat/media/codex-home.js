@@ -507,6 +507,11 @@
       pop.hidden = true;
       pop.replaceChildren();
       pop.className = 'home-pop';
+      /* What the model popup (pickerShell) put on the box, for the next popup. */
+      pop.removeAttribute('role');
+      pop.removeAttribute('tabindex');
+      for (const k of ['cxView', 'cxSide']) delete pop.dataset[k];
+      for (const k of ['left', 'top', 'right', 'bottom']) pop.style[k] = '';
       menu = null;
       const a = popFor;
       popFor = null;
@@ -766,19 +771,25 @@
     }
 
     /* ---- the model button and its popup ---- */
-    let listOpen = false;
+    /* Codex's two views (codex-chrome.js pickerShell) in the page's popup box: the slider, and the list of models its
+       head flips to. */
+    let modelShell = null;
     function openModel() {
       const again = popFor === modelBtn;
       closePop(false);
-      if (again) return;
-      listOpen = false;
+      if (again || !modelInfo()) return;
+      if (!modelShell) modelShell = CH.pickerShell(pop, { doc: document, win: window, close: (refocus) => closePop(refocus) });
+      popFor = modelBtn;
+      modelBtn.setAttribute('aria-expanded', 'true');
+      pop.className = 'home-pop home-model';
+      pop.hidden = false;
+      pop.replaceChildren(modelShell.root);
       drawModel();
-      show(modelBtn, 'home-model', true, false);
+      modelShell.open(modelBtn);
     }
     function drawModel() {
       const info = modelInfo();
-      if (!info) return;
-      pop.replaceChildren();
+      if (!info || !modelShell) return;
       const models = info.models || [];
       const known = models.find((x) => x.id === H.model) || null;
       const efforts = known && Array.isArray(known.efforts) && known.efforts.length ? known.efforts : H.effort ? [H.effort] : [];
@@ -790,22 +801,18 @@
       for (const m of models) names[String(m.id).replace(/^codex\//, '')] = m.name;
       const explicit = H.picked || H.explicit === true;
       const s = CH.sliderOf({ set, names, model: H.model, effort: H.effort, picked: explicit, efforts });
-      /* On Codex's default slider the head is the pair in one line ("5.6 Sol Light ›"), else the effort's name over the
-         model; either opens the list of models. */
-      const head = node('div', `home-effort-head${s.kind === 'default' ? ' home-effort-pair' : ''}`);
-      const sub = node('button', 'home-effort-model');
-      sub.type = 'button';
-      sub.setAttribute('aria-label', 'Select model');
-      if (s.kind === 'default') sub.append(node('span', 'home-pair-model', CH.shortName(names[slug] || slug)), node('span', 'home-pair-effort', ` ${CH.effortName(H.effort)}`), ' ›');
-      else { head.append(node('span', `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}`, CH.effortName(H.effort))); sub.append(CH.modelShort(H.model, known), svg('chevron')); }
-      sub.addEventListener('click', () => { listOpen = !listOpen; drawModel(); place(modelBtn, true); });
-      head.append(sub);
+      /* The head is the "Select model" button (codex-chrome.js pickerHead): on Codex's default slider the pair in one
+         line ("5.6 Sol Light ›"), else the effort's name over the model; Reset to default in its corner while the choice
+         is explicit. */
+      let reset = null;
       if (CH.resetShown(set, { model: H.model, effort: H.effort, picked: explicit })) {
-        const reset = node('button', 'home-reset');
+        reset = node('button', 'home-reset');
         reset.type = 'button';
         reset.title = CH.RESET_WORDS;
         reset.setAttribute('aria-label', CH.RESET_WORDS);
-        reset.append(svg('reset'));
+        const face = node('span', 'cx-mp-reset-in');
+        face.append(svg('reset'));
+        reset.append(face);
         reset.addEventListener('click', () => {
           const t = CH.resetTarget(set, info.def);
           if (!t) return;
@@ -815,10 +822,16 @@
           H.explicit = false;
           paint();
           drawModel();
-          place(modelBtn, true);
         });
-        head.append(reset);
       }
+      const pair = s.kind === 'default';
+      const { top, toggle } = CH.pickerHead(document, {
+        pair,
+        effort: { text: CH.effortName(H.effort), cls: pair ? 'home-pair-effort' : `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}` },
+        model: pair ? CH.shortName(names[slug] || slug) : CH.modelShort(H.model, known),
+        reset,
+      });
+      toggle.addEventListener('click', (c) => modelShell.flip('advanced', { keyboard: c.detail === 0 }));
       /* Persistent is apart from the track, as on Codex's slider (codex-chrome.js persistentApart). */
       const apart = CH.persistentApart(s, H.effort);
       const stops = apart.track;
@@ -897,32 +910,27 @@
         }
       }
       H.orbitWas = apart.on;
-      pop.append(head, row);
-      if (listOpen) {
-        const list = node('div', 'home-model-list');
-        list.setAttribute('role', 'listbox');
-        for (const m of models) {
-          const b = node('button', `home-item${m.id === H.model ? ' current' : ''}`);
-          b.type = 'button';
-          b.setAttribute('role', 'option');
-          const words = node('span', 'home-words');
-          words.append(node('span', 'home-name', m.name));
-          b.append(words, node('span', 'home-check', m.id === H.model ? '✓' : ''));
-          b.addEventListener('click', () => {
-            const p = pickModel(models, m.id, H.effort, H.model);
-            if (!p) return;
-            H.model = p.model;
-            H.effort = p.effort;
-            H.picked = true;
-            listOpen = false;
-            paint();
-            drawModel();
-            place(modelBtn, true);
-          });
-          list.append(b);
-        }
-        pop.append(list);
-      }
+      /* The track in Codex's room round it. */
+      const slide = node('div', 'cx-mp-slide');
+      slide.append(row);
+      modelShell.simple.replaceChildren(top, slide);
+      /* The list: Default, then the models Codex lists; a pick takes the model at the effort Codex's composer gives it
+         (codex-chrome.js pickEffort), Default the default slider's pair, and either flips back to the slider. */
+      const rows = CH.pickerRows({ models, model: H.model, effort: H.effort, set, explicit: s.kind !== 'default' });
+      modelShell.fill(rows, {
+        pick: (r) => {
+          if (r.kind === 'default') {
+            const t = r.checked ? null : CH.resetTarget(set, info.def);
+            if (t) { H.model = `codex/${t.model}`; H.effort = t.effort; H.picked = false; H.explicit = false; }
+          } else {
+            const p = pickModel(models, r.id, H.effort, H.model);
+            if (p) { H.model = p.model; H.effort = p.effort; H.picked = true; }
+          }
+          paint();
+          drawModel();
+          modelShell.flip('simple');
+        },
+      });
     }
 
     /* ---- the buttons ---- */

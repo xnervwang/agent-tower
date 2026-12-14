@@ -68,7 +68,7 @@ test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s 
   assert.equal(CH.IDE_OFF, 'Turn off IDE context');
   assert.deepEqual([CH.ideSlashWords(true), CH.ideSlashWords(false)], ['Turn IDE context off', 'Include current selection, open files, and other context from your IDE']);
   assert.match(own, /if \(it\.name === 'ide'\) \{\n\s+const d = row\.querySelector\('\.menu-desc'\);\n\s+if \(d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);
-  assert.match(own, /const focused = !!had && box\.contains\(had\) && \(had\.classList\.contains\('cx-effort-track'\) \|\| had\.classList\.contains\('cx-effort-persistent'\)\);\n\s+box\.replaceChildren\(top, row\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
+  assert.match(own, /const focused = !!had && box\.contains\(had\) && \(had\.classList\.contains\('cx-effort-track'\) \|\| had\.classList\.contains\('cx-effort-persistent'\)\);\n[\s\S]*?\n\s+box\.replaceChildren\(top, slide\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
     'a step redraws the box and the slider keeps the focus, so the arrow keys go on to its end');
 });
 
