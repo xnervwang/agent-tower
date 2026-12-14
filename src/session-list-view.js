@@ -19,7 +19,8 @@
 const fs = require('fs');
 const crypto = require('crypto');
 
-const PAGE_FILES = ['session-list-page.js', 'session-list-page.css'];
+/* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
+const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
 const MAX_LOGO_BYTES = 256 * 1024;
 const BOOT = crypto.randomBytes(8).toString('hex');
 
@@ -60,10 +61,10 @@ class SessionListView {
     this.view = view;
     this.posted = '';
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
-    const [js, css] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
+    const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
-    view.webview.html = pageHtml({ js: String(js), css: String(css), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
+    view.webview.html = pageHtml({ js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
     view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
@@ -137,7 +138,7 @@ class SessionListView {
   dispose() { try { this.sub.dispose(); } catch (_) { /* gone */ } }
 }
 
-function pageHtml({ js, css, csp, nonce, boot = '' }) {
+function pageHtml({ js, css, rowJs, rowCss, csp, nonce, boot = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -145,9 +146,11 @@ function pageHtml({ js, css, csp, nonce, boot = '' }) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${csp}; script-src 'nonce-${nonce}'; img-src ${csp} data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}">
+<link rel="stylesheet" href="${rowCss}">
 </head>
 <body>
 <div id="root" class="sl-root" tabindex="0" data-boot="${boot}" data-vscode-context='{"preventDefaultContextMenuItems":true}'></div>
+<script nonce="${nonce}" src="${rowJs}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;

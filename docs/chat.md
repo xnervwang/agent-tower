@@ -32,6 +32,7 @@ The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation 
 
 - To start a conversation from the [Conversations sidebar](conversations.md), click `New in sidebar` on the New bar.
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
+- To switch to another conversation, click the history button in the Agent Tower Chat title bar or run **Show Conversation History**, and pick it from the list.
 - Run **New Conversation in the Sidebar** or click the `+` button in the Agent Tower Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
 
 Opening a different conversation in the view closes the previous one just as closing its chat tab would, stopping any turn it was running. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
@@ -47,6 +48,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - When Claude Code suggests a rule for a permission request, the second answer names it, for example `Allow npm test * in this project (just you)`.
 - In Focus view, a turn whose tool calls are hidden shows one line with the number of calls and failures, the latest call and how long it ran. Click the line to show the turn's rows.
 - `,` and `.` go to your previous and next message while no text field has the focus.
+- The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
 - Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
 - A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
@@ -180,6 +182,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
 | **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Tower Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
+| **Show Conversation History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
 | **Rename Conversation** | Renames the conversation of the active chat tab |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |

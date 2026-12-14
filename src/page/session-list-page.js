@@ -36,23 +36,6 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
-/* A grey disc with the first letter or digit of a source's name, as a data URI, for a source that gives no logo: an
-   empty image would show as a broken one. */
-function letterLogo(label) {
-  const ch = (/[A-Za-z0-9]/.exec(String(label || '')) || ['?'])[0].toUpperCase();
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#808080"/>'
-    + `<text x="8" y="11.5" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">${ch}</text></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-/* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
-   OpenCode, or the title's length when it has none. The row keeps that suffix in view when it cuts the title short, so
-   that a fork does not read like the conversation it came from. */
-function forkEnd(title) {
-  const m = / \(fork(?: #\d+)?\)$/.exec(title);
-  return m && m.index > 0 ? m.index : title.length;
-}
-
 /* The test each chip applies to the flags the host gives a row, the same as passes() in src/session-rules.js. */
 const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
 /* Each chip's number is how many conversations the list would show if that chip were chosen. While the list hides an
@@ -156,7 +139,7 @@ function dimShare(fg, bg, least) {
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
-  const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
+  const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');
@@ -292,131 +275,15 @@ function dimShare(fg, bg, least) {
   const sectionEls = new Map();
 
   /* ── rows ── */
-  function makeRow() {
-    const r = el('div', 'sl-row');
-    r.tabIndex = -1;
-    r.draggable = true;
-    const stripe = el('span', 'sl-stripe');
-    const logo = el('span', 'sl-logo');
-    const img = el('img', 'sl-logo-img');
-    const dot = el('span', 'sl-dot');
-    logo.append(img, dot);
-    const name = el('span', 'sl-name');
-    const title = el('span', 'sl-title');
-    const marks = el('span', 'sl-marks');
-    name.append(title, marks);
-    const procs = el('span', 'sl-procs sl-hidden');
-    const pinned = el('span', 'sl-pinned');
-    pinned.appendChild(icon('pin'));
-    pinned.title = 'Pinned: kept from being archived or deleted on its own';
-    const meta = el('span', 'sl-meta');
-    const away = el('span', 'sl-away sl-hidden');
-    const time = el('span', 'sl-time');
-    const mail = el('span', 'sl-mail');
-    const acts = el('span', 'sl-actions');
-    const pin = button('sl-act', 'Pin', icon('pin'));
-    pin.dataset.act = 'pin';
-    const unpin = button('sl-act', 'Unpin', icon('unpin'));
-    unpin.dataset.act = 'unpin';
-    const rename = button('sl-act', 'Rename', icon('pencil'));
-    rename.dataset.act = 'rename';
-    const archive = button('sl-act', 'Archive', icon('archive'));
-    archive.dataset.act = 'archive';
-    const restore = button('sl-act', 'Unarchive', icon('restore'));
-    restore.dataset.act = 'unarchive';
-    /* button() sets a title on each, and the browser would draw that tooltip over showTip's box. */
-    for (const b of [pin, unpin, rename, archive, restore]) b.removeAttribute('title');
-    acts.append(pin, unpin, rename, archive, restore);
-    meta.append(away, pinned, mail, time, acts);
-    r.append(stripe, logo, name, procs, meta);
-    r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, mail, pin, unpin, rename, archive, restore };
-    r._sig = '';
-    return r;
-  }
-  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', closed: 'Closed here lately' };
-  const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program' };
-  function fillRow(r, row, place) {
-    r._row = row;
-    r._place = place;
-    const sig = JSON.stringify([row, ui.searchOpen && ui.search, logos.version, light(), model.restricted]);
-    if (sig === r._sig) return;
-    r._sig = sig;
-    r.dataset.key = row.key;
-    r.dataset.dot = row.dot || 'none';
-    r.dataset.stripe = row.stripe || 'none';
-    r.dataset.away = row.away || '';
-    r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
-    r._p.stripe.title = STRIPE_WORDS[row.stripe] || '';
-    setLogo(r._p.img, row.s);
-    r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
-    r.classList.toggle('sl-elsewhere', !!row.elsewhere);
-    r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
-    if (!r._editing) markTitle(r);
-    r._p.title.style.color = themeColor(row.color);
-    r._p.title.classList.toggle('sl-tinted', !!row.color);
-    const marks = [];
-    if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
-    for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
-    if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
-    r._p.marks.replaceChildren(...marks);
-    if (!!row.unread !== !!r._p.mail.firstChild) {
-      if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
-      else r._p.mail.replaceChildren();
-    }
-    setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
-    r._p.procs.classList.toggle('sl-hidden', !row.processes);
-    r._p.pinned.classList.toggle('sl-hidden', !row.pinned);
-    r.dataset.pinned = row.pinned ? '1' : '';
-    r._p.away.classList.toggle('sl-hidden', !row.away);
-    if (row.away && r._p.away.dataset.away !== row.away) {
-      r._p.away.dataset.away = row.away;
-      r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
-      r._p.away.title = AWAY_WORDS[row.away] || '';
-    }
-    /* The duration with its unit, 3m in "closed 3m" (Recently closed) or 23d in "23d left" (Archived), goes in
-       .sl-time-n, the fixed-width span, so that it lines up with the times of the other rows. */
-    if (r._p.time.textContent !== (row.time || '') || r._p.time.dataset.due !== (row.due ? '1' : '')) {
-      const t = row.due ? /^(\S+)(\s.*)$/.exec(row.time || '') : /^(.*\s)(\S+)$/.exec(row.time || '');
-      r._p.time.dataset.due = row.due ? '1' : '';
-      r._p.time.replaceChildren(...(!t ? [el('span', 'sl-time-n', row.time || '')] : row.due ? [el('span', 'sl-time-n', t[1]), el('span', '', t[2])]
-        : [el('span', '', t[1]), el('span', 'sl-time-n', t[2])]));
-    }
-    r._p.time.classList.toggle('sl-time-soon', !!row.dueSoon);
-    const ro = !!model.restricted;
-    r._p.pin.classList.toggle('sl-hidden', ro || !row.pinnable);
-    r._p.unpin.classList.toggle('sl-hidden', ro || !row.pinned);
-    r._p.rename.classList.toggle('sl-hidden', ro || !row.ctx.renamable);
-    r._p.archive.classList.toggle('sl-hidden', ro || !!row.archived);
-    r._p.restore.classList.toggle('sl-hidden', ro || !row.archived);
-    if (!r._editing) r.draggable = !row.archived && !ro;
+  /* Each row is drawn by src/page/session-row.js, which the chat pages' history list draws its rows with too. */
+  const { makeRow, fillRow, markTitle } = agentTowerSessionRow.createRowPainter({
+    el, icon, button, setText, themeColor, setLogo,
+    term: () => term(),
+    restricted: () => !!model.restricted,
+    sig: () => [ui.searchOpen && ui.search, logos.version, light(), model.restricted],
     /* An open hover box for this row is updated with it. */
-    if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title;
-  }
-  /* The title, with the search match highlighted; a fork's title in two parts, split at forkEnd().
-     `_drawn` says what the title element holds; editText() clears it. */
-  function markTitle(r) {
-    const title = r._row.title;
-    const q = term();
-    const at = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
-    const t = r._p.title;
-    const cut = forkEnd(title);
-    const sig = JSON.stringify([title, at, q.length]);
-    if (t._drawn === sig && t.textContent === title) return;
-    const piece = (from, to) => {
-      const a = Math.max(from, at), b = Math.min(to, at + q.length);
-      if (at < 0 || a >= b) return [title.slice(from, to)];
-      return [title.slice(from, a), el('mark', 'sl-mark', title.slice(a, b)), title.slice(b, to)].filter((x) => x !== '');
-    };
-    t.textContent = '';
-    t.classList.toggle('sl-split', cut < title.length);
-    if (cut < title.length) {
-      const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
-      main.append(...piece(0, cut));
-      end.append(...piece(cut, title.length));
-      t.append(main, end);
-    } else t.append(...piece(0, title.length));
-    t._drawn = sig;
-  }
+    filled: (r, row) => { if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title; },
+  });
   /* A sub-agent's rows move with the nearest top-level row above them. */
   function heldOrder(list, rows) {
     const at = new Map([...list.children].map((r, i) => [r.dataset.key, i]));

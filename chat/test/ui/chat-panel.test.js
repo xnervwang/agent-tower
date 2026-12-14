@@ -56,7 +56,13 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
     const roots = options.localResourceRoots.map((u) => u.path);
     /* Uri.joinPath uses '/' on every system. The libraries are in Agent Tower's node_modules, beside chat/. */
     assert.deepEqual(roots, [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'node_modules/markdown-it/dist/browser'),
-      path.posix.join(ROOT, '..', 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, '..', 'node_modules/@highlightjs/cdn-assets')]);
+      path.posix.join(ROOT, '..', 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, '..', 'node_modules/@highlightjs/cdn-assets'),
+      path.posix.join(ROOT, '..', 'src/page')]);
+    /* The history list draws its rows with the session list's row, from Agent Tower's page folder beside chat/. */
+    assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
+      'the row\'s style and then the history list\'s come after the page style');
+    assert.match(html, /media\/chat\.js"><\/script>\n<script src="[^"]*src\/page\/session-row\.js"><\/script>\n<script src="[^"]*media\/history-list\.js"><\/script>/,
+      'the history list loads after the drawing of a row');
     assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/, 'the icon font loads before the page style');
     /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black. */
     const svgs = html.match(/<svg[^>]*>/g) || [];

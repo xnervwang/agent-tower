@@ -212,6 +212,12 @@
         "icon": "$(close)"
       },
       {
+        "command": "agentTower.chat.showHistory",
+        "title": "Show Conversation History",
+        "category": "Agent Tower",
+        "icon": "$(history)"
+      },
+      {
         "command": "agentTower.chat.openConversation",
         "title": "Open Conversation",
         "category": "Agent Tower"
@@ -549,14 +555,19 @@
           "group": "2_closed@1"
         },
         {
-          "command": "agentTower.chat.newConversationInSidebar",
+          "command": "agentTower.chat.showHistory",
           "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
+          "command": "agentTower.chat.newConversationInSidebar",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
+          "group": "navigation@1"
+        },
+        {
           "command": "agentTower.chat.closeSidebarConversation",
           "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows",
-          "group": "navigation@1"
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -700,6 +711,10 @@
         {
           "command": "agentTower.chat.closeSidebarConversation",
           "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.showHistory",
+          "when": "isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.chooseModel",
