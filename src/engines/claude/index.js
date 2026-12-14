@@ -48,9 +48,10 @@
  * own id that starts from the other one's history, through the program's --fork-session; the original is not touched.
  * The copy holds the conversation as it was when it was made: it goes on from the record that was its last then, or
  * from where a rewind no message has followed yet went back to, so what the original says after it is not copied.
- * forkBefore makes one from before a typed message, and a rewind (rewindStage, rewindCommit) takes the conversation
- * itself back to before one, the conversation only: both go on from the record before that message
- * (--resume-session-at), and the files stay as they are.
+ * forkBefore makes one from before a typed message, going on from the record before it (--resume-session-at). A rewind
+ * (rewindStage, rewindCommit) takes back what Claude Code's panel offers: the files, through the program's checkpoints
+ * of them (rewind.js), and the conversation, as a copy from before the message that takes the original's place; a
+ * rewind that names no mode takes the conversation itself back, its files staying.
  *
  * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
  * (choices.js keepShown). With setRemember({ model: false }) a model picked in a chat page is Claude Code's own default,
@@ -70,7 +71,8 @@
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
  * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
  * describeDeletion() says what that is, for the confirmation. A temporary conversation is deleted the same way once
- * Agent Tower asks (deleteTemporary, temporary.js).
+ * Agent Tower asks (deleteTemporary, temporary.js). Whether Claude Code trusts a conversation's folder, and marking it
+ * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -98,6 +100,7 @@ const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
 const temporary = require('./temporary');
+const trust = require('./trust');
 const { createExtras } = require('./extras');
 
 const LIST_MAX = 200;
@@ -114,6 +117,7 @@ function modelInfo(m, known) {
   const value = String(m.value);
   return {
     id: `${PROVIDER}/${value}`, invokeId: value, name: String(m.displayName || value), vendor: 'Anthropic', providerId: PROVIDER,
+    ...(m.description ? { description: String(m.description) } : {}),
     contextWindow: Number(m.contextWindow) || 200000, maxOutputTokens: Number(m.maxOutputTokens) || 32000,
     supports: { tools: true, parallelTools: true, images: true, documents: true, temperature: false, promptCache: true,
       reasoning: m.supportsEffort ? 'effort' : m.supportsAdaptiveThinking ? 'always' : 'none' },
@@ -152,6 +156,8 @@ function createEngine(ctx = {}) {
   const editor = createEditorTools({ log });
   /* The Python environments the windows found for their folders (python-env.js). */
   const python = createPythonEnvironments();
+  /* Whether Claude Code trusts a conversation's folder, and marking it trusted when a page asks (trust.js). */
+  const folders = trust.create({ env, channels });
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and auto mode's cards (extras.js). */
@@ -304,6 +310,9 @@ function createEngine(ctx = {}) {
       else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
       else if (id === 'mode') choices.set(c.id, { mode: value });
     };
+    c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
+    c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
+    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
     c.history = async (...a) => withWindows(await history(...a));
     c.reload = async (...a) => withWindows(await reload(...a));
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
@@ -436,7 +445,9 @@ function createEngine(ctx = {}) {
     };
   };
 
-  /* The rewinds staged and not yet committed or cleared, by conversation: { at, before }. */
+  /* What rewinding the code and the conversation takes (rewind.js). */
+  const rewind = require('./rewind');
+  /* The rewinds staged and not yet committed or cleared, by conversation: { at, before, mode, modes, check }. */
   const staged = new Map();
   /* Where conversation `id` goes back to for its typed message `messageId`: { at, before }, `at` the record before it
      ('' when it is the first), `before` the message's own uuid. */
@@ -448,8 +459,9 @@ function createEngine(ctx = {}) {
     if (!r || r.type !== 'user') throw new EngineError('notFound', 'That message is not in the conversation\'s transcript.');
     return { at: typeof r.parentUuid === 'string' && SESSION_ID.test(r.parentUuid) ? r.parentUuid : '', before: messageId };
   };
-  /* A copy of `id` (forkSession), or with `place` one made from before a message (forkBefore). */
-  const copyOf = async (id, place = null) => {
+  /* A copy of `id` (forkSession), or with `place` one made from before a message (forkBefore). With `keepTitle`, for a
+     copy that takes the original's place (a rewind), the copy keeps the title the original was given or generated. */
+  const copyOf = async (id, place = null, { keepTitle = false } = {}) => {
     const where = await elsewhereNow(id);
     if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
     const l = located(id);
@@ -465,7 +477,27 @@ function createEngine(ctx = {}) {
     const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, ...(place.before ? { forkBefore: place.before } : {}) } : {}) };
     const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { ...fork, ...base });
     if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });
+    if (keepTitle && s && (s.titleFrom === 'custom' || s.titleFrom === 'ai') && s.title) {
+      try { await c.rename(s.title); } catch (e) { log(`the copy ${c.id} of ${id} could not keep its title: ${e.message}`); }
+    }
     return c;
+  };
+  /*
+   * Puts the files of conversation `id` back as they were before its message `before` (rewind.js), through its own
+   * program, and adds the line Claude Code's panel shows after that to the conversation: Promise of { skippedLinks }.
+   * Rejects with what the panel says when the program had no checkpoint or could not put them back.
+   */
+  const rewindCode = async (id, before) => {
+    const c = open.get(id) || (await conversationOf(id));
+    let answer;
+    try { answer = await c.rewindFiles(before); } catch (e) {
+      throw new EngineError(e.code === 'busy' ? 'busy' : e.code === 'elsewhere' ? 'elsewhere' : 'rewindFailed', rewind.failedText(e.message));
+    }
+    const done = rewind.doneOf(answer);
+    if (!done.ok) throw new EngineError('rewindFailed', rewind.failedText(done.error));
+    log(`the files of ${id} were put back as they were before ${before}; ${done.skippedLinks} skipped`);
+    try { c.emitOwn(rewind.noticeOf(done.skippedLinks, Date.now())); } catch (_) { /* the page reads the files again */ }
+    return { skippedLinks: done.skippedLinks };
   };
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) {
@@ -530,8 +562,13 @@ function createEngine(ctx = {}) {
     remoteEvents: ['onEditorRequest'],
     onEditorRequest: (fn) => editor.onEditorRequest(fn),
     answerEditor: async (id, answer) => editor.answerEditor(id, answer),
-    /* Show Status's lines: the program a channel that names none starts, where it was found, and its version. */
-    statusRows: async () => { const f = programAndPlace({ env }); return statusLines(f, f.file ? await versionOf(f.file) : ''); },
+    /* Show Status's lines: the program a channel that names none starts, where it was found, and its version; then, for
+       each Claude Code folder of the channels, the work plan plugin and what it adds (chat/src/claude-workplan/status.js). */
+    statusRows: async () => {
+      const f = programAndPlace({ env });
+      const own = statusLines(f, f.file ? await versionOf(f.file) : '');
+      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir))]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
+    },
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
@@ -670,31 +707,93 @@ function createEngine(ctx = {}) {
      * A copy of `id` made from before its typed message `messageId` (Claude Code's Fork session from here): the copy has
      * the history before that message and goes on from there in a conversation of its own (--fork-session with
      * --resume-session-at); the original is not touched. From before the first message it is a new conversation.
+     * With `code` (Fork session and rewind code) the files are first put back as they were before the message, as the
+     * panel does it, and the copy is made only once that worked; the copy's `codeRewind` then holds { skippedLinks,
+     * text }, the panel's line on it, which it shows as a warning when files were skipped.
      */
-    forkBefore: async (id, messageId) => {
+    forkBefore: async (id, messageId, o = {}) => {
       const { at, before } = await placeBefore(id, messageId);
-      return copyOf(id, { at, before });
+      if (!(o && o.code === true)) return copyOf(id, { at, before });
+      const where = await elsewhereNow(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
+      const { skippedLinks } = await rewindCode(id, before);
+      const c = await copyOf(id, { at, before });
+      c.codeRewind = { skippedLinks, text: rewind.doneText(skippedLinks) };
+      return c;
     },
     canRewind: () => true,
+    /* What a rewind can take back, as Claude Code's panel offers it: the code and the conversation, the code only, or
+       the conversation only (rewindStage's `mode`). */
+    rewindModes: () => rewind.MODES.slice(),
     /*
-     * Rewinding to before a typed message, the conversation only (Claude Code's Rewind, Conversation only): the files
-     * stay as they are, so staging changes nothing and lists no files; rewindCommit() rewinds, rewindClear() forgets it.
+     * Rewinding to before a typed message, as Claude Code's panel does it. `mode`:
+     *   'code'           the files go back to how they were before the message (rewind.js); the conversation stays
+     *   'conversation'   a copy of the conversation that goes on from before the message takes its place: commit
+     *                    resolves { id, cwd } of the copy, the original is kept as it is, and the files stay
+     *   'both'           the files, then the copy
+     *   none             the conversation itself goes back, its files staying, as before there were modes: the next start
+     *                    goes on from the record before the message (conversation.js rewindTo), for a page that names no
+     *                    mode
+     * Staging changes nothing on disk. For 'code' and 'both' it asks the program for a dry run and resolves
+     * { messageId, tracked, files, insertions, deletions, modes, forks?, error? }: `tracked` whether the program has a
+     * checkpoint for the message, `files` what the rewind changes (rewind.js filesOf), `insertions` and `deletions` the
+     * lines it adds and removes in all, `modes` the modes commit can then take (the code only where files differ from
+     * the checkpoint), `error` the program's reason when it has none. For 'conversation' and none it resolves
+     * { messageId, tracked: false, files: [], conversationOnly: true }. `forks` is true for 'both' and 'conversation',
+     * whose commit makes the copy, as Claude Code's panel says. A copy is a new conversation when the message is
+     * the first; without a mode the first message is refused. rewindCommit(id, { mode }) carries out the staged rewind,
+     * in one of its `modes` given there instead; rewindClear() forgets it.
      */
-    rewindStage: async (id, messageId) => {
+    rewindStage: async (id, messageId, o = {}) => {
+      const asked = o && o.mode !== undefined ? o.mode : '';
+      if (asked && !rewind.MODES.includes(asked)) throw new EngineError('badRequest', `Unknown rewind mode: ${asked}`);
       const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
       const place = await placeBefore(id, messageId);
-      if (!place.at) throw new EngineError('unsupported', 'The conversation cannot be rewound to before its first message; start a new one instead.');
-      staged.set(id, place);
-      return { messageId: place.before, tracked: false, files: [], conversationOnly: true };
-    },
-    rewindCommit: async (id) => {
-      const place = staged.get(id);
-      if (!place) throw new EngineError('badRequest', 'No rewind of this conversation is staged.');
+      if (!asked && !place.at) throw new EngineError('unsupported', 'The conversation cannot be rewound to before its first message; start a new one instead.');
+      if (!asked || asked === 'conversation') {
+        staged.set(id, { ...place, mode: asked, modes: asked ? ['conversation'] : [''] });
+        return { messageId: place.before, tracked: false, files: [], conversationOnly: true, ...(asked ? { forks: true } : {}) };
+      }
       const c = open.get(id) || (await conversationOf(id));
-      try { c.rewindTo(place); } catch (e) { throw new EngineError(e.code === 'busy' ? 'busy' : 'badRequest', e.message); }
+      let answer;
+      try { answer = await c.rewindFiles(place.before, { dryRun: true }); } catch (e) {
+        throw new EngineError(e.code === 'elsewhere' ? 'elsewhere' : 'rewindFailed', rewind.failedText(e.message));
+      }
+      const check = rewind.checkOf(answer);
+      const l = located(id, c.cwd);
+      const shown = await rewind.stageOf(check, { configDir: l ? l.home.dir : '', sessionId: id, transcript: l ? l.file : '', messageUuid: place.before, cwd: c.cwd },
+        'checkpointDiff' in ctx ? { diff: ctx.checkpointDiff } : {});
+      const modes = rewind.modesOf(check);
+      staged.set(id, { ...place, mode: asked, modes, check });
+      return { messageId: place.before, tracked: check.canRewind, files: shown.files, insertions: shown.insertions, deletions: shown.deletions, modes,
+        ...(asked === 'both' ? { forks: true } : {}), ...(check.error ? { error: check.error } : {}) };
+    },
+    rewindCommit: async (id, o = {}) => {
+      const s = staged.get(id);
+      if (!s) throw new EngineError('badRequest', 'No rewind of this conversation is staged.');
+      const mode = o && o.mode !== undefined ? o.mode : s.mode;
+      if (!s.modes.includes(mode)) {
+        if (mode && rewind.MODES.includes(mode) && s.check) throw new EngineError('unsupported', s.check.error ? rewind.failedText(s.check.error) : 'No edits can be undone from here.');
+        throw new EngineError('badRequest', `This rewind was not staged for ${mode ? `the mode ${mode}` : 'no mode'}.`);
+      }
+      const place = { at: s.at, before: s.before };
+      if (!mode) {
+        const c = open.get(id) || (await conversationOf(id));
+        try { c.rewindTo(place); } catch (e) { throw new EngineError(e.code === 'busy' ? 'busy' : 'badRequest', e.message); }
+        staged.delete(id);
+        changed({ sessionId: id });
+        return undefined;
+      }
+      const where = await elsewhereNow(id);
+      if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rewind it there.`);
+      let skipped = 0;
+      if (mode !== 'conversation') ({ skippedLinks: skipped } = await rewindCode(id, s.before));
       staged.delete(id);
-      changed({ sessionId: id });
+      if (mode === 'code') { changed({ sessionId: id }); return undefined; }
+      const copy = await copyOf(id, place, { keepTitle: !!place.at });
+      changed({});
+      return { id: copy.id, cwd: copy.cwd, ...(skipped ? { warning: rewind.doneText(skipped) } : {}) };
     },
     rewindClear: async (id) => { staged.delete(id); },
     /* Keeps the model and effort a supervisor chose for a conversation, set when it next starts; false for an id that is
@@ -743,8 +842,15 @@ function createEngine(ctx = {}) {
       editor.dispose();
     },
   };
+  /* A window reaches the rewinds and the copy from before a message with all their arguments through the conversation
+     host's engineCall, and rewindModes(), which the host's own calls do not have, through it alone. */
+  engine.remoteCalls.push('rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'forkBefore');
   /* canTemporary() and deleteTemporary(id) (temporary.js). */
   Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id) => engine.deleteSession(id), log }).engine);
+  /* folderTrust(cwd, channel) and trustFolder(cwd, channel) (trust.js), which a window calls through the conversation
+     host. */
+  Object.assign(engine, folders.engine);
+  engine.remoteCalls = [...engine.remoteCalls, ...folders.callNames];
   return engine;
 }
 

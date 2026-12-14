@@ -11,10 +11,11 @@
  *
  * What a file was before comes from the first of these that has it:
  *   - the program's file checkpoints: the copy it keeps of a file before the session first changes it, under
- *     <Claude Code folder>/file-history/<session>/, named in the transcript's file-history-snapshot records (a backup
- *     named null is a file that did not exist), else found by its name, the first 16 hex digits of the SHA-256 of the
- *     file's path with @v<version> after it, the lowest version being the earliest. The program keeps them when it is
- *     started with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING, as Claude Code's panel starts it (extras.js);
+ *     <Claude Code folder>/file-history/<session>/, named in the transcript's file-history-snapshot and
+ *     file-history-delta records (checkpoint-diff.js; a backup named null is a file that did not exist), else found by
+ *     its name, the first 16 hex digits of the SHA-256 of the file's path with @v<version> after it, the lowest version
+ *     being the earliest. The program keeps them when it is started with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING, as
+ *     Claude Code's panel starts it (extras.js);
  *   - the program's account of a call (tool_use_result live, toolUseResult in a transcript): the whole file before the
  *     call (originalFile, original_file for NotebookEdit, originalFileContents for MultiEdit), and for a Write of a new
  *     file (type 'create') no file. The transcript leaves the text out of a large file; the live message has it.
@@ -29,8 +30,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { countLines } = require('./line-diff');
+const { checkpointOf, textOf: textOfBuf, MAX_BYTES } = require('./checkpoint-diff');
 
-const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 2000;
 const PATH_KEYS = Object.freeze(['filePath', 'file_path', 'notebook_path', 'notebookPath']);
 const BEFORE_KEYS = Object.freeze(['originalFile', 'original_file', 'originalFileContents']);
@@ -66,10 +67,8 @@ function readNow(file) {
   return textOf(buf, `${st.size}:${st.mtimeMs}`);
 }
 function textOf(buf, stamp = '') {
-  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return { text: buf.toString('utf16le', 2), stamp };
-  if (buf.subarray(0, 8000).includes(0)) return { binary: true, stamp };
-  const t = buf.toString('utf8');
-  return { text: t.charCodeAt(0) === 0xfeff ? t.slice(1) : t, stamp };
+  const text = textOfBuf(buf);
+  return text === null ? { binary: true, stamp } : { text, stamp };
 }
 
 /*
@@ -101,14 +100,19 @@ function createSessionChanges(opts) {
   const resolve = (p, base) => (path.isAbsolute(p) ? p : path.resolve(base || cwd() || '/', p));
   /* A checkpoint says what the file was when the session first changed it: it outranks any other record. */
   const isCheckpoint = (b) => b.kind === 'backup' || b.fromSnapshot === true;
+  /* Whether `made`, a Write's account that it created the file, comes before checkpoint `c` of a version past the
+     first: the checkpoint of the file from before the Write is missing, and the file did not exist then. */
+  const madeBefore = (made, c) => made.kind === 'none' && !isCheckpoint(made) && isCheckpoint(c) && (c.version || 0) > 1 && (made.at || 0) <= (c.at || Infinity);
   /* Keeps candidate `b` for `file` when it is earlier than the one kept: a checkpoint before any other record, and of
-     two checkpoints the lower version; of two other records the earlier, and of two as early the one with the text. */
+     two checkpoints the lower version, but a Write that created the file before a checkpoint past the first version
+     (madeBefore); of two other records the earlier, and of two as early the one with the text. */
   const offer = (file, b) => {
     if (!file) return;
     const had = known.get(file);
     if (!had) { if (known.size < MAX_FILES) known.set(file, b); return; }
     if (isCheckpoint(had) || isCheckpoint(b)) {
-      if (!isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
+      if (madeBefore(had, b)) return;
+      if (madeBefore(b, had) || !isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
       return;
     }
     const ha = had.at || Infinity, ba = b.at || Infinity;
@@ -125,14 +129,13 @@ function createSessionChanges(opts) {
     if (!r || typeof r !== 'object') return;
     const at = Date.parse(r.timestamp || '') || 0;
     if (r.type === 'user' && r.toolUseResult) offerResult(r.toolUseResult, at, r.cwd);
-    if (r.type === 'file-history-snapshot' && r.snapshot && r.snapshot.trackedFileBackups && typeof r.snapshot.trackedFileBackups === 'object') {
+    const c = checkpointOf(r);
+    if (c) {
       const dir = path.join(configDir() || '', 'file-history', sessionId());
-      for (const [p, b] of Object.entries(r.snapshot.trackedFileBackups)) {
-        if (!b || typeof b !== 'object') continue;
-        const file = resolve(p, r.cwd);
-        const version = Number(b.version) || 0;
-        if (b.backupFileName === null) offer(file, { kind: 'none', at: Date.parse(b.backupTime || '') || at, version, fromSnapshot: true });
-        else if (typeof b.backupFileName === 'string' && b.backupFileName) offer(file, { kind: 'backup', file: path.join(dir, b.backupFileName), version, at: Date.parse(b.backupTime || '') || at });
+      for (const e of c.entries) {
+        const file = resolve(e.path, r.cwd);
+        if (e.name === null) offer(file, { kind: 'none', at: e.at, version: e.version, fromSnapshot: true });
+        else offer(file, { kind: 'backup', file: path.join(dir, e.name), version: e.version, at: e.at });
       }
     }
   };
@@ -153,7 +156,7 @@ function createSessionChanges(opts) {
       r.rest = lines.pop();
       r.at += n;
       for (const l of lines) {
-        if (!l.includes('"toolUseResult"') && !l.includes('"file-history-snapshot"')) continue;
+        if (!l.includes('"toolUseResult"') && !l.includes('"file-history-')) continue;
         try { take(JSON.parse(l)); } catch (_) { /* not a record */ }
       }
     } catch (_) { /* read again next time */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
