@@ -817,6 +817,14 @@
     const what = list.length > 1 ? `${list.length} tools` : String(list[0].name || 'tool');
     return `${what} running for ${dur(Math.max(0, now - from))} (since ${clock(from)})`;
   }
+  /* What the working line says in Focus view of the latest call still running, `run` ({ name, summary, at }): its name
+     and what it does, then how long it has run and since when, as Claude Code Plus writes a call it cannot show. */
+  function focusDoing(run, now, dur, clock) {
+    if (!run) return '';
+    const said = `${run.name || 'tool'}${run.summary ? ` ${run.summary}` : ''}`;
+    const at = Number(run.at);
+    return at > 0 ? `${said} · running for ${dur(Math.max(0, now - at))} (since ${clock(at)})` : said;
+  }
 
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
      file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
@@ -996,7 +1004,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -5004,13 +5012,11 @@
     } else {
       statusEl.className = 'working';
       let doing = '';
-      if (view.focus) {
-        const run = lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running');
-        if (run) doing = ` · ${run.item.name}${run.item.summary ? ` ${run.item.summary}` : ''}`;
-      }
-      /* The calls still running whose rows are not in view, by name and since when. */
+      const run = view.focus ? lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running') : null;
+      if (run) doing = ` · ${P.focusDoing(run.item, hostNow(), seconds, clock)}`;
+      /* The calls still running whose rows are not in view, by name and since when, but for the one named already. */
       const box = log.getBoundingClientRect();
-      const out = ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
+      const out = ordered.filter((e) => e !== run && e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
       })()).map((e) => ({ name: e.item.name, at: e.item.at }));
