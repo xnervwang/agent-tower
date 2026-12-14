@@ -132,8 +132,21 @@ const { diffTitleOf: diffTitle } = require('./items');
 
 const HOOK_STATUS = { completed: 'done', stopped: 'done', failed: 'failed', blocked: 'failed', running: 'running' };
 /* Output a hook gives on every turn: context it adds for the model, and a Stop hook's feedback, which Codex also
-   gives as a hookPrompt item the page shows already. */
+   gives as a hookPrompt item the page shows already. A run that blocked keeps its feedback: that is why it blocked,
+   and the command it stopped has no item of its own. */
 const QUIET_HOOK_ENTRIES = new Set(['context', 'feedback']);
+/* A hook's event as Codex's own page names it: preToolUse reads as PreToolUse. */
+const hookEventName = (name) => { const s = String(name || '').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Hook'; };
+/* A hook run as a turn's hookRuns lists it (createTracker's hookRuns). */
+function hookRunOf(run) {
+  const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && typeof e.kind === 'string')
+    .map((e) => ({ kind: e.kind, text: clip(String(e.text == null ? '' : e.text), DETAIL_MAX) }));
+  return { id: String(run.id || ''), eventName: String(run.eventName || ''), source: String(run.source || 'unknown'), status: String(run.status || ''),
+    statusMessage: typeof run.statusMessage === 'string' && run.statusMessage.trim() ? run.statusMessage.trim() : null, entries,
+    durationMs: Number.isFinite(Number(run.durationMs)) && run.durationMs !== null ? Number(run.durationMs) : null };
+}
+/* The most hook runs a turn keeps for its end. */
+const HOOK_RUNS_KEPT = 200;
 
 const REVIEW_ACTION = {
   command: (a) => a.command,
@@ -162,13 +175,34 @@ const QUIET_NOTICES = new Set([
 /*
  * The tracker for one conversation's events or one replay. item(item, phase, at) answers for an item type the mapper
  * has no handling of, notice(method, p, at) for a notification; each returns the events to give, [] for none, or null
- * when the call is not one it handles.
+ * when the call is not one it handles. hookRuns(turnId) gives the hook runs that finished in a turn, for its end:
+ * [{ id, eventName, source, status, statusMessage, entries: [{ kind, text }], durationMs }], Codex's own names for the
+ * event, source, status and output kinds (status 'completed', 'blocked', 'failed' or 'stopped'; kind 'warning', 'stop',
+ * 'feedback', 'context' or 'error'), statusMessage null when the hook gives none.
  */
 function createTracker() {
   let review = null;
   const exited = new Set();
   const warned = new Set();
   const diffs = new Map();
+  /* Turn id -> its finished hook runs, by run id and start, in the order they finished. */
+  const hookRunsByTurn = new Map();
+  function noteHookRun(turnId, run) {
+    if (!run || typeof run !== 'object') return;
+    let runs = hookRunsByTurn.get(turnId);
+    if (!runs) { runs = new Map(); hookRunsByTurn.set(turnId, runs); }
+    const key = `${run.id || ''}:${run.startedAt || ''}`;
+    if (!runs.has(key) && runs.size >= HOOK_RUNS_KEPT) return;
+    runs.set(key, hookRunOf(run));
+  }
+  /* The hook runs that finished in turn `turnId`, which a turn's end lists: those are then forgotten. */
+  function hookRuns(turnId) {
+    const key = String(turnId || '');
+    const runs = [...((hookRunsByTurn.get(key) || new Map()).values()), ...(key ? (hookRunsByTurn.get('') || new Map()).values() : [])];
+    hookRunsByTurn.delete(key);
+    hookRunsByTurn.delete('');
+    return runs;
+  }
 
   /* A review's one row, its text the prompt Codex wrote for it. */
   const reviewRow = (kind, r, at, status) => other(kind, r.hint ? `Code review: ${r.hint}` : 'Code review', at,
@@ -245,17 +279,23 @@ function createTracker() {
         const files = diffFiles(diff);
         return [other(method, diffTitle(files), at, { id: `diff:${turnId}`, status: 'done', text: clip(diff), detail: { files } })];
       }
+      /* A run that blocked, failed or stopped the turn is a row, and so is one with output for the user (a warning, an
+         error); every run that finished is kept for the turn's end. */
       case 'hook/completed': {
         const run = p.run || {};
-        const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && !QUIET_HOOK_ENTRIES.has(e.kind));
+        if (run.status !== 'running') noteHookRun(turnId, run);
+        const blocked = run.status === 'blocked';
+        const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && (blocked || !QUIET_HOOK_ENTRIES.has(e.kind)));
         const status = HOOK_STATUS[run.status] || 'done';
         if (!entries.length && run.status !== 'failed' && run.status !== 'blocked' && run.status !== 'stopped') return [];
-        const what = `${words(run.eventName || 'hook')} hook`;
+        const what = `${hookEventName(run.eventName)} hook`;
         const word = run.status === 'completed' ? '' : ` ${run.status}`;
         const said = run.statusMessage || (entries[0] && entries[0].text) || '';
+        const summary = hookRunOf(run);
         return [other(method, `${what}${word}${said ? `: ${lineOf(said)}` : ''}`, at, { id: `hook:${run.id || turnId}`, status,
           text: entries.length ? clip(entries.map((e) => `${e.kind}: ${e.text}`).join('\n')) : undefined,
-          detail: detailOf({ eventName: run.eventName, status: run.status, source: run.source, sourcePath: run.sourcePath, durationMs: run.durationMs }) })];
+          detail: detailOf({ eventName: summary.eventName, status: summary.status, source: summary.source, sourcePath: run.sourcePath, durationMs: summary.durationMs,
+            statusMessage: summary.statusMessage, entries: summary.entries }) })];
       }
       case 'item/autoApprovalReview/started':
       case 'item/autoApprovalReview/completed': {
@@ -304,7 +344,7 @@ function createTracker() {
     }
   }
 
-  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent };
+  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent, hookRuns };
 }
 
 /*

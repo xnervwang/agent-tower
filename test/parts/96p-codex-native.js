@@ -98,7 +98,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('warning', { threadId: 'th', message: 'clamping a hook timeout to 3s' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'starting' });
     m.handle('mcpServer/startupStatus/updated', { threadId: 'th', name: 'docs', status: 'failed', error: 'spawn docs ENOENT' });
-    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'Pre tool use hook blocked: rm is not allowed'], ['warning', 'warning:0', 'done', 'clamping a hook timeout to 3s'],
+    eq(others(got), [['hook/completed', 'hook:run-2', 'failed', 'PreToolUse hook blocked: rm is not allowed'], ['warning', 'warning:0', 'done', 'clamping a hook timeout to 3s'],
       ['mcpServer/startupStatus/updated', 'mcp:docs', 'failed', 'MCP server docs did not start: spawn docs ENOENT']],
       'a hook that only adds context gives no row and one that blocks does; a warning Codex repeats every turn shows once; an MCP server that fails is a row and one starting is not');
 

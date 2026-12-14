@@ -498,7 +498,10 @@ function createConversation(opts) {
     emit(ev);
   }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited,
     /* A message of the user's answers the questions, but the text of a notice is not one. */
-    userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; } });
+    userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; },
+    /* Every message this conversation sends carries a clientUserMessageId, and one Codex reports with a clientId is
+       given by queuedStarted when this conversation did not give it already; the mapper gives the others. */
+    shownMessage: (item) => !!(item && item.clientId) });
 
   /* The commands Codex still runs, as listed now; the end of one it no longer lists. Without the list, what the items
      said stands. */
@@ -1048,7 +1051,10 @@ function createConversation(opts) {
     if (disposed || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
     const body = String(text || '');
     noticeText = body;
-    const ev = await startTurn(inputOf(body));
+    /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
+    const clientId = randomUUID();
+    noteEchoed(clientId);
+    const ev = await startTurn(inputOf(body), {}, clientId);
     /* The turn never started: a message that waited for it goes now. */
     if (noticeText === body) { noticeText = null; startQueued(); }
     return ev;
