@@ -69,7 +69,8 @@ test('with Claude Code Plus and Codex Plus installed, the chat pages keep their 
   await api.test.registered;
   const ids = await until(() => { const l = core.sources.map((s) => s.id); return l.includes('claude-code') && l.includes('codex') ? l : null; });
   assert.ok(ids, `both sources are registered: ${core.sources.map((s) => s.id).join(', ')}`);
-  const entry = (home) => path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower', 'windows', `${process.pid}.json`);
+  const own = require('../../src/shared/window-entries').fileName(process.pid, require('../../src/claude-workplan/pythons').ownDomain());
+  const entry = (home) => path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower', 'windows', own);
   for (const home of [process.env.CLAUDE_CONFIG_DIR, process.env.CODEX_HOME]) {
     assert.ok(await until(() => fs.existsSync(entry(home))), `this window's entry is in ${path.basename(home)}'s plan folder`);
   }

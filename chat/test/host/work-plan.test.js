@@ -76,7 +76,8 @@ test('start copies the plugin and scripts, writes config.json with this storage 
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
   assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hooks', 'launcher.json'), 'utf8')), { row: ['C:/Py/python.exe'] });
+  assert.equal(fs.readFileSync(path.join(dir, 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
+    'C:/Py/python.exe\nC:/Py/python.exe\n', "this machine's Python record names the Python found");
   assert.equal(plan.planNotice(), null);
   assert.ok(fired >= 1);
   await plan.start();
@@ -140,7 +141,7 @@ test('with no Python the plan shows a row saying so, and looking again clears it
   assert.equal(n.title, 'Work plans need Python 3');
   assert.equal(n.command, process.platform === 'win32' ? DOWNLOAD : RETRY);
   assert.match(n.detail, /plugin adds nothing/);
-  assert.ok(!fs.existsSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'launcher.json')));
+  assert.ok(!fs.existsSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons')));
   assert.ok(control.state.registered.includes(DOWNLOAD) && control.state.registered.includes(RETRY));
   python = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.9' };
   await control.state.handlers[RETRY]();
