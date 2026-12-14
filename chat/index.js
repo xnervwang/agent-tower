@@ -156,7 +156,7 @@ const SOUND_KEY = `${brand.prefix}.sound`;
 /* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
    postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton']);
+  'lowContextOutline', 'chimeButton', 'contextMeter']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */

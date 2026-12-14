@@ -1351,6 +1351,12 @@
           "scope": "application",
           "markdownDescription": "The information button in the message box's toolbar, which opens the conversation's context, cost and files. Changes take effect at once."
         },
+        "agentTower.chat.contextMeter": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
+        },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
