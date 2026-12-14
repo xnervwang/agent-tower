@@ -560,7 +560,8 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(PAGE, /ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
   assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
-  assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor \.sup-own \{\s*padding: 0;/, 'with no fill there is no padding to set the sentence off');
+  assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
+    "the supervisor's sentences keep a purple fill with pale purple words");
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);
   assert.match(CSS, /#send\.empty \{\s*opacity: 0\.4;/);
