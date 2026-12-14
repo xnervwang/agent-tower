@@ -12,21 +12,28 @@
  * then that name, which a supervisor's peek and the shared scripts' rename rules read, rather than the placeholder a
  * conversation started here is recorded with (title-record.js noteCreated).
  *
- *   Codex's     the record is that placeholder, or it is Codex's and the conversation started less than
- *               NAMED_WITHIN_MS ago; or there is no record and the conversation is that new
- *   the user's  any other change of title, once the record is SETTLE_MS old: a rename made here writes the record
- *               first, and the list shows the new title a moment later
- *   no record   an older conversation with none keeps none, since a row does not say whether Codex or the user named
- *               it; sub-agents and background runs get none, since they are not renamed
+ * A row says whether Codex has named the conversation (`named`) and when it did (`namedAt`, the time of its line in
+ * Codex's session index: src/engines/codex/items.js); the name is "early" when Codex gave it within NAMED_WITHIN_MS of
+ * the conversation's start. Without that time, the start alone decides: the name is early while the conversation is
+ * younger than NAMED_WITHIN_MS.
  *
- * noteCodexTitles(records, rows, { now }) returns how many records it wrote. Each title that matched its record is
- * remembered for those records, so that a list with no changes reads no file.
+ *   no record     Codex's while Codex has not named it (its title is its first message) or named it early, kept with
+ *                 the time of the start or of the naming; else the user's
+ *   placeholder   the record of one started here: the title Codex lists is Codex's, at once
+ *   a record      once it is SETTLE_MS old (a rename made here writes the record first, and the list shows the new title
+ *                 a moment later): Codex's when the record is Codex's and the new name is early, else the user's
+ *   none          sub-agents and background runs, which are not renamed
+ *
+ * noteCodexTitles(records, rows, { now }) returns how many records it wrote. For each row whose record matched its
+ * title, that title and the row's naming and start are remembered for those records, so that a list with no changes
+ * reads no file.
  */
 const { cleanTitle, PLACEHOLDER } = require('./title-record');
 
 const NAMED_WITHIN_MS = 10 * 60e3;
 const SETTLE_MS = 30e3;
 const matched = new WeakMap();
+const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 
 function noteCodexTitles(records, rows, { now = Date.now() } = {}) {
   if (!records || typeof records.read !== 'function' || typeof records.write !== 'function') return 0;
@@ -36,16 +43,27 @@ function noteCodexTitles(records, rows, { now = Date.now() } = {}) {
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || typeof r.id !== 'string' || !r.id || (r.kind && r.kind !== 'user') || r.parentId) continue;
     const title = cleanTitle(r.title);
-    if (!title || title === PLACEHOLDER || seen.get(r.id) === title) continue;
-    const created = Number(r.createdAt) || 0;
-    const young = created > 0 && now - created < NAMED_WITHIN_MS;
+    if (!title || title === PLACEHOLDER) continue;
+    const named = r.named === true;
+    const namedAt = named ? ms(r.namedAt) : 0;
+    const created = ms(r.createdAt);
+    const key = [title, named, namedAt, created].join('\n');
+    if (seen.get(r.id) === key) continue;
+    const early = namedAt ? created > 0 && namedAt - created <= NAMED_WITHIN_MS : created > 0 && now - created < NAMED_WITHIN_MS;
     let rec = null;
     try { rec = records.read(r.id); } catch (_) { rec = null; }
-    if ((!rec && !young) || (rec && rec.title === title)) { seen.set(r.id, title); continue; }
-    const placeheld = !!rec && rec.by === 'extension' && rec.title === PLACEHOLDER;
-    if (rec && !placeheld && rec.at && now - rec.at < SETTLE_MS) continue;
-    const by = !rec || placeheld || (rec.by === 'extension' && young) ? 'extension' : 'user';
-    try { records.write(r.id, { title, by, at: now }); seen.set(r.id, title); n += 1; } catch (_) { /* written on the next list read */ }
+    if (rec && rec.title === title) { seen.set(r.id, key); continue; }
+    let next;
+    if (!rec) {
+      next = !named ? { title, by: 'extension', at: created || now }
+        : early ? { title, by: 'extension', at: namedAt || now } : { title, by: 'user', at: namedAt || now };
+    } else if (rec.by === 'extension' && rec.title === PLACEHOLDER) {
+      next = { title, by: 'extension', at: now };
+    } else {
+      if (rec.at && now - rec.at < SETTLE_MS) continue;
+      next = rec.by === 'extension' && early ? { title, by: 'extension', at: namedAt || now } : { title, by: 'user', at: now };
+    }
+    try { records.write(r.id, next); seen.set(r.id, key); n += 1; } catch (_) { /* written on the next list read */ }
   }
   return n;
 }

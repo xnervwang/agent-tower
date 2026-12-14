@@ -1,0 +1,35 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The red row of a Codex conversation that did not open (resume-failed.js), as Codex's own page draws it: both lines in
+   one medium weight, and a close button after Retry. The colours are the theme's. */
+.held-bar.held-error .held-text {
+  font-weight: 500;
+}
+.held-bar.held-error .held-text::first-line {
+  font-weight: inherit;
+}
+.held-bar[hidden] {
+  display: none;
+}
+.held-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.held-close:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.held-close[hidden] {
+  display: none;
+}

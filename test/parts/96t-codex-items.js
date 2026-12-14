@@ -194,6 +194,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const title = (id) => (rows.find((r) => r.id === id) || {}).title;
       eq([title(F.NAMELESS), title(F.OWN), title(F.SUB)], ['Parser cleanup', 'Own name', 'scout'],
         'a row Codex gives no name is titled by the index\'s last name for it; a name Codex gives wins, and a sub-agent keeps its nickname');
+      const named = (id) => { const r = rows.find((x) => x.id === id) || {}; return [r.named, r.namedAt]; };
+      const at = Date.parse('2026-12-02T00:00:00Z');
+      eq([named(F.NAMELESS), named(F.OWN), named(F.SUB)], [[true, at], [true, at], [undefined, at]],
+        'each row says whether Codex has named it, by its own name or the index\'s, and when the index last named it, which is when Codex did');
       const conv = await engine.session(F.NAMELESS);
       eq(conv.title, 'Parser cleanup', 'so is the conversation opened, whose title the tab shows');
       conv.dispose();
