@@ -17,13 +17,26 @@
  *   Goal                   the words of the message become the new conversation's goal: a Goal chip, the goal
  *                          placeholder, and Clear goal in the toolbar
  *   the model button       "5.5 High", the model and effort the new conversation runs; its popup is Codex's effort box:
- *                          the effort's name, the model under it (which opens the list of models Codex lists), Reset to
- *                          default while the choice is explicit, and a stop per effort; while the model and effort are a
+ *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
+ *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
+ *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
+ *                          offer; while the model and effort are a
  *                          pair of Codex's default slider and the choice is not explicit, the pair in one line and a
  *                          stop per pair of that slider (codex-chrome.js sliderOf)
- *   IDE context            the switch every chat page shares (homeIde), with Codex's two-line hover; turned on another
+ *   IDE context            what every chat page shares (homeIde), drawn only while it is on, as on Codex's home page:
+ *                          a click turns it off and /ide on again; Codex's two-line hover; turned on or off on another
  *                          chat page, it follows at once (homeIdeState)
- *   a narrow toolbar       as Codex's composer: the approval mode only its icon while the page is no wider than 494px,
+ *   "/"                    at the start of the box, the rows of Codex's slash menu the page has: Goal, IDE context and
+ *                          Plan mode, with Codex's words, the ones whose name holds the words after the "/"
+ *   the information and    after the approval mode, as on a conversation's page: the information button opens a box
+ *   chime buttons          saying no conversation is started in the page yet, its rows copied with a click
+ *                          (homeCopy); the chime button mutes and unmutes the chimes every chat page shares
+ *                          (homeSound), with a chime as they come back on, and follows them changed elsewhere
+ *                          (homeTools); each is left out where its agentTower.chat setting turns it off. They stay
+ *                          in the toolbar's row while the row keeps ROW_KEEP px between them and the model, so that the
+ *                          model and IDE context never give up their words for them, else they go to a line of their own
+ *                          under the row, coming back once the row has the room they took plus ROW_AGAIN (placeTools)
+ *   a narrow toolbar       as Codex's composer: the approval mode only its icon while the page is no wider than 472px,
  *                          the model and IDE context only theirs once the row has no room for their words (the
  *                          page's CSS); the approval mode's hover "Change permissions", the model's "Select model" or,
  *                          while the choice is explicit, "Select effort", with Ctrl+Shift+M, which opens its box
@@ -64,15 +77,41 @@
     const has = composerOf().hasToken;
     return (Array.isArray(refs) ? refs : []).filter((r) => r && r.token && has(text, r.token));
   }
-  /* The model a new conversation runs after `id` was picked: its effort kept when the model takes it, else the
-     model's default, else its first. */
-  function pickModel(models, id, effort) {
-    const m = (Array.isArray(models) ? models : []).find((x) => x && x.id === id);
+  /* The model a new conversation runs after `id` was picked while `from` ran at `effort`: its effort as Codex's
+     composer gives it (codex-chrome.js pickEffort). */
+  function pickModel(models, id, effort, from) {
+    const list = Array.isArray(models) ? models : [];
+    const m = list.find((x) => x && x.id === id);
     if (!m) return null;
-    const efforts = Array.isArray(m.efforts) ? m.efforts : [];
-    const e = efforts.includes(effort) ? effort : efforts.includes(m.defaultEffort) ? m.defaultEffort : efforts[0] || '';
-    return { model: m.id, effort: e };
+    const was = list.find((x) => x && x.id === from) || null;
+    return { model: m.id, effort: chromeOf().pickEffort({ from: was, effort, to: m }) };
   }
+  /* The rows of Codex's slash menu the home page has, in its words, for the words after the "/": those whose name holds
+     them. */
+  function slashRows(query, { ide = true, plan = false } = {}) {
+    const q = String(query || '').toLowerCase();
+    return [
+      { id: 'goal', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' },
+      { id: 'ide', name: 'IDE context', description: chromeOf().ideSlashWords(ide), icon: 'code' },
+      { id: 'plan', name: 'Plan mode', description: plan ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'bulb' },
+    ].filter((r) => !q || r.name.toLowerCase().replace(/\s+/g, '').includes(q.replace(/\s+/g, '')) || r.id.includes(q)).map((r) => ({ ...r, kind: 'slash', group: '' }));
+  }
+  /* The "/" being typed at the start of the box, up to the caret with no space. */
+  function slashToken(text, caret) {
+    const t = String(text || '');
+    const at = typeof caret === 'number' ? caret : t.length;
+    const m = /^\/([^\s/]*)$/.exec(t.slice(0, at));
+    return m ? { start: 0, end: at, query: m[1] } : null;
+  }
+  /* The information button's box on the home page, where no conversation is started yet. */
+  const INFO_ROWS = Object.freeze([Object.freeze({ label: 'Thread', value: 'no conversation started in this page yet' })]);
+  /* The information and chime buttons' names, as on a conversation's page. */
+  const INFO_TITLE = 'About this conversation';
+  const chimeTitle = (on) => (on ? 'Chimes when a turn ends or Codex waits for you. Click to mute.' : 'Chimes are muted. Click to turn them on.');
+  /* The room the information and chime buttons leave in the toolbar's row to stay there, and the more they want to come
+     back to it once they are on their own line. */
+  const ROW_KEEP = 8;
+  const ROW_AGAIN = 16;
   /* The model button's words, as a conversation's pill has them: "5.5 High". */
   function modelLabel(info, model, effort) {
     const known = ((info && info.models) || []).find((x) => x && x.id === model) || null;
@@ -102,9 +141,11 @@
     const $ = (id) => document.getElementById(id);
     const CH = chromeOf();
     const CC = composerOf();
-    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null };
+    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null,
+      tools: { info: false, sound: { shown: false, on: true } } };
     const form = $('home'), tools = $('homeTools'), gear = $('homeSettings'), chips = $('homeChips'), pop = $('homePop');
     const addBtn = $('homeAdd'), modeBtn = $('homeMode'), goalBtn = $('homeGoal'), modelBtn = $('homeModel'), ideBtn = $('homeIde');
+    const infoBtn = $('homeInfo'), soundBtn = $('homeSound'), infoBox = $('homeInfoBox'), line = $('homeToolsLine'), gapEl = tools ? tools.querySelector('.home-tools-gap') : null;
     const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const ICONS = deps.icons || {};
     const svg = (name) => { const s = node('span', 'home-glyph'); s.innerHTML = ICONS[name] || ''; return s; };
@@ -123,7 +164,7 @@
     function paint() {
       const on = !!H.codex;
       gear.hidden = !on; tools.hidden = !on; form.classList.toggle('codex', on);
-      if (!on) { box.placeholder = PLACEHOLDER; return; }
+      if (!on) { box.placeholder = PLACEHOLDER; closeInfo(); return; }
       const mode = modeName(H.mode);
       iconWords(modeBtn, MODE_ICONS[H.mode] || 'gear', mode);
       modeBtn.hidden = !mode;
@@ -135,12 +176,21 @@
       iconWords(modelBtn, 'gauge', label);
       sizeTo(modelBtn, label);
       modelBtn.setAttribute('aria-label', label ? `Model: ${label}` : 'Model');
-      ideBtn.hidden = H.ide === null;
+      /* IDE context only while it is on, as on Codex's home page. */
+      ideBtn.hidden = H.ide !== true;
       if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
       sizeTo(ideBtn, 'IDE context');
-      ideBtn.classList.toggle('on', H.ide === true);
-      ideBtn.setAttribute('aria-pressed', H.ide ? 'true' : 'false');
-      ideBtn.setAttribute('aria-label', H.ide ? 'Turn off IDE context' : 'Turn on IDE context');
+      ideBtn.removeAttribute('aria-pressed');
+      ideBtn.setAttribute('aria-label', CH.IDE_OFF);
+      if (infoBtn) { infoBtn.hidden = !H.tools.info; if (infoBtn.hidden) closeInfo(); }
+      if (soundBtn) {
+        const s = H.tools.sound;
+        soundBtn.hidden = !s.shown;
+        soundBtn.classList.toggle('muted', !s.on);
+        soundBtn.title = chimeTitle(s.on);
+        soundBtn.setAttribute('aria-label', chimeTitle(s.on));
+        soundBtn.setAttribute('aria-pressed', s.on ? 'true' : 'false');
+      }
       box.placeholder = H.goal ? CH.placeholderOf({ goal: true }) : PLACEHOLDER;
       const list = [...(H.goal ? [{ key: 'goal', label: 'Goal' }] : []), ...(H.plan ? [{ key: 'plan', label: 'Plan mode' }] : []), ...H.files.map((f, i) => ({ key: 'f' + i, label: f.name, title: f.path }))];
       chips.replaceChildren(...list.map((c) => {
@@ -154,7 +204,66 @@
         return chip;
       }));
       chips.hidden = !list.length;
+      placeTools();
     }
+
+    /* ---- the information and chime buttons: in the row while it has room for them, else on a line of their own ---- */
+    let toolsAt = '';
+    let toolsNeed = -1;
+    function intoRow() {
+      if (!infoBtn || !soundBtn) return;
+      if (infoBtn.parentElement !== tools) { modeBtn.after(infoBtn, soundBtn); }
+      if (line) line.hidden = true;
+      form.classList.remove('home-two-lines');
+    }
+    function intoLine() {
+      if (!infoBtn || !soundBtn || !line) return;
+      if (infoBtn.parentElement !== line) line.append(infoBtn, soundBtn);
+      line.hidden = false;
+      form.classList.add('home-two-lines');
+    }
+    function placeTools() {
+      if (!infoBtn || !soundBtn || !line || !gapEl) return;
+      if (!H.codex || (infoBtn.hidden && soundBtn.hidden)) { intoRow(); toolsAt = ''; return; }
+      /* The room left between the row's buttons on the left and the model and IDE context on the right, as Codex's
+         composer measures it between its two groups: the gap, and what the model's box has beyond its words (its slot
+         past 1px); none once either shows only its icon. */
+      const room = () => {
+        let n = gapEl.getBoundingClientRect().width;
+        for (const b of [modelBtn, ideBtn]) {
+          const fit = b && !b.hidden ? fitOf(b) : null;
+          const slot = fit ? fit.querySelector('.home-fit-slot') : null;
+          if (!slot) continue;
+          const w = slot.getBoundingClientRect().width;
+          if (w < 1) return -1;
+          n += w - 1;
+        }
+        return n;
+      };
+      const theirs = () => [infoBtn, soundBtn].reduce((n, b) => n + (b.hidden ? 0 : b.getBoundingClientRect().width + 4), 0);
+      if (toolsAt === 'row') {
+        intoRow();
+        const left = room();
+        if (left >= ROW_KEEP) return;
+        intoLine();
+        toolsAt = 'line';
+        const out = room();
+        toolsNeed = Math.max(0, out - left, out - ROW_KEEP + 1);
+        return;
+      }
+      intoLine();
+      toolsAt = 'line';
+      const free = room();
+      /* Not while the model shows only its icon even without them, nor before the row has the room they took. */
+      if (free < 0 || (toolsNeed >= 0 && free < toolsNeed + ROW_KEEP + ROW_AGAIN)) return;
+      intoRow();
+      const after = room();
+      if (after >= ROW_KEEP) { toolsAt = 'row'; toolsNeed = Math.max(0, free - after); return; }
+      intoLine();
+      toolsNeed = Math.max(0, free - after, free - ROW_KEEP + 1, theirs() - ROW_KEEP - ROW_AGAIN);
+    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => placeTools()).observe(form);
+    else window.addEventListener('resize', () => placeTools());
 
     /* ---- popups: one at a time ---- */
     let popFor = null;
@@ -211,13 +320,13 @@
 
     /* ---- the "+" and "@" menu ---- */
     const askPlugins = () => { if (H.plugins === null && !H.askedPlugins) { H.askedPlugins = true; api.postMessage({ type: 'homePlugins', seq: ++seq }); } };
-    const iconOf = (it) => (it.file ? (it.folder ? 'folder' : 'file') : it.kind === 'plugin' ? 'plug' : it.id === 'files' ? 'clip' : it.id === 'goal' ? 'target' : it.id === 'plan' ? 'bulb' : '');
+    const iconOf = (it) => (it.file ? (it.folder ? 'folder' : 'file') : it.kind === 'plugin' ? 'plug' : it.id === 'files' ? 'clip' : it.id === 'goal' ? 'target' : it.id === 'plan' ? 'bulb' : it.id === 'ide' ? 'code' : '');
     function drawMenu() {
       if (!menu) return;
       pop.replaceChildren();
       const items = menu.items;
       items.forEach((it, i) => {
-        if (i === 0 || it.group !== items[i - 1].group) pop.append(node('div', 'home-group', it.group));
+        if (it.group && (i === 0 || it.group !== items[i - 1].group)) pop.append(node('div', 'home-group', it.group));
         /* Files' row says to type and puts an @ in the box. */
         const b = node('button', `home-item${i === menu.index ? ' active' : ''}${it.hint ? ' home-hint-row' : ''}`);
         b.type = 'button';
@@ -234,7 +343,7 @@
         pop.append(b);
       });
       if (menu.kind === 'at' && !items.some((it) => it.file)) pop.append(node('div', 'home-group', 'Files'), node('div', 'home-hint', CC.filesHint(menu.token.query, menu.loading)));
-      if (H.plugins === null) pop.append(node('div', 'home-group', 'Plugins'), node('div', 'home-hint', 'Loading plugins…'));
+      if (H.plugins === null && menu.kind !== 'slash') pop.append(node('div', 'home-group', 'Plugins'), node('div', 'home-hint', 'Loading plugins…'));
       place(menu.kind === 'plus' ? addBtn : form, true);
     }
     const rowsNow = () => plusRows({ plan: H.plan, plugins: H.plugins || [] });
@@ -258,10 +367,32 @@
       menu = { kind: 'at', items: items.filter((x) => !x.hint), token, index, loading: !!q && files === null };
       drawMenu();
     }
+    function openSlash(token) {
+      const items = slashRows(token.query, { ide: H.ide === true, plan: H.plan });
+      if (!items.length) { if (menu) closePop(false); return; }
+      const index = menu && menu.kind === 'slash' ? Math.min(menu.index, items.length - 1) : 0;
+      if (!menu || menu.kind !== 'slash') { closePop(false); show(null, 'home-menu', true, false); }
+      menu = { kind: 'slash', items, token, index };
+      drawMenu();
+    }
+    function setIde(on) {
+      if (H.ide === null) return;
+      H.ide = on === true;
+      paint();
+      api.postMessage({ type: 'homeIde', on: H.ide });
+    }
     function accept(it) {
       const m = menu;
       closePop(false);
       const text = box.value;
+      if (it.kind === 'slash') {
+        if (m && m.kind === 'slash') put({ text: text.slice(m.token.end).replace(/^ /, ''), caret: 0 });
+        if (it.id === 'goal') { H.goal = true; paint(); }
+        else if (it.id === 'plan') { H.plan = !H.plan; paint(); }
+        else if (it.id === 'ide') setIde(H.ide !== true);
+        box.focus();
+        return;
+      }
       if (it.file) {
         const token = it.folder ? `@${it.rel}/` : `@${it.rel}`;
         if (!H.refs.some((r) => r.token === token)) H.refs.push({ token, path: it.path });
@@ -295,6 +426,9 @@
     }
     function onInput() {
       if (!H.codex) return;
+      const slash = slashToken(box.value, box.selectionStart);
+      if (slash) { openSlash(slash); return; }
+      if (menu && menu.kind === 'slash') closePop(false);
       const token = atToken(box.value, box.selectionStart);
       if (token) openAt(token);
       else if (menu && menu.kind === 'at') closePop(false);
@@ -407,7 +541,7 @@
           words.append(node('span', 'home-name', m.name));
           b.append(words, node('span', 'home-check', m.id === H.model ? '✓' : ''));
           b.addEventListener('click', () => {
-            const p = pickModel(models, m.id, H.effort);
+            const p = pickModel(models, m.id, H.effort, H.model);
             if (!p) return;
             H.model = p.model;
             H.effort = p.effort;
@@ -430,7 +564,48 @@
       (r) => { H.mode = r.id; paint(); box.focus(); }, { above: true, head: H.codex ? { text: H.codex.title, learn: !!H.codex.learn } : null }));
     goalBtn.addEventListener('click', () => { H.goal = false; paint(); box.focus(); });
     modelBtn.addEventListener('click', openModel);
-    ideBtn.addEventListener('click', () => { if (H.ide === null) return; H.ide = !H.ide; paint(); api.postMessage({ type: 'homeIde', on: H.ide }); });
+    ideBtn.addEventListener('click', () => setIde(false));
+    /* The information box, as a conversation's: a row copied with a click, and Copy all. */
+    function closeInfo() { if (infoBox && !infoBox.hidden) { infoBox.hidden = true; infoBox.replaceChildren(); } }
+    function copied(b, text) {
+      api.postMessage({ type: 'homeCopy', text });
+      const was = b.classList.contains('home-info-all') ? b.textContent : null;
+      b.classList.add('copied');
+      if (was) b.textContent = 'Copied';
+      setTimeout(() => { b.classList.remove('copied'); if (was) b.textContent = was; }, 1200);
+    }
+    function openInfo() {
+      if (!infoBox) return;
+      const rows = INFO_ROWS.map((r) => {
+        const b = node('button', 'home-info-row');
+        b.type = 'button';
+        b.title = 'Click to copy';
+        b.append(node('span', 'home-info-label', r.label), node('span', 'home-info-value', r.value));
+        b.addEventListener('click', (e) => { e.stopPropagation(); copied(b, r.value); });
+        return b;
+      });
+      const all = node('button', 'home-info-all', 'Copy all');
+      all.type = 'button';
+      all.addEventListener('click', (e) => { e.stopPropagation(); copied(all, INFO_ROWS.map((r) => `${r.label}: ${r.value}`).join('\n')); });
+      infoBox.replaceChildren(...rows, all);
+      infoBox.hidden = false;
+    }
+    if (infoBtn) {
+      infoBtn.title = INFO_TITLE;
+      infoBtn.setAttribute('aria-label', INFO_TITLE);
+      infoBtn.addEventListener('click', (e) => { e.stopPropagation(); closePop(false); if (infoBox && !infoBox.hidden) closeInfo(); else openInfo(); });
+    }
+    if (infoBox) document.addEventListener('click', (e) => { if (!infoBox.hidden && !infoBox.contains(e.target)) closeInfo(); });
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => {
+        const s = H.tools.sound;
+        s.on = !s.on;
+        paint();
+        api.postMessage({ type: 'homeSound', on: s.on });
+        const kit = deps.kit && deps.kit();
+        if (s.on && kit && typeof kit.chime === 'function') { try { kit.chime('done'); } catch (_) { /* no audio here */ } }
+      });
+    }
     /* The hovers of the approval mode, the model and the IDE context switch, in Codex's words. */
     let tipBox = null;
     let tipTimer = 0;
@@ -502,6 +677,12 @@
       if (next) next.focus();
     }, true);
 
+    /* The information and chime buttons as the host says: { info, sound: { shown, on } }. */
+    function toolsFrom(t) {
+      const o = t && typeof t === 'object' ? t : {};
+      const s = o.sound && typeof o.sound === 'object' ? o.sound : {};
+      H.tools = { info: o.info === true, sound: { shown: s.shown === true, on: s.on !== false } };
+    }
     function onMessage(m) {
       if (!m || typeof m.type !== 'string') return false;
       if (m.type === 'homeCodex') {
@@ -510,6 +691,7 @@
         const info = modelInfo();
         if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
         H.ide = H.codex && typeof m.ide === 'boolean' ? m.ide : null;
+        if (H.codex) toolsFrom(m.tools);
         if (!H.codex) { closePop(false); H.plan = false; H.goal = false; H.files = []; H.refs = []; H.model = ''; H.effort = ''; H.picked = false; H.explicit = null; }
         paint();
         return true;
@@ -532,6 +714,7 @@
         return true;
       }
       if (m.type === 'homeIdeState' && H.codex && typeof m.on === 'boolean') { H.ide = m.on; paint(); return true; }
+      if (m.type === 'homeTools' && H.codex) { toolsFrom(m); paint(); return true; }
       return false;
     }
 
@@ -550,5 +733,5 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, plusRows, atToken, namedIn, pickModel, modelLabel, picksOf, create };
+  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, plusRows, atToken, namedIn, pickModel, slashRows, slashToken, INFO_ROWS, INFO_TITLE, chimeTitle, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
 }));
