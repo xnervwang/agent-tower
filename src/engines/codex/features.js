@@ -46,6 +46,6 @@ module.exports = [
   require('./skill-list'),
   /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
   require('./waiting-marks'),
-  /* Forking from a turn, rewinding to before a message, and undoing a turn's file changes. */
+  /* Forking from a turn or before a message, and rewinding to before a message. */
   require('./branching'),
 ];

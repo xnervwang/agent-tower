@@ -761,6 +761,8 @@ function createConversation(opts) {
   async function setCollab(m) {
     if (m !== 'plan' && m !== 'default') return false;
     if (m === collab) return false;
+    /* Judged before the update, whose thread/settings/updated may come first. */
+    const fromPlan = collab === 'plan';
     if (settingsKept) {
       try {
         await (await live()).request('thread/settings/update', { threadId: id, collaborationMode: collabOf(m) });
@@ -769,7 +771,7 @@ function createConversation(opts) {
         settingsKept = false;
       }
     }
-    leftPlan = collab === 'plan' && m === 'default';
+    leftPlan = fromPlan && m === 'default';
     collab = m;
     return true;
   }
@@ -783,11 +785,13 @@ function createConversation(opts) {
     const target = policyOfMode(m);
     if (!persisted && typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
     if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
+    /* Judged before the update: Codex's thread/settings/updated for it may come before its answer is read. */
+    const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
     if (settingsKept) {
       try {
         const s = await live();
         await s.request('thread/settings/update', { threadId: id, ...want });
-        if (turnId && (!policy || policy.approvalsReviewer !== want.approvalsReviewer)) {
+        if (turnId && reviewerChanged) {
           await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
         turnSettings = null;

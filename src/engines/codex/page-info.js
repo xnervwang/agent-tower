@@ -302,9 +302,9 @@ function create(api) {
     /* For the engine (index.js): the window of an open conversation, the window kept for a model opened with a given
        model_context_window, and a conversation Codex loaded again. */
     windows: { now: windowNow, ofModel: (model, sent) => keptWindows().get(windowKey(model, sent)) || 0, reloaded },
+    /* The count Codex sends as it loads a conversation may come before the engine has made it, so it stays. */
     conversation(conv) {
       loads.delete(conv.id);
-      restored.delete(conv.id);
       loadOf(conv);
       return {
         async compact() {

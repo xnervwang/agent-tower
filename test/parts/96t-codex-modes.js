@@ -6,8 +6,8 @@
 /*
  * The modes and per-turn settings of a Codex conversation, against the stand-in app-server with
  * test/fake-codex/modes.js: the context window the meter and the information box give, the approval modes and the
- * sandbox a conversation opened again runs with, plan mode, the IDE's context with a message, and forking or rolling
- * back from a turn.
+ * sandbox a conversation opened again runs with, plan mode, the IDE's context with a message, forking from a turn and
+ * rewinding to before a message.
  */
 const fs = require('fs');
 const path = require('path');
@@ -215,7 +215,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         [1, 'Please implement the plan.', 'default', 'default'], 'implementing the plan leaves plan mode and asks Codex to carry it out');
       await again.implementPlan('1. Add the flag.');
       eq((sent('turn/start').pop() || {}).input[0].text, 'PLEASE IMPLEMENT THIS PLAN:\n1. Add the flag.', 'or to carry out the plan as the user changed it');
-      eq(['implementPlan', 'forkThrough', 'undoTurnChanges', 'reapplyTurnChanges'].map((k) => again.remoteCalls.includes(k)), [true, true, true, true],
+      eq(['implementPlan', 'forkThrough'].map((k) => again.remoteCalls.includes(k)), [true, true],
         'a window reaches these through the conversation host');
       eq(['forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear'].map((k) => engine.remoteCalls.includes(k)), [true, true, true, true], 'and the engine\'s through its own calls');
       again.dispose();
@@ -291,51 +291,6 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([engine.canForkBefore(), engine.canRewind()], [true, true], 'the engine says it can do both');
       conv.dispose();
     } finally { await engine.dispose(); }
-  });
-
-  await section('undoing a turn\'s changes', async () => {
-    const cp = require('child_process');
-    if (cp.spawnSync('git', ['--version']).status !== 0) { bad('git is needed to check undoing a turn\'s changes'); return; }
-    const repo = tmp('codex-modes-repo');
-    cp.spawnSync('git', ['-c', 'init.defaultBranch=main', 'init', '-q'], { cwd: repo });
-    const file = path.join(repo, 'a.txt');
-    fs.writeFileSync(file, 'one\n');
-    const engine = engineWith();
-    try {
-      const conv = await engine.createSession(repo, { model: 'codex/gpt-test' });
-      const evs = watch(conv);
-      await conv.send(`change ${file}`);
-      const [turn] = turnIds(evs);
-      eq([fs.readFileSync(file, 'utf8'), fs.existsSync(`${file}.new`)], ['one\ntwo\n', true], 'the turn changed one file and added another');
-      const undone = await conv.undoTurnChanges(turn);
-      eq([undone.status, undone.applied, fs.readFileSync(file, 'utf8'), fs.existsSync(`${file}.new`)], ['success', ['a.txt.new', 'a.txt'], 'one\n', false],
-        'Undo applies the turn\'s changes in reverse, the newest first, to the working tree');
-      const again = await conv.reapplyTurnChanges(turn);
-      eq([again.status, again.applied, fs.readFileSync(file, 'utf8'), fs.readFileSync(`${file}.new`, 'utf8')], ['success', ['a.txt', 'a.txt.new'], 'one\ntwo\n', 'new\n'],
-        'Reapply applies them again');
-      eq(turnsOf(conv.id), [turn], 'neither changes the conversation');
-      fs.writeFileSync(file, 'one\nTWO\n');
-      const clash = await conv.undoTurnChanges(turn);
-      eq([clash.status, clash.applied, clash.conflicts, fs.existsSync(`${file}.new`), fs.readFileSync(file, 'utf8')], ['partial', ['a.txt.new'], ['a.txt'], false, 'one\nTWO\n'],
-        'a file changed since stops it there: what was undone before stays undone, and the file that does not apply is named');
-      eq(typeof clash.said === 'string' && clash.said.startsWith('Some of the changes were reverted'), true, 'with a sentence for the user');
-      conv.dispose();
-    } finally { await engine.dispose(); }
-
-    fs.writeFileSync(state, '{}');
-    const plain = tmp('codex-modes-plain');
-    fs.writeFileSync(path.join(plain, 'a.txt'), 'one\n');
-    const other = engineWith();
-    try {
-      const conv = await other.createSession(plain, { model: 'codex/gpt-test' });
-      const evs = watch(conv);
-      await conv.send(`change ${path.join(plain, 'a.txt')}`);
-      const r = await conv.undoTurnChanges(turnIds(evs)[0]);
-      eq([r.status, r.said, fs.readFileSync(path.join(plain, 'a.txt'), 'utf8')], ['error', 'Undo needs the files to be in a Git repository.', 'one\ntwo\n'],
-        'outside a Git repository nothing is undone, as in Codex\'s panel');
-      eq((await conv.undoTurnChanges('no-such-turn')).said, 'Codex has no such turn in this conversation.', 'a turn Codex does not have is refused');
-      conv.dispose();
-    } finally { await other.dispose(); }
   });
 
   await section('the title of a fork', async () => {

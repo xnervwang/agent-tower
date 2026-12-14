@@ -250,11 +250,15 @@ function createEngine(ctx = {}) {
     return null;
   }
 
+  /* The token count Codex sends right after it answers thread/resume, by thread, when it is read before the
+     conversation that resume opens is made: the conversation gets it once its opener has it (wrap). */
+  const early = new Map();
   /* `channel` is the name of the channel whose app-server sent it. */
   function route(method, p, channel) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     const conv = threadId && open.get(threadId);
     if (conv) conv._onNotification(method, p);
+    else if (method === 'thread/tokenUsage/updated' && threadId && opening.has(threadId)) early.set(threadId, p);
     /* A sub-agent's request answered elsewhere is settled in the conversation that showed it. */
     else if (method === 'serverRequest/resolved' && threadId) { const up = parentOf(threadId); if (up) up.conv._onNotification(method, p); }
     /* Codex writes a conversation down with its first turn, so from then on it is not one that was never sent. */
@@ -444,6 +448,9 @@ function createEngine(ctx = {}) {
     if (w) w.reloaded(conv);
   }
 
+  /* The threads whose thread/resume is on its way. */
+  const opening = new Set();
+
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
@@ -500,6 +507,9 @@ function createEngine(ctx = {}) {
     conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
       && !conv.remoteFields.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
+    /* After the opener's own continuation, which attaches its listeners: microtasks run before setImmediate. */
+    const first = early.get(conv.id);
+    if (first) { early.delete(conv.id); setImmediate(() => { if (open.get(conv.id) === conv) conv._onNotification('thread/tokenUsage/updated', first); }); }
     return conv;
   }
 
@@ -653,6 +663,7 @@ function createEngine(ctx = {}) {
       let r;
       let config = null;
       const again = async () => { config = await openConfig(s, await modelOf(s, id)); return resume(s, id, { cwd: opts.cwd || '', waitMs, config }); };
+      opening.add(id);
       try {
         r = await again().catch(async (e) => {
           if (!ARCHIVED.test(String((e && e.message) || ''))) throw e;
@@ -669,6 +680,7 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
+      opening.delete(id);
       return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
     },
     async runningElsewhere(id) {

@@ -12,22 +12,23 @@
  * model's own of DEFAULT_WINDOW, capped at MAX_WINDOW, of which it reports 95%. What a thread last ran with is kept in
  * the JSON file FAKE_MODES_STATE, so that another stand-in process loading it sees it.
  *
- *   thread/start, thread/resume   answered so; a resume then sends the token count Codex reads back from the rollout,
- *                                 whose window is the one of the thread's last turn (LAST_WINDOW when it ran none here)
+ *   thread/start, thread/resume   answered so; a resume sends the token count Codex reads back from the rollout, whose
+ *                                 window is the one of the thread's last turn (LAST_WINDOW when it ran none here), ahead
+ *                                 of its answer: Codex sends it right after, and both are often read at once
  *   thread/fork                   a new thread with the turns up to lastTurnId, or before beforeTurnId
  *   thread/revert                 drops beforeTurnId and every later turn, and sends thread/reverted
  *   thread/turns/list             the turns the stand-in keeps for a thread, oldest first, each with its user message
- *                                 (id u-<turn id>) and file changes
+ *                                 (id u-<turn id>)
  *   thread/name/set               keeps the name, which thread/list gives
  *   thread/settings/update        keeps the approval settings and the collaboration mode, and sends thread/settings/updated
+ *                                 ahead of its answer, as it may be read
  *                                 (with FAKE_MODES_NO_SETTINGS set it is an unknown method, as in an older Codex)
  *   turn/settings/update          answered
  *   config/read                   with FAKE_MODES_CONFIG, that JSON is config.toml's
  *   collaborationMode/list        Codex's two presets, Plan and Default
  *   turn/start                    keeps the collaboration mode (which holds for later turns too), then "count" runs a
- *                                 turn with one model call whose count has the thread's window, and "change <file>"
- *                                 one that appends the line "two" to <file> and adds <file>.new with the line "new",
- *                                 both recorded as Codex records file changes; any other text is the stand-in's own turn
+ *                                 turn with one model call whose count has the thread's window; any other text is the
+ *                                 stand-in's own turn
  */
 const fs = require('fs');
 
@@ -64,29 +65,6 @@ const usage = (input, window) => ({ total: { totalTokens: input + 10, inputToken
 
 const userItem = (turnId, text) => ({ type: 'userMessage', id: `u-${turnId}`, content: [{ type: 'text', text, text_elements: [] }] });
 
-/* A turn that changes two files on disk and records the changes as Codex 0.177 does: an update's diff is hunks with
-   no file header, an added file's diff is its text. */
-function change(params, file, fake) {
-  const turnId = `turn-${fake.uuid()}`;
-  fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-  setImmediate(() => {
-    const n = (m, p) => fake.send({ method: m, params: { threadId: params.threadId, turnId, ...p } });
-    n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-    const before = fs.readFileSync(file, 'utf8');
-    fs.writeFileSync(file, `${before}two\n`);
-    const count = before.split('\n').length - 1;
-    const update = { type: 'fileChange', id: `f1-${turnId}`, status: 'completed',
-      changes: [{ path: file, kind: { type: 'update', move_path: null }, diff: `@@ -${count} +${count},2 @@\n ${before.split('\n')[count - 1]}\n+two\n` }] };
-    fs.writeFileSync(`${file}.new`, 'new\n');
-    const add = { type: 'fileChange', id: `f2-${turnId}`, status: 'completed', changes: [{ path: `${file}.new`, kind: { type: 'add' }, diff: 'new\n' }] };
-    for (const item of [update, add]) n('item/completed', { item, completedAtMs: Date.now() });
-    const s = read();
-    of(s, params.threadId).turns.push({ id: turnId, items: [userItem(turnId, `change ${file}`), update, add] });
-    write(s);
-    n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
-  });
-}
-
 function handle(method, params, fake) {
   if (method === 'thread/start') {
     const t = fake.thread(fake.uuid(), params.cwd || '/w');
@@ -106,10 +84,10 @@ function handle(method, params, fake) {
     if (params.permissions || params.approvalPolicy) kept.settings = policyOf({ ...(kept.settings ? { permissions: kept.settings.activePermissionProfile.id } : {}), ...params });
     if (params.collaborationMode) kept.collaborationMode = params.collaborationMode;
     write(s);
-    fake.reply({});
     const k = kept.settings || policyOf({});
     fake.send({ method: 'thread/settings/updated', params: { threadId: params.threadId, threadSettings: { approvalPolicy: k.approvalPolicy, approvalsReviewer: k.approvalsReviewer,
       sandboxPolicy: k.sandbox, activePermissionProfile: k.activePermissionProfile, collaborationMode: kept.collaborationMode || DEFAULT_MODE, model: 'gpt-test', effort: 'medium' } } });
+    fake.reply({});
     return true;
   }
   if (method === 'turn/settings/update') { fake.reply({ status: 'updated' }); return true; }
@@ -120,9 +98,9 @@ function handle(method, params, fake) {
     fake.threads.set(t.id, t);
     loaded.set(t.id, windowOf(params.config));
     const given = params.permissions || params.sandbox || params.approvalPolicy;
+    fake.send({ method: 'thread/tokenUsage/updated', params: { threadId: t.id, turnId: (kept.turns[kept.turns.length - 1] || {}).id || 't0', tokenUsage: usage(250, kept.last || LAST_WINDOW) } });
     fake.reply({ thread: t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high', ...(given || !kept.settings ? policyOf(params) : kept.settings),
       collaborationMode: kept.collaborationMode || DEFAULT_MODE });
-    fake.send({ method: 'thread/tokenUsage/updated', params: { threadId: t.id, turnId: kept.turns[kept.turns.length - 1] || 't0', tokenUsage: usage(250, kept.last || LAST_WINDOW) } });
     return true;
   }
   if (method === 'thread/fork') {
@@ -177,7 +155,6 @@ function handle(method, params, fake) {
     if (params.collaborationMode) kept.collaborationMode = params.collaborationMode;
     write(s);
     const text = textOf(params);
-    if (text.startsWith('change ')) { change(params, text.slice(7), fake); return true; }
     if (text !== 'count') return false;
     const turnId = `turn-${fake.uuid()}`;
     fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
