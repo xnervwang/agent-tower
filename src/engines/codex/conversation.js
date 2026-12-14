@@ -459,6 +459,10 @@ function createConversation(opts) {
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
+  /* The commands this conversation's sub-agents run, which another part of the engine follows
+     (src/engines/codex/subagent-work.js): { list(), owns(id), stop(id), stopAll(), check() }, or null. The methods
+     backgroundWork, stopBackground, stopAllBackground and checkBackground take them in; abort() does not. */
+  let family = null;
   /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
      answered that it has no thread/settings/update. */
   let settingsKept = true;
@@ -1638,16 +1642,24 @@ function createConversation(opts) {
       replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
       return replay.slice();
     },
-    checkBackground,
+    checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
     /* The commands Codex still runs after their turn, oldest first: { id (the call's item id), command, cwd,
-       processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }. */
-    backgroundWork: () => [...left.values()].sort((a, b) => a.startedMs - b.startedMs)
-      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) })),
+       processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }; and the commands its
+       sub-agents run, each also with `threadId` and `subagent` (its title). */
+    backgroundWork: () => [...left.values()]
+      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) }))
+      .concat(family ? family.list() : []).sort((a, b) => a.startedMs - b.startedMs),
     /* Stops the command of backgroundWork() whose id is `itemId`: Promise of { ok, said }, `said` a sentence for the user
        when nothing was stopped. */
-    stopBackground,
+    stopBackground: (itemId) => (family && family.owns(itemId) ? family.stop(itemId) : stopBackground(itemId)),
     /* Stops every command of backgroundWork() at once: Promise of { ok, said }, as stopBackground's. */
-    stopAllBackground,
+    async stopAllBackground() {
+      const [own, kin] = await Promise.all([stopAllBackground(), family ? family.stopAll() : null]);
+      if (!kin) return own;
+      return { ok: own.ok && kin.ok, said: [own.said, kin.said].filter(Boolean).join(' ') };
+    },
+    /* For src/engines/codex/subagent-work.js: the commands of this conversation's sub-agents. */
+    _familyWork: (f) => { family = f && typeof f === 'object' ? f : null; },
     sendNotice,
     /* '' when a message can be sent, else the sentence it is refused with: Codex's words for a conversation started with
        no folder open, which its page says before it sends anything (no-folder.js). */
