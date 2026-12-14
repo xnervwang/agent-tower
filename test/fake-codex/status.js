@@ -6,7 +6,8 @@
 /*
  * What the stand-in app-server (test/fake-codex-app-server.js) answers for the checks of the Codex engine's Show
  * Status lines (src/engines/codex/status.js): initialize names a Codex version the way Codex's own user agent does,
- * and config/read gives FAKE_CODEX_PROVIDER as the model provider, with the skills.config list the base fake gives.
+ * and config/read gives FAKE_CODEX_PROVIDER as the model provider (named FAKE_CODEX_PROVIDER_NAME in model_providers when
+ * that is set), with the skills.config list the base fake gives.
  */
 function handle(method, params, fake) {
   if (method === 'initialize') {
@@ -16,7 +17,9 @@ function handle(method, params, fake) {
     return true;
   }
   if (method === 'config/read') {
-    fake.reply({ config: { model_provider: process.env.FAKE_CODEX_PROVIDER || null, skills: { config: JSON.parse(process.env.FAKE_CODEX_SKILLS || '[]') } } });
+    const provider = process.env.FAKE_CODEX_PROVIDER || null;
+    const named = provider && process.env.FAKE_CODEX_PROVIDER_NAME ? { model_providers: { [provider]: { name: process.env.FAKE_CODEX_PROVIDER_NAME } } } : {};
+    fake.reply({ config: { model_provider: provider, ...named, skills: { config: JSON.parse(process.env.FAKE_CODEX_SKILLS || '[]') } } });
     return true;
   }
   return false;

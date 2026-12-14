@@ -211,7 +211,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       fs.writeFileSync(path.join(plans, `${U}.json`), '{}');
       const said = await engine.describeDeletion([U], { planDir: plans });
       const deleted = await engine.deleteSession(U).then(() => 'deleted', (e) => String(e && e.message));
-      eq([said.map((x) => x.what), deleted], [[`${NOTHING}; and its work plan`], 'deleted'],
+      eq([said.map((x) => x.what), deleted], [[`${NOTHING}; and the work plan`], 'deleted'],
         'Delete... says Codex keeps nothing of a conversation it never wrote down once its app-server has gone (thread not loaded), with the work plan it does remove, and deleting it is done, with nothing to delete');
 
       /* One this window started and sent nothing, its app-server still running: Codex names a file that is not there. */
@@ -225,12 +225,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const asked = sent('thread/delete').length;
       const gone = await engine.deleteSession(fresh.id).then(() => 'deleted', (e) => String(e && e.message));
       eq([before.map((x) => x.what), written.map((x) => x.what), gone, sent('thread/delete').slice(asked).map((q) => q.threadId)],
-        [[`${NOTHING}; and its work plan`], ['Codex\'s record of it (11\u00a0B)'], 'deleted', [fresh.id]],
+        [[`${NOTHING}; and the work plan`], ['the rollout (11\u00a0B)'], 'deleted', [fresh.id]],
         'one started here and sent no message, whose file Codex names but has not written, is said to have nothing of Codex\'s, and is deleted after it is closed; one whose file is there has its record and size');
       kept.dispose();
       /* One Codex names no file for is taken as kept, its size unknown. */
       const unnamed = await engine.describeDeletion([P], {});
-      eq(unnamed.map((x) => x.what), ['Codex\'s record of it and of its 3 sub-agent conversations (0\u00a0B)'],
+      eq(unnamed.map((x) => x.what), ['the rollout and 3 sub-agent conversations (0\u00a0B)'],
         'one Codex names no file for is not said to have nothing of Codex\'s');
 
       /* Codex says it has no record of one whose file it still names on disk: that is not taken as deleted. */

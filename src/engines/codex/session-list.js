@@ -56,6 +56,8 @@
  *                             Codex keeps a colour for a section, not for a conversation.
  *   unarchive(id)             Promise: takes the conversation out of Codex's archive, which thread/resume and
  *                             thread/name/set refuse while it is there.
+ *
+ * Its line for Show Status counts the rows the last listing gave, by kind.
  */
 const fs = require('fs');
 const path = require('path');
@@ -354,6 +356,9 @@ function create(api) {
     await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
   }
 
+  /* How many rows of each kind the last listing gave, for Show Status; null before the first. */
+  let lastCounts = null;
+
   /* Rows of the threads of the window's folders `opts.folders`: [{ info, thread }]. */
   async function rows(s, opts = {}) {
     const startedAt = Date.now();
@@ -416,6 +421,9 @@ function create(api) {
       if (named && named.at >= startedAt) info.title = String(named.name || info.title).split('\n')[0].slice(0, 200);
       else if (named) renames.delete(info.id);
     }
+    const counts = {};
+    for (const { info } of out) counts[info.kind] = (counts[info.kind] || 0) + 1;
+    lastCounts = { total: out.length, counts };
     return out;
   }
 
@@ -482,7 +490,9 @@ function create(api) {
           const { threads, archived } = await readThreads(s, scope, { strict: true });
           const mine = threads.filter((t) => inScope(realPath(String(t.cwd || '')), scope));
           const sections = await sectionsOf(s).catch((e) => { log(`threadSection/list: ${e.message}`); return []; });
-          return importOf(mine, archived, sections);
+          const got = importOf(mine, archived, sections);
+          log(`import: ${got.archived.length} archived, ${got.groups.length} group(s), ${got.pinned.length} pinned`);
+          return got;
         } catch (e) {
           log(`import: ${e.message}`);
           return null;
@@ -493,6 +503,11 @@ function create(api) {
         await s.request('thread/unarchive', { threadId: String(id) });
         api.fireSessions({ sessionId: String(id) });
       },
+    },
+    status() {
+      if (!lastCounts) return 'Codex conversations: the session list has not read them in this window yet';
+      const kinds = ['user', 'background', 'subagent'].filter((k) => lastCounts.counts[k]).map((k) => `${lastCounts.counts[k]} ${k}`);
+      return `Codex conversations the session list last read: ${lastCounts.total}${kinds.length ? ` (${kinds.join(', ')})` : ''}`;
     },
     onNotification(method, p) {
       /* A new sub-agent, or a change in a listed one: its conversation's descendants are read with the next listing. */

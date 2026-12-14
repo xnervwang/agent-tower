@@ -14,6 +14,10 @@
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
  *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, whether that copy
  *                         is the one Agent Tower ships, and the same plugin from any other marketplace config.toml names
+ *   the state database    for each CODEX_HOME, the state_<n>.sqlite Codex keeps there, the newest when there are several
+ *   the account           for each CODEX_HOME with an app-server running here, the model provider its config.toml signs
+ *                         in with, by the name config.toml gives it
+ *   waiting for you       the conversations open in this window that wait for an approval or an answer
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -26,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isOtherCopy } = require('./plugin-names');
+const { providerOf } = require('./account');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -194,6 +199,17 @@ function pluginLine(home) {
   return `Codex work plan plugin in ${home}: ${what}`;
 }
 
+/* The state database Codex keeps in `home`: the state_<n>.sqlite with the highest n, or '' with none. */
+function stateDbOf(home) {
+  let names = [];
+  try { names = fs.readdirSync(home); } catch (_) { return ''; }
+  const found = names.map((n) => /^state_(\d+)\.sqlite$/.exec(n)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1]));
+  return found.length ? path.join(home, found[0][0]) : '';
+}
+
+/* What a conversation waiting for the user waits for, from its waitingKind. */
+const WAIT_WORDS = { permission: 'an approval', question: 'a question', elicitation: 'a form to fill in' };
+
 /* `p`, or a rejection once `ms` have gone by without it settling. */
 function within(p, ms) {
   let timer;
@@ -247,6 +263,7 @@ function create(api) {
         const own = api.ownServers();
         const handles = new Map(own.map((o) => [o.name, api.server(o.name)]));
         const homes = [];
+        const providers = new Map();
         const channels = channelList();
         const rows = await Promise.all(channels.map(async (c, i) => {
           const label = `Codex channel ${JSON.stringify(c.name)}${i === 0 ? ' (default)' : ''}`;
@@ -259,6 +276,8 @@ function create(api) {
             try {
               const r = await within(handles.get(c.name).then((h) => h.request('config/read', {}, { timeoutMs: waitMs })), waitMs);
               provider = String((r && r.config && r.config.model_provider) || '');
+              const named = r && r.config ? providerOf(r.config) : null;
+              if (named && !providers.has(home)) providers.set(home, named.region ? `${named.name} · ${named.region}` : named.name);
             } catch (e) { api.log(`status: config/read on channel ${c.name}: ${e.message}`); }
             const open = [...api.open.values()].filter((conv) => conv._channel === c.name).length;
             const version = versionOf(info.userAgent);
@@ -281,7 +300,11 @@ function create(api) {
           if (seen.has(home)) continue;
           seen.add(home);
           lines.push(pluginLine(home));
+          lines.push(`Codex state database in ${home}: ${stateDbOf(home) || '(not found)'}`);
+          if (providers.has(home)) lines.push(`Codex account in ${home}: ${providers.get(home)} (the model provider in config.toml)`);
         }
+        const waiting = [...api.open.values()].filter((c) => c && c.status === 'waiting');
+        lines.push(`Codex waiting for you: ${waiting.length ? waiting.map((c) => `${String(c.title || c.id).split('\n')[0].slice(0, 80)} (${WAIT_WORDS[c.waitingKind] || 'a request'})`).join(', ') : 'nothing'}`);
 
         const parts = api.features.filter((f) => f && f !== self && typeof f.status === 'function');
         const answers = await Promise.all(parts.map((f) => within(Promise.resolve().then(() => f.status()), waitMs)
@@ -294,4 +317,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };
+module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, stateDbOf, shown, PLUGIN_ID };
