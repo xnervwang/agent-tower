@@ -73,9 +73,10 @@
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
  * name the envelope gives as `title` and an empty `sessionId`, since the envelope names no conversation that could be
  * opened; `text` is what the envelope holds. head().byMessage is true while the latest turn has such a
- * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
- * chime when the turn ends. A turn the agent started by itself (after background work, or a scheduled prompt) is
- * nobody's message, so it ends with a chime for every agent. A message that comes before its turnStart, as Codex sends
+ * message, a supervisor's notice or hand-off (src/notices.js), or a scheduled wake-up's message, and nothing the user
+ * typed; the page then plays no chime when the turn ends, as Claude Code Plus and Codex Plus play none for such a turn.
+ * A turn the agent started by itself (after background work) is nobody's message, so it ends with a chime for every
+ * agent. A message that comes before its turnStart, as Codex sends
  * it, belongs to the turn that starts next, and a turn it starts gets no line saying the agent started it.
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
@@ -1151,8 +1152,8 @@ function reduce(s, ev, now) {
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
       const before = s.turn ? s.turnBy : s.loose ? s.loose.by : '';
-      /* A wake-up's message is nobody's, like a turn the agent starts by itself. */
-      const by = woke ? before : (peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
+      /* A wake-up's message is not the user's either: its turn ends without a chime unless the user also wrote. */
+      const by = (woke || peer || (!from && isNotice(text))) && before !== 'user' ? 'message' : 'user';
       /* A message the user wrote, or a supervisor sent for them, answers the questions the agent left in its reply. */
       if (!woke && !peer && (from || !isNotice(text))) s = answerAsks(s, text, at);
       /* A notice or a hand-off an extension sent is not the user's: the page folds it to a line, as an aside. */
