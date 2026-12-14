@@ -121,3 +121,29 @@ test('a turn the agent began itself is announced; a retry shows until its attemp
   assert.equal(s.status, 'idle');
   assert.ok(!s.items.some((it) => it.kind === 'user'));
 });
+
+test("Codex's Full access asks first in the words of Codex's panel; Cancel leaves the mode as it was", async () => {
+  const modes = () => [{ id: 'mode', name: 'Mode', value: 'ask', values: [{ value: 'ask', name: 'Ask for approval' }, { value: 'auto-review', name: 'Approve for me' },
+    { value: 'full-access', name: 'Full access' }] }];
+  const pick = async (answer, value) => {
+    const conv = Object.assign(conversation({ options: modes() }), { engine: 'codex' });
+    const vscode = createFakeVscode({ warning: answer });
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    panel.fromPage({ type: 'setOption', id: 'mode', value });
+    await settle();
+    chat.dispose();
+    return { conv, vscode, panel };
+  };
+  const cancelled = await pick(undefined, 'full-access');
+  assert.deepEqual(cancelled.vscode.rec.warnings, [['Turn on Full Access?', { modal: true,
+    detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' }, 'Confirm']]);
+  assert.deepEqual(cancelled.conv.set, []);
+  assert.equal(optionsPosted(cancelled.panel).pop().options[0].value, 'ask', 'the page is put back on the mode it had');
+  const confirmed = await pick('Confirm', 'full-access');
+  assert.deepEqual(confirmed.conv.set, [['mode', 'full-access']]);
+  const other = await pick(undefined, 'auto-review');
+  assert.deepEqual([other.vscode.rec.warnings, other.conv.set], [[], [['mode', 'auto-review']]], 'the other modes go without asking');
+});

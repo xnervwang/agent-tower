@@ -119,8 +119,11 @@ function withModelChoice(inner, deps) {
     },
   };
   /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, compacting
-     the conversation now, and stopping what it left running. Absent when the engine's conversation has none. */
-  for (const name of ['info', 'compact', 'stopBackground']) if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
+     the conversation now, and stopping what it left running; Codex's approval policy and sandbox, carrying out the plan
+     plan mode proposed, and Branch in new chat. Absent when the engine's conversation has none. */
+  for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough']) {
+    if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
+  }
   return facade;
 }
 

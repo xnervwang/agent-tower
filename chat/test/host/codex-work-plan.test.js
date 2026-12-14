@@ -383,3 +383,18 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
     'a method that needs no app-server starts none, and the session starts one for the rest');
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
+
+test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it outside Interface', async () => {
+  const t = make({ record: 'agent-tower' });
+  t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
+  await t.plan.start();
+  const last = () => t.f.calls.filter((c) => c[0] === 'writePluginSettings').pop()[1].settings;
+  assert.equal(last().replyImages, true);
+  t.control.setConfig('agentTower.chat.replyImages', false);
+  await t.plan.whenIdle();
+  assert.equal(last().replyImages, false, 'a change writes it again');
+  t.plan.dispose();
+  const { settingsValues } = require('../../../src/engines/codex/plugin');
+  assert.deepEqual([settingsValues({}).replyImages, settingsValues({ replyImages: false }).replyImages, settingsValues({ mode: 'interface', replyImages: true }).replyImages],
+    [true, false, false]);
+});

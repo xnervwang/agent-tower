@@ -1325,14 +1325,16 @@ function reduce(s, ev, now) {
     case 'usage': {
       const cost = typeof ev.costUsd === 'number' && isFinite(ev.costUsd) ? ev.costUsd : null;
       const used = typeof ev.contextUsed === 'number' ? ev.contextUsed : s.contextUsed;
-      /* A usage event may carry the context window; it fills in the model's window until the model list has one. */
+      /* A usage event may carry the context window; it fills in the model's window while the model list has none, the
+         latest one counting (`windowFromUsage`): a replay's usage events carry each turn's window as it was then. */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
       s = { ...s, contextUsed: used, retry: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
       if (meter !== s.meter) s = { ...s, meter };
-      if (win && s.model && !s.model.contextWindow && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win } };
+      if (win && s.model && (!s.model.contextWindow || s.model.windowFromUsage) && win !== s.model.contextWindow
+        && (!s.turn || !s.turn.modelId || s.turn.modelId === s.model.id)) s = { ...s, model: { ...s.model, contextWindow: win, windowFromUsage: true } };
       if (cost != null) s = { ...s, costUsd: s.costUsd + cost, costKnown: true };
       if (s.turn) {
         s = {
@@ -1386,7 +1388,9 @@ function reduce(s, ev, now) {
     case 'ui.model': {
       const m = ev.model;
       if (!m || !m.id) return s;
-      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: m.contextWindow || 0 };
+      /* Without a window of its own, the same model keeps the one the usage events gave it. */
+      const kept = !m.contextWindow && s.model && s.model.id === m.id && s.model.windowFromUsage ? s.model.contextWindow : 0;
+      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: m.contextWindow || kept, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;

@@ -106,7 +106,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   tabbed(id)       optional: whether a tab of this window shows it, its page loaded or not, or the sidebar does
  *   closeTabs(id)    optional, needed with `tabbed` for the close action: Promise<boolean>, closes the chat tabs of this
  *                    window that show it as their close buttons do; false when VS Code did not close them
- *   canFork()        whether OpenCode can fork
+ *   canFork(id?)     whether the conversation's engine can fork it; without an id, whether OpenCode can
  *   fork(id)         Promise: opens a copy of the conversation
  *   markViewed(id, idle)  optional Promise: OpenCode's record that the turn that ended at `idle` was seen
  *   stats(from, to, timeZone)  optional Promise of OpenCode's session statistics for that span
@@ -376,7 +376,7 @@ function createSessionSource(deps) {
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);
     if (hover.length) row.hover = hover;
-    if (deps.canFork && deps.canFork() && !r.parentId) row.actions = ['fork'];
+    if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
     let steward = false;
     try { steward = typeof deps.steward === 'function' && deps.steward(r.id) === true; } catch (_) { steward = false; }
     if (steward) row.steward = true;
@@ -489,7 +489,7 @@ function createSessionSource(deps) {
         return { sessionId: id, outcome: 'done' };
       }
       case 'fork': {
-        if (!deps.canFork || !deps.canFork()) return { sessionId: id, outcome: 'refused', reason: 'This version of OpenCode cannot fork conversations.' };
+        if (!deps.canFork || !deps.canFork(id)) return { sessionId: id, outcome: 'refused', reason: 'This version of OpenCode cannot fork conversations.' };
         await deps.fork(id);
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
