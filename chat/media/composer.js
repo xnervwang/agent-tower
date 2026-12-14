@@ -457,16 +457,36 @@
   }
 
   /* The parts of the second line of a claude --bg session's card: its state, for how long it has run or how long ago it
-     ended (with `ago(ms)`), its tokens while it runs and its cost once ended ("no cost yet" while the engine still
-     waits for it, nothing once no cost will come), and its id. */
+     ended (with `ago(ms)`), its tokens while it runs and its cost once ended and known (nothing while the engine still
+     waits for it, as Claude Code Plus writes none), and its id. */
   function sessionMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const state = !t.ended && t.needs ? SESSION_WORDS.blocked : SESSION_WORDS[t.state] || String(t.state || '');
     const since = (ms, word, fresh) => { if (!(ms > 0)) return ''; const a = ago(ms); return a === 'now' ? fresh : word(a); };
     const when = t.ended ? since(t.endMs, (a) => `${a} ago`, 'just now') : since(t.startMs, (a) => `for ${a}`, 'just started');
     const tokens = !t.ended && t.tokens > 0 ? `${t.tokens < 1000 ? t.tokens : `${Math.round(t.tokens / 1000)}k`} tokens` : '';
-    const cost = !t.ended ? '' : typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : t.costPending === true ? 'no cost yet' : '';
+    const cost = t.ended && typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : '';
     return [state, when, tokens, cost, String(t.id || '')].filter(Boolean);
+  }
+
+  /* A span of time as Claude Code Plus writes how long work ran: 26s, 2m05s, 1h02m; '' for none. */
+  function spanText(ms) {
+    if (!(typeof ms === 'number' && isFinite(ms) && ms >= 0)) return '';
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m${String(s % 60).padStart(2, '0')}s`;
+    return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m`;
+  }
+  /* The second line of a background subagent's card once it ended, as Claude Code Plus writes it: how it ended, how long
+     it ran (from `startMs` to `endMs`) and its tokens when the engine counted them. */
+  const SUB_END_WORDS = Object.freeze({ done: 'finished', failed: 'failed', stopped: 'stopped' });
+  function endedSubagentMeta(x) {
+    const t = x && typeof x === 'object' ? x : {};
+    const ran = t.startMs > 0 && t.endMs >= t.startMs ? spanText(t.endMs - t.startMs) : '';
+    const n = typeof t.tokens === 'number' && t.tokens > 0 ? t.tokens : 0;
+    const tokens = n ? `${n < 1000 ? n : `${(n / 1000).toFixed(1)}k`} tokens` : '';
+    return [SUB_END_WORDS[t.status] || 'finished', ran, tokens].filter(Boolean);
   }
 
   /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
@@ -714,5 +734,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta };
 }));

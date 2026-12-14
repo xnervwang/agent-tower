@@ -62,8 +62,12 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
   assert.deepEqual(C.sessionMeta(session({ needs: 'approve Write: notes.txt' }), ago), ['waiting for you', 'for 3m', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'stopped', endMs: 5, costUsd: 0.0557 }), ago), ['stopped', '3m ago', '$0.06', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null }), () => 'now'), ['done', 'just now', 'c00adc6b'], 'no cost until it is known');
-  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'no cost yet', 'c00adc6b'],
-    'while the engine still waits for the cost, the card says so where the cost goes');
+  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'c00adc6b'],
+    'while the engine still waits for the cost, the card writes none, as Claude Code Plus does');
+  assert.deepEqual([C.spanText(26400), C.spanText(125000), C.spanText(3720000), C.spanText(-1)], ['26s', '2m05s', '1h02m', '']);
+  assert.deepEqual(C.endedSubagentMeta({ status: 'done', startMs: 1000, endMs: 30000, tokens: 12100 }), ['finished', '29s', '12.1k tokens'],
+    'a subagent that ended: how, how long it ran and its tokens, as Claude Code Plus writes them');
+  assert.deepEqual(C.endedSubagentMeta({ status: 'failed', startMs: 1000, endMs: 3000 }), ['failed', '2s'], 'no tokens when the engine did not count them');
   assert.deepEqual(C.sessionMeta(session({ tokens: 306, costPending: true }), ago), ['running', 'for 3m', '306 tokens', 'c00adc6b'], 'one that runs has no cost to wait for');
   assert.deepEqual(['working', 'blocked', 'done', 'stopped', 'failed', 'died'].map((s) => C.sessionDot(session({ state: s, ended: !['working', 'blocked'].includes(s) }))),
     ['working', 'timer', 'idle', 'failed', 'failed', 'failed']);
@@ -137,4 +141,11 @@ test('the panel sends the map with the sections and the Stop of each entry, and 
   await settle();
   assert.deepEqual(stopped, ['c00adc6b', 'worker:5a0b', 'detached:777:1'], 'an ended session has nothing to stop');
   chat.dispose();
+});
+
+test('a Claude Code background command\'s card says how long it has run, ticking each second while the map is open; a subagent that ended says how and for how long', () => {
+  assert.match(PAGE, /const ran = AGENT === 'Claude Code' && e\.kind === 'command' && e\.startMs > 0;\n\s*const meta = ran \? tickedMeta\(\(\) => \[\.\.\.lead, C\.spanText\(Math\.max\(0, hostNow\(\) - e\.startMs\)\)\]\) : timedMeta\(lead, e\.startMs\);/,
+    "other agents' commands keep the time they started");
+  assert.match(PAGE, /const MAP_TICK_MS = 1000;/);
+  assert.match(PAGE, /foldCard\('subagent', e\.status === 'failed' \? 'failed' : 'idle', title, C\.endedSubagentMeta\(e\), e\.key, String\(e\.summary \|\| ''\)\)/);
 });

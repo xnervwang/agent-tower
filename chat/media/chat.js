@@ -5457,7 +5457,8 @@
    * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
    * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
    */
-  const MAP_TICK_MS = 15000;
+  /* While the map is open its times go on: a background command's seconds, and how long ago the rest started. */
+  const MAP_TICK_MS = 1000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
@@ -5495,7 +5496,6 @@
     + 'due, so a conversation that stays busy pushes it back. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
-  const SUB_ENDED = { done: 'finished', failed: 'failed', stopped: 'stopped' };
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
   const ACT_WORDS = { pause: 'Pause', resume: 'Resume', clear: 'Clear', remove: 'Remove' };
   const ACT_TIPS = {
@@ -5601,8 +5601,12 @@
     const notes = [cutTo(cmd, CMD_HOVER)];
     if (e.kind === 'run') notes.push(e.sessionId ? `Session ${e.sessionId}. Once the run is over, open it from the Conversations list.` : 'Its session is not known yet.');
     if (row) notes.push('Click to show it in the conversation.');
-    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title,
-      timedMeta([MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean), e.startMs), notes.filter(Boolean).join('\n'));
+    const lead = [MAP_WORDS[e.kind] || e.kind, e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
+    /* A Claude Code conversation's background command says how long it has run, as Claude Code Plus writes it; the rest
+       say when they started. */
+    const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
+    const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
+    const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
     /* A run's card is not a link: the map lists a run only while it runs, and the session is the run's until it ends. */
     if (e.kind === 'run' && !e.sessionId) c.classList.add('bg-unknown');
     if (row) c.dataset.item = row;
@@ -5615,8 +5619,8 @@
     const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (e.ended) {
-      const parts = () => [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''].filter(Boolean);
-      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts, e.key, String(e.summary || ''));
+      /* How it ended, how long it ran and its tokens, as Claude Code Plus writes them. */
+      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, C.endedSubagentMeta(e), e.key, String(e.summary || ''));
       const card = d.querySelector('.map-card');
       card.title = [SUB_REPORT_NOTE, card.title].filter(Boolean).join('\n');
       return d;

@@ -221,6 +221,8 @@ test('ended claude --bg sessions, a scheduled prompt or a subagent that ended wi
     { engine: BACKGROUND_STOPS });
   assert.deepEqual(sub.subagents, [{ key: 'subagent:0:toolu_1', kind: 'subagent', id: 'toolu_1', pid: 0, command: '', title: 'Look for the bug', startMs: T0, stop: '', ended: true,
     status: 'done', summary: 'REPORT-OK', endMs: T0 + 5 }], 'with its report, and nothing to stop');
+  const counted = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_3', title: 'y', since: T0, status: 'done', summary: 'R', endedAt: T0 + 5, tokens: 12100 }] }));
+  assert.equal(counted.subagents[0].tokens, 12100, 'its tokens when the engine counted them');
   assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
   assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });
