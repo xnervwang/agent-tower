@@ -108,6 +108,8 @@ test('the bar in the page: hidden without a goal, its buttons ask the extension 
   GB.ensureStyle(doc);
   assert.strictEqual(doc.head.children.length, 1);
   assert.match(doc.head.children[0].textContent, /\.goal-achieved \{/, 'the style holds the achieved line\'s too');
+  assert.match(doc.head.children[0].textContent, /\.goal-bar \.goal-text \{ flex: 0 1 auto;/, 'the figure follows the objective, as on Codex\'s panel');
+  assert.match(doc.head.children[0].textContent, /\.goal-bar \.goal-buttons \{ display: flex; gap: 4px; margin-left: auto;/, 'and the buttons keep to the right');
   bar.update(goal({ status: 'paused', actions: ['resume', 'clear'] }));
   assert.strictEqual(bar.el.hidden, false);
   assert.strictEqual(bar.el.textContent, 'Paused goal Keep the import tests green• 6s');

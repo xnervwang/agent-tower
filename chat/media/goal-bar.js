@@ -94,10 +94,11 @@
   background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); color: var(--vscode-foreground); font-size: 12px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
-.goal-bar .goal-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-bar .goal-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-bar .goal-label { font-weight: 600; }
 .goal-bar .goal-objective, .goal-bar .goal-figure { color: var(--vscode-descriptionForeground); }
 .goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+.goal-bar .goal-buttons { display: flex; gap: 4px; margin-left: auto; flex: none; }
 .goal-bar button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
   border: none; border-radius: 6px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer; }
 .goal-bar button:hover { background: var(--vscode-toolbar-hoverBackground); }
