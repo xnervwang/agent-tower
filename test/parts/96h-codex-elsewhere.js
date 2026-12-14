@@ -293,12 +293,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       fs.writeFileSync(path.join(planDir, `${P}.wakeup`), '{}');
       const e = use(make({ FAKE_CODEX_CHILD: `${P}:${C}`, FAKE_CODEX_PATHS: JSON.stringify({ [P]: fp, [C]: fc }) }));
       const said = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P, 'not-an-id'], { planDir }) : 'no describeDeletion';
-      eq(said, [{ sessionId: P, what: 'Codex\'s record of it and of its 1 sub-agent conversation, its work plan, its wake-up (1.5\u00a0KB)' }],
+      eq(said, [{ sessionId: P, what: 'the rollout and 1 sub-agent conversation, the work plan, the wake-up (1.5\u00a0KB)' }],
         'Delete... is told what goes: Codex\'s record of the conversation and its sub-agents with their size, and the work plan and wake-up in the folder given');
       locks(lockLine(1, 4801, C));
       const held = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P]) : [];
       unlessWindows('Delete... with a sub-agent open in the terminal interface', () => eq(held.map((x) => x.what),
-        ['Codex\'s record of it and of its 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],
+        ['the rollout and 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],
         'and that it is not deleted while a sub-agent is open elsewhere'));
       locks();
     }

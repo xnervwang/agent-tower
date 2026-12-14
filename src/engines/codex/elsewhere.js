@@ -40,10 +40,10 @@
  *                      it when it lets go) is told at once, so that a row whose conversation another process has just
  *                      opened is marked before it is clicked.
  *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
- *                      for the confirmation: Codex's record of it and of its sub-agents, with their size on disk, or
- *                      that Codex has none (one sent no message, which Codex never writes down), its work plan and
- *                      wake-up in `planDir` when the caller, which removes those, gives it, and a word when it or a
- *                      sub-agent is open elsewhere and so cannot be deleted now.
+ *                      for the confirmation: the rollout and how many sub-agent conversations,
+ *                      with their size on disk, or that Codex has none (one sent no message, which Codex never writes
+ *                      down), the work plan and the wake-up in `planDir` when the caller, which removes those, gives it,
+ *                      and a word when it or a sub-agent is open elsewhere and so cannot be deleted now.
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload).
@@ -314,10 +314,10 @@ function create(api) {
             else if (x === id && file) kept = false;
           }
           let what = !kept ? 'nothing of Codex\'s: it was never sent a message, so Codex keeps no record of it'
-            : subs.length ? `Codex's record of it and of its ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : 'Codex\'s record of it';
+            : `the rollout${subs.length ? ` and ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : ''}`;
           const side = [];
-          if (planDir && fs.existsSync(path.join(planDir, `${id}.json`))) side.push('its work plan');
-          if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('its wake-up');
+          if (planDir && fs.existsSync(path.join(planDir, `${id}.json`))) side.push('the work plan');
+          if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('the wake-up');
           if (side.length) what += `${kept ? ',' : '; and'} ${side.join(', ')}`;
           if (kept) what += ` (${sizeText(bytes)})`;
           for (const x of [id, ...subs]) {
