@@ -793,7 +793,7 @@
         {
           "command": "agentPlus.chat.archiveConversation",
           "when": "resourceScheme == agentpluschat-session && isWorkspaceTrusted",
-          "group": "1_agentPlus.chat@4"
+          "group": "1_agentPlus.chat@3"
         }
       ],
       "editor/title": [
