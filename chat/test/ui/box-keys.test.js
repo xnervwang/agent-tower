@@ -1,0 +1,56 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for two keys of the message box, as in Claude Code's panel: Up and Down in an empty box bring back the
+ * messages sent before, and Shift+Tab moves the permission mode on to the next one.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const C = require('../../media/composer.js');
+
+const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const H = ['first', 'second\nwith two lines', 'third'];
+
+test('Up in an empty box brings back the last message, then the ones before; Down goes back to the newest and the empty box', () => {
+  const up = (at, text, caret) => C.historyStep({ history: H, at, text, caret, dir: -1 });
+  const down = (at, text, caret) => C.historyStep({ history: H, at, text, caret, dir: 1 });
+  assert.deepEqual(up(3, '', 0), { at: 2, text: 'third' });
+  assert.deepEqual(up(2, 'third', 0), { at: 1, text: 'second\nwith two lines' });
+  assert.equal(up(1, 'second\nwith two lines', 15), null, 'Up below the first line moves the caret instead');
+  assert.deepEqual(up(1, 'second\nwith two lines', 3), { at: 0, text: 'first' });
+  assert.equal(up(0, 'first', 0), null, 'nothing before the first');
+  assert.deepEqual(down(0, 'first', 5), { at: 1, text: 'second\nwith two lines' });
+  assert.equal(down(1, 'second\nwith two lines', 2), null, 'Down above the last line moves the caret');
+  assert.deepEqual(down(2, 'third', 5), { at: 3, text: '' }, 'past the newest, the box is empty again');
+  assert.equal(down(3, '', 0), null, 'Down in an empty box does nothing');
+});
+
+test('Up and Down leave a box with words of its own alone', () => {
+  assert.equal(C.historyStep({ history: H, at: 3, text: 'typing', caret: 6, dir: -1 }), null);
+  assert.equal(C.historyStep({ history: H, at: 2, text: 'third, edited', caret: 0, dir: -1 }), null, 'a recalled message once edited');
+  assert.equal(C.historyStep({ history: [], at: 0, text: '', caret: 0, dir: -1 }), null, 'nothing sent yet');
+  assert.deepEqual(C.historyStep({ history: ['a', ' ', 'b'], at: 2, text: '', caret: 0, dir: -1 }), { at: 1, text: 'b' }, 'blank messages are skipped');
+});
+
+test('the page wires Up and Down to the messages you sent, and resets on typing and on sending', () => {
+  assert.match(PAGE, /return userEntries\.filter\(\(u\) => u\.item && !u\.item\.sender && !u\.item\.supervisor && !u\.item\.wakeup && !u\.item\.synthetic\)/, 'only your own messages');
+  assert.match(PAGE, /const step = C\.historyStep\(\{ history, at: recall\.at < 0 \? history\.length : recall\.at, text: input\.value, caret: input\.selectionStart, dir: e\.key === 'ArrowUp' \? -1 : 1, draft: recall\.draft \}\);/);
+  assert.match(PAGE, /&& input\.selectionStart === input\.selectionEnd\) \{/, 'not with text selected');
+  assert.match(PAGE, /if \(recall\.at >= 0 && input\.value !== \(sentTexts\(\)\[recall\.at\] \|\| ''\)\) recall\.at = -1;/);
+  assert.match(PAGE, /api\.postMessage\(msg\);\n\s*recall\.at = -1;/);
+});
+
+test('Shift+Tab moves the permission mode on to the next one, round to the first', () => {
+  assert.equal(C.nextMode(['default', 'acceptEdits', 'plan'], 'default'), 'acceptEdits');
+  assert.equal(C.nextMode(['default', 'acceptEdits', 'plan'], 'plan'), 'default');
+  assert.equal(C.nextMode(['default', 'acceptEdits'], 'gone'), 'default');
+  assert.equal(C.nextMode(['default'], 'default'), null, 'one mode, Shift+Tab moves the focus as usual');
+  assert.match(PAGE, /const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(\[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled\)\.map\(\(o\) => o\.value\), sel\.value\) : null;/);
+  assert.match(PAGE, /sel\.value = next;\n\s*sel\.dispatchEvent\(new Event\('change'\)\);/, 'as if picked in the pill');
+});

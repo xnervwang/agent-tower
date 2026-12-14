@@ -1174,6 +1174,13 @@
   const images = [];
   const selections = [];
   let picked = [];
+  /* The message Up and Down brought back into the box: its place among sentTexts() (-1 for none). */
+  const recall = { at: -1, draft: '' };
+  /* Your own messages in this conversation, oldest first, for Up and Down. */
+  function sentTexts() {
+    return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
+      .map((u) => String(u.item.text || '')).filter((t) => t.trim()).slice(-200);
+  }
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus', items, index, token, loading? }. */
   let menu = null;
@@ -5898,6 +5905,7 @@
     const mentions = CX ? CX.take(text) : [];
     if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
+    recall.at = -1;
     input.value = '';
     images.length = 0;
     selections.length = 0;
@@ -5919,6 +5927,33 @@
         menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         menu.moved = true;
         renderMenu();
+        return;
+      }
+    }
+    /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel. */
+    if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
+      const sel = optionSels.mode;
+      const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      if (next) {
+        e.preventDefault();
+        sel.value = next;
+        sel.dispatchEvent(new Event('change'));
+        return;
+      }
+    }
+    /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
+      && input.selectionStart === input.selectionEnd) {
+      const history = sentTexts();
+      const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir: e.key === 'ArrowUp' ? -1 : 1, draft: recall.draft });
+      if (step) {
+        e.preventDefault();
+        if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
+        recall.at = step.at;
+        input.value = step.text;
+        const end = e.key === 'ArrowUp' ? 0 : step.text.length;
+        input.setSelectionRange(end, end);
+        input.dispatchEvent(new Event('input'));
         return;
       }
     }
@@ -5961,6 +5996,8 @@
     paintMarks();
     paintSend();
     updateMenu();
+    /* Words typed into a message brought back with Up make it a new one. */
+    if (recall.at >= 0 && input.value !== (sentTexts()[recall.at] || '')) recall.at = -1;
   });
   input.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMenu();
