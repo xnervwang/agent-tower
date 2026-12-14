@@ -960,6 +960,14 @@ function childStep(c, e) {
   return { ...c, entries, dropped, last: oneLine(lastLine, 160) };
 }
 
+/* The running subagent whose own call `toolId` is, as { childId, title }, or null: a request it makes names that call
+   (Claude Code's), not the subagent. */
+function childAsking(s, toolId) {
+  if (typeof toolId !== 'string' || !toolId) return null;
+  const c = Object.values(s.children || {}).find((x) => x && x.status === 'running' && x.entries.some((e) => e.kind === 'tool' && e.id === toolId));
+  return c ? { childId: c.childId, title: String(c.title || '') } : null;
+}
+
 function toolItemOf(s, toolId) {
   if (!toolId) return null;
   const id = s.turn && s.turn.tools[toolId];
@@ -1647,12 +1655,14 @@ function reduce(s, ev, now) {
       const change = whole || (call && call.change) || null;
       /* What the call says it does: the request's own description, or else that of the call it asks for. */
       const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
+      /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
+      const from = subagentOf(ev) || (named ? null : childAsking(s, ev.toolId));
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
-        ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+        ...(from ? { subagent: from } : {}),
       });
       s = { ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } };
       if (asking) s = replace(s, asking, { permissionItem: r.id });

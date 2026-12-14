@@ -6095,8 +6095,11 @@
     if (AGENT !== 'Codex') {
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
          ended one how it ended, how long it ran and its tokens. */
-      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow()));
-      const c = mapCard('subagent', subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      const waiting = !e.ended && subWaiting(e);
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
+      const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
+      if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
       c.dataset.detail = e.key;
       return c;
     }
@@ -6112,6 +6115,9 @@
     return c;
   }
   const subDot = (e) => (!e.ended ? e.dot || 'working' : e.status === 'failed' ? 'failed' : 'idle');
+  /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
+  const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
+    && n.item.subagent && n.item.subagent.childId === e.id);
   /* How a subagent that ended ended, and how long ago: "finished · 5m ago". */
   /* The call in the log a subagent was started by, and its steps there (view-model childView): a call's `child`, or the
      subagent's own row. */

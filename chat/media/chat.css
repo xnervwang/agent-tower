@@ -4541,6 +4541,15 @@ button.ctx-compact {
 .map-dot.dot-waiting {
   background: var(--vscode-charts-red, #ef4444);
 }
+/* A card's state word kept for a screen reader while its step shows instead (chat.js subItem). */
+.map-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
 /* A wake-up that will be sent is orange; a paused one, and the goal, grey. */
 .map-dot.dot-timer {
   background: var(--vscode-charts-orange);
