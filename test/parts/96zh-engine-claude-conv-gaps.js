@@ -148,6 +148,96 @@ module.exports = async ({ eq, tmp, root }) => {
     c.dispose();
   }
 
+  /* While the message that took the file waits in the program's queue, the next one takes it too; taking that message
+     back leaves the file to the next. */
+  {
+    /* A stand-in that holds each turn until release(), queues what comes meanwhile, and takes a queued message back. */
+    const queuing = () => {
+      const starts = [];
+      let release = () => {};
+      const spawn = (command, args) => {
+        const c = new EventEmitter();
+        c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.pid = 62000 + starts.length;
+        const seen = [], queue = [];
+        let busy = false;
+        const out = (m) => { if (!c.stdout.writableEnded) c.stdout.write(`${JSON.stringify(m)}\n`); };
+        const answer = (id, response) => out({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
+        const run = (m) => {
+          busy = true;
+          out({ type: 'command_lifecycle', command_uuid: m.uuid, state: 'started', session_id: SID });
+          out({ type: 'system', subtype: 'init', session_id: SID, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd: '/w', capabilities: ['lifecycle_idle_v1'] });
+          out({ type: 'user', message: m.message, session_id: SID, parent_tool_use_id: null, uuid: m.uuid, isReplay: true });
+          release = () => {
+            out({ type: 'assistant', message: { model: 'claude-fake-1', id: `m-${m.uuid}`, role: 'assistant', content: [{ type: 'text', text: 'ok' }] }, parent_tool_use_id: null, session_id: SID });
+            out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
+            busy = false;
+            if (queue.length) run(queue.shift());
+          };
+        };
+        let buf = '';
+        c.stdin.on('data', (d) => {
+          buf += d;
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const m = JSON.parse(buf.slice(0, i));
+            buf = buf.slice(i + 1);
+            seen.push(m);
+            const sub = m.type === 'control_request' ? m.request.subtype : '';
+            if (sub === 'initialize') answer(m.request_id, { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'default' });
+            else if (sub === 'get_settings') answer(m.request_id, { applied: { model: 'claude-fake-1', effort: 'medium' }, effective: {} });
+            else if (sub === 'cancel_async_message') {
+              const at = queue.findIndex((q) => q.uuid === m.request.message_uuid);
+              if (at >= 0) queue.splice(at, 1);
+              answer(m.request_id, { cancelled: at >= 0 });
+              if (at >= 0) out({ type: 'command_lifecycle', command_uuid: m.request.message_uuid, state: 'cancelled', session_id: SID });
+            } else if (sub) answer(m.request_id, {});
+            else if (m.type === 'user') {
+              if (busy) { queue.push(m); out({ type: 'command_lifecycle', command_uuid: m.uuid, state: 'queued', session_id: SID }); } else run(m);
+            }
+          }
+        });
+        c.stdin.on('finish', () => { c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', 0, null)); });
+        c.kill = () => { c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', null, 'SIGTERM')); };
+        starts.push({ args, seen });
+        return c;
+      };
+      return { spawn, starts, release: () => release() };
+    };
+    const until = async (test, what) => { for (let n = 0; n < 200; n++) { if (test()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`${what} did not happen`); };
+    const fake = queuing();
+    const c = conversation(fake);
+    const queuedNow = () => c.queued().map((q) => q.text);
+    const cli = { files: [{ path: '/w/cli.py', name: 'cli.py', opened: true }] };
+    const readme = { files: [{ path: '/w/README.md', name: 'README.md', opened: true }] };
+    const zero = c.send('Zero.');
+    await until(() => c.status === 'working' && fake.starts.length, 'the first turn');
+    const one = c.send('One.', cli);
+    await until(() => queuedNow().includes('One.'), 'queueing One');
+    const two = c.send('Two.', cli);
+    await until(() => queuedNow().includes('Two.'), 'queueing Two');
+    const idOf = (t) => c.queued().find((q) => q.text === t).messageId;
+    eq(await c.takeBack(idOf('One.')), true, 'a queued message is taken back');
+    fake.release();
+    await withTimeout(zero, 5000, 'the first turn');
+    await until(() => c.status === 'working', 'the turn of Two');
+    fake.release();
+    await withTimeout(two, 5000, 'the turn of Two');
+    eq(await one, null, 'and the message taken back never runs');
+    await withTimeout((async () => { const p = c.send('Three.', cli); await until(() => c.status === 'working', 'the turn of Three'); fake.release(); return p; })(), 5000, 'the turn of Three');
+    const four = c.send('Four.');
+    await until(() => c.status === 'working', 'the turn of Four');
+    const five = c.send('Five.', readme);
+    await until(() => queuedNow().includes('Five.'), 'queueing Five');
+    eq(await c.takeBack(c.queued().find((q) => q.text === 'Five.').messageId), true, 'the one that took the new file is taken back');
+    fake.release();
+    await withTimeout(four, 5000, 'the turn of Four');
+    eq(await five, null, 'it never runs');
+    await withTimeout((async () => { const p = c.send('Six.', readme); await until(() => c.status === 'working', 'the turn of Six'); fake.release(); return p; })(), 5000, 'the turn of Six');
+    eq(ideOf(fake), ['-', 'ide_opened_file /w/cli.py', 'ide_opened_file /w/cli.py', '-', '-', 'ide_opened_file /w/README.md', 'ide_opened_file /w/README.md'],
+      'a message takes the file again while the one that took it waits to be taken back, not once that one has run; taking back the last one that took it leaves the file to the next');
+    c.dispose();
+  }
+
   /* ---------- a model switched from the model menu ---------- */
   {
     const m = mapper();

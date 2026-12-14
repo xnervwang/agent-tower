@@ -994,10 +994,13 @@ function createConversation(opts) {
 
   /*
    * The editor's file a message takes by itself (`opened`, contentOf()) goes with it only when it differs from the one
-   * the conversation sent last, as Claude Code's own panel sends it; a slash command takes none. `extra` without the
-   * one that does not go, and the key of the one that does (null for none).
+   * the conversation sent last, or while the message that last took it waits in the program's queue, where it can
+   * still be taken back, as Claude Code's own panel sends it; a slash command takes none. `extra` without the one that
+   * does not go, and the key of the one that does (null for none).
    */
   let ideSent = '';
+  /* The message that last took the editor's file. */
+  let ideCarrier = null;
   const withIde = (text, extra) => {
     const ex = Array.isArray(extra) ? { images: extra } : extra || {};
     const files = Array.isArray(ex.files) ? ex.files : [];
@@ -1006,18 +1009,22 @@ function createConversation(opts) {
     const f = opened[0];
     const rest = files.filter((x) => !opened.includes(x));
     const key = JSON.stringify([f.path, f.startLine || 0, f.endLine || 0, typeof f.text === 'string' ? f.text : null]);
-    if (/^\s*\//.test(String(text || '')) || key === ideSent) return { extra: { ...ex, files: rest }, ide: null };
+    const waits = !!ideCarrier && !ideCarrier.taken && queuedIds.has(ideCarrier.uuid);
+    if (/^\s*\//.test(String(text || '')) || (key === ideSent && !waits)) return { extra: { ...ex, files: rest }, ide: null };
     ideSent = key;
     return { extra: { ...ex, files: [f, ...rest] }, ide: key };
   };
-  /* A message that took the editor's file did not reach the program: the next message takes it again. */
-  const ideLost = (e) => { if (e && e.ide && e.ide === ideSent) ideSent = ''; };
+  /* The message that last took the editor's file did not reach the program, or was taken back: the next message takes
+     it again. */
+  const ideLost = (e) => { if (e && e === ideCarrier) { ideSent = ''; ideCarrier = null; } };
 
   conv.send = (text, extra) => new Promise((finish) => {
     const { extra: ex, ide } = withIde(text, extra);
     const { blocks, attachments } = contentOf(text, ex);
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
-    deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false, ide });
+    const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    if (ide) ideCarrier = e;
+    deliver(e);
   });
 
   /*
