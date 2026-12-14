@@ -9,7 +9,8 @@
  * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
  * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
  * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, the
- * list of /approve, and the rows of automatic review folded into each turn's Worked for. The host's side is
+ * list of /approve, the rows of automatic review folded into each turn's Worked for, and the agent map's Background
+ * processes with Stop all background terminals. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -254,6 +255,10 @@
         : `Auto-review denied ${n} actions. View the actions and why they were denied.`,
     };
   }
+
+  /* The agent map's section of the commands Codex still runs after their turn, as Codex's overview panel names it. */
+  const TERMINALS_NOTE = 'The commands Codex still runs after their turn. Stop all background terminals, on a card, stops every one of them; '
+    + 'Stop stops that one. Click one to show it in the conversation.';
 
   /* What /approve's list says above the denied actions, in Codex's words. */
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
@@ -667,6 +672,43 @@
       placeFolds(entries);
     }
 
+    /* ---- the agent map's Background processes ---- */
+
+    /* Each card of a command Codex still runs after its turn gets Stop all background terminals, as on Codex's overview
+       panel: a stop button shown while the pointer is over the card or the focus in it, which stops every one of them.
+       While they are being stopped every such button is disabled, the one pressed spinning; a failure is said. The
+       card's own Stop still stops that one alone. */
+    let stoppingAll = '';
+    const stopAllButtons = new Set();
+    function paintStopAll(b) {
+      b.disabled = !!stoppingAll;
+      b.classList.toggle('busy', stoppingAll === b.dataset.key);
+      b.glyph.className = stoppingAll === b.dataset.key ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-debug-stop';
+    }
+    function withStopAll(item, key) {
+      const acts = [...(item.children || [])].find((c) => c && c.classList && c.classList.contains('map-acts'));
+      if (!acts) return item;
+      const b = el('button', 'map-act cx-stop-all');
+      b.type = 'button';
+      b.dataset.key = String(key || '');
+      b.title = 'Stop all background terminals';
+      b.setAttribute('aria-label', 'Stop all background terminals');
+      b.glyph = icon('debug-stop');
+      b.append(b.glyph);
+      b.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (stoppingAll) return;
+        stoppingAll = b.dataset.key || 'all';
+        for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
+        paintStopAll(b);
+        api.postMessage({ type: 'codexStopAll' });
+      });
+      stopAllButtons.add(b);
+      paintStopAll(b);
+      acts.append(b);
+      return item;
+    }
+
     /* ---- the /status box ---- */
 
     let statusBox = null;
@@ -830,6 +872,8 @@
       fillOther,
       paintTimeline,
       tickTimeline,
+      withStopAll,
+      TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
       openFirst,
@@ -866,6 +910,10 @@
         } else if (m.type === 'codexDenials') {
           const items = (Array.isArray(m.denials) ? m.denials : []).filter((d) => d && d.reviewId);
           if (items.length && typeof deps.openMenu === 'function') deps.openMenu({ kind: 'approve', items, index: 0 });
+        } else if (m.type === 'codexStopAllDone') {
+          stoppingAll = '';
+          for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
+          if (m.ok !== true) deps.showNote(`Unable to stop background terminals${m.said ? `: ${m.said}` : ''}`);
         } else if (m.type === 'codexNudge') {
           nudgeOff = m.off === true;
           paintNudges();

@@ -448,3 +448,16 @@
 body.focus-view .cx-worked {
   display: none;
 }
+
+/* Stop all background terminals on a card of the agent map's Background processes: shown while the pointer is over
+   the card or the focus in it, as on Codex's overview panel, and while it spins. */
+.map-item .cx-stop-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  opacity: 0;
+}
+.map-item:hover .cx-stop-all, .map-item:focus-within .cx-stop-all, .map-item .cx-stop-all.busy {
+  opacity: 1;
+}

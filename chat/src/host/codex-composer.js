@@ -26,11 +26,14 @@
  *   approvals    Open link of a server's Action required card opens its https page in the browser; Keep manual
  *                approvals on the suggestion of Approve for me is kept in the extension's global state, for every
  *                conversation
+ *   stop all     Stop all background terminals on the agent map stops every command Codex still runs after its turn
+ *                (stopAllBackground)
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
- * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff' and 'codexApproveDenied', and hears 'codexSkills',
+ * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied' and 'codexStopAll', and hears 'codexSkills',
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
- * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge' and 'codexDenials'.
+ * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexNudge', 'codexDenials' and
+ * 'codexStopAllDone'.
  */
 const path = require('path');
 const brand = require('../brand');
@@ -236,9 +239,11 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
      is recorded or a turn ends; the page's commands change when the conversation comes to have some or none. */
   let denials = [];
   let readingDenials = null;
+  let denialsAgain = false;
+  /* A read asked for while one is under way is made once that one is over, so the last change is not missed. */
   async function readDenials() {
     if (disposed || typeof conversation.deniedReviews !== 'function') return denials;
-    if (readingDenials) return readingDenials;
+    if (readingDenials) { denialsAgain = true; return readingDenials; }
     const had = denials.length > 0;
     readingDenials = (async () => {
       try { denials = denialsForPage(await conversation.deniedReviews()); } catch (err) { log(`denied reviews of ${sid()}: ${messageOf(err)}`); }
@@ -246,6 +251,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     })();
     try { await readingDenials; } finally { readingDenials = null; }
     if (!disposed && had !== denials.length > 0) { try { onCommands(); } catch (_) { /* the page has gone */ } }
+    if (denialsAgain) { denialsAgain = false; return readDenials(); }
     return denials;
   }
   async function showDenials() {
@@ -263,6 +269,15 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     await readDenials();
   }
 
+  async function stopAll() {
+    let r;
+    try {
+      r = typeof conversation.stopAllBackground === 'function' ? await conversation.stopAllBackground()
+        : { ok: false, said: 'This Codex cannot stop the commands it left running.' };
+    } catch (err) { r = { ok: false, said: messageOf(err) }; }
+    say({ type: 'codexStopAllDone', ok: !!(r && r.ok === true), said: str(r && r.said, MAX_TEXT) });
+  }
+
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
   let offConv = null;
   if (conversation && typeof conversation.on === 'function') {
@@ -272,7 +287,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           const model = String((typeof conversation.getModel === 'function' && conversation.getModel()) || '');
           if (model !== upgradeOf) { readUpgrade(); readOffers(); }
         }
-        if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) readDenials();
+        /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
+        if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
@@ -426,6 +442,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         readDenials();
         return true;
       }
+      /* Stop all background terminals on the agent map: every command Codex still runs after its turn is stopped. */
+      if (msg.type === 'codexStopAll') { stopAll(); return true; }
       /* An action picked in /approve's list: Codex records the approval, and lets the model retry it once. */
       if (msg.type === 'codexApproveDenied') {
         const id = str(msg.reviewId, 200);

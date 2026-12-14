@@ -379,3 +379,57 @@ test('chat.js tells the part whether a turn runs and asks it to tick with the st
   assert.match(PAGE, /busy: \(\) => !!head && head\.status !== 'idle', now: \(\) => hostNow\(\), secs: seconds,/);
   assert.match(PAGE, /function renderStatus\(\) \{\n {4}if \(view\.focus\) tickFocusLines\(\);\n {4}if \(CX\) CX\.tickTimeline\(\);/);
 });
+
+/* A card of the agent map as chat.js makes it: the card, then its buttons. */
+function mapItem(key) {
+  const w = el('div', 'map-item');
+  w.dataset.key = key;
+  const acts = el('div', 'map-acts');
+  acts.append(el('button', 'map-act map-stop', 'Stop'));
+  w.append(el('div', 'map-card'), acts);
+  return w;
+}
+
+test('each background terminal\'s card gets Stop all background terminals, which stops every one of them', () => {
+  const { part, posted, notes } = makePart();
+  const box = el('div', 'map-body');
+  const a = part.withStopAll(mapItem('command:c1'), 'command:c1');
+  const b = part.withStopAll(mapItem('command:c2'), 'command:c2');
+  box.append(a, b);
+  const btn = (w) => w.find((c) => c.classList.contains('cx-stop-all'));
+  assert.equal(btn(a).getAttribute('aria-label'), 'Stop all background terminals');
+  assert.equal(byText(a, 'Stop') != null, true, 'the card\'s own Stop stays');
+  btn(b).click();
+  assert.deepEqual(posted.filter((m) => m.type === 'codexStopAll'), [{ type: 'codexStopAll' }]);
+  assert.deepEqual([btn(a).disabled, btn(b).disabled, btn(b).classList.contains('busy'), btn(a).classList.contains('busy')], [true, true, true, false],
+    'every one is disabled while they stop, the one pressed spinning');
+  btn(a).click();
+  assert.equal(posted.filter((m) => m.type === 'codexStopAll').length, 1, 'once');
+  const c = part.withStopAll(mapItem('command:c1'), 'command:c1');
+  assert.equal(btn(c).disabled, true, 'a card drawn again meanwhile is disabled too');
+  part.onMessage({ type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' });
+  assert.deepEqual(notes, ['Unable to stop background terminals: This Codex cannot stop the commands it left running.']);
+  assert.equal(btn(a).disabled, false, 'usable again');
+  part.onMessage({ type: 'codexStopAllDone', ok: true, said: '' });
+  assert.equal(notes.length, 1, 'nothing said when they stopped');
+});
+
+test('the host stops them all through the conversation', async () => {
+  let asked = 0;
+  const h = hostWith({ stopAllBackground: async () => { asked++; return { ok: true, said: '' }; } });
+  h.part.onMessage({ type: 'codexStopAll' });
+  await settle();
+  assert.deepEqual([asked, h.said.filter((m) => m.type === 'codexStopAllDone')], [1, [{ type: 'codexStopAllDone', ok: true, said: '' }]]);
+  const none = hostWith({});
+  none.part.onMessage({ type: 'codexStopAll' });
+  await settle();
+  assert.deepEqual(none.said.filter((m) => m.type === 'codexStopAllDone'), [{ type: 'codexStopAllDone', ok: false, said: 'This Codex cannot stop the commands it left running.' }]);
+  h.part.dispose();
+  none.part.dispose();
+});
+
+test('chat.js lists a Codex conversation\'s background terminals under Background processes, each card with Stop all', () => {
+  assert.match(PAGE, /const terminals = CX \? listOf\(m\.background\)\.filter\(\(e\) => e\.kind === 'command'\) : \[\];/);
+  assert.match(PAGE, /mapSection\('map-terminals', 'Background processes', terminals\.length, CX\.TERMINALS_NOTE, terminals\.map\(\(e\) => CX\.withStopAll\(workItem\(e\), e\.key\)\)\)/);
+  assert.ok(PAGE.indexOf("'map-terminals', 'Background processes'") < PAGE.indexOf("'map-work', 'Work left running'"), 'next to the subagents, as on Codex\'s panel');
+});
