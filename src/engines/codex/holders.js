@@ -21,7 +21,10 @@
  * whether a process has its id, and a window that was killed or crashed never says it is closing, so once the system
  * gave its id to another process its record would count as a window keeping its conversations open. Each window
  * therefore writes its record again every RECORD_BEAT_MS while its engine runs, and off Linux a record not written for
- * RECORD_STALE_MS is of a window that has gone.
+ * RECORD_STALE_MS is of a window that has gone. When the whole machine has slept, as a laptop with its lid shut, every
+ * record is as old as the sleep, and the window that reads first after waking would take the others for gone before
+ * their turn to write came; so a window that finds it has just woken writes its own record again and, for a beat, takes
+ * another window for gone only when no process has its extension host's id (recordRuns `waking`, elsewhere.js).
  *
  * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
  * Machines that share a home folder over NFS share the storage folder too, and a process id, /proc and the lock list
@@ -223,8 +226,10 @@ function dropFlatRecords(dir, { now = Date.now() } = {}) {
 }
 
 /* Whether the window of record `rec` runs, where there is no /proc: `alive(pid)` says a process has its id, and the
-   record was written in the last RECORD_STALE_MS. */
-const recordRuns = (rec, alive, now = Date.now()) => !!rec && now - rec.at < RECORD_STALE_MS && !!alive(rec.pid);
+   record was written in the last RECORD_STALE_MS. While the window reading it has just woken with the machine
+   (`waking`), the record's age is not held against it: the window that wrote it slept as long, and its turn to write it
+   again may not have come yet. */
+const recordRuns = (rec, alive, now = Date.now(), { waking = false } = {}) => !!rec && (waking || now - rec.at < RECORD_STALE_MS) && !!alive(rec.pid);
 
 /* Whether the window of record `rec` is letting `threadId` go: it is stopping, or it let the conversation go lately and
    has not opened it again. */
@@ -319,12 +324,13 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
  *   codexHome, proc, exclude, stat, readFile   as for lockHolders(); `text` a lock list already read
  *   hostPid, hosts                             this extension host, and the folder of the host records ('' for none)
  *   alive(pid)                                 whether a process runs, where there is no /proc (pidAlive)
+ *   now, waking                                the time, and whether this window has just woken with the machine
  * Without a lock list, an id a live record has open is in that window, and one a record let go lately, or that the
  * record of a gone or stopping host has open, is being let go. A record is live while a process has its extension host's
- * id and it was written in the last RECORD_STALE_MS (recordRuns).
+ * id and it was written in the last RECORD_STALE_MS, or whatever its age while this window has just woken (recordRuns).
  */
 function holderOfThread(threadId, opts = {}) {
-  const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive } = opts;
+  const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive, waking = false } = opts;
   const id = String(threadId || '').toLowerCase();
   let pids;
   if (typeof opts.text === 'string') pids = holdersIn(opts.text, id, opts);
@@ -342,7 +348,7 @@ function holderOfThread(threadId, opts = {}) {
     place: kind === 'agentTower' ? { kind: 'vscode', label: 'Agent Tower in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
   for (const rec of readHostRecords(hosts)) {
     const mine = rec.pid === Number(hostPid);
-    if (!mine && rec.open.includes(id)) return ofRecord(rec, !recordRuns(rec, alive, now) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');
+    if (!mine && rec.open.includes(id)) return ofRecord(rec, !recordRuns(rec, alive, now, { waking }) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');
     if (!rec.open.includes(id) && Number.isFinite(rec.closed[id]) && now - rec.closed[id] < LET_GO_MS) return ofRecord(rec, mine ? 'agentTowerHere' : 'agentTowerLeaving');
   }
   return null;
