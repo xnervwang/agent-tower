@@ -110,3 +110,26 @@ test('the page has goal mode with Codex\'s words, sends its words as the goal, a
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setGoal', objective \}\);/);
   assert.match(PAGE, /entry\.goalMark = el\('div', 'sent-goal', T\.GOAL_SENT\);/);
 });
+
+test('the goal bar\'s Edit opens the page\'s Edit goal box with the objective, whose Save sets it without asking', async () => {
+  let ran = 0;
+  const { panel, conv, chat, asked } = setup(goal('active', 'Make every test pass'));
+  chat.runPageCommand = () => { ran++; };
+  try {
+    conv.emit({ type: 'userMessage', text: 'hi', at: 1 });
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'pageCommand', name: 'goal', text: '' });
+    await until(() => panel.posted.some((m) => m.type === 'editGoal'));
+    assert.equal(panel.posted.filter((m) => m.type === 'editGoal').pop().objective, 'Make every test pass');
+    assert.equal(ran, 0, 'not the host\'s input box');
+    panel.fromPage({ type: 'setGoal', objective: 'Make every test pass, and lint', edit: true });
+    await until(() => conv.calls.length);
+    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Make every test pass, and lint', status: 'active' }]]);
+    assert.deepEqual(asked, [], 'Edit goal changes the goal it opened on, with no question');
+  } finally { chat.dispose(); }
+  assert.match(PAGE, /box\.append\(el\('div', 'goal-edit-title', 'Edit goal'\), area, row\);/);
+  assert.match(PAGE, /const cancel = el\('button', 'secondary goal-edit-cancel', 'Cancel'\);/);
+  assert.match(PAGE, /const save = el\('button', 'primary goal-edit-save', 'Save'\);/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'setGoal', objective: area\.value\.trim\(\), edit: true \}\);/);
+  assert.match(PAGE, /\} else if \(m\.type === 'editGoal'\) \{\n\s*openGoalEdit\(m\.objective\);/);
+});

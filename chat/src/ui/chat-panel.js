@@ -1363,7 +1363,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
-        this.setGoalFromPage(typeof msg.objective === 'string' ? msg.objective.slice(0, 20000) : '').catch((err) => this.showError(err));
+        this.setGoalFromPage(typeof msg.objective === 'string' ? msg.objective.slice(0, 20000) : '', { edit: msg.edit === true }).catch((err) => this.showError(err));
         break;
       /* Edit message on your latest message: Codex drops it and what came after, and sends it again with these words. */
       case 'editMessage':
@@ -1641,6 +1641,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         const name = String(msg.name || '');
         /* A command with `args` gets the words typed after it. */
         const words = typeof msg.text === 'string' ? msg.text.slice(0, PAGE_COMMAND_TEXT_MAX) : undefined;
+        /* /goal without words in a Codex conversation (the goal bar's Edit) opens the page's own Edit goal box, as Codex's
+           page has it, with the objective the goal has now. */
+        if (name === 'goal' && !String(words || '').trim() && typeof this.conversation.setGoal === 'function') {
+          Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).catch(() => null)
+            .then((g) => this.post({ type: 'editGoal', objective: g && typeof g.objective === 'string' ? g.objective : '' }));
+          break;
+        }
         if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
@@ -1706,10 +1713,12 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   /* Sets the goal from the page as Codex's own page does: asks first when the conversation works toward another, and in
      a conversation with no message yet sends /goal <objective> as its first one before setting it. */
-  async setGoalFromPage(objective) {
+  async setGoalFromPage(objective, { edit = false } = {}) {
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
+    /* Edit goal's Save changes the goal it was opened on. */
+    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
     let now = null;
     try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {

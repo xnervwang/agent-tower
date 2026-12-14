@@ -2186,6 +2186,52 @@
     placeholder();
     if (goalMode) input.focus();
   }
+  /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
+     sets it as the goal and makes it active. Esc or a click outside the box cancels. */
+  let goalEdit = null;
+  function openGoalEdit(objective) {
+    if (!goalEdit) {
+      const cover = el('div', 'goal-edit-cover');
+      cover.hidden = true;
+      const box = el('div', 'goal-edit');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Edit goal');
+      const area = el('textarea', 'goal-edit-text');
+      area.placeholder = T.GOAL_PLACEHOLDER;
+      area.rows = 4;
+      const cancel = el('button', 'secondary goal-edit-cancel', 'Cancel');
+      cancel.type = 'button';
+      const save = el('button', 'primary goal-edit-save', 'Save');
+      save.type = 'button';
+      const row = el('div', 'edit-actions');
+      row.append(cancel, save);
+      box.append(el('div', 'goal-edit-title', 'Edit goal'), area, row);
+      cover.append(box);
+      document.body.append(cover);
+      const close = () => { cover.hidden = true; input.focus(); };
+      const go = () => {
+        if (!area.value.trim()) return;
+        api.postMessage({ type: 'setGoal', objective: area.value.trim(), edit: true });
+        close();
+      };
+      cancel.addEventListener('click', close);
+      save.addEventListener('click', go);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
+      area.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
+      });
+      area.addEventListener('input', () => { save.disabled = !area.value.trim(); });
+      goalEdit = { cover, area, save };
+    }
+    goalEdit.area.value = String(objective || '');
+    goalEdit.save.disabled = !goalEdit.area.value.trim();
+    goalEdit.cover.hidden = false;
+    goalEdit.area.focus();
+    goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
+  }
   /* A message of yours that set the goal (/goal <objective>) says so under it, as on Codex's own page. */
   function paintSentGoal(entry, item) {
     const on = AGENT === 'Codex' && T.sentAsGoal(item.text);
@@ -4853,7 +4899,11 @@
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
       })()).map((e) => ({ name: e.item.name, at: e.item.at }));
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
-      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}${clockWords ? ` · ${clockWords}` : ''}`;
+      /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
+         with the turn's figures, as Codex Plus hides them. */
+      const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
+      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'),
+        ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
 
@@ -6157,6 +6207,8 @@
       applyParent(m);
     } else if (m.type === 'editFailed') {
       editFailed(m);
+    } else if (m.type === 'editGoal') {
+      openGoalEdit(m.objective);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);

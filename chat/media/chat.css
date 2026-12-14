@@ -2547,6 +2547,53 @@ body.vscode-light .rail-btn {
   border: 1px solid var(--vscode-focusBorder);
   border-radius: 6px;
 }
+/* Edit goal (chat.js openGoalEdit): a box over the dimmed page. */
+.goal-edit-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 70%, transparent);
+}
+.goal-edit-cover[hidden] {
+  display: none;
+}
+.goal-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 480px);
+  padding: 12px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.goal-edit-title {
+  font-weight: 600;
+}
+.goal-edit-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+}
+.goal-edit-text:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+/* agentTower.chat.turnFigures off hides the tool in front and the calls still running from the working line too. */
+body[data-off~="turnFigures"] .tool-clock {
+  display: none;
+}
 .goal-chip {
   display: inline-flex;
   width: fit-content;
