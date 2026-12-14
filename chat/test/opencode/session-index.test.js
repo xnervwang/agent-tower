@@ -147,7 +147,8 @@ function twoWindows(t, clock = { at: 1e12 }) {
   let writes = 0;
   const execFile = (file, args, opts, cb) => {
     calls.push(args);
-    fs.writeFileSync(db, 'x'.repeat(2 + (++writes % 7)));
+    /* A size it never had, so that each write is a stamp of its own however coarse the file system's clock is. */
+    fs.writeFileSync(db, 'x'.repeat(2 + ++writes));
     setImmediate(() => cb(null, JSON.stringify(args[1] === 'session.list' ? { data: [row('ses_a', '/w', { created: 1 })], cursor: { next: null } } : { data: { cost: 0 } }), ''));
   };
   const make = () => createSessionIndex({ found: () => ({ path: '/fake/opencode', version: { major: 2 } }), paths: async () => ({ state, db }), execFile,
@@ -251,7 +252,8 @@ function sharedWindows(t, clock = { at: 1e12 }) {
   const execFile = (file, args, opts, cb) => {
     calls.push(args);
     const answer = () => {
-      fs.writeFileSync(db, 'x'.repeat(2 + (++leases % 7)));
+      /* A size it never had: two writes in one tick of the file system's clock with one size would be one stamp. */
+      fs.writeFileSync(db, 'x'.repeat(2 + ++leases));
       cb(null, JSON.stringify(args[1] === 'session.list' ? { data: [row('ses_a', '/w', { created: 1 }, { title: ctl.title })], cursor: { next: null } } : { data: { cost: ++ctl.cost } }), '');
     };
     if (ctl.manual) runs.push({ args, answer }); else setImmediate(answer);
