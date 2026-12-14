@@ -5,21 +5,25 @@
 'use strict';
 /*
  * What a Codex conversation shows of the work it leaves to others and of the turns nobody typed, against the stand-in
- * app-server: a notice turn from sendNotice() (src/engines/codex/conversation.js), live and replayed.
+ * app-server: a notice turn from sendNotice() (src/engines/codex/conversation.js), live and replayed; and a sub-agent
+ * the conversation leaves working after its turn (test/fake-codex/agents.js), its end that Codex reports in that ended
+ * turn, and the list of sub-agents for the agent map (src/engines/codex/subagents.js).
  */
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createEngine } = require(path.join(dir, 'index.js'));
   const { NOTICE_HEAD, markNotices } = require(path.join(dir, 'conversation.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const log = path.join(tmp('codex-agents'), 'requests.jsonl');
+  const extra = path.join(root, 'test', 'fake-codex', 'agents.js');
+  const until = async (test) => { for (let i = 0; i < 200 && !(await test()); i++) await wait(10); return test(); };
   const engine = createEngine({
     log: () => {},
-    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log } }],
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra } }],
     env: process.env,
   });
   const drawn = (events) => events.reduce((s, ev) => vm.reduce(s, ev, 1797000100000), vm.initialState()).items
@@ -45,6 +49,32 @@ module.exports = async ({ eq, tmp, root }) => {
       'replayed, a notice moves before the turn it started, as it came live');
     eq(drawn(replay), [['user', '', 'Hi'], ['aside', 'Agent Tower notice', 'a command ended.']],
       'and the page draws it the same way, with no line about a goal');
+
+    /* ── a sub-agent left working after its turn ── */
+    const parent = await engine.createSession('/w', {});
+    const pev = [];
+    parent.on((ev) => pev.push(ev));
+    const changes = [];
+    const off = engine.onDidChangeSubagents((ev) => changes.push(ev.sessionId));
+    const ended = await parent.send('spawn');
+    const kid = (pev.find((e) => e.type === 'subagent') || {}).childId;
+    const cards = async () => (await parent.subagents()).map((c) => [c.title, c.dot]);
+    eq([ended.reason, await cards(), changes.includes(parent.id)], ['endTurn', [['Boyle', 'working']], true],
+      'a sub-agent still working after the turn is listed by the nickname Codex gave it, working, and the map is told');
+    await parent._server.request('test/childWaits', { threadId: parent.id });
+    eq(await until(async () => JSON.stringify(await cards()) === JSON.stringify([['Boyle', 'waiting']])), true, 'one waiting for an approval is waiting');
+    const before = pev.length;
+    await parent._server.request('test/childDone', { threadId: parent.id });
+    await until(() => pev.slice(before).some((e) => e.type === 'subagent' && e.status === 'done'));
+    const late = pev.slice(before).filter((e) => e.type !== 'pending').map((e) => [e.type, e.childId === kid, e.status || '']);
+    eq(late, [['subagent', true, 'done']], 'its end, which Codex reports in the turn that already ended, is a subagent event');
+    const page = pev.reduce((st, ev) => vm.reduce(st, ev, 1797000400000), vm.initialState());
+    const shown = page.items.find((it) => it.kind === 'subagent' || (it.kind === 'tool' && it.child));
+    eq([vm.head(page).status, shown && (shown.child || shown).status], ['idle', 'done'], 'and the page shows it done, not running');
+    const done = await parent.subagents();
+    eq([done.map((c) => [c.title, c.dot]), done[0].lastActiveMs >= 1797000300000], [[['Boyle', 'stopped']], true],
+      'a finished sub-agent stays in the list, stopped, with when it was last active');
+    off.dispose();
   } finally {
     await engine.dispose();
   }

@@ -602,6 +602,15 @@ function create(api) {
         },
       };
     },
+    /* For subagents.js: whether a command conversation `id` started still runs outside Codex, as the last reading of
+       the machine found it; a reading older than ROW_MS is renewed for the next ask. */
+    leftRunningOf(id) {
+      if (!can) return false;
+      const r = latest();
+      if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
+      const b = r && r.found.get(String(id || '').toLowerCase());
+      return !!(b && (b.detached.length || b.codexExec.length));
+    },
     /* For pending.js: the detached commands and `codex exec`s of conversation `id`, as the last reading found them, so
        that the host keeps the conversation open to tell it when they end. */
     pending(id) {

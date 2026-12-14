@@ -60,7 +60,7 @@
  */
 const fs = require('fs');
 const { randomUUID } = require('crypto');
-const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
+const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
@@ -571,13 +571,16 @@ function createConversation(opts) {
   }
 
   /* An item of a turn that has ended: a command left running ends with its call's result and the end of its
-     background work; any other item gives at most its call's result. Either way no new call is drawn. */
+     background work; a sub-agent the turn left running says it finished, as Codex reports it in that turn; any other
+     item gives at most its call's result. Either way no new call is drawn. */
   function lateItem(method, p) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method !== 'item/completed') return;
+    const at = posMs(p.completedAtMs) || now();
+    for (const ev of subagentEventsOf(item)) emit({ ...ev, at });
     const r = toolResultOf(item);
-    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: posMs(p.completedAtMs) || now(), ...(r.display ? { display: r.display } : {}) });
+    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
     noteGone(key);
     const c = left.get(key);
     if (c) { left.delete(key); emit(backgroundEvent(c, 'done')); }
