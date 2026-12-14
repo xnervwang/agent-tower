@@ -658,8 +658,16 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
-  function attachmentsOf(input) {
-    return userInputOf(input).attachments.concat(input.filter((c) => c.type === 'image').map(() => ({ kind: 'image', name: 'image' })));
+  /* The attachments of a message as a replay gives them (mapper.js userInputOf), with the names the page gave its
+     images, which Codex does not keep: inputOf sends the images of `extra`, in their order. */
+  function attachmentsOf(input, extra) {
+    const images = (Array.isArray(extra) ? extra : (extra && extra.images) || []).filter((img) => img && img.data && img.mediaType);
+    let k = 0;
+    return userInputOf(input).attachments.map((a) => {
+      if (a.kind !== 'image') return a;
+      const img = images[k++];
+      return img && typeof img.name === 'string' && img.name ? { ...a, name: img.name } : a;
+    });
   }
 
   function waitTurnEnd() {
@@ -914,7 +922,7 @@ function createConversation(opts) {
     const more = contextOf(extra);
     asksOpen = false;
     lastUserAt = now();
-    const attachments = attachmentsOf(input);
+    const attachments = attachmentsOf(input, extra);
     const clientId = randomUUID();
     const shown = { type: 'userMessage', text: String(text == null ? '' : text), at: lastUserAt, ...(attachments.length ? { attachments } : {}) };
     const give = () => { noteEchoed(clientId); emit(shown); };
