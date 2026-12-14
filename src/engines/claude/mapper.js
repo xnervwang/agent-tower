@@ -15,7 +15,9 @@
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
  * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
- * A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
+ * A subagent's events other than its steps carry its tokens so far, its own transcript and its model where they are
+ * known, when its call was made and when the event happened (subagent-data.js), and a running one has an event of its
+ * own each time its tokens change and once its transcript is known. A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
  * in Claude Code's own panel that turn is over once its result has come, the subagent showing as work left running.
  * Its steps then come between turns, and what began them does not change: the turn the program begins next starts
  * when the program says it starts (see below).
@@ -58,9 +60,12 @@
  * /rename's new title a `title` event too; one the program ran outside a message, such as the switch a set_model request
  * made, comes between turns and begins none. A message a UserPromptSubmit hook blocked, which the program does not keep,
  * is one of kind 'promptBlocked' with the message as it was sent; ExitPlanMode's plan follows its call as one of kind
- * 'plan'. A compaction says what started it and the context's tokens before and after it, and a tool's result says
- * what became of the call (`outcome`, resultOutcome()) when the user declined or stopped it, or accepted a plan or
- * kept the model planning; a WebFetch call's says whether it got the page (`fetched`, fetchedOf()).
+ * 'plan'. A compaction says what started it and the context's tokens before and after it, and carries the summary
+ * the program wrote, which follows its compact_boundary as a message nobody typed and is not shown as a message of its
+ * own (compactSummaryOf()). A tool's result says what became of the call (`outcome`, resultOutcome()) when the user
+ * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
+ * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
+ * edit-patch.js).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
@@ -70,6 +75,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
+const { patchOf } = require('./edit-patch');
+const { createSubagentData, decorate } = require('./subagent-data');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -248,6 +255,19 @@ function compactionFields(meta) {
   if (pre > 0) out.preTokens = pre;
   if (post > 0) out.postTokens = post;
   return out;
+}
+
+/*
+ * The summary a compaction carries the conversation on with, from the message the program sends after its
+ * compact_boundary: a user message nobody typed (isSynthetic, or isCompactSummary as a transcript marks it) whose
+ * content is text only, as Claude Code's panel takes it. null for any other message.
+ */
+function compactSummaryOf(msg) {
+  if (!msg || msg.type !== 'user' || msg.parent_tool_use_id || msg.isReplay === true) return null;
+  if (msg.isSynthetic !== true && msg.isCompactSummary !== true) return null;
+  const c = msg.message ? msg.message.content : undefined;
+  if (Array.isArray(c) ? !c.length || c.some((b) => !b || b.type !== 'text') : typeof c !== 'string') return null;
+  return userText(c);
 }
 
 /*
@@ -445,11 +465,34 @@ function requestOf(req) {
  * One mapper per conversation. `now` stamps the events of a message that has no timestamp. `newTurnId()` names a turn
  * the program began. `jobs` follows the `claude --bg` sessions the conversation starts (background.js createJobs()),
  * and `durable(cwd, sessionId)` gives the durable prompts the program takes up again as it starts. `claudeDir` is the
- * Claude Code folder whose sessions/ records name the conversation a peer message came from.
+ * Claude Code folder whose sessions/ records name the conversation a peer message came from. `transcript(sessionId)`
+ * gives the conversation's transcript, '' when there is none yet, beside which its subagents' own are.
  */
-function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder } = {}) {
+function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toString(36)}`, jobs = null, durable = durableJobs, claudeDir = claudeFolder,
+  transcript = () => '' } = {}) {
   const state = { sessionId: '', model: '', permissionMode: '', tools: [], contextWindow: 0, costSoFar: null, cwd: '' };
   const work = createWork({ now, jobs });
+  /* The tokens, transcript and model of each subagent (subagent-data.js); the conversation's transcript is looked for
+     until it is found. */
+  let own = { sid: '', file: '' };
+  const ownTranscript = () => {
+    if (own.file && own.sid === state.sessionId) return own.file;
+    let file = '';
+    try { file = state.sessionId ? String(transcript(state.sessionId) || '') : ''; } catch (_) { file = ''; }
+    own = { sid: state.sessionId, file };
+    return file;
+  };
+  const subagentData = createSubagentData({ transcript: ownTranscript });
+  /* A running `subagent` event for each subagent in `changed` (whose tokens or transcript a message changed) that has
+     not ended and has none in `out`, and on each in `out` what its events carry and `at`, when they happened. */
+  const noteSubagents = (out, changed = [], at = now()) => {
+    for (const id of changed) {
+      const sub = subagents.get(id);
+      if (!sub || work.endOf(id) || out.some((e) => e && e.type === 'subagent' && !e.event && e.childId === id)) continue;
+      out.push({ type: 'subagent', childId: id, title: sub.title, status: 'running', toolId: id });
+    }
+    decorate(out, subagentData.fields, at);
+  };
   /* The last pending list sent, as JSON; null before the first. */
   let pendingKey = null;
   let seeded = false;
@@ -473,6 +516,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const tasks = new Map();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
+  /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
+     summary. null for none. */
+  let compacted = null;
   const streamed = new Set();
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
@@ -706,6 +752,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
         if (got !== null) ev.fetched = got;
       }
+      /* The lines an Edit changed, numbered as in the file, for its row. */
+      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
+      if (patch) ev.display = { patch };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -858,7 +907,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running' });
     } else if (s === 'compact_boundary') {
-      out.push({ type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) });
+      /* It waits for its summary (feed()). */
+      compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) };
     } else if (s === 'api_retry') {
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
@@ -885,17 +935,29 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
+      /* A compaction that ended goes with the message after it: its summary, which shows nowhere else, or anything
+         else, which it goes before without one. */
+      if (compacted) {
+        const ev = compacted;
+        const summary = compactSummaryOf(msg);
+        compacted = null;
+        if (summary) ev.summary = summary;
+        out.push(ev);
+        if (summary !== null) return out;
+      }
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
         if (u) lastContext = usageOf(mergedUsage(`${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`, u)).contextUsed;
         return out;
       }
+      const changed = subagentData.see(msg, at);
       if (msg.type === 'assistant') onAssistant(msg, out, at);
       else if (msg.type === 'user') onUser(msg, out, at);
       else if (msg.type === 'result') onResult(msg, out, at);
       else if (msg.type === 'system') onSystem(msg, out, at);
       else if (msg.type === 'command_lifecycle' && msg.state === 'started') onStarted(msg, out, at);
+      noteSubagents(out, changed, at);
       notePending(out);
       return out;
     },
@@ -904,6 +966,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     check() {
       const out = [];
       take(work.check(), out);
+      noteSubagents(out);
       notePending(out);
       return out;
     },
@@ -914,11 +977,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];
+      if (compacted) { out.push(compacted); compacted = null; }
       take(work.ended(), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
       /* The notices it did not take up were never given to the model. */
       notices = [];
       opening = 0;
+      noteSubagents(out);
       notePending(out);
       return out;
     },
