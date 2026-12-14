@@ -210,7 +210,8 @@ function modelInfoOf(m) {
  * left running, src/engines/codex/background.js).
  */
 function createEngine(ctx = {}) {
-  const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };
+  /* The window and the conversation host both name the engine at the start of each line it logs. */
+  const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
   const baseEnv = ctx.env || process.env;
   const hostPid = Number(ctx.hostPid) || process.pid;
   const channelsOf = () => {
