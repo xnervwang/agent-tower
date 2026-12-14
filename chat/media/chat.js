@@ -440,6 +440,12 @@
       const shown = command || detail;
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
+    /* A plan to review (Claude Code's ExitPlanMode) is headed by the question its card asks, "Accept this plan?", and
+       says that text selected in the plan takes a comment. */
+    if (typeof r.plan === 'string') {
+      return { label: summary || 'Exit plan mode?', tool: '', summary: '', what: '', mono: false,
+        desc: r.plan.trim() ? 'Select text in the plan to add comments' : '', detail: '', headed: true };
+    }
     const described = text(r.description).trim();
     /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
        detail is not said again when it is that question. */
@@ -517,6 +523,17 @@
   /* The words typed to deny a request with, as they are sent; '' denies with none. */
   function denyWords(v) {
     return String(v == null ? '' : v).trim().slice(0, DENY_MAX);
+  }
+  /* What "keep planning" sends with comments on the plan, each { selectedText, comment }, as Claude Code's plan card
+     sends them: the words typed in the deny box, then the comments one to a line as `[Re: "<selected text>"] <comment>`;
+     the words alone when there are no comments. */
+  function planFeedback(words, comments) {
+    const said = denyWords(words);
+    const lines = (Array.isArray(comments) ? comments : [])
+      .filter((c) => c && typeof c.selectedText === 'string' && typeof c.comment === 'string' && c.comment.trim())
+      .map((c) => `[Re: "${c.selectedText}"] ${c.comment.trim()}`);
+    if (!lines.length) return said;
+    return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
   }
   /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
      only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
@@ -1046,7 +1063,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, planFeedback, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel };
 }));
 
 (function () {
@@ -2260,8 +2277,40 @@
     entry.moreBtn = el('button', 'plan-more');
     entry.moreBtn.type = 'button';
     entry.moreBtn.hidden = true;
-    box.append(top, entry.body, entry.moreBtn);
+    /* While the plan's request is open, text selected in the plan takes a comment, as in Claude Code's plan preview: a
+       Comment button by the selection, then a box for the comment under the plan. */
+    entry.noteBtn = el('button', 'plan-note-btn', 'Comment');
+    entry.noteBtn.type = 'button';
+    entry.noteBtn.hidden = true;
+    entry.noteForm = el('div', 'plan-note-form');
+    entry.noteForm.hidden = true;
+    entry.noteQuote = el('div', 'plan-note-quote');
+    entry.noteInput = el('input', 'perm-deny plan-note-input');
+    entry.noteInput.type = 'text';
+    entry.noteInput.maxLength = P.DENY_MAX;
+    entry.noteInput.placeholder = 'Add a comment';
+    entry.noteInput.setAttribute('aria-label', 'A comment on the selected text. Enter adds it, Esc leaves it.');
+    const noteAdd = el('button', 'plan-note-add', 'Add');
+    noteAdd.type = 'button';
+    const noteCancel = el('button', 'plan-note-cancel', 'Cancel');
+    noteCancel.type = 'button';
+    const noteRow = el('div', 'plan-note-row');
+    noteRow.append(entry.noteInput, noteAdd, noteCancel);
+    entry.noteForm.append(entry.noteQuote, noteRow);
+    box.append(top, entry.body, entry.moreBtn, entry.noteBtn, entry.noteForm);
     entry.el.append(meta, box);
+    const pick = () => setTimeout(() => notePick(entry), 0);
+    entry.body.addEventListener('mouseup', pick);
+    entry.body.addEventListener('keyup', pick);
+    entry.noteBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    entry.noteBtn.addEventListener('click', (e) => { e.stopPropagation(); noteOpen(entry); });
+    noteAdd.addEventListener('click', (e) => { e.stopPropagation(); noteAddNow(entry); });
+    noteCancel.addEventListener('click', (e) => { e.stopPropagation(); noteClose(entry); });
+    entry.noteInput.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); noteAddNow(entry); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteClose(entry); }
+    });
     entry.copyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
@@ -2301,6 +2350,118 @@
     put(entry.moreBtn, entry.planWhole ? 'Collapse plan' : 'Expand plan');
     paintPlanSize(entry);
   }
+  /* ---------- comments on a plan whose request is open (Claude Code's plan card) ---------- */
+
+  /* The comments on each open plan request, by request id: [{ id, selectedText, comment }]. */
+  const planNotes = new Map();
+  let noteSeq = 0;
+  /* The open request that asks to accept a plan, for an agent that takes words with a denial; null when none. */
+  function openPlanAsk() {
+    if (!caps.denyMessage) return null;
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (it && it.kind === 'permission' && !it.decision && !e.sent && it.request && typeof it.request.plan === 'string') return e;
+    }
+    return null;
+  }
+  /* The text selected in plan card `entry`'s body, one line, or ''. */
+  function noteSelection(entry) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    const range = sel.getRangeAt(0);
+    if (!entry.body.contains(range.commonAncestorContainer)) return '';
+    return sel.toString().replace(/\s+/g, ' ').trim();
+  }
+  /* Shows the Comment button by the selection while a plan request is open, and hides it otherwise. */
+  function notePick(entry) {
+    const text = openPlanAsk() ? noteSelection(entry) : '';
+    entry.noteBtn.hidden = !text;
+    if (!text) return;
+    entry.noteText = text;
+    const sel = window.getSelection();
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    const box = entry.noteBtn.parentElement.getBoundingClientRect();
+    entry.noteBtn.style.top = `${Math.max(0, r.bottom - box.top + 4)}px`;
+    entry.noteBtn.style.left = `${Math.max(0, Math.min(r.left - box.left, box.width - 90))}px`;
+  }
+  function noteOpen(entry) {
+    if (!entry.noteText || !openPlanAsk()) return;
+    entry.noteBtn.hidden = true;
+    const t = entry.noteText;
+    entry.noteQuote.textContent = `"${t.length > 80 ? `${t.slice(0, 80)}\u2026` : t}"`;
+    entry.noteInput.value = '';
+    entry.noteForm.hidden = false;
+    entry.noteInput.focus();
+  }
+  function noteClose(entry) {
+    entry.noteForm.hidden = true;
+    entry.noteBtn.hidden = true;
+    entry.noteText = '';
+    input.focus();
+  }
+  function noteAddNow(entry) {
+    const ask = openPlanAsk();
+    const comment = entry.noteInput.value.trim();
+    if (!ask || !comment || !entry.noteText) { if (!ask) noteClose(entry); return; }
+    const id = ask.item.requestId;
+    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment }]);
+    const sel = window.getSelection();
+    if (sel) sel.removeAllRanges();
+    noteClose(entry);
+    fill(ask, ask.item);
+  }
+  function noteRemove(requestId, id) {
+    const left = (planNotes.get(requestId) || []).filter((n) => n.id !== id);
+    if (left.length) planNotes.set(requestId, left); else planNotes.delete(requestId);
+    const e = [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId);
+    if (e) fill(e, e.item);
+  }
+  /* An open plan request with comments, as Claude Code's card has it: "Send N comments?" over the comments, each with
+     its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses; without
+     comments its own answers. */
+  function paintPlanNotes(entry, req, decided) {
+    const plan = typeof req.plan === 'string';
+    const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
+    if (!entry.notesBox) {
+      if (!notes.length) return;
+      entry.notesBox = el('div', 'plan-notes');
+      entry.actions.before(entry.notesBox);
+    }
+    entry.notesBox.hidden = !notes.length;
+    const many = notes.length === 1 ? 'comment' : 'comments';
+    if (notes.length) {
+      entry.heading.querySelector('.perm-label').textContent = `Send ${notes.length} ${many}?`;
+      entry.desc.textContent = `Remove the ${many} to ${req.plan.trim() ? 'accept the plan' : 'exit plan mode'}`;
+      entry.desc.hidden = false;
+      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n) => {
+        const row = el('div', 'plan-note');
+        const body = el('div', 'plan-note-body');
+        body.append(el('div', 'plan-note-quote', `"${n.selectedText.length > 80 ? `${n.selectedText.slice(0, 80)}\u2026` : n.selectedText}"`), el('div', null, n.comment));
+        const x = el('button', 'plan-note-remove', '\u00d7');
+        x.type = 'button';
+        x.title = 'Remove comment';
+        x.setAttribute('aria-label', 'Remove comment');
+        x.addEventListener('click', (e) => { e.stopPropagation(); noteRemove(entry.item.requestId, n.id); });
+        row.append(body, x);
+        return row;
+      }));
+    }
+    const list = O.choicesOf(req) || [];
+    entry.decide.forEach((b, i) => {
+      const deny = b.dataset.decision === 'deny';
+      const c = list[i];
+      if (notes.length) {
+        if (!deny) b.hidden = true;
+        else { b.textContent = 'Send feedback and keep planning'; b.dataset.key = '1'; b.classList.add('primary'); }
+      } else if (c) {
+        if (b.textContent !== c.label) b.textContent = c.label;
+        b.dataset.key = String(i + 1);
+        b.classList.toggle('primary', i === 0);
+      }
+    });
+    if (!decided) put(entry.hint, notes.length ? `Press 1 to answer${escHint()}` : `Press 1 to ${list.length || 3} to answer${escHint()}`);
+  }
+
   /* Expand plan shows only while the plan is cut short, or once it was pressed. */
   function paintPlanSize(entry) {
     const cut = !entry.planFolded && !entry.planWhole && entry.body.scrollHeight > entry.body.clientHeight + 1;
@@ -2576,7 +2737,9 @@
       if (c.description) b.title = c.description;
       return b;
     });
-    entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
+    /* The answer that denies keeps the box for the words to deny with, as Claude Code's plan card keeps it under
+       "No, keep planning". */
+    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
 
@@ -3421,6 +3584,7 @@
           entry.decide[1].title = grant ? grant.title : '';
         }
         paintDeny(entry);
+        paintPlanNotes(entry, req, decided);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
@@ -5189,7 +5353,9 @@
     if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
-    const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
+    const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
+    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(entry.denyBox.value, notes) : '';
+    planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
     api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });

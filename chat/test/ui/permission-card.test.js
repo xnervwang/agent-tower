@@ -167,7 +167,7 @@ test('the deny box: Enter denies with its words, Escape only leaves it, and its 
   assert.match(PAGE, /if \(act === 'leave'\) input\.focus\(\);\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/, 'Escape gives the focus back to the message box');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.denyWords\(entry\.denyBox\.value\) : '';/);
+  assert.match(answer, /const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(entry\.denyBox\.value, notes\) : '';/);
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
   assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
@@ -278,4 +278,23 @@ test('what the request says allowSession grants comes to the page with the reque
   const req = s.items.find((it) => it.kind === 'permission').request;
   assert.deepEqual([req.allowRules, req.allowMode], [allowRules, { mode: 'acceptEdits', destination: 'session' }]);
   assert.equal(P.allowLabel(req).text, 'Allow npm test * in this project (just you)', 'rules come before the mode');
+});
+
+test("a plan to review is headed by its card's question, keeps the deny box under keep planning, and sends its comments with it", () => {
+  const open = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan\n\nStep one' }, false);
+  assert.deepEqual([open.label, open.tool, open.what, open.desc, open.headed], ['Accept this plan?', '', '', 'Select text in the plan to add comments', true]);
+  const empty = P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Exit plan mode?', plan: '' }, false);
+  assert.deepEqual([empty.label, empty.desc], ['Exit plan mode?', '']);
+  assert.equal(P.requestLines({ kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' }, true).label, 'Permission', 'an answered one is a row as any other');
+
+  const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: ' Keep it ' }, { selectedText: 'x', comment: '  ' }];
+  assert.equal(P.planFeedback('Smaller steps', notes), 'Smaller steps\n\nComments on the plan:\n[Re: "Step one"] Do it last\n[Re: "the cache"] Keep it');
+  assert.equal(P.planFeedback('', notes.slice(0, 1)), 'Comments on the plan:\n[Re: "Step one"] Do it last');
+  assert.equal(P.planFeedback(' words ', []), 'words', 'without comments, only the words');
+  assert.equal(P.planFeedback('', [{ selectedText: 'a', comment: 'b'.repeat(P.DENY_MAX) }]).length, P.DENY_MAX);
+
+  assert.match(PAGE, /list\.some\(\(c\) => c\.id === 'deny'\) \? \[entry\.denyBox\] : \[\]/, 'the answers an agent lists keep the deny box beside the one that denies');
+  assert.match(PAGE, /P\.planFeedback\(entry\.denyBox\.value, notes\)/, 'a denial sends the comments on the plan with the words');
+  assert.match(PAGE, /'Send feedback and keep planning'/);
+  assert.match(CSS, /\.plan-note-btn \{/);
 });
