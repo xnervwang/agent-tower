@@ -8,8 +8,7 @@
  * test/fake-codex/cmp.js: a command approval always offers Deny, which Codex's panel sends as decline whether or not
  * Codex lists it (Codex takes it), beside the answers Codex lists; the command it asks about is the one inside the
  * shell's line, as Codex parsed it; the information box names the model with the effort of the conversation's last
- * turn when Codex gives no effort for that model; and its work plan row says the plan was injected, in Codex Plus's
- * words.
+ * turn when Codex gives no effort for that model; and its work plan row says how often the plan was injected.
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +72,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const rows = await opened.info();
       eq((rows.find((r) => r.label === 'Model') || {}).value, 'gpt-unlisted ultra', 'the model row names the effort of the conversation\'s last turn');
       eq(((rows.find((r) => r.label === 'Work plan') || {}).value || '').startsWith('injected 1 time since the conversation began'), true,
-        'and the work plan row says how often the plan was injected, as Codex Plus says it');
+        'and the work plan row says how often the plan was injected');
       opened.dispose();
     });
     await section('the work plan line', async () => {

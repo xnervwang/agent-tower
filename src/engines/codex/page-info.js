@@ -418,7 +418,7 @@ function create(api) {
           rows.push({ label: 'Rollout', value: named || 'not written yet' });
           if (file) { try { rows.push({ label: 'On disk', value: sizeText(fs.statSync(file).size) }); } catch (_) { /* gone */ } }
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
-          /* Without an effort Codex gives for the model, the one its last turn ran with, as Codex Plus names it. */
+          /* Without an effort Codex gives for the model, the one its last turn ran with. */
           const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || lastEffort(file);
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
           const live = usage.get(conv.id);
