@@ -320,4 +320,33 @@ module.exports = async ({ eq, tmp, root }) => {
   } finally {
     await engine.dispose();
   }
+
+  /* A copy no message has reached yet has no transcript of its own: its messages and its rewinds are worked out in the
+     original's, as far as the copy shows it */
+  engine = make();
+  try {
+    const copy = await engine.forkBefore(id, u[2]);
+    const own = fs.existsSync(path.join(proj, `${copy.id}.jsonl`));
+    eq([own, (await engine.userMessages(copy.id)).map((m) => m.messageId), await refusal(engine.rewindStage(copy.id, u[1]))],
+      [false, [u[0], u[1]], 'notFound: This conversation has no transcript yet.'],
+      'before its first message the copy lists the original\'s messages it shows, and a rewind that names no mode still needs its own transcript');
+    eq([await engine.rewindStage(copy.id, u[1], { mode: 'conversation' }), await refusal(engine.rewindStage(copy.id, u[2], { mode: 'conversation' }))],
+      [{ messageId: u[1], tracked: false, files: [], conversationOnly: true, forks: true }, 'notFound: That message is not in the conversation\'s transcript.'],
+      'Conversation only is staged for a message the copy shows, and not for one after where it was made');
+    const n = records().filter((r) => r.args).length;
+    const both = await engine.rewindStage(copy.id, u[1], { mode: 'both' });
+    const start = (records().filter((r) => r.args)[n] || { args: [] }).args;
+    const r = start.indexOf('--resume');
+    eq([both.messageId, both.forks, both.modes.includes('conversation'), (records().filter((x) => x.rewind).pop() || {}).rewind, start.slice(r, r + 2), start.includes('--fork-session'),
+      fs.existsSync(path.join(proj, `${copy.id}.jsonl`))],
+    [u[1], true, true, { id: u[1], dry: true }, ['--resume', id], false, false],
+    'Code and conversation is staged with a dry run of the original\'s program, which has the checkpoints; the copy does not start');
+    const done = await engine.rewindCommit(copy.id, { mode: 'conversation' });
+    const next = await engine.session(done.id);
+    const src = next.forkSource();
+    eq([done.id !== copy.id && done.id !== id, src && src.id, src && src.before, await shown(next)], [true, id, u[1], ['write a.txt alpha; write b.txt one']],
+      'committing it makes a copy of the original from before the message, as the copy showed it');
+  } finally {
+    await engine.dispose();
+  }
 };

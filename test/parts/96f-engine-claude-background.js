@@ -248,6 +248,12 @@ module.exports = async ({ eq, tmp, root }) => {
       startedAt: T0, task: 'Write the nightly digest\nfrom the logs', detail: 'Reading', tokens: 80 }],
       [{ kind: 'subagent', label: 'Write the nightly digest' }]], 'a session the Bash call started runs under its job id, titled by its prompt, and is pending');
     eq(m.watching(), true, 'the mapper asks to be checked while the session runs');
+    {
+      const other = mapper({ jobs: B.createJobs({ dir: home, now, isAlive: (pid) => pid === 4242 }) });
+      other.startTurn('t2');
+      const shown = feedAll(other, [call('bs9', 'Bash', { command: 'cat /tmp/old-launch-output.txt' }), answer('bs9', 'backgrounded · 1a2b3c4d\n  claude attach 1a2b3c4d    open in this terminal'), result()]);
+      eq(of(shown, 'background'), [], 'a launch line in the output of a command that did not run claude --bg starts no session of this conversation\'s');
+    }
     job('1a2b3c4d', { state: 'blocked', needs: 'Allow Bash: rm -rf build?', tokens: 120, name: 'nightly-digest', sessionId: 'f1e2d3c4-0000-4000-8000-000000000001', linkScanPath: transcript, updatedAt: new Date(T0).toISOString() });
     evs = m.check();
     eq(of(evs, 'background').map((e) => [e.status, e.state, e.needs, e.title]), [['running', 'blocked', 'Allow Bash: rm -rf build?', 'nightly-digest']], 'a blocked session says what it waits for');
