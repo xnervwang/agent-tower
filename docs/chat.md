@@ -124,6 +124,8 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
 | `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000. 0 leaves Codex's own setting |
 | `agentTower.chat.codex.disabledSkills` | `[]` | Skills Codex leaves out of its list and does not run, named as `Plugin-name:skill-name` for a plugin's skill |
+| `agentTower.chat.codex.followUpQueueMode` | `queue` | Follow-up behavior: a message sent while a Codex turn runs waits in Codex's queue (`queue`) or joins the turn (`steer`); Ctrl+Enter, or Ctrl+Shift+Enter while Ctrl+Enter sends, does the other one |
+| `agentTower.chat.codex.reviewDelivery` | `inline` | Where `/review` runs: in the current conversation when Codex can (`inline`) or in a review conversation of its own (`detached`) |
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or you allow a permission request, so that the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages |

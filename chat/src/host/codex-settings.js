@@ -7,6 +7,11 @@
  * The Codex engine's ctx.codexSettings() (src/engines/codex/index.js), read anew on each call:
  *
  *   contextWindow, skillsListBudget, disabledSkills   agentTower.chat.codex.*, as they are
+ *   followUpQueueMode    agentTower.chat.codex.followUpQueueMode, 'queue' or 'steer'
+ *   reviewDelivery       agentTower.chat.codex.reviewDelivery, 'inline' or 'detached'
+ *   tellTimeZone         whether each message tells Codex the reader's time zone: agentTower.chat.tellCodexYourTimeZone
+ *                        as the token mode has it
+ *   timeZone             the reader's time zone, as the chat pages report it (`zone`), when known
  *   wakeUps              whether the wake-ups conversations set are sent (src/engines/codex/wakeup.js)
  *   detachedEndNotices   whether a conversation is told when a command it left running detached stops
  *                        (src/engines/codex/background.js)
@@ -32,15 +37,22 @@ function runs(vscode, id) {
   try { return vscode.workspace.getConfiguration(brand.prefix).get(key.slice(brand.prefix.length + 1), true) !== false; } catch (_) { return true; }
 }
 
-function codexSettings(vscode) {
+function codexSettings(vscode, { zone } = {}) {
   const c = vscode.workspace.getConfiguration(brand.prefix);
   const trusted = vscode.workspace.isTrusted !== false;
+  const byMode = tokenMode.onIn(tokenMode.modeNow(vscode), 'timeZone');
+  let timeZone = '';
+  try { timeZone = typeof zone === 'function' ? String(zone() || '') : ''; } catch (_) { timeZone = ''; }
   return {
     contextWindow: c.get('codex.contextWindow'),
     skillsListBudget: c.get('codex.skillsListBudget'),
     disabledSkills: c.get('codex.disabledSkills'),
     wakeUps: trusted && runs(vscode, 'wakeUps'),
     detachedEndNotices: trusted && runs(vscode, 'detachedEndNotices'),
+    followUpQueueMode: c.get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue',
+    reviewDelivery: c.get('codex.reviewDelivery') === 'detached' ? 'detached' : 'inline',
+    tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
+    ...(timeZone ? { timeZone } : {}),
   };
 }
 

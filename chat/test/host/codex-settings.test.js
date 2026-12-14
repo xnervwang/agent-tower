@@ -55,3 +55,18 @@ test('in Restricted Mode neither starts a turn', () => {
   assert.deepEqual(pair(codexSettings(make({}, false))), [false, false]);
   assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom' }, false))), [false, false]);
 });
+
+test('the follow-up behaviour, where /review runs and the reader\'s time zone go to Codex with the other settings', () => {
+  const { codexSettings } = require('../../src/host/codex-settings');
+  const values = { 'codex.followUpQueueMode': 'steer', 'codex.reviewDelivery': 'detached', tellCodexYourTimeZone: false };
+  const vscode = { workspace: { isTrusted: true, getConfiguration: () => ({ get: (k, d) => (k in values ? values[k] : d) }) } };
+  const s = codexSettings(vscode, { zone: () => 'America/Los_Angeles' });
+  assert.equal(s.followUpQueueMode, 'steer');
+  assert.equal(s.reviewDelivery, 'detached');
+  assert.equal(s.timeZone, 'America/Los_Angeles');
+  values['codex.followUpQueueMode'] = 'interrupt';
+  values['codex.reviewDelivery'] = 'elsewhere';
+  const t = codexSettings(vscode);
+  assert.deepEqual([t.followUpQueueMode, t.reviewDelivery, 'timeZone' in t], ['queue', 'inline', false], 'anything else is the default, and no zone without one');
+  assert.equal(typeof t.tellTimeZone, 'boolean');
+});
