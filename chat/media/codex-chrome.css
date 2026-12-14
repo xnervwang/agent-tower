@@ -1,0 +1,372 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
+   draws it: the header over the log, the popup menus with their submenus, the hover boxes, Work locally over the
+   message box, the approval mode's button, the meter's box and the effort slider. The page's body carries cx-chrome
+   while these are on. */
+
+/* The header: the title at the left, its four buttons at the right. */
+.cx-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 8px 3px 14px;
+}
+.cx-head-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-size: var(--vscode-font-size);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cx-head-title:hover, .cx-head-title:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+  outline: none;
+}
+.cx-head-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.cx-head-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.cx-head-btn .codicon {
+  font-size: 14px;
+}
+.cx-head-btn:hover, .cx-head-btn:focus-visible, .cx-head-btn[aria-expanded="true"] {
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+  outline: none;
+}
+
+/* A popup menu, and the submenu that opens beside one of its rows. */
+.cx-pop {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  max-width: min(440px, calc(100vw - 16px));
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, var(--rule)));
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  font-size: var(--vscode-font-size);
+}
+.cx-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-pop-item + .cx-pop-item {
+  margin-top: 1px;
+}
+.cx-pop-item:hover:not(:disabled), .cx-pop-item:focus-visible, .cx-pop-item.open {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-menu-selectionForeground, inherit);
+  outline: none;
+}
+.cx-pop-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.cx-pop-item .codicon {
+  flex: none;
+  font-size: 14px;
+}
+.cx-pop-item .codicon-chevron-right, .cx-pop-item .codicon-check {
+  margin-left: auto;
+  opacity: 0.8;
+}
+.cx-pop-item.warn {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cx-pop-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cx-pop-name, .cx-pop-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-pop-desc {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+.cx-pop-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 8px 6px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+.cx-pop-learn {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cx-pop-learn:hover {
+  color: var(--vscode-foreground);
+}
+
+/* A hover box in place of a native tooltip: its first line, then the hint under it. */
+.cx-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 5px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.cx-tip-sub {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Work locally, a tab over the message box. */
+.cx-where {
+  display: flex;
+  margin: 0 12px -1px;
+  padding: 4px 10px 6px;
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--vscode-input-background);
+}
+.cx-where-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
+  background: var(--pill);
+}
+
+/* The approval mode's button, after "+"; the select it stands for is not shown. */
+.cx-mode {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: var(--small, 12px);
+  cursor: pointer;
+}
+.cx-mode:hover, .cx-mode[aria-expanded="true"] {
+  background: var(--pill);
+  color: var(--vscode-foreground);
+}
+.cx-mode.warn {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cx-mode[hidden], body.cx-chrome .mode-pick:has(> #mode), body.cx-chrome #planToggle.cx-off, body.cx-chrome .reply-branch {
+  display: none;
+}
+
+/* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */
+#ctxBox.cx-meter {
+  width: min(330px, 100%);
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.cx-meter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.cx-meter-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-meter-figures, .cx-meter-value, .cx-meter-share {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.cx-meter-track {
+  position: relative;
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 10%, transparent));
+}
+.cx-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--vscode-charts-blue);
+}
+.cx-meter-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--vscode-editorWarning-foreground);
+}
+.cx-meter-row {
+  display: flex;
+  align-items: center;
+  padding: 1px 0;
+}
+.cx-meter-row.dim {
+  opacity: 0.65;
+}
+.cx-meter-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-meter-value {
+  width: 54px;
+  text-align: right;
+}
+.cx-meter-share {
+  width: 48px;
+  text-align: right;
+  opacity: 0.75;
+}
+.cx-meter-note, .cx-meter-foot {
+  padding: 1px 0 3px;
+  opacity: 0.55;
+}
+.cx-meter-foot {
+  margin-top: 6px;
+}
+/* This conversation, and the work plan's line, each under a rule. */
+.cx-meter-head, .cx-meter-plan {
+  margin-top: 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 12%, transparent));
+}
+.cx-meter-head {
+  font-weight: 600;
+}
+
+/* The effort as Codex's slider: its name, the model under it, a stop per effort on one track. */
+.model-effort-box.cx-effort {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 12px 10px;
+}
+.cx-effort-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cx-effort-name {
+  font-weight: 600;
+}
+.cx-effort-model {
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+.cx-effort-track {
+  position: relative;
+  height: 22px;
+  margin: 0 11px;
+  border-radius: 11px;
+  background: var(--pill);
+}
+.cx-effort-track:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.cx-effort-fill {
+  position: absolute;
+  left: -11px;
+  top: 0;
+  bottom: 0;
+  border-radius: 11px;
+  background: var(--vscode-charts-blue);
+  padding-right: 22px;
+  box-sizing: content-box;
+}
+.model-effort-box.cx-effort .cx-effort-stop {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--vscode-descriptionForeground);
+  opacity: 0.7;
+  cursor: pointer;
+}
+.model-effort-box.cx-effort .cx-effort-stop.current {
+  width: 22px;
+  height: 22px;
+  opacity: 1;
+  background: var(--vscode-editor-background);
+  border: 2px solid var(--vscode-charts-blue);
+  box-sizing: border-box;
+}

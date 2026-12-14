@@ -55,3 +55,12 @@
 .hl-tag.hl-wait { background: color-mix(in srgb, #ef4444 24%, transparent); }
 .hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }
 .vscode-high-contrast .hl-tag, .vscode-high-contrast-light .hl-tag { border: 1px solid var(--vscode-contrastBorder); }
+
+/* A Codex page's Recent chats (history-list.js `recent`): across the page under its header, each row only its title
+   and its time, as Codex's own list. */
+.hl-root.hl-recent { left: 8px; right: 8px; width: auto; }
+.hl-root.hl-recent .hl-head,
+.hl-root.hl-recent .sl-stripe, .hl-root.hl-recent .sl-logo, .hl-root.hl-recent .sl-dot, .hl-root.hl-recent .sl-marks,
+.hl-root.hl-recent .sl-procs, .hl-root.hl-recent .sl-pinned, .hl-root.hl-recent .sl-away, .hl-root.hl-recent .sl-mail,
+.hl-root.hl-recent .sl-actions, .hl-root.hl-recent .hl-tag { display: none !important; }
+.hl-root.hl-recent .hl-list { padding-top: 4px; }

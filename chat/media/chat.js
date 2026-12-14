@@ -1269,7 +1269,10 @@
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
-    refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
+    refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
+    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
+    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
+    pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
@@ -1280,6 +1283,10 @@
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
+  /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
+  const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => head, caps: () => caps,
+    effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
+    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -3153,6 +3160,7 @@
       row.append(icon(r.icon || 'copy'), el('span', 'menu-name', r.label));
       return row;
     }));
+    if (CH) CH.replyMenu(copyMenu, { branch: caps.branch === true, branchable: !!(host.branchBtn && !host.branchBtn.hidden) });
     copyMenu.hidden = false;
     const at = btn.getBoundingClientRect();
     const w = copyMenu.offsetWidth;
@@ -3174,6 +3182,7 @@
   function copyFrom(host, what) {
     const item = host.item || {};
     if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    if (what === 'branch') { if (host.branchBtn && !host.branchBtn.hidden) host.branchBtn.click(); return; }
     if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
       : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
@@ -5231,7 +5240,8 @@
      counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
      or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
      lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
-     small button between the / button and the model pill, easy to hit on the way to either. */
+     small button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does,
+     as Codex's own meter does, and the box is Codex's (codex-chrome.js). */
   const ctxBox = $('ctxBox');
   /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
   const SWATCHES = 6;
@@ -5241,6 +5251,7 @@
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
   function fillCtxBox() {
+    if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
     const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
     const out = [el('div', 'ctx-remaining', m.remaining)];
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
@@ -5361,6 +5372,7 @@
   ctxBox.addEventListener('focusout', leaveCtxBox);
   /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
   ring.addEventListener('click', (e) => {
+    if (CH && CH.ringClick(e)) return;
     e.stopPropagation();
     if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
     openCtxBox(true);
@@ -5393,7 +5405,7 @@
 
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
   function showInfo(m) {
-    const rows = Array.isArray(m.rows) ? m.rows : [];
+    const rows = CH ? CH.infoRows(m.rows) : Array.isArray(m.rows) ? m.rows : [];
     const box = [];
     if (m.error) box.push(el('div', 'info-error', m.error));
     for (const r of rows) {
@@ -5594,6 +5606,7 @@
     const effort = loading ? null : effortNow();
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -5604,6 +5617,7 @@
     const e = effortNow();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
+    if (CH && CH.paintEffort(effortBox, e, (modelSel.querySelector('.model-name') || modelSel).textContent)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
@@ -5922,6 +5936,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
     const more = [];
@@ -5934,6 +5949,7 @@
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
     if (CC) CC.placeholder(input, sendBtn, mac);
     slashBtn.hidden = !anyCommand;
+    if (CH) CH.paint();
   }
 
   function showNote(text) {
@@ -6170,6 +6186,7 @@
       else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
@@ -6215,8 +6232,8 @@
     }
     const at = caps.files ? C.atToken(text, caret) : null;
     if (at) {
-      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: [], index: 0, token: at, loading: true };
-      else { menu.token = at; menu.loading = true; }
+      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: CX ? CX.atItems(at.query, null) : [], index: 0, token: at, loading: true };
+      else { menu.token = at; menu.loading = true; if (CX) menu.items = CX.atItems(at.query, menu.files || null); }
       clearTimeout(fileTimer);
       const seq = ++fileSeq;
       fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq }), 120);
@@ -6274,6 +6291,14 @@
     /* /review offers its two ways first where the extension can list the branches. */
     if (menu.kind === 'slash' && !it.page && it.name === 'review' && caps.reviewBranches) { openReviewMenu(); return; }
     let r;
+    /* Branch chat and MCP open their own lists on a Codex page (codex-chrome.js), the slash left out of the box. */
+    if (menu.kind === 'slash' && CH && CH.slashPick(it)) {
+      input.value = input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
       /* The command runs here and leaves the box as it was before the slash. */
@@ -6901,6 +6926,7 @@
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
+    if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
@@ -7129,7 +7155,8 @@
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);
       if (!at) { closeMenu(); return; }
-      menu = { kind: 'at', items: Array.isArray(m.items) ? m.items : [], index: 0, token: at, loading: false };
+      const files = Array.isArray(m.items) ? m.items : [];
+      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files };
       renderMenu();
     } else if (m.type === 'fold') {
       setFold(m.lines);
