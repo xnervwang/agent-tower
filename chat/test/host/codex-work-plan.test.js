@@ -7,7 +7,7 @@
  * The window's side of the work plan plugin in Codex (src/host/codex-work-plan.js), against stand-in engine methods that
  * keep a little state of what Codex holds: what a pass does in each state of the switch record's codex part, the
  * take-over and its retry, the trust dialog, the commands, the row above the plan, and that with
- * agentPlus.takeOverFromPlusExtensions off nothing is asked of Codex and no file is written. The last check runs the
+ * agentTower.takeOverFromPlusExtensions off nothing is asked of Codex and no file is written. The last check runs the
  * window's own opener against the stand-in app-server (test/fake-codex-app-server.js), with no real Codex.
  */
 const test = require('node:test');
@@ -20,12 +20,12 @@ const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT 
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
-const TAKE_OVER = 'agentPlus.takeOverFromPlusExtensions';
+const TAKE_OVER = 'agentTower.takeOverFromPlusExtensions';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-wp-')));
 const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };
 const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
 const OLD_ID = 'agent-work-plan@codex-plus';
-const HOOK = (n, trustStatus = 'untrusted') => ({ key: `agent-work-plan@agent-plus:hooks/hooks.json:stop:0:${n}`, eventName: 'stop',
+const HOOK = (n, trustStatus = 'untrusted') => ({ key: `agent-work-plan@agent-tower:hooks/hooks.json:stop:0:${n}`, eventName: 'stop',
   command: `python3 "/x/hooks/run-event.py" "/x/data"`, trustStatus, currentHash: `sha256:${n}` });
 /* The methods that change something: Codex's config.toml, its cache, the plans or a file for the hooks. */
 const WRITES = new Set(['installPlugin', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode', 'writePluginSettings', 'writePluginTimeZone',
@@ -119,12 +119,12 @@ function make({ config: cfg = { [TAKE_OVER]: true }, find = async () => PY, reco
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
 
-test('with agentPlus.takeOverFromPlusExtensions off and Codex Plus\'s plugin in Codex, Codex is only looked at and no file is written, in any state of the codex part', async () => {
+test('with agentTower.takeOverFromPlusExtensions off and Codex Plus\'s plugin in Codex, Codex is only looked at and no file is written, in any state of the codex part', async () => {
   const t = make({ config: {} });
   const before = files(t.home, t.codexHome, t.storage);
   await t.plan.start();
   await t.plan.sync();
-  t.control.setConfig('agentPlus.tokenMode', 'interface');
+  t.control.setConfig('agentTower.tokenMode', 'interface');
   t.control.setConfig(KEYS.timeZone, false);
   await t.plan.writeZone('Europe/Paris');
   await t.plan.whenIdle();
@@ -133,7 +133,7 @@ test('with agentPlus.takeOverFromPlusExtensions off and Codex Plus\'s plugin in 
   t.f.calls.length = 0;
   t.f.opens = 0;
 
-  for (const state of ['migrating', 'agent-plus']) {
+  for (const state of ['migrating', 'agent-tower']) {
     fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state, since: 1, by: 'host' } } }));
     const now = files(t.home, t.codexHome, t.storage);
     await t.plan.sync();
@@ -156,7 +156,7 @@ test('with the take-over off and nothing of Codex Plus\'s in Codex, the plugin i
   await t.plan.start();
   await t.plan.whenIdle();
   assert.deepEqual([t.partOf() && t.partOf().state, t.f.names().includes('migratePlugin'), t.f.names().includes('precopyLegacyPlans'), t.f.st.current, t.f.st.loaded],
-    ['agent-plus', true, false, true, true], 'the part moves to agent-plus and the plugin is installed and loaded, with nothing copied aside');
+    ['agent-tower', true, false, true, true], 'the part moves to agent-tower and the plugin is installed and loaded, with nothing copied aside');
   assert.equal(t.f.names().includes('writePluginSettings'), true, 'and what a window does for the plugin follows, config.json among it');
   t.plan.dispose();
 });
@@ -193,7 +193,7 @@ test('once Codex Plus\'s plugin is gone from config.toml, a pass takes the plans
   const t = make();
   t.f.st.registered = [];
   await t.plan.start();
-  assert.deepEqual([t.partOf().state, t.partOf().by], ['agent-plus', 'host']);
+  assert.deepEqual([t.partOf().state, t.partOf().by], ['agent-tower', 'host']);
   assert.deepEqual(t.f.names(), ['precopyLegacyPlans', 'pluginStatus', 'migratePlugin', 'pluginStatus', 'pluginTokenMode', 'pluginHooks',
     'writePluginSettings', 'writePluginTimeZone'], 'one session: copy aside, read, take over, then keep the plugin');
   assert.equal(t.f.opens, 1);
@@ -210,7 +210,7 @@ test('once Codex Plus\'s plugin is gone from config.toml, a pass takes the plans
 });
 
 test('a take-over that stops leaves the part at migrating with a row that retries it, and the next pass finishes it; Interface unloads the plugin first', async () => {
-  const t = make({ config: { [TAKE_OVER]: true, 'agentPlus.tokenMode': 'interface' } });
+  const t = make({ config: { [TAKE_OVER]: true, 'agentTower.tokenMode': 'interface' } });
   t.f.st.registered = [];
   t.f.st.migrateFails = 'Codex Plus\'s plan directory has newer plans';
   await t.plan.start();
@@ -220,7 +220,7 @@ test('a take-over that stops leaves the part at migrating with a row that retrie
   t.f.st.migrateFails = '';
   await t.control.state.handlers[COMMANDS.install]();
   await t.plan.whenIdle();
-  assert.equal(t.partOf().state, 'agent-plus');
+  assert.equal(t.partOf().state, 'agent-tower');
   const after = t.f.names().slice(t.f.names().lastIndexOf('migratePlugin'));
   assert.deepEqual(after.slice(0, 2), ['migratePlugin', 'pluginTokenMode'], 'in Interface the plugin is unloaded before the part moves on');
   assert.deepEqual(t.f.calls.find((c) => c[0] === 'pluginTokenMode')[1].unload, true);
@@ -228,8 +228,8 @@ test('a take-over that stops leaves the part at migrating with a row that retrie
   t.plan.dispose();
 });
 
-test('with the part at agent-plus, a pass removes what is left of Codex Plus\'s plugin, installs a copy that is not this one, and says what failed', async () => {
-  const t = make({ record: 'agent-plus' });
+test('with the part at agent-tower, a pass removes what is left of Codex Plus\'s plugin, installs a copy that is not this one, and says what failed', async () => {
+  const t = make({ record: 'agent-tower' });
   t.f.st.legacy = ['config.toml still lists the codex-plus marketplace'];
   t.f.st.removeFails = 'config.toml still lists the codex-plus marketplace';
   t.f.st.installFails = 'Codex\'s cache does not hold this copy of the plugin (files differ)';
@@ -255,7 +255,7 @@ test('with the part at agent-plus, a pass removes what is left of Codex Plus\'s 
 });
 
 test('hooks waiting for trust are offered once; only what the user was shown is trusted, and a list that changed is shown again', async () => {
-  const t = make({ record: 'agent-plus' });
+  const t = make({ record: 'agent-tower' });
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
@@ -285,19 +285,19 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
 });
 
 test('the token mode and the chat\'s own settings decide config.json, Interface unloads the plugin, and Stop Loading leaves it unloaded', async () => {
-  const t = make({ record: 'agent-plus' });
+  const t = make({ record: 'agent-tower' });
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   await t.plan.start();
   assert.ok(!t.f.names().includes('installPlugin'), 'the copy in Codex is this one');
   const last = () => t.f.calls.filter((c) => c[0] === 'writePluginSettings').pop()[1].settings;
-  t.control.setConfig('agentPlus.tokenMode', 'custom');
+  t.control.setConfig('agentTower.tokenMode', 'custom');
   t.control.setConfig(KEYS.conversationBrief, false);
   await t.plan.whenIdle();
-  assert.deepEqual([last().mode, last().conversationBrief, KEYS.timeZone], ['custom', false, 'agentPlus.chat.tellCodexYourTimeZone']);
-  t.control.setConfig('agentPlus.tokenMode', 'interface');
+  assert.deepEqual([last().mode, last().conversationBrief, KEYS.timeZone], ['custom', false, 'agentTower.chat.tellCodexYourTimeZone']);
+  t.control.setConfig('agentTower.tokenMode', 'interface');
   await t.plan.whenIdle();
   assert.deepEqual([t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1].unload, t.f.st.loaded, last().mode], [true, false, 'interface']);
-  t.control.setConfig('agentPlus.tokenMode', 'all');
+  t.control.setConfig('agentTower.tokenMode', 'all');
   await t.plan.whenIdle();
   assert.equal(t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1].unload, false);
   t.f.st.loaded = true;
@@ -307,22 +307,22 @@ test('the token mode and the chat\'s own settings decide config.json, Interface 
 });
 
 test('outside Custom, a switch only Codex conversations have says once that it has no effect, with Switch to Custom; the shared ones are left to the OpenCode work plan', async () => {
-  assert.deepEqual(OWN_SWITCHES, ['agentPlus.chat.tellCodexYourTimeZone', 'agentPlus.chat.codex.wakeUps', 'agentPlus.chat.codex.detachedEndNotices']);
+  assert.deepEqual(OWN_SWITCHES, ['agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices']);
   assert.deepEqual(OWN_SWITCHES.filter((k) => Object.values(WORK_PLAN_KEYS).includes(k)), [], 'none of them is one src/host/work-plan.js tells about');
-  const t = make({ config: { [TAKE_OVER]: true, 'agentPlus.tokenMode': 'essential' } });
-  t.control.state.answers.push(['agentPlus.chat.codex.detachedEndNotices', 'Switch to Custom']);
+  const t = make({ config: { [TAKE_OVER]: true, 'agentTower.tokenMode': 'essential' } });
+  t.control.state.answers.push(['agentTower.chat.codex.detachedEndNotices', 'Switch to Custom']);
   for (const key of [...OWN_SWITCHES, KEYS.workPlan, KEYS.conversationBrief]) { t.control.setConfig(key, false); t.control.setConfig(key, true); }
   await new Promise((r) => setImmediate(r));
   await t.plan.whenIdle();
   assert.deepEqual(said(t, 'has no effect until the mode is Custom').map((s) => [s.message, s.buttons]),
-    OWN_SWITCHES.map((k) => [`Agent Plus: the token mode is Essential features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
-  assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentPlus.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
+    OWN_SWITCHES.map((k) => [`Agent Tower: the token mode is Essential features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
+  assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });
 
 test('with no Python the plugin goes in without its hooks and the row offers Python; the first pass after one turns up installs it with them', async () => {
   let python = null;
-  const t = make({ record: 'agent-plus', find: async () => python });
+  const t = make({ record: 'agent-tower', find: async () => python });
   await t.plan.start();
   assert.deepEqual([t.f.calls.find((c) => c[0] === 'installPlugin')[1].python, /Python/.test(t.plan.planNotice().title)], [null, true]);
   python = PY;
@@ -340,7 +340,7 @@ test('the commands refuse while Codex Plus keeps the plugin, and nothing runs in
   t.control.grantTrust();
   await new Promise((r) => setTimeout(r, 50));
   await t.plan.whenIdle();
-  assert.equal(t.partOf().state, 'agent-plus');
+  assert.equal(t.partOf().state, 'agent-tower');
 
   const u = make();
   for (const id of Object.values(COMMANDS)) assert.equal(await u.control.state.handlers[id](), false);
@@ -357,7 +357,7 @@ test('the take-over command takes Codex Plus\'s plugin over while it is still re
     [false, true, [], before]);
   const t = make();
   const r = await t.plan.takeOver();
-  assert.deepEqual([r, t.partOf().state, t.partOf().by], [{ ok: true, state: 'agent-plus' }, 'agent-plus', 'take-over']);
+  assert.deepEqual([r, t.partOf().state, t.partOf().by], [{ ok: true, state: 'agent-tower' }, 'agent-tower', 'take-over']);
   assert.deepEqual(t.f.names().slice(0, 3), ['precopyLegacyPlans', 'migratePlugin', 'pluginStatus'], 'Codex Plus\'s registration does not hold it back');
   off.plan.dispose();
   t.plan.dispose();
@@ -384,13 +384,13 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
 
-test('agentPlus.chat.replyImages goes with the settings config.json is written from, and the engine writes it outside Interface', async () => {
-  const t = make({ record: 'agent-plus' });
+test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it outside Interface', async () => {
+  const t = make({ record: 'agent-tower' });
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   await t.plan.start();
   const last = () => t.f.calls.filter((c) => c[0] === 'writePluginSettings').pop()[1].settings;
   assert.equal(last().replyImages, true);
-  t.control.setConfig('agentPlus.chat.replyImages', false);
+  t.control.setConfig('agentTower.chat.replyImages', false);
   await t.plan.whenIdle();
   assert.equal(last().replyImages, false, 'a change writes it again');
   t.plan.dispose();

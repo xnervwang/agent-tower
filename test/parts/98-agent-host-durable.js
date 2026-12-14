@@ -285,14 +285,14 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   if (process.platform === 'win32') note('the real hosts run on Linux and macOS here');
   else {
     const rb = tmp('real');
-    const rd = dirs(path.join(rb, 'agent-plus'));
+    const rd = dirs(path.join(rb, 'agent-tower'));
     const chatHome = path.join(rb, 'chat');
     fs.mkdirSync(chatHome, { recursive: true });
     const agentLog = path.join(rb, 'agent.log');
     const exe = path.join(rb, 'opencode');
     fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
-    const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_PLUS_CHAT_TEST_BACKEND: '' };
-    delete env.AGENT_PLUS_CHAT_TEST_BACKEND;
+    const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_TOWER_CHAT_TEST_BACKEND: '' };
+    delete env.AGENT_TOWER_CHAT_TEST_BACKEND;
     const started = [];
     const spawnHost = () => {
       const c = cp.spawn(process.execPath, [path.join(root, 'src', 'agent-host', 'main.js'), '--home', rd.base], { detached: true, stdio: 'ignore', env, cwd: rb });

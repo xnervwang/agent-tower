@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Archive for a chat tab's conversation (src/host/archive-here.js): what it asks of Agent Plus's archive(), what each
+ * Archive for a chat tab's conversation (src/host/archive-here.js): what it asks of Agent Tower's archive(), what each
  * answer tells the user, and how the extension offers it (index.js, package.json).
  */
 const test = require('node:test');
@@ -23,7 +23,7 @@ const coreWith = (answer) => {
   return { asked, features: ['sessionList', 'archive'], archive: async (arg) => { asked.push(arg); return typeof answer === 'function' ? answer(arg) : answer; } };
 };
 
-test('Agent Plus is asked only when it has archive(), for the one conversation and its source', async () => {
+test('Agent Tower is asked only when it has archive(), for the one conversation and its source', async () => {
   assert.equal(canArchive(null), false);
   assert.equal(canArchive({ features: ['sessionList'], archive: async () => [] }), false, 'not without the feature');
   assert.equal(canArchive({ features: ['archive'] }), false, 'not without the method');
@@ -33,7 +33,7 @@ test('Agent Plus is asked only when it has archive(), for the one conversation a
   assert.deepEqual(core.asked, [{ sourceId: 'codex', sessionIds: [ID] }]);
 });
 
-test("each of Agent Plus's answers comes back as it gave it, and nothing rejects", async () => {
+test("each of Agent Tower's answers comes back as it gave it, and nothing rejects", async () => {
   assert.deepEqual(await archiveHere(coreWith([{ sessionId: ID, outcome: 'notListed', reason: "no open window's session list shows it" }]), 'codex', ID),
     { outcome: 'notListed', reason: "no open window's session list shows it" });
   assert.deepEqual(await archiveHere(coreWith([{ sessionId: ID, outcome: 'refused', reason: 'this window is in Restricted Mode' }]), 'claude-code', ID),
@@ -42,7 +42,7 @@ test("each of Agent Plus's answers comes back as it gave it, and nothing rejects
     'an outcome this version does not know archived nothing it can tell of');
   assert.equal((await archiveHere(coreWith([]), 'codex', ID)).outcome, 'failed', 'no answer for the conversation');
   assert.deepEqual(await archiveHere(coreWith(() => { throw new Error('the store is locked'); }), 'codex', ID), { outcome: 'failed', reason: 'the store is locked' });
-  assert.deepEqual(await archiveHere(null, 'codex', ID), { outcome: 'refused', reason: 'this Agent Plus cannot archive conversations' });
+  assert.deepEqual(await archiveHere(null, 'codex', ID), { outcome: 'refused', reason: 'this Agent Tower cannot archive conversations' });
   const none = coreWith([]);
   assert.deepEqual(await archiveHere(none, 'codex', ''), { outcome: 'refused', reason: 'there is no conversation in front to archive' });
   assert.deepEqual(none.asked, [], 'with no conversation nothing is asked');
@@ -57,14 +57,14 @@ test('the user is told the conversation stays open and where the list shows it, 
   assert.deepEqual(archiveWords({ outcome: 'failed', reason: 'the store is locked' }, 'T'), { error: true, text: 'Not archived: the store is locked.' });
 });
 
-test('the extension offers Archive Conversation in the tab menus and the Command Palette, and /archive while Agent Plus can archive', () => {
-  const cmd = PKG.contributes.commands.find((c) => c.command === 'agentPlus.chat.archiveConversation');
-  assert.deepEqual(cmd, { command: 'agentPlus.chat.archiveConversation', title: 'Archive Conversation', category: 'Agent Plus', icon: '$(archive)' });
+test('the extension offers Archive Conversation in the tab menus and the Command Palette, and /archive while Agent Tower can archive', () => {
+  const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.archiveConversation');
+  assert.deepEqual(cmd, { command: 'agentTower.chat.archiveConversation', title: 'Archive Conversation', category: 'Agent Tower', icon: '$(archive)' });
   const where = Object.entries(PKG.contributes.menus).flatMap(([at, list]) => list.filter((m) => m.command === cmd.command).map((m) => [at, m.group || '', m.when]));
   assert.deepEqual(where.map((w) => w[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context']);
   for (const [at, group, when] of where) {
     assert.match(when, /isWorkspaceTrusted/, `${at} only in a trusted workspace`);
-    if (at !== 'commandPalette') assert.equal(group, '1_agentPlus.chat@3', `${at}: after Rename and Fork`);
+    if (at !== 'commandPalette') assert.equal(group, '1_agentTower.chat@3', `${at}: after Rename and Fork`);
   }
   assert.match(INDEX, /if \(archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/);
   assert.match(INDEX, /if \(name === 'archive'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.archiveConversation`, entry\.id\);/);

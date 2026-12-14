@@ -10,7 +10,7 @@ const fake = require('./fake-vscode');
 
 const { vscode, control } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 const B = '3f2b6c1e-0000-4000-8000-00000000000b';
@@ -29,9 +29,9 @@ function fakeManager(rows = {}) {
 
 function make(manager, more = {}) {
   const calls = { reveal: [], openHere: [] };
-  const made = ap.createAgentPlusSource({
+  const made = ap.createAgentTowerSource({
     manager,
-    planDir: () => '/home/u/.agent-plus-chat/plans',
+    planDir: () => '/home/u/.agent-tower-chat/plans',
     logo: () => ({ light: vscode.Uri.file('/ext/l.svg'), dark: vscode.Uri.file('/ext/d.svg') }),
     reveal: async (id) => { calls.reveal.push(id); return true; },
     openHere: async (id) => { calls.openHere.push(id); return true; },
@@ -46,11 +46,11 @@ test('identity members', () => {
   assert.strictEqual(source.protocol, 1);
   assert.strictEqual(source.id, 'opencode-plus');
   assert.strictEqual(source.label, 'OpenCode');
-  assert.strictEqual(source.extensionId, 'xnervwang.agent-plus');
+  assert.strictEqual(source.extensionId, 'xnervwang.agent-tower');
   assert.deepStrictEqual(source.features, ['shows', 'shownIn', 'openHere']);
   assert.strictEqual(source.logo.light.fsPath, '/ext/l.svg');
-  assert.strictEqual(source.planDir(), '/home/u/.agent-plus-chat/plans');
-  assert.strictEqual(source.planPath(A), path.join('/home/u/.agent-plus-chat/plans', `${A}.json`));
+  assert.strictEqual(source.planDir(), '/home/u/.agent-tower-chat/plans');
+  assert.strictEqual(source.planPath(A), path.join('/home/u/.agent-tower-chat/plans', `${A}.json`));
   assert.strictEqual(source.planPath('../x'), null);
   assert.strictEqual(source.planPath(undefined), null);
   const broken = make(fakeManager(), { logo: () => { throw new Error('no file'); } }).source;
@@ -79,10 +79,10 @@ test('setModel: listed with its feature, passed on, and always answered with eve
 test('sessionForTab: ours by viewType and scheme, null for any other tab', () => {
   const { source } = make(fakeManager());
   assert.strictEqual(source.sessionForTab(control.chatTab(A)), A);
-  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'agentpluschat-session', path: '/' }), 'agentPlus.chat.chat') }), '');
+  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: '/' }), 'agentTower.chat.chat') }), '');
   assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'openai-codex', path: `/${A}` }), 'chatgpt.conversationEditor') }), null);
   assert.strictEqual(source.sessionForTab(control.fileTab('/w/a.txt')), null);
-  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputWebview('mainThreadWebview-agentPlus.chat.chat') }), null);
+  assert.strictEqual(source.sessionForTab({ input: new vscode.TabInputWebview('mainThreadWebview-agentTower.chat.chat') }), null);
   assert.strictEqual(source.sessionForTab(undefined), null);
   assert.strictEqual(ap.sessionOfUri(ap.uriOf(A)), A);
 });
@@ -159,7 +159,7 @@ test('listConversations and listAllConversations give a supervisor steward true 
   const { source } = make(fakeManager(rows), { steward: (id) => supervisors.has(id), allConversations: async () => far });
   const list = await source.listConversations();
   assert.strictEqual(list.find((c) => c.sessionId === A).steward, true);
-  assert.strictEqual(list.find((c) => c.sessionId === A).title, 'Lead', 'the title goes without the crown, which Agent Plus draws');
+  assert.strictEqual(list.find((c) => c.sessionId === A).title, 'Lead', 'the title goes without the crown, which Agent Tower draws');
   assert.ok(!('steward' in list.find((c) => c.sessionId === B)), 'a conversation that is not a supervisor has no steward field');
   supervisors.add(C);
   const all = await source.listAllConversations();
@@ -242,7 +242,7 @@ test('nothing is typed into a conversation of an untrusted workspace', async () 
   assert.deepStrictEqual(manager.sent, []);
 });
 
-test('register: no Agent Plus, accepted, refused, throwing', async () => {
+test('register: no Agent Tower, accepted, refused, throwing', async () => {
   const lines = [];
   const log = (l) => lines.push(l);
   const src = make(fakeManager()).source;
@@ -251,7 +251,7 @@ test('register: no Agent Plus, accepted, refused, throwing', async () => {
 
   const disposed = [];
   const core = { version: '1.3.0', registerSource: (s) => (s === src ? { accepted: true, code: '', reason: '', registration: { dispose: () => disposed.push(1) } } : null) };
-  control.state.extensions.set(ap.CORE_ID, { isActive: true, exports: { agentPlus: core } });
+  control.state.extensions.set(ap.CORE_ID, { isActive: true, exports: { agentTower: core } });
   const ok = await ap.register(src, { log });
   assert.strictEqual(ok.accepted, true);
   ok.registration.dispose();
@@ -287,7 +287,7 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   assert.strictEqual(source.planNotice(), null);
   let fired = 0;
   source.onDidChangePlanNotice(() => { fired++; });
-  notice = { title: 'Work plans need Python 3', description: 'click to try again', detail: 'd', command: 'agentPlus.chat.findPython', arguments: [] };
+  notice = { title: 'Work plans need Python 3', description: 'click to try again', detail: 'd', command: 'agentTower.chat.findPython', arguments: [] };
   made.noticeChanged();
   assert.strictEqual(fired, 1);
   assert.strictEqual(source.planNotice().title, 'Work plans need Python 3');

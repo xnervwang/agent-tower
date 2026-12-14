@@ -19,10 +19,10 @@ const { createSessionList } = require('./session-list');
 const { SessionListView } = require('./session-list-view');
 const rules = require('./session-rules');
 
-const VIEW_ID = 'agentPlus.sessions';
-const SETTINGS = 'agentPlus.sessions';
-const TEMP_SETTINGS = 'agentPlus.temporaryConversations';
-const CLOSED_KEY = 'agentPlus.lastClosedWasConversation';
+const VIEW_ID = 'agentTower.sessions';
+const SETTINGS = 'agentTower.sessions';
+const TEMP_SETTINGS = 'agentTower.temporaryConversations';
+const CLOSED_KEY = 'agentTower.lastClosedWasConversation';
 const ASKS_DAYS = 14;
 
 /*

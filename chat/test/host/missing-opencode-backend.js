@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * AGENT_PLUS_CHAT_TEST_BACKEND for extension-download.test.js: test/vscode/fake-backend.js behind the real
+ * AGENT_TOWER_CHAT_TEST_BACKEND for extension-download.test.js: test/vscode/fake-backend.js behind the real
  * findOpenCode, which looks in an empty PATH and an empty home and so finds only an OpenCode downloaded under
- * AGENT_PLUS_CHAT_HOME. Until there is one, everything that would start OpenCode fails with its notFound error.
+ * AGENT_TOWER_CHAT_HOME. Until there is one, everything that would start OpenCode fails with its notFound error.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +17,7 @@ const STARTS = new Set(['listSessions', 'createSession', 'openSession', 'session
 
 function createOpenCode(opts) {
   const inner = fake.createOpenCode(opts);
-  const home = process.env.AGENT_PLUS_CHAT_HOME;
+  const home = process.env.AGENT_TOWER_CHAT_HOME;
   const find = () => server.findOpenCode({ env: { PATH: '' }, home: path.join(home, 'empty-home'),
     isExecutable: (p) => p.startsWith(home) && fs.existsSync(p), readVersion: () => ({ major: 2, minor: 4, patch: 1, text: '2.4.1' }) });
   return new Proxy(inner, {

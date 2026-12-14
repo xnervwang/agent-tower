@@ -106,12 +106,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     },
     canDeliver: (id) => opened.has(id),
     deliverAnswer: async (id, text) => { typed.push([id, text]); return { outcome: 'submitted' }; } });
-  const view = control.state.webviews['agentPlus.answer'];
+  const view = control.state.webviews['agentTower.answer'];
   const posted = [];
   view.resolveWebviewView({ webview: { options: {}, html: '', postMessage: (m) => posted.push(m), onDidReceiveMessage: () => {} }, onDidDispose() {} });
   const shown = () => posted.filter((m) => m.type === 'show').pop();
   await until(() => views && inList.every((id) => views.sessionList.has('codex', id)));
-  const conv = control.state.views['agentPlus.conversations'].provider;
+  const conv = control.state.views['agentTower.conversations'].provider;
   const questionOf = async (id) => {
     await until(() => conv.getChildren().some((e) => e.c && e.c.sessionId === id) || conv.getChildren().some((e) => (conv.getChildren(e) || []).some((x) => x.c && x.c.sessionId === id)));
     const all = conv.getChildren().flatMap((e) => (e.c ? [e] : conv.getChildren(e) || []));
@@ -120,7 +120,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const answer = async (id, text) => {
     const q = await questionOf(id);
-    await control.state.handlers['agentPlus.answerQuestion'](q);
+    await control.state.handlers['agentTower.answerQuestion'](q);
     const key = view.current.key;
     view.receive({ type: 'draft', key, text });
     view.receive({ type: 'send', key, text });
@@ -132,7 +132,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const before = posted.length;
     const q = await questionOf('here');
-    await control.state.handlers['agentPlus.answerQuestion'](q);
+    await control.state.handlers['agentTower.answerQuestion'](q);
     const first = shown();
     const text = 'Yes, merge it.\n  Keep the tag as it is.';
     const key = view.current.key;
@@ -187,7 +187,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.writeFileSync(file, JSON.stringify({ format: 1, at: Date.now(), project: 'other-key', label: 'billing-service', keys: [['codex', 'listed']] }));
     const { key } = await answer('listed', 'Ship it.');
     await done(key);
-    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Plus, so reload that window and send the answer again',
+    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Tower, so reload that window and send the answer again',
       'when another window\'s session list has it and that window did not take the request, the view names that project');
     fs.unlinkSync(file);
   }

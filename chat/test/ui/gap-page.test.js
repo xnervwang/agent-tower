@@ -23,7 +23,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-/* The page's libraries are in Agent Plus's node_modules, beside chat/. */
+/* The page's libraries are in Agent Tower's node_modules, beside chat/. */
 const MODULES = path.join(ROOT, '..', 'node_modules');
 const HLJS = path.join(MODULES, '@highlightjs', 'cdn-assets', 'highlight.min.js');
 /* The files build/pack.sh packs: the paths it hands pack-vsix.js. */
@@ -363,10 +363,10 @@ test('the page links files only once the extension says so, asks in batches, and
 
 test('Focus view and the pinned prompt: their settings, the command and its key, and what the panel sends the page', async () => {
   const props = PKG.contributes.configuration.properties;
-  assert.deepEqual([props['agentPlus.chat.focusView'].default, props['agentPlus.chat.pinPrompt'].default, props['agentPlus.chat.todoList'].default], [false, true, true]);
-  assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentPlus.chat.toggleFocusView'));
-  const key = PKG.contributes.keybindings.find((k) => k.command === 'agentPlus.chat.toggleFocusView');
-  assert.deepEqual(key, { command: 'agentPlus.chat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentPlus.chat.chat'" });
+  assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
+  assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
+  const key = PKG.contributes.keybindings.find((k) => k.command === 'agentTower.chat.toggleFocusView');
+  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f', when: "activeCustomEditorId == 'agentTower.chat.chat'" });
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[\s\S]{0,120}for \(const c of chats\) c\.postView\(\)/);
@@ -456,9 +456,9 @@ test('the pinned prompt reads only the boxes it needs: a binary search finds the
   }
 });
 
-test('a long message of yours or a supervisor\'s folds at agentPlus.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
+test('a long message of yours or a supervisor\'s folds at agentTower.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
   const props = PKG.contributes.configuration.properties;
-  const prop = props['agentPlus.chat.foldedMessageLines'];
+  const prop = props['agentTower.chat.foldedMessageLines'];
   assert.deepEqual([prop.type, prop.default, prop.minimum, prop.maximum], ['integer', 8, 2, 50]);
   assert.equal(Object.keys(props).some((k) => /longSupervisorMessages/.test(k)), false, 'no setting folds a supervisor\'s message apart from the user\'s');
   assert.deepEqual([8, 3.4, 1, 0, 99, null, undefined, '', '12', 'x'].map((n) => P.foldLines(n)), [8, 3, 2, 2, 50, 8, 8, 8, 12, 8]);

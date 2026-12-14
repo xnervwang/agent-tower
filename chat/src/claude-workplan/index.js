@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * Agent Plus's side of the work plan in Claude Code: the plugin agent-work-plan@agent-plus (claude-plugin/ in this
+ * Agent Tower's side of the work plan in Claude Code: the plugin agent-work-plan@agent-tower (claude-plugin/ in this
  * folder's parent), its registration, and taking Claude Code Plus's plans over. No vscode API here, so that the
  * conversation host can run it as the window does now.
  *
  * Who keeps the plans is the machine's switch record (src/switch-record.js, shared/switch-record.js here), part claude:
  *
  *   legacy      Claude Code Plus's plugin keeps them. precopy() copies its data folder, read only, into
- *               ~/.agent-plus/migrate/claude/precopy/, since Claude Code deletes that folder when the plugin is
+ *               ~/.agent-tower/migrate/claude/precopy/, since Claude Code deletes that folder when the plugin is
  *               unregistered, as uninstalling Claude Code Plus does. legacyGone() tells when its registration is gone.
  *   migrating   migrate() has begun: it moves the part to migrating, merges the plans into this plugin's data folder,
  *               registers this plugin, has Claude Code stop loading Claude Code Plus's, and then moves the part to
- *               agent-plus. Run again after a stop, it does the same and ends the same.
- *   agent-plus  This plugin keeps them, in <config>/plugins/data/agent-work-plan-agent-plus/.
+ *               agent-tower. Run again after a stop, it does the same and ends the same.
+ *   agent-tower  This plugin keeps them, in <config>/plugins/data/agent-work-plan-agent-tower/.
  *
- * Its hooks run only while the part is agent-plus (hooks/gated.py), so a conversation that loaded both plugins hears
+ * Its hooks run only while the part is agent-tower (hooks/gated.py), so a conversation that loaded both plugins hears
  * from one only.
  *
  * The plans are merged by session id: every file whose name begins with a conversation's session id, at the top of a
@@ -26,10 +26,10 @@
  * Plus's data folder, the precopy, and the newest copy Claude Code Plus's uninstall left in
  * <config>/agent-work-plan-plans-<time>/. The merge is built in a folder beside the target, every JSON file in it is
  * checked to parse, and it is renamed into place; a target that is there already gets each newer file renamed into it.
- * The supervisors' files are the supervisors part's, which Agent Plus moves on its own.
+ * The supervisors' files are the supervisors part's, which Agent Tower moves on its own.
  *
- * The marketplace folder, ~/.agent-plus/marketplace/claude/, is the same for every editor on the machine, so the Stable,
- * Insiders and remote windows register the same one. Agent Plus updates the files in it in place and never unregisters
+ * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
+ * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
  * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are.
  */
 const cp = require('child_process');
@@ -41,9 +41,9 @@ const switchRecord = require('../shared/switch-record');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
 
 const PLUGIN = 'agent-work-plan';
-const MARKETPLACE = 'agent-plus';
+const MARKETPLACE = 'agent-tower';
 const REF = `${PLUGIN}@${MARKETPLACE}`;
-const DATA = 'agent-work-plan-agent-plus';
+const DATA = 'agent-work-plan-agent-tower';
 /* Claude Code Plus's plugin under its two marketplace names, newest first, with the data folder each gives it. Its data
    folder in use is the one named first when it holds MARK (shared/plugin/hooks/claude_data.py). */
 const OLD = Object.freeze([
@@ -379,14 +379,14 @@ function hasSetting(config, ref) {
 
 /**
  * Takes the plans over: moves the claude part to migrating, merges the plans into this plugin's data folder, registers
- * this plugin, has Claude Code stop loading Claude Code Plus's, and moves the part to agent-plus. A step that fails
+ * this plugin, has Claude Code stop loading Claude Code Plus's, and moves the part to agent-tower. A step that fails
  * leaves the part at migrating and says which step, and running again picks up from there. `by` is written in the
  * record (host, take-over). Resolves to { ok, state, step?, said?, copied?, skipped? }.
  */
 async function migrate({ claude, env = process.env, config = configDir(env), home, python, from, by = 'host' } = {}) {
   const merged = await switchRecord.withLock(async (r) => {
     const was = r.read('claude');
-    if (was === 'agent-plus') return { ok: true, state: was, done: true };
+    if (was === 'agent-tower') return { ok: true, state: was, done: true };
     if (was !== 'legacy' && was !== 'migrating') return { ok: false, state: was, step: 'reading the switch record', said: `the claude part is ${was}, which this build does not know` };
     const step = r.advance('claude', 'migrating', by);
     if (!step.ok) return { ok: false, state: step.state, step: 'moving the claude part to migrating', said: step.error };
@@ -399,9 +399,9 @@ async function migrate({ claude, env = process.env, config = configDir(env), hom
   if (!reg.ok) return { ...merged, ok: false, step: reg.step, said: reg.said };
   const dropped = await dropOld({ claude, env, config });
   if (!dropped.ok) return { ...merged, ok: false, step: 'claude plugin disable', said: dropped.said || `still loaded: ${dropped.left.join(', ')}` };
-  const done = await switchRecord.advance('claude', 'agent-plus', { home, by });
-  if (!done.ok) return { ...merged, ok: false, state: done.state, step: 'moving the claude part to agent-plus', said: done.error };
-  return { ...merged, ok: true, state: 'agent-plus' };
+  const done = await switchRecord.advance('claude', 'agent-tower', { home, by });
+  if (!done.ok) return { ...merged, ok: false, state: done.state, step: 'moving the claude part to agent-tower', said: done.error };
+  return { ...merged, ok: true, state: 'agent-tower' };
 }
 
 /**

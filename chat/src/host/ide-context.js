@@ -47,7 +47,7 @@ function ideContextText({ active = '', selection = '', tabs = [] } = {}) {
   return out.join('\n');
 }
 
-function createIdeContext({ vscode, memo, key = 'agentPlus.chat.ideContext', selection, folders = () => [] }) {
+function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', selection, folders = () => [] }) {
   const listeners = new Set();
   /* Files activated last, the latest first. */
   let recent = [];

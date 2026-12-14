@@ -34,8 +34,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     lastUserAt: Date.now() - 3600e3 });
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
     listConversations: async () => list, onDidChangeConversations: changed.event });
-  const entry = () => control.state.status.find((i) => i.id === 'agentPlus.conversations');
-  const badge = () => control.state.views['agentPlus.conversations'].badge;
+  const entry = () => control.state.status.find((i) => i.id === 'agentTower.conversations');
+  const badge = () => control.state.views['agentTower.conversations'].badge;
   /* A change is listed again only after the debounce. */
   const look = async (convs, text) => {
     list = convs;
@@ -113,26 +113,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const moved = new q.vscode.EventEmitter();
     q.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans2, id + '.json'), planDir: () => plans2,
       listConversations: async () => listed.map((c) => Object.assign({}, c)), onDidChangeConversations: moved.event });
-    const it = () => q.control.state.status.find((i) => i.id === 'agentPlus.conversations');
+    const it = () => q.control.state.status.find((i) => i.id === 'agentTower.conversations');
     const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text.includes(want)); t += 50) await wait(50); return it(); };
     const both = await settle('4 conversations need you');
     eq([both.text, plainOf(both.tooltip), both.command, both.backgroundColor, both.color && both.color.id],
       ['$(comment-discussion) 4 conversations need you',
         '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
         + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma',
-        'agentPlus.showConversations', undefined, undefined],
+        'agentTower.showConversations', undefined, undefined],
       'one entry counts both the conversations with a question in their plan and those waiting for the user, and its hover names each once: '
       + 'Epsilon, waiting on a plan question, under the plan questions, and Alpha, waiting to approve Bash, under the waiting ones');
-    eq(q.control.state.views['agentPlus.conversations'].badge, { value: 4, tooltip: '4 conversations need you' },
+    eq(q.control.state.views['agentTower.conversations'].badge, { value: 4, tooltip: '4 conversations need you' },
       'the Conversations view\'s badge counts those same four, Gamma at a permission prompt with no question among them');
     eq(views._parts.needs.items().filter((it) => it.sessionId === 'd').map((it) => it.kind), ['finished'],
       'Delta, stopped with an unread reply, is among those needing the user but is left to its notification, not counted');
-    q.control.state.config['agentPlus.conversationsView'] = false;
-    q.control.changeConfig(['agentPlus.conversationsView']);
+    q.control.state.config['agentTower.conversationsView'] = false;
+    q.control.changeConfig(['agentTower.conversationsView']);
     const off = await settle('4 conversations need you');
     eq([off.text, plainOf(off.tooltip), off.command],
       ['$(comment-discussion) 4 conversations need you', '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
-        + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma', 'agentPlus.showAttention'],
+        + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma', 'agentTower.showAttention'],
       'with the Conversations view turned off, it counts the same four from what the windows report, and opens their list');
     q.close();
   }
@@ -154,8 +154,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const moved = new r.vscode.EventEmitter();
     r.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans3, id + '.json'), planDir: () => plans3,
       listConversations: async () => listed(), onDidChangeConversations: moved.event });
-    const it = () => r.control.state.status.find((i) => i.id === 'agentPlus.conversations');
-    const tab = () => r.control.state.views['agentPlus.conversations'].badge;
+    const it = () => r.control.state.status.find((i) => i.id === 'agentTower.conversations');
+    const tab = () => r.control.state.views['agentTower.conversations'].badge;
     const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text === '$(comment-discussion) ' + want); t += 50) await wait(50); return it(); };
     const two = await settle('2 conversations need you');
     eq([two.text, tab()], ['$(comment-discussion) 2 conversations need you', { value: 2, tooltip: '2 conversations need you' }],
@@ -185,7 +185,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ask('p');
     r.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans2, id + '.json'), planDir: () => plans2,
       listConversations: async () => listed, onDidChangeConversations: moved.event });
-    const item = () => r.control.state.status.find((i) => i.id === 'agentPlus.conversations');
+    const item = () => r.control.state.status.find((i) => i.id === 'agentTower.conversations');
     for (let t = 0; t < 5000 && item().text !== '$(comment-discussion) 1 conversation needs you'; t += 20) await wait(20);
     const sets = { text: 0, tooltip: 0, label: 0, command: 0, show: 0, hide: 0, title: 0 };
     const counted = (obj, map) => {
@@ -198,7 +198,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     counted(e, { text: 'text', tooltip: 'tooltip', accessibilityInformation: 'label', command: 'command' });
     e.show = () => { sets.show++; show(); };
     e.hide = () => { sets.hide++; hide(); };
-    counted(r.control.state.views['agentPlus.conversations'], { title: 'title' });
+    counted(r.control.state.views['agentTower.conversations'], { title: 'title' });
     await wait(400);
     const idle = Object.assign({}, sets);
     listed = listed.concat({ sessionId: 'q', title: 'Query', cwd: ws2, state: 'idle', running: true, lastActiveAt: Date.now(), lastUserAt: Date.now() - 3600e3 });

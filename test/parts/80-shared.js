@@ -91,7 +91,7 @@ module.exports = async (h) => {
     const m = sync.readManifest(repo);
     eq([fs.readFileSync(path.join(repo, 'build', 'make-manifest.js')).equals(fs.readFileSync(manifest)),
       m.files.every((f) => f.sha256 === sync.sha256(path.join(root, f.from))), inGit ? /^[0-9a-f]{40}(-dirty)?$/.test(m.core) : m.core === 'unknown'],
-    [true, true, true], 'byte for byte, recording each hash and the Agent Plus commit');
+    [true, true, true], 'byte for byte, recording each hash and the Agent Tower commit');
     eq(sync.sync(repo, root), [], 'and a second sync copies nothing');
 
     const results = [];
@@ -114,8 +114,8 @@ module.exports = async (h) => {
     results.length = 0;
     await copies(sub, repo, core);
     eq([sync.checkCore(repo, core), results.some((r) => r.startsWith('note ') && /moved on/.test(r)), results.some((r) => r.startsWith('bad ') && /moved on/.test(r))],
-      [['shared/build/make-manifest.js has changed in Agent Plus'], true, false],
-      'a source that has moved on in Agent Plus is only noted, not failed');
+      [['shared/build/make-manifest.js has changed in Agent Tower'], true, false],
+      'a source that has moved on in Agent Tower is only noted, not failed');
     fs.writeFileSync(path.join(core, 'shared', 'build', 'make-manifest.js'), 'no source line\n');
     let refused = '';
     try { sync.sync(repo, core); } catch (e) { refused = e.message; }
@@ -126,12 +126,12 @@ module.exports = async (h) => {
        whose sync script checks every source for that old wording. */
     const repo = tmp('older-copies');
     const older = (from) => fs.readFileSync(path.join(root, from), 'utf8')
-      .replace(sync.sourceLine(from), `Source: vscode-agent-plus ${from}, copied by sync-shared.js; edit it there, not in a copy.`);
+      .replace(sync.sourceLine(from), `Source: vscode-agent-tower ${from}, copied by sync-shared.js; edit it there, not in a copy.`);
     const files = [{ path: 'build/sync-shared.js', from: 'shared/build/sync-shared.js' }, { path: 'build/make-manifest.js', from: 'shared/build/make-manifest.js' }];
     for (const f of files) {
       fs.mkdirSync(path.dirname(path.join(repo, f.path)), { recursive: true });
       let text = older(f.from);
-      if (f.path === 'build/sync-shared.js') text = text.replace("namesSource(fs.readFileSync(from, 'utf8'), f.from)", "fs.readFileSync(from, 'utf8').includes(`Source: vscode-agent-plus ${f.from}, copied`)");
+      if (f.path === 'build/sync-shared.js') text = text.replace("namesSource(fs.readFileSync(from, 'utf8'), f.from)", "fs.readFileSync(from, 'utf8').includes(`Source: vscode-agent-tower ${f.from}, copied`)");
       fs.writeFileSync(path.join(repo, f.path), text);
     }
     fs.writeFileSync(path.join(repo, 'shared.json'), JSON.stringify({ core: '', files }));
@@ -141,10 +141,10 @@ module.exports = async (h) => {
     const run = cp.spawnSync(process.execPath, [path.join(repo, 'build', 'sync-shared.js')], { encoding: 'utf8', env });
     const check = cp.spawnSync(process.execPath, [path.join(repo, 'build', 'sync-shared.js'), '--check'], { encoding: 'utf8', env });
     eq([run.status, run.stderr.trim(), files.every((f) => fs.readFileSync(path.join(repo, f.path)).equals(fs.readFileSync(path.join(root, f.from)))), check.status],
-      [0, '', true, 0], 'and an older copy of the sync script syncs the current sources, running Agent Plus\'s own rules');
+      [0, '', true, 0], 'and an older copy of the sync script syncs the current sources, running Agent Tower\'s own rules');
   }
   {
-    /* A file made from a template and a fill, both in Agent Plus. */
+    /* A file made from a template and a fill, both in Agent Tower. */
     const core = tmp('core-template');
     const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(core, rel)), { recursive: true }); fs.writeFileSync(path.join(core, rel), text); };
     put('shared/t/doc.md', `# ${sync.sourceLine('shared/t/doc.md')}\nA\n{{one}}\nB\n{{two}}\n`);
@@ -155,7 +155,7 @@ module.exports = async (h) => {
     eq([fs.readFileSync(path.join(repo, 'doc.md'), 'utf8').split('\n').slice(1).join('\n'), sync.checkCopies(repo), sync.checkCore(repo, core)],
       ['A\n1a\n1b\nB\n2\n', [], []], 'a template line {{name}} becomes the lines of that block of the fill');
     put('shared/t/fill.txt', 'notes\n=== one\n1a\n\n=== two\n2\n');
-    eq(sync.checkCore(repo, core), ['shared/t/doc.md with shared/t/fill.txt has changed in Agent Plus'], 'a changed fill is noted as Agent Plus having moved on');
+    eq(sync.checkCore(repo, core), ['shared/t/doc.md with shared/t/fill.txt has changed in Agent Tower'], 'a changed fill is noted as Agent Tower having moved on');
     put('shared/t/fill.txt', 'notes\n=== one\n1a\n');
     let refused = '';
     try { sync.sync(repo, core); } catch (e) { refused = e.message; }

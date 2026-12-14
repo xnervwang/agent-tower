@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/tell-reply-images.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/tell-reply-images.py; sync-shared.js copies it, so edit it there.
 
 """Tell the model that the panel shows images in its replies, and how to link one.
 
@@ -138,12 +138,12 @@ def selftest():
 
     tmp = tempfile.mkdtemp()
     saved = {k: os.environ.get(k) for k in ("CLAUDE_CODE_ENTRYPOINT", "CODEX_HOME", "CLAUDE_CONFIG_DIR",
-                                            "OPENCODE_AGENT_PLUS_HOME", "AGENT_PLUS_CHAT_HOME")}
+                                            "OPENCODE_AGENT_PLUS_HOME", "AGENT_TOWER_CHAT_HOME")}
     try:
         os.environ["CODEX_HOME"] = os.path.join(tmp, "codex-home")
         os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude-home")
         os.environ["OPENCODE_AGENT_PLUS_HOME"] = os.path.join(tmp, "opencode-agent-plus-home")
-        os.environ["AGENT_PLUS_CHAT_HOME"] = os.path.join(tmp, "agent-plus-chat-home")
+        os.environ["AGENT_TOWER_CHAT_HOME"] = os.path.join(tmp, "agent-tower-chat-home")
         project = os.path.join(tmp, "projects", "-work-repo")
         os.makedirs(project)
         transcript = os.path.join(project, example_id(0) + ".jsonl")

@@ -49,7 +49,7 @@ test('a web image is a link from the start and a local one waits without a src, 
   assert.match(PAGE, /const raw = img\.getAttribute\('src'\) \|\| img\.getAttribute\('data-src'\) \|\| '';/);
 });
 
-test('with agentPlus.chat.replyImages off an image is its words and its path, and turning it on or off draws the replies again', () => {
+test('with agentTower.chat.replyImages off an image is its words and its path, and turning it on or off draws the replies again', () => {
   assert.match(PAGE, /const imageOff = \(src, alt\) => imageNote\(IMG_DATA\.test\(src\) \? '' : src, alt \|\| 'Image', 'image-off'\);/);
   assert.match(PAGE, /if \(!caps\.replyImages && C\.imageKind\(src, true\) !== 'link'\) \{ img\.replaceWith\(imageOff\(src, img\.alt\)\); continue; \}/);
   assert.match(PAGE, /if \(imagesWere !== caps\.replyImages\) for \(const e of nodes\.values\(\)\) if \(e\.body && typeof e\.rendered === 'string'\) scheduleRender\(e\);/,

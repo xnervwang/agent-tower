@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A supervisor's requests on this extension's side, without Agent Plus: the source lists 'supervise' and hands the four
+ * A supervisor's requests on this extension's side, without Agent Tower: the source lists 'supervise' and hands the four
  * request kinds to src/host/supervise.js, which confirms a request only from the conversation's own supervise_* call.
  */
 const test = require('node:test');
@@ -13,7 +13,7 @@ const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const { createSuperviseChecks, KINDS, CALL_BEFORE_MS, CALL_AFTER_MS } = require('../../src/host/supervise');
 const { createSessionManager } = require('../../src/host/session-manager');
 
@@ -137,7 +137,7 @@ async function source(deps = {}) {
   const manager = createSessionManager({ makeConversation: ({ id }) => (convs[id] = { on: () => () => {}, sent: [], send(text) { this.sent.push(text); return Promise.resolve({ reason: 'endTurn' }); } }),
     info: () => ({ title: 'Here', cwd: '/w', status: 'idle' }), isLooking: () => false });
   await manager.open(OC);
-  const made = ap.createAgentPlusSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true, ...deps });
+  const made = ap.createAgentTowerSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true, ...deps });
   return { ...made, manager, convs };
 }
 

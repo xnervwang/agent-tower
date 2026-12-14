@@ -34,7 +34,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, debounceMs: 20, attentionMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
-  const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const b = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   const ws = tmp('ws');
   b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(ws) }];
   const dir = tmp('plans');
@@ -62,7 +62,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       self: { sourceId: 'claude-code', sessionId: C } }, true, true, true],
     'a supervised conversation\'s summary names its lead, its observers and its own ids, frozen like the rest');
   b.api.planSummary('claude-code', SUP);
-  b.control.state.handlers['agentPlus.refreshWorkPlan']();
+  b.control.state.handlers['agentTower.refreshWorkPlan']();
   await until(() => told.includes(SUP));
   const mine = b.api.planSummary('claude-code', SUP).supervisors;
   eq([mine, Object.isFrozen(mine.leading), Object.isFrozen(mine.leading[0])],
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* This process's window entry in the plan folder (src/session-windows.js) shows "far". */
   fs.mkdirSync(path.join(dir, 'windows'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'windows', `${process.pid}.json`), JSON.stringify({ at: Date.now(), name: 'w', sessions: ['far'] }));
-  const c = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  const c = boot(root, tmp, { viewOptions, config: { 'agentTower.notifications.enabled': false } });
   c.vscode.workspace.workspaceFolders = [{ uri: c.vscode.Uri.file(ws) }];
   let answer = { leads: [{ sourceId: 'codex', sessionId: 'far', title: '  Far away  ' }], observes: [{ sourceId: 'codex', sessionId: 'gone', title: '' }] };
   let third = null;
@@ -134,7 +134,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   answer = () => { throw new Error('x'); };
   third = [{ leads: [] }];
-  c.control.state.handlers['agentPlus.refreshWorkPlan']();
+  c.control.state.handlers['agentTower.refreshWorkPlan']();
   await until(() => sup() && sup().leading.length && sup().leading[0].sessionId === C);
   eq(sup().leading, [{ sourceId: 'codex', sessionId: C, title: 'Export', open: false }],
     'when one source throws and the other answers with an array, the list comes from the last list pass');

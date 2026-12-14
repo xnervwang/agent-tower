@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Agent Plus's prefill: where the text goes in the message box, and the source's answers.
+ * Agent Tower's prefill: where the text goes in the message box, and the source's answers.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,7 +13,7 @@ const fake = require('./fake-vscode');
 
 const { vscode: hostVscode } = fake.create();
 fake.install(hostVscode);
-const ap = require('../../src/host/agentplus-source');
+const ap = require('../../src/host/agenttower-source');
 const C = require('../../media/composer');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const ui = require('../ui/fake-vscode');
@@ -23,7 +23,7 @@ const ROOT = path.join(__dirname, '..', '..');
 
 function source(more = {}) {
   const manager = { has: () => true, list: () => [], panelOf: () => null, send() {} };
-  return ap.createAgentPlusSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true, ...more }).source;
+  return ap.createAgentTowerSource({ manager, planDir: () => '/p', reveal: async () => true, openHere: async () => true, trusted: () => true, ...more }).source;
 }
 
 test('the text goes after what the box holds, with a space between unless the box\'s text ends in white space', () => {

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Finds which of this extension's conversations are supervisors. Their chat tabs get a crown after the title
- * (src/shared/title-marks.js withMarks), and Agent Plus's lists get `steward: true` for them (its docs/protocol.md,
- * Conversations and Session). The supervisors' table is Claude Code Plus's stewards.json (Agent Plus's
+ * (src/shared/title-marks.js withMarks), and Agent Tower's lists get `steward: true` for them (its docs/protocol.md,
+ * Conversations and Session). The supervisors' table is Claude Code Plus's stewards.json (Agent Tower's
  * docs/protocol.md, "Conversation keys and the supervisors' table"). A conversation is a supervisor when the table has
  * an entry under its key that looks after a conversation or has "All, including new ones" or "New conversations" on,
  * as steward_table.is_steward decides in the work plan plugin. An OpenCode conversation's key is opencode:<session id>,
@@ -14,11 +14,11 @@
  * codex:<thread id>, and a Claude Code one's its bare session id. Tables older than version 5 are not read: they
  * come from builds that wrote no keys of other agents.
  *
- * Nothing here watches the file. Claude Code Plus can move the table's folder, and Agent Plus keeps the table in a folder
+ * Nothing here watches the file. Claude Code Plus can move the table's folder, and Agent Tower keeps the table in a folder
  * of its own while Claude Code Plus is not installed, so check() finds it each time (src/host/claude-data.js
  * supervisors()), and reads the table again only when its path, size, modification time or inode changed; a
  * file that does not parse, such as one caught while it is being replaced, leaves the supervisors as they were and is
- * read again at the next check. The extension checks at the session list's poll, when Agent Plus says the supervisors
+ * read again at the next check. The extension checks at the session list's poll, when Agent Tower says the supervisors
  * may have changed, and every half minute when it rewrites its window entry.
  */
 const fs = require('fs');

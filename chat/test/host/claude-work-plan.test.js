@@ -40,7 +40,7 @@ if (a[1] === 'disable' || a[1] === 'enable') { const s = rd(path.join(c, 'settin
   return file;
 }
 
-function make({ config: cfg = { 'agentPlus.takeOverFromPlusExtensions': true }, legacy = 'gone', find = PY } = {}) {
+function make({ config: cfg = { 'agentTower.takeOverFromPlusExtensions': true }, legacy = 'gone', find = PY } = {}) {
   const home = tmp(), config = tmp(), bin = tmp(), storage = tmp();
   if (legacy === 'registered') {
     fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
@@ -63,13 +63,13 @@ const TRACES = {
 };
 
 for (const [what, put] of Object.entries(TRACES)) {
-  test(`with agentPlus.takeOverFromPlusExtensions off and ${what}, a pass writes nothing, also once the record says agent-plus`, async () => {
+  test(`with agentTower.takeOverFromPlusExtensions off and ${what}, a pass writes nothing, also once the record says agent-tower`, async () => {
     const t = make({ config: {} });
     put(t.config);
     assert.equal(cw.oldTraces({ config: t.config }).length, 1);
     await t.plan.start();
     const after = [fs.existsSync(path.join(t.home, 'switch.json')), t.calls(), fs.existsSync(cw.planDir(t.config)), fs.existsSync(cw.precopyDir(t.home))];
-    fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-plus', since: 1, by: 'host' } } }));
+    fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { claude: { state: 'agent-tower', since: 1, by: 'host' } } }));
     await t.plan.sync();
     assert.deepEqual([...after, t.calls(), fs.existsSync(cw.planDir(t.config)), t.plan.writeZone('America/Los_Angeles')],
       [false, [], false, false, [], false, false]);
@@ -77,11 +77,11 @@ for (const [what, put] of Object.entries(TRACES)) {
   });
 }
 
-test('with agentPlus.takeOverFromPlusExtensions off and nothing of Claude Code Plus\'s work plan on the machine, a pass registers the plugin and moves the claude part to agent-plus', async () => {
+test('with agentTower.takeOverFromPlusExtensions off and nothing of Claude Code Plus\'s work plan on the machine, a pass registers the plugin and moves the claude part to agent-tower', async () => {
   const t = make({ config: {} });
   assert.deepEqual(cw.oldTraces({ config: t.config }), []);
   await t.plan.start();
-  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-tower');
   assert.deepEqual(t.calls(), [`plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
   assert.equal(json(path.join(cw.planDir(t.config), 'config.json')).enabled, true);
   t.plan.dispose();
@@ -102,7 +102,7 @@ test('once Claude Code Plus\'s plugin is gone, a pass takes the plans over, regi
   const t = make();
   await t.plan.start();
   const dir = cw.planDir(t.config);
-  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-plus');
+  assert.equal(json(path.join(t.home, 'switch.json')).parts.claude.state, 'agent-tower');
   assert.deepEqual(t.calls(), [`plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
   const config = json(path.join(dir, 'config.json'));
   assert.deepEqual([config.enabled, config.brief, config.tellTimeZone, config.replyImages, config.skillSearch, config.extensionMarkers], [true, true, true, true, 'auto', [t.storage]]);
@@ -116,17 +116,17 @@ test('the token mode decides what config.json says, and in Custom the chat\'s ow
   const t = make();
   await t.plan.start();
   const dir = cw.planDir(t.config);
-  t.control.setConfig('agentPlus.tokenMode', 'essential');
+  t.control.setConfig('agentTower.tokenMode', 'essential');
   assert.deepEqual([json(path.join(dir, 'config.json')).brief, json(path.join(dir, 'config.json')).tellTimeZone], [false, true]);
-  t.control.setConfig('agentPlus.tokenMode', 'custom');
+  t.control.setConfig('agentTower.tokenMode', 'custom');
   t.control.setConfig(KEYS.timeZone, false);
   assert.deepEqual([json(path.join(dir, 'config.json')).brief, json(path.join(dir, 'config.json')).tellTimeZone], [true, false]);
-  t.control.setConfig('agentPlus.tokenMode', 'interface');
+  t.control.setConfig('agentTower.tokenMode', 'interface');
   assert.ok(await until(() => t.calls().includes(`plugin disable ${cw.REF}`)));
   assert.equal(json(path.join(dir, 'config.json')).enabled, false);
-  t.control.setConfig('agentPlus.tokenMode', 'all');
+  t.control.setConfig('agentTower.tokenMode', 'all');
   assert.ok(await until(() => t.calls().includes(`plugin enable ${cw.REF}`)));
-  assert.equal(KEYS.timeZone, 'agentPlus.chat.tellClaudeYourTimeZone');
+  assert.equal(KEYS.timeZone, 'agentTower.chat.tellClaudeYourTimeZone');
   t.plan.dispose();
 });
 
@@ -136,7 +136,7 @@ test('in Restricted Mode nothing runs until the workspace is trusted', async () 
   await t.plan.start();
   assert.deepEqual([fs.existsSync(path.join(t.home, 'switch.json')), t.calls()], [false, []]);
   t.control.grantTrust();
-  assert.ok(await until(() => ((json(path.join(t.home, 'switch.json')) || {}).parts || {}).claude?.state === 'agent-plus'));
+  assert.ok(await until(() => ((json(path.join(t.home, 'switch.json')) || {}).parts || {}).claude?.state === 'agent-tower'));
   t.plan.dispose();
 });
 
@@ -153,8 +153,8 @@ test('with no Python the plugin is staged without hooks, and the first pass afte
   t.plan.dispose();
 });
 
-test('agentPlus.chat.replyImages off goes to config.json as replyImages false', async () => {
-  const t = make({ config: { 'agentPlus.takeOverFromPlusExtensions': true, 'agentPlus.chat.replyImages': false } });
+test('agentTower.chat.replyImages off goes to config.json as replyImages false', async () => {
+  const t = make({ config: { 'agentTower.takeOverFromPlusExtensions': true, 'agentTower.chat.replyImages': false } });
   await t.plan.start();
   assert.equal(json(path.join(cw.planDir(t.config), 'config.json')).replyImages, false);
   t.plan.dispose();

@@ -1,36 +1,36 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/host/core-link.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/host/core-link.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * Registering an extension's conversation source with Agent Plus (xnervwang.agent-plus), which draws the work plan,
+ * Registering an extension's conversation source with Agent Tower (xnervwang.agent-tower), which draws the work plan,
  * Conversations and Answer views; its docs/protocol.md is the contract.
  *
- * Agent Plus is in extensionDependencies, so VS Code activates it before the extension and its exports are there at
- * once. When the protocol majors do not match, Agent Plus itself tells the user which extension to update; the caller
+ * Agent Tower is in extensionDependencies, so VS Code activates it before the extension and its exports are there at
+ * once. When the protocol majors do not match, Agent Tower itself tells the user which extension to update; the caller
  * says something only when there is no interface to register with at all, once per reason.
  */
-const CORE_ID = 'xnervwang.agent-plus';
+const CORE_ID = 'xnervwang.agent-tower';
 
 const message = (e) => String((e && e.message) || e);
 
-/** The agentPlus interface, or null with the reason. */
+/** The agentTower interface, or null with the reason. */
 async function findCore(vscode) {
   const ext = vscode.extensions.getExtension(CORE_ID);
-  if (!ext) return { core: null, why: 'Agent Plus is not installed or not enabled' };
+  if (!ext) return { core: null, why: 'Agent Tower is not installed or not enabled' };
   let api;
-  try { api = ext.isActive ? ext.exports : await ext.activate(); } catch (e) { return { core: null, why: `Agent Plus did not start: ${message(e)}` }; }
-  const core = api && api.agentPlus;
-  if (!core || typeof core.registerSource !== 'function') return { core: null, why: 'Agent Plus has no agentPlus interface' };
+  try { api = ext.isActive ? ext.exports : await ext.activate(); } catch (e) { return { core: null, why: `Agent Tower did not start: ${message(e)}` }; }
+  const core = api && api.agentTower;
+  if (!core || typeof core.registerSource !== 'function') return { core: null, why: 'Agent Tower has no agentTower interface' };
   return { core, why: '' };
 }
 
 /** Whether the host offers an optional capability by name (protocol, "Adding to the protocol"). */
 const coreHas = (core, name) => !!(core && Array.isArray(core.features) && core.features.includes(name));
 /*
- * Whether Agent Plus notifies the user in this window when one of the source's conversations starts waiting for them.
+ * Whether Agent Tower notifies the user in this window when one of the source's conversations starts waiting for them.
  * While it does, the source can leave out its agent's own notice of the wait (protocol, Notifications). False for a host
  * without 'waitingFor': such a host shows nothing while no window has the focus, so the user would not hear of the wait.
  */
@@ -48,12 +48,12 @@ async function link(vscode, source, { name = 'the source', log = () => {}, conte
   const setKey = (on) => (contextKey ? Promise.resolve(vscode.commands.executeCommand('setContext', contextKey, on)).catch(() => {}) : Promise.resolve());
   const { core, why } = await findCore(vscode);
   if (!core) {
-    log(`not registered with Agent Plus: ${why}`);
+    log(`not registered with Agent Tower: ${why}`);
     await setKey(false);
     const key = `${toldKey}:${why}`;
     if (memento && tell && toldKey && !memento.get(key)) {
       await memento.update(key, true);
-      try { tell(why); } catch (e) { log(`telling about Agent Plus failed: ${message(e)}`); }
+      try { tell(why); } catch (e) { log(`telling about Agent Tower failed: ${message(e)}`); }
     }
     return { registered: false, registration: null, code: 'no-core', reason: why, core: null };
   }
@@ -64,7 +64,7 @@ async function link(vscode, source, { name = 'the source', log = () => {}, conte
     return { registered: true, registration: r.registration, code: '', reason: '', core };
   }
   const code = (r && r.code) || 'failed', reason = (r && r.reason) || 'no reason given';
-  log(`Agent Plus did not take ${name} (${code}): ${reason}`);
+  log(`Agent Tower did not take ${name} (${code}): ${reason}`);
   await setKey(false);
   return { registered: false, registration: null, code, reason, core };
 }

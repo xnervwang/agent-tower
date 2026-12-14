@@ -1,6 +1,6 @@
 {
   "name": "codex-plus",
-  "displayName": "Agent Plus window test source",
+  "displayName": "Agent Tower window test source",
   "description": "A stand-in for Codex Plus in test/vscode/ui.js: it registers a conversation source whose conversations the test changes at will.",
   "publisher": "xnervwang",
   "version": "0.0.1",
@@ -14,7 +14,7 @@
     "onStartupFinished"
   ],
   "extensionDependencies": [
-    "xnervwang.agent-plus"
+    "xnervwang.agent-tower"
   ],
   "extensionKind": [
     "workspace"
@@ -25,24 +25,24 @@
       "description": "The window test also runs in Restricted Mode."
     }
   },
-  "agentPlus": {
+  "agentTower": {
     "protocol": 1
   },
   "contributes": {
     "commands": [
       {
-        "command": "agentPlusTest.installPlugin",
-        "title": "Agent Plus Test: Install the Work Plan Plugin"
+        "command": "agentTowerTest.installPlugin",
+        "title": "Agent Tower Test: Install the Work Plan Plugin"
       }
     ],
     "configuration": {
       "title": "Codex Plus (window test stand-in)",
       "properties": {
-        "codexPlus.workPlan": { "type": "boolean", "default": true, "markdownDescription": "Work plan. Used only while `#agentPlus.tokenMode#` is Custom." },
-        "codexPlus.tellCodexYourTimeZone": { "type": "boolean", "default": true, "markdownDescription": "Time-zone note. Used only while `#agentPlus.tokenMode#` is Custom." },
-        "codexPlus.conversationBrief": { "type": "boolean", "default": true, "markdownDescription": "Conversation brief. Used only while `#agentPlus.tokenMode#` is Custom." },
-        "codexPlus.wakeUps": { "type": "boolean", "default": true, "markdownDescription": "Wake-ups. Used only while `#agentPlus.tokenMode#` is Custom." },
-        "codexPlus.detachedEndNotices": { "type": "boolean", "default": true, "markdownDescription": "Detached-command notices. Used only while `#agentPlus.tokenMode#` is Custom." }
+        "codexPlus.workPlan": { "type": "boolean", "default": true, "markdownDescription": "Work plan. Used only while `#agentTower.tokenMode#` is Custom." },
+        "codexPlus.tellCodexYourTimeZone": { "type": "boolean", "default": true, "markdownDescription": "Time-zone note. Used only while `#agentTower.tokenMode#` is Custom." },
+        "codexPlus.conversationBrief": { "type": "boolean", "default": true, "markdownDescription": "Conversation brief. Used only while `#agentTower.tokenMode#` is Custom." },
+        "codexPlus.wakeUps": { "type": "boolean", "default": true, "markdownDescription": "Wake-ups. Used only while `#agentTower.tokenMode#` is Custom." },
+        "codexPlus.detachedEndNotices": { "type": "boolean", "default": true, "markdownDescription": "Detached-command notices. Used only while `#agentTower.tokenMode#` is Custom." }
       }
     }
   }

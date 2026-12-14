@@ -48,16 +48,16 @@
  * in it for a moment. For an agent that can (caps.compact), a click on the context ring compacts the conversation while
  * no turn runs.
  *
- * Esc stops the turn when no list or box is open. A chime (Agent Plus's kit.js, the same three as Claude Code Plus)
+ * Esc stops the turn when no list or box is open. A chime (Agent Tower's kit.js, the same three as Claude Code Plus)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
  * the chimes. A local image in a reply is read by the extension and comes back as a data: URL; one from the web is
  * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere. A click on an image drawn
  * smaller than it is shows it over the page, as large as the panel allows.
  *
- * Replies link the other conversations they mention by title or id (agentPlusKit's mentions); a click opens one.
+ * Replies link the other conversations they mention by title or id (agentTowerKit's mentions); a click opens one.
  * When the list of conversations changes, a reply is drawn again only if it names or links a conversation that changed.
  * A supervisor's message has a purple bar and background, and the sentences the supervisor added of its own are a
- * shade lighter. A message another conversation sent through Agent Plus is a row of its own on a grey fill, with a
+ * shade lighter. A message another conversation sent through Agent Tower is a row of its own on a grey fill, with a
  * coloured bar and a label naming the sender, whose title opens that conversation.
  * The rail on the right edge moves between the user's messages, and its middle button opens a list of them and of the
  * compaction points; a click scrolls to one. The , and . keys move as its arrows do, while the focus is in no text
@@ -400,7 +400,7 @@
     return change.words.some((w) => t.includes(w));
   }
 
-  /* The title colours Agent Plus's list may give a conversation. */
+  /* The title colours Agent Tower's list may give a conversation. */
   const SENDER_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
   /* The label on a message from another conversation, in `lang` (chosen as for the supervisor's badge): `pre` and
      `post` go on either side of `name`, the sender's title; `full` is the whole label. With `supervisor` set, the
@@ -763,7 +763,7 @@
     return { text: busy ? 'Loading…' : 'Load earlier messages', disabled: busy, note: error ? "Couldn't load earlier messages." : '', reason: error };
   }
 
-  /* The callbacks Agent Plus's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
+  /* The callbacks Agent Tower's media/plan-bar.js runs on a click. onOpen gets `at.row` when the click was on a row
      named under a waiting one, and onSupervisor posts the same message as the supervisor badge. */
   function planBarCalls(post) {
     return {
@@ -824,7 +824,7 @@
       return `<img data-src="${esc(src)}" alt="${esc(alt)}">`;
     };
   }
-  const KIT = window.agentPlusKit || null;
+  const KIT = window.agentTowerKit || null;
 
   const $ = (id) => document.getElementById(id);
   const log = $('log');
@@ -950,7 +950,7 @@
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
-  /* agentPlusKit's mention index, or null. */
+  /* agentTowerKit's mention index, or null. */
   let convIx = null;
   let convRev = -1;
   let convSelf = null;
@@ -1017,7 +1017,7 @@
     return svg;
   }
   const p2 = (n) => String(n).padStart(2, '0');
-  /* HH:MM:SS, with MM/DD in front for a day other than today, as Claude Code Plus writes its times (agentPlusKit). */
+  /* HH:MM:SS, with MM/DD in front for a day other than today, as Claude Code Plus writes its times (agentTowerKit). */
   function stamp(ms) {
     if (!ms) return '';
     if (KIT) return KIT.stamp(ms);
@@ -1904,7 +1904,7 @@
     entry.details.hidden = !r.prompt;
   }
 
-  /* A hook's feedback or a notice Agent Plus sent the agent: one grey line that opens to the whole text. */
+  /* A hook's feedback or a notice Agent Tower sent the agent: one grey line that opens to the whole text. */
   function createAside(entry) {
     entry.el = el('details', 'reasoning aside tl');
     const summary = el('summary');
@@ -2815,7 +2815,7 @@
     imageCache.set(src, { state: 'error', reason: IMAGE_LATE });
     for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
   }
-  /* With agentPlus.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
+  /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
   const imageOff = (src, alt) => imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off');
   function placeImages(target) {
@@ -5254,10 +5254,10 @@
 
   /* ---------- the plan bar ---------- */
 
-  /* Agent Plus's fragment (media/plan-bar.js) draws the summary of this conversation's work plan right above the
+  /* Agent Tower's fragment (media/plan-bar.js) draws the summary of this conversation's work plan right above the
      message box, as wide as it. A null summary hides it. The bar goes above the / and @ lists so that those stay next to
      the box. */
-  const PB = window.agentPlusPlanBar;
+  const PB = window.agentTowerPlanBar;
   let planBar = null;
   function applyPlanBar(summary) {
     if (!PB || typeof PB.create !== 'function') return;
@@ -5452,7 +5452,7 @@
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
-      /* agentPlus.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
+      /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
       if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);
       paintRing();
       renderAttachments();

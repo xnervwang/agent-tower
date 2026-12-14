@@ -164,9 +164,9 @@ import messaging as M
 how = 'message.py send --to %s'
 cases = [
   {'outcome': 'listed', 'max': 5, 'conversations': [
-     {'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-plus'},
+     {'key': 'codex:a', 'title': 'Alpha', 'agent': 'Codex', 'open': True, 'channel': 'agent-tower'},
      {'key': 'claude-code:b', 'title': 'Beta', 'agent': 'Claude Code', 'open': True, 'channel': 'claude-code-send-message', 'instruction': 'Send it with SendMessage to "Beta".'},
-     {'key': 'opencode-plus:c', 'title': 'Gamma', 'agent': 'OpenCode Agent Plus', 'open': False, 'channel': 'agent-plus'},
+     {'key': 'opencode-plus:c', 'title': 'Gamma', 'agent': 'OpenCode Agent Plus', 'open': False, 'channel': 'agent-tower'},
      {'key': 'old:d', 'title': 'Delta', 'agent': 'Old Plus', 'channel': '', 'reason': "Old Plus's extension does not take messages"}]},
   {'outcome': 'listed', 'conversations': []},
   {'outcome': 'submitted', 'to': 'codex:a', 'title': 'Alpha', 'count': 2, 'max': 5},
@@ -189,11 +189,11 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
       'No other conversation on this machine can be messaged now.',
       'Sent: "Alpha" (codex:a) has the message. That is message 2 of the 5 the two conversations may send in a row.',
       'Not sent yet: the message is in the input box of "Alpha" (codex:a), and its user decides whether to send it.',
-      'Not sent: "Beta" (claude-code:b) is reached on claude-code-send-message, not through Agent Plus. Send it with SendMessage to "Beta".',
+      'Not sent: "Beta" (claude-code:b) is reached on claude-code-send-message, not through Agent Tower. Send it with SendMessage to "Beta".',
       'Not sent: the message is empty.',
       'Not sent: it is waiting for approval of bash in its window.',
       'Unclear whether "Alpha" (codex:a) got the message: no outcome came back in time. Do not send it again; check with the user if it matters.',
-      'Not sent: no VS Code window took the request within 15 seconds. A message goes through a VS Code window running Agent Plus and Claude Code\'s extension.',
+      'Not sent: no VS Code window took the request within 15 seconds. A message goes through a VS Code window running Agent Tower and Claude Code\'s extension.',
       'Unclear whether it was sent: a VS Code window took the request but gave no answer within 50 seconds. Do not send it again.',
     ], 'each answer is put to the model in a sentence or two, the list with how to reach each conversation');
   }
@@ -265,7 +265,7 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
         return o.permissionDecision === 'deny' ? o.permissionDecisionReason : JSON.stringify(o);
       };
       const over = 'Not sent: this conversation and "peer" have sent each other 2 messages in a row since the user last wrote in either of them. '
-        + 'The limit is the agentPlus.messages.maxInARow setting, now 2.';
+        + 'The limit is the agentTower.messages.maxInARow setting, now 2.';
       eq([send('peer'), send('uds:/run/peer.sock'), send(PEER), send('main'), send('mine')], ['allowed', 'allowed', over, 'allowed', 'allowed'],
         'SendMessage to another live session counts against the pair, by name or by its messaging socket, and past the limit it is refused; one to no live session or to itself is not counted');
       said(PEER, [user('Begin.', EARLIER), user(line.compose({ title: 'X', sourceId: 'codex', sessionId: 'x', text: 'not the user' }), Date.now())]);
@@ -335,16 +335,16 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     'request_message in Claude Code\'s, Codex\'s and OpenCode\'s Python names its own agent as the sender; the core confirms the request with that agent\'s extension and '
       + 'hands the message, after its first line, to the receiver');
     const native = await command(b.home, CC, ['send', '--to', `claude-code:${PEER}`], 'Over SendMessage.\n');
-    eq([native, typed.length], [[1, `Not sent: "Claude peer" (claude-code:${PEER}) is reached on ${NATIVE}, not through Agent Plus. Send it with SendMessage to "name-88888888".`], 3],
+    eq([native, typed.length], [[1, `Not sent: "Claude peer" (claude-code:${PEER}) is reached on ${NATIVE}, not through Agent Tower. Send it with SendMessage to "name-88888888".`], 3],
       'message.py to another Claude Code conversation that SendMessage reaches prints how to send it with SendMessage and sends nothing');
     b.close();
   }
 
-  /* ── SendMessage and Agent Plus's channel: one count for each pair, in one file ── */
+  /* ── SendMessage and Agent Tower's channel: one count for each pair, in one file ── */
   {
     const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000,
       attentionMs: 50 };
-    const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.messages.maxInARow': 2 } });
+    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 2 } });
     const config = tmp('ledger-config'), data = tmp('ledger-data');
     const sleeper = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)']);
     const ME = S(1), PEER = S(2), CX = S(7);
@@ -370,7 +370,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       if (sid === PEER) said(PEER, [user('Begin.', EARLIER), user('Carry on.', at)]);
       cc = cc.map((c) => (c.sessionId === sid ? Object.assign({}, c, { lastUserAt: at }) : c));
       cx = cx.map((c) => (c.sessionId === sid ? Object.assign({}, c, { lastUserAt: at }) : c));
-      await b.control.state.handlers['agentPlus.refreshWorkPlan']();
+      await b.control.state.handlers['agentTower.refreshWorkPlan']();
       await wait(300);
     };
     const sendMessage = (me, to) => {
@@ -382,7 +382,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       return o.permissionDecision === 'deny' ? 'denied' : JSON.stringify(o);
     };
     const toCodex = async (sid) => {
-      const [, out] = await command(b.home, sid, ['send', '--to', `codex:${CX}`], 'Over Agent Plus.\n');
+      const [, out] = await command(b.home, sid, ['send', '--to', `codex:${CX}`], 'Over Agent Tower.\n');
       const m = /^Sent: .* That is message (\d) of the 2 the two conversations may send in a row/.exec(out);
       return m ? Number(m[1]) : /have sent each other 2 messages in a row/.test(out) ? 'refused' : out;
     };
@@ -396,7 +396,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
       const first = [sendMessage(ME, 'peer'), sendMessage(PEER, 'mine'), sendMessage(ME, 'peer')];
       const across = [await toCodex(ME), await toCodex(PEER), await toCodex(ME), await toCodex(ME)];
       eq([first, across, pairs()], [['allowed', 'allowed', 'denied'], [1, 1, 2, 'refused'], [2, 2, 1]],
-        'SendMessage between two Claude Code conversations and Agent Plus\'s channel from each of them to Codex count in the same file, each pair on its own');
+        'SendMessage between two Claude Code conversations and Agent Tower\'s channel from each of them to Codex count in the same file, each pair on its own');
       await wrote(PEER);
       const afterPeer = [sendMessage(ME, 'peer'), await toCodex(PEER), await toCodex(ME)];
       eq([afterPeer, pairs()], [['allowed', 1, 'refused'], [1, 2, 1]],

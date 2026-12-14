@@ -51,7 +51,7 @@ Right-click a selected row to act on the whole selection. Menu items include the
 
 Groups are sections you create to hold conversations from any agent. Use any of these commands to add one:
 
-- **Agent Plus: New Group** in the **Conversations** sidebar's `...` menu
+- **Agent Tower: New Group** in the **Conversations** sidebar's `...` menu
 - `New Group` in a group header's menu
 - `New Group from Conversation` in a row's menu
 
@@ -70,7 +70,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 | Item | When it is there |
 | --- | --- |
 | `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
-| `Open in Agent Plus Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens in a [chat page](chat.md) |
+| `Open in Agent Tower Chat` | It is a Claude Code or Codex conversation that is not open in this window; it opens in a [chat page](chat.md) |
 | `Rename` | Its agent can rename conversations |
 | `Title Color` | Always, except in Restricted Mode |
 | `Pin`, `Unpin` | `Pin` when it is neither pinned nor archived; `Unpin` when it is pinned |
@@ -85,7 +85,7 @@ Right-click a row to open its menu. In [Restricted Mode](conversations.md#restri
 
 ## Show background runs, sub-agents and empty conversations
 
-To include them in the list, turn off `agentPlus.sessions.hideBackground`. These conversations appear indented beneath the conversation that started them when both are in the same section. The list shows up to three levels of indentation.
+To include them in the list, turn off `agentTower.sessions.hideBackground`. These conversations appear indented beneath the conversation that started them when both are in the same section. The list shows up to three levels of indentation.
 
 By default the setting is on, and these conversations don't appear in any section, chip or **Find Conversation** result. Counts and badges exclude them, and so does the status bar in every other window.
 
@@ -93,7 +93,7 @@ By default the setting is on, and these conversations don't appear in any sectio
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentPlus.sessions.hideBackground` | `true` | Hides background runs, sub-agents and empty conversations everywhere in the list and its counts |
+| `agentTower.sessions.hideBackground` | `true` | Hides background runs, sub-agents and empty conversations everywhere in the list and its counts |
 
 ## See also
 

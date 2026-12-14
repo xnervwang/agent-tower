@@ -186,8 +186,8 @@ test('the view is as large as the panel allows, on the editor background dimmed,
 
 /* ---------- the colour of your own messages ---------- */
 
-test('agentPlus.chat.userMessageColor is a string, empty by default, as Claude Code Plus\'s userMessageColor', () => {
-  const p = PKG.contributes.configuration.properties['agentPlus.chat.userMessageColor'];
+test('agentTower.chat.userMessageColor is a string, empty by default, as Claude Code Plus\'s userMessageColor', () => {
+  const p = PKG.contributes.configuration.properties['agentTower.chat.userMessageColor'];
   assert.equal(p.type, 'string');
   assert.equal(p.default, '', 'empty keeps the look the page has');
   assert.match(p.markdownDescription, /^Text colour of \*\*your own messages\*\* in the chat page/);

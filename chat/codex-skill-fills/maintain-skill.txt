@@ -1,4 +1,4 @@
-# Fills each {{name}} line of the skills of the Codex plugin Agent Plus ships (test/parts/96n-codex-plugin-files.js).
+# Fills each {{name}} line of the skills of the Codex plugin Agent Tower ships (test/parts/96n-codex-plugin-files.js).
 # What Codex puts in each {{name}} line of shared/plugin/skills/maintain/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 
@@ -7,7 +7,7 @@ Before one exists nothing is injected at all, so for the first row the path has 
 id in every shell command's environment:
 
 === first-row-path
-echo "${CODEX_HOME:-$HOME/.codex}/plugins/data/agent-work-plan-agent-plus/$CODEX_THREAD_ID.json"
+echo "${CODEX_HOME:-$HOME/.codex}/plugins/data/agent-work-plan-agent-tower/$CODEX_THREAD_ID.json"
 
 === first-row-tail
 One file per conversation, named by its thread id, in the directory Codex gives this plugin. That directory's
@@ -71,7 +71,7 @@ file and renames it into place.
 Both `set_row` and `add_row` take `awaits`, a conversation's key or a row number from this plan. The tools set
 `waiting_on` to `session` for a key and `other` for a row number if you omit it, and reject the change if you specify a
 different value. An empty `awaits` removes the row's `awaits`. For a key, the tools look for that conversation's title
-first in the Agent Plus VS Code windows open on this machine, then, for a conversation of this agent or of Claude Code,
+first in the Agent Tower VS Code windows open on this machine, then, for a conversation of this agent or of Claude Code,
 in the title saved beside its plan file. If they find no title, they refuse the change and ask for `awaits_title`. Only
 a `waiting` row can use `awaits`. A row number must identify another row in this plan and cannot identify an ancestor of
 the waiting row. A conversation key must belong to another conversation. The tools reject other `awaits` values and

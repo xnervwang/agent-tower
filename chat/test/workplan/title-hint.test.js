@@ -27,7 +27,7 @@ const CLAUDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'na-title-hint-claude-'
 function setup() {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'na-title-hint-'));
   const plan = path.join(plans, `${SID}.json`);
-  const env = { ...process.env, AGENT_PLUS_CHAT_PLAN_TOOLS: 'tools', PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: CLAUDE_DIR };
+  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: CLAUDE_DIR };
   let turn = 0;
   const add = (title) => {
     const r = cp.spawnSync(python, [path.join(HOOKS, 'plan-row.py'), plan, 'add', '--', 'todo', title], { encoding: 'utf8', env });
@@ -79,9 +79,9 @@ async function pluginTurns() {
   for (const n of fs.readdirSync(HOOKS)) if (n.endsWith('.py')) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
   const exe = cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
   fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [exe] }));
-  const saved = { hooks: process.env.AGENT_PLUS_CHAT_HOOKS_DIR, home: process.env.AGENT_PLUS_CHAT_HOME, claude: process.env.CLAUDE_CONFIG_DIR };
-  process.env.AGENT_PLUS_CHAT_HOOKS_DIR = hooks;
-  process.env.AGENT_PLUS_CHAT_HOME = home;
+  const saved = { hooks: process.env.AGENT_TOWER_CHAT_HOOKS_DIR, home: process.env.AGENT_TOWER_CHAT_HOME, claude: process.env.CLAUDE_CONFIG_DIR };
+  process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
+  process.env.AGENT_TOWER_CHAT_HOME = home;
   process.env.CLAUDE_CONFIG_DIR = CLAUDE_DIR;
   const hooked = {};
   const ctx = {
@@ -97,7 +97,7 @@ async function pluginTurns() {
   return {
     plans,
     add: (title) => cp.spawnSync(exe, [path.join(hooks, 'plan-row.py'), path.join(plans, `${SID}.json`), 'add', '--', 'todo', title],
-      { env: { ...process.env, AGENT_PLUS_CHAT_PLAN_TOOLS: 'tools' } }).status,
+      { env: { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools' } }).status,
     side: (suffix, body) => fs.writeFileSync(path.join(plans, `${SID}${suffix}`), typeof body === 'string' ? body : JSON.stringify(body)),
     async turn() {
       const ev = { sessionID: SID, messageID: `msg_${++n}`, prompt: { text: 'go on', files: [] }, metadata: {} };
@@ -106,7 +106,7 @@ async function pluginTurns() {
     },
     async stop() {
       await stop();
-      for (const [k, v] of [['AGENT_PLUS_CHAT_HOOKS_DIR', saved.hooks], ['AGENT_PLUS_CHAT_HOME', saved.home], ['CLAUDE_CONFIG_DIR', saved.claude]]) {
+      for (const [k, v] of [['AGENT_TOWER_CHAT_HOOKS_DIR', saved.hooks], ['AGENT_TOWER_CHAT_HOME', saved.home], ['CLAUDE_CONFIG_DIR', saved.claude]]) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
       }
     },

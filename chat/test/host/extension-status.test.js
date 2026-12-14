@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The extension hands Agent Plus's Show Status its backend's engines (core.offerStatus, src/host.js), which ask the
+ * The extension hands Agent Tower's Show Status its backend's engines (core.offerStatus, src/host.js), which ask the
  * Codex engine for its lines (src/engine-status.js).
  */
 const test = require('node:test');
@@ -18,19 +18,19 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ext-status-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
-process.env.AGENT_PLUS_CHAT_TEST_CONTROL = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 /* Codex's one channel names a program that is not there, so listing starts no codex app-server. */
 const NO_CODEX = path.join(HOME, 'no-codex', 'codex');
-control.state.config['agentPlus.chat.codex.channels'] = [{ name: 'Codex', program: NO_CODEX }];
+control.state.config['agentTower.chat.codex.channels'] = [{ name: 'Codex', program: NO_CODEX }];
 const extension = require('../../index');
 const engineStatus = require('../../../src/engine-status');
 test.after(() => extension.deactivate());
 
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
 
-/* Agent Plus with only what this check needs: the source registers, and the chat pages offer Show Status a part. */
+/* Agent Tower with only what this check needs: the source registers, and the chat pages offer Show Status a part. */
 const offered = [];
 const core = {
   version: '1.13.0',

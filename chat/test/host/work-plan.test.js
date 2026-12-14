@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 
 function make({ trusted = true, find, config = {} } = {}) {
   const home = tmp();
-  process.env.AGENT_PLUS_CHAT_HOME = home;
+  process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
   vscode.workspace.isTrusted = trusted;
   Object.assign(control.state.config, config);
@@ -34,20 +34,20 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
      that note's switch is always on. */
   const cases = [
     [{}, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'all' }, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'essential' }, { enabled: true, brief: false, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'interface' }, { enabled: false, brief: false, tellTimeZone: false }],
-    [{ 'agentPlus.tokenMode': 'interface', [KEYS.workPlan]: true, [KEYS.timeZone]: true }, { enabled: false, brief: false, tellTimeZone: false }],
-    [{ 'agentPlus.tokenMode': 'custom' }, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'custom', [KEYS.conversationBrief]: false }, { enabled: true, brief: false, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'custom', [KEYS.workPlan]: false }, { enabled: false, brief: true, tellTimeZone: true }],
-    [{ 'agentPlus.tokenMode': 'custom', [KEYS.timeZone]: false }, { enabled: true, brief: true, tellTimeZone: false }],
-    [{ 'agentPlus.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'all' }, { enabled: true, brief: true, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'essential' }, { enabled: true, brief: false, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'interface' }, { enabled: false, brief: false, tellTimeZone: false }],
+    [{ 'agentTower.tokenMode': 'interface', [KEYS.workPlan]: true, [KEYS.timeZone]: true }, { enabled: false, brief: false, tellTimeZone: false }],
+    [{ 'agentTower.tokenMode': 'custom' }, { enabled: true, brief: true, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.conversationBrief]: false }, { enabled: true, brief: false, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.workPlan]: false }, { enabled: false, brief: true, tellTimeZone: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.timeZone]: false }, { enabled: true, brief: true, tellTimeZone: false }],
+    [{ 'agentTower.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true }],
   ];
-  assert.equal(KEYS.timeZone, 'agentPlus.chat.tellOpenCodeYourTimeZone');
+  assert.equal(KEYS.timeZone, 'agentTower.chat.tellOpenCodeYourTimeZone');
   for (const [config, want] of cases) {
     const { plan } = make({ config });
-    const unloaded = config['agentPlus.tokenMode'] === 'interface';
+    const unloaded = config['agentTower.tokenMode'] === 'interface';
     assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded }, JSON.stringify(config));
     assert.equal(plan.brief(), want.enabled && want.brief);
     plan.dispose();
@@ -83,11 +83,11 @@ test('start copies the plugin and scripts, writes config.json with this storage 
 test('a change of token mode rewrites config.json at once', async () => {
   const { control, plan, read } = make();
   await plan.start();
-  control.setConfig('agentPlus.tokenMode', 'interface');
+  control.setConfig('agentTower.tokenMode', 'interface');
   assert.deepEqual({ enabled: read().enabled, brief: read().brief, unloaded: read().unloaded }, { enabled: false, brief: false, unloaded: true });
-  control.setConfig('agentPlus.tokenMode', 'essential');
+  control.setConfig('agentTower.tokenMode', 'essential');
   assert.deepEqual({ enabled: read().enabled, brief: read().brief, unloaded: read().unloaded }, { enabled: true, brief: false, unloaded: false });
-  control.setConfig('agentPlus.tokenMode', 'custom');
+  control.setConfig('agentTower.tokenMode', 'custom');
   control.setConfig(KEYS.conversationBrief, false);
   assert.equal(read().brief, false);
   control.setConfig(KEYS.conversationBrief, true);
@@ -95,26 +95,26 @@ test('a change of token mode rewrites config.json at once', async () => {
   plan.dispose();
 });
 
-test('config.json\'s skillSearch follows agentPlus.skillSearch as soon as it changes, and is off in Interface features', async () => {
-  const { control, plan, read } = make({ config: { 'agentPlus.skillSearch': 'on' } });
+test('config.json\'s skillSearch follows agentTower.skillSearch as soon as it changes, and is off in Interface features', async () => {
+  const { control, plan, read } = make({ config: { 'agentTower.skillSearch': 'on' } });
   await plan.start();
   assert.equal(read().skillSearch, 'on');
-  control.setConfig('agentPlus.skillSearch', 'off');
+  control.setConfig('agentTower.skillSearch', 'off');
   assert.equal(read().skillSearch, 'off');
-  control.setConfig('agentPlus.skillSearch', 'auto');
+  control.setConfig('agentTower.skillSearch', 'auto');
   assert.equal(read().skillSearch, 'auto');
-  control.setConfig('agentPlus.skillSearch', 'on');
-  control.setConfig('agentPlus.tokenMode', 'interface');
+  control.setConfig('agentTower.skillSearch', 'on');
+  control.setConfig('agentTower.tokenMode', 'interface');
   assert.equal(read().skillSearch, 'off', 'Interface features turns it off');
-  control.setConfig('agentPlus.tokenMode', 'essential');
+  control.setConfig('agentTower.tokenMode', 'essential');
   assert.equal(read().skillSearch, 'on', 'Essential features keeps the setting\'s value');
-  control.setConfig('agentPlus.skillSearch', 'sometimes');
+  control.setConfig('agentTower.skillSearch', 'sometimes');
   assert.equal(read().skillSearch, 'auto', 'an unknown value counts as auto');
   plan.dispose();
 });
 
 test('our switch changed outside Custom says it has no effect, once, with Switch to Custom', async () => {
-  const { control, plan } = make({ config: { 'agentPlus.tokenMode': 'all' } });
+  const { control, plan } = make({ config: { 'agentTower.tokenMode': 'all' } });
   control.setConfig(KEYS.workPlan, false);
   control.setConfig(KEYS.workPlan, true);
   await new Promise((r) => setImmediate(r));
@@ -153,7 +153,7 @@ test('on OpenCode 1 the notice that the work plan needs OpenCode 2 shows once pe
   const row = plan.planNotice();
   assert.equal(row.title, 'Work plans need OpenCode 2');
   assert.equal(row.description, 'OpenCode 1.19.6 is in use');
-  assert.deepEqual([row.command, row.arguments], ['workbench.action.openSettings', ['agentPlus.chat.opencode.path']]);
+  assert.deepEqual([row.command, row.arguments], ['workbench.action.openSettings', ['agentTower.chat.opencode.path']]);
   plan.checkVersion({ major: 2, text: '2.4.1' });
   assert.equal(plan.planNotice(), null);
   plan.dispose();
@@ -183,14 +183,14 @@ test('launch adds the plugin environment and configuration to the settings OpenC
   const o = plan.launch({ binaryPath: '/x/opencode', permissions: true, env: { AWS_PROFILE: 'p' } });
   assert.equal(o.binaryPath, '/x/opencode');
   assert.equal(o.permissions, true);
-  assert.deepEqual(o.env, { AWS_PROFILE: 'p', AGENT_PLUS_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_PLUS_CHAT_HOME: home, AGENT_PLUS_OPENCODE_ID: 'opencode-plus' });
+  assert.deepEqual(o.env, { AWS_PROFILE: 'p', AGENT_TOWER_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_TOWER_CHAT_HOME: home, AGENT_TOWER_OPENCODE_ID: 'opencode-plus' });
   assert.deepEqual(o.config(2).plugins, [workplan.pluginDir(home)]);
   assert.ok(o.config(2).permissions.some((r) => r.action === 'read' && r.resource === `${path.join(home, 'plans')}/*`));
   assert.match(o.config(1).plugin[0], /^file:\/\/.*\/agent-work-plan\/index\.js$/);
   /* Writes into a conversation's own image folder go without asking (src/opencode/quiet-writes.js). */
   assert.equal(o.quietFolder('ses_df3c28ab2ffe0TYFbXAnoBpqy6'), path.join(home, 'scratch', 'ses_df3c28ab2ffe0TYFbXAnoBpqy6'));
   assert.equal(o.quietFolder('../x'), null);
-  assert.deepEqual(plan.launch(undefined).env, { AGENT_PLUS_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_PLUS_CHAT_HOME: home, AGENT_PLUS_OPENCODE_ID: 'opencode-plus' });
+  assert.deepEqual(plan.launch(undefined).env, { AGENT_TOWER_CHAT_HOOKS_DIR: workplan.scriptsDir(home), AGENT_TOWER_CHAT_HOME: home, AGENT_TOWER_OPENCODE_ID: 'opencode-plus' });
   plan.dispose();
 });
 
@@ -202,8 +202,8 @@ test('in Restricted Mode nothing is copied or written', async () => {
   plan.dispose();
 });
 
-test('agentPlus.chat.replyImages off writes replyImages false, so that the plugin no longer tells the model the page shows images', () => {
-  const { plan } = make({ config: { 'agentPlus.chat.replyImages': false } });
+test('agentTower.chat.replyImages off writes replyImages false, so that the plugin no longer tells the model the page shows images', () => {
+  const { plan } = make({ config: { 'agentTower.chat.replyImages': false } });
   assert.equal(plan.values().replyImages, false);
   plan.dispose();
   const on = make({});

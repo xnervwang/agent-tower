@@ -6,7 +6,7 @@
 /*
  * OpenCode's two source ids in the shared Python (shared/plugin/hooks/source_ids.py): "opencode-plus", the extension's
  * earlier name, and "opencode". Every reader treats them as one source and maps both to the id in use: the one
- * source-ids.json in the shared folder names, or AGENT_PLUS_OPENCODE_ID in a process OpenCode Agent Plus started.
+ * source-ids.json in the shared folder names, or AGENT_TOWER_OPENCODE_ID in a process OpenCode Agent Plus started.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -54,10 +54,10 @@ print(json.dumps([s.opencode_id(), s.canonical_source("opencode"), s.canonical_s
     ['not json', 'a file that is not JSON'], ['[]', 'a file whose JSON is not an object']]) {
     eq(py(probe, home(bad))[0], 'opencode-plus', `source-ids.json with ${why} counts as the earlier id`);
   }
-  eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'opencode-plus' })[0], 'opencode-plus',
-    'AGENT_PLUS_OPENCODE_ID wins over the file');
-  eq(py(probe, home(), { AGENT_PLUS_OPENCODE_ID: 'opencode' })[0], 'opencode', 'AGENT_PLUS_OPENCODE_ID gives the new id without the file');
-  eq(py(probe, home(SWITCHED), { AGENT_PLUS_OPENCODE_ID: 'other' })[0], 'opencode', 'an AGENT_PLUS_OPENCODE_ID that is neither id is ignored');
+  eq(py(probe, home(SWITCHED), { AGENT_TOWER_OPENCODE_ID: 'opencode-plus' })[0], 'opencode-plus',
+    'AGENT_TOWER_OPENCODE_ID wins over the file');
+  eq(py(probe, home(), { AGENT_TOWER_OPENCODE_ID: 'opencode' })[0], 'opencode', 'AGENT_TOWER_OPENCODE_ID gives the new id without the file');
+  eq(py(probe, home(SWITCHED), { AGENT_TOWER_OPENCODE_ID: 'other' })[0], 'opencode', 'an AGENT_TOWER_OPENCODE_ID that is neither id is ignored');
   eq(py(`
 import source_ids as s
 print(json.dumps([s.file_names("opencode__ses_A"), s.file_names("opencode-plus__ses_A"), s.file_names("codex__t"), s.file_names("${LEAD}")]))`, home()),

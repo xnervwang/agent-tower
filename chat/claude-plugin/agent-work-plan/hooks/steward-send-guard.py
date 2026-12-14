@@ -2,11 +2,11 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
 
 """PreToolUse hook on SendMessage: refuses a steward's message to a conversation that another steward leads, or that
 has no lead, and any message between two Claude Code conversations that have sent each other as many in a row as Agent
-Plus allows. steward-relay.py is refused at the window for the same reason; SendMessage reaches the other session
+Tower allows. steward-relay.py is refused at the window for the same reason; SendMessage reaches the other session
 directly, so it is refused here, before the call.
 
 SendMessage takes as its recipient the name of a running Claude Code session, with " [ref]" after it when two share
@@ -18,9 +18,9 @@ a session on another machine, a name that no record has, or a name two sessions 
 any call from a conversation that is not a steward.
 
 The limit applies to every call that names exactly one other session, a live one by its name or socket or any one by its
-session id: the pair's count in Agent Plus's messages/pairs.json (messaging.count_message), the same count Agent Plus
+session id: the pair's count in Agent Tower's messages/pairs.json (messaging.count_message), the same count Agent Tower
 keeps for its own channel. A call over the limit is denied; any other is counted. The count of a pair starts again once
-the user writes in either conversation: the time comes from the attention files Agent Plus's windows write and from each
+the user writes in either conversation: the time comes from the attention files Agent Tower's windows write and from each
 conversation's transcript, read by the same rules as steward-peek.py --said, so a message from another conversation and
 a notice do not count as the user's.
 """

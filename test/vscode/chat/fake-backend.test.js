@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The fake backend of the window tests, with AGENT_PLUS_CHAT_FAKE_DEMO=1 as test/vscode/chat/run.js starts it: what it
+ * The fake backend of the window tests, with AGENT_TOWER_CHAT_FAKE_DEMO=1 as test/vscode/chat/run.js starts it: what it
  * answers the prompts run.js sends, what it says a message carried, and rewinding the files a turn wrote.
  */
 const test = require('node:test');
@@ -15,8 +15,8 @@ const path = require('path');
 const zlib = require('zlib');
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-backend-test-'));
-process.env.AGENT_PLUS_CHAT_HOME = HOME;
-process.env.AGENT_PLUS_CHAT_FAKE_DEMO = '1';
+process.env.AGENT_TOWER_CHAT_HOME = HOME;
+process.env.AGENT_TOWER_CHAT_FAKE_DEMO = '1';
 const { createOpenCode, pngColour, received } = require('../../../chat/test/vscode/fake-backend');
 test.after(() => fs.rmSync(HOME, { recursive: true, force: true }));
 
@@ -214,7 +214,7 @@ test('a new window gets answered and dismissed questions back from their calls, 
 test('a turn the model begins by itself calls supervise_manage and supervise_peek with the parameters from its prompt, and each call gets the plugin script\'s answer', async () => {
   const oc = createOpenCode();
   const c = await oc.createSession(folder());
-  const own = globalThis.__agentPlusChatFakeOwnTurn.get(c.id);
+  const own = globalThis.__agentTowerChatFakeOwnTurn.get(c.id);
   const asked = [['Use the supervise_manage tool to drop codex:th-1.', 'supervise_manage', { op: 'drop', key: 'codex:th-1' }],
     ['Use the supervise_manage tool to turn all on.', 'supervise_manage', { op: 'all', value: 'on' }],
     ['Use the supervise_peek tool to read claude-code:0199d000-1111-4222-8333-444455556666.', 'supervise_peek', { key: 'claude-code:0199d000-1111-4222-8333-444455556666' }]];
@@ -243,8 +243,8 @@ test('a message from another conversation whose last line is "Demo: <name>" gets
   await oc.dispose();
 });
 
-test('with AGENT_PLUS_CHAT_FAKE_PLAIN=1 a new session has no demo turn, so an unmatched message gets one short reply', async () => {
-  process.env.AGENT_PLUS_CHAT_FAKE_PLAIN = '1';
+test('with AGENT_TOWER_CHAT_FAKE_PLAIN=1 a new session has no demo turn, so an unmatched message gets one short reply', async () => {
+  process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
   try {
     const oc = createOpenCode();
     const c = await oc.createSession(folder());
@@ -255,6 +255,6 @@ test('with AGENT_PLUS_CHAT_FAKE_PLAIN=1 a new session has no demo turn, so an un
     assert.ok(texts(c).length > 0);
     await oc.dispose();
   } finally {
-    delete process.env.AGENT_PLUS_CHAT_FAKE_PLAIN;
+    delete process.env.AGENT_TOWER_CHAT_FAKE_PLAIN;
   }
 });

@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/host/text-width.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/host/text-width.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
@@ -9,7 +9,7 @@
  * Width is W or F counts 2, every other one 1, one count per code point. The limit on titles is in this unit, so that
  * an extension refuses the titles the shared scripts refuse.
  *
- * build/width-table.py in Agent Plus writes the table below from a Python's unicodedata, and UNICODE is that Python's
+ * build/width-table.py in Agent Tower writes the table below from a Python's unicodedata, and UNICODE is that Python's
  * version. A Python on an older Unicode counts the wide characters assigned since then as 1, so the two counts can
  * differ on those characters.
  */

@@ -7,7 +7,7 @@
  * The Codex engine's lines for Show Status (src/engines/codex/status.js): the codex program, each channel's app-server
  * in this window, whether each CODEX_HOME's config.toml has Codex load the work plan plugin, and the lines the engine's
  * other parts give with status(). Against the stand-in app-server (test/fake-codex-app-server.js) with
- * test/fake-codex/status.js answering initialize and config/read. Then Agent Plus's Show Status, which gives these lines
+ * test/fake-codex/status.js answering initialize and config/read. Then Agent Tower's Show Status, which gives these lines
  * after its own (src/host.js, src/engine-status.js).
  */
 const fs = require('fs');
@@ -20,8 +20,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const { createEngine } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'status.js');
-  const ID = 'agent-work-plan@agent-plus';
-  /* The version of the plugin Agent Plus ships (chat/codex-plugin). */
+  const ID = 'agent-work-plan@agent-tower';
+  /* The version of the plugin Agent Tower ships (chat/codex-plugin). */
   const shipped = require(path.join(dir, 'plugin.js')).pluginVersion();
 
   /* ── reading config.toml ── */
@@ -40,12 +40,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     ], ['loaded', 'not loaded', 'loaded', 'no entry', 'not loaded', 'not loaded', 'not loaded', 'no entry'],
     'config.toml\'s entry for the plugin says loaded or not loaded, in a section, an inline table or a dotted key, and another plugin\'s section is passed over');
     eq(status.pluginLoadState(tmp('codex-status-none'), ID), 'no entry', 'a CODEX_HOME without config.toml has no entry for it');
-    const cache = path.join(home, 'plugins', 'cache', 'agent-plus', 'agent-work-plan');
+    const cache = path.join(home, 'plugins', 'cache', 'agent-tower', 'agent-work-plan');
     fs.mkdirSync(path.join(cache, '0.2.0', '.codex-plugin'), { recursive: true });
     fs.mkdirSync(path.join(cache, '0.1.0', '.codex-plugin'), { recursive: true });
     fs.mkdirSync(path.join(cache, 'partial'), { recursive: true });
-    eq(status.cachedVersions(home, 'agent-plus', 'agent-work-plan'), ['0.1.0', '0.2.0'], 'the versions in Codex\'s plugin cache are the folders that hold a plugin manifest');
-    eq([status.versionOf('agent_plus/0.177.4 (Ubuntu 24.4.0; x86_64) xterm (agent_plus; 1.0.0)'), status.versionOf('something else')], ['0.177.4', ''],
+    eq(status.cachedVersions(home, 'agent-tower', 'agent-work-plan'), ['0.1.0', '0.2.0'], 'the versions in Codex\'s plugin cache are the folders that hold a plugin manifest');
+    eq([status.versionOf('agent_tower/0.177.4 (Ubuntu 24.4.0; x86_64) xterm (agent_tower; 1.0.0)'), status.versionOf('something else')], ['0.177.4', ''],
       'the Codex version is the one after the client name in initialize\'s user agent');
   }
 
@@ -57,7 +57,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const homeA = tmp('codex-status-home-a');
     const homeB = tmp('codex-status-home-b');
     fs.writeFileSync(path.join(homeA, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
-    fs.mkdirSync(path.join(homeA, 'plugins', 'cache', 'agent-plus', 'agent-work-plan', '0.3.0', '.codex-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(homeA, 'plugins', 'cache', 'agent-tower', 'agent-work-plan', '0.3.0', '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(homeB, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = true\n');
     const channels = () => [
       { name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: homeA, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PROVIDER: 'test-provider' } },
@@ -83,7 +83,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, exe)} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
       eq(before.slice(3, 5), [
-        `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Plus ships (other version: Agent Plus ships ${shipped})`,
+        `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Tower ships (other version: Agent Tower ships ${shipped})`,
         `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); Codex Plus's agent-work-plan@codex-plus is loaded there instead`,
       ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names Codex Plus\'s copy when that one is what loads');
       eq(before.slice(5), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
@@ -95,7 +95,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       const one = after.find((l) => l.startsWith('Codex channel "One"')) || '';
       const pid = conv._server.pid;
       eq(one, `Codex channel "One" (default): app-server pid ${pid}, Codex 0.177.4, CODEX_HOME ${homeA}, model provider test-provider, 1 conversation open`
-        + ' (user agent: agent_plus/0.177.4 (Test OS 1.0; x86_64) (agent_plus; 9.9.9))',
+        + ' (user agent: agent_tower/0.177.4 (Test OS 1.0; x86_64) (agent_tower; 9.9.9))',
       'a running app-server\'s line has its process, the Codex version and CODEX_HOME its initialize answer gave, the model provider config/read gives, and the conversations open on it');
       eq(after.filter((l) => l.startsWith('Codex channel "Two"')).length === 1 && after.some((l) => l.startsWith('Codex channel "Two": no app-server')), true,
         'and a channel that has not started still says so');
@@ -123,7 +123,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* ── Agent Plus: Show Status (src/host.js, src/engine-status.js) ── */
+  /* ── Agent Tower: Show Status (src/host.js, src/engine-status.js) ── */
   {
     const fakeVs = require(path.join(root, 'test', 'fake-vscode'));
     /* The core as extension.js starts it, with nothing else; `part` is what the chat pages hand it (chat/index.js). */
@@ -137,10 +137,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       const api = require(path.join(root, 'src', 'host.js')).start(context, { appendLine: (l) => control.state.log.push(l), show() {} },
         { noticeDelayMs: 0, home: tmp('codex-status-shared'), statusWaitMs: over.waitMs || 2000 });
       const offer = part ? api.offerStatus(part) : null;
-      return { control, api, offer, show: () => control.state.handlers['agentPlus.showStatus'](),
+      return { control, api, offer, show: () => control.state.handlers['agentTower.showStatus'](),
         close() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } undo(); } };
     };
-    const HEAD = /^Agent Plus \d+\.\d+\.\d+: protocol 1/;
+    const HEAD = /^Agent Tower \d+\.\d+\.\d+: protocol 1/;
     const bin = tmp('codex-status-show-bin');
     const exe = process.platform === 'win32' ? 'codex.exe' : 'codex';
     fs.writeFileSync(path.join(bin, exe), '');

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The context ring's words that need no DOM, so the tests can require it. The page loads it as window.ChatRing, after
- * Agent Plus's kit (window.agentPlusKit), whose token and share formats it uses.
+ * Agent Tower's kit (window.agentTowerKit), whose token and share formats it uses.
  *
  * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
  * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
@@ -17,7 +17,7 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./kit.js') : root.agentPlusKit);
+  const api = factory(node ? require('./kit.js') : root.agentTowerKit);
   if (node) module.exports = api;
   else root.ChatRing = api;
 }(typeof self !== 'undefined' ? self : this, (kit) => {

@@ -1,6 +1,6 @@
 # Plan bar
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours. Agent Plus works out what the bar shows, and each extension draws it on its own page.
+Claude Code Plus, Codex Plus and OpenCode Agent Plus show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours. Agent Tower works out what the bar shows, and each extension draws it on its own page.
 
 ![The plan bar above Claude Code's message box, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 

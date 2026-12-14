@@ -1,24 +1,24 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/build/sync-shared.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower shared/build/sync-shared.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * Code shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus lives in Agent Plus's shared/ folder, and each ships a copy
+ * Code shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus lives in Agent Tower's shared/ folder, and each ships a copy
  * at the path it requires it from. shared.json at the repository root lists each copy (path, source path, sha256) and
- * the Agent Plus commit of the last sync. An entry with a `fill` is generated instead of copied: the file at `from` is a
+ * the Agent Tower commit of the last sync. An entry with a `fill` is generated instead of copied: the file at `from` is a
  * template, and every line that is exactly {{name}} is replaced by the block of that name in the fill, another file in
- * Agent Plus. A block runs from its "=== name" line to the blank line before the next one. A `vendor` entry copies a
+ * Agent Tower. A block runs from its "=== name" line to the blank line before the next one. A `vendor` entry copies a
  * file of another project as that project released it, with no line naming its source. `vendor` is the path of a
- * record in Agent Plus, shared/vendor/<project>.json, that names the release and each file's sha256; the sync stops
+ * record in Agent Tower, shared/vendor/<project>.json, that names the release and each file's sha256; the sync stops
  * if a source does not match its hash.
  *
- *   node build/sync-shared.js           copy every listed file from Agent Plus and rewrite shared.json
+ *   node build/sync-shared.js           copy every listed file from Agent Tower and rewrite shared.json
  *   node build/sync-shared.js --check   compare only; exit 1 if a copy is not what shared.json records
  *
- * Agent Plus is read from AGENT_WORK_PLAN_DIR, or from vscode-agent-plus beside this repository. When it is there, the
- * command runs Agent Plus's own copy of this script rather than this one, so a copy left by an earlier sync never
+ * Agent Tower is read from AGENT_WORK_PLAN_DIR, or from vscode-agent-tower beside this repository. When it is there, the
+ * command runs Agent Tower's own copy of this script rather than this one, so a copy left by an earlier sync never
  * applies rules the source has since changed.
  */
 const cp = require('child_process');
@@ -28,13 +28,13 @@ const path = require('path');
 
 const MANIFEST = 'shared.json';
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const coreDir = (root) => process.env.AGENT_WORK_PLAN_DIR || path.join(root, '..', 'vscode-agent-plus');
+const coreDir = (root) => process.env.AGENT_WORK_PLAN_DIR || path.join(root, '..', 'vscode-agent-tower');
 const readManifest = (root) => JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8'));
 /** The line every shared file carries, naming its source; a copy is byte for byte the source, so it carries it too. */
-const sourceLine = (from) => `Source: vscode-agent-plus ${from}; sync-shared.js copies it, so edit it there.`;
+const sourceLine = (from) => `Source: vscode-agent-tower ${from}; sync-shared.js copies it, so edit it there.`;
 /* Whether `text` names `from` as its source. Only the start of the line counts, so a file still carrying the line in an
    earlier wording is recognised. */
-const namesSource = (text, from) => new RegExp(`Source: vscode-agent-plus ${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[;,]`).test(text);
+const namesSource = (text, from) => new RegExp(`Source: vscode-agent-tower ${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[;,]`).test(text);
 
 function writeAtomic(file, data, mode) {
   const tmp = `${file}.${process.pid}.sync`;
@@ -48,7 +48,7 @@ function writeAtomic(file, data, mode) {
   }
 }
 
-/** The sha256 that a vendored entry's record, in the Agent Plus checkout at `core`, gives for `f.from`, or null when
+/** The sha256 that a vendored entry's record, in the Agent Tower checkout at `core`, gives for `f.from`, or null when
     the record does not list it. The record names each file by its path under the folder named like the record. */
 function pinned(core, f) {
   const record = JSON.parse(fs.readFileSync(path.join(core, f.vendor), 'utf8'));
@@ -80,7 +80,7 @@ function render(template, fill) {
   return out.join('\n');
 }
 
-/** The content an entry's copy should have, from the Agent Plus checkout at `core`. */
+/** The content an entry's copy should have, from the Agent Tower checkout at `core`. */
 const made = (core, f) => (f.fill
   ? Buffer.from(render(fs.readFileSync(path.join(core, f.from), 'utf8'), fs.readFileSync(path.join(core, f.fill), 'utf8')))
   : fs.readFileSync(path.join(core, f.from)));
@@ -92,18 +92,18 @@ function checkCopies(root) {
   for (const f of readManifest(root).files) {
     const file = path.join(root, f.path);
     if (!fs.existsSync(file)) off.push(`${f.path} is missing`);
-    else if (sha256(file) !== f.sha256) off.push(`${f.path} was changed here; change ${f.from} in Agent Plus and sync`);
+    else if (sha256(file) !== f.sha256) off.push(`${f.path} was changed here; change ${f.from} in Agent Tower and sync`);
   }
   return off;
 }
 
-/** Sources in the Agent Plus checkout that are no longer what was last copied from them. */
+/** Sources in the Agent Tower checkout that are no longer what was last copied from them. */
 function checkCore(root, core) {
   const ahead = [];
   for (const f of readManifest(root).files) {
     const gone = [f.from, f.fill, f.vendor].filter((x) => x && !fs.existsSync(path.join(core, x)));
-    if (gone.length) ahead.push(`${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} gone from Agent Plus`);
-    else if (hash(made(core, f)) !== f.sha256) ahead.push(`${f.fill ? `${f.from} with ${f.fill}` : f.from} has changed in Agent Plus`);
+    if (gone.length) ahead.push(`${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} gone from Agent Tower`);
+    else if (hash(made(core, f)) !== f.sha256) ahead.push(`${f.fill ? `${f.from} with ${f.fill}` : f.from} has changed in Agent Tower`);
   }
   return ahead;
 }

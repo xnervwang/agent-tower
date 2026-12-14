@@ -42,7 +42,7 @@ async function open({ exe, profile, env, playwright, log, dev = [], trust = fals
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...more];
-  const proc = spawn(exe, args, { env: { ...env, AGENT_PLUS_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, args, { env: { ...env, AGENT_TOWER_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);

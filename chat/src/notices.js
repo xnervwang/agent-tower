@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Messages a conversation receives that the user did not type (Agent Plus docs/protocol.md,
+ * Messages a conversation receives that the user did not type (Agent Tower docs/protocol.md,
  * "Notices and hand-offs" and "Messages between conversations"): a notice an extension sends a supervisor, a hand-off
- * a conversation passes to its supervisor, and a message another conversation sent through Agent Plus. Such a message
+ * a conversation passes to its supervisor, and a message another conversation sent through Agent Tower. Such a message
  * leaves lastUserAt alone, and a turn it starts ends with lastTurnByUser false unless the user also wrote during it.
  *
  * A supervisor's message for the user, which starts with the line src/shared/supervisor-line.js reads, counts as the

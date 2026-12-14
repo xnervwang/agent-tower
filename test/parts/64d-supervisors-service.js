@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisors while Agent Plus keeps them (src/supervisors/service.js, relay.js, notices.js), with a stand-in
+ * The supervisors while Agent Tower keeps them (src/supervisors/service.js, relay.js, notices.js), with a stand-in
  * session table and stand-ins for what a window does: a supervisor's request confirmed by its own source and carried
  * out, signed with the line that names the supervisor, once per call; refused when the source does not confirm it, when
  * another supervisor leads, and for a list change the user did not ask for; a take-over asked, agreed and handed over; a
@@ -176,7 +176,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.add(M, { title: 'Fix the build', activity: 'stopped', lastActiveAt: clock });
     clock += 1000; await w.svc.pass();
     clock += 3000; await w.svc.pass();
-    const turn = w.delivered.filter(([k, t]) => t.startsWith('Supervisor notice from Agent Plus') && /finished its turn/.test(t));
+    const turn = w.delivered.filter(([k, t]) => t.startsWith('Supervisor notice from Agent Tower') && /finished its turn/.test(t));
     eq([answer(w, id).outcome, turn.map(([k]) => k), /\(4{8}-0000-4000-8000-4{12}\) finished its turn/.test(turn[0] ? turn[0][1] : ''), /supervise_peek/.test(turn[0] ? turn[0][1] : '')],
       ['submitted', [SUP], true, true],
       'the end of a turn the supervisor started is told to that supervisor alone, worded for its tools, once the stop has held');
@@ -230,7 +230,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       fs.copyFileSync(path.join(root, 'shared', 'plugin', 'codex', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
       const child = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\nimport supervising as S\n`
         + `r = S.request_relay(${JSON.stringify(SUP)}, ${JSON.stringify(M)}, "Run the tests.", wait=10, claimed_wait=10)\nprint(json.dumps([r["outcome"], S.describe(r, "relay")]))`],
-      { env: Object.assign({}, process.env, { AGENT_PLUS_SUPERVISORS: w.dir, PYTHONDONTWRITEBYTECODE: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+      { env: Object.assign({}, process.env, { AGENT_TOWER_SUPERVISORS: w.dir, PYTHONDONTWRITEBYTECODE: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       child.stdout.on('data', (d) => { out += d; });
       let ended = false;

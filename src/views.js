@@ -38,7 +38,7 @@ const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 
-const CONFIG = 'agentPlus';
+const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
 /*
  * How often the answers folder is read when nothing has told this window to look. It has to be well under the 15
@@ -59,10 +59,10 @@ const WRITING_MS = 2000;
    after how long a list still outstanding is shown as a problem. */
 const LIST_WAIT_MS = 3000;
 const SLOW_MS = 20000;
-const ZONE_KEY = 'agentPlus.timeZone';
+const ZONE_KEY = 'agentTower.timeZone';
 /* Context key for the pen on the Work plan view's rows (package.json): true while the source of the conversation
    shown can put text in its message box. */
-const PREFILL_KEY = 'agentPlus.workPlanCanPrefill';
+const PREFILL_KEY = 'agentTower.workPlanCanPrefill';
 const PREFILL_WAIT_MS = 10000;
 /* How long a source's runSessionAction('close') may take (docs/protocol.md, closeConversation); after that the outcome
    is 'uncertain'. */
@@ -196,7 +196,7 @@ function create(host, opts = {}) {
   }, waitedFor: (sourceId, sessionId) => waitedFor(sourceId, sessionId),
   text: () => conversationsText.textFor(conversationsText.language(vscode.env.language)) });
   workplan.setScoped(true);
-  const view = keep(vscode.window.createTreeView('agentPlus.workPlan', { treeDataProvider: workplan }));
+  const view = keep(vscode.window.createTreeView('agentTower.workPlan', { treeDataProvider: workplan }));
   let viewSays;
   /* The value last given to PREFILL_KEY; null until the first paint, so that one always sets it. */
   let canPrefill = null;
@@ -229,11 +229,11 @@ function create(host, opts = {}) {
 
   /* ── Conversations ── */
   const conversationsTree = keep(new ConversationsProvider());
-  const conversationsView = keep(vscode.window.createTreeView('agentPlus.conversations', { treeDataProvider: conversationsTree }));
+  const conversationsView = keep(vscode.window.createTreeView('agentTower.conversations', { treeDataProvider: conversationsTree }));
   keep(vscode.window.registerFileDecorationProvider(conversationsTree.decorations));
   const conversationsOn = () => cfg().get('conversationsView', true) !== false;
   const conversationsLang = () => conversationsText.language(vscode.env.language);
-  const statusEntry = keep(vscode.window.createStatusBarItem('agentPlus.conversations', vscode.StatusBarAlignment.Right, 100));
+  const statusEntry = keep(vscode.window.createStatusBarItem('agentTower.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Conversations';
   /* The session list (src/session-list.js). */
   let listed = null;
@@ -310,7 +310,7 @@ function create(host, opts = {}) {
     const count = all.length;
     conversationsView.badge = count ? { value: count, tooltip: t.status(count) } : undefined;
     if (!active || (!listedView && !count)) { give('shown', false, () => statusEntry.hide()); return; }
-    give('command', listedView ? 'agentPlus.showConversations' : 'agentPlus.showAttention', (v) => { statusEntry.command = v; });
+    give('command', listedView ? 'agentTower.showConversations' : 'agentTower.showAttention', (v) => { statusEntry.command = v; });
     const said = count ? t.status(count) : t.statusIdle(running.length);
     give('text', '$(comment-discussion) ' + said, (v) => { statusEntry.text = v; });
     const group = (head, list, line) => (list.length
@@ -359,10 +359,10 @@ function create(host, opts = {}) {
   };
   /* Under a display with no window manager, VS Code reports every window it has focused once as focused from then on.
      A window test therefore sets a global of this process to say whether this window has the focus; it is read only
-     when the window was started with AGENT_PLUS_TEST_FOCUS=1. */
-  const testFocus = process.env.AGENT_PLUS_TEST_FOCUS === '1';
+     when the window was started with AGENT_TOWER_TEST_FOCUS=1. */
+  const testFocus = process.env.AGENT_TOWER_TEST_FOCUS === '1';
   const windowFocused = () => {
-    if (testFocus && typeof globalThis.__agentPlusTestFocused === 'boolean') return globalThis.__agentPlusTestFocused;
+    if (testFocus && typeof globalThis.__agentTowerTestFocused === 'boolean') return globalThis.__agentTowerTestFocused;
     try { return vscode.window.state.focused === true; } catch (_) { return false; }
   };
   const lookedAt = (it) => {
@@ -497,7 +497,7 @@ function create(host, opts = {}) {
     return { outcome: r.outcome === 'done' ? 'closed' : r.outcome === 'refused' ? 'refused' : 'failed', reason: r.outcome === 'done' ? '' : r.reason };
   };
   const nobodyCloses = (sourceId, sessionId) => (typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId)
-    ? 'a VS Code window shows it but did not take the request; it may run an older Agent Plus, so reload that window'
+    ? 'a VS Code window shows it but did not take the request; it may run an older Agent Tower, so reload that window'
     : 'no VS Code window on this machine shows it');
   /* closeConversation({ sourceId, sessionId, confirmed }). Never rejects. */
   const closeConversation = async (target) => {
@@ -507,7 +507,7 @@ function create(host, opts = {}) {
       if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return end('refused', 'the target has no usable sourceId and sessionId');
       const confirmed = sources.get(target, 'confirmed') === true;
       if (closing) return end('refused', 'this window is closing');
-      if (!trusted()) return end('refused', 'Agent Plus closes nothing in Restricted Mode');
+      if (!trusted()) return end('refused', 'Agent Tower closes nothing in Restricted Mode');
       if (showsHere(sourceId, sessionId)) { const r = await closeHere(sourceId, sessionId, confirmed); return end(r.outcome, r.reason); }
       const got = await opener.closeElsewhere({ sourceId, sessionId, confirmed });
       if (!got.taken) return end('notShown', nobodyCloses(sourceId, sessionId));
@@ -529,7 +529,7 @@ function create(host, opts = {}) {
       }
       const words = typeof text === 'string' && text.trim() ? text : '';
       if (closing) return end('refused', 'this window is closing');
-      if (!trusted()) return end('refused', 'Agent Plus opens nothing in Restricted Mode');
+      if (!trusted()) return end('refused', 'Agent Tower opens nothing in Restricted Mode');
       const SHOWN = 'a VS Code window shows it already; send it a message instead';
       if (showsHere(sourceId, sessionId)) return end('alreadyOpen', SHOWN);
       const str = (k) => { const v = sources.get(target, k); return typeof v === 'string' ? v : ''; };
@@ -1046,7 +1046,7 @@ function create(host, opts = {}) {
   const nobodyOpens = (q, again = 'send the answer again') => {
     const labels = listed ? listed.listedElsewhere(q.sourceId, q.sessionId) : [];
     if (labels.length) {
-      return `the VS Code window of ${labels.map((l) => `"${l}"`).join(', ')} lists it but did not answer; it may run an older Agent Plus, `
+      return `the VS Code window of ${labels.map((l) => `"${l}"`).join(', ')} lists it but did not answer; it may run an older Agent Tower, `
         + `so reload that window and ${again}`;
     }
     return `no VS Code window on this machine has its project open; open the folder it was started in, then ${again}`;
@@ -1074,7 +1074,7 @@ function create(host, opts = {}) {
   };
   answerView.setLanguage(conversationsLang());
   answerView.setRestricted(!trusted());
-  keep(vscode.window.registerWebviewViewProvider('agentPlus.answer', answerView, { webviewOptions: { retainContextWhenHidden: true } }));
+  keep(vscode.window.registerWebviewViewProvider('agentTower.answer', answerView, { webviewOptions: { retainContextWhenHidden: true } }));
 
   /* Created only once a source is registered and the window is trusted, which is also when the folder is made. */
   let courier = null, answersWatch = null, answersSoon = 0, answersPoll = 0;
@@ -1169,7 +1169,7 @@ function create(host, opts = {}) {
         return end('notReceived', `there is no text, or it is longer than ${answers.MAX_MESSAGE} characters`);
       }
       if (closing) return end('notReceived', 'this window is closing');
-      if (!trusted()) return end('notReceived', 'Agent Plus takes no answers in Restricted Mode');
+      if (!trusted()) return end('notReceived', 'Agent Tower takes no answers in Restricted Mode');
       const entry = registry.entry(sourceId);
       if (!entry) return end('notAsked', 'no extension in this window lists that conversation');
       if (!listedBy(entry, sessionId)) await Promise.race([ask(entry), new Promise((r) => after(r, listWait))]).catch(() => {});
@@ -1197,7 +1197,7 @@ function create(host, opts = {}) {
         return;
       }
       if (closing) { end('notReceived', 'this window is closing'); return; }
-      if (!trusted()) { end('notReceived', 'Agent Plus sends nothing in Restricted Mode'); return; }
+      if (!trusted()) { end('notReceived', 'Agent Tower sends nothing in Restricted Mode'); return; }
       const c = courierNow();
       if (!c) { end('notReceived', 'the answers folder cannot be used in this window'); return; }
       const pending = {
@@ -1443,7 +1443,7 @@ function create(host, opts = {}) {
       if (row.times) head.push(row.times);
       if (row.path && row.path.length) head.push('in: ' + row.path.join(' › '));
       if (row.children) head.push(row.children + ' of its own to finish first');
-      if (row.unknown) head.push('This version of Agent Plus does not know this state.');
+      if (row.unknown) head.push('This version of Agent Tower does not know this state.');
       const body = row.detail || 'No description was written for this one.';
       const go = !a ? '' : a.kind === 'row' ? t.openRow(a.row) : t.openConversation(cutTitle(a.title || a.sessionId));
       const pick = await vscode.window.showInformationMessage(row.title, { modal: true, detail: head.concat(['', body]).join('\n') },
@@ -1477,12 +1477,12 @@ function create(host, opts = {}) {
       if (!q) return;
       if (q.sessionId && q.row) remember(q);
       answerView.show(q);
-      await vscode.commands.executeCommand('agentPlus.answer.focus');
+      await vscode.commands.executeCommand('agentTower.answer.focus');
     },
     showBrief: async (b) => {
       if (!b) return;
       answerView.showBrief(b);
-      await vscode.commands.executeCommand('agentPlus.answer.focus');
+      await vscode.commands.executeCommand('agentTower.answer.focus');
     },
     /* The arrow on a conversation's row, which VS Code hands the tree element. */
     goToConversation: (element) => {
@@ -1490,7 +1490,7 @@ function create(host, opts = {}) {
       if (!c) return undefined;
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
-    showConversations: () => vscode.commands.executeCommand('agentPlus.conversations.focus'),
+    showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. */
     openConversation: async (target) => {
@@ -1516,7 +1516,7 @@ function create(host, opts = {}) {
       /* With a row to select, the view is redrawn here rather than on the next tick: the row is looked up in the plan
          the view draws. */
       if (moved && typeof row === 'string') { if (drawTimer) { clearTimeout(drawTimer); drawTimer = 0; } drawFocus(); } else if (moved) showFocus();
-      await vscode.commands.executeCommand('agentPlus.workPlan.focus');
+      await vscode.commands.executeCommand('agentTower.workPlan.focus');
       if (typeof row !== 'string' || typeof view.reveal !== 'function') return;
       workplan.refresh();
       const el = workplan.elementAt(row);
@@ -1596,7 +1596,7 @@ function create(host, opts = {}) {
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
-  /* The supervisors, once Agent Plus keeps them (src/supervisors/window.js), and the Supervisor panel. */
+  /* The supervisors, once Agent Tower keeps them (src/supervisors/window.js), and the Supervisor panel. */
   let supervisorsHere = null;
   try {
     supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home, record: opts.switchRecord,

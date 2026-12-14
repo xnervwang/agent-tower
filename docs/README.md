@@ -1,6 +1,6 @@
-# Agent Plus handbook
+# Agent Tower handbook
 
-What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, one chapter for each feature.
+What Agent Tower adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, one chapter for each feature.
 
 ## Start here
 
@@ -9,7 +9,7 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 ## Features
 
 - [Conversations sidebar](conversations.md): this workspace's conversations from every agent, and how to start, find and open them
-- [Chat pages](chat.md): Agent Plus's own chat tabs, and how to start and open conversations in them
+- [Chat pages](chat.md): Agent Tower's own chat tabs, and how to start and open conversations in them
 - [Organize conversations](organize-conversations.md): pins, titles and their colours, read marks, groups, and the row menu
 - [Archive and delete conversations](archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
@@ -27,16 +27,16 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 - [Settings and commands](settings.md): every setting and command, with the chapter that explains it
 - [Token costs](token-costs.md): the token mode, which picks the features that may add to the agent's context, and what each one adds
 - [Known limits](known-limits.md): limits across features, such as what only windows of one machine share, and Restricted Mode
-- [Uninstall](uninstall.md): putting VS Code's request limit back if Agent Plus raised it, and what stays on disk
+- [Uninstall](uninstall.md): putting VS Code's request limit back if Agent Tower raised it, and what stays on disk
 - [FAQ](faq.md): questions such as why a conversation is missing from the list or a tab stays blank
 
 ## For extension authors
 
-- [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Plus
+- [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Tower
 
 ## Shared with the other extensions
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Plus and link here for the parts they share:
+Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Tower and link here for the parts they share:
 
 - [Work plan](work-plan.md), [Plan bar](plan-bar.md) and [Conversations panel](conversations-panel.md)
 - [Conversations sidebar](conversations.md)

@@ -1,4 +1,4 @@
-# Source: vscode-agent-plus shared/plugin/codex/skill-search-skill.txt; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/codex/skill-search-skill.txt; sync-shared.js copies it, so edit it there.
 # What Codex puts in each {{name}} line of shared/plugin/skills/skill-search/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 

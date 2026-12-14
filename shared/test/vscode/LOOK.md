@@ -1,4 +1,4 @@
-<!-- Source: vscode-agent-plus shared/test/vscode/LOOK.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: vscode-agent-tower shared/test/vscode/LOOK.md; sync-shared.js copies it, so edit it there. -->
 
 # Reviewing a run's pictures
 

@@ -1,6 +1,6 @@
 {
-  "name": "agent-plus-ui-helper",
-  "publisher": "agent-plus-tests",
+  "name": "agent-tower-ui-helper",
+  "publisher": "agent-tower-tests",
   "version": "0.0.0",
   "private": true,
   "engines": { "vscode": "^1.96.0" },

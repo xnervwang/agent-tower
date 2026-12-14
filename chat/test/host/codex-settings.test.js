@@ -22,8 +22,8 @@ const make = (config = {}, trusted = true) => {
 const pair = (s) => [s.wakeUps, s.detachedEndNotices];
 
 test('the Codex settings are passed as they are', () => {
-  const s = codexSettings(make({ 'agentPlus.chat.codex.contextWindow': { 'gpt-x': '512K' }, 'agentPlus.chat.codex.skillsListBudget': 4000,
-    'agentPlus.chat.codex.disabledSkills': ['a:b'] }));
+  const s = codexSettings(make({ 'agentTower.chat.codex.contextWindow': { 'gpt-x': '512K' }, 'agentTower.chat.codex.skillsListBudget': 4000,
+    'agentTower.chat.codex.disabledSkills': ['a:b'] }));
   assert.deepEqual(s.contextWindow, { 'gpt-x': '512K' });
   assert.equal(s.skillsListBudget, 4000);
   assert.deepEqual(s.disabledSkills, ['a:b']);
@@ -33,25 +33,25 @@ test('wake-ups and detached-command notices follow the token mode, and in Custom
   assert.deepEqual(pair(codexSettings(make())), [true, true], 'the default mode, All features, turns both on');
   for (const mode of ['all', 'essential', 'interface']) {
     const on = tokenMode.onIn(mode, 'wakeUps');
-    assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': mode, [KEYS.wakeUps]: !on, [KEYS.detachedEndNotices]: !on }))), [on, on],
+    assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': mode, [KEYS.wakeUps]: !on, [KEYS.detachedEndNotices]: !on }))), [on, on],
       `${mode}: the mode's table decides, whatever the settings say`);
   }
-  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'interface' }))), [false, false], 'Interface features adds nothing to the context');
-  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom' }))), [true, true], 'Custom: on until turned off');
-  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom', [KEYS.wakeUps]: false }))), [false, true]);
-  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom', [KEYS.detachedEndNotices]: false }))), [true, false]);
+  assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'interface' }))), [false, false], 'Interface features adds nothing to the context');
+  assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom' }))), [true, true], 'Custom: on until turned off');
+  assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom', [KEYS.wakeUps]: false }))), [false, true]);
+  assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom', [KEYS.detachedEndNotices]: false }))), [true, false]);
 });
 
 test('each is the token mode\'s switch for its feature on these pages, and a setting in package.json', () => {
   const props = require('../../../package.json').contributes.configuration.properties;
   for (const [id, key] of Object.entries(KEYS)) {
     const s = tokenMode.switchOf(key);
-    assert.deepEqual(s && [s.feature, s.extension, s.default], [id, 'xnervwang.agent-plus', true], key);
+    assert.deepEqual(s && [s.feature, s.extension, s.default], [id, 'xnervwang.agent-tower', true], key);
     assert.deepEqual([(props[key] || {}).type, (props[key] || {}).default], ['boolean', true], key);
   }
 });
 
 test('in Restricted Mode neither starts a turn', () => {
   assert.deepEqual(pair(codexSettings(make({}, false))), [false, false]);
-  assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom' }, false))), [false, false]);
+  assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom' }, false))), [false, false]);
 });

@@ -1,102 +1,102 @@
 # Settings and commands
 
-Every Agent Plus setting and command, with the chapter that explains it. In VS Code's Settings editor, search for `agentPlus` to find the settings under **Agent Plus**.
+Every Agent Tower setting and command, with the chapter that explains it. In VS Code's Settings editor, search for `agentTower` to find the settings under **Agent Tower**.
 
 ## Settings
 
 | Setting | Default | Explained in |
 | --- | --- | --- |
-| `agentPlus.tokenMode` | `all` | [Token costs](token-costs.md#choose-a-token-mode) |
-| `agentPlus.skillSearch` | `auto` | [Skill search](skill-search.md#settings) |
-| `agentPlus.workPlanView` | `true` | [Work plan](work-plan.md#settings) |
-| `agentPlus.conversationsView` | `true` | [Conversations panel](conversations-panel.md#settings), [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
-| `agentPlus.notifications.enabled` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
-| `agentPlus.notifications.finished` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
-| `agentPlus.notifications.waiting` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
-| `agentPlus.webviewRequestLimit` | `ask` | [VS Code's request limit](request-limit.md#when-agent-plus-asks) |
-| `agentPlus.sessions.archiveAfterDays` | `14` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
-| `agentPlus.sessions.deleteArchived` | `true` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
-| `agentPlus.sessions.deleteAfterDays` | `90` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
-| `agentPlus.sessions.claudeCleanupMarginDays` | `14` | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
-| `agentPlus.sessions.recentlyClosed` | `10` | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
-| `agentPlus.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
-| `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
-| `agentPlus.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-messages-in-a-row) |
-| `agentPlus.chat.model` | empty | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.openCodeModels` | `auto` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.autosave` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.opencode.askPermissions` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.opencode.environment` | `{}` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.todoList` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.bedrock.profile` | empty | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.bedrock.region` | empty | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.engine` | `opencode` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
-| `agentPlus.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
-| `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
-| `agentPlus.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
-| `agentPlus.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
-| `agentPlus.chat.tellCodexYourTimeZone` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.tokenMode` | `all` | [Token costs](token-costs.md#choose-a-token-mode) |
+| `agentTower.skillSearch` | `auto` | [Skill search](skill-search.md#settings) |
+| `agentTower.workPlanView` | `true` | [Work plan](work-plan.md#settings) |
+| `agentTower.conversationsView` | `true` | [Conversations panel](conversations-panel.md#settings), [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
+| `agentTower.notifications.enabled` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
+| `agentTower.notifications.finished` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
+| `agentTower.notifications.waiting` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
+| `agentTower.webviewRequestLimit` | `ask` | [VS Code's request limit](request-limit.md#when-agent-tower-asks) |
+| `agentTower.sessions.archiveAfterDays` | `14` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
+| `agentTower.sessions.deleteArchived` | `true` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
+| `agentTower.sessions.deleteAfterDays` | `90` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
+| `agentTower.sessions.claudeCleanupMarginDays` | `14` | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
+| `agentTower.sessions.recentlyClosed` | `10` | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
+| `agentTower.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
+| `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
+| `agentTower.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-messages-in-a-row) |
+| `agentTower.chat.model` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.openCodeModels` | `auto` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.autosave` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.opencode.askPermissions` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.opencode.environment` | `{}` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.todoList` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.bedrock.profile` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.bedrock.region` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.engine` | `opencode` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
+| `agentTower.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
+| `agentTower.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.tellCodexYourTimeZone` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 
-`agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
+`agentTower.tokenMode`, `agentTower.skillSearch` and `agentTower.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
 ## Commands
 
 | Command | In the Command Palette | Where else | Explained in |
 | --- | --- | --- | --- |
-| **Agent Plus: Refresh** | yes | The Work plan view's title bar | [Work plan](work-plan.md#open-the-plan-file) |
-| **Agent Plus: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
-| **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentPlus.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
-| **Agent Plus: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
-| **Agent Plus: Settings** | yes | | [Settings and commands](settings.md#settings) |
-| **Agent Plus: Put Back VS Code's Request Limit** | yes, also when no extension that uses Agent Plus is installed | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
-| **Agent Plus: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
-| **Agent Plus: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
-| **Agent Plus: Answer a Question** | no | A click on a question in the Conversations view | [Conversations panel](conversations-panel.md#answer-a-question) |
-| **Agent Plus: Go to a Conversation** | no | A click on a doing row in the Conversations view, a waiting row's link, a plan bar's supervisor label | [Work plan](work-plan.md#rows-that-wait-for-something) |
-| **Agent Plus: Show Where a Conversation Stands** | no | A click on a conversation in the Conversations view | [Conversations panel](conversations-panel.md#see-where-a-conversation-stands) |
-| **Agent Plus: Go to the Conversation** | no | The arrow at the end of a conversation's row in the Conversations view | [Conversations panel](conversations-panel.md#the-conversations-view) |
-| **Agent Plus: Show the Conversations That Need You** | yes | A click on the **Conversations** status bar entry while `agentPlus.conversationsView` is off | [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
-| **Agent Plus: Open a Conversation That Needs You** | no | **Open** on a notification | [Notifications and the status bar](notifications.md#open-the-conversation-from-a-notification) |
-| **Agent Plus: Show a Conversation's Work Plan** | no | A click on a plan bar | [Plan bar](plan-bar.md#read-the-bar) |
-| **Agent Plus: Answer a Question in a Conversation's Plan** | no | `to decide` on a plan bar, a question row in the Work plan view | [Plan bar](plan-bar.md#read-the-bar) |
-| **Agent Plus: Write About This Row in Its Conversation** | no | The pen at the end of a row in the Work plan view | [Work plan](work-plan.md#write-about-a-row-in-its-conversation) |
-| **Agent Plus: Search Conversations** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
-| **Agent Plus: Choose the Agents Shown** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
-| **Agent Plus: New Group** | yes | The Conversations sidebar's `...` menu | [Organize conversations](organize-conversations.md#group-conversations) |
-| **Agent Plus: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
-| **Agent Plus: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
-| **Agent Plus: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
+| **Agent Tower: Refresh** | yes | The Work plan view's title bar | [Work plan](work-plan.md#open-the-plan-file) |
+| **Agent Tower: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
+| **Agent Tower: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentTower.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
+| **Agent Tower: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
+| **Agent Tower: Settings** | yes | | [Settings and commands](settings.md#settings) |
+| **Agent Tower: Put Back VS Code's Request Limit** | yes, also when no extension that uses Agent Tower is installed | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
+| **Agent Tower: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
+| **Agent Tower: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
+| **Agent Tower: Answer a Question** | no | A click on a question in the Conversations view | [Conversations panel](conversations-panel.md#answer-a-question) |
+| **Agent Tower: Go to a Conversation** | no | A click on a doing row in the Conversations view, a waiting row's link, a plan bar's supervisor label | [Work plan](work-plan.md#rows-that-wait-for-something) |
+| **Agent Tower: Show Where a Conversation Stands** | no | A click on a conversation in the Conversations view | [Conversations panel](conversations-panel.md#see-where-a-conversation-stands) |
+| **Agent Tower: Go to the Conversation** | no | The arrow at the end of a conversation's row in the Conversations view | [Conversations panel](conversations-panel.md#the-conversations-view) |
+| **Agent Tower: Show the Conversations That Need You** | yes | A click on the **Conversations** status bar entry while `agentTower.conversationsView` is off | [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
+| **Agent Tower: Open a Conversation That Needs You** | no | **Open** on a notification | [Notifications and the status bar](notifications.md#open-the-conversation-from-a-notification) |
+| **Agent Tower: Show a Conversation's Work Plan** | no | A click on a plan bar | [Plan bar](plan-bar.md#read-the-bar) |
+| **Agent Tower: Answer a Question in a Conversation's Plan** | no | `to decide` on a plan bar, a question row in the Work plan view | [Plan bar](plan-bar.md#read-the-bar) |
+| **Agent Tower: Write About This Row in Its Conversation** | no | The pen at the end of a row in the Work plan view | [Work plan](work-plan.md#write-about-a-row-in-its-conversation) |
+| **Agent Tower: Search Conversations** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
+| **Agent Tower: Choose the Agents Shown** | yes | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
+| **Agent Tower: New Group** | yes | The Conversations sidebar's `...` menu | [Organize conversations](organize-conversations.md#group-conversations) |
+| **Agent Tower: Reopen Closed Conversation** | yes | The Conversations sidebar's `...` menu; Ctrl+Shift+T (Cmd+Shift+T on macOS) when the last thing closed in the window was a conversation | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
+| **Agent Tower: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
+| **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | Cmd+Shift+Esc in a [chat tab](chat.md) (Windows+Shift+Esc on Windows, Super+Shift+Esc on Linux) | [Chat pages](chat.md#commands) |
-| **Agent Plus: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
-| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
-| **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
+| **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Open Conversation** | yes | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
@@ -126,9 +126,9 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Back to the Editor** | no | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in a chat tab | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |
 | **Add to Conversation** | no | The right-click menus of the editor and of a file in the Explorer | [Chat pages](chat.md#commands) |
-| **Fix with Agent Plus** | no | The editor's quick fixes on an error or a warning | [Chat pages](chat.md#commands) |
+| **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning | [Chat pages](chat.md#commands) |
 | **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 
-You see the commands marked "yes" whose rows link to [Chat pages](chat.md#commands) in the Command Palette only in a trusted workspace, with `Agent Plus: ` before each title. It lists the other commands marked "yes" in every window, with or without an extension that uses Agent Plus.
+You see the commands marked "yes" whose rows link to [Chat pages](chat.md#commands) in the Command Palette only in a trusted workspace, with `Agent Tower: ` before each title. It lists the other commands marked "yes" in every window, with or without an extension that uses Agent Tower.

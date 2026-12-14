@@ -6,7 +6,7 @@
 /*
  * The Codex engine where Linux's ways are missing: on Windows the codex.exe behind npm's codex.cmd launcher, which can
  * be started without a shell (src/engines/codex/index.js cmdTarget, onPath, program); on a system with no lock list,
- * the other Agent Plus windows named by their host records alone (src/engines/codex/holders.js); and on a system with
+ * the other Agent Tower windows named by their host records alone (src/engines/codex/holders.js); and on a system with
  * no /proc, what the part that finds commands left running does not do (src/engines/codex/background.js). The parts
  * for a system the checks run on are checked there, against the real system, with the stand-in app-server
  * (test/fake-codex-app-server.js).
@@ -157,7 +157,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       H.writeHostRecord(hosts, { pid: live.pid, open: [OPEN], closed: {}, stopping: false });
       H.writeHostRecord(hosts, { pid: gone.pid, open: [LEFT], closed: {}, stopping: false });
       const kind = (id) => { const h = H.holderOfThread(id, { hosts, hostPid: process.pid }); return h && [h.kind, h.leaving, h.where]; };
-      eq([kind(OPEN), kind(LEFT)], [['agentPlus', false, 'Agent Plus in another window'], ['agentPlusGone', true, 'Agent Plus in a window that has reloaded or closed']],
+      eq([kind(OPEN), kind(LEFT)], [['agentTower', false, 'Agent Tower in another window'], ['agentTowerGone', true, 'Agent Tower in a window that has reloaded or closed']],
         'a record of an extension host that runs names that window, and one whose extension host has gone is letting go, told by whether the process runs');
       const log = path.join(tmp('codex-compat-fake'), 'requests.jsonl');
       const resumes = (id) => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter((l) => l && JSON.parse(l).method === 'thread/resume' && JSON.parse(l).params.threadId === id).length; } catch (_) { return 0; } };
@@ -167,7 +167,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
         const where = await engine.runningElsewhere(OPEN);
         const refused = await engine.session(OPEN, {}).then(() => null, (e) => e);
         eq([where, refused && refused.code, refused && refused.retryable, refused && refused.where, resumes(OPEN)],
-          ['Agent Plus in another window', 'elsewhere', true, 'Agent Plus in another window', 0],
+          ['Agent Tower in another window', 'elsewhere', true, 'Agent Tower in another window', 0],
           'the engine, reading this system as it is, refuses a conversation another window has open before Codex is asked, naming the window');
         const c = await engine.session(LEFT, {}).catch((e) => e);
         eq([await engine.runningElsewhere(LEFT), c && c.id, resumes(LEFT)], ['', LEFT, 2],

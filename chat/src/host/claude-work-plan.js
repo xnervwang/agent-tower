@@ -11,13 +11,13 @@
  *   legacy      Claude Code Plus's plans are copied aside (precopy), and taken over (migrate) once Claude Code no longer
  *               lists Claude Code Plus's plugin, as when Claude Code Plus was uninstalled.
  *   migrating   a take-over that stopped is run again.
- *   agent-plus  the plugin's staged copy is kept up to date, Claude Code Plus's plugin is kept from loading, config.json
+ *   agent-tower  the plugin's staged copy is kept up to date, Claude Code Plus's plugin is kept from loading, config.json
  *               and the reader's time zone are written for the hooks, and the token mode is followed: Interface
  *               features has Claude Code stop loading the plugin, and the next mode load it again.
  *
- *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Plus's token mode, as for OpenCode
- *                 (src/host/work-plan.js); in Custom, agentPlus.chat.workPlan, agentPlus.chat.conversationBrief and
- *                 agentPlus.chat.tellClaudeYourTimeZone decide.
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
+ *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
+ *                 agentTower.chat.tellClaudeYourTimeZone decide.
  *
  * Python is looked for at activation, and again on each pass while none has been found: on a machine without one the
  * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
@@ -33,10 +33,10 @@ const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
-const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
-  timeZone: 'agentPlus.chat.tellClaudeYourTimeZone' });
+const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
+  timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
-const REPLY_IMAGES = 'agentPlus.chat.replyImages';
+const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const EVERY_MS = 10 * 60 * 1000;
 
 /*
@@ -60,7 +60,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   const state = () => switchRecord.read('claude', { home });
   /* Nothing here writes the switch record, Claude Code's plugin settings or the plans' folder unless the user turned the
      take-over on (src/take-over.js), or nothing of Claude Code Plus's work plan is on the machine: then registering
-     this plugin takes nothing over, and the switch record's claude part moves to agent-plus with nothing to merge. */
+     this plugin takes nothing over, and the switch record's claude part moves to agent-tower with nothing to merge. */
   const allowed = () => takeOver.allowed(vscode) || !plan.oldTraces({ config }).length;
 
   function runs(id) {
@@ -74,12 +74,12 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
-      replyImages: !unloaded && vscode.workspace.getConfiguration('agentPlus.chat').get('replyImages', true) !== false,
+      replyImages: !unloaded && vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode) };
   };
 
   function writeSettings() {
-    if (!trusted() || !allowed() || state() !== 'agent-plus') return false;
+    if (!trusted() || !allowed() || state() !== 'agent-tower') return false;
     try {
       const wrote = hookSettings.writeHookSettings(plan.planDir(config), values(), { marker: storage });
       if (wrote) log(`Claude Code work plan settings: ${JSON.stringify(values())}`);
@@ -89,7 +89,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
-    if (!zone || !trusted() || !allowed() || state() !== 'agent-plus') return false;
+    if (!zone || !trusted() || !allowed() || state() !== 'agent-tower') return false;
     try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
@@ -123,7 +123,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       } else if (was === 'migrating') {
         said('taking the plans over again', await plan.migrate({ claude: program(), env, config, home, python, by }));
       }
-      if (state() === 'agent-plus') {
+      if (state() === 'agent-tower') {
         const reg = await plan.register({ claude: program(), env, config, home, python });
         if (!reg.ok || reg.changed) said('the plugin', reg);
         const dropped = await plan.dropOld({ claude: program(), env, config });
@@ -147,7 +147,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
-    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-plus') followMode().catch(() => {}); }
+    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-tower') followMode().catch(() => {}); }
     if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));

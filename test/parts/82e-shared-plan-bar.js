@@ -24,8 +24,8 @@ module.exports = async ({ eq, root, wait }) => {
     const page = vm.createContext({ setTimeout, clearTimeout });
     page.globalThis = page;
     vm.runInContext(text, page);
-    eq([typeof page.agentPlusPlanBar.create, page.agentPlusPlanBar.COMPACT_BELOW], ['function', bar.COMPACT_BELOW],
-      'in a page it is one global object, agentPlusPlanBar, with the width below which both extensions draw it compact');
+    eq([typeof page.agentTowerPlanBar.create, page.agentTowerPlanBar.COMPACT_BELOW], ['function', bar.COMPACT_BELOW],
+      'in a page it is one global object, agentTowerPlanBar, with the width below which both extensions draw it compact');
   }
 
   const rowsOf = (spec) => spec.map(([number, title, state, depth, asks]) => Object.assign({ number, title, state, depth }, asks ? { asks: true } : {}));

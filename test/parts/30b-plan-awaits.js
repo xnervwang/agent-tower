@@ -76,10 +76,10 @@ module.exports = async ({ eq, tmp, root }) => {
   'a row names its target before the time in its state: a conversation by its current or recorded title, a row by its number, title and state; a row without one shows only the time');
   const t3 = item('3').tooltip, t4 = item('4').tooltip, t21 = item('2.1').tooltip;
   eq([linkOf(t3), linkOf(t4), linkOf(t21), t3.isTrusted, item('5').tooltip.isTrusted],
-    [['agentPlus.openConversation', [{ sourceId: 'codex', sessionId: X, title: 'Review the parser now' }]],
-      ['agentPlus.openConversation', [{ sourceId: 'claude-code', sessionId: C, title: 'Old title' }]],
-      ['agentPlus.showWorkPlanOf', [{ sourceId: 'codex', sessionId: 'plan', row: '1' }]],
-      { enabledCommands: ['agentPlus.openConversation', 'agentPlus.showWorkPlanOf'] }, undefined],
+    [['agentTower.openConversation', [{ sourceId: 'codex', sessionId: X, title: 'Review the parser now' }]],
+      ['agentTower.openConversation', [{ sourceId: 'claude-code', sessionId: C, title: 'Old title' }]],
+      ['agentTower.showWorkPlanOf', [{ sourceId: 'codex', sessionId: 'plan', row: '1' }]],
+      { enabledCommands: ['agentTower.openConversation', 'agentTower.showWorkPlanOf'] }, undefined],
   'the hover links to that conversation, or to that row of this plan, and trusts only those two commands');
   eq([/It is doing: Read the diff; Run the tests/.test(t3.value), /Not listed now/.test(t3.value), /Not listed now/.test(t4.value), /It is doing/.test(t4.value)],
     [true, false, true, false], 'the hover adds what that conversation is doing, or says no source lists it now and the title is the recorded one');
@@ -88,7 +88,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'the link comes right after the line saying who the row waits on, and what that conversation is doing comes after the link');
   const d3 = item('3').command.arguments[0], d21 = item('2.1').command.arguments[0];
   eq([item('3').command.command, d3.awaits, d21.awaits, d21.num, tree.detailOf(el('5')).awaits],
-    ['agentPlus.showWorkPlanDetail',
+    ['agentTower.showWorkPlanDetail',
       { kind: 'session', sourceId: 'codex', sessionId: X, title: 'Review the parser now', words: 'waiting for "Review the parser now"', doing: ['Read the diff', 'Run the tests'], gone: false },
       { kind: 'row', row: '1', words: 'waiting for row 1 "Build it" (done)', sourceId: 'codex', sessionId: 'plan' }, '2.1', null],
   'a click opens the row\'s dialog, whose argument carries the target for the dialog\'s button');

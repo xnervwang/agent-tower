@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/claude_data.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/claude_data.py; sync-shared.js copies it, so edit it there.
 
 """Which folder is Claude Code Plus's plugin data folder, the one that holds Claude Code's plans, the supervisors' table
 and the relay folder.
@@ -26,16 +26,16 @@ selects NAME while it is empty.
 Before moving anything, Claude Code Plus checks whether it can create a link named EARLIER_NAME in
 <config>/plugins/data. If it cannot, nothing moves and the plugin stays registered under the earlier marketplace name.
 
-Agent Plus registers the same plugin under a marketplace of its own once it takes the plans over, and Claude Code names
-that plugin's data folder AGENT_PLUS_NAME. Once the machine's switch record (switch_record.py) gives Agent Plus the
+Agent Tower registers the same plugin under a marketplace of its own once it takes the plans over, and Claude Code names
+that plugin's data folder AGENT_TOWER_NAME. Once the machine's switch record (switch_record.py) gives Agent Tower the
 claude part and that folder is there, it is the folder in use, ahead of both names above. A path into a folder of
 either of Claude Code Plus's names is still followed between those two only: the hooks of Claude Code Plus's plugin are
-handed their own folder, and the hooks of Agent Plus's plugin are handed AGENT_PLUS_NAME.
+handed their own folder, and the hooks of Agent Tower's plugin are handed AGENT_TOWER_NAME.
 
-Once the switch record says Agent Plus keeps the supervisors, their table, the relay folder and their window entries
-are in the folder SUPERVISORS of Agent Plus's shared folder (supervisors()); until then they stay in the folder of
+Once the switch record says Agent Tower keeps the supervisors, their table, the relay folder and their window entries
+are in the folder SUPERVISORS of Agent Tower's shared folder (supervisors()); until then they stay in the folder of
 Claude Code Plus's two names in use. Claude Code deletes a plugin's data folder when the plugin is uninstalled, so Agent
-Plus moves the table out of Claude Code Plus's folder when it takes the supervisors over.
+Tower moves the table out of Claude Code Plus's folder when it takes the supervisors over.
 
 Which folder is in use is worked out again on every call: the move can happen while a script runs, and some scripts run
 as long as a conversation. Only os and switch_record (which needs json alone) are imported, so that a hook can ask this
@@ -51,14 +51,14 @@ NAME = "agent-work-plan-claude-code-plus"
 EARLIER_NAME = "agent-work-plan-claude-code-extras"
 NAMES = (NAME, EARLIER_NAME)
 MARK = "data-folder.json"
-# The data folder of the plugin as Agent Plus registers it.
-AGENT_PLUS_NAME = "agent-work-plan-agent-plus"
+# The data folder of the plugin as Agent Tower registers it.
+AGENT_TOWER_NAME = "agent-work-plan-agent-tower"
 # For tests only: names the folder of the supervisors' table outright. A long-running process keeps the environment it
 # was started with, so no running process takes the folder from it.
-SUPERVISORS_ENV = "AGENT_PLUS_SUPERVISORS"
-# The folder Agent Plus keeps the supervisors' table in, under its shared folder.
+SUPERVISORS_ENV = "AGENT_TOWER_SUPERVISORS"
+# The folder Agent Tower keeps the supervisors' table in, under its shared folder.
 SUPERVISORS = "supervisors"
-# The part of the switch record that says who keeps the supervisors' table; Agent Plus keeps it once the part is no
+# The part of the switch record that says who keeps the supervisors' table; Agent Tower keeps it once the part is no
 # longer "legacy".
 SUPERVISORS_PART = "supervisors"
 
@@ -71,9 +71,9 @@ def cc_plus_folder_in(parent):
 
 def folder_in(parent):
     """The folder in use in `parent`, a <config>/plugins/data folder."""
-    agent_plus = os.path.join(parent, AGENT_PLUS_NAME)
-    if switch_record.read("claude") == "agent-plus" and os.path.isdir(agent_plus):
-        return agent_plus
+    agent_tower = os.path.join(parent, AGENT_TOWER_NAME)
+    if switch_record.read("claude") == "agent-tower" and os.path.isdir(agent_tower):
+        return agent_tower
     return cc_plus_folder_in(parent)
 
 
@@ -89,7 +89,7 @@ def folder(env=None):
 
 
 def shared_home(env=None):
-    """Agent Plus's shared folder: AGENT_WORK_PLAN_HOME, else ~/.agent-work-plan (its src/files.js sharedHome)."""
+    """Agent Tower's shared folder: AGENT_WORK_PLAN_HOME, else ~/.agent-work-plan (its src/files.js sharedHome)."""
     env = os.environ if env is None else env
     return env.get("AGENT_WORK_PLAN_HOME") or os.path.join(os.path.expanduser("~"), ".agent-work-plan")
 
@@ -102,8 +102,8 @@ def legacy(part):
         return True
 
 
-def kept_by_agent_plus(env=None):
-    """The folder of the supervisors' table when Agent Plus keeps the table, else "": once the switch record no longer
+def kept_by_agent_tower(env=None):
+    """The folder of the supervisors' table when Agent Tower keeps the table, else "": once the switch record no longer
     has SUPERVISORS_PART "legacy". SUPERVISORS_ENV, set in a test, names it outright."""
     env = os.environ if env is None else env
     given = env.get(SUPERVISORS_ENV, "")
@@ -113,17 +113,17 @@ def kept_by_agent_plus(env=None):
 
 
 def supervisors(data=None, env=None):
-    """The folder of the supervisors' table, the relay folder and the window entries that go with them: Agent Plus's
-    while it keeps them (kept_by_agent_plus); else `data` when given, the plugin data folder of the Claude Code
+    """The folder of the supervisors' table, the relay folder and the window entries that go with them: Agent Tower's
+    while it keeps them (kept_by_agent_tower); else `data` when given, the plugin data folder of the Claude Code
     conversation asking, followed between Claude Code Plus's two names; else the one of those two in use. Given Agent
-    Plus's own plugin folder before Agent Plus keeps the table, the table is still in Claude Code Plus's folder beside it."""
-    kept = kept_by_agent_plus(env)
+    Tower's own plugin folder before Agent Tower keeps the table, the table is still in Claude Code Plus's folder beside it."""
+    kept = kept_by_agent_tower(env)
     if kept:
         return kept
     if not data:
         return cc_plus_folder_in(os.path.join(config_dir(env), "plugins", "data"))
     data = os.path.normpath(data)
-    if os.path.basename(data) == AGENT_PLUS_NAME:
+    if os.path.basename(data) == AGENT_TOWER_NAME:
         return cc_plus_folder_in(os.path.dirname(data))
     return followed(data)
 

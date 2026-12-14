@@ -1,6 +1,6 @@
 {
-  "name": "agent-plus-chat-ui-helper",
-  "publisher": "agent-plus-chat-tests",
+  "name": "agent-tower-chat-ui-helper",
+  "publisher": "agent-tower-chat-tests",
   "version": "0.0.0",
   "private": true,
   "engines": { "vscode": "^1.96.0" },
@@ -9,11 +9,11 @@
   "main": "./extension.js",
   "contributes": {
     "commands": [
-      { "command": "agentPlusChatTests.ordered", "title": "Stand-in: A Button With an Order", "icon": "$(git-compare)" }
+      { "command": "agentTowerChatTests.ordered", "title": "Stand-in: A Button With an Order", "icon": "$(git-compare)" }
     ],
     "menus": {
       "editor/title": [
-        { "command": "agentPlusChatTests.ordered", "group": "navigation@97", "when": "agentPlusChatTests.titleOrder" }
+        { "command": "agentTowerChatTests.ordered", "group": "navigation@97", "when": "agentTowerChatTests.titleOrder" }
       ]
     }
   }

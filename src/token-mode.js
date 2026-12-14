@@ -1,20 +1,20 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/token-mode.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/token-mode.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * The token mode, agentPlus.tokenMode: one setting in Agent Plus that decides which of the features that add text to an
+ * The token mode, agentTower.tokenMode: one setting in Agent Tower that decides which of the features that add text to an
  * agent's context run, in Claude Code Plus, Codex Plus and OpenCode Agent Plus alike. Each extension reads such a feature
- * through effective() below, so the table of what each mode turns on is written once. Agent Plus's package.json repeats
+ * through effective() below, so the table of what each mode turns on is written once. Agent Tower's package.json repeats
  * the labels and the descriptions for the Settings editor, and its tests check that the two agree.
  *
  * No mode writes a feature's own setting. In Custom each feature follows it; in the other modes the table decides, and
  * the setting keeps its value for when the mode is Custom again.
  */
 const noticeTime = require('./notice-time');
-const SECTION = 'agentPlus';
+const SECTION = 'agentTower';
 const NAME = 'tokenMode';
 const SETTING = `${SECTION}.${NAME}`;
 const DEFAULT_MODE = 'all';
@@ -43,7 +43,7 @@ const FEATURES = Object.freeze([
   { id: 'detachedEndNotices', name: 'notices when a detached command stops', modes: ['all'] },
 ].map((f) => Object.freeze(f)));
 
-/* Each extension's own setting for each of those features. Agent Plus reads this list to carry an earlier install's
+/* Each extension's own setting for each of those features. Agent Tower reads this list to carry an earlier install's
    choices over, so a setting added to a feature extension is added here too. */
 const SWITCHES = Object.freeze([
   { key: 'claudeCodePlus.workPlan', feature: 'workPlan', extension: 'xnervwang.claude-code-plus', default: true },
@@ -58,17 +58,17 @@ const SWITCHES = Object.freeze([
   { key: 'opencodeAgentPlus.workPlan', feature: 'workPlan', extension: 'xnervwang.opencode-agent-plus', default: true },
   { key: 'opencodeAgentPlus.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.opencode-agent-plus', default: true },
   { key: 'opencodeAgentPlus.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.opencode-agent-plus', default: true },
-  { key: 'agentPlus.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.tellCodexYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.codex.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-plus', default: true },
-  { key: 'agentPlus.chat.codex.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-plus', default: true },
+  { key: 'agentTower.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.tellCodexYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.codex.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.codex.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */
-const ONLY_IN_CUSTOM = 'Used only while `#agentPlus.tokenMode#` is Custom.';
+const ONLY_IN_CUSTOM = 'Used only while `#agentTower.tokenMode#` is Custom.';
 const SWITCH_BUTTON = 'Switch to Custom';
 
 const split = (key) => { const i = key.indexOf('.'); return [key.slice(0, i), key.slice(i + 1)]; };

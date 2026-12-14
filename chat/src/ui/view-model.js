@@ -67,7 +67,7 @@
  * `supervisor: { sourceId, sessionId, title }`, with the words after the line as its `text`; its entry in the queue
  * carries the same.
  *
- * A message another conversation sent through Agent Plus starts with the whole line that src/shared/message-line.js
+ * A message another conversation sent through Agent Tower starts with the whole line that src/shared/message-line.js
  * parses; it is not the user's. Its user item and its entry in the queue carry `sender: { sourceId, sessionId,
  * title }`, with the words after the line as `text`. A message another Claude Code session sent with Claude Code's own
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
@@ -90,7 +90,7 @@
  * turns before `before` followed by the events it had (src/host/history.js withEarlier).
  *
  * Two kinds of synthetic message are drawn rather than dropped, each as an `aside` item { label, text } that the page
- * folds to one line: a hook's feedback that makes the agent carry on (`hook: true`), and a notice Agent Plus sent the
+ * folds to one line: a hook's feedback that makes the agent carry on (`hook: true`), and a notice Agent Tower sent the
  * agent about work the conversation left running (NOTICE_HEAD). Neither is the user's, so neither changes whose turn it
  * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
  * prompt as its text, and the turn it starts is nobody's.
@@ -123,8 +123,8 @@ const OWN_TURN_NOTES = Object.freeze({
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
   codex: 'Codex started this turn on its own, to keep working on its goal.',
 });
-/* How a notice Agent Plus sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
-const NOTICE_HEAD = 'Agent Plus notice, not a message from the user:';
+/* How a notice Agent Tower sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
+const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 /* The first line of a message a scheduled wake-up sends (src/engines/codex/wakeup.js PREFIX). */
 const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
 /* Codex's name for the event that brings a whole turn's diff. */
@@ -205,7 +205,7 @@ function attrOf(attrs, name) {
 }
 
 /* { sourceId: 'claude-code', sessionId: '', title, body } for such a message, `title` being the name the envelope
-   gives the sender ('' without one). The envelope names no conversation that Agent Plus could open. */
+   gives the sender ('' without one). The envelope names no conversation that Agent Tower could open. */
 function crossSessionOf(text) {
   const m = CROSS_SESSION.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
@@ -223,7 +223,7 @@ function taskNoticeOf(text) {
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
-   first line is the whole line Agent Plus puts before such a message, or it is a message from another Claude Code
+   first line is the whole line Agent Tower puts before such a message, or it is a message from another Claude Code
    session (crossSessionOf); else null. */
 function senderOf(text) {
   const t = typeof text === 'string' ? text : '';
@@ -1023,12 +1023,12 @@ function formContent(fields, values) {
 
 /* ---------- what is the agent's own, and synthetic messages worth a line ---------- */
 
-/* { label, text } for a synthetic message the page shows folded: a hook's feedback, or a notice Agent Plus sent the
+/* { label, text } for a synthetic message the page shows folded: a hook's feedback, or a notice Agent Tower sent the
    agent; null for any other, such as a work-plan line a plugin added. */
 function asideOf(ev) {
   const text = String(ev.text || '');
   if (ev.hook === true) return text.trim() ? { label: 'Hook feedback', text: clip(text.trim()) } : null;
-  if (text.startsWith(NOTICE_HEAD)) return { label: 'Agent Plus notice', text: clip(text.slice(NOTICE_HEAD.length).trim()) };
+  if (text.startsWith(NOTICE_HEAD)) return { label: 'Agent Tower notice', text: clip(text.slice(NOTICE_HEAD.length).trim()) };
   return null;
 }
 

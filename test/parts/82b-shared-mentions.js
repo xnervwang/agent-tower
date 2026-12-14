@@ -102,7 +102,7 @@ module.exports = async ({ eq, root }) => {
     ] };
     const make = (r, text) => el('a', [t(text)], { href: `open:${r.sessionId.slice(0, 8)}` });
     const made = kit.linkMentionsTree(tree, ix, make);
-    const flat = (n) => (n.type === 'text' ? n.value : `<${n.tagName}${n.properties.href ? ' ' + n.properties.href : ''}${n.properties.dataAgentPlusMention ? ' *' : ''}>`
+    const flat = (n) => (n.type === 'text' ? n.value : `<${n.tagName}${n.properties.href ? ' ' + n.properties.href : ''}${n.properties.dataAgentTowerMention ? ' *' : ''}>`
       + n.children.map(flat).join('') + `</${n.tagName}>`);
     eq([made, tree.children.map(flat)], [3, [
       `<p>See <a open:00000001 *>Fix the login redirect</a> and <code>Second one here <a open:00000002 *>${id(2)}</a></code> then.</p>`,

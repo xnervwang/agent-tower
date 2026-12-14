@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/hook_runner.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/hook_runner.py; sync-shared.js copies it, so edit it there.
 
 """Runs several hook scripts on one event in one Python process, and prints one answer for them all.
 

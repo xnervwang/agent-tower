@@ -1,21 +1,21 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus src/source-ids.js; sync-shared.js copies it, so edit it there.
+// Source: vscode-agent-tower src/source-ids.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
- * OpenCode's two source ids, and the rules for them in Agent Plus's docs/protocol.md, section "Source ids". OpenCode
- * Agent Plus registered conversations under 'opencode-plus', the extension's earlier name. 'opencode' is the agent's
+ * OpenCode's two source ids, and the rules for them in Agent Tower's docs/protocol.md, section "Source ids". OpenCode
+ * Agent Tower registered conversations under 'opencode-plus', the extension's earlier name. 'opencode' is the agent's
  * name, like 'claude-code' and 'codex'.
  *
- * OpenCode Agent Plus registers as 'opencode' when Agent Plus declares agentPlus.sourceIds of at least READS_BOTH (2)
+ * OpenCode Agent Plus registers as 'opencode' when Agent Tower declares agentTower.sourceIds of at least READS_BOTH (2)
  * in its package.json and each of Claude Code Plus and Codex Plus installed in OpenCode Agent Plus's extension host
  * does the same. It then writes source-ids.json in the shared folder. OpenCode Agent Plus ships a copy of this module
  * and builds the file's contents with record().
  *
  * Older plans, title records and transcripts still name 'opencode-plus', so all readers treat the two ids as one
- * source. canonical() maps either id to the id in use (opencodeId()), so Agent Plus's session list finds and writes a
+ * source. canonical() maps either id to the id in use (opencodeId()), so Agent Tower's session list finds and writes a
  * conversation's data under that id. The registry in src/sources.js finds the source under either id. The shared Python
  * code follows the same rules in shared/plugin/hooks/source_ids.py.
  *
@@ -57,6 +57,6 @@ const same = (a, b) => a === b || (isOpencode(a) && isOpencode(b));
 /** The record written when OpenCode Agent Plus moves to the new id; `at` is the time in epoch milliseconds. */
 const record = (at) => ({ format: FORMAT, opencode: OPENCODE, at });
 
-const readsBoth = (agentPlus) => !!agentPlus && typeof agentPlus === 'object' && Number.isInteger(agentPlus.sourceIds) && agentPlus.sourceIds >= READS_BOTH;
+const readsBoth = (agentTower) => !!agentTower && typeof agentTower === 'object' && Number.isInteger(agentTower.sourceIds) && agentTower.sourceIds >= READS_BOTH;
 
 module.exports = { OPENCODE, OPENCODE_EARLIER, OPENCODE_IDS, FILE, FORMAT, READS_BOTH, opencodeId, isOpencode, canonical, same, record, readsBoth };

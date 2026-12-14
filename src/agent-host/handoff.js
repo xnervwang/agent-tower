@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Handing the conversation host over to another build of Agent Plus. A build is the content hash of the scripts the
+ * Handing the conversation host over to another build of Agent Tower. A build is the content hash of the scripts the
  * host runs (install.js buildOf); versions can stay the same while the files change. The newer of two builds is the one
  * a window loaded later: a window loads the extension that is installed when it starts, so a window started after an
  * update has the update.

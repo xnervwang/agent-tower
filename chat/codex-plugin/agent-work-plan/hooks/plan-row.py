@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-plus shared/plugin/hooks/plan-row.py; sync-shared.js copies it, so edit it there.
+# Source: vscode-agent-tower shared/plugin/hooks/plan-row.py; sync-shared.js copies it, so edit it there.
 
 """Change one row of a work plan, or add a row: the state, the note, the description, and the times that go with them.
 
@@ -34,7 +34,7 @@ a command changes a row, or adds one under it, that row is put back if it or a r
 the command it goes back to the archive if it is still closed and old enough.
 
 The two files are written in the order that keeps every row in at least one of them for a reader of the plan such as
-the Agent Plus views: the archive with the rows newly moved into it first, then the plan, then the archive without the
+the Agent Tower views: the archive with the rows newly moved into it first, then the plan, then the archive without the
 rows put back.
 """
 import argparse
@@ -379,7 +379,7 @@ def run(args):
     if not PLAN_NAME.match(os.path.basename(path)):
         raise Refused("%s is not a work plan: a plan is named by its conversation's session id." % path)
     if not settings(os.path.dirname(path))["enabled"]:
-        raise Refused("Work plans are switched off for this editor (by the agentPlus.tokenMode token mode, or by "
+        raise Refused("Work plans are switched off for this editor (by the agentTower.tokenMode token mode, or by "
                       "%s.workPlan when that mode is Custom), so nothing reads this file. Track what is left in "
                       "your reply instead." % SETTING_PREFIX)
     if args.action in CREATES:

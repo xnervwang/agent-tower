@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Temporary conversations, as Agent Plus's docs/protocol.md describes them. Agent Plus records which conversations
+ * Temporary conversations, as Agent Tower's docs/protocol.md describes them. Agent Tower records which conversations
  * are temporary, leaves them out of its session list, and asks this extension to delete one once it has been closed for
  * its grace period.
  *
  *   mark      an hourglass before the tab title while the conversation is temporary. It is drawn, never stored: a title
  *             typed in the rename box or set by the conversation loses it, as it loses the marks of
  *             src/shared/title-marks.js.
- *   pending   a conversation this window started as temporary is marked at once, before Agent Plus registers it
- *             from the create action's answer. If Agent Plus has not registered it CONFIRM_MS after that answer (it gave
+ *   pending   a conversation this window started as temporary is marked at once, before Agent Tower registers it
+ *             from the create action's answer. If Agent Tower has not registered it CONFIRM_MS after that answer (it gave
  *             up waiting, say), this window registers it with addTemporary, and the mark goes when that is refused.
  *   deleting  OpenCode's session, which takes its subagents' sessions with it, and the files this extension keeps by
  *             session id for it and each subagent (remover, below).
@@ -41,21 +41,21 @@ function descendants(records, id) {
 /*
  * Which of this source's conversations are temporary, for its tabs and its session actions.
  *
- *   sourceId          this source's id with Agent Plus
+ *   sourceId          this source's id with Agent Tower
  *   log(line)         optional
- *   confirmMs         optional: how long Agent Plus has to register it before this window does (CONFIRM_MS)
+ *   confirmMs         optional: how long Agent Tower has to register it before this window does (CONFIRM_MS)
  *   setTimeout, clearTimeout   optional
  */
 function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: later = setTimeout, clearTimeout: cancel = clearTimeout } = {}) {
   const say = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
   let core = null, sub = null;
-  /* Session ids started here as temporary that Agent Plus has not registered yet, each with its registration timer
+  /* Session ids started here as temporary that Agent Tower has not registered yet, each with its registration timer
      or null. */
   const pending = new Map();
   const listeners = new Set();
   const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the others still run */ } } };
   const registered = (id) => { try { return !!core && core.isTemporary(sourceId, id) === true; } catch (_) { return false; } };
-  /* Drops the pending ones Agent Plus has registered now. */
+  /* Drops the pending ones Agent Tower has registered now. */
   function settle() {
     for (const [id, t] of [...pending]) if (registered(id)) { if (t) cancel(t); pending.delete(id); }
   }
@@ -72,13 +72,13 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
     let r = null;
     if (supported()) { try { r = await core.addTemporary(sourceId, id, { by: 'source' }); } catch (e) { r = { ok: false, reason: String((e && e.message) || e) }; } }
     pending.delete(id);
-    if (r && r.ok === true) say(`registered ${id} with Agent Plus as temporary`);
-    else say(`Agent Plus did not register ${id} as temporary: ${(r && r.reason) || 'it does not keep temporary conversations'}`);
+    if (r && r.ok === true) say(`registered ${id} with Agent Tower as temporary`);
+    else say(`Agent Tower did not register ${id} as temporary: ${(r && r.reason) || 'it does not keep temporary conversations'}`);
     fire();
   }
   return {
     supported,
-    /* `c` is Agent Plus's interface, or null. Returns supported(). */
+    /* `c` is Agent Tower's interface, or null. Returns supported(). */
     attach(c) {
       if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
       core = c || null;
@@ -90,8 +90,8 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
       return supported();
     },
     registered: (id) => supported() && registered(id),
-    /* Whether its tab carries the hourglass: Agent Plus has registered it as temporary, or this window started it as
-       temporary and Agent Plus has not answered yet. */
+    /* Whether its tab carries the hourglass: Agent Tower has registered it as temporary, or this window started it as
+       temporary and Agent Tower has not answered yet. */
     is: (id) => typeof id === 'string' && !!id && (pending.has(id) || (supported() && registered(id))),
     starting(id) {
       if (typeof id !== 'string' || !id || pending.has(id)) return;
@@ -125,8 +125,8 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
 }
 
 /*
- * One createTemporary for each Agent Plus source the conversations of these pages belong to, picked by the
- * conversation's engine: Agent Plus records a temporary conversation under the source that listed it.
+ * One createTemporary for each Agent Tower source the conversations of these pages belong to, picked by the
+ * conversation's engine: Agent Tower records a temporary conversation under the source that listed it.
  *
  *   sources       { engine: sourceId }, `fallback` among them
  *   engineOf(id)  the conversation's engine, or '' when not known yet

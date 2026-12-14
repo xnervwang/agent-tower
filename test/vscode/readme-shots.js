@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Plus .vsix>
+ * Usage: xvfb-run -a -s "-screen 0 3200x2000x24" node test/vscode/readme-shots.js --pack <dir> --vsix <Agent Tower .vsix>
  *          [--claude-code <version>] [--out <dir>] [--cache <dir>] [<shot> ...]
  *
  * Takes the handbook's screenshots in a separate VS Code install: the current stable release, with Claude Code Plus and
@@ -31,7 +31,7 @@ const win = require('./lib/window');
 
 const { sleep, until } = win;
 const REPO = path.join(__dirname, '..', '..');
-const ROOT = path.join(os.tmpdir(), 'agent-plus-demo-shots');
+const ROOT = path.join(os.tmpdir(), 'agent-tower-demo-shots');
 const SCALE = 2;
 /* A made-up key that ~/.claude.json lists as approved, so Claude Code opens its panel without asking anyone to log in. */
 const KEY = 'sk-ant-made-up-for-the-readme-shots-0000';
@@ -43,7 +43,7 @@ function options(argv) {
   const args = argv.slice();
   const flag = (name, dflt = '') => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
   const o = { pack: flag('--pack'), vsix: flag('--vsix'), claude: flag('--claude-code'), out: flag('--out', path.join(REPO, 'images', 'shots')),
-    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-plus-shots')) };
+    cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')) };
   for (const k of ['pack', 'vsix', 'out', 'cache']) if (o[k]) o[k] = path.resolve(o[k]);
   return { ...o, only: args.filter((a) => SHOTS.includes(a)) };
 }
@@ -163,7 +163,7 @@ function writeSettings(user, model) {
     'claudeCode.environmentVariables': [
       { name: 'ANTHROPIC_BASE_URL', value: model }, { name: 'ANTHROPIC_API_KEY', value: KEY },
       { name: 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', value: '1' }, { name: 'DISABLE_AUTOUPDATER', value: '1' }],
-    'agentPlus.webviewRequestLimit': 'leave', 'agentPlus.tokenMode': 'all',
+    'agentTower.webviewRequestLimit': 'leave', 'agentTower.tokenMode': 'all',
     /* Answers Claude Code Plus's question above the Conversations list, which would cover part of it in every picture. */
     'claudeCodePlus.hideOfficialSessionList': true,
   }, null, 2));
@@ -197,7 +197,7 @@ async function sideTo(page, to) {
 async function main() {
   const opt = options(process.argv.slice(2));
   if (!fs.existsSync(path.join(opt.pack || '', 'pack.json')) || !fs.existsSync(opt.vsix || '')) {
-    throw new Error('usage: readme-shots.js --pack <dir with pack.json> --vsix <Agent Plus .vsix> [--claude-code <version>] [--out <dir>] [--cache <dir>] [<shot> ...]');
+    throw new Error('usage: readme-shots.js --pack <dir with pack.json> --vsix <Agent Tower .vsix> [--claude-code <version>] [--out <dir>] [--cache <dir>] [<shot> ...]');
   }
   const want = (name) => !opt.only.length || opt.only.includes(name);
   const manifest = JSON.parse(fs.readFileSync(path.join(opt.pack, 'pack.json'), 'utf8'));
@@ -305,9 +305,9 @@ async function main() {
     await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     await exec('workbench.action.closePanel').catch(() => {});
     await exec('claude-vscode.editor.open', sid);
-    const conv = await frameWhere(() => !!document.querySelector('[data-agent-plus-plan-bar]'), 90000);
+    const conv = await frameWhere(() => !!document.querySelector('[data-agent-tower-plan-bar]'), 90000);
     if (!conv) log('the demo conversation showed no plan bar in 90 s');
-    await exec('workbench.view.extension.agentPlusSessions');
+    await exec('workbench.view.extension.agentTowerSessions');
     await sleep(1500);
     await sideTo(page, 460);
     const sl = await frameWhere(() => !!document.querySelector('.sl-root .sl-new') && document.querySelectorAll('.sl-row').length >= 2, 60000);
@@ -317,9 +317,9 @@ async function main() {
     await away();
 
     if (want('overview')) {
-      await exec('agentPlus.answerQuestionOf', ask);
+      await exec('agentTower.answerQuestionOf', ask);
       await sleep(2500);
-      await exec('workbench.view.extension.agentPlusSessions');
+      await exec('workbench.view.extension.agentTowerSessions');
       await sleep(1000);
       await quiet();
       await away();
@@ -327,7 +327,7 @@ async function main() {
       await exec('workbench.action.closePanel').catch(() => {});
     }
     if (want('conversations') && sl) {
-      await exec('workbench.view.extension.agentPlusSessions');
+      await exec('workbench.view.extension.agentTowerSessions');
       await sleep(1000);
       await away();
       await snap('conversations', await sidebarDown(await listBottom(sl)));
@@ -339,17 +339,17 @@ async function main() {
       await away();
     }
     if (want('conversations-search') && sl) {
-      await exec('agentPlus.searchSessions');
+      await exec('agentTower.searchSessions');
       await sleep(600);
       await page.keyboard.type('budget', { delay: 60 });
       await sleep(1200);
       await snap('conversations-search', await sidebarDown(await listBottom(sl)));
-      await exec('agentPlus.searchSessions');
+      await exec('agentTower.searchSessions');
       await sleep(500);
       await away();
     }
     if (want('conversations-find')) {
-      await exec('agentPlus.findConversation');
+      await exec('agentTower.findConversation');
       await sleep(1200);
       await page.keyboard.type('budget', { delay: 60 });
       await sleep(1200);
@@ -371,14 +371,14 @@ async function main() {
     if (want('work-plan')) {
       await exec('claude-vscode.editor.open', sid);
       await sleep(1500);
-      await exec('workbench.view.extension.agentPlus');
+      await exec('workbench.view.extension.agentTower');
       await sleep(2000);
       await away();
       await snap('work-plan', await sidebarDown(await treeBottom()));
     }
     if (want('work-plan-dialog')) {
       /* A row that is not a question opens its dialog; a parked one has a description to show. */
-      const row = page.locator('[id="workbench.view.extension.agentPlus"] .monaco-list-row').filter({ has: page.locator('.label-name', { hasText: /Document export/ }) }).first();
+      const row = page.locator('[id="workbench.view.extension.agentTower"] .monaco-list-row').filter({ has: page.locator('.label-name', { hasText: /Document export/ }) }).first();
       if (await row.count()) {
         await row.click();
         await sleep(1200);
@@ -392,8 +392,8 @@ async function main() {
     if (want('plan-bar') && conv) {
       await exec('claude-vscode.editor.open', sid);
       await sleep(1500);
-      const bar = await conv.locator('[data-agent-plus-plan-bar]').first().boundingBox().catch(() => null);
-      const cap = await conv.locator('[data-agent-plus-plan-bar] .apb-q').first().boundingBox().catch(() => null);
+      const bar = await conv.locator('[data-agent-tower-plan-bar]').first().boundingBox().catch(() => null);
+      const cap = await conv.locator('[data-agent-tower-plan-bar] .apb-q').first().boundingBox().catch(() => null);
       const ed = await part('workbench.parts.editor');
       if (bar && ed) {
         /* The list opens only once the pointer moves onto a part of the bar. */
@@ -406,7 +406,7 @@ async function main() {
     /* The panel maximized, so the Answer view has room; the pictures take its top part. */
     const panelShot = () => part('workbench.parts.panel');
     if (want('panel')) {
-      await exec('agentPlus.answerQuestionOf', ask);
+      await exec('agentTower.answerQuestionOf', ask);
       await sleep(1500);
       await panelTo(470);
       await quiet();
@@ -414,7 +414,7 @@ async function main() {
       await snap('panel', await panelShot());
     }
     if (want('brief')) {
-      await exec('agentPlus.conversations.focus');
+      await exec('agentTower.conversations.focus');
       await panelTo(470);
       await sleep(600);
       const row = page.locator('[id="workbench.parts.panel"] .monaco-list-row').filter({ has: page.locator('.label-name') }).first();
@@ -423,7 +423,7 @@ async function main() {
       await snap('brief', await panelShot());
     }
     if (want('status')) {
-      const item = page.locator('.statusbar-item[id="xnervwang.agent-plus.agentPlus.conversations"]').first();
+      const item = page.locator('.statusbar-item[id="xnervwang.agent-tower.agentTower.conversations"]').first();
       if (await item.count()) {
         await item.hover();
         const hover = await until(() => page.evaluate(() => { const e = [...document.querySelectorAll('.monaco-hover')].find((x) => x.offsetParent); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; }), 5000, 200);
@@ -432,7 +432,7 @@ async function main() {
       await away();
     }
     if (want('token-mode-hover')) {
-      const item = page.locator('.statusbar-item[id="xnervwang.agent-plus.agentPlus.tokenMode"]').first();
+      const item = page.locator('.statusbar-item[id="xnervwang.agent-tower.agentTower.tokenMode"]').first();
       if (await item.count()) {
         await item.hover();
         const hover = await until(() => page.evaluate(() => { const e = [...document.querySelectorAll('.monaco-hover')].find((x) => x.offsetParent); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; }), 5000, 200);
@@ -442,7 +442,7 @@ async function main() {
     }
     if (want('token-mode')) {
       /* The command waits for the choice, so it is started without waiting for it. */
-      await call('setTimeout(() => vscode.commands.executeCommand("agentPlus.chooseTokenMode"), 0); return true;');
+      await call('setTimeout(() => vscode.commands.executeCommand("agentTower.chooseTokenMode"), 0); return true;');
       await sleep(1500);
       const pick = await page.evaluate(() => { const e = document.querySelector('.quick-input-widget'); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
       await snap('token-mode', around(pick, 6));

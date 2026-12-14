@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 
 function root() {
-  return process.env.AGENT_PLUS_CHAT_HOME || path.join(os.homedir(), '.agent-plus-chat');
+  return process.env.AGENT_TOWER_CHAT_HOME || path.join(os.homedir(), '.agent-tower-chat');
 }
 
 module.exports = {

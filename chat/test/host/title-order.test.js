@@ -7,15 +7,15 @@
  * Where the editor title bar puts the New Conversation button: right after the Claude Code and Codex buttons. VS Code
  * sorts an editor title bar's buttons by group, the navigation group first, then within a group by the order after
  * "@" (none counts as 0), then by command title (MenuService.compareMenuItems in the workbench). The Claude Code and
- * Codex buttons have no order and "Agent Plus: New Conversation" would sort before them by title, so this one has an
+ * Codex buttons have no order and "Agent Tower: New Conversation" would sort before them by title, so this one has an
  * order between 0 and the 1 of the buttons of a proposed change.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-/* Agent Plus's package.json, which holds the chat pages' commands and menus. */
+/* Agent Tower's package.json, which holds the chat pages' commands and menus. */
 const pkg = require('../../../package.json');
 
-const COMMAND = 'agentPlus.chat.newConversationInEditor';
+const COMMAND = 'agentTower.chat.newConversationInEditor';
 
 /* The order of the workbench's compareMenuItems, for entries { group: 'name@order', title }. */
 function compare(a, b) {
@@ -46,7 +46,7 @@ const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversa
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
 /* The buttons a proposed change's tab shows, in package.json. */
-const DIFF = pkg.contributes.menus['editor/title'].filter((m) => /^agentPlus\.chat\.diff/.test(m.command))
+const DIFF = pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command))
   .map((m) => ({ group: m.group, title: pkg.contributes.commands.find((c) => c.command === m.command).title }));
 
 test('the button is in the navigation group, with an order between none and 1', () => {

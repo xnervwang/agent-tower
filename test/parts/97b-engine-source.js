@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Agent Plus sources of the chat pages' Claude Code and Codex conversations (chat/src/host/engine-source.js):
+ * The Agent Tower sources of the chat pages' Claude Code and Codex conversations (chat/src/host/engine-source.js):
  * which register, what their session list and conversations hold, the tabs they claim, focus, the session actions and
- * answers, against stand-ins for VS Code, Agent Plus, the backend and the session manager.
+ * answers, against stand-ins for VS Code, Agent Tower, the backend and the session manager.
  */
 const fs = require('fs');
 const path = require('path');
@@ -78,7 +78,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
-    switchRecord: { read: (part) => (switched.has(part) ? 'agent-plus' : 'legacy') },
+    switchRecord: { read: (part) => (switched.has(part) ? 'agent-tower' : 'legacy') },
   };
 
   /* ── which sources register ── */
@@ -90,7 +90,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const none = registerAll({ ...deps, installed: () => true });
     eq(registered.length, 0, 'with Claude Code Plus and Codex Plus both installed neither registers');
     none.dispose();
-    eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Plus nothing registers and nothing throws');
+    eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Tower nothing registers and nothing throws');
   }
 
   /* ── the row above the plan ── */
@@ -171,7 +171,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       prefill: async (id, text) => { prefilled.push([id, text]); return { outcome: 'drafted' }; } });
     const cc = registered.find((x) => x.id === 'claude-code');
     eq(['messages', 'supervise', 'prefill'].map((f) => cc.features.includes(f)).concat(cc.messaging.generic, cc.sessionActions.close), [true, true, true, true, true],
-      'given the checks, the source offers messages, supervisor requests and prefill, sends on Agent Plus\'s channel, and closes tabs');
+      'given the checks, the source offers messages, supervisor requests and prefill, sends on Agent Tower\'s channel, and closes tabs');
     const details = { to: `codex:${CX}`, at: 1, via: 'command' };
     eq([await cc.madeRequest(CC, 'send', 'hi', details), await cc.madeRequest(CC, 'relay', 'go', details), await cc.madeRequest(CC, 'manage', '', details),
       await cc.madeRequest(CX, 'send', 'hi', details), asked.map((a) => [a[0], a[2]])],
@@ -278,12 +278,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     fs.mkdirSync(data('.codex', 'agent-work-plan-codex-extras'), { recursive: true });
     eq(codex.planDir(), data('.codex', 'agent-work-plan-codex-extras'), 'and under the earlier name when only that folder is there');
     switched.add('codex');
-    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-plus'), data('.claude', 'agent-work-plan-claude-code-plus')],
-      'once the switch record gives Codex\'s part to Agent Plus, its plans are in Agent Plus\'s plugin folder; Claude Code\'s stay');
+    eq([codex.planDir(), claude.planDir()], [data('.codex', 'agent-work-plan-agent-tower'), data('.claude', 'agent-work-plan-claude-code-plus')],
+      'once the switch record gives Codex\'s part to Agent Tower, its plans are in Agent Tower\'s plugin folder; Claude Code\'s stay');
     switched.delete('codex');
   }
 
-  /* ── logos: the official extension's, else Agent Plus's own mark ── */
+  /* ── logos: the official extension's, else Agent Tower's own mark ── */
   {
     const { logoOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
     const { logoFiles, tabIcons } = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
@@ -294,7 +294,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const mark = (engine) => { const f = logoFiles(root, store, engine); return f ? { light: uri.file(f.light), dark: uri.file(f.dark) } : null; };
     const drawn = logoOf(claudeAgent, none, (p) => fs.existsSync(p), mark);
     eq(drawn && [path.basename(drawn.light.fsPath), path.basename(drawn.dark.fsPath), fs.readFileSync(drawn.dark.fsPath, 'utf8').includes('#c5c5c5')],
-      ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Plus\'s own mark, drawn in each theme\'s colour');
+      ['claude-logo-light.svg', 'claude-logo-dark.svg', true], 'without the official extension the logo is Agent Tower\'s own mark, drawn in each theme\'s colour');
     const ext = tmp('official');
     fs.mkdirSync(path.join(ext, 'resources'), { recursive: true });
     fs.writeFileSync(path.join(ext, 'resources', 'claude-logo.svg'), '<svg/>');
@@ -374,6 +374,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   all.dispose();
   eq(registered.length, 0, 'disposing registerAll\'s result removes both sources');
-  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-plus' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Plus\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
+  ok(AGENTS.every((a) => a.planDirs.length === 3 && a.planDirs[0] === 'agent-work-plan-agent-tower' && ['claude', 'codex'].includes(a.part)) ? 'each agent names Agent Tower\'s plugin folder, then its Plus extension\'s under its present and earlier names, and its part of the switch record' : 'MISSING');
   if (typeof createEngineSource !== 'function') bad('createEngineSource is not exported');
 };

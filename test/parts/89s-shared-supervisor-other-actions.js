@@ -6,7 +6,7 @@
 /*
  * A Claude Code supervisor's --close, --resume and --archive for another agent's conversation, named by its key
  * (shared/plugin/claude/steward-relay.py): each writes its request for the window that shows the supervisor, which
- * passes it to Agent Plus, as for a Claude Code conversation; --resume skips the search for a Claude Code
+ * passes it to Agent Tower, as for a Claude Code conversation; --resume skips the search for a Claude Code
  * conversation's folder, and --archive takes session ids and keys together. An observer's request is refused before
  * anything is written, and so is one for a key whose agent a supervisor cannot act on. A small stand-in for a window
  * answers the requests.

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The work plan of Codex conversations in this window: the plugin agent-work-plan@agent-plus in Codex, through the
+ * The work plan of Codex conversations in this window: the plugin agent-work-plan@agent-tower in Codex, through the
  * Codex engine's work plan methods (src/engines/codex/plugin.js), and the take-over of Codex Plus's plans. It runs at
  * activation and every ten minutes until the conversation host does it, against an app-server started for each pass
  * (localOpener, below), so it works the same whether the conversations run in this window or in the host. Who keeps the
@@ -13,9 +13,9 @@
  *   legacy      Codex Plus keeps it. Its plans are copied aside (precopyLegacyPlans), and taken over once Codex's
  *               config.toml no longer has Codex Plus's plugin, as when Codex Plus was uninstalled.
  *   migrating   the take-over: the part moves to migrating, migratePlugin copies the plans, removes Codex Plus's plugin
- *               and installs this one, Interface features has Codex stop loading it, and the part moves to agent-plus.
+ *               and installs this one, Interface features has Codex stop loading it, and the part moves to agent-tower.
  *               One that stopped is run again by the next pass and ends the same.
- *   agent-plus  once in each window (at activation, or at the first pass after another window took over) and again from
+ *   agent-tower  once in each window (at activation, or at the first pass after another window took over) and again from
  *               the Install command: what is left of Codex Plus's plugin is removed, the plugin installed when Codex's
  *               copy is not this one, the token mode followed, its hooks offered for the user's trust, and config.json
  *               and the reader's time zone written for the hooks. A change of the settings config.json follows writes
@@ -25,21 +25,21 @@
  * counts as stale after two minutes, an install on a slow machine can take longer, and each step of migratePlugin can
  * be run again.
  *
- * Registering Agent Plus's own plugin is not a take-over when Codex holds nothing of Codex Plus's: neither its plugin
+ * Registering Agent Tower's own plugin is not a take-over when Codex holds nothing of Codex Plus's: neither its plugin
  * nor its marketplace in config.toml, and none of its plan folders (noCodexPlus). Then all of the above goes ahead
- * whether or not the user turned the take-over on (agentPlus.takeOverFromPlusExtensions, src/take-over.js), the part
- * moving to agent-plus through a take-over with nothing to take. While anything of Codex Plus's is there, nothing here
+ * whether or not the user turned the take-over on (agentTower.takeOverFromPlusExtensions, src/take-over.js), the part
+ * moving to agent-tower through a take-over with nothing to take. While anything of Codex Plus's is there, nothing here
  * writes the switch record, Codex's config.toml or the plans unless the take-over is on, and the only thing asked of
  * Codex is that look, again only once config.toml or those folders change. While it is off the commands say so, and so
- * does the row above the plan when the record gives the plugin to Agent Plus all the same. In Restricted Mode nothing
+ * does the row above the plan when the record gives the plugin to Agent Tower all the same. In Restricted Mode nothing
  * runs until the workspace is trusted. takeOver() is what the take-over command runs.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: the take-over
  *                 stopped, the plugin is not installed, no Python, its hooks are not trusted, Codex Plus's plugin could
  *                 not be removed; null when none applies
- *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentPlus.chat.workPlan,
- *                 agentPlus.chat.conversationBrief and agentPlus.chat.tellCodexYourTimeZone decide; replyImages
- *                 follows agentPlus.chat.replyImages outside Interface
+ *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentTower.chat.workPlan,
+ *                 agentTower.chat.conversationBrief and agentTower.chat.tellCodexYourTimeZone decide; replyImages
+ *                 follows agentTower.chat.replyImages outside Interface
  *   a notice      once in the window for each of the switches only Codex conversations have (OWN_SWITCHES) changed
  *                 outside Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's,
  *                 which every agent of the chat pages shares, are src/host/work-plan.js's to tell about.
@@ -58,19 +58,19 @@ const codexSettings = require('./codex-settings');
 const { DOWNLOAD, RETRY } = require('./work-plan');
 
 const PART = 'codex';
-const KEYS = Object.freeze({ workPlan: 'agentPlus.chat.workPlan', conversationBrief: 'agentPlus.chat.conversationBrief',
-  timeZone: 'agentPlus.chat.tellCodexYourTimeZone' });
+const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
+  timeZone: 'agentTower.chat.tellCodexYourTimeZone' });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Codex it can show one. */
-const REPLY_IMAGES = 'agentPlus.chat.replyImages';
+const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
 const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanPlugin`, stop: `${brand.prefix}.stopLoadingCodexWorkPlanPlugin`,
   trust: `${brand.prefix}.trustCodexWorkPlanHooks` });
-/* True while the commands above can act: the take-over is on and the codex part is Agent Plus's (package.json). */
+/* True while the commands above can act: the take-over is on and the codex part is Agent Tower's (package.json). */
 const CONTEXT = `${brand.prefix}.codexWorkPlan`;
 const EVERY_MS = 10 * 60 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
 const TRUST_ROUNDS = 3;
-const HOOKS_SCHEME = 'agentplus-codex-hooks';
+const HOOKS_SCHEME = 'agenttower-codex-hooks';
 const HOOKS_TITLE = 'Work plan hooks';
 const CODEX_PLUS = 'xnervwang.codex-plus';
 const GO = 'Trust Them';
@@ -109,9 +109,9 @@ function codexProgram(env = process.env, platform = process.platform) {
 
 /*
  * Runs fn(engine) with the Codex engine's work plan methods (plugin.js create) against an app-server of Codex's first
- * channel (agentPlus.chat.codex.channels), started by the first method that needs one and stopped when fn is done.
+ * channel (agentTower.chat.codex.channels), started by the first method that needs one and stopped when fn is done.
  * Its pluginStatus also gives legacyRegistered: the ids of Codex Plus's plugin that config.toml still has, which tells
- * when Codex Plus's plugin is gone. `home` stands for <home>/.agent-plus; `start` replaces startAppServer for the tests.
+ * when Codex Plus's plugin is gone. `home` stands for <home>/.agent-tower; `start` replaces startAppServer for the tests.
  */
 function localOpener({ channels = () => [], env = process.env, storage = '', home, log = () => {}, start } = {}) {
   return async function open(fn) {
@@ -127,10 +127,10 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
       const run = start || require('../../../src/engines/codex/app-server').startAppServer;
       let version = '0';
       try { version = require('../../../package.json').version; } catch (_) { /* unknown */ }
-      return run({ program: launch.command, args: launch.args, env: launch.env }, { clientInfo: { name: 'agent_plus', title: 'Agent Plus', version },
+      return run({ program: launch.command, args: launch.args, env: launch.env }, { clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log: (line) => log(`codex app-server: ${line}`) });
     })());
-    const api = { ctx: { agentPlusHome: home, storageDir: storage, env }, pick: () => channel, server,
+    const api = { ctx: { agentTowerHome: home, storageDir: storage, env }, pick: () => channel, server,
       codexHomeOf: (s) => (s && s.info && s.info.codexHome) || '' };
     const methods = plugin.create(api).engine;
     const engine = {
@@ -186,10 +186,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const trusted = () => vscode.workspace.isTrusted !== false;
   const allowed = () => takeOver.allowed(vscode);
   const state = () => switchRecord.read(PART, { home });
-  /* Registering Agent Plus's own plugin takes nothing over when Codex holds nothing of Codex Plus's, so it goes ahead
+  /* Registering Agent Tower's own plugin takes nothing over when Codex holds nothing of Codex Plus's, so it goes ahead
      with the take-over off; anything that Codex Plus left there waits for the take-over. */
   const mayAct = () => allowed() || clean;
-  const writable = () => trusted() && mayAct() && state() === 'agent-plus';
+  const writable = () => trusted() && mayAct() && state() === 'agent-tower';
   const ask = (kind, text, ...rest) => Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined);
   const tell = (text) => { ask('info', text); };
   const sayOnce = (line) => { if (line !== lastSaid) { lastSaid = line; say(line); } };
@@ -205,7 +205,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   function planNotice() {
     if (!trusted()) return null;
     const s = state();
-    const ours = s === 'migrating' || s === 'agent-plus';
+    const ours = s === 'migrating' || s === 'agent-tower';
     if (!mayAct()) return ours ? OFF_NOTICE : null;
     if (!ours) return null;
     if (s === 'migrating') return problems.takeOver;
@@ -215,7 +215,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let shownNotice = 'null';
   /* The context key of the commands and the row above the plan, after anything that can change them. */
   function note() {
-    const on = trusted() && mayAct() && ['migrating', 'agent-plus'].includes(state());
+    const on = trusted() && mayAct() && ['migrating', 'agent-tower'].includes(state());
     if (on !== shownKey) { shownKey = on; Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT, on)).catch(() => {}); }
     const n = JSON.stringify(planNotice());
     if (n !== shownNotice) { shownNotice = n; changed.fire(); }
@@ -227,7 +227,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     detail: `${step} failed: ${said}. The plans stay where they are, and the next try picks up from there.`, command: COMMANDS.install, arguments: [] });
   const legacyLeft = (said) => ({ title: 'Codex Plus\'s work plan plugin is still in Codex', description: 'click to try again',
     detail: `${brand.displayName} could not remove it: ${said}. While it is there, both plugins can add to a Codex conversation.`
-      + (vscode.extensions.getExtension(CODEX_PLUS) ? ' Codex Plus is still installed in VS Code: uninstall it, or update it to a version that leaves the plugin to Agent Plus.' : ''),
+      + (vscode.extensions.getExtension(CODEX_PLUS) ? ' Codex Plus is still installed in VS Code: uninstall it, or update it to a version that leaves the plugin to Agent Tower.' : ''),
     command: COMMANDS.install, arguments: [] });
   const noPython = () => pythonOffer.notice(runtime.pythons(storage), { download: DOWNLOAD, install: RETRY, without: WITHOUT_PYTHON });
 
@@ -284,21 +284,21 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     } catch (err) { say(`copying Codex Plus's plans aside failed: ${msgOf(err)}`); }
   }
 
-  /* The take-over transaction; returns whether the part is agent-plus at its end. */
+  /* The take-over transaction; returns whether the part is agent-tower at its end. */
   async function takeOverIn(e, by) {
     const fail = (step, said) => { problems.takeOver = stopped(step, said); say(`${step} failed: ${said}`); return false; };
     if (state() === 'legacy') {
       const moved = await switchRecord.advance(PART, 'migrating', { home, by });
       if (!moved.ok) return fail('Moving the codex part of the switch record to migrating', moved.error);
     }
-    if (state() !== 'migrating') return state() === 'agent-plus';
+    if (state() !== 'migrating') return state() === 'agent-tower';
     let r;
     try { r = await e.migratePlugin({ python }); } catch (err) { return fail('Taking Codex Plus\'s plugin over', msgOf(err)); }
     if (!r || r.skipped) return fail('Taking Codex Plus\'s plugin over', (r && r.skipped) || 'no answer');
     say(`took over the plans of ${(r.copied || []).length} conversations and installed the plugin`);
     if (interfaceMode()) await followMode(e);
-    const done = await switchRecord.advance(PART, 'agent-plus', { home, by });
-    if (!done.ok) return fail('Moving the codex part of the switch record to agent-plus', done.error);
+    const done = await switchRecord.advance(PART, 'agent-tower', { home, by });
+    if (!done.ok) return fail('Moving the codex part of the switch record to agent-tower', done.error);
     problems.takeOver = null;
     return true;
   }
@@ -346,7 +346,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     problems.trust = review.length ? NOT_TRUSTED : null;
   }
 
-  /* What a window does for the plugin while the part is agent-plus. `load` goes to installPlugin. */
+  /* What a window does for the plugin while the part is agent-tower. `load` goes to installPlugin. */
   async function keep(e, { load = 'keep' } = {}) {
     keptOnce = true;
     let st;
@@ -383,7 +383,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       await takeOverIn(e, by);
       s = state();
     }
-    if (s === 'agent-plus') await keep(e);
+    if (s === 'agent-tower') await keep(e);
     return s;
   }
 
@@ -482,7 +482,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     const s = state();
     if (s === 'legacy') { tell(LEGACY_TEXT); return false; }
     if (s === 'migrating' && !migrating) { tell(`The take-over of Codex Plus's work plans has not finished. "Install the Work Plan Plugin into Codex" finishes it.`); return false; }
-    if (s !== 'migrating' && s !== 'agent-plus') { tell(`The switch record gives the codex part the state ${s}, which this version of ${brand.displayName} does not know.`); return false; }
+    if (s !== 'migrating' && s !== 'agent-tower') { tell(`The switch record gives the codex part the state ${s}, which this version of ${brand.displayName} does not know.`); return false; }
     return true;
   }
 
@@ -499,7 +499,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     } catch (err) { problems.install = notInstalled('Installing the plugin into Codex', msgOf(err)); }
     note();
     const problem = planNotice();
-    if (s !== 'agent-plus' || (problem && problem !== NOT_TRUSTED)) {
+    if (s !== 'agent-tower' || (problem && problem !== NOT_TRUSTED)) {
       ask('error', `The work plan plugin is not ready in Codex. ${(problem && problem.detail) || ''}`.trim());
       return false;
     }
@@ -526,7 +526,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   function tick() {
     if (!trusted()) { note(); return; }
     const s = state();
-    if (s === 'legacy' || s === 'migrating' || (s === 'agent-plus' && !keptOnce)) sync();
+    if (s === 'legacy' || s === 'migrating' || (s === 'agent-tower' && !keptOnce)) sync();
     else note();
   }
 
@@ -573,13 +573,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         s = await run(async (e) => {
           if (state() === 'legacy') await precopy(e);
           if (state() === 'legacy' || state() === 'migrating') await takeOverIn(e, 'take-over');
-          if (state() === 'agent-plus') await keep(e);
+          if (state() === 'agent-tower') await keep(e);
           return state();
         });
       } catch (err) { say(msgOf(err)); s = state(); }
       note();
       offerTrust();
-      return s === 'agent-plus' ? { ok: true, state: s } : { ok: false, state: s, said: (problems.takeOver && problems.takeOver.detail) || `the codex part is ${s}` };
+      return s === 'agent-tower' ? { ok: true, state: s } : { ok: false, state: s, said: (problems.takeOver && problems.takeOver.detail) || `the codex part is ${s}` };
     },
     /* The reader's zone for the time-zone hook, once the plugin is this extension's. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),

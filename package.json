@@ -1,6 +1,6 @@
 {
-  "name": "agent-plus",
-  "displayName": "Agent Plus",
+  "name": "agent-tower",
+  "displayName": "Agent Tower",
   "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus.",
   "version": "1.27.0",
   "publisher": "xnervwang",
@@ -8,7 +8,7 @@
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/xnervwang/vscode-agent-plus"
+    "url": "https://github.com/xnervwang/vscode-agent-tower"
   },
   "engines": {
     "vscode": "^1.96.0"
@@ -32,13 +32,13 @@
       "supported": "limited",
       "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk. The chat pages start once the workspace is trusted.",
       "restrictedConfigurations": [
-        "agentPlus.chat.opencode.path",
-        "agentPlus.chat.opencode.askPermissions",
-        "agentPlus.chat.bedrock.profile",
-        "agentPlus.chat.bedrock.region",
-        "agentPlus.chat.opencode.environment",
-        "agentPlus.chat.claude.channels",
-        "agentPlus.chat.codex.channels"
+        "agentTower.chat.opencode.path",
+        "agentTower.chat.opencode.askPermissions",
+        "agentTower.chat.bedrock.profile",
+        "agentTower.chat.bedrock.region",
+        "agentTower.chat.opencode.environment",
+        "agentTower.chat.claude.channels",
+        "agentTower.chat.codex.channels"
       ]
     }
   },
@@ -49,7 +49,7 @@
   "scripts": {
     "vscode:uninstall": "node ./src/uninstall.js"
   },
-  "agentPlus": {
+  "agentTower": {
     "protocol": 1,
     "accepts": [
       1
@@ -61,814 +61,814 @@
   "contributes": {
     "commands": [
       {
-        "command": "agentPlus.refreshWorkPlan",
-        "title": "Agent Plus: Refresh",
+        "command": "agentTower.refreshWorkPlan",
+        "title": "Agent Tower: Refresh",
         "icon": "$(refresh)"
       },
       {
-        "command": "agentPlus.openWorkPlanFile",
-        "title": "Agent Plus: Open the Work Plan File",
+        "command": "agentTower.openWorkPlanFile",
+        "title": "Agent Tower: Open the Work Plan File",
         "icon": "$(go-to-file)"
       },
       {
-        "command": "agentPlus.showConversations",
-        "title": "Agent Plus: Show Conversations",
+        "command": "agentTower.showConversations",
+        "title": "Agent Tower: Show Conversations",
         "icon": "$(list-tree)"
       },
       {
-        "command": "agentPlus.showStatus",
-        "title": "Agent Plus: Show Status"
+        "command": "agentTower.showStatus",
+        "title": "Agent Tower: Show Status"
       },
       {
-        "command": "agentPlus.openSettings",
-        "title": "Agent Plus: Settings"
+        "command": "agentTower.openSettings",
+        "title": "Agent Tower: Settings"
       },
       {
-        "command": "agentPlus.restoreWebviewRequestLimit",
-        "title": "Agent Plus: Put Back VS Code's Request Limit"
+        "command": "agentTower.restoreWebviewRequestLimit",
+        "title": "Agent Tower: Put Back VS Code's Request Limit"
       },
       {
-        "command": "agentPlus.chooseTokenMode",
-        "title": "Agent Plus: Choose the Token Mode"
+        "command": "agentTower.chooseTokenMode",
+        "title": "Agent Tower: Choose the Token Mode"
       },
       {
-        "command": "agentPlus.showWorkPlanDetail",
-        "title": "Agent Plus: Show a Row of the Work Plan"
+        "command": "agentTower.showWorkPlanDetail",
+        "title": "Agent Tower: Show a Row of the Work Plan"
       },
       {
-        "command": "agentPlus.answerQuestion",
-        "title": "Agent Plus: Answer a Question"
+        "command": "agentTower.answerQuestion",
+        "title": "Agent Tower: Answer a Question"
       },
       {
-        "command": "agentPlus.openConversation",
-        "title": "Agent Plus: Go to a Conversation"
+        "command": "agentTower.openConversation",
+        "title": "Agent Tower: Go to a Conversation"
       },
       {
-        "command": "agentPlus.showBrief",
-        "title": "Agent Plus: Show Where a Conversation Stands"
+        "command": "agentTower.showBrief",
+        "title": "Agent Tower: Show Where a Conversation Stands"
       },
       {
-        "command": "agentPlus.goToConversation",
-        "title": "Agent Plus: Go to the Conversation",
+        "command": "agentTower.goToConversation",
+        "title": "Agent Tower: Go to the Conversation",
         "icon": "$(arrow-right)"
       },
       {
-        "command": "agentPlus.showAttention",
-        "title": "Agent Plus: Show the Conversations That Need You"
+        "command": "agentTower.showAttention",
+        "title": "Agent Tower: Show the Conversations That Need You"
       },
       {
-        "command": "agentPlus.openAttention",
-        "title": "Agent Plus: Open a Conversation That Needs You"
+        "command": "agentTower.openAttention",
+        "title": "Agent Tower: Open a Conversation That Needs You"
       },
       {
-        "command": "agentPlus.showWorkPlanOf",
-        "title": "Agent Plus: Show a Conversation's Work Plan"
+        "command": "agentTower.showWorkPlanOf",
+        "title": "Agent Tower: Show a Conversation's Work Plan"
       },
       {
-        "command": "agentPlus.answerQuestionOf",
-        "title": "Agent Plus: Answer a Question in a Conversation's Plan"
+        "command": "agentTower.answerQuestionOf",
+        "title": "Agent Tower: Answer a Question in a Conversation's Plan"
       },
       {
-        "command": "agentPlus.writeAboutRow",
-        "title": "%agentPlus.writeAboutRow.title%",
+        "command": "agentTower.writeAboutRow",
+        "title": "%agentTower.writeAboutRow.title%",
         "icon": "$(edit)"
       },
       {
-        "command": "agentPlus.searchSessions",
-        "title": "Agent Plus: Search Conversations",
+        "command": "agentTower.searchSessions",
+        "title": "Agent Tower: Search Conversations",
         "icon": "$(search)"
       },
       {
-        "command": "agentPlus.filterSessions",
-        "title": "Agent Plus: Choose the Agents Shown",
+        "command": "agentTower.filterSessions",
+        "title": "Agent Tower: Choose the Agents Shown",
         "icon": "$(filter)"
       },
       {
-        "command": "agentPlus.newSessionGroup",
-        "title": "Agent Plus: New Group",
+        "command": "agentTower.newSessionGroup",
+        "title": "Agent Tower: New Group",
         "icon": "$(new-folder)"
       },
       {
-        "command": "agentPlus.reopenClosedConversation",
-        "title": "Agent Plus: Reopen Closed Conversation"
+        "command": "agentTower.reopenClosedConversation",
+        "title": "Agent Tower: Reopen Closed Conversation"
       },
       {
-        "command": "agentPlus.findConversation",
-        "title": "Agent Plus: Find Conversation by Title or ID...",
+        "command": "agentTower.findConversation",
+        "title": "Agent Tower: Find Conversation by Title or ID...",
         "icon": "$(search-fuzzy)"
       },
       {
-        "command": "agentPlus.newTemporaryConversation",
-        "title": "Agent Plus: New Temporary Conversation"
+        "command": "agentTower.newTemporaryConversation",
+        "title": "Agent Tower: New Temporary Conversation"
       },
       {
-        "command": "agentPlus.chat.newConversation",
+        "command": "agentTower.chat.newConversation",
         "title": "New Conversation",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(add)"
       },
       {
-        "command": "agentPlus.chat.newConversationInEditor",
-        "title": "Agent Plus: New Conversation",
+        "command": "agentTower.chat.newConversationInEditor",
+        "title": "Agent Tower: New Conversation",
         "icon": {
           "light": "chat/images/editor-title-light.svg",
           "dark": "chat/images/editor-title-dark.svg"
         }
       },
       {
-        "command": "agentPlus.chat.newOpenCodeConversation",
+        "command": "agentTower.chat.newOpenCodeConversation",
         "title": "New OpenCode Conversation",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.newClaudeConversation",
+        "command": "agentTower.chat.newClaudeConversation",
         "title": "New Claude Code Conversation",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.newCodexConversation",
+        "command": "agentTower.chat.newCodexConversation",
         "title": "New Codex Conversation",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.newConversationInSidebar",
+        "command": "agentTower.chat.newConversationInSidebar",
         "title": "New Conversation in the Sidebar",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(add)"
       },
       {
-        "command": "agentPlus.chat.closeSidebarConversation",
+        "command": "agentTower.chat.closeSidebarConversation",
         "title": "Close the Sidebar's Conversation",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(close)"
       },
       {
-        "command": "agentPlus.chat.openConversation",
+        "command": "agentTower.chat.openConversation",
         "title": "Open Conversation",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.renameConversation",
+        "command": "agentTower.chat.renameConversation",
         "title": "Rename Conversation",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(edit)"
       },
       {
-        "command": "agentPlus.chat.forkConversation",
+        "command": "agentTower.chat.forkConversation",
         "title": "Fork Conversation",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(repo-forked)"
       },
       {
-        "command": "agentPlus.chat.markUnread",
+        "command": "agentTower.chat.markUnread",
         "title": "Mark as Unread",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.pauseGoal",
+        "command": "agentTower.chat.pauseGoal",
         "title": "Pause Goal",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.resumeGoal",
+        "command": "agentTower.chat.resumeGoal",
         "title": "Resume Goal",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.clearGoal",
+        "command": "agentTower.chat.clearGoal",
         "title": "Clear Goal",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.archiveConversation",
+        "command": "agentTower.chat.archiveConversation",
         "title": "Archive Conversation",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(archive)"
       },
       {
-        "command": "agentPlus.chat.setGoal",
+        "command": "agentTower.chat.setGoal",
         "title": "Set Goal...",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.chooseModel",
+        "command": "agentTower.chat.chooseModel",
         "title": "Choose Model for New Conversations",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.testConnection",
+        "command": "agentTower.chat.testConnection",
         "title": "Test OpenCode Connection",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.downloadOpenCode",
+        "command": "agentTower.chat.downloadOpenCode",
         "title": "Download OpenCode 2.4.1",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.setBedrockApiKey",
+        "command": "agentTower.chat.setBedrockApiKey",
         "title": "Set Amazon Bedrock API Key",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.clearBedrockApiKey",
+        "command": "agentTower.chat.clearBedrockApiKey",
         "title": "Clear Amazon Bedrock API Key",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.downloadPython",
+        "command": "agentTower.chat.downloadPython",
         "title": "Download Python for Work Plans",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.findPython",
+        "command": "agentTower.chat.findPython",
         "title": "Look for Python Again for Work Plans",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.installCodexWorkPlanPlugin",
+        "command": "agentTower.chat.installCodexWorkPlanPlugin",
         "title": "Install the Work Plan Plugin into Codex",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.stopLoadingCodexWorkPlanPlugin",
+        "command": "agentTower.chat.stopLoadingCodexWorkPlanPlugin",
         "title": "Stop Loading the Work Plan Plugin in Codex",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.trustCodexWorkPlanHooks",
+        "command": "agentTower.chat.trustCodexWorkPlanHooks",
         "title": "Trust the Work Plan Hooks in Codex",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.showMcpServers",
+        "command": "agentTower.chat.showMcpServers",
         "title": "Show MCP Servers",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.showLogs",
+        "command": "agentTower.chat.showLogs",
         "title": "Show Logs",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.stopBackgroundConversations",
+        "command": "agentTower.chat.stopBackgroundConversations",
         "title": "Stop Background Conversations",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.restartBackgroundHost",
+        "command": "agentTower.chat.restartBackgroundHost",
         "title": "Restart Background Host",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.toggleFocusView",
+        "command": "agentTower.chat.toggleFocusView",
         "title": "Toggle Focus View",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.connectProvider",
+        "command": "agentTower.chat.connectProvider",
         "title": "Connect a Model Provider",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.signIn",
+        "command": "agentTower.chat.signIn",
         "title": "Sign In to Claude Code or Codex",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.focusInput",
+        "command": "agentTower.chat.focusInput",
         "title": "Focus the Message Box",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.blurInput",
+        "command": "agentTower.chat.blurInput",
         "title": "Back to the Editor",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.insertAtMention",
+        "command": "agentTower.chat.insertAtMention",
         "title": "Insert @-Mention Reference",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.addToConversation",
+        "command": "agentTower.chat.addToConversation",
         "title": "Add to Conversation",
-        "category": "Agent Plus"
+        "category": "Agent Tower"
       },
       {
-        "command": "agentPlus.chat.fixWithOpenCode",
-        "title": "Fix with Agent Plus"
+        "command": "agentTower.chat.fixWithOpenCode",
+        "title": "Fix with Agent Tower"
       },
       {
-        "command": "agentPlus.chat.diffAllowOnce",
+        "command": "agentTower.chat.diffAllowOnce",
         "title": "Allow Once",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(check)"
       },
       {
-        "command": "agentPlus.chat.diffAllowInProject",
+        "command": "agentTower.chat.diffAllowInProject",
         "title": "Allow in This Project",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(check-all)"
       },
       {
-        "command": "agentPlus.chat.diffDeny",
+        "command": "agentTower.chat.diffDeny",
         "title": "Deny",
-        "category": "Agent Plus",
+        "category": "Agent Tower",
         "icon": "$(close)"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "agentPlusSessions",
-          "title": "Agent Plus - Conversations",
+          "id": "agentTowerSessions",
+          "title": "Agent Tower - Conversations",
           "icon": "images/sessions.svg"
         },
         {
-          "id": "agentPlus",
-          "title": "Agent Plus",
+          "id": "agentTower",
+          "title": "Agent Tower",
           "icon": "images/sidebar.svg"
         },
         {
-          "id": "agentPlusChat",
-          "title": "Agent Plus Chat",
+          "id": "agentTowerChat",
+          "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
-          "when": "agentPlus.chat.noSecondarySidebar"
+          "when": "agentTower.chat.noSecondarySidebar"
         }
       ],
       "panel": [
         {
-          "id": "agentPlusPanel",
+          "id": "agentTowerPanel",
           "title": "Conversations",
           "icon": "images/sidebar.svg"
         },
         {
-          "id": "agentPlusSupervisor",
+          "id": "agentTowerSupervisor",
           "title": "Supervisor",
           "icon": "images/supervisor.svg"
         }
       ],
       "secondarySidebar": [
         {
-          "id": "agentPlusChatSecondary",
-          "title": "Agent Plus Chat",
+          "id": "agentTowerChatSecondary",
+          "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
-          "when": "!agentPlus.chat.noSecondarySidebar"
+          "when": "!agentTower.chat.noSecondarySidebar"
         }
       ]
     },
     "views": {
-      "agentPlus": [
+      "agentTower": [
         {
-          "id": "agentPlus.workPlan",
+          "id": "agentTower.workPlan",
           "name": "Work plan",
-          "when": "!agentPlus.alone && config.agentPlus.workPlanView"
+          "when": "!agentTower.alone && config.agentTower.workPlanView"
         }
       ],
-      "agentPlusPanel": [
+      "agentTowerPanel": [
         {
-          "id": "agentPlus.conversations",
+          "id": "agentTower.conversations",
           "name": "Conversations",
-          "when": "!agentPlus.alone && config.agentPlus.conversationsView"
+          "when": "!agentTower.alone && config.agentTower.conversationsView"
         },
         {
           "type": "webview",
-          "id": "agentPlus.answer",
+          "id": "agentTower.answer",
           "name": "Answer",
-          "when": "!agentPlus.alone && config.agentPlus.conversationsView"
+          "when": "!agentTower.alone && config.agentTower.conversationsView"
         }
       ],
-      "agentPlusSupervisor": [
+      "agentTowerSupervisor": [
         {
           "type": "webview",
-          "id": "agentPlus.supervisor",
+          "id": "agentTower.supervisor",
           "name": "Supervisor",
-          "when": "!agentPlus.alone && agentPlus.supervisorsKept"
+          "when": "!agentTower.alone && agentTower.supervisorsKept"
         }
       ],
-      "agentPlusSessions": [
+      "agentTowerSessions": [
         {
           "type": "webview",
-          "id": "agentPlus.sessions",
-          "name": "Agent Plus - Conversations",
-          "when": "!agentPlus.alone"
+          "id": "agentTower.sessions",
+          "name": "Agent Tower - Conversations",
+          "when": "!agentTower.alone"
         }
       ],
-      "agentPlusChat": [
+      "agentTowerChat": [
         {
           "type": "webview",
-          "id": "agentPlus.chat.sidebar",
-          "name": "Agent Plus Chat",
-          "when": "agentPlus.chat.noSecondarySidebar"
+          "id": "agentTower.chat.sidebar",
+          "name": "Agent Tower Chat",
+          "when": "agentTower.chat.noSecondarySidebar"
         }
       ],
-      "agentPlusChatSecondary": [
+      "agentTowerChatSecondary": [
         {
           "type": "webview",
-          "id": "agentPlus.chat.sidebarSecondary",
-          "name": "Agent Plus Chat",
-          "when": "!agentPlus.chat.noSecondarySidebar"
+          "id": "agentTower.chat.sidebarSecondary",
+          "name": "Agent Tower Chat",
+          "when": "!agentTower.chat.noSecondarySidebar"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "agentPlus.workPlan",
+        "view": "agentTower.workPlan",
         "contents": "No work plan for the conversation in front."
       },
       {
-        "view": "agentPlus.conversations",
+        "view": "agentTower.conversations",
         "contents": "No conversation of this workspace is running or has open rows."
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "agentPlus.showConversations",
-          "when": "view == agentPlus.workPlan",
+          "command": "agentTower.showConversations",
+          "when": "view == agentTower.workPlan",
           "group": "navigation@0"
         },
         {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "view == agentPlus.workPlan",
+          "command": "agentTower.openWorkPlanFile",
+          "when": "view == agentTower.workPlan",
           "group": "navigation@1"
         },
         {
-          "command": "agentPlus.refreshWorkPlan",
-          "when": "view == agentPlus.workPlan",
+          "command": "agentTower.refreshWorkPlan",
+          "when": "view == agentTower.workPlan",
           "group": "navigation@2"
         },
         {
-          "command": "agentPlus.searchSessions",
-          "when": "view == agentPlus.sessions",
+          "command": "agentTower.searchSessions",
+          "when": "view == agentTower.sessions",
           "group": "navigation@0"
         },
         {
-          "command": "agentPlus.filterSessions",
-          "when": "view == agentPlus.sessions",
+          "command": "agentTower.filterSessions",
+          "when": "view == agentTower.sessions",
           "group": "navigation@1"
         },
         {
-          "command": "agentPlus.newSessionGroup",
-          "when": "view == agentPlus.sessions",
+          "command": "agentTower.newSessionGroup",
+          "when": "view == agentTower.sessions",
           "group": "1_groups@0"
         },
         {
-          "command": "agentPlus.reopenClosedConversation",
-          "when": "view == agentPlus.sessions",
+          "command": "agentTower.reopenClosedConversation",
+          "when": "view == agentTower.sessions",
           "group": "2_closed@0"
         },
         {
-          "command": "agentPlus.findConversation",
-          "when": "view == agentPlus.sessions",
+          "command": "agentTower.findConversation",
+          "when": "view == agentTower.sessions",
           "group": "2_closed@1"
         },
         {
-          "command": "agentPlus.chat.newConversationInSidebar",
-          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && isWorkspaceTrusted",
+          "command": "agentTower.chat.newConversationInSidebar",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
-          "command": "agentPlus.chat.closeSidebarConversation",
-          "when": "(view == agentPlus.chat.sidebar || view == agentPlus.chat.sidebarSecondary) && agentPlus.chat.sidebarShows",
+          "command": "agentTower.chat.closeSidebarConversation",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows",
           "group": "navigation@1"
         }
       ],
       "view/item/context": [
         {
-          "command": "agentPlus.writeAboutRow",
-          "when": "view == agentPlus.workPlan && viewItem == agentPlusNode && agentPlus.workPlanCanPrefill",
+          "command": "agentTower.writeAboutRow",
+          "when": "view == agentTower.workPlan && viewItem == agentTowerNode && agentTower.workPlanCanPrefill",
           "group": "inline"
         },
         {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "view == agentPlus.workPlan && viewItem == agentPlusNode",
+          "command": "agentTower.openWorkPlanFile",
+          "when": "view == agentTower.workPlan && viewItem == agentTowerNode",
           "group": "navigation"
         },
         {
-          "command": "agentPlus.goToConversation",
-          "when": "view == agentPlus.conversations && viewItem == agentPlusConversation",
+          "command": "agentTower.goToConversation",
+          "when": "view == agentTower.conversations && viewItem == agentTowerConversation",
           "group": "inline"
         }
       ],
       "commandPalette": [
         {
-          "command": "agentPlus.refreshWorkPlan",
-          "when": "!agentPlus.alone"
+          "command": "agentTower.refreshWorkPlan",
+          "when": "!agentTower.alone"
         },
         {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "!agentPlus.alone"
+          "command": "agentTower.openWorkPlanFile",
+          "when": "!agentTower.alone"
         },
         {
-          "command": "agentPlus.showConversations",
-          "when": "!agentPlus.alone"
+          "command": "agentTower.showConversations",
+          "when": "!agentTower.alone"
         },
         {
-          "command": "agentPlus.chooseTokenMode",
-          "when": "!agentPlus.alone"
+          "command": "agentTower.chooseTokenMode",
+          "when": "!agentTower.alone"
         },
         {
-          "command": "agentPlus.showWorkPlanDetail",
+          "command": "agentTower.showWorkPlanDetail",
           "when": "false"
         },
         {
-          "command": "agentPlus.answerQuestion",
+          "command": "agentTower.answerQuestion",
           "when": "false"
         },
         {
-          "command": "agentPlus.openConversation",
+          "command": "agentTower.openConversation",
           "when": "false"
         },
         {
-          "command": "agentPlus.showBrief",
+          "command": "agentTower.showBrief",
           "when": "false"
         },
         {
-          "command": "agentPlus.goToConversation",
+          "command": "agentTower.goToConversation",
           "when": "false"
         },
         {
-          "command": "agentPlus.showAttention",
-          "when": "!agentPlus.alone"
+          "command": "agentTower.showAttention",
+          "when": "!agentTower.alone"
         },
         {
-          "command": "agentPlus.openAttention",
+          "command": "agentTower.openAttention",
           "when": "false"
         },
         {
-          "command": "agentPlus.showWorkPlanOf",
+          "command": "agentTower.showWorkPlanOf",
           "when": "false"
         },
         {
-          "command": "agentPlus.answerQuestionOf",
+          "command": "agentTower.answerQuestionOf",
           "when": "false"
         },
         {
-          "command": "agentPlus.writeAboutRow",
+          "command": "agentTower.writeAboutRow",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.newConversationInEditor",
+          "command": "agentTower.chat.newConversationInEditor",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.openConversation",
+          "command": "agentTower.chat.openConversation",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.renameConversation",
+          "command": "agentTower.chat.renameConversation",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.forkConversation",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
+          "command": "agentTower.chat.forkConversation",
+          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canFork && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.markUnread",
+          "command": "agentTower.chat.markUnread",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.pauseGoal",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+          "command": "agentTower.chat.pauseGoal",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.resumeGoal",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+          "command": "agentTower.chat.resumeGoal",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.clearGoal",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+          "command": "agentTower.chat.clearGoal",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.archiveConversation",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+          "command": "agentTower.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.setGoal",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+          "command": "agentTower.chat.setGoal",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.diffAllowOnce",
+          "command": "agentTower.chat.diffAllowOnce",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.diffAllowInProject",
+          "command": "agentTower.chat.diffAllowInProject",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.diffDeny",
+          "command": "agentTower.chat.diffDeny",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.newConversation",
+          "command": "agentTower.chat.newConversation",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.newConversationInSidebar",
+          "command": "agentTower.chat.newConversationInSidebar",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.closeSidebarConversation",
-          "when": "agentPlus.chat.sidebarShows && isWorkspaceTrusted"
+          "command": "agentTower.chat.closeSidebarConversation",
+          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.chooseModel",
+          "command": "agentTower.chat.chooseModel",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.testConnection",
+          "command": "agentTower.chat.testConnection",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.downloadOpenCode",
+          "command": "agentTower.chat.downloadOpenCode",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.setBedrockApiKey",
+          "command": "agentTower.chat.setBedrockApiKey",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.clearBedrockApiKey",
+          "command": "agentTower.chat.clearBedrockApiKey",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.downloadPython",
+          "command": "agentTower.chat.downloadPython",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.findPython",
+          "command": "agentTower.chat.findPython",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.installCodexWorkPlanPlugin",
-          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
+          "command": "agentTower.chat.installCodexWorkPlanPlugin",
+          "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.stopLoadingCodexWorkPlanPlugin",
-          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
+          "command": "agentTower.chat.stopLoadingCodexWorkPlanPlugin",
+          "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.trustCodexWorkPlanHooks",
-          "when": "agentPlus.chat.codexWorkPlan && isWorkspaceTrusted"
+          "command": "agentTower.chat.trustCodexWorkPlanHooks",
+          "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.showMcpServers",
+          "command": "agentTower.chat.showMcpServers",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.showLogs",
+          "command": "agentTower.chat.showLogs",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.stopBackgroundConversations",
+          "command": "agentTower.chat.stopBackgroundConversations",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.restartBackgroundHost",
+          "command": "agentTower.chat.restartBackgroundHost",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.toggleFocusView",
-          "when": "activeCustomEditorId == 'agentPlus.chat.chat' && isWorkspaceTrusted"
+          "command": "agentTower.chat.toggleFocusView",
+          "when": "activeCustomEditorId == 'agentTower.chat.chat' && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.connectProvider",
+          "command": "agentTower.chat.connectProvider",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.focusInput",
+          "command": "agentTower.chat.focusInput",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.blurInput",
+          "command": "agentTower.chat.blurInput",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.insertAtMention",
+          "command": "agentTower.chat.insertAtMention",
           "when": "editorIsOpen && isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.addToConversation",
+          "command": "agentTower.chat.addToConversation",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.fixWithOpenCode",
+          "command": "agentTower.chat.fixWithOpenCode",
           "when": "false"
         },
         {
-          "command": "agentPlus.chat.newOpenCodeConversation",
+          "command": "agentTower.chat.newOpenCodeConversation",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.newClaudeConversation",
+          "command": "agentTower.chat.newClaudeConversation",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.newCodexConversation",
+          "command": "agentTower.chat.newCodexConversation",
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentPlus.chat.signIn",
+          "command": "agentTower.chat.signIn",
           "when": "isWorkspaceTrusted"
         }
       ],
       "editor/title/context": [
         {
-          "command": "agentPlus.chat.renameConversation",
-          "when": "resourceScheme == agentpluschat-session && agentPlus.chat.canRename",
-          "group": "1_agentPlus.chat@1"
+          "command": "agentTower.chat.renameConversation",
+          "when": "resourceScheme == agenttowerchat-session && agentTower.chat.canRename",
+          "group": "1_agentTower.chat@1"
         },
         {
-          "command": "agentPlus.chat.forkConversation",
-          "when": "resourceScheme == agentpluschat-session && agentPlus.chat.canFork",
-          "group": "1_agentPlus.chat@2"
+          "command": "agentTower.chat.forkConversation",
+          "when": "resourceScheme == agenttowerchat-session && agentTower.chat.canFork",
+          "group": "1_agentTower.chat@2"
         },
         {
-          "command": "agentPlus.chat.markUnread",
-          "when": "resourceScheme == agentpluschat-session",
-          "group": "1_agentPlus.chat@3"
+          "command": "agentTower.chat.markUnread",
+          "when": "resourceScheme == agenttowerchat-session",
+          "group": "1_agentTower.chat@3"
         },
         {
-          "command": "agentPlus.chat.archiveConversation",
-          "when": "resourceScheme == agentpluschat-session && isWorkspaceTrusted",
-          "group": "1_agentPlus.chat@3"
+          "command": "agentTower.chat.archiveConversation",
+          "when": "resourceScheme == agenttowerchat-session && isWorkspaceTrusted",
+          "group": "1_agentTower.chat@3"
         }
       ],
       "editor/title": [
         {
-          "command": "agentPlus.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs",
+          "command": "agentTower.chat.diffAllowOnce",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@1"
         },
         {
-          "command": "agentPlus.chat.diffAllowInProject",
-          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs",
+          "command": "agentTower.chat.diffAllowInProject",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@2"
         },
         {
-          "command": "agentPlus.chat.diffDeny",
-          "when": "resourceScheme =~ /^agentpluschat-diff$/i && resourcePath in agentPlus.chat.openDiffs",
+          "command": "agentTower.chat.diffDeny",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@3"
         },
         {
-          "command": "agentPlus.chat.renameConversation",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canRename",
-          "group": "1_agentPlus.chat@1"
+          "command": "agentTower.chat.renameConversation",
+          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canRename",
+          "group": "1_agentTower.chat@1"
         },
         {
-          "command": "agentPlus.chat.forkConversation",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork",
-          "group": "1_agentPlus.chat@2"
+          "command": "agentTower.chat.forkConversation",
+          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canFork",
+          "group": "1_agentTower.chat@2"
         },
         {
-          "command": "agentPlus.chat.archiveConversation",
-          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted",
-          "group": "1_agentPlus.chat@3"
+          "command": "agentTower.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted",
+          "group": "1_agentTower.chat@3"
         },
         {
-          "command": "agentPlus.chat.newConversationInEditor",
+          "command": "agentTower.chat.newConversationInEditor",
           "when": "isWorkspaceTrusted",
           "group": "navigation@0.5"
         }
       ],
       "webview/context": [
         {
-          "command": "agentPlus.chat.forkConversation",
-          "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canFork",
-          "group": "1_agentPlus.chat@1"
+          "command": "agentTower.chat.forkConversation",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canFork",
+          "group": "1_agentTower.chat@1"
         },
         {
-          "command": "agentPlus.chat.renameConversation",
-          "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canRename",
-          "group": "1_agentPlus.chat@0"
+          "command": "agentTower.chat.renameConversation",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename",
+          "group": "1_agentTower.chat@0"
         },
         {
-          "command": "agentPlus.chat.markUnread",
-          "when": "webviewId == 'agentPlus.chat.chat'",
-          "group": "1_agentPlus.chat@3"
+          "command": "agentTower.chat.markUnread",
+          "when": "webviewId == 'agentTower.chat.chat'",
+          "group": "1_agentTower.chat@3"
         }
       ],
       "editor/context": [
         {
-          "command": "agentPlus.chat.addToConversation",
+          "command": "agentTower.chat.addToConversation",
           "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
         }
       ],
       "explorer/context": [
         {
-          "command": "agentPlus.chat.addToConversation",
+          "command": "agentTower.chat.addToConversation",
           "when": "isWorkspaceTrusted && !explorerResourceIsFolder && !explorerResourceIsRoot && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
         }
       ]
     },
     "configuration": {
-      "title": "Agent Plus",
+      "title": "Agent Tower",
       "properties": {
-        "agentPlus.tokenMode": {
+        "agentTower.tokenMode": {
           "type": "string",
           "scope": "application",
           "enum": [
@@ -890,9 +890,9 @@
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
-          "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md)"
+          "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md)"
         },
-        "agentPlus.skillSearch": {
+        "agentTower.skillSearch": {
           "type": "string",
           "scope": "application",
           "enum": [
@@ -906,34 +906,34 @@
             "Off in every conversation."
           ],
           "default": "auto",
-          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/skill-search.md)"
+          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/skill-search.md)"
         },
-        "agentPlus.workPlanView": {
+        "agentTower.workPlanView": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show the **Work plan** view: the plan of the conversation in front."
         },
-        "agentPlus.conversationsView": {
+        "agentTower.conversationsView": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show the **Conversations** and **Answer** views in the panel, and the Conversations entry in the status bar. When off, the entry still appears while a conversation waits for your approval or answer."
         },
-        "agentPlus.notifications.enabled": {
+        "agentTower.notifications.enabled": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. This setting and the two below turn off only notifications, not the count."
         },
-        "agentPlus.notifications.finished": {
+        "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentPlus.notifications.enabled#`."
+          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentTower.notifications.enabled#`."
         },
-        "agentPlus.notifications.waiting": {
+        "agentTower.notifications.waiting": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentPlus.notifications.enabled#`."
+          "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentTower.notifications.enabled#`."
         },
-        "agentPlus.webviewRequestLimit": {
+        "agentTower.webviewRequestLimit": {
           "type": "string",
           "scope": "application",
           "enum": [
@@ -947,65 +947,65 @@
             "Do not change it"
           ],
           "default": "ask",
-          "markdownDescription": "VS Code's limit on requests in flight for all webview tabs together (32). Raising it to 1000000 edits VS Code's `service-worker.js`. Takes effect after VS Code is restarted; VS Code updates reset it. `Agent Plus: Put Back VS Code's Request Limit` returns it to 32."
+          "markdownDescription": "VS Code's limit on requests in flight for all webview tabs together (32). Raising it to 1000000 edits VS Code's `service-worker.js`. Takes effect after VS Code is restarted; VS Code updates reset it. `Agent Tower: Put Back VS Code's Request Limit` returns it to 32."
         },
-        "agentPlus.sessions.archiveAfterDays": {
+        "agentTower.sessions.archiveAfterDays": {
           "type": "number",
           "default": 14,
           "minimum": 0,
           "maximum": 3650,
           "markdownDescription": "Archive a conversation in the **Conversations** list once it has been inactive for this many days. 0 turns this off. Conversations that are open, running, waiting for your approval or answer, unread, pinned or in a group are never archived."
         },
-        "agentPlus.sessions.deleteArchived": {
+        "agentTower.sessions.deleteArchived": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Delete archived conversations from disk after the number of days in `#agentPlus.sessions.deleteAfterDays#`. Pinned, open and running conversations are never deleted."
+          "markdownDescription": "Delete archived conversations from disk after the number of days in `#agentTower.sessions.deleteAfterDays#`. Pinned, open and running conversations are never deleted."
         },
-        "agentPlus.sessions.deleteAfterDays": {
+        "agentTower.sessions.deleteAfterDays": {
           "type": "number",
           "default": 90,
           "minimum": 1,
           "maximum": 3650,
-          "markdownDescription": "Days until an archived conversation is deleted while `#agentPlus.sessions.deleteArchived#` is on, counted from when it was archived or from its last message, whichever is later."
+          "markdownDescription": "Days until an archived conversation is deleted while `#agentTower.sessions.deleteArchived#` is on, counted from when it was archived or from its last message, whichever is later."
         },
-        "agentPlus.sessions.claudeCleanupMarginDays": {
+        "agentTower.sessions.claudeCleanupMarginDays": {
           "type": "number",
           "default": 14,
           "minimum": 1,
-          "markdownDescription": "Days before Claude Code's own cleanup of old conversations (its `cleanupPeriodDays` setting, 30 days by default) at which Agent Plus gives the transcripts of the Claude Code conversations the **Conversations** list keeps a later modification time, so that the cleanup leaves them. At most half of `cleanupPeriodDays` is used."
+          "markdownDescription": "Days before Claude Code's own cleanup of old conversations (its `cleanupPeriodDays` setting, 30 days by default) at which Agent Tower gives the transcripts of the Claude Code conversations the **Conversations** list keeps a later modification time, so that the cleanup leaves them. At most half of `cleanupPeriodDays` is used."
         },
-        "agentPlus.sessions.recentlyClosed": {
+        "agentTower.sessions.recentlyClosed": {
           "type": "number",
           "default": 10,
           "minimum": 0,
           "maximum": 50,
           "markdownDescription": "The number of conversations closed in this window that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
         },
-        "agentPlus.sessions.hideBackground": {
+        "agentTower.sessions.hideBackground": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Hide background runs, sub-agents and empty conversations in the **Conversations** list."
         },
-        "agentPlus.temporaryConversations.deleteAfterMinutes": {
+        "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
           "default": 10,
           "minimum": 1,
           "maximum": 1440,
           "markdownDescription": "How long, in minutes, a closed temporary conversation is kept before it is deleted from disk, unless you choose **Keep**. Temporary conversations stay out of the **Conversations** list."
         },
-        "agentPlus.messages.maxInARow": {
+        "agentTower.messages.maxInARow": {
           "type": "integer",
           "default": 5,
           "minimum": 1,
           "maximum": 100,
-          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Plus and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
+          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Tower and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
         },
-        "agentPlus.chat.model": {
+        "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. It does not choose the agent: agentPlus.chat.engine, or the agent picked in the session list, does. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. It does not choose the agent: agentTower.chat.engine, or the agent picked in the session list, does. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
-        "agentPlus.chat.openCodeModels": {
+        "agentTower.chat.openCodeModels": {
           "type": "string",
           "enum": [
             "auto",
@@ -1018,46 +1018,46 @@
             "Leave them out, and turn off OpenCode's own provider."
           ],
           "default": "auto",
-          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentPlus.chat.model."
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model."
         },
-        "agentPlus.chat.autosave": {
+        "agentTower.chat.autosave": {
           "type": "boolean",
           "default": true,
           "description": "Save edited files before a message is sent or a request is allowed, so that the agent works with the text you see in the editor."
         },
-        "agentPlus.chat.attachOpenFile": {
+        "agentTower.chat.attachOpenFile": {
           "type": "boolean",
           "default": true,
           "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on."
         },
-        "agentPlus.chat.attachSelection": {
+        "agentTower.chat.attachSelection": {
           "type": "boolean",
           "default": true,
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
         },
-        "agentPlus.chat.useCtrlEnterToSend": {
+        "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
           "default": false,
           "description": "Send with Ctrl+Enter (Cmd+Enter on macOS) and use Enter for a new line."
         },
-        "agentPlus.chat.showFixActions": {
+        "agentTower.chat.showFixActions": {
           "type": "boolean",
           "default": true,
-          "description": "Show \"Fix with Agent Plus\" among the quick fixes where the editor reports an error or a warning."
+          "description": "Show \"Fix with Agent Tower\" among the quick fixes where the editor reports an error or a warning."
         },
-        "agentPlus.chat.opencode.path": {
+        "agentTower.chat.opencode.path": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Path to the opencode executable. If it is empty, Agent Plus looks on PATH and in the folders OpenCode's installers use."
+          "description": "Path to the opencode executable. If it is empty, Agent Tower looks on PATH and in the folders OpenCode's installers use."
         },
-        "agentPlus.chat.opencode.askPermissions": {
+        "agentTower.chat.opencode.askPermissions": {
           "type": "boolean",
           "default": true,
           "scope": "machine",
           "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. This replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your own OpenCode configuration; turn it off to keep those."
         },
-        "agentPlus.chat.opencode.environment": {
+        "agentTower.chat.opencode.environment": {
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -1066,24 +1066,24 @@
           "scope": "machine",
           "markdownDescription": "Environment variables for the OpenCode process the extension starts, such as `{ \"OPENAI_BASE_URL\": \"https://…\" }`. The Bedrock settings below take precedence over the same names. A change restarts OpenCode."
         },
-        "agentPlus.chat.todoList": {
+        "agentTower.chat.todoList": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode."
         },
-        "agentPlus.chat.bedrock.profile": {
+        "agentTower.chat.bedrock.profile": {
           "type": "string",
           "default": "",
           "scope": "machine",
           "description": "AWS profile for Amazon Bedrock, passed to OpenCode as AWS_PROFILE. Leave it empty to use OpenCode's own configuration and your AWS configuration."
         },
-        "agentPlus.chat.bedrock.region": {
+        "agentTower.chat.bedrock.region": {
           "type": "string",
           "default": "",
           "scope": "machine",
           "description": "AWS Region for Amazon Bedrock, passed to OpenCode as AWS_REGION. Leave it empty to use OpenCode's own configuration and your AWS configuration."
         },
-        "agentPlus.chat.engine": {
+        "agentTower.chat.engine": {
           "type": "string",
           "enum": [
             "opencode",
@@ -1096,9 +1096,9 @@
             "Codex: codex app-server and its own harness."
           ],
           "default": "opencode",
-          "markdownDescription": "The agent of new conversations when `#agentPlus.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start the agent they name, whatever this says."
+          "markdownDescription": "The agent of new conversations when `#agentTower.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start the agent they name, whatever this says."
         },
-        "agentPlus.chat.claude.channels": {
+        "agentTower.chat.claude.channels": {
           "type": "array",
           "items": {
             "type": "object",
@@ -1139,7 +1139,7 @@
           "scope": "machine",
           "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
-        "agentPlus.chat.codex.channels": {
+        "agentTower.chat.codex.channels": {
           "type": "array",
           "items": {
             "type": "object",
@@ -1180,7 +1180,7 @@
           "scope": "machine",
           "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
         },
-        "agentPlus.chat.codex.contextWindow": {
+        "agentTower.chat.codex.contextWindow": {
           "type": "object",
           "additionalProperties": {
             "type": "string"
@@ -1189,7 +1189,7 @@
           "scope": "application",
           "markdownDescription": "A context window for each model you list, which Codex uses instead of its default. Name the model as it appears in Codex's `config.toml` or the model menu under the message box (`gpt-6.1-sol` also matches Amazon Bedrock's `openai.gpt-6.1-sol`) and give the window in tokens, as `1.05M`, `512K` or a plain number.\n\nFor OpenAI's GPT-5.5, GPT-5.6, GPT-6, GPT-6.1 and GPT-6.2 models, the window is the one [OpenAI publishes](https://developers.openai.com/api/docs/models), up to 1.05M. It includes up to 128K of output, which this setting subtracts before passing the value to Codex. Codex then caps the input at its model list's maximum, 872K for GPT-6.2 Sol and 272K for GPT-5.5. For any other model the value goes to Codex's `model_context_window` as written, in input tokens.\n\nChanges apply to conversations started or opened afterwards; a conversation Codex has already loaded keeps its window until it is opened again. The value goes with the request that starts, opens or forks each conversation, and Codex's `config.toml` is not changed."
         },
-        "agentPlus.chat.codex.skillsListBudget": {
+        "agentTower.chat.codex.skillsListBudget": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
@@ -1197,7 +1197,7 @@
           "scope": "application",
           "markdownDescription": "Tokens Codex may spend on its list of skills each turn, given to Codex as `skills.max_context_tokens` for each conversation started or opened here. 0 leaves Codex's own setting, by default 2% of the model's context window, which with a hundred or more skills installed cuts each description to about 50 characters; 10,000, the most Codex takes, gives each about 195. Codex's `config.toml` is not changed."
         },
-        "agentPlus.chat.codex.disabledSkills": {
+        "agentTower.chat.codex.disabledSkills": {
           "type": "array",
           "items": {
             "type": "string"
@@ -1206,40 +1206,40 @@
           "scope": "application",
           "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
         },
-        "agentPlus.chat.codex.wakeUps": {
+        "agentTower.chat.codex.wakeUps": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Send each Codex conversation open in this window the wake-ups it set with the work plan's `set_wakeup` tool, each when it is due and the conversation is idle. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Send each Codex conversation open in this window the wake-ups it set with the work plan's `set_wakeup` tool, each when it is due and the conversation is idle. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.codex.detachedEndNotices": {
+        "agentTower.chat.codex.detachedEndNotices": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.workPlan": {
+        "agentTower.chat.workPlan": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Keep a work plan in each Claude Code conversation, and in each conversation on OpenCode 2: the plan goes with every message, and the model gets the means to change it. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.planBar": {
+        "agentTower.chat.planBar": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the conversation's work plan from Agent Plus in a bar above the input box. Click the bar to open the Work plan view."
+          "markdownDescription": "Show the conversation's work plan from Agent Tower in a bar above the input box. Click the bar to open the Work plan view."
         },
-        "agentPlus.chat.conversationLinks": {
+        "agentTower.chat.conversationLinks": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Turn another conversation's title or session ID in a reply into a link that opens that conversation, whichever agent it belongs to."
         },
-        "agentPlus.chat.replyImages": {
+        "agentTower.chat.replyImages": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Draw the images a reply gives by an absolute path, a `file://` address or a `data:` URL, and tell the agent how to give one. Off, an image shows as its text and path, and the agent is told that the chat page no longer shows images."
         },
-        "agentPlus.chat.supervisorBadgeLanguage": {
+        "agentTower.chat.supervisorBadgeLanguage": {
           "type": "string",
           "enum": [
             "auto",
@@ -1254,115 +1254,115 @@
           "default": "auto",
           "markdownDescription": "The language of the badge on a supervisor's message. The supervisor's title is never translated."
         },
-        "agentPlus.chat.foldedMessageLines": {
+        "agentTower.chat.foldedMessageLines": {
           "type": "integer",
           "default": 8,
           "minimum": 2,
           "maximum": 50,
           "markdownDescription": "For messages you send or a supervisor sends for you, the chat page shows up to this many lines and folds the rest behind Show more. The copy pinned at the top of the chat shows two lines, and its arrow opens it to up to this many. Changes take effect at once."
         },
-        "agentPlus.chat.userMessageColor": {
+        "agentTower.chat.userMessageColor": {
           "type": "string",
           "default": "",
           "markdownDescription": "Text colour of **your own messages** in the chat page, as a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`, or a theme colour such as `var(--vscode-charts-green)`. Leave empty to keep the page's own colour. Messages a supervisor or another conversation sends keep theirs. Changes take effect at once."
         },
-        "agentPlus.chat.focusView": {
+        "agentTower.chat.focusView": {
           "type": "boolean",
           "default": false,
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
-        "agentPlus.takeOverFromPlusExtensions": {
+        "agentTower.takeOverFromPlusExtensions": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these, except where Claude Code has no trace of Claude Code Plus's work plan plugin or its plans: there nothing is taken over, so Agent Plus registers its own work plan plugin and records the switch."
+          "markdownDescription": "When on, Agent Tower takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-tower/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Tower changes none of these, except where Claude Code has no trace of Claude Code Plus's work plan plugin or its plans: there nothing is taken over, so Agent Tower registers its own work plan plugin and records the switch."
         },
-        "agentPlus.chat.runInBackground": {
+        "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode and Claude Code conversations run in an Agent Plus background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. On Windows, Claude Code conversations still run in the window. When off, both run in the window and stop with it. Changes take effect when you reload the window; use **Agent Plus: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), OpenCode and Claude Code conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. On Windows, Claude Code conversations still run in the window. When off, both run in the window and stop with it. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
-        "agentPlus.chat.loadRestoredTabs": {
+        "agentTower.chat.loadRestoredTabs": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "After a reload, or when the window opens, load the conversations in background chat tabs too, instead of each one when you first click its tab. Each tab comes to the front for a moment, then the tab you had in front comes back. Off, a background tab still loads when its conversation has messages queued from before the reload."
         },
-        "agentPlus.chat.pinPrompt": {
+        "agentTower.chat.pinPrompt": {
           "type": "boolean",
           "default": true,
           "scope": "application",
           "markdownDescription": "Keep your message pinned at the top of the conversation while you scroll through the reply to it. Click it to go back to the message."
         },
-        "agentPlus.chat.conversationBrief": {
+        "agentTower.chat.conversationBrief": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Plus when the conversation is clicked. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Have the model keep a short summary and status of each Claude Code conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.tellOpenCodeYourTimeZone": {
+        "agentTower.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Tell the model your time zone when it differs from that of the machine OpenCode runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.tellClaudeYourTimeZone": {
+        "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentPlus.chat.tellCodexYourTimeZone": {
+        "agentTower.chat.tellCodexYourTimeZone": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentTower.tokenMode#` is Custom."
         }
       }
     },
     "keybindings": [
       {
-        "command": "agentPlus.reopenClosedConversation",
+        "command": "agentTower.reopenClosedConversation",
         "key": "ctrl+shift+t",
         "mac": "cmd+shift+t",
-        "when": "agentPlus.lastClosedWasConversation"
+        "when": "agentTower.lastClosedWasConversation"
       },
       {
-        "command": "agentPlus.chat.newConversation",
+        "command": "agentTower.chat.newConversation",
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
-        "when": "activeCustomEditorId == 'agentPlus.chat.chat'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
-        "command": "agentPlus.chat.toggleFocusView",
+        "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentPlus.chat.chat'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
-        "command": "agentPlus.chat.focusInput",
+        "command": "agentTower.chat.focusInput",
         "key": "cmd+escape",
         "mac": "cmd+escape",
-        "when": "isWorkspaceTrusted && editorTextFocus && !agentPlus.chat.otherChatLast"
+        "when": "isWorkspaceTrusted && editorTextFocus && !agentTower.chat.otherChatLast"
       },
       {
-        "command": "agentPlus.chat.blurInput",
+        "command": "agentTower.chat.blurInput",
         "key": "cmd+escape",
         "mac": "cmd+escape",
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentPlus.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       },
       {
-        "command": "agentPlus.chat.insertAtMention",
+        "command": "agentTower.chat.insertAtMention",
         "key": "alt+k",
         "mac": "alt+k",
-        "when": "isWorkspaceTrusted && editorTextFocus && !agentPlus.chat.otherChatLast"
+        "when": "isWorkspaceTrusted && editorTextFocus && !agentTower.chat.otherChatLast"
       }
     ],
     "customEditors": [
       {
-        "viewType": "agentPlus.chat.chat",
-        "displayName": "Agent Plus Conversation",
+        "viewType": "agentTower.chat.chat",
+        "displayName": "Agent Tower Conversation",
         "selector": [
           {
-            "filenamePattern": "*.agentpluschat-chat"
+            "filenamePattern": "*.agenttowerchat-chat"
           }
         ],
         "priority": "option"

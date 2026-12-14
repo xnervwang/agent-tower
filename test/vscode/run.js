@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Usage: node test/vscode/run.js <Agent Plus .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look]
+ * Usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look]
  *
  * Downloads the newest stable VS Code (unless --vscode names one), installs the .vsix into a profile of its own, and
  * runs ui.js against that install: it opens real windows with this extension and the stand-in source in source/,
@@ -38,7 +38,7 @@ const NO_PROXY_TO = 'http://127.0.0.1:9';
 /* The environment for VS Code and everything it starts, with HOME in the temporary root. When this script runs inside
    VS Code, ELECTRON_RUN_AS_NODE would start the test VS Code as plain Node and VSCODE_IPC_HOOK_CLI would send its
    installs to the outer one, so both go, and so does LD_LIBRARY_PATH: VS Code brings its own libraries.
-   AGENT_PLUS_CHAT_TEST_CONTROL has the chat pages hand ui.js their test handle (exports.chat), through which they give
+   AGENT_TOWER_CHAT_TEST_CONTROL has the chat pages hand ui.js their test handle (exports.chat), through which they give
    up their OpenCode source for the stand-in of OpenCode Agent Plus. Claude Code's and Codex's folders follow HOME too:
    CLAUDE_CONFIG_DIR goes and CODEX_HOME is set, so that a window that registers a plugin, or a codex on PATH, writes
    into the temporary root and not into the folders of the user running this. */
@@ -46,7 +46,7 @@ function cleanEnv(root, extra = {}) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH' || k === 'CLAUDE_CONFIG_DIR') delete env[k];
   const home = path.join(root, 'home');
-  Object.assign(env, { HOME: home, CODEX_HOME: path.join(home, '.codex'), AGENT_PLUS_UI_PLANS: path.join(root, 'plans'), AGENT_PLUS_CHAT_TEST_CONTROL: '1' }, extra);
+  Object.assign(env, { HOME: home, CODEX_HOME: path.join(home, '.codex'), AGENT_TOWER_UI_PLANS: path.join(root, 'plans'), AGENT_TOWER_CHAT_TEST_CONTROL: '1' }, extra);
   if (process.platform === 'win32') Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
   if (process.platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share') });
   return env;
@@ -69,7 +69,7 @@ function cli(te, exe) {
 
 async function fetchStage() {
   const vsix = path.resolve(args[0] || '');
-  if (!args[0] || !fs.existsSync(vsix)) throw new Error('usage: node test/vscode/run.js <Agent Plus .vsix> [--out <dir>] [--vscode <exe>] [--local] [--look]');
+  if (!args[0] || !fs.existsSync(vsix)) throw new Error('usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <exe>] [--local] [--look]');
   const te = require('@vscode/test-electron');
   const root = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'awp-'));
   const out = path.resolve(OUT || path.join(root, 'out'));
@@ -93,7 +93,7 @@ async function fetchStage() {
     { stdio: 'inherit', env: process.env });
   process.exitCode = child.status === 0 ? 0 : 1;
   /* On a developer's machine the root is removed once the results are copied out; a CI runner is thrown away. */
-  if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_PLUS_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
+  if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_TOWER_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
 }
 
 /* ── the window stage, in the child ── */
@@ -147,13 +147,13 @@ async function testStage() {
   process.exitCode = failed ? 1 : 0;
 }
 
-/* Copies the logs of every window this run opened into the results, and prints Agent Plus's own log. */
+/* Copies the logs of every window this run opened into the results, and prints Agent Tower's own log. */
 function keepLogs(user, to) {
   const from = path.join(user, 'logs');
   if (!fs.existsSync(from)) return;
   fs.cpSync(from, to, { recursive: true });
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((n) => (n.isDirectory() ? walk(path.join(d, n.name)) : [path.join(d, n.name)]));
-  for (const f of walk(to).filter((f) => /Agent Plus\.log$/.test(f))) {
+  for (const f of walk(to).filter((f) => /Agent Tower\.log$/.test(f))) {
     console.log(`\n--- ${path.relative(to, f)}`);
     console.log(fs.readFileSync(f, 'utf8'));
   }

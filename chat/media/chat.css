@@ -263,7 +263,7 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   border-color: var(--vscode-contrastBorder, var(--own));
   border-left-color: var(--own-bar);
 }
-/* Your own messages' words take the colour agentPlus.chat.userMessageColor gives (chat.js sets --own-text), as Claude
+/* Your own messages' words take the colour agentTower.chat.userMessageColor gives (chat.js sets --own-text), as Claude
    Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. A supervisor's
    and another conversation's messages keep their own. */
 .msg.user:not(.supervisor):not(.peer) .bubble, #pinned:not(.supervisor):not(.peer) .pinned-text {
@@ -3278,8 +3278,8 @@ button.ctx-compact {
   cursor: default;
 }
 
-/* Agent Plus's plan bar goes right above the message box and is as wide as it. */
-#dock > [data-agent-plus-plan-bar] {
+/* Agent Tower's plan bar goes right above the message box and is as wide as it. */
+#dock > [data-agent-tower-plan-bar] {
   margin-bottom: 6px;
 }
 
@@ -3910,7 +3910,7 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
 .tool.other .other-md + .tool-row {
   border-top: 1px solid var(--rule);
 }
-/* A hook's feedback or an Agent Plus notice: a grey line, as Thinking is, that opens to the text as it was sent. */
+/* A hook's feedback or an Agent Tower notice: a grey line, as Thinking is, that opens to the text as it was sent. */
 details.reasoning.aside .aside-text {
   margin-top: 4px;
   font-size: 0.95em;

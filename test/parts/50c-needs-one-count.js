@@ -88,12 +88,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     webview: { options: {}, html: '', cspSource: 'vscode-resource:', asWebviewUri: (u) => `webview:${u.path}`,
       postMessage: async (m) => { sent.push(m); return true; }, onDidReceiveMessage: () => ({ dispose() {} }) },
     onDidChangeVisibility: new fake.EventEmitter().event, onDidDispose: new fake.EventEmitter().event };
-  control.state.webviews['agentPlus.sessions'].resolveWebviewView(view);
+  control.state.webviews['agentTower.sessions'].resolveWebviewView(view);
 
-  const entry = () => control.state.status.find((i) => i.id === 'agentPlus.conversations');
+  const entry = () => control.state.status.find((i) => i.id === 'agentTower.conversations');
   const four = () => {
     const e = entry(), m = /(\d+) conversations? needs? you/.exec((e && e.shown && e.text) || '');
-    const tab = control.state.views['agentPlus.conversations'].badge;
+    const tab = control.state.views['agentTower.conversations'].badge;
     return [m ? Number(m[1]) : 0, tab ? tab.value : 0, views.sessionList.model().counts.needs, view.badge ? view.badge.value : 0];
   };
   const settle = async (n) => { for (let t = 0; t < 5000 && four().join() !== [n, n, n, n].join(); t += 20) await wait(20); return four(); };
@@ -181,7 +181,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     + 'and adds no project to the lines of this project');
   let picked = null;
   vscode.window.showQuickPick = async (items) => { picked = items.map((x) => [x.label, x.description]); return undefined; };
-  await vscode.commands.executeCommand('agentPlus.showAttention');
+  await vscode.commands.executeCommand('agentTower.showAttention');
   eq((picked || []).filter((p) => /in billing|in scripts/.test(p[1])).map((p) => p[0]).sort(), ['Far, stopped with a question', 'No list has it'],
     'clicking the entry opens a list that names their projects too');
   fs.unlinkSync(away);

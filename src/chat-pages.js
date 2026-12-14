@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A registered source as the core reads it while Agent Plus's chat pages show conversations of the same agent in this
+ * A registered source as the core reads it while Agent Tower's chat pages show conversations of the same agent in this
  * window. When the agent's own extension (Claude Code Plus, Codex Plus) keeps the source, the pages register none and
  * offer their part under the source's id instead (src/host.js offerChatPages, chat/src/host/engine-source.js). The
  * extension does not read that part, so the core joins it to the source here: the conversations the pages show count

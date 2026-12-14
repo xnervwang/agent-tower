@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const OURS = 'Agent Plus: New Conversation';
+const OURS = 'Agent Tower: New Conversation';
 const isClaude = (l) => /^Claude Code: Open\b/.test(l);
 const isCodex = (l) => /^Open Codex Sidebar\b/.test(l) || /^Codex Plus: /.test(l);
 const isOrdered = (l) => /^Stand-in: A Button With an Order\b/.test(l);
@@ -24,7 +24,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, folder } = t;
   const installed = await call('return ["anthropic.claude-code", "openai.chatgpt"].filter((id) => !!vscode.extensions.getExtension(id));');
   check(installed.length === 2, 'Claude Code and Codex are installed beside this extension', installed);
-  await call('await vscode.commands.executeCommand("setContext", "agentPlusChatTests.titleOrder", true); return true;');
+  await call('await vscode.commands.executeCommand("setContext", "agentTowerChatTests.titleOrder", true); return true;');
   const file = path.join(folder, 'title-order.txt');
   fs.writeFileSync(file, 'An editor whose title bar has the buttons.\n');
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { preview: false }); return true;', file);

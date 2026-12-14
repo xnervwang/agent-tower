@@ -15,7 +15,7 @@ arguments as the row command, and two more that write the conversation's brief a
 Every call is handed to plan-row.py's run(), so the rules for what a row or the brief may say live in one place. A path it is given must be a plan file in this plugin's data directory of the Codex home the server was started
 for, named by a thread id: the tools write only there.
 
-set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Agent Plus
+set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Agent Tower
 extension reads it in every window and, when it is due, queues the prompt for that conversation (src/engines/codex/wakeup.js
 there).
 
@@ -25,18 +25,18 @@ there). With suggest it renames nothing and only writes the title into the conve
 retitle.py --suggest does.
 
 list_conversations and message_conversation hand their request to messaging.request_message, which puts it in the
-messages/ folder Agent Plus's windows share and waits for one of them to answer (Agent Plus's docs/protocol.md,
+messages/ folder Agent Tower's windows share and waits for one of them to answer (Agent Tower's docs/protocol.md,
 "Messages between conversations"). The window checks that this conversation made the call, from its
 rollout. Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
 The six supervise_* tools are for a conversation the user picked as a supervisor in Claude Code Plus's Supervisor panel
-(Agent Plus's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Plus's key for the
+(Agent Tower's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Tower's key for the
 conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after (steward.py --key <key>
 --list), and supervise_peek prints one conversation's state, plan and latest reply (peeking.peek()); both read files on
 this machine only. The other four hand their request to supervising.py (request_relay and the other request_*
 functions), which puts it in Claude Code Plus's relay folder and waits for one of its windows to answer. Before carrying
-a request out, the window has Agent Plus confirm that this conversation's rollout records the call. All six run on their own threads too.
+a request out, the window has Agent Tower confirm that this conversation's rollout records the call. All six run on their own threads too.
 """
 import importlib.util
 import json
@@ -115,7 +115,7 @@ TOOLS = [
                          "title": {"type": "string"},
                          "under": {"type": "string", "description": "The row to add it under, such as 2."},
                      }, **COMMON)}},
-    {"name": "set_summary", "description": "Write this conversation's summary, which Agent Plus shows when its row is "
+    {"name": "set_summary", "description": "Write this conversation's summary, which Agent Tower shows when its row is "
      "clicked: what the conversation is for, the stage it has reached, and the decisions made that later work must not "
      "forget. Write it for someone coming back to it, in the conversation's language, with no names coined in it. At "
      "most %d wide, a CJK character counting 2 and any other 1; a longer one is refused. The time is read from the clock."
@@ -135,7 +135,7 @@ TOOLS = [
     {"name": "set_wakeup", "description": "Set a recurring wake-up for this conversation: every every_minutes minutes "
      "(5 when left out), the prompt is sent to it as a new message as soon as it is idle, so work it still has to do "
      "carries on after a turn ends instead of waiting for the user. It works while the conversation is open in a VS Code "
-     "window with the Agent Plus extension, and expires after 7 days. Set one when the user asks for a periodic nudge "
+     "window with the Agent Tower extension, and expires after 7 days. Set one when the user asks for a periodic nudge "
      "or alarm, or before a long stretch of work that must not stall between turns. Write the prompt for the turn it "
      "starts: what it covers (the task the user named, or every open row of the work plan), to check work already "
      "running before starting new work, and to answer with one line when there is nothing to do. Each message it sends "
@@ -170,13 +170,13 @@ TOOLS = [
          "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
                      "to the user in your reply. Not together with asked."}}}},
     {"name": "list_conversations", "description": "List the other conversations on this machine that this one can "
-     "message through Agent Plus, in any VS Code window. For each it gives the title, agent and key, says whether a window "
+     "message through Agent Tower, in any VS Code window. For each it gives the title, agent and key, says whether a window "
      "shows it, and how to send to it. Load the messages skill before messaging one.",
      "annotations": dict(ANNOTATIONS, title="List the conversations this one can message", readOnlyHint=True, idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
                      "properties": {"thread": THREAD}}},
     {"name": "message_conversation", "description": "Send a message to another conversation on this machine through "
-     "Agent Plus. The text arrives as that conversation's input after a first line naming "
+     "Agent Tower. The text arrives as that conversation's input after a first line naming "
      "this conversation; it is not the user's message there. The answer comes within about a minute.",
      "annotations": dict(ANNOTATIONS, title="Message another conversation"),
      "inputSchema": {"type": "object", "required": ["thread", "to", "text"], "additionalProperties": False, "properties": {
@@ -307,7 +307,7 @@ def set_wakeup(args):
     write_atomic(path, json.dumps({"thread": thread, "everyMinutes": every, "prompt": prompt.strip(), "setAt": now,
                                    "expiresAt": now + WAKEUP_DAYS * 86400}))
     until = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now + WAKEUP_DAYS * 86400))
-    return ("Wake-up set: every %d minute%s, while this conversation is open in a VS Code window with Agent Plus, until "
+    return ("Wake-up set: every %d minute%s, while this conversation is open in a VS Code window with Agent Tower, until "
             "%s. Remove it with clear_wakeup once the work it covers is done." % (every, "" if every == 1 else "s", until))
 
 
@@ -454,7 +454,7 @@ def supervise_peek(args):
 
 
 def supervise_request(name, args):
-    """Passes the call to supervising.py with the parameters unchanged: Agent Plus matches them against what the rollout
+    """Passes the call to supervising.py with the parameters unchanged: Agent Tower matches them against what the rollout
     records."""
     me = supervisor(args)
     if name == "supervise_relay":

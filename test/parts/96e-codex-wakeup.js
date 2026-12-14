@@ -25,7 +25,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   eq(features.includes(wakeup), true, 'the wake-ups are one of the parts the Codex engine is made of');
 
   const home = tmp('codex-wakeup-home');
-  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-plus');
+  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower');
   fs.mkdirSync(plans, { recursive: true });
   const logFile = path.join(tmp('codex-wakeup-log'), 'fake.log');
   let clock = Date.UTC(2026, 11, 13, 12, 0, 0);
