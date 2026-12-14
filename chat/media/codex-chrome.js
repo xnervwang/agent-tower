@@ -585,8 +585,9 @@
    * explicit and the model stays the one in use, the head says USAGE_WORDS in the model's place, without the arrow, for
    * USAGE_MS from the pick, then the model again, with no motion either way; another pick ends it at once, as does
    * the popup closing. usageNote({ win, end }): pick(model, effort, explicit) as a stop is picked, true when it starts;
-   * shows(model, effort) whether the head drawn for them says the words; clear() ends it, true when it was on; `end()`
-   * when the time is up, to draw the head without the words (pickerHeadPlain).
+   * shows(model, effort) whether the head drawn for them says the words; active() whether they are on for any;
+   * clear() ends it, true when it was on; `end()` when the time is up, to draw the head without the words
+   * (pickerHeadPlain).
    */
   const USAGE_WORDS = 'Consumes usage limits faster';
   const USAGE_MS = 2000;
@@ -604,7 +605,7 @@
       return true;
     }
     const shows = (model, effort) => !!on && on.model === slugOf(model) && on.effort === effort;
-    return { pick, shows, clear };
+    return { pick, shows, active: () => !!on, clear };
   }
   /*
    * The two views in `box` (the popup's element, shown and hidden by its page): pickerShell(box, { doc, win, close })
@@ -1217,11 +1218,13 @@
       return true;
     }
     /* Ultra or Persistent picked while the choice is explicit: Codex's words in the head for a while (usageNote); any
-       pick first takes the words of an earlier one away. */
+       pick ends the words of an earlier one, which the head the page draws for the new stop then has no more, as on
+       Codex's, where the two change at once; should that head not come, they go shortly after. */
     const usage = usageNote({ win: window, end: () => { if (menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top')); } });
     function picking(model, effort, explicit) {
-      if (usage.clear() && menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top'));
+      const was = usage.clear();
       usage.pick(model, effort, explicit);
+      if (was) setTimeout(() => { if (!usage.active() && menuEl) pickerHeadPlain(menuEl.querySelector('.cx-mp-top')); }, 300);
     }
     /* Goes to `model` ('<id>') at `effort`: the model first, then its effort once the conversation offers that
        model's efforts (followReset). */

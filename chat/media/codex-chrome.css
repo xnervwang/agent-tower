@@ -798,6 +798,7 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 }
 .cx-mp-top[data-explicit="true"] .cx-mp-effort {
   grid-area: 1 / 1 / 2 / -1;
+  margin-left: 0;
   text-align: center;
 }
 .cx-mp-top[data-explicit="true"] .cx-mp-model {

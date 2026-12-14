@@ -240,6 +240,7 @@ test('the box is named by its button, as Codex\'s menu is, not by words of its o
   assert.notEqual(again.toggle.getAttribute('aria-describedby'), inner.id, 'each head its own');
   const home = read('media', 'codex-home.js');
   assert.match(home, /pop\.removeAttribute\('tabindex'\);\n\s+pop\.removeAttribute\('aria-labelledby'\);/, 'the home page\'s other popups are not named by the model\'s button');
+  assert.match(home, /modelBtn\.setAttribute\('aria-label', label \|\| 'Model'\);/, 'the home page\'s button, and so its popup, named "5.5 High" as Codex\'s');
 });
 
 test('Ultra or Persistent picked while the choice is explicit: Codex\'s words in the model\'s place for 2s, without the arrow', () => {
@@ -258,8 +259,10 @@ test('Ultra or Persistent picked while the choice is explicit: Codex\'s words in
   /* The note: from a pick to USAGE_MS later. */
   const ends = [];
   const n = CH.usageNote({ win: P.win, end: () => ends.push(1) });
+  assert.equal(n.active(), false);
   assert.equal(n.pick('codex/gpt-6.3-astra', 'ultra', true), true);
   assert.equal(n.shows('gpt-6.3-astra', 'ultra'), true);
+  assert.equal(n.active(), true);
   assert.equal(n.shows('gpt-6.3-astra', 'xhigh'), false, 'a head drawn for another stop has none');
   P.time.advance(1999);
   assert.deepEqual([n.shows('gpt-6.3-astra', 'ultra'), ends.length], [true, 0]);
@@ -281,6 +284,8 @@ test('the words drawn on both pages: a pick of Ultra or Persistent starts them, 
   assert.match(own, /if \(!stop \|\| \(stop\.model === current && stop\.effort === e\.value\)\) return;\n\s+picking\(stop\.model, stop\.effort, !pair\);/, 'a pick by the keys or Persistent\'s button');
   assert.match(own, /if \(b && b\.dataset\.effort !== e\.value\) picking\(current, b\.dataset\.effort, true\);/, 'a stop clicked, which the page sets');
   assert.match(own, /if \(usage\.clear\(\)\) pickerHeadPlain\(menuEl\.querySelector\('\.cx-mp-top'\)\);\n\s+shell\.open\(m\);/, 'none when the popup opens again');
+  assert.match(own, /const was = usage\.clear\(\);\n\s+usage\.pick\(model, effort, explicit\);\n\s+if \(was\) setTimeout\(\(\) => \{ if \(!usage\.active\(\) && menuEl\) pickerHeadPlain/,
+    'another pick: the head drawn for the new stop has no words, as on Codex\'s where the two change at once, else they go shortly after');
   const home = read('media', 'codex-home.js');
   assert.match(home, /usage: !pair && homeUsage\.shows\(H\.model, H\.effort\),/);
   assert.match(home, /homeUsage\.pick\(model, stop\.effort, !pair && model === H\.model\);/);
@@ -289,4 +294,5 @@ test('the words drawn on both pages: a pick of Ultra or Persistent starts them, 
   for (const re of [/position: absolute;/, /inset-inline: 0;/, /grid-area: auto;/, /align-self: end;/, /text-align: center;/]) assert.match(r, re);
   assert.ok(CSS.indexOf('.cx-mp-top[data-usage="true"] .cx-mp-model {') < CSS.indexOf('/* ---- Model popup: end ---- */'), 'in the part the home page embeds');
   assert.doesNotMatch(r, /transition|animation/, 'no motion, as on Codex\'s');
+  assert.match(rule(CSS, '.cx-mp-top[data-explicit="true"] .cx-mp-effort'), /margin-left: 0;/, 'the effort\'s name over the whole head, so that the button narrows round it to Codex\'s 50px');
 });

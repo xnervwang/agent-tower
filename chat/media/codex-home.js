@@ -409,7 +409,8 @@
       modelBtn.hidden = !label;
       iconWords(modelBtn, 'gauge', label);
       sizeTo(modelBtn, label);
-      modelBtn.setAttribute('aria-label', label ? `Model: ${label}` : 'Model');
+      /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
+      modelBtn.setAttribute('aria-label', label || 'Model');
       /* IDE context only while it is on, as on Codex's home page. */
       ideBtn.hidden = H.ide !== true;
       if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
