@@ -219,3 +219,16 @@ test('ended claude --bg sessions, a scheduled prompt or a subagent that ended wi
   assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
   assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });
+
+test('a Codex conversation that lists its subagents shows them all, finished ones too, with their dot and when each was last active', () => {
+  const list = [{ id: 'thr_b', title: 'Kepler', dot: 'stopped', lastActiveMs: T0 + 50, createdMs: T0 + 2 }, { id: 'thr_a', title: 'Newton', dot: 'working', lastActiveMs: T0 + 60, createdMs: T0 + 1 },
+    { id: 'thr_c', title: 'Odd', dot: 'nonsense', createdMs: T0 + 3 }, { title: 'no id' }];
+  const m = mapOf(snap({ activity: 'stopped', background: [{ kind: 'subagent', id: 'thr_a', title: 'Newton', since: T0 }] }), null, { engine: true, subagents: list });
+  assert.deepEqual(m.subagents.map((x) => [x.key, x.title, x.dot, x.lastActiveMs, x.startMs, x.stop]),
+    [['subagent:0:thr_a', 'Newton', 'working', T0 + 60, T0 + 1, ''], ['subagent:0:thr_b', 'Kepler', 'stopped', T0 + 50, T0 + 2, ''], ['subagent:0:thr_c', 'Odd', 'stopped', 0, T0 + 3, '']],
+    'oldest first, in place of the ones the session manager has running');
+  assert.equal(mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: [list[0]] }).shown, true, 'a finished one alone shows the map');
+  assert.equal(mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: [] }), NO_MAP, 'none, nothing');
+  assert.deepEqual(mapOf(snap({ background: [{ kind: 'subagent', id: 'thr_a', title: 'Newton', since: T0 }] }), null, { engine: true }).subagents.map((x) => x.id), ['thr_a'],
+    'an engine that does not list them leaves the session manager\'s');
+});

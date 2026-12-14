@@ -36,7 +36,10 @@
  *   scheduled  the prompts it scheduled: { key, kind: 'scheduled', id, prompt, cron, recurring, durable, nextMs, firedMs,
  *              armed (whether it will be delivered) }
  *   subagents  also the background subagents that ended with a report: `ended` true, `status` and `summary`
-
+ *
+ * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
+ * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
+ * background or stopped) and `lastActiveMs`.
  *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
@@ -60,6 +63,8 @@ const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id', worker: 
 /* A detached command the engine itself reported (it has the id of its background event) is stopped through the engine
    too; one the /proc scan found is stopped by signal. */
 const REPORTED_STOPS = Object.freeze({ ...BACKGROUND_STOPS, detached: 'id' });
+/* A Codex subagent's dot, as Codex Plus draws it. */
+const SUB_DOTS = Object.freeze(['working', 'waiting', 'background', 'stopped']);
 const SESSION_STATES = Object.freeze(['working', 'blocked', 'done', 'failed', 'stopped', 'died']);
 const MAX_REPORT = 4000;
 const GOAL_ACTIONS = Object.freeze(['pause', 'resume', 'clear']);
@@ -110,6 +115,11 @@ function sessionOf(b, stops, ended) {
     costUsd: money(b.costUsd), endMs: ended ? num(b.endedAt) : 0, ended };
 }
 
+/* A Codex subagent of the conversation's subagents(). */
+function codexSubOf(x, stops) {
+  const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
+  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs) };
+}
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 
 /* The map's goal for an engine's Goal, or null. */
@@ -145,7 +155,7 @@ function wakeupsOf(list) {
  * `goal` is the conversation's Goal or null, `wakeups` its WakeUps. NO_MAP when there is no conversation or nothing of
  * it runs, is set or has a goal.
  */
-function mapOf(snapshot, found, { signals = false, engine = false, goal = null, wakeups = [] } = {}) {
+function mapOf(snapshot, found, { signals = false, engine = false, goal = null, wakeups = [], subagents: listed = null } = {}) {
   if (!snapshot || typeof snapshot !== 'object') return NO_MAP;
   const stops = { signals, engine };
   const own = objects(snapshot.background);
@@ -153,8 +163,10 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const scan = Array.isArray(found) ? { detached: found } : found && typeof found === 'object' ? found : {};
   const background = own.filter((b) => b.kind === 'command')
     .map((b) => entryOf('command', { id: b.id, pid: b.pid, command: b.title, startMs: b.since }, stops)).sort(order);
-  /* The subagents that run, then the background subagents that ended with a report. */
-  const subagents = [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
+  /* A Codex conversation that lists its subagents gives them all, the finished ones too; otherwise those that run, and
+     the background subagents that ended with a report. */
+  const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
+    : [...own.filter((b) => b.kind === 'subagent').map((b) => entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops)).sort(order),
       ...ended.filter((b) => b.kind === 'subagent' && str(b.summary, MAX_REPORT)).map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
         ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT), endMs: num(b.endedAt) })).sort(newestLast)];
   const reported = withPid(own.filter((b) => b.kind === 'detached'))

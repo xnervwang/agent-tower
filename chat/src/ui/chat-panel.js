@@ -74,13 +74,13 @@
  *              (mapExtras.engine) and, for one whose conversation has stopBackground(), its commands and subagents
  *   signals    optional boolean: whether `stop` can stop processes by signal on this system; without it, whether `stop`
  *              is given
- *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
- *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
- *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
- *              'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends 'mapAction' { key, action },
- *              and the page gets 'mapAction' { key, action, ok } back, an error's message going to the user;
- *              onDidChange(fn) calls fn('work') when the work that left the agent changed, which is looked for again,
- *              and fn() when the goal or a wake-up did
+ *   mapExtras  { engine, goal(), wakeups(), subagents(), act(entry, action), onDidChange(fn) }: what the conversation's
+ *              engine adds to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the
+ *              engine stops itself; goal(), wakeups() and subagents() give the goal, wake-ups and subagents the map
+ *              shows; act() does a goal's 'pause', 'resume' or 'clear', or a wake-up's 'remove', when the page sends
+ *              'mapAction' { key, action }, and the page gets 'mapAction' { key, action, ok } back, an error's message
+ *              going to the user; onDidChange(fn) calls fn('work') when the work that left the agent changed, which is
+ *              looked for again, and fn() when the goal, a wake-up or a subagent did
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -763,7 +763,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
-      goal: extra('goal', null), wakeups: extra('wakeups', []) });
+      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
