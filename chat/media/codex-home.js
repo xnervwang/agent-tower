@@ -30,7 +30,8 @@
  *                          (codex-chrome.js usageNote); the slider dragged and pulled towards Persistent
  *                          (pickerDrag), the speeds of the model at the head's left (homeSpeeds), the experimental
  *                          models in a section of the list; while Codex lists its models the button loads, and once
- *                          they could not be listed it is Retry loading models (codex-chrome.js modelPillState)
+ *                          they could not be listed, after Codex's own asks again (codex-chrome.js modelRetries), it is
+ *                          Retry loading models (codex-chrome.js modelPillState)
  *   IDE context            what every chat page shares (homeIde), drawn only while it is on, as on Codex's home page:
  *                          a click turns it off and /ide on again; Codex's two-line hover; turned on or off on another
  *                          chat page, it follows at once (homeIdeState)
@@ -206,6 +207,8 @@
     const modeName = (v) => { const m = ((H.codex && H.codex.modes) || []).find((x) => x.value === v); return m ? CH.approvalWord(m.name) : ''; };
     /* 'loading' or 'failed' while Codex has not listed its models (the host's modelState), '' once it has. */
     const modelState = () => (H.codex && !H.codex.model && ['loading', 'failed'].includes(H.codex.modelState) ? H.codex.modelState : '');
+    /* The asks made before the host's 'failed' is drawn as one, each telling the page again (homeRetryModels). */
+    const homeRetries = CH.modelRetries({ ask: () => api.postMessage({ type: 'homeRetryModels' }), win: window });
     const modelInfo = () => (H.codex && H.codex.model) || null;
     /* A toolbar button's icon, shown when the row has no room for its words, then its words. */
     const iconWords = (btn, iconName, words) => {
@@ -232,8 +235,10 @@
       /* Codex's loading bar keeps its width while the row is short, the IDE context giving up its words first. */
       if (fitOf(modelBtn)) fitOf(modelBtn).classList.toggle('home-fit-loading', state === 'loading');
       if (state) {
-        const ico = svg('gauge');
-        ico.classList.add('home-ico');
+        /* Retry's arrows, which alone show where the row has no room for its words, as Codex's where the button is its
+           icon alone. */
+        const ico = node('span', 'home-glyph home-ico cx-model-retry-ico');
+        ico.innerHTML = CH.RETRY_MARK;
         CH.modelPillState(modelBtn, state, { icon: ico, words: 'home-words' });
         sizeTo(modelBtn, state === 'failed' ? CH.MODEL_STATE_WORDS.retry : '');
       } else {
@@ -619,8 +624,9 @@
     let speedsFor = '';
     const askSpeeds = (more = {}) => { speedsFor = H.model; api.postMessage({ type: more.type || 'homeSpeeds', seq: ++speedSeq, model: H.model, ...(more.tier !== undefined ? { tier: more.tier } : {}) }); };
     function openModel() {
-      /* Retry loading models: the host asks Codex again and tells the page; a click while they load does nothing. */
-      if (modelState() === 'failed') { H.codex.modelState = 'loading'; paint(); api.postMessage({ type: 'homeRetryModels' }); return; }
+      /* Retry loading models: the host asks Codex again and tells the page, the asks Codex's composer makes from the
+         start (codex-chrome.js modelRetries); a click while they load does nothing. */
+      if (modelState() === 'failed') { H.codex.modelState = 'loading'; paint(); homeRetries.again(); return; }
       if (modelState()) return;
       const again = popFor === modelBtn;
       closePop(false);
@@ -978,6 +984,9 @@
       if (m.type === 'homeCodex') {
         H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true, model: m.model && typeof m.model === 'object' ? m.model : null,
           init: m.init === true, modelState: ['loading', 'failed'].includes(m.modelState) ? m.modelState : '' } : null;
+        /* Could not be listed: loading still while Codex's composer would ask again (codex-chrome.js modelRetries). */
+        if (H.codex && H.codex.model) homeRetries.listed();
+        else if (H.codex && H.codex.modelState === 'failed') H.codex.modelState = homeRetries.failed();
         if (H.codex && !H.codex.modes.some((x) => x.value === H.mode)) H.mode = typeof m.mode === 'string' ? m.mode : '';
         const info = modelInfo();
         if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
