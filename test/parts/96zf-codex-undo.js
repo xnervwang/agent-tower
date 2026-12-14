@@ -273,6 +273,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await b.forkBefore('cx-1', 'm1', { code: true });
     eq(calls, [['codex', 'cx-1', 'm1', { mode: 'code', scope: 'turn' }], ['opencode', 'oc-1', 'm2'], ['check', 'cx-1', 'm1', { mode: 'both' }], ['fork', 'cx-1', 'm1', { code: true }]],
       'the router passes a rewind\'s and a fork\'s options on to the engine, and none when none are given');
-    eq([b.rewindModes('cx-1'), b.rewindModes('oc-1')], [['both', 'code', 'conversation'], null], 'and gives each engine\'s modes, null from one that does not say');
+    eq([await b.rewindModes('cx-1'), await b.rewindModes('oc-1')], [['both', 'conversation', 'code'], ['conversation']],
+      'and gives each engine\'s modes in the contract\'s order, the conversation alone from one that can rewind without saying');
   }
 };
