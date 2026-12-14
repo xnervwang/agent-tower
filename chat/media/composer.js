@@ -181,6 +181,8 @@
     const d = String(draft || '');
     if (!d) return t;
     if (!t.trim()) return d;
+    /* A box VS Code restored with that draft already holds it. */
+    if (t.trim() === d.trim()) return t;
     return `${t.replace(/\s+$/, '')}\n\n${d}`;
   }
 

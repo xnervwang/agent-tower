@@ -494,6 +494,8 @@ class ChatPanel {
     this.waiting = [];
     this.prefills = new Map();
     this.prefillSeq = 0;
+    /* The text in the page's message box as the page last saved it (src/host/kept-drafts.js). */
+    this.keptDraft = '';
     this.detachedTimer = null;
     /* True while the conversation's compact() is asked (compactNow). */
     this.compacting = false;
@@ -1460,6 +1462,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
+      case 'draftKept':
+        this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
