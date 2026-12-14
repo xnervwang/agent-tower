@@ -17,12 +17,14 @@ function historyFor(history) {
   let at = 0;
   for (const x of Array.isArray(history) ? history : []) {
     if (!x || typeof x !== 'object') continue;
-    if (typeof x.kind === 'string') records.push(x);
-    else if (typeof x.type === 'string') {
+    /* An event has a type and may also have a kind (an other event's 'plan', a background event's 'shell'); a
+       session record has a kind and never a type. */
+    if (typeof x.type === 'string') {
       if (typeof x.at === 'number' && x.at > 0) at = x.at;
       /* An engine sends `at: 0` when it does not know the time. */
       events.push(at && typeof x.at !== 'number' ? { ...x, at } : x);
     }
+    else if (typeof x.kind === 'string') records.push(x);
     else if (x.role === 'user' || x.role === 'assistant') {
       const { at, ...message } = x;
       records.push({ kind: 'message', at: typeof at === 'number' ? at : 0, message });
