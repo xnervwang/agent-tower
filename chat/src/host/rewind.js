@@ -5,8 +5,9 @@
 'use strict';
 /*
  * Rewinding a conversation to before one of the user's messages (OpenCode 2's /api, which OpenCode calls
- * experimental): which message OpenCode means, and what the confirmation says. The steps themselves are the backend's
- * (src/host/backend.js rewindStage, rewindCommit, rewindClear).
+ * experimental, and Claude Code's and Codex's engines, which rewind the conversation only): which message the engine
+ * means, and what the confirmation says. The steps themselves are the backend's (src/host/backend.js rewindStage,
+ * rewindCommit, rewindClear).
  */
 
 const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -32,9 +33,17 @@ function messageOf(target, users) {
 /* What staging does to each file, by the status it reports. */
 const STATUS = Object.freeze({ deleted: 'removed', added: 'restored', modified: 'changed back' });
 
+/*
+ * The confirmation of a staged rewind. `staged.conversationOnly` is set by an engine whose rewind takes back the
+ * conversation alone (Claude Code's and Codex's): the files stay as they are, and none of OpenCode's words apply.
+ */
 function confirmation(staged) {
   const files = staged && Array.isArray(staged.files) ? staged.files : [];
   const lines = ['This message and all messages after it will be removed from the conversation.'];
+  if (staged && staged.conversationOnly === true) {
+    lines.push('', 'Only the conversation is rewound: files changed after this message stay as they are now.');
+    return { message: 'Rewind the conversation to before this message?', detail: lines.join('\n') };
+  }
   if (staged && staged.tracked === false) {
     lines.push('', 'Only the conversation is rewound: this folder is not a git repository, so OpenCode keeps no snapshots of its files.');
   } else if (!files.length) {

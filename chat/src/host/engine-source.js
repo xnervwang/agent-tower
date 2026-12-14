@@ -12,7 +12,7 @@
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
  *                  with the state of those open here; open and create, in a tab or the sidebar
- *                  (src/host/chat-sidebar.js), rename and delete. The fields the Codex engine adds to its rows go on to
+ *                  (src/host/chat-sidebar.js), rename, delete and Fork Conversation. The fields the Codex engine adds to its rows go on to
  *                  the Session: sub-agents and background runs with their parent, the branch and worktree, Codex's own
  *                  unread mark, the places it is open elsewhere (left out while it is open here), and its goal as a
  *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
@@ -54,11 +54,13 @@
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
- *                           engineOf(id), renameSession(id, title), deleteSession(id), engines() (each engine's
+ *                           engineOf(id), renameSession(id, title), deleteSession(id), canFork(id), engines() (each engine's
  *                           channels() and program(), for the notice)
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
  *                           onDidChange
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
+ *                           opened. Without it, the rows offer no Fork Conversation
  *   closeTabs(id)           Promise: closes the chat tabs of the conversation in this window, and the sidebar's when
  *                           it shows the conversation
  *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
@@ -103,8 +105,10 @@ const PLACES = Object.freeze(['tab', 'sidebar']);
    list has them. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
-const actionsOf = (agent) => Object.freeze({ open: PLACES, create: PLACES, rename: true, delete: true, close: true,
-  own: agent.engine === 'codex' ? GOAL_OWN : Object.freeze([]) });
+/* Fork Conversation on a row, as the OpenCode conversations' rows have it, while deps.fork is given. */
+const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
+const actionsOf = (agent, fork) => Object.freeze({ open: PLACES, create: PLACES, rename: true, delete: true, close: true,
+  own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
   budgetLimited: 'goal: budget spent' });
@@ -199,8 +203,9 @@ function goalMarks(goal) {
   };
 }
 
-/* `goal`, when given, is the goal the conversation open here knows, newer than the row's. */
-function toSession(row, here, { goal = null } = {}) {
+/* `goal`, when given, is the goal the conversation open here knows, newer than the row's; `fork` puts Fork
+   Conversation among the row's actions. */
+function toSession(row, here, { goal = null, fork = false } = {}) {
   const out = {
     sessionId: String(row.id),
     title: String((here && here.named && here.title) || row.title || 'New conversation').slice(0, 500),
@@ -215,7 +220,9 @@ function toSession(row, here, { goal = null } = {}) {
   /* The agent's own unread mark, which only the agent clears (noteSeen). */
   if (row.unseen === true) out.unseen = true;
   const marks = goalMarks(goal || row.goal);
-  if (marks) { out.badges = [marks.badge]; out.actions = marks.actions; }
+  if (marks) out.badges = [marks.badge];
+  const actions = [...(fork ? [FORK_OWN.id] : []), ...(marks ? marks.actions : [])];
+  if (actions.length) out.actions = actions;
   /* Where else it is open: while this window has it open, the engine's places are this window's own app-server or
      one letting go of it. */
   if (!here && Array.isArray(row.elsewhere) && row.elsewhere.length) {
@@ -394,18 +401,28 @@ function createEngineSource(agent, deps) {
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
       /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
-      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null }); });
+      .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r) }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
       if (folders.length && !folders.some((f) => within(s.cwd, f))) continue;
-      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId) }));
+      sessions.push(toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }) }));
     }
     return { sessions, cursor: null };
   }
 
+  /* Whether a row offers Fork Conversation: a conversation of the user's, not a subagent's, whose engine can copy it. */
+  const forks = (r) => {
+    if (typeof deps.fork !== 'function' || !r || r.parentId) return false;
+    try { return deps.backend.canFork(String(r.id)) === true; } catch (_) { return false; }
+  };
   async function runOne(action, id, args) {
     try {
+      if (action === FORK_OWN.id) {
+        if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
+        if (!forks({ id })) return { sessionId: id, outcome: 'refused', reason: `${agent.label} cannot fork this conversation from here` };
+        return { sessionId: id, outcome: (await deps.fork(id)) === true ? 'done' : 'failed', reason: '' };
+      }
       if (agent.engine === 'codex' && /^goal\.(pause|resume|clear)$/.test(action)) {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
         return { sessionId: id, ...(await changeGoal(deps.backend, id, action.slice(5))) };
@@ -497,7 +514,7 @@ function createEngineSource(agent, deps) {
     onDidFocus: focused.event,
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
-    sessionActions: actionsOf(agent),
+    sessionActions: actionsOf(agent, typeof deps.fork === 'function'),
     /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
     planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
     onDidChangePlanNotice: (fn) => (typeof deps.onDidChangePlanNotice === 'function' ? deps.onDidChangePlanNotice(fn) : { dispose() {} }),
