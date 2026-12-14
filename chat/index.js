@@ -1994,7 +1994,9 @@ function start(context, log, gate, channel, core) {
   for (const a of engineAgents.AGENTS) {
     if (vscode.extensions.getExtension(a.extension)) continue;
     retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
-      rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title), log });
+      rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title), log,
+      /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
+      ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}) });
   }
   const retitles = {
     track: (id, conv, events) => { const w = retitleWatchers[backend.engineOf(id) || 'opencode']; return w ? w.track(id, conv, events) : () => {}; },

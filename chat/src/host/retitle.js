@@ -27,6 +27,10 @@
  *
  * The record is first brought up to date from OpenCode's stored title, as reading the list does. The folder, which
  * the plugin makes, is read every second while a conversation is open here; files older than ten minutes are removed.
+ *
+ * A Claude Code conversation no window shows, run in a terminal or by claude --bg, has its request taken all the same
+ * (transcriptOf below): the call is read from its transcript, and the Claude Code engine refuses to rename one another
+ * process has open, which would write its old title back; the answer then says so.
  */
 const fs = require('fs');
 const path = require('path');
@@ -74,6 +78,67 @@ const ASKED_MS = 30 * 60 * 1000;
 const NOT_ASKED = 'the user typed nothing in this conversation in the 30 minutes before this rename, so it is not one the user asked for; '
   + 'rename it without asked, or suggest the title in your reply';
 
+/* A Claude Code conversation this window does not show, run in a terminal or by claude --bg, is not watched: a window
+   waits OTHERS_WAIT_MS for one that shows it, then takes its request and finds the call in its transcript, among the
+   last TAIL_BYTES, read again after each of RAN_RETRIES since Claude Code writes the call a moment after the command
+   starts. */
+const OTHERS_WAIT_MS = 2000;
+const TAIL_BYTES = 2 * 1024 * 1024;
+const RAN_RETRIES = Object.freeze([500, 1000, 2000, 3000]);
+/* What the Claude Code engine's refusal to rename a conversation another process has open is answered with. */
+const HELD = 'a Claude Code process has it open and would write its old title back';
+
+/* The records at the end of transcript `file`, oldest first; [] when it cannot be read. */
+function tailRecords(file) {
+  let text = '';
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size, len = Math.min(size, TAIL_BYTES);
+    const b = Buffer.alloc(len);
+    const n = fs.readSync(fd, b, 0, len, size - len);
+    text = b.toString('utf8', 0, n);
+  } catch (_) { return []; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (line[0] !== '{') continue;
+    try { const r = JSON.parse(line); if (r && typeof r === 'object') out.push(r); } catch (_) { /* a line cut at the start of the tail */ }
+  }
+  return out;
+}
+/* The text a user record holds when the user typed it: '' for a tool's result, a meta record, a side chain's. */
+function typedText(r) {
+  if (!r || r.type !== 'user' || r.isMeta === true || r.isSidechain === true || !r.message) return '';
+  const c = r.message.content;
+  if (typeof c === 'string') return c;
+  if (!Array.isArray(c) || c.some((b) => b && b.type === 'tool_result')) return '';
+  return c.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n');
+}
+const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text);
+
+/*
+ * The Bash call in Claude Code transcript `file` that ran retitle.py for `want` ({ title, asked, suggest }), no older
+ * than SEEN_MS and not in `used`: { id, at, typedAt }, typedAt when the user last typed a message before it (0 for
+ * never), or null.
+ */
+function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {}) {
+  const recs = tailRecords(file);
+  for (let i = recs.length - 1; i >= 0; i--) {
+    const r = recs[i];
+    if (r.type !== 'assistant' || r.isSidechain === true) continue;
+    const at = Date.parse(r.timestamp);
+    if (!(at > 0) || now - at > SEEN_MS) continue;
+    const blocks = r.message && Array.isArray(r.message.content) ? r.message.content : [];
+    const hit = blocks.find((b) => b && b.type === 'tool_use' && b.name === 'Bash' && b.input && typeof b.input.command === 'string'
+      && !used.has(b.id) && commandCalls(b.input.command).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest));
+    if (!hit) continue;
+    let typedAt = 0;
+    for (let j = i - 1; j >= 0 && !typedAt; j--) if (typedByUser(typedText(recs[j]))) typedAt = Date.parse(recs[j].timestamp) || 0;
+    return { id: String(hit.id || ''), at, typedAt };
+  }
+  return null;
+}
+
 function writeJson(file, body) {
   const tmp = `${file}.${process.pid}.tmp`;
   try {
@@ -103,8 +168,11 @@ const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true
  *   records             title-record.js createTitleRecords over the same plans folder
  *   storedTitle(id)     optional: Promise of OpenCode's stored title of the conversation, or null
  *   strip(title)        optional: takes the extension's marks off a title
+ *   transcriptOf(id)    optional, for Claude Code: the path of a conversation's transcript, or ''. With it the folder is
+ *                       read while nothing is open here too, and the request of a conversation this window does not show
+ *                       is taken once it has waited OTHERS_WAIT_MS, confirmed from its transcript (transcriptCall)
  *   log(line)           optional
- *   now(), pollMs, confirmMs   optional, for tests
+ *   now(), pollMs, confirmMs, ranRetries   optional, for tests
  */
 function createRetitles(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -119,10 +187,17 @@ function createRetitles(deps) {
   /* id -> when the user last typed a message in it, from its history and its events. */
   const lastTyped = new Map();
   const busy = new Set();
+  /* A request of a conversation not shown here, by file name -> when this window first saw it. */
+  const firstSeen = new Map();
+  /* The transcript calls that have confirmed a request, each used once. */
+  const used = new Set();
+  const others = engine === 'claude' && typeof deps.transcriptOf === 'function';
+  const ranRetries = Array.isArray(deps.ranRetries) ? deps.ranRetries : RAN_RETRIES;
   let timer = null;
   let gone = false;
 
   const openIds = () => { try { return new Set(deps.ids()); } catch (_) { return new Set(); } };
+  const transcriptOf = (id) => { try { return String(deps.transcriptOf(id) || ''); } catch (_) { return ''; } };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const same = (c, w) => c.title === w.title && c.asked === w.asked && c.suggest === w.suggest;
 
@@ -173,12 +248,18 @@ function createRetitles(deps) {
     try {
       await deps.records.rename(id, title, { by }, deps.rename);
     } catch (e) {
+      /* The engine renames no conversation another process has open, which would write its old title back. */
+      if (e && e.code === 'elsewhere') {
+        const where = /\bopen in (.+?)(?:;|$)/.exec(String(e.message || ''));
+        return refused(where ? HELD.replace(' has it open', ` has it open in ${where[1]}`) : HELD);
+      }
       return { outcome: 'failed', reason: String((e && e.message) || e).replace(/\.$/, ''), title: '' };
     }
     return { outcome: 'done', reason: '', title };
   }
 
-  async function answer(body) {
+  /* `here`: the conversation is open in this window, whose events show its call; else its transcript does. */
+  async function answer(body, here = true) {
     const id = body && typeof body.sessionId === 'string' ? body.sessionId : '';
     const want = {
       title: body && typeof body.title === 'string' ? body.title : '',
@@ -186,9 +267,22 @@ function createRetitles(deps) {
       suggest: !!body && body.suggest === true,
     };
     if (!spec.session.test(id)) return refused(`the request names no ${spec.agent} conversation`);
-    for (let waited = 0; !called(id, want) && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
-    if (!called(id, want)) return refused('this window did not see the conversation ask for that title itself');
-    calls.set(id, (calls.get(id) || []).filter((c) => !same(c, want)));
+    let seen = null;
+    if (here) {
+      for (let waited = 0; !called(id, want) && waited < confirmMs && !gone; waited += CONFIRM_POLL_MS) await sleep(CONFIRM_POLL_MS);
+      if (!called(id, want)) return refused('this window did not see the conversation ask for that title itself');
+      calls.set(id, (calls.get(id) || []).filter((c) => !same(c, want)));
+    } else {
+      const file = transcriptOf(id);
+      seen = file ? transcriptCall(file, want, { now: now(), used }) : null;
+      for (const ms of ranRetries) {
+        if (seen || !file || gone) break;
+        await sleep(ms);
+        seen = transcriptCall(file, want, { now: now(), used });
+      }
+      if (!seen) return refused('the conversation\'s transcript has no retitle.py command with this title in the last 5 minutes');
+      used.add(seen.id);
+    }
     const title = cleanTitle(want.title, deps.strip);
     if (!title) return refused('the title is empty once its marks are taken off');
     if (want.asked && want.suggest) return refused('asked and suggest cannot be used together');
@@ -196,7 +290,7 @@ function createRetitles(deps) {
     if (want.asked) {
       const tooWide = titles.checkWidth(title);
       if (tooWide) return refused(tooWide);
-      const at = lastTyped.get(id) || 0;
+      const at = here ? lastTyped.get(id) || 0 : seen.typedAt;
       if (!at || now() - at > ASKED_MS) return refused(NOT_ASKED);
       if ((await stored(id)) === title) return { outcome: 'done', reason: '', title };
       return renamed(id, title, 'user');
@@ -233,12 +327,20 @@ function createRetitles(deps) {
     const dir = folder();
     let body = null;
     try { body = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (_) { return; }
-    if (!body || body.format !== FORMAT || body.agent !== spec.agent || !openIds().has(body.sessionId)) return;
+    if (!body || body.format !== FORMAT || body.agent !== spec.agent) return;
+    const here = openIds().has(body.sessionId);
+    if (!here) {
+      if (!others) return;
+      const t = now();
+      if (!firstSeen.has(name)) firstSeen.set(name, t);
+      if (t - firstSeen.get(name) < OTHERS_WAIT_MS) return;
+    }
+    firstSeen.delete(name);
     const claimed = path.join(dir, `${m[1]}.claimed`);
     busy.add(name);
     try {
       try { fs.renameSync(path.join(dir, name), claimed); } catch (_) { return; }
-      const r = await answer(body);
+      const r = await answer(body, here);
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
       try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }
@@ -258,11 +360,13 @@ function createRetitles(deps) {
         try { if (now() - fs.statSync(file).mtimeMs > LEFTOVER_MS) fs.unlinkSync(file); } catch (_) { /* gone */ }
       }
     }
+    for (const k of [...firstSeen.keys()]) if (!names.includes(k)) firstSeen.delete(k);
   }
 
-  /* Starts or stops reading the folder, which happens only while a conversation is open here; call it when that changes. */
+  /* Starts or stops reading the folder, which happens while a conversation is open here, and for Claude Code with
+     transcriptOf all the time; call it when that changes. */
   function opened() {
-    const want = !gone && openIds().size > 0;
+    const want = !gone && (others || openIds().size > 0);
     if (want && !timer) {
       timer = setInterval(scan, pollMs);
       if (timer.unref) timer.unref();
@@ -289,4 +393,4 @@ function createRetitles(deps) {
   };
 }
 
-module.exports = { createRetitles, commandCalls, cleanTitle, DIR, ASKED_MS };
+module.exports = { createRetitles, commandCalls, cleanTitle, transcriptCall, DIR, ASKED_MS, OTHERS_WAIT_MS, HELD };
