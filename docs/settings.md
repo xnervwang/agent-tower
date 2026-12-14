@@ -39,6 +39,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.rememberModelPerConversation` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.rememberEffortPerConversation` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.claude.usePythonEnvironment` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |

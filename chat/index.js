@@ -2139,6 +2139,8 @@ function start(context, log, gate, channel, core) {
   /* The Claude Code engine's editor tools: this window answers for the conversations its chat pages show. */
   subs.push(require('./src/host/claude-ide').answerEditorRequests({ vscode, engine: () => backend.engine('claude'),
     shows: (id) => [...chats].some((c) => c.conversation && c.conversation.id === id), log }));
+  /* The Python environments of this window's folders, for the programs the Claude Code engine starts. */
+  subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
