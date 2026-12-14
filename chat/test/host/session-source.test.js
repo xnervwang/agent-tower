@@ -13,12 +13,18 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
   const index = {
-    list: async ({ folders }) => { calls.push(['list', folders]); if (listError && listError.current) throw listError.current; return records.filter((r) => folders.some((f) => r.cwd === f || r.cwd.startsWith(`${f}/`))); },
+    list: async ({ folders }) => {
+      calls.push(['list', folders]);
+      if (firstRead && !firstRead.done) { await firstRead.gate; firstRead.done = true; }
+      if (listError && listError.current) throw listError.current;
+      return records.filter((r) => folders.some((f) => r.cwd === f || r.cwd.startsWith(`${f}/`)));
+    },
+    ...(firstRead ? { readStamp: () => (firstRead.done ? 's1' : '') } : {}),
     all: async () => records,
     stamp: async () => (db ? db.stamp : 's1'),
     ...(db ? { holding: async () => db.holding, othersReading: async () => db.theirs || '' } : {}),
@@ -247,6 +253,32 @@ test('a conversation this window had open is listed from what it knew until Open
   assert.deepEqual([by.ses_new.title, by.ses_new.lastReplyAt], ['From OpenCode', 1500], 'once the records have it, they give its row, with the newer reply time');
   records.pop();
   assert.deepEqual(await ids(), ['ses_old'], 'and the window\'s copy is gone: a record that goes is not brought back');
+});
+
+test('the first reading of the records does not hold back the conversations this window knows; the list reads again once it is done', async () => {
+  let open;
+  const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
+  const here = { ses_mine: { sessionId: 'ses_mine', title: 'Mine', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 } };
+  const { source } = setup({ records: [rec('ses_other')], here, withIds: true, firstRead });
+  let told = 0;
+  source.onDidChangeSessions(() => told++);
+  const t0 = Date.now();
+  const early = (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId);
+  assert.deepEqual(early, ['ses_mine'], 'its own conversation, without the records');
+  assert.ok(Date.now() - t0 < 5000);
+  const before = told;
+  open();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(told > before, 'the end of the reading is told');
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort(), ['ses_mine', 'ses_other']);
+});
+
+test('with nothing of its own to show, the first reading is waited for', async () => {
+  let open;
+  const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
+  const { source } = setup({ records: [rec('ses_other')], here: {}, withIds: true, firstRead });
+  setTimeout(() => open(), 1800);
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_other']);
 });
 
 test('a closed conversation not in the records is listed for a quarter of an hour at most', async () => {

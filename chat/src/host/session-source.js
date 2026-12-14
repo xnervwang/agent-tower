@@ -48,6 +48,9 @@ const DB_POLL_MS = 3000;
 /* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
    records do not have it yet. */
 const KEEP_CLOSED_MS = 15 * 60e3;
+/* How long the first reading of OpenCode's records in this window may hold back the rows of the conversations this
+   window knows: that reading can take as long as starting a private OpenCode (session-index.js). */
+const FIRST_WAIT_MS = 1500;
 const ACCOUNT_MS = 5000;
 
 function emitter() {
@@ -431,15 +434,29 @@ function createSessionSource(deps) {
     if (!reading.at) await rescan().catch(() => {});
     const { dirs, trees } = await scope(folders);
     let records;
-    try { records = await deps.index.list({ folders: dirs, fresh: takeOwn() }); } catch (e) {
-      if (noteFailure(e)) return [];
-      throw e;
+    const read = deps.index.list({ folders: dirs, fresh: takeOwn() });
+    let early = false;
+    const ownIds = typeof deps.manager.ids === 'function' ? deps.manager.ids() : [];
+    if ((lastHere.size || ownIds.length) && typeof deps.index.readStamp === 'function' && !deps.index.readStamp()) {
+      /* The first reading here: the conversations this window knows are listed without waiting for it, and the list
+         reads again once it is done. */
+      const quick = await Promise.race([read.then((r) => ({ r }), (e) => ({ e })), new Promise((done) => { setTimeout(() => done(null), FIRST_WAIT_MS); })]);
+      if (!quick) { early = true; records = []; read.then(() => fire(), () => fire()); }
+      else if (quick.e) { if (noteFailure(quick.e)) return []; throw quick.e; }
+      else records = quick.r;
+    } else {
+      try { records = await read; } catch (e) {
+        if (noteFailure(e)) return [];
+        throw e;
+      }
     }
-    setNotice(null);
-    /* No statistics were read while OpenCode was too old; clearing account.at makes Account & usage read them when it
-       next asks. */
-    if (missing || old) { if (old) account.at = 0; missing = false; old = ''; retellAccount(); }
-    if (typeof deps.noted === 'function') { try { deps.noted(records); } catch (e) { log(`noting OpenCode's records failed: ${e.message}`); } }
+    if (!early) {
+      setNotice(null);
+      /* No statistics were read while OpenCode was too old; clearing account.at makes Account & usage read them when it
+         next asks. */
+      if (missing || old) { if (old) account.at = 0; missing = false; old = ''; retellAccount(); }
+      if (typeof deps.noted === 'function') { try { deps.noted(records); } catch (e) { log(`noting OpenCode's records failed: ${e.message}`); } }
+    }
     const known = deps.elsewhere.noteRuns(records, reading);
     const far = await others();
     const hosted = await hostRuns();
