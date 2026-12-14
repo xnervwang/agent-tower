@@ -5904,7 +5904,8 @@
     for (const [id, sel] of Object.entries(optionSels)) {
       if (id === 'mode' && AGENT === 'OpenCode' && applyMode()) continue;
       const o = byId.get(id);
-      const values = o && Array.isArray(o.values) ? o.values : [];
+      /* A Claude Code conversation's modes in Claude Code's words, each with its line in its tooltip. */
+      const values = id === 'mode' && AGENT === 'Claude Code' && o ? C.claudeModes(o.values, o.value) : o && Array.isArray(o.values) ? o.values : [];
       sel.hidden = !values.length;
       if (!values.length) { sel.replaceChildren(); continue; }
       sel.replaceChildren(...values.map((v) => {
@@ -5918,7 +5919,7 @@
       sel.value = value;
       sel.dataset.current = value;
       const shown = values.find((v) => v.value === value);
-      sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
+      sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}${shown && shown.description && AGENT === 'Claude Code' ? `. ${shown.description}` : ''}`;
       if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
     }
     /* The effort is picked in the model list's popup and named on the model pill. */

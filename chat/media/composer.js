@@ -205,6 +205,22 @@
     return { entries, value };
   }
 
+  /* A Claude Code conversation's permission modes as Claude Code's panel names them, each with the line it puts under
+     its name, in the engine's order; Bypass permissions only while it is the mode, as the panel lists it only where it
+     can be chosen. `values` are the mode option's values ({ value, name }). */
+  const CLAUDE_MODES = Object.freeze({
+    default: ['Manual', 'Asks before edits and most commands'],
+    acceptEdits: ['Accept edits', 'Edits and deletes project files without asking'],
+    plan: ['Plan', 'Explores and presents a plan before editing'],
+    auto: ['Auto', 'Runs what it judges lower-risk, blocks the rest, rarely asks'],
+    dontAsk: ['Don\u2019t ask', 'Denies actions that need approval'],
+    bypassPermissions: ['Bypass permissions', 'Runs even dangerous commands without asking'],
+  });
+  function claudeModes(values, current) {
+    return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string' && (v.value !== 'bypassPermissions' || v.value === current))
+      .map((v) => (CLAUDE_MODES[v.value] ? { value: v.value, name: CLAUDE_MODES[v.value][0], description: CLAUDE_MODES[v.value][1] } : { ...v }));
+  }
+
   /*
    * The pill under the message box for what the editor offers, `ctx` being { selection, file }, each null or { key,
    * label, ... }: { item: { kind, ...ctx entry }, goes } or null. In order of preference it shows the
@@ -580,5 +596,5 @@
   }
 
   return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort,
-    mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
+    mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, claudeModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));
