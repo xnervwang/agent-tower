@@ -206,6 +206,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Install the Work Plan Plugin into Codex** | Installs Agent Tower's work plan plugin into Codex |
 | **Stop Loading the Work Plan Plugin in Codex** | Has Codex stop loading that plugin, which stays installed |
 | **Trust the Work Plan Hooks in Codex** | Trusts the plugin's hooks after showing which ones |
+| **Install the Work Plan Plugin into Claude Code** | Installs Agent Tower's work plan plugin into Claude Code, or has Claude Code load it again |
+| **Stop Loading the Work Plan Plugin in Claude Code** | Has Claude Code stop loading that plugin, after asking; the plans stay |
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

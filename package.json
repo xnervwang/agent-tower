@@ -325,6 +325,16 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.installClaudeWorkPlanPlugin",
+        "title": "Install the Work Plan Plugin into Claude Code",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.stopLoadingClaudeWorkPlanPlugin",
+        "title": "Stop Loading the Work Plan Plugin in Claude Code",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.showMcpServers",
         "title": "Show MCP Servers",
         "category": "Agent Tower"
@@ -773,6 +783,14 @@
         {
           "command": "agentTower.chat.trustCodexWorkPlanHooks",
           "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.installClaudeWorkPlanPlugin",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.stopLoadingClaudeWorkPlanPlugin",
+          "when": "isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showMcpServers",
