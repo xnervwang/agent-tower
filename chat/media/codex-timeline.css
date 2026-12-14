@@ -19,16 +19,17 @@ body.cx-tl #log details.reasoning.tl {
   padding-top: 5px;
   padding-bottom: 5px;
 }
-/* A call's row has no time of its own; a reply's text keeps its time and figures, without the turn's duration, which
-   its Worked for line says, and without the delay after your message. */
+/* A call's row has no time of its own; a reply's text keeps its time and figures, without the delay after your
+   message, and without the turn's duration where its Worked for line says it (codex-timeline.js marks the figures of a
+   turn without one cx-own-dur). */
 body.cx-tl #log .tool.cx-call > .meta,
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
 body.cx-tl #log .plan-card > .meta,
 body.cx-tl #log details.reasoning .time,
 body.cx-tl #log .elapsed,
-body.cx-tl #log .figures .dur,
-body.cx-tl #log .figures .dur-sep {
+body.cx-tl #log .figures:not(.cx-own-dur) .dur,
+body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
   display: none;
 }
 /* Codex's page shows neither the reasoning's raw text nor a row for it. */
@@ -55,16 +56,53 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
   color: var(--muted);
   white-space: nowrap;
 }
+/* The icon before a row, as Codex's page draws it: in the middle of a 16px cell, 8px before the words (the 6px gap of
+   the rows and lines, and 2px more). */
 .cx-row-icon {
   flex: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   align-self: center;
   width: 16px;
+  margin-right: 2px;
   color: var(--muted);
 }
 .cx-row-icon .codicon {
   font-size: 14px;
+}
+/* A row or line Codex's page draws without an icon starts its words where the icon would stand. */
+.cx-row-icon[hidden] {
+  display: none;
+}
+
+/* A running line's words shimmer, as Codex's page has a running group's line (and a command running by itself, which
+   heads a group of its own there): at once and then every 3 s a light band passes over them from left to right in 1 s,
+   in 48 steps, the words grey under it and whiter where it is. The band is 0.5 of the words' width, whitest over its
+   middle tenth, and passes from wholly before them to wholly after; the light is Codex's (white at 75%). Not where
+   motion is reduced, whether by the system or by VS Code's own setting. */
+@keyframes cx-sweep {
+  0% { background-position-x: 87.5%; }
+  33.333% { background-position-x: 0%; }
+  100% { background-position-x: 0%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .cx-shimmer {
+    --cx-shine: color-mix(in srgb, var(--muted) 25%, #fff);
+    background-image: linear-gradient(90deg, var(--muted) 41.667%, var(--cx-shine) 48.333%, var(--cx-shine) 51.667%, var(--muted) 58.333%);
+    background-size: 300% 100%;
+    background-repeat: no-repeat;
+    background-position: 87.5% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: cx-sweep 3s steps(48, end) infinite;
+  }
+  body:not(.vscode-reduce-motion) .cx-line-label.cx-shimmer,
+  body:not(.vscode-reduce-motion) .cx-shimmer .tool-name,
+  body:not(.vscode-reduce-motion) .cx-shimmer .tool-summary,
+  body:not(.vscode-reduce-motion) .cx-shimmer .cx-after {
+    color: transparent !important;
+  }
 }
 
 /* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
