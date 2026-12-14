@@ -514,6 +514,18 @@ test('in a Claude Code conversation the window Claude Code reports replaces the 
   assert.equal(vm.head(again).contextWindow, 1000000, 'which the list naming the model again with its guess does not take back');
 });
 
+test('a Claude Code turn with no usage of its own, after one that has it, takes neither its context nor the cost so far', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: T0 }, T0);
+  s = vm.reduce(s, { type: 'usage', input: 10, output: 5, contextUsed: 40000, costUsd: 0.25 }, T0 + 1000);
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 2000 }, T0 + 2000);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't2', at: T0 + 3000 }, T0 + 3000);
+  s = vm.reduce(s, { type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: T0 + 4000 }, T0 + 4000);
+  const [first, second] = s.items.filter((i) => i.kind === 'figures');
+  assert.deepEqual([first.contextUsed, first.costUsd], [40000, 0.25], 'the turn with usage shows its own');
+  assert.deepEqual([second.contextUsed, second.costUsd], [0, null], 'the one without shows neither');
+});
+
 test('a message of images or selections alone shows as queued, and leaves the queue when it arrives', () => {
   let s = run([
     { type: 'turnStart', turnId: 't1', at: T0 },
