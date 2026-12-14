@@ -292,7 +292,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     const msg = await api.next((m) => m.type === 'user');
     await turn(api, msg);
   }, answers);
-  const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config }, storageDir: store, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], log: () => {}, spawn: fake.spawn });
+  /* The program is a file that is there, which a conversation checks before a start; the fake spawn runs the turns. */
+  const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: config }, storageDir: store, channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }], log: () => {}, spawn: fake.spawn });
   eq(['listPlugins', 'setUserDialogs'].map((n) => engine.remoteCalls.includes(n) && typeof engine[n] === 'function'), [true, true], 'the engine lets a window list the plugins and name the dialogs it draws');
   eq(await engine.setUserDialogs(['auto_mode_server_fallback', 'made_up']), ['auto_mode_server_fallback'], 'only the dialog kinds the engine can put are kept');
   const c = await engine.createSession(work, {});
