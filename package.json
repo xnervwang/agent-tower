@@ -1935,7 +1935,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode and Claude Code conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. On Windows, Claude Code conversations still run in the window. When off, both run in the window and stop with it. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), OpenCode, Claude Code and Codex conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, all three run in the window and stop with it. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
