@@ -18,6 +18,7 @@ const path = require('path');
 const url = require('url');
 const paths = require('../paths');
 const ownId = require('../host/source-id');
+const pythons = require('../claude-workplan/pythons');
 
 const PLUGIN_ID = 'agent-work-plan';
 /* An OpenCode session id, on 1.x and 2.x alike; the plugin and the shared scripts name plans by it. */
@@ -98,7 +99,8 @@ function installPlugin({ root = paths.root(), source = sourceFile() } = {}) {
 
 /*
  * Copies the shared scripts (every *.py file directly in `source`) into scriptsDir(root). Files only there are left:
- * the plugin runs scripts by name, and launcher.json there is written by whoever finds Python. Returns
+ * the plugin runs scripts by name, and each machine's Python record in pythons/ there is written by whoever finds
+ * Python on that machine (writeLauncher). Returns
  * { dir, changed: [names written] }.
  */
 function installScripts({ root = paths.root(), source }) {
@@ -266,13 +268,18 @@ function removeScratch(sessionId, root = paths.root()) {
 }
 
 /*
- * Tells the plugin which Python to start, in launcher.json beside the scripts: `python` is the result of findPython in
- * src/shared/python-runtime.js. Its full path is written, since OpenCode starts it without a shell. Returns whether the
- * file changed.
+ * Tells the plugin which Python to start on this machine: `python` is the result of findPython in
+ * src/shared/python-runtime.js. Several machines can share one home folder (a home on NFS), and with it this folder,
+ * while each has its own Python, so each machine writes a record of its own beside the scripts, pythons/<machine>, as
+ * chat/src/claude-workplan/pythons.js writes them for Claude Code's plugin (`machine` is its machineName()). The
+ * record names the Python's full path both as the command and as the words that start it, since OpenCode starts it
+ * without a shell; the plugin (opencode-plugin/agent-work-plan/index.js launcher()) and the scripts
+ * (plan_common.py launcher()) read the record of the machine they run on. Returns whether the record changed.
  */
-function writeLauncher(python, dir = scriptsDir()) {
+function writeLauncher(python, dir = scriptsDir(), machine = pythons.machineName()) {
   if (!python || !python.executable) return false;
-  return writeIfDifferent(path.join(dir, 'launcher.json'), Buffer.from(`${JSON.stringify({ row: [python.executable] })}\n`));
+  const exe = String(python.executable);
+  return pythons.writeRecord(dir, machine, { launcher: [exe], executable: exe });
 }
 
 module.exports = {

@@ -17,7 +17,8 @@
  *                 agentTower.chat.replyImages is: the chat page draws the local images a reply links. Written at
  *                 activation and on every change of those settings and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
- *   launcher.json the Python found (src/shared/python-runtime.js). With none, the plugin adds nothing, and a row above
+ *   pythons/<machine> the Python this machine found (src/shared/python-runtime.js), one record per machine sharing
+ *                 the home folder (src/workplan writeLauncher). With none, the plugin adds nothing, and a row above
  *                 the plan says so; on Windows python.org's build is offered once per machine and Python version
  *                 (src/shared/python-offer.js).
  *   OpenCode 1    keeps no plan. The user hears it once per workspace and OpenCode version (a reload starts a new
@@ -119,7 +120,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     try { found = await find(undefined, tried); } catch (e) { log(`looking for Python failed: ${e.message}`); }
     python = found;
     if (found) {
-      try { workplan.writeLauncher(found); } catch (e) { log(`writing launcher.json failed: ${e.message}`); }
+      try { workplan.writeLauncher(found); } catch (e) { log(`writing this machine's Python record failed: ${e.message}`); }
       log(`work plan Python: ${found.executable} (${found.version})`);
       pythonProblem = null;
     } else {
