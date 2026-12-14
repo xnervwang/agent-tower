@@ -171,6 +171,18 @@ test('listConversations gives the protocol fields', async () => {
   assert.deepStrictEqual(ap.toConversation({ sessionId: A, activity: 'waiting' }).waitingFor, { kind: 'permission' });
 });
 
+test('with goesOn, each conversation says it outlives its page; without, none does', async () => {
+  const rows = { [A]: { sessionId: A, title: 'Fix the build', cwd: '/w', activity: 'working', unseen: false, lastActiveAt: 30, running: true } };
+  const asked = [];
+  const kept = make(fakeManager(rows), { goesOn: (id) => { asked.push(id); return true; } });
+  assert.strictEqual((await kept.source.listConversations())[0].outlivesPage, true);
+  assert.deepStrictEqual(asked, [A]);
+  const plain = make(fakeManager(rows));
+  assert.strictEqual('outlivesPage' in (await plain.source.listConversations())[0], false);
+  const broken = make(fakeManager(rows), { goesOn: () => { throw new Error('gone'); } });
+  assert.strictEqual('outlivesPage' in (await broken.source.listConversations())[0], false, 'a goesOn that throws says nothing');
+});
+
 test('listConversations and listAllConversations give a supervisor steward true by this window\'s reading of the table', async () => {
   const rows = {
     [A]: { sessionId: A, title: 'Lead', cwd: '/w', activity: 'stopped', unseen: false, lastActiveAt: 3, running: true },

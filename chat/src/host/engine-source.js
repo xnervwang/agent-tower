@@ -49,7 +49,8 @@
  * instead (the core's offerChatPages(), chatPages() for that extension): the conversations shown in a chat tab of this
  * window, a message sent into one as the user's, bringing its tab to the front, and closing it. A message to a conversation waiting for an
  * approval or an answer is not sent, and says so with `waiting`; a tab whose conversation is working, waiting or running
- * background work is closed only when confirmed, and its refusal says which with `busy`.
+ * background work is closed only when confirmed, and its refusal says which with `busy`, unless the conversation goes on
+ * without it (deps.goesOn): then closing it ends nothing, and its conversations say so with `outlivesPage`.
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -58,6 +59,8 @@
  *                           channels() and program(), for the notice)
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
  *                           onDidChange
+ *   goesOn(id)              optional: whether the conversation goes on with no page of it in this window, as one in the
+ *                           conversation host does (src/host/session-manager.js)
  *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
  *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
@@ -339,6 +342,9 @@ function createEngineSource(agent, deps) {
 
   const mine = (id) => { try { return !!id && deps.backend.engineOf(id) === agent.engine; } catch (_) { return false; } };
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
+  /* Closing its page ends nothing of a conversation that goes on without it. */
+  const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
+  const conversationOf = (s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
@@ -546,13 +552,13 @@ function createEngineSource(agent, deps) {
   }
 
   /* Closes the chat tab of a conversation shown here; one that is working, waiting or running background work only when
-     `confirmed`. */
+     `confirmed`, unless it goes on without its tab. */
   async function closeTab(sessionId, { confirmed = false } = {}) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!source.shows(sessionId)) return { outcome: 'notReceived', reason: 'no chat tab in this window shows the conversation' };
     const s = snapshotOf(sessionId) || {};
     const busy = s.activity === 'background' ? 'running background work' : s.activity === 'waiting' ? 'waiting for an answer' : s.activity === 'working' ? 'working' : '';
-    if (busy && !confirmed) return { outcome: 'refused', reason: `it is ${busy}`, busy };
+    if (busy && !confirmed && !outlives(sessionId)) return { outcome: 'refused', reason: `it is ${busy}`, busy };
     if (typeof deps.closeTabs !== 'function') return { outcome: 'notReceived', reason: 'this window cannot close a chat tab' };
     try { await deps.closeTabs(sessionId); } catch (e) { return { outcome: 'uncertain', reason: 'closing the tab failed: ' + String((e && e.message) || e).slice(0, 200) }; }
     return { outcome: 'submitted', reason: '' };
@@ -594,7 +600,7 @@ function createEngineSource(agent, deps) {
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
     async listConversations() {
-      const here = open().map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; });
+      const here = open().map(conversationOf);
       const seen = new Set(here.map((c) => c.sessionId));
       const dir = planDir();
       for (const r of lastRows) {
@@ -843,8 +849,7 @@ function createEngineSource(agent, deps) {
     isFocused: (sessionId) => source.isFocused(sessionId),
     shownIn: (sessionId) => source.shownIn(sessionId),
     canDeliver: (sessionId) => source.canDeliver(sessionId),
-    conversations: () => open().filter((s) => source.shows(s.sessionId))
-      .map((s) => { const c = toConversation(s); if (stewardOf(s.sessionId)) c.steward = true; return c; }),
+    conversations: () => open().filter((s) => source.shows(s.sessionId)).map(conversationOf),
     sessionRows: (args) => {
       const folders = args && Array.isArray(args.folders) ? args.folders : [];
       return open().filter((s) => source.shows(s.sessionId) && (!folders.length || folders.some((f) => within(s.cwd, f))))

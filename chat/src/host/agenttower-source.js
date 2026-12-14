@@ -151,6 +151,9 @@ function emitter() {
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
  *                      having shown it since VS Code restored it behind another, and Promise<boolean>: bring that tab to
  *                      the front, which opens the conversation. Such a conversation can take a message, loaded first
+ *   goesOn(id)         optional: whether the conversation goes on with no page of it in this window, as one in the
+ *                      conversation host does; its Conversation then has `outlivesPage`, and a close of its tab is not
+ *                      held back for its work
  *   sidebarFront()     optional: the conversation the sidebar shows while it is on the screen, or ''. With it, the one in
  *                      front while no tab is active is that one; without it, the one of the latest focus report, which
  *                      a closed tab or a hidden sidebar leaves behind
@@ -237,7 +240,10 @@ function createAgentTowerSource(deps) {
   const hiddenId = (id) => { try { return deps.hidden ? deps.hidden(id) === true : false; } catch (_) { return false; } };
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const ownsId = (id) => { try { return typeof deps.isOwn !== 'function' || deps.isOwn(id) !== false; } catch (_) { return true; } };
-  const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId)).map((x) => toConversation(x, stewardOf(x.sessionId)));
+  /* Closing its page ends nothing of a conversation that goes on without it (deps.goesOn). */
+  const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
+  const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId))
+    .map((x) => { const c = toConversation(x, stewardOf(x.sessionId)); if (outlives(x.sessionId)) c.outlivesPage = true; return c; });
   const crowned = (c) => {
     const out = { ...c };
     delete out.steward;
