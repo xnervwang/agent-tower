@@ -120,3 +120,8 @@ test('a task\'s end with its parts is drawn as the Claude Code panel draws it: w
   assert.match(CSS, /\.notice\.level-info:has\(> \.task-line\) \{\n\s*display: flow-root;\n\s*font-style: normal;/);
   assert.match(CSS, /\.notice \.task-end \{\n\s*float: right;/);
 });
+
+test("a scheduled prompt's badge is on a line of its own at the top of its box, as Claude Code Plus heads it", () => {
+  assert.match(CSS, /\.msg\.user\.fired \.meta \.wake-badge \{\n\s*order: -2;\n\s*margin-left: 0;/);
+  assert.match(CSS, /\.msg\.user\.fired \.meta:has\(> \.wake-badge\)::before \{\n\s*content: '';\n\s*order: -1;\n\s*flex-basis: 100%;/);
+});

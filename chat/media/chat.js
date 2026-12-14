@@ -361,7 +361,7 @@
   function badgeWords(lang, title) {
     const name = String(title || '').trim();
     if (lang === 'zh') {
-      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管 ↗',
+      return { full: name ? `主管「${name}」的指示` : '主管的指示', short: name || '主管', open: '打开主管对话 ↗',
         tip: `${name ? `主管「${name}」` : '主管'}给这个对话的指示，点击打开主管对话` };
     }
     return { full: name ? `Instruction from supervisor ${name}` : 'Instruction from a supervisor', short: name || 'Supervisor',
