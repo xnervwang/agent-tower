@@ -353,6 +353,7 @@ function answerFromDiff(uri, decision) {
   const d = openDiffs.get(key);
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
+  if (input) d.panel.showReviewed(d.requestId);
   forgetDiffs(d.panel, d.requestId);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision))).catch((err) => d.panel.showError(err));
   return true;
@@ -802,6 +803,11 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  /* Request `requestId`, allowed with some of its diff's changes rejected, and its call's row show the change made. */
+  showReviewed(requestId) {
+    for (const v of reviews.values()) if (v.panel === this && v.requestId === requestId) this.dispatch({ type: 'ui.reviewed', requestId, after: v.review.text });
+  }
+
   /* The tool request `requestId` asks for, as its card has it; '' for none. */
   requestTool(requestId) {
     const itemId = this.state.pending[requestId];
@@ -1909,6 +1915,7 @@ ${hl}<script src="${media('kit.js')}"></script>
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          if (input) this.showReviewed(requestId);
           Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
             : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));

@@ -147,6 +147,8 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
     panel.fromPage({ type: 'permission', requestId: 'r1', decision: 'allowOnce' });
     await settle();
     assert.deepEqual(responses.pop(), ['r1', 'allowOnce', { input: { old_string: BEFORE, new_string: 'a\nB\nc\nd\ne\nf\ng\nh\n' } }]);
+    const card = chat.state.items.find((it) => it.kind === 'permission' && it.requestId === 'r1');
+    assert.deepEqual(card.change.rows.filter((r) => r.k !== ' ' && r.k !== '~').map((r) => `${r.k}${r.t}`), ['-b', '+B', '+h'], 'the request shows the change made, without the one rejected');
     conversation.emit({ type: 'permissionSettled', requestId: 'r1', decision: 'allowOnce' });
     await settle();
     assert.equal(ui.live().length, 0, 'an answered request leaves no bars');
