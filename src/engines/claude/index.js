@@ -361,6 +361,15 @@ function createEngine(ctx = {}) {
       watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
     }
   };
+  /* When the window's settings for Claude Code change, each open conversation says its options again. */
+  let settingsSub = null;
+  if (typeof ctx.onDidChangeSettings === 'function') {
+    try {
+      settingsSub = ctx.onDidChangeSettings(() => {
+        for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') c.settingsChanged(); } catch (_) { /* the next options change says it */ } }
+      });
+    } catch (_) { settingsSub = null; }
+  }
   /* The conversations open here that run no turn get the turns another process added (conversation.js catchUp), one
      look at a time each. */
   const catching = new Set();
@@ -572,7 +581,10 @@ function createEngine(ctx = {}) {
     statusRows: async () => {
       const f = programAndPlace({ env });
       const own = statusLines(f, f.file ? await versionOf(f.file) : '');
-      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir))]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
+      let settings = {};
+      try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }
+      const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};
+      try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir), notices)]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
     },
     loginArgs: ['auth', 'login'],
     program,
@@ -838,6 +850,7 @@ function createEngine(ctx = {}) {
     },
     onDidChangeAccountInfo: (fn) => account.onDidChangeAccountInfo(fn),
     dispose: async () => {
+      if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
       open.clear();
       listeners.clear();

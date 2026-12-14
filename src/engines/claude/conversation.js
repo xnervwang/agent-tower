@@ -1389,6 +1389,10 @@ function createConversation(opts) {
     child.onExit(() => clearTimeout(t));
   };
 
+  /* The window's settings for Claude Code changed (ctx.onDidChangeSettings): the options say again what they offer
+     now, such as Bypass permissions as allowDangerouslySkipPermissions allows it. */
+  conv.settingsChanged = () => { emit({ type: 'options', options: conv.options() }); };
+
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
   conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
