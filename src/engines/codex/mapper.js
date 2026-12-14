@@ -799,6 +799,9 @@ function sessionInfoOf(t) {
     kind: origin.kind,
   };
   if (origin.parentId) info.parentId = origin.parentId;
+  /* Codex has named it, from its first message or by a rename; its title is otherwise the start of that message. When
+     it did is the row's namedAt (items.js, from Codex's session index). */
+  if (typeof t.name === 'string' && t.name.trim()) info.named = true;
   const branch = t.gitInfo && typeof t.gitInfo.branch === 'string' ? t.gitInfo.branch : '';
   if (branch) info.branch = branch.slice(0, 200);
   if (waiting) info.waitingFor = { kind: waiting, tool: '' };

@@ -82,6 +82,10 @@ function normInfo(s) {
   if (['user', 'background', 'subagent'].includes(s.kind)) out.kind = s.kind;
   for (const k of ['parentId', 'branch', 'worktree']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
   if (s.unseen === true) out.unseen = true;
+  /* Whether Codex has named the conversation, and when it did (src/engines/codex/items.js), for who gave it its title
+     (src/host/codex-titles.js). */
+  if (s.named === true) out.named = true;
+  if (num(s.namedAt)) out.namedAt = num(s.namedAt);
   if (s.goal && typeof s.goal === 'object' && typeof s.goal.status === 'string') out.goal = s.goal;
   if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
   /* How many processes have it open, when more than one (src/engines/claude/index.js). */
