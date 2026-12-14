@@ -612,6 +612,8 @@ function createEngine(ctx = {}) {
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
         const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
+        if (s.titleFrom) row.titleFrom = s.titleFrom;
         if (kind === 'background') row.kind = 'background';
         /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
