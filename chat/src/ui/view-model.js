@@ -751,7 +751,8 @@ function endTurn(s, ev, at) {
   }
   const used = turn.contextUsed != null ? turn.contextUsed : s.contextUsed;
   const figures = {
-    durationMs: Math.max(0, at - turn.startedAt),
+    /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
+    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
     contextUsed: used || 0,
     contextWindow: turn.contextWindow,
     contextPct: contextPct(used, turn.contextWindow),

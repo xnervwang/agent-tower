@@ -19,6 +19,9 @@ const clip = (s, n = TEXT_MAX) => (typeof s === 'string' && s.length > n ? `${s.
 const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 /* Thread and turn times from Codex are in seconds; item times (startedAtMs, completedAtMs) are in milliseconds. */
 const secondsToMs = (v) => { const n = ms(v); return n && n < 1e11 ? n * 1000 : n; };
+/* How long a turn took as Codex measured it (Turn.durationMs), which a turnEnd carries for the time its Worked for line
+   says: its start and end are whole seconds. */
+const durationOf = (turn) => (turn && turn.durationMs != null && Number.isFinite(Number(turn.durationMs)) && Number(turn.durationMs) >= 0 ? { durationMs: Math.round(Number(turn.durationMs)) } : {});
 
 const ERROR_KIND = {
   contextWindowExceeded: 'contextTooLong',
@@ -530,7 +533,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         const turn = p.turn || {};
         runningTurns.delete(String(turn.id || turnId));
         const reason = stopReasonOf(turn);
-        const ev = { type: 'turnEnd', turnId: String(turn.id || turnId), reason, at };
+        const ev = { type: 'turnEnd', turnId: String(turn.id || turnId), reason, at, ...durationOf(turn) };
         if (reason === 'error') ev.error = errorOf(turn.error);
         const runs = tracker.hookRuns(ev.turnId);
         if (runs.length) ev.hookRuns = runs;
@@ -745,7 +748,7 @@ function historyEvents(thread) {
     for (const [tid, p] of last) planEvents(tid, p);
     if (fig && fig.tokenUsage) out.push({ ...usageOf(fig.tokenUsage), ...page.usageDetail(fig.tokenUsage, threadId) });
     if (turn.status !== 'inProgress') {
-      const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt) };
+      const end = { type: 'turnEnd', turnId: String(turn.id || ''), reason: stopReasonOf(turn), at: secondsToMs(turn.completedAt), ...durationOf(turn) };
       if (end.reason === 'error') end.error = errorOf(turn.error);
       out.push(end);
     }

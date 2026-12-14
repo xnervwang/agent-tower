@@ -1311,9 +1311,11 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
+  const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu }) : null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
-  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
+  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
@@ -2348,6 +2350,7 @@
       if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
       setText(entry, 'detailShown', entry.detailPre, detail);
     }
+    if (CT) CT.paintOther(entry, item);
   }
 
   /* A finished compaction's line: in a Claude Code conversation as Claude Code's panel words it, "Compacted · manual ·
@@ -3720,6 +3723,7 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
+        if (CT && item.kind === 'reasoning') CT.paintReasoning(entry, item);
         if (item.text !== entry.text) {
           entry.text = item.text;
           if (streaming(entry)) pace.schedule(entry);
@@ -3836,6 +3840,7 @@
         }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
+        if (CT) CT.paintTool(entry, item);
         break;
       }
       case 'subagent':
@@ -3993,6 +3998,7 @@
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
+    if (CT) CT.paintItem(entry, item);
     const share = C.subagentShare(item);
     const side = P.sideChanged(prev, item, entry.share, share);
     entry.share = share;
@@ -4459,6 +4465,7 @@
     markLines();
     if (CX) CX.paintTimeline();
     schedulePin();
+    if (CT) CT.paintTimeline();
   }
   /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
      where the Claude Code panel puts the row of a turn's folded calls. A click on it shows that turn's rows under it,
@@ -5157,7 +5164,7 @@
   const MAP_TICK_MS = 15000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run', codexExec: 'codex exec' };
+  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
     working: 'Work this conversation started is still running · Click to open the agent map',
@@ -5522,6 +5529,7 @@
     bgSum.textContent = C.mapSummary(m, AGENT);
     /* The whole line too, which a narrow pill cuts short. */
     bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
+    if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     const scrolled = was ? was.scrollTop : 0;
     const focused = bgList.contains(document.activeElement);
@@ -5894,6 +5902,7 @@
   function renderStatus() {
     if (view.focus) tickFocusLines();
     if (CX) CX.tickTimeline();
+    if (CT) CT.tick();
     if (!head || head.status === 'idle') {
       /* Questions the agent left in its reply wait for the next message once the turn is over. */
       const asked = !!head && head.asking > 0;
@@ -5925,7 +5934,7 @@
       const out = ordered.filter((e) => e !== run && e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();
         return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
-      })()).map((e) => ({ name: e.item.name, at: e.item.at }));
+      })()).map((e) => ({ name: CT ? CT.clockName(e.item.name) : e.item.name, at: e.item.at }));
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
       /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
          with the turn's figures, as Codex Plus hides them. */
@@ -7302,6 +7311,7 @@
     back.disabled = m.open !== true;
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
+    if (CT) CT.paintParent(parentBar);
   }
 
   /* ---------- messages from the extension ---------- */
