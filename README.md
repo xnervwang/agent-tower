@@ -1,6 +1,14 @@
 # Agent Tower
 
-Agent Tower is a standalone VS Code extension that runs Claude Code, Codex and OpenCode conversations in its own chat pages, in editor tabs or in the sidebar. The Conversations sidebar lists conversations for all three agents in the current workspace, and the Work plan view shows the plan of the conversation in front and the state of each row. When a conversation needs you, Agent Tower shows a notification and the status bar shows how many conversations need you.
+Agent Tower is a standalone extension for running and managing Claude Code, Codex and OpenCode conversations in VS Code and editors that install extensions from Open VSX. Its chat pages open in editor tabs or in the sidebar, and each agent runs as its own program: `claude`, `codex` or the OpenCode server.
+
+- The Conversations sidebar lists all three agents' conversations for the current workspace in one place. You can start a conversation there.
+- With `agentTower.chat.runInBackground` on (the default), a turn keeps running in Agent Tower's own background process when you close its tab, switch or hide the sidebar conversation, or close the VS Code window. Reopen the conversation to see it in full.
+- Each conversation keeps a work plan. The Work plan view shows the active conversation's rows and their states, such as doing, waiting and done. A bar above the message box counts rows by state and questions waiting for you.
+- The model can ask questions through its work plan. The Conversations panel lists questions across conversations, and the Answer view lets you type and send a reply.
+- Conversations on the same machine can send messages to each other, even across agents. The first line names the sender.
+- A supervisor is a conversation that reads other conversations' work plans and latest replies, passes your words to them and hears when one needs you. Choose the conversations it manages in the Supervisor panel.
+- Agent Tower shows a notification when a conversation needs you. The status bar shows how many conversations need you.
 
 ![The Agent Tower sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 
