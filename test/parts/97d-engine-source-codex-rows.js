@@ -361,8 +361,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const button = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newCodexConversation') || {};
     const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversation') || {};
     eq([button.when, /^navigation@/.test(button.group || ''), ['light', 'dark'].every((t) => cmd.icon && fs.existsSync(path.join(root, cmd.icon[t])))],
-      ['isWorkspaceTrusted && agentTower.chat.codexFound', true, true],
-      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found');
+      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton != 'off' && (config.agentTower.chat.tabBarButton == 'sidebar' || agentTower.chat.newEngine != 'codex')", true, true],
+      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found, unless the setting '
+      + 'turns the bar\'s buttons off or the New Conversation button beside it starts Codex too');
   }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],

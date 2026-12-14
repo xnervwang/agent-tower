@@ -153,6 +153,8 @@ const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
 const OTHER_CHAT = /claudeVSCodePanel/;
 /* Whether the chat pages chime. The footer's button sets it, and it stays on until muted, as in Claude Code Plus. */
 const SOUND_KEY = `${brand.prefix}.sound`;
+/* The agent New Conversation starts now (newEngine), for the editor title bar's buttons. */
+const NEW_ENGINE = `${brand.prefix}.newEngine`;
 /* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
    postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
@@ -1255,14 +1257,26 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
+  /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
+     engine setting does. The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex
+     Conversation button while the New Conversation button beside it starts Codex as well. */
+  function newEngine() {
+    const model = named();
+    const ofModel = model ? engineOfModel(model) : '';
+    return ofModel === 'claude' || ofModel === 'codex' ? ofModel : String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
+  }
+  const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
+  noteNewEngine();
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
+  }));
+
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
     let s;
     const model = named();
-    const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
-    /* A Claude Code or Codex model in the model setting picks its agent; otherwise the engine setting does. A command
-       that names its agent starts that one. */
-    const engine = asked || (ofModel === 'claude' || ofModel === 'codex' ? ofModel : setting);
+    /* A command that names its agent starts that one. */
+    const engine = asked || newEngine();
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
