@@ -151,6 +151,9 @@ function emitter() {
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
  *                      having shown it since VS Code restored it behind another, and Promise<boolean>: bring that tab to
  *                      the front, which opens the conversation. Such a conversation can take a message, loaded first
+ *   sidebarFront()     optional: the conversation the sidebar shows while it is on the screen, or ''. With it, the one in
+ *                      front while no tab is active is that one; without it, the one of the latest focus report, which
+ *                      a closed tab or a hidden sidebar leaves behind
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -173,6 +176,11 @@ function createAgentTowerSource(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   /* The session of the latest focus report; cleared once a tab that is not ours comes to the front. */
   let front = '';
+  /* The conversation in front while no tab is active. */
+  const tablessFront = () => {
+    if (typeof deps.sidebarFront !== 'function') return front;
+    try { return String(deps.sidebarFront() || ''); } catch (_) { return ''; }
+  };
   const deliveries = new Map();
   const canPrefill = typeof deps.prefill === 'function';
 
@@ -268,7 +276,7 @@ function createAgentTowerSource(deps) {
       const tab = activeTab();
       if (tab && isChatTab(tab)) return sessionOfUri(tab.input.uri) === sessionId;
       if (tab) return false;
-      return front === sessionId;
+      return tablessFront() === sessionId;
     },
 
     /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Tower keeps those whose plans
@@ -415,7 +423,7 @@ function createAgentTowerSource(deps) {
     tabsChanged(tab) { if (tab && !isChatTab(tab)) front = ''; },
     refocus() {
       const tab = activeTab();
-      const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : front;
+      const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : tab ? '' : tablessFront();
       if (id && ownsId(id)) focused.fire({ sessionId: id });
     },
     changed() { changed.fire(); },

@@ -104,6 +104,30 @@ test('isFocused follows the active tab, and the last focus report while no tab i
   assert.strictEqual(source.isFocused(''), false);
 });
 
+test('with sidebarFront, the one in front while no tab is active is the sidebar\'s while it is on the screen, not the latest report', () => {
+  let side = '';
+  const made = make(fakeManager(), { sidebarFront: () => side });
+  const { source } = made;
+  const got = [];
+  source.onDidFocus((e) => got.push(e.sessionId));
+  control.setTabs([control.chatTab(A)], 0);
+  made.focus(A);
+  control.setTabs([], -1);
+  assert.strictEqual(source.isFocused(A), false, 'its tab closed: it is not in front, though it was reported last');
+  side = B;
+  assert.strictEqual(source.isFocused(B), true, 'the sidebar shows B');
+  made.refocus();
+  assert.deepStrictEqual(got.slice(-1), [B], 'and a refocus reports it');
+  side = '';
+  assert.strictEqual(source.isFocused(B), false, 'a hidden sidebar shows none');
+  control.setTabs([control.fileTab('/w/a.txt')], 0);
+  side = B;
+  assert.strictEqual(source.isFocused(B), false, 'a tab not ours in front puts the sidebar behind');
+  const before = got.length;
+  made.refocus();
+  assert.strictEqual(got.length, before, 'and a refocus then reports nothing');
+});
+
 test('focus reports and refocus fire onDidFocus', () => {
   const made = make(fakeManager());
   const got = [];

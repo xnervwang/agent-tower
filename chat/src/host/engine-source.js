@@ -73,6 +73,9 @@
  *                           since VS Code restored it behind another, and Promise<boolean>: bring that tab to the
  *                           front, which opens the conversation, resolving whether it opened. Such a conversation can
  *                           take a message: it is loaded first, as Codex Plus brings such a tab forward to hand it one
+ *   sidebarFront()          optional: the conversation the sidebar shows while the sidebar is on the screen, or '';
+ *                           with no tab in front it is the one in front, as for the OpenCode source
+ *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
@@ -343,6 +346,12 @@ function createEngineSource(agent, deps) {
   const tabSession = (tab) => {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
+  /* The conversation in front: the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
+  const frontSession = () => {
+    const tab = activeTab();
+    if (tab) return tabSession(tab) || '';
+    try { return typeof deps.sidebarFront === 'function' ? String(deps.sidebarFront() || '') : ''; } catch (_) { return ''; }
+  };
 
   const planDir = () => planDirFor(agent, { env, home });
   /* The goal the conversation open here knows (its goal() of src/engines/codex/goals.js), or null. */
@@ -580,7 +589,7 @@ function createEngineSource(agent, deps) {
     },
     isFocused(sessionId) {
       if (typeof sessionId !== 'string' || !sessionId) return false;
-      return tabSession(activeTab()) === sessionId && mine(sessionId);
+      return frontSession() === sessionId && mine(sessionId);
     },
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
@@ -798,7 +807,7 @@ function createEngineSource(agent, deps) {
   }
   let front = '';
   function refocus() {
-    const id = tabSession(activeTab());
+    const id = frontSession();
     const next = id && mine(id) ? id : '';
     if (next && next !== front) focused.fire({ sessionId: next });
     front = next;
@@ -809,6 +818,7 @@ function createEngineSource(agent, deps) {
       if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(refocus));
     }
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
+  if (typeof deps.onDidChangeSidebar === 'function') subs.push(deps.onDidChangeSidebar(refocus));
 
   /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). The core also
      asks sessionForTab() about a tab no registered source claims, so that a chat tab of this engine's conversation is
