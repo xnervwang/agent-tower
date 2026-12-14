@@ -12,8 +12,8 @@
  *                         answer gave, the model provider Codex's config says, how many conversations are open on it.
  *                         A channel with no app-server running says what it would start, with which CODEX_HOME
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
- *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, and whether that copy
- *                         is the one Agent Tower ships
+ *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, whether that copy
+ *                         is the one Agent Tower ships, and the same plugin from any other marketplace config.toml names
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -25,12 +25,11 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { isOtherCopy } = require('./plugin-names');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
-/* Codex Plus installs the same plugin from a marketplace of its own name. */
-const CODEX_PLUS_ID = `${PLUGIN}@codex-plus`;
 /* How long one part's status(), or Codex's config/read, may take before its line says it did not answer. */
 const WAIT_MS = 5000;
 
@@ -75,6 +74,31 @@ function assignmentAt(line) {
 }
 
 const same = (a, b) => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/* The key paths config.toml in `home` assigns or opens as tables, each as its parts: [] when it cannot be read. */
+function keyPathsIn(home) {
+  let text;
+  try { text = fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return []; }
+  const out = [];
+  let table = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const head = /^\[\s*([^[\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
+    if (head) { table = keyParts(head[1]) || ['\0']; out.push(table); continue; }
+    if (line.startsWith('[')) { table = ['\0']; continue; }
+    const at = assignmentAt(line);
+    const key = at < 0 ? null : keyParts(line.slice(0, at));
+    if (key) out.push(table.concat(key));
+  }
+  return out;
+}
+
+/* The ids of the same plugin from other marketplaces that config.toml in `home` names under [plugins], in order. */
+function otherCopiesIn(home) {
+  const ids = keyPathsIn(home).filter((k) => k[0] === 'plugins' && isOtherCopy(k[1])).map((k) => k[1]);
+  return [...new Set(ids)].sort();
+}
 
 /*
  * Whether config.toml in `home` has Codex load plugin `id`: 'loaded', 'not loaded' (enabled = false), or 'no entry' when
@@ -160,9 +184,13 @@ function pluginLine(home) {
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
   if (state !== 'no entry') what += copyWords(home);
-  const theirs = pluginLoadState(home, CODEX_PLUS_ID);
-  if (theirs === 'loaded') what += state === 'loaded' ? `; Codex Plus's ${CODEX_PLUS_ID} is loaded there as well` : `; Codex Plus's ${CODEX_PLUS_ID} is loaded there instead`;
-  else if (theirs === 'not loaded' && state !== 'loaded') what += `; Codex Plus's ${CODEX_PLUS_ID} is there but not loaded`;
+  const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
+  const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
+  const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
+  const are = (list) => (list.length === 1 ? 'is' : 'are');
+  if (loaded.length) {
+    what += `; ${loaded.join(', ')}, the same plugin from another marketplace, ${are(loaded)} loaded there ${state === 'loaded' ? 'as well' : 'instead'}`;
+  } else if (off.length && state !== 'loaded') what += `; ${off.join(', ')}, the same plugin from another marketplace, ${are(off)} there but not loaded`;
   return `Codex work plan plugin in ${home}: ${what}`;
 }
 
@@ -266,4 +294,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };
+module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };

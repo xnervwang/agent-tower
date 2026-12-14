@@ -32,7 +32,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       state(`model = "x"\n\n[plugins."${ID}"]\nenabled = true\n`),
       state(`[plugins."${ID}"] # added by Codex\nenabled = false # turned off\n[plugins."other@aim"]\nenabled = true\n`),
       state(`[plugins."${ID}"]\n\n[plugins."other@aim"]\nenabled = false\n`),
-      state(`[plugins."other@aim"]\nenabled = false\n[plugins."agent-work-plan@codex-plus"]\nenabled = false\n`),
+      state(`[plugins."other@aim"]\nenabled = false\n[plugins."agent-work-plan@elsewhere"]\nenabled = false\n`),
       state(`[plugins]\n"${ID}" = { enabled = false }\n`),
       state(`plugins."${ID}".enabled = false\n`),
       state(`[plugins.'${ID}']\nenabled = false\n`),
@@ -58,7 +58,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const homeB = tmp('codex-status-home-b');
     fs.writeFileSync(path.join(homeA, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
     fs.mkdirSync(path.join(homeA, 'plugins', 'cache', 'agent-tower', 'agent-work-plan', '0.3.0', '.codex-plugin'), { recursive: true });
-    fs.writeFileSync(path.join(homeB, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = true\n');
+    fs.writeFileSync(path.join(homeB, 'config.toml'), '[plugins."agent-work-plan@elsewhere"]\nenabled = true\n[plugins."agent-work-plan@off-too"]\nenabled = false\n');
     const channels = () => [
       { name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: homeA, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PROVIDER: 'test-provider' } },
       { name: 'Two', program: '', args: ['--profile', 'b'], env: { CODEX_HOME: homeB } },
@@ -84,8 +84,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
       eq(before.slice(3, 5), [
         `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Tower ships (other version: Agent Tower ships ${shipped})`,
-        `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); Codex Plus's agent-work-plan@codex-plus is loaded there instead`,
-      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names Codex Plus\'s copy when that one is what loads');
+        `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); agent-work-plan@elsewhere, the same plugin from another marketplace, is loaded there instead`,
+      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names the copy from another marketplace that Codex loads');
       eq(before.slice(5), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
         'Codex: a part of the engine gave no status: broken', 'Codex: a part of the engine gave no status: no answer within 50 ms', 'Codex last: kept'],
       'the other parts\' lines follow in their order, a string split into lines and anything not a string left out, and one that fails or does not answer says so');

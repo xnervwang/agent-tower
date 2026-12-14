@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The window's side of the work plan plugin in Codex (src/host/codex-work-plan.js), against stand-in engine methods that
- * keep a little state of what Codex holds: what a pass does in each state of the switch record's codex part, the
- * take-over and its retry, the trust dialog, the commands, the row above the plan, and that with
- * agentTower.takeOverFromPlusExtensions off nothing is asked of Codex and no file is written. The last check runs the
- * window's own opener against the stand-in app-server (test/fake-codex-app-server.js), with no real Codex.
+ * keep a little state of what Codex holds: what a pass does, the trust dialog, the commands, the row above the plan,
+ * and that while Codex loads the same plugin from another marketplace nothing is written and the row says why. The last
+ * checks run the window's own opener against the stand-in app-server (test/fake-codex-app-server.js), with no real
+ * Codex.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,16 +20,17 @@ const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT 
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
-const TAKE_OVER = 'agentTower.takeOverFromPlusExtensions';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-wp-')));
 const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };
-const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
-const OLD_ID = 'agent-work-plan@codex-plus';
+const OTHER_ID = 'agent-work-plan@elsewhere';
 const HOOK = (n, trustStatus = 'untrusted') => ({ key: `agent-work-plan@agent-tower:hooks/hooks.json:stop:0:${n}`, eventName: 'stop',
   command: `python3 "/x/hooks/run-event.py" "/x/data"`, trustStatus, currentHash: `sha256:${n}` });
 /* The methods that change something: Codex's config.toml, its cache, the plans or a file for the hooks. */
 const WRITES = new Set(['installPlugin', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode', 'writePluginSettings', 'writePluginTimeZone',
-  'precopyLegacyPlans', 'copyLegacyPlans', 'removeLegacyPlugin', 'migratePlugin', 'uninstallPlugin']);
+  'uninstallPlugin']);
+/* The engine's work plan methods, as src/engines/codex/plugin.js create() gives them. */
+const METHODS = ['pluginStatus', 'installPlugin', 'pluginHooks', 'trustPluginHooks', 'setPluginLoaded', 'pluginTokenMode',
+  'writePluginSettings', 'writePluginTimeZone', 'uninstallPlugin', 'findPluginPython'];
 
 /* Every file under the folders, with its size and time, for telling that nothing was written. */
 function files(...dirs) {
@@ -48,21 +49,23 @@ function files(...dirs) {
 
 /*
  * Stand-ins for the Codex engine's work plan methods (src/engines/codex/plugin.js create): `st` is what Codex holds,
- * and every call is recorded with its argument. `open` counts the sessions, as each would start an app-server.
+ * `others` the copies of the plugin from other marketplaces it loads, and every call is recorded with its argument.
+ * `open` counts the sessions, as each would start an app-server.
  */
 function fakeEngine(codexHome) {
   const calls = [];
-  const st = { registered: [OLD_ID], legacy: [], current: false, loaded: false, review: [], installFails: '', migrateFails: '', removeFails: '',
-    changeOnTrust: null, python: undefined };
+  const st = { others: [], current: false, loaded: false, review: [], installFails: '', changeOnTrust: null, python: undefined };
   const rec = (name, o) => calls.push([name, o === undefined ? {} : o]);
+  const skipped = () => ({ skipped: `Codex loads ${st.others.join(', ')}`, others: st.others.slice() });
   const e = {
     pluginStatus: async (o) => {
       rec('pluginStatus', o);
-      return { part: '', home: codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed' },
-        load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, legacy: st.legacy.slice(), legacyRegistered: st.registered.slice(), pendingPlans: 0 };
+      return { home: codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed' },
+        load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, others: st.others.slice() };
     },
     installPlugin: async (o) => {
       rec('installPlugin', o);
+      if (st.others.length) return skipped();
       if (st.installFails) throw new Error(st.installFails);
       st.current = true; st.python = o.python; st.loaded = o.load !== false;
       return { version: '1.0.0', stage: '/stage', python: o.python ? 'python3' : 'no python', loaded: st.loaded, home: codexHome };
@@ -75,24 +78,15 @@ function fakeEngine(codexHome) {
       st.review = [];
       return { trusted: n, changed: false, review: [] };
     },
-    setPluginLoaded: async (o) => { rec('setPluginLoaded', o); st.loaded = !!o.enabled; return { enabled: !!o.enabled }; },
+    setPluginLoaded: async (o) => {
+      rec('setPluginLoaded', o);
+      if (o.enabled && st.others.length) return skipped();
+      st.loaded = !!o.enabled;
+      return { enabled: !!o.enabled };
+    },
     pluginTokenMode: async (o) => { rec('pluginTokenMode', o); if (o.unload && st.loaded) { st.loaded = false; return 'unloaded'; } return 'left'; },
     writePluginSettings: async (o) => { rec('writePluginSettings', o); return true; },
     writePluginTimeZone: (o) => { rec('writePluginTimeZone', o); return true; },
-    precopyLegacyPlans: (o) => { rec('precopyLegacyPlans', o); return { copied: [] }; },
-    copyLegacyPlans: (o) => { rec('copyLegacyPlans', o); return { copied: [] }; },
-    removeLegacyPlugin: async (o) => {
-      rec('removeLegacyPlugin', o);
-      if (st.removeFails) throw new Error(st.removeFails);
-      st.legacy = []; st.registered = [];
-      return { removed: [], said: [] };
-    },
-    migratePlugin: async (o) => {
-      rec('migratePlugin', o);
-      if (st.migrateFails) throw new Error(st.migrateFails);
-      st.registered = []; st.legacy = []; st.current = true; st.loaded = true; st.python = o.python;
-      return { copied: ['thread-1'], removed: { removed: [], said: [] }, installed: { version: '1.0.0', loaded: true } };
-    },
     uninstallPlugin: async (o) => { rec('uninstallPlugin', o); return { kept: '' }; },
     findPluginPython: async () => { rec('findPluginPython'); return null; },
   };
@@ -103,9 +97,8 @@ function fakeEngine(codexHome) {
   return f;
 }
 
-function make({ config: cfg = { [TAKE_OVER]: true }, find = async () => PY, record } = {}) {
+function make({ config: cfg = {}, find = async () => PY } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
-  if (record) fs.writeFileSync(path.join(home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: record, since: 1, by: 'host' } } }));
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
   const f = fakeEngine(codexHome);
@@ -114,148 +107,111 @@ function make({ config: cfg = { [TAKE_OVER]: true }, find = async () => PY, reco
   vscode.window.showTextDocument = async (doc) => { shown.push(doc.uri); return {}; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
     zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined });
-  const partOf = () => { const r = json(path.join(home, 'switch.json')); return r && r.parts && r.parts.codex ? r.parts.codex : null; };
-  return { home, codexHome, storage, vscode, control, plan, f, partOf, shown };
+  return { home, codexHome, storage, vscode, control, plan, f, shown };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
+/* config.toml as Codex would leave it after changing it, dated later than any write before. */
+const touchConfig = (t, text, later = 5000) => {
+  const f = path.join(t.codexHome, 'config.toml');
+  fs.writeFileSync(f, text);
+  const at = new Date(Date.now() + later);
+  fs.utimesSync(f, at, at);
+};
 
-test('with agentTower.takeOverFromPlusExtensions off and Codex Plus\'s plugin in Codex, Codex is only looked at and no file is written, in any state of the codex part', async () => {
-  const t = make({ config: {} });
-  const before = files(t.home, t.codexHome, t.storage);
-  await t.plan.start();
-  await t.plan.sync();
-  t.control.setConfig('agentTower.tokenMode', 'interface');
-  t.control.setConfig(KEYS.timeZone, false);
-  await t.plan.writeZone('Europe/Paris');
-  await t.plan.whenIdle();
-  assert.deepEqual([t.f.opens, t.f.names(), files(t.home, t.codexHome, t.storage), t.plan.planNotice(), t.control.state.context[CONTEXT]],
-    [1, ['pluginStatus'], before, null, false], 'legacy: one look at what Codex holds, no write, no file, no row');
-  t.f.calls.length = 0;
-  t.f.opens = 0;
-
-  for (const state of ['migrating', 'agent-tower']) {
-    fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state, since: 1, by: 'host' } } }));
-    const now = files(t.home, t.codexHome, t.storage);
-    await t.plan.sync();
-    for (const id of Object.values(COMMANDS)) assert.equal(await t.control.state.handlers[id](), false, `${id} refuses`);
-    await t.plan.writeZone('Europe/Paris');
-    await t.plan.whenIdle();
-    assert.deepEqual([t.f.writes(), files(t.home, t.codexHome, t.storage), t.partOf().state], [[], now, state],
-      `${state}: still no write and no file, and the record is left as it was`);
-    const row = t.plan.planNotice();
-    assert.deepEqual([!!row, row && row.command, row && row.arguments], [true, 'workbench.action.openSettings', [TAKE_OVER]],
-      `${state}: the row above the plan says the take-over is off, and opens the setting`);
-  }
-  assert.ok(said(t, TAKE_OVER).length >= 3, 'each command says the setting is off');
-  t.plan.dispose();
-});
-
-test('with the take-over off and nothing of Codex Plus\'s in Codex, the plugin is registered all the same, through a take-over with nothing to take', async () => {
-  const t = make({ config: {} });
-  t.f.st.registered = [];
-  await t.plan.start();
-  await t.plan.whenIdle();
-  assert.deepEqual([t.partOf() && t.partOf().state, t.f.names().includes('migratePlugin'), t.f.names().includes('precopyLegacyPlans'), t.f.st.current, t.f.st.loaded],
-    ['agent-tower', true, false, true, true], 'the part moves to agent-tower and the plugin is installed and loaded, with nothing copied aside');
-  assert.equal(t.f.names().includes('writePluginSettings'), true, 'and what a window does for the plugin follows, config.json among it');
-  t.plan.dispose();
-});
-
-test('with the take-over off, a plan folder Codex Plus left counts as its own: nothing is registered while it is there', async () => {
-  const t = make({ config: {} });
-  t.f.st.registered = [];
-  fs.mkdirSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus'), { recursive: true });
-  await t.plan.start();
-  await t.plan.sync();
-  await t.plan.whenIdle();
-  assert.deepEqual([t.f.writes(), t.partOf(), t.f.names().filter((n) => n === 'pluginStatus').length], [[], null, 1],
-    'no write and no switch record, and Codex is not asked again while that folder and config.toml stay as they are');
-  t.plan.dispose();
-});
-
-test('while Codex Plus\'s plugin is registered, a pass only copies its plans aside, and starts no app-server again until config.toml changes', async () => {
+test('a pass in a Codex that loads no other copy of the plugin installs it and does what a window does for it, whatever else is on disk', async () => {
   const t = make();
-  fs.writeFileSync(path.join(t.codexHome, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = true\n');
+  /* What an earlier build could leave: a record of its own in <home>/.agent-tower, and another copy's plan folder with
+     a window's entry in it. Neither is read. */
+  fs.writeFileSync(path.join(t.home, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'legacy', since: 1, by: 'host' } } }));
+  const otherFolder = path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-elsewhere', 'windows');
+  fs.mkdirSync(otherFolder, { recursive: true });
+  fs.writeFileSync(path.join(otherFolder, `${process.pid}.json`), '{}');
   await t.plan.start();
-  assert.deepEqual([t.f.names(), t.f.writes(), t.partOf(), t.plan.planNotice(), t.control.state.context[CONTEXT]],
-    [['precopyLegacyPlans', 'pluginStatus'], ['precopyLegacyPlans'], null, null, false]);
-  await t.plan.sync();
-  assert.deepEqual([t.f.names().length, t.f.names().slice(-1)], [3, ['precopyLegacyPlans']], 'config.toml unchanged: Codex is not asked again');
-  const later = new Date(Date.now() + 5000);
-  fs.writeFileSync(path.join(t.codexHome, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = false\n');
-  fs.utimesSync(path.join(t.codexHome, 'config.toml'), later, later);
-  await t.plan.sync();
-  assert.deepEqual(t.f.names().slice(-2), ['precopyLegacyPlans', 'pluginStatus'], 'config.toml changed: Codex is asked again');
-  t.plan.dispose();
-});
-
-test('once Codex Plus\'s plugin is gone from config.toml, a pass takes the plans over and then does what a window does for the plugin', async () => {
-  const t = make();
-  t.f.st.registered = [];
-  await t.plan.start();
-  assert.deepEqual([t.partOf().state, t.partOf().by], ['agent-tower', 'host']);
-  assert.deepEqual(t.f.names(), ['precopyLegacyPlans', 'pluginStatus', 'migratePlugin', 'pluginStatus', 'pluginTokenMode', 'pluginHooks',
-    'writePluginSettings', 'writePluginTimeZone'], 'one session: copy aside, read, take over, then keep the plugin');
+  await t.plan.whenIdle();
+  assert.deepEqual(t.f.names(), ['pluginStatus', 'installPlugin', 'pluginTokenMode', 'pluginHooks', 'writePluginSettings', 'writePluginTimeZone'],
+    'one session: read, install, then keep the plugin');
   assert.equal(t.f.opens, 1);
   const call = (name) => t.f.calls.find((c) => c[0] === name)[1];
-  assert.deepEqual([call('migratePlugin').python, call('pluginTokenMode'), call('writePluginTimeZone')],
-    [PY, { unload: false, python: PY }, { zone: 'America/Los_Angeles' }]);
+  assert.deepEqual([call('installPlugin'), call('pluginTokenMode'), call('writePluginTimeZone')],
+    [{ load: 'keep', python: PY }, { unload: false, python: PY }, { zone: 'America/Los_Angeles' }]);
   const s = call('writePluginSettings');
   assert.deepEqual([s.marker, s.settings.mode, s.settings.workPlan, s.settings.conversationBrief, s.settings.timeZone, s.settings.skillSearch],
     [t.storage, 'all', true, true, true, 'auto']);
-  assert.deepEqual([t.plan.planNotice(), t.control.state.context[CONTEXT]], [null, true]);
+  assert.deepEqual([t.f.st.current, t.f.st.loaded, t.plan.planNotice(), t.control.state.context[CONTEXT]], [true, true, null, true]);
+  assert.equal(fs.readFileSync(path.join(t.home, 'switch.json'), 'utf8').includes('"legacy"'), true, 'the record is left as it was');
+  assert.equal('takeOver' in t.plan, false, 'there is no take-over to run');
   await t.plan.sync();
-  assert.equal(t.f.names().filter((n) => n === 'migratePlugin').length, 1, 'a later pass does not take over again');
+  assert.equal(t.f.names().filter((n) => n === 'installPlugin').length, 1, 'a later pass finds Codex\'s copy current and does not install it again');
   t.plan.dispose();
 });
 
-test('a take-over that stops leaves the part at migrating with a row that retries it, and the next pass finishes it; Interface unloads the plugin first', async () => {
-  const t = make({ config: { [TAKE_OVER]: true, 'agentTower.tokenMode': 'interface' } });
-  t.f.st.registered = [];
-  t.f.st.migrateFails = 'Codex Plus\'s plan directory has newer plans';
+test('while Codex loads the plugin from another marketplace, a pass writes nothing, the row names that copy, and Codex is not asked again until config.toml changes', async () => {
+  const t = make();
+  t.f.st.others = [OTHER_ID];
+  touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
+  const before = files(t.home, t.codexHome, t.storage);
   await t.plan.start();
+  t.control.setConfig('agentTower.tokenMode', 'interface');
+  t.control.setConfig(KEYS.conversationBrief, false);
+  await t.plan.writeZone('Europe/Paris');
+  await t.plan.whenIdle();
   const row = t.plan.planNotice();
-  assert.deepEqual([t.partOf().state, !!row, row && row.command, /newer plans/.test(row && row.detail)], ['migrating', true, COMMANDS.install, true]);
-  assert.deepEqual(t.f.writes(), ['precopyLegacyPlans', 'migratePlugin'], 'nothing after the step that failed');
-  t.f.st.migrateFails = '';
-  await t.control.state.handlers[COMMANDS.install]();
+  assert.deepEqual([t.f.names(), t.f.writes(), files(t.home, t.codexHome, t.storage)], [['pluginStatus'], [], before],
+    'one look at what Codex holds, then no write and no file');
+  assert.deepEqual([!!row, row && row.command, row && row.title, row && row.detail.includes(OTHER_ID), /does not install or load its own/.test(row && row.detail)],
+    [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row says which copy holds the plugin back, and a click looks again');
+  assert.equal(t.control.state.context[CONTEXT], true, 'the commands stay offered, to say why');
+
+  await t.plan.sync();
   await t.plan.whenIdle();
-  assert.equal(t.partOf().state, 'agent-tower');
-  const after = t.f.names().slice(t.f.names().lastIndexOf('migratePlugin'));
-  assert.deepEqual(after.slice(0, 2), ['migratePlugin', 'pluginTokenMode'], 'in Interface the plugin is unloaded before the part moves on');
-  assert.deepEqual(t.f.calls.find((c) => c[0] === 'pluginTokenMode')[1].unload, true);
-  assert.equal(t.plan.planNotice(), null);
+  assert.deepEqual([t.f.opens, t.f.names().length], [1, 1], 'config.toml unchanged: no app-server is started for another look');
+
+  assert.equal(await t.control.state.handlers[COMMANDS.trust](), false, 'Trust refuses while the other copy is loaded');
+  assert.ok(said(t, OTHER_ID).length >= 1, 'and names it');
+  assert.equal(await t.control.state.handlers[COMMANDS.install](), false, 'Install looks again and refuses');
+  assert.deepEqual([t.f.names().slice(1), t.f.st.current, said(t, 'is not ready in Codex').length],
+    [['pluginStatus'], false, 1], 'Install asked Codex again, installed nothing, and said why');
+
+  t.f.st.others = [];
+  touchConfig(t, '');
+  await t.plan.sync();
+  await t.plan.whenIdle();
+  assert.deepEqual([t.f.st.current, t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, true, null],
+    'once config.toml changed and Codex loads no other copy, the next pass installs this one');
   t.plan.dispose();
 });
 
-test('with the part at agent-tower, a pass removes what is left of Codex Plus\'s plugin, installs a copy that is not this one, and says what failed', async () => {
-  const t = make({ record: 'agent-tower' });
-  t.f.st.legacy = ['config.toml still lists the codex-plus marketplace'];
-  t.f.st.removeFails = 'config.toml still lists the codex-plus marketplace';
-  t.f.st.installFails = 'Codex\'s cache does not hold this copy of the plugin (files differ)';
-  t.control.state.extensions.set('xnervwang.codex-plus', {});
+test('when Codex loads another copy as well as this one, the row says both run, and Stop Loading leaves only the other', async () => {
+  const t = make();
+  t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
+  t.f.st.others = [OTHER_ID];
   await t.plan.start();
-  assert.deepEqual(t.f.names().slice(0, 4), ['pluginStatus', 'copyLegacyPlans', 'removeLegacyPlugin', 'installPlugin']);
-  assert.deepEqual(t.f.calls.find((c) => c[0] === 'installPlugin')[1], { load: 'keep', python: PY });
+  await t.plan.whenIdle();
   let row = t.plan.planNotice();
-  assert.deepEqual([row.command, /files differ/.test(row.detail)], [COMMANDS.install, true], 'the failed install comes first');
-  t.f.st.installFails = '';
-  await t.control.state.handlers[COMMANDS.install]();
-  await t.plan.whenIdle();
-  assert.deepEqual(t.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1].load, true, 'the command loads the plugin');
+  assert.deepEqual([t.f.writes(), /as well as Agent Tower's copy/.test(row.detail), /Stop Loading the Work Plan Plugin in Codex/.test(row.detail)], [[], true, true],
+    'nothing is changed, and the row says both plugins\' hooks run and how to stop this one');
+  assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
   row = t.plan.planNotice();
-  assert.deepEqual([row.command, /codex-plus marketplace/.test(row.detail), /Codex Plus is still installed/.test(row.detail)], [COMMANDS.install, true, true],
-    'then Codex Plus\'s plugin that could not be removed');
-  t.f.st.removeFails = '';
-  await t.plan.sync();
-  await t.control.state.handlers[COMMANDS.install]();
+  assert.deepEqual([t.f.st.loaded, t.f.writes(), /does not install or load its own/.test(row.detail)], [false, ['setPluginLoaded'], true]);
+  t.plan.dispose();
+});
+
+test('an install that fails gives a row that retries it, and the install command loads the plugin', async () => {
+  const t = make();
+  t.f.st.installFails = 'Codex\'s cache does not hold this copy of the plugin (files differ)';
+  await t.plan.start();
   await t.plan.whenIdle();
-  assert.equal(t.plan.planNotice(), null);
+  const row = t.plan.planNotice();
+  assert.deepEqual([row.command, /files differ/.test(row.detail)], [COMMANDS.install, true]);
+  t.f.st.installFails = '';
+  assert.equal(await t.control.state.handlers[COMMANDS.install](), true);
+  await t.plan.whenIdle();
+  assert.deepEqual([t.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1].load, t.plan.planNotice()], [true, null], 'the command loads the plugin');
   t.plan.dispose();
 });
 
 test('hooks waiting for trust are offered once; only what the user was shown is trusted, and a list that changed is shown again', async () => {
-  const t = make({ record: 'agent-tower' });
+  const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
@@ -269,12 +225,9 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
 
   t.f.st.review = [HOOK(5)];
   t.control.state.answers.length = 0;
-  await t.plan.sync({ again: true });
+  await t.control.state.handlers[COMMANDS.install]();
   await t.plan.whenIdle();
   assert.deepEqual([t.plan.planNotice().command, said(t, 'Trust the work plan hooks in Codex?').length], [COMMANDS.trust, 3], 'declined: the row offers it');
-  await t.plan.sync({ again: true });
-  await t.plan.whenIdle();
-  assert.equal(said(t, 'Trust the work plan hooks in Codex?').length, 3, 'the same list is not offered twice in a window');
   t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Show the Hooks'], ['listed in', 'Trust Them']);
   await t.control.state.handlers[COMMANDS.trust]();
   await t.plan.whenIdle();
@@ -285,7 +238,7 @@ test('hooks waiting for trust are offered once; only what the user was shown is 
 });
 
 test('the token mode and the chat\'s own settings decide config.json, Interface unloads the plugin, and Stop Loading leaves it unloaded', async () => {
-  const t = make({ record: 'agent-tower' });
+  const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   await t.plan.start();
   assert.ok(!t.f.names().includes('installPlugin'), 'the copy in Codex is this one');
@@ -309,7 +262,7 @@ test('the token mode and the chat\'s own settings decide config.json, Interface 
 test('outside Custom, a switch only Codex conversations have says once that it has no effect, with Switch to Custom; the shared ones are left to the OpenCode work plan', async () => {
   assert.deepEqual(OWN_SWITCHES, ['agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices']);
   assert.deepEqual(OWN_SWITCHES.filter((k) => Object.values(WORK_PLAN_KEYS).includes(k)), [], 'none of them is one src/host/work-plan.js tells about');
-  const t = make({ config: { [TAKE_OVER]: true, 'agentTower.tokenMode': 'essential' } });
+  const t = make({ config: { 'agentTower.tokenMode': 'essential' } });
   t.control.state.answers.push(['agentTower.chat.codex.detachedEndNotices', 'Switch to Custom']);
   for (const key of [...OWN_SWITCHES, KEYS.workPlan, KEYS.conversationBrief]) { t.control.setConfig(key, false); t.control.setConfig(key, true); }
   await new Promise((r) => setImmediate(r));
@@ -322,64 +275,70 @@ test('outside Custom, a switch only Codex conversations have says once that it h
 
 test('with no Python the plugin goes in without its hooks and the row offers Python; the first pass after one turns up installs it with them', async () => {
   let python = null;
-  const t = make({ record: 'agent-tower', find: async () => python });
+  const t = make({ find: async () => python });
   await t.plan.start();
   assert.deepEqual([t.f.calls.find((c) => c[0] === 'installPlugin')[1].python, /Python/.test(t.plan.planNotice().title)], [null, true]);
   python = PY;
-  await t.plan.sync({ again: true });
+  await t.control.state.handlers[COMMANDS.install]();
+  await t.plan.whenIdle();
   assert.deepEqual([t.plan.python, t.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1].python, t.plan.planNotice()], [PY, PY, null]);
   t.plan.dispose();
 });
 
-test('the commands refuse while Codex Plus keeps the plugin, and nothing runs in Restricted Mode until the workspace is trusted', async () => {
+test('nothing runs in Restricted Mode until the workspace is trusted, and the commands are not offered there', async () => {
   const t = make();
-  t.f.st.registered = [];
   t.vscode.workspace.isTrusted = false;
   await t.plan.start();
-  assert.deepEqual([t.f.opens, t.partOf()], [0, null]);
+  assert.deepEqual([t.f.opens, t.control.state.context[CONTEXT]], [0, false]);
+  for (const id of Object.values(COMMANDS)) assert.equal(await t.control.state.handlers[id](), false, `${id} does nothing`);
+  assert.equal(t.f.opens, 0);
   t.control.grantTrust();
   await new Promise((r) => setTimeout(r, 50));
   await t.plan.whenIdle();
-  assert.equal(t.partOf().state, 'agent-tower');
-
-  const u = make();
-  for (const id of Object.values(COMMANDS)) assert.equal(await u.control.state.handlers[id](), false);
-  assert.deepEqual([u.f.writes(), said(u, 'Codex Plus still looks after').length], [[], 3]);
-  t.plan.dispose();
-  u.plan.dispose();
-});
-
-test('the take-over command takes Codex Plus\'s plugin over while it is still registered, and only with the take-over on', async () => {
-  const off = make({ config: {} });
-  const before = files(off.home, off.codexHome, off.storage);
-  const refused = await off.plan.takeOver();
-  assert.deepEqual([refused.ok, /takeOverFromPlusExtensions is off/.test(refused.said), off.f.calls, files(off.home, off.codexHome, off.storage)],
-    [false, true, [], before]);
-  const t = make();
-  const r = await t.plan.takeOver();
-  assert.deepEqual([r, t.partOf().state, t.partOf().by], [{ ok: true, state: 'agent-tower' }, 'agent-tower', 'take-over']);
-  assert.deepEqual(t.f.names().slice(0, 3), ['precopyLegacyPlans', 'migratePlugin', 'pluginStatus'], 'Codex Plus\'s registration does not hold it back');
-  off.plan.dispose();
+  assert.deepEqual([t.f.st.current, t.control.state.context[CONTEXT]], [true, true]);
   t.plan.dispose();
 });
 
-test('the window\'s opener runs the engine\'s methods against one app-server per session, and says which of Codex Plus\'s plugins config.toml has', async () => {
+test('the window\'s opener runs the engine\'s methods against one app-server per session, and its status names a copy from another marketplace', async () => {
   const home = tmp(), codexHome = tmp();
   const fakeServer = path.join(ROOT, 'test', 'fake-codex-app-server.js');
   const extra = path.join(ROOT, 'test', 'fake-codex', 'plugin.js');
-  fs.writeFileSync(path.join(codexHome, 'config.toml'), '[plugins."agent-work-plan@codex-plus"]\nenabled = true\n');
+  fs.writeFileSync(path.join(codexHome, 'config.toml'), `[plugins."${OTHER_ID}"]\nenabled = true\n[plugins."agent-work-plan@stopped"]\nenabled = false\n`);
   const started = [];
   const { startAppServer } = require('../../../src/engines/codex/app-server');
   const open = localOpener({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: codexHome } }],
     env: process.env, home, start: async (launch, opts) => { const h = await startAppServer(launch, opts); started.push(h); return h; } });
   const r = await open(async (e) => {
-    const copied = e.precopyLegacyPlans();
+    const methods = Object.keys(e).sort();
     const before = started.length;
     const st = await e.pluginStatus({ python: null });
     const hooks = await e.pluginHooks({ cwds: [] });
-    return { copied: copied.copied, before, st, hooks, after: started.length };
+    const install = await e.installPlugin({ python: null });
+    return { methods, before, st, hooks, install, after: started.length };
   });
-  assert.deepEqual([r.copied, r.before, r.after, r.st.legacyRegistered, r.st.home, r.st.part, r.hooks.review], [[], 0, 1, [OLD_ID], codexHome, 'legacy', []],
-    'a method that needs no app-server starts none, and the session starts one for the rest');
+  assert.deepEqual(r.methods, METHODS.slice().sort(), 'the engine gives these methods and no others');
+  assert.deepEqual([r.before, r.after, r.st.others, r.st.home, r.hooks.review, r.install.others, fs.existsSync(path.join(home, 'marketplace'))],
+    [0, 1, [OTHER_ID], codexHome, [], [OTHER_ID], false],
+    'one app-server for the session; the copy Codex loads from another marketplace is named, the stopped one is not, and nothing is staged for an install it holds back');
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
+});
+
+test('in a Codex home with nothing of the plugin, the window\'s pass installs it through the opener into this plugin\'s plan folder', async () => {
+  const home = tmp(), codexHome = tmp(), storage = tmp();
+  const fakeServer = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(ROOT, 'test', 'fake-codex', 'plugin.js');
+  const { vscode, control } = fake.create();
+  const plan = createCodexWorkPlan({ vscode, storage, home, find: async () => PY, env: process.env, zone: () => 'America/Los_Angeles',
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: codexHome } }] });
+  await plan.start();
+  await plan.whenIdle();
+  const config = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
+  const planDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower');
+  assert.deepEqual([config.includes('[plugins."agent-work-plan@agent-tower"]'), fs.existsSync(path.join(planDir, 'config.json')),
+    fs.existsSync(path.join(planDir, 'client-time-zone.json')), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
+  [true, true, true, false, COMMANDS.trust], 'registered, its settings and the time zone in its own plan folder, no record written, and its hooks offered for trust');
+  control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust Them']);
+  assert.equal(await control.state.handlers[COMMANDS.trust](), true);
+  assert.deepEqual([plan.planNotice(), /trusted_hash/.test(fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8'))], [null, true], 'and once trusted, the row is gone');
+  plan.dispose();
 });

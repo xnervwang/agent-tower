@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Moving work plans between folders without losing any: Codex Plus's plans into Agent Tower's plan directory when Agent
- * Tower takes Codex over, the same plans into a copy kept while Codex Plus still has them (the precopy), and Agent Tower's
- * plans into a backup before its plugin is removed. Only files are copied; no source is changed or deleted.
+ * Copying work plans between folders without losing any: the plans in the plan directory into a backup before the plugin
+ * is removed from Codex. Only files are copied; no source is changed or deleted.
  *
  * A plan directory holds, per conversation, <thread id>.json and the side files the plugin keeps beside it
  * (SIDE_SUFFIXES), and closed/<thread id>.json for rows closed a day ago. A conversation's files are a group, and a group
@@ -22,9 +21,9 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const names = require('./plugin-names');
 
-/* The same suffixes as Codex Plus's src/workplan.js, whose plugin left these files. */
+/* Every file kept beside a conversation's plan in Codex's plan directory: the plugin's (the *_SUFFIX files of
+   plan_common.py) and this extension's (its reply, lead supervisor, title, model and wake-up records). */
 const SIDE_SUFFIXES = Object.freeze(['.json', '.offered', '.nudged', '.settled', '.turn', '.watermark', '.tz', '.wakeup', '.woke',
   '.compacted', '.briefed', '.injected', '.images-told', '.title.json', '.titling.json', '.steward.json', '.reply.json', '.skills',
   '.skills-seen', '.skill-search-told', '.model.json', '.model-pending.json']);
@@ -86,23 +85,6 @@ function groupsIn(dir) {
   return out;
 }
 
-/* Codex Plus's plan directories that are folders of their own; a link (Codex Plus's from its earlier name) is passed
-   over, since it leads to one of the others. */
-function liveLegacyDirs(home) {
-  return names.LEGACY.map((l) => path.join(names.dataRoot(home), l.dataDir)).filter((d) => kindAt(d) === 'dir');
-}
-
-/* Codex Plus's backups in `home`, oldest name first. */
-function legacyBackups(home) {
-  return namesIn(home).filter((e) => e.isDirectory() && names.LEGACY_BACKUP.test(e.name)).map((e) => path.join(home, e.name)).sort();
-}
-
-/* Every folder Codex Plus's plans can be in: its plan directories, the precopy, and the backups of its uninstall. */
-function legacySources(home, agentTowerHome) {
-  const precopy = names.precopyDir(agentTowerHome);
-  return [...liveLegacyDirs(home), ...(kindAt(precopy) === 'dir' ? [precopy] : []), ...legacyBackups(home)];
-}
-
 function sweepTemps(target, now) {
   const parent = path.dirname(target);
   const prefix = `.${path.basename(target)}${TEMP_TAG}`;
@@ -137,11 +119,6 @@ function plan(target, sources) {
     want.push(good[0]);
   }
   return { want, kept, skipped };
-}
-
-/* The conversations whose plans in `sources` are not yet in `target` as new as they are there. */
-function pendingIn(target, sources) {
-  return plan(target, sources).want.map((g) => g.id);
 }
 
 /*
@@ -211,5 +188,4 @@ function backupPlans(from, to, note) {
   return r.copied.length ? to : '';
 }
 
-module.exports = { SIDE_SUFFIXES, SIDE_FILE, CLOSED_DIR, groupsIn, liveLegacyDirs, legacyBackups, legacySources, pendingIn,
-  mergePlans, backupPlans, kindAt };
+module.exports = { SIDE_SUFFIXES, SIDE_FILE, CLOSED_DIR, groupsIn, mergePlans, backupPlans, kindAt };

@@ -6,8 +6,8 @@
 /*
  * The work plan plugin in Codex: chat/codex-plugin/agent-work-plan (its hooks, its skills and the work_plan MCP server)
  * installed into a CODEX_HOME as agent-work-plan@agent-tower, checked against what this extension carries, its hooks
- * trusted once the user has said yes, made to follow the token mode, and removed again; and Codex Plus's plugin taken
- * over. Names and paths are in plugin-names.js, the copying of plans in plugin-plans.js.
+ * trusted once the user has said yes, made to follow the token mode, and removed again. Names and paths are in
+ * plugin-names.js, the copying of plans in plugin-plans.js.
  *
  * Nothing here touches the editor's API. Every request goes to a `codex app-server` (`server`: anything with
  * request(method, params), and info.codexHome from initialize): the engine's own for a channel (create, below) or one
@@ -16,9 +16,10 @@
  * line (`codex plugin marketplace add`, `codex plugin add`) registers a plugin the same way, but has no way to write the
  * trust in a hook, whether a plugin loads, or to take out a key, and no list of the hooks; the app-server has all of it.
  *
- * The switch record (src/switch-record.js) decides whose plugin it is. While its codex part is legacy, Codex Plus keeps
- * its own plugin, and install, setLoaded, followTokenMode, copyLegacyPlans, removeLegacy and migrate each return
- * { skipped } without sending a request or writing a file.
+ * The same plugin can be in Codex from another marketplace, agent-work-plan@<marketplace>, with the same hooks. While
+ * config.toml has Codex load such a copy (otherCopies), nothing here has Codex load this one beside it: install and
+ * setLoaded resolve to { skipped, others } without writing to Codex or staging anything, and the token mode does not
+ * load it again. A conversation would otherwise run both copies' hooks, with two plans and two of every reminder.
  *
  * The marketplace is staged in <home>/.agent-tower/marketplace/codex/, one folder for every editor on the machine, since
  * config.toml is one for all of them; machines that share the home folder share it too, as they share config.toml and
@@ -37,7 +38,6 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
-const switchRecord = require('../../switch-record');
 const tokenMode = require('../../token-mode');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
 const runtime = require('../../../chat/src/shared/python-runtime');
@@ -45,7 +45,7 @@ const { startAppServer } = require('./app-server');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
 
-const { MARKETPLACE, PLUGIN, PLUGIN_ID, PART, LEGACY, planDir, cacheDir } = names;
+const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
 const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
@@ -62,12 +62,6 @@ const msgOf = (e) => String((e && e.message) || e || '');
    name, which the JavaScript one leaves as it is, so one folder written either way is the same. */
 const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
 const samePath = (a, b) => !!a && !!b && real(a) === real(b);
-
-/* Why nothing is done for the plugin now: '' unless the switch record still gives Codex's plugin to Codex Plus. */
-function gate(agentTowerHome) {
-  return switchRecord.isLegacy(PART, { home: agentTowerHome })
-    ? 'the switch record still gives the work plan plugin in Codex to Codex Plus (its codex part is legacy)' : '';
-}
 
 const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(source, PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8')).version;
 
@@ -315,6 +309,14 @@ function loadStateOf(config, id = PLUGIN_ID) {
   return entry && entry.enabled === false ? 'not loaded' : 'loaded';
 }
 
+/* The ids of the other copies of the plugin that config.toml (readConfig) has Codex load, in order: [] when there are
+   none. */
+function otherCopies(config) {
+  return Object.keys(config.plugins).filter((id) => names.isOtherCopy(id) && loadStateOf(config, id) === 'loaded').sort();
+}
+const othersWhy = (others) => `Codex loads ${others.join(', ')}, the same work plan plugin from another marketplace, so ${PLUGIN_ID} `
+  + 'is not loaded beside it';
+
 async function writeConfig(server, edits) {
   if (!edits.length) return null;
   const r = await server.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
@@ -356,12 +358,13 @@ const homeOf = (server, home) => {
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key. Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
- * Resolves to { version, stage, python, loaded, home }, or { skipped }.
+ * Resolves to { version, stage, python, loaded, home }, or to { skipped, others } while Codex loads another copy of the
+ * plugin (otherCopies), with nothing sent to Codex but config/read.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
   const where = homeOf(server, home);
+  const others = otherCopies(await readConfig(server));
+  if (others.length) return { skipped: othersWhy(others), others };
   const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
@@ -390,11 +393,14 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
 
 /*
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
- * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled } or { skipped }.
+ * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }, or, when it is to be loaded while Codex loads
+ * another copy of the plugin, to { skipped, others } with nothing written.
  */
-async function setLoaded({ server, enabled, agentTowerHome } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
+async function setLoaded({ server, enabled } = {}) {
+  if (enabled) {
+    const others = otherCopies(await readConfig(server));
+    if (others.length) return { skipped: othersWhy(others), others };
+  }
   await writeConfig(server, enabledEdits(enabled));
   return { enabled: !!enabled };
 }
@@ -404,12 +410,11 @@ async function setLoaded({ server, enabled, agentTowerHome } = {}) {
  * is left beside the plans; any other mode that finds the marker calls `load` (by default: load it, installing it from
  * `source` fitted to `python` when it is not there) and removes the marker. The marker tells a plugin the mode stopped
  * from one the user stopped, which is left as it is. It is written first, so a failed write to Codex leaves a marker
- * rather than a plugin nothing will load.
- * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays), 'left', or { skipped }.
+ * rather than a plugin nothing will load. The default `load` does not load it while Codex loads another copy of the
+ * plugin, so the marker stays and a later call loads it once that copy is gone.
+ * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
  */
 async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
   const where = homeOf(server, home);
   const marker = path.join(planDir(where), UNLOADED_MARKER);
   if (unload) {
@@ -421,6 +426,7 @@ async function followTokenMode({ server, home, unload, load, agentTowerHome, sou
   }
   if (!fs.existsSync(marker)) return 'left';
   const loadIt = load || (async () => {
+    if (otherCopies(await readConfig(server)).length) return false;
     if (installedVersions(where).length) { await writeConfig(server, enabledEdits(true)); return true; }
     const r = await install({ server, home: where, agentTowerHome, source, python, load: true });
     return !r.skipped;
@@ -469,119 +475,6 @@ async function trustHooks({ server, cwds, shown } = {}) {
   await writeConfig(server, review.map((h) => ({ keyPath: `hooks.state.${JSON.stringify(h.key)}.trusted_hash`, value: h.currentHash,
     mergeStrategy: 'upsert' })));
   return { trusted: review.length, changed: false, review };
-}
-
-/*
- * What Codex still holds of Codex Plus's plugin in `home`, read from `config` (readConfig) and the cache: one sentence for
- * each thing, none when it is all gone. The plan directories are not counted: they are left as they are.
- */
-function legacyLeft(home, config) {
-  const left = [];
-  for (const l of LEGACY) {
-    const cache = path.dirname(cacheDir(home, l.marketplace));
-    if (fs.existsSync(cache)) left.push(`Codex's cache still has ${cache}`);
-    if (config.marketplaces[l.marketplace] !== undefined) left.push(`config.toml still lists the ${l.marketplace} marketplace`);
-    if (config.plugins[l.id] !== undefined) left.push(`config.toml still has [plugins."${l.id}"]`);
-    const keys = Object.keys(config.hookState).filter((k) => k.startsWith(`${l.id}:`));
-    if (keys.length) left.push(`config.toml still holds the trust given to ${keys.length} of ${l.id}'s hooks`);
-  }
-  return left;
-}
-
-/*
- * Copies Codex Plus's plans into the plan directory: from its plan directories, from the precopy and from the backups its
- * uninstall made, each conversation's newest (plugin-plans.js mergePlans). The sources are left as they are. Returns
- * mergePlans' result, or { skipped }.
- */
-function copyLegacyPlans({ home, agentTowerHome } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
-  return plans.mergePlans(planDir(home), plans.legacySources(home, agentTowerHome));
-}
-
-/*
- * Copies Codex Plus's plans as they are now into the precopy. Its uninstall may delete its plan directory, and the backup
- * it makes first holds the plans without their side files, so the precopy is the only whole copy once it is gone. For
- * the conversation host to run while Codex Plus still keeps its plugin, at start and every ten minutes; it only reads
- * Codex's files. Returns mergePlans' result.
- */
-function precopyLegacyPlans({ home, agentTowerHome } = {}) {
-  return plans.mergePlans(names.precopyDir(agentTowerHome), plans.liveLegacyDirs(home));
-}
-
-/*
- * Takes Codex Plus's plugin out of Codex: the plugin and its marketplace, under both of its names, the trust given to its
- * hooks, any load setting left behind, and its folder in Codex's cache. Its plan directory is not touched here, but Codex
- * may delete a plugin's data directory along with the plugin, so this is not done while a plan there is newer than its
- * copy in Agent Tower's plan directory: it throws, with the conversations as `pending`, and changes nothing.
- * copyLegacyPlans comes first. What Codex refuses because there is nothing of it to remove is no failure; what counts is
- * what is left, which is read back, and anything left makes it throw. Resolves to { removed, said } or { skipped }:
- * `removed` describes what there was, `said` what Codex refused on the way.
- */
-async function removeLegacy({ server, home, agentTowerHome } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
-  const where = homeOf(server, home);
-  const pending = plans.pendingIn(planDir(where), plans.liveLegacyDirs(where));
-  if (pending.length) {
-    throw Object.assign(new Error(`the plans of ${pending.length} conversations in Codex Plus's plan directory are newer than their copies in `
-      + `${planDir(where)}, so Codex Plus's plugin was left in Codex; copy the plans first`), { pending });
-  }
-  const said = [];
-  const ask = async (method, params) => { try { await server.request(method, params); } catch (e) { said.push(`${method}: ${msgOf(e)}`); } };
-  const before = await readConfig(server);
-  const removed = legacyLeft(where, before);
-  for (const l of LEGACY) {
-    await ask('plugin/uninstall', { pluginId: l.id });
-    if (before.marketplaces[l.marketplace] !== undefined) await ask('marketplace/remove', { marketplaceName: l.marketplace });
-  }
-  const mid = await readConfig(server);
-  const edits = [];
-  for (const l of LEGACY) {
-    if (mid.plugins[l.id] !== undefined) edits.push(removeEdit(`plugins.${JSON.stringify(l.id)}`));
-    for (const k of Object.keys(mid.hookState)) if (k.startsWith(`${l.id}:`)) edits.push(removeEdit(`hooks.state.${JSON.stringify(k)}`));
-  }
-  try { await writeConfig(server, edits); } catch (e) { said.push(`config/batchWrite: ${msgOf(e)}`); }
-  for (const l of LEGACY) fs.rmSync(path.dirname(cacheDir(where, l.marketplace)), { recursive: true, force: true });
-  const left = legacyLeft(where, await readConfig(server));
-  if (left.length) throw new Error(`${left.join('; ')}${said.length ? ` (Codex said: ${said.join('; ')})` : ''}`);
-  return { removed, said };
-}
-
-/*
- * Whether Codex Plus's plugin was set not to be loaded by the user, rather than by Codex Plus following the Interface
- * token mode (its marker beside its plans). Agent Tower's plugin is installed the same way when it takes over. The
- * plugin under Codex Plus's name decides; the one under its earlier name only when Codex has no entry for the first.
- */
-function legacyStoppedByUser(home, config) {
-  const l = LEGACY.find((x) => loadStateOf(config, x.id) !== 'no entry');
-  return !!l && loadStateOf(config, l.id) === 'not loaded' && !fs.existsSync(path.join(names.dataRoot(home), l.dataDir, UNLOADED_MARKER));
-}
-
-/*
- * The take-over in one call, for the conversation host to run inside its transaction, with the switch record's codex
- * part at migrating and its lock held: the plans are copied, Codex Plus's plugin removed, the plans copied again for
- * anything its hooks wrote in between, and Agent Tower's plugin installed, loaded unless Codex Plus's had been stopped by
- * the user (or as `load` says). Running it again finds everything in place and changes nothing. Resolves to
- * { copied: [id], removed, installed } or { skipped }; throws at the first step that fails, which a later run repeats.
- */
-async function migrate({ server, home, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, load } = {}) {
-  const why = gate(agentTowerHome);
-  if (why) return { skipped: why };
-  const where = homeOf(server, home);
-  const off = legacyStoppedByUser(where, await readConfig(server));
-  const copied = new Set(copyLegacyPlans({ home: where, agentTowerHome }).copied);
-  let removed;
-  try {
-    removed = await removeLegacy({ server, home: where, agentTowerHome });
-  } catch (e) {
-    if (!e || !e.pending) throw e;
-    for (const id of copyLegacyPlans({ home: where, agentTowerHome }).copied) copied.add(id);
-    removed = await removeLegacy({ server, home: where, agentTowerHome });
-  }
-  for (const id of copyLegacyPlans({ home: where, agentTowerHome }).copied) copied.add(id);
-  const installed = await install({ server, home: where, agentTowerHome, source, python, load: load !== undefined ? load : off ? false : 'keep' });
-  return { copied: [...copied], removed, installed };
 }
 
 /* Beside the copied plans, since nothing else says what the folder is. */
@@ -673,26 +566,21 @@ async function withAppServer({ program, args = ['app-server'], env = process.env
 }
 
 /*
- * What the plugin is in `home` now, without changing anything: the switch record's codex part, whether Codex holds this
- * copy (installState, against `python` when given), whether it loads it, whether the token mode unloaded it, what is
- * left of Codex Plus's plugin (and which of its ids config.toml still registers), and how many conversations' plans
- * copyLegacyPlans would copy.
+ * What the plugin is in `home` now, without changing anything: whether Codex holds this copy (installState, against
+ * `python` when given), whether it loads it, whether the token mode unloaded it, and the other copies of the plugin
+ * Codex loads (otherCopies), which keep this one from being loaded.
  */
-async function status({ server, home, agentTowerHome, source = SOURCE, python } = {}) {
+async function status({ server, home, source = SOURCE, python } = {}) {
   const where = homeOf(server, home);
   const config = await readConfig(server);
   let installed;
   try { installed = installState(where, { source, python }); } catch (e) { installed = { current: false, why: `no plugin to install (${msgOf(e)})`, versions: installedVersions(where) }; }
   return {
-    part: switchRecord.read(PART, { home: agentTowerHome }),
     home: where,
     installed,
     load: loadStateOf(config),
     unloadedByTokenMode: fs.existsSync(path.join(planDir(where), UNLOADED_MARKER)),
-    legacy: legacyLeft(where, config),
-    /* Codex Plus's plugins config.toml still registers, by id: [] once neither is left there. */
-    legacyRegistered: LEGACY.filter((l) => config.plugins[l.id] !== undefined).map((l) => l.id),
-    pendingPlans: plans.pendingIn(planDir(where), plans.legacySources(where, agentTowerHome)).length,
+    others: otherCopies(config),
   };
 }
 
@@ -714,12 +602,12 @@ function create(api) {
   const src = (o) => (o && o.source) || SOURCE;
   return {
     engine: {
-      pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, agentTowerHome: aph(), source: src(o), python: o.python })),
+      pluginStatus: (o = {}) => on(o, (server, home) => status({ server, home, source: src(o), python: o.python })),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
         load: o.load === undefined ? true : o.load, stage: o.stage })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
-      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled, agentTowerHome: aph() })),
+      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled })),
       pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
         source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o) })),
       writePluginSettings: (o = {}) => on(o, async (server, home) => {
@@ -727,11 +615,6 @@ function create(api) {
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
       }),
       writePluginTimeZone: (o = {}) => writeClientZone(homeOfChannel(o), o.zone),
-      precopyLegacyPlans: (o = {}) => precopyLegacyPlans({ home: homeOfChannel(o), agentTowerHome: aph() }),
-      copyLegacyPlans: (o = {}) => copyLegacyPlans({ home: homeOfChannel(o), agentTowerHome: aph() }),
-      removeLegacyPlugin: (o = {}) => on(o, (server, home) => removeLegacy({ server, home, agentTowerHome: aph() })),
-      migratePlugin: (o = {}) => on(o, async (server, home) => migrate({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
-        load: o.load })),
       uninstallPlugin: (o = {}) => on(o, (server, home) => uninstall({ server, home, agentTowerHome: aph(), source: src(o) })),
       findPluginPython: () => findPython({ storage: ctx.storageDir }),
     },
@@ -741,7 +624,6 @@ function create(api) {
 module.exports = {
   create, SOURCE, MANIFEST, DIGEST_FILE, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
-  stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, install, setLoaded, followTokenMode, hookStatus, trustHooks,
-  sameHooks, legacyLeft, copyLegacyPlans, precopyLegacyPlans, removeLegacy, migrate, uninstall, settingsValues, writeSettings,
-  writeClientZone, findPython, withAppServer, status, samePath,
+  stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,
+  trustHooks, sameHooks, uninstall, settingsValues, writeSettings, writeClientZone, findPython, withAppServer, status, samePath,
 };

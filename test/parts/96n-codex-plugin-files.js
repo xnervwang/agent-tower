@@ -87,11 +87,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const known = new Set([...COPIES.map(([c]) => c), ...OWN, ...SKILLS.map((n) => `${ROOT}/agent-work-plan/skills/${n}/SKILL.md`)]);
   eq([all.filter((f) => !known.has(f)).sort(), [...known].filter((f) => !all.includes(f)).sort()], [[], []],
     'every file of the Codex plugin is a copy, a filled skill or one of its own, and each of those is there');
-  const named = [...OWN.filter((f) => !f.endsWith('.png')), ...SKILLS.map((n) => `chat/codex-skill-fills/${n}-skill.txt`)]
-    .filter((f) => /Codex Plus|codex-plus|codexPlus/.test(read(f).toString('utf8')));
   const market = JSON.parse(read(`${ROOT}/.agents/plugins/marketplace.json`));
-  eq([named, market.name, market.plugins.map((p) => p.name)], [[], 'agent-tower', ['agent-work-plan']],
-    'its own files and fills name Agent Tower, not Codex Plus, and its marketplace is agent-tower with the one plugin agent-work-plan');
+  eq([market.name, market.plugins.map((p) => p.name)], ['agent-tower', ['agent-work-plan']],
+    'its marketplace is agent-tower with the one plugin agent-work-plan');
 
   /* The plugin's MCP server, started as Codex starts it, writes a plan in the data directory Codex gives this plugin. */
   const home = tmp('codex-plugin-home');

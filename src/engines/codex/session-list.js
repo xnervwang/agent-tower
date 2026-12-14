@@ -45,7 +45,7 @@
  *                             (docs/protocol.md importSessions), or null when Codex cannot list them yet: the conversations
  *                             of the folders Codex archived, with `at` 0 since Codex does not say when; its sections as
  *                             groups, in Codex's order; its built-in Pinned section as the pinned ones. `colors` is empty:
- *                             the colours Codex Plus kept are in that extension's own storage.
+ *                             Codex keeps a colour for a section, not for a conversation.
  *   unarchive(id)             Promise: takes the conversation out of Codex's archive, which thread/resume and
  *                             thread/name/set refuse while it is there.
  */

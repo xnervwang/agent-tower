@@ -273,11 +273,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
       } finally { await e.dispose(); }
     };
-    eq(await listed(agentTowerHome), null, 'while the switch record leaves Codex\'s plugin to Codex Plus, no list is written');
-    fs.writeFileSync(path.join(agentTowerHome, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-tower', since: 1 } } }));
     const got = await listed(agentTowerHome);
     eq(got && [got.format, got.agent, got.fits, got.skills], [1, 'codex', true, [{ name: 'deploy', path: md }]],
-      'once it gives the plugin to Agent Tower, each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
+      'each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
   });
 
   await section('an approval asked for in another window', async () => {
