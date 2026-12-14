@@ -315,7 +315,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     const m = await machine(t);
     const lines = (await m.tool({ kind: 'peek', key: c.key })).split('\n');
     assert.equal(lines.slice(lines.indexOf('latest reply:') + 1).join('\n'), REPLIES[c.key]);
-    assert.equal(lines[0], c.key.includes(':') ? 'source: Codex Plus' : `title: "${c.title}"; who set it is not recorded.`);
+    assert.equal(lines[0], c.key.includes(':') ? 'source: Codex' : `title: "${c.title}"; who set it is not recorded.`);
     m.convs[OC_SUP].call('supervise_manage', { op: 'take', key: ` ${c.title} ` });
     m.convs[OC_SUP].call('supervise_manage', { op: 'all', value: 'on' });
     const took = await m.tool({ kind: 'manage', op: 'take', key: ` ${c.title} ` });
@@ -376,7 +376,7 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     await settle(50);
     const lines = (await m.peek(c.sup, c.key)).split('\n');
     assert.deepEqual([lines[0], lines.slice(lines.indexOf('latest reply:') + 1).join('\n'), fs.existsSync(path.join(m.plans, `${sid}.json`))],
-      ['source: OpenCode Agent Plus', m.convs[sid].events.filter((e) => e.type === 'text').pop().delta, false]);
+      ['source: OpenCode', m.convs[sid].events.filter((e) => e.type === 'text').pop().delta, false]);
   });
 
   test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, { skip: SKIP }, async (t) => {

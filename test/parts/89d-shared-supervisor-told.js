@@ -69,7 +69,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const d = world();
     const full = turn(d, M), short = turn(d, M), told = JSON.parse(fs.readFileSync(path.join(d, 'stewards-told', `${M}.json`), 'utf8'));
-    eq([full.startsWith(`Your lead supervisor is ${NAME(LEAD)}. It watches this conversation for the user through Claude Code Plus:`),
+    eq([full.startsWith(`Your lead supervisor is ${NAME(LEAD)}. It watches this conversation for the user through Agent Tower:`),
       full.includes(DECISIONS), full.includes('--handoff with a here-document') && full.includes('it goes to your lead supervisor'),
       full.includes('Do not send it status messages'), observers(full), / and |Supervisors|they /.test(full.slice(0, 120))],
     [true, true, true, true, [], false],

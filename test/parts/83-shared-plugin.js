@@ -69,13 +69,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
     eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
       relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude)),
-      missing(made.claude, ['Claude Code, Codex or OpenCode Agent Plus conversations', '`codex:` followed by its thread id', '(codex:', 'Codex Plus)',
-        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation', 'does not reach a Codex or OpenCode Agent Plus conversation', 'open?source=<source id>&session=<session id>']),
+      missing(made.claude, ['Claude Code, Codex or OpenCode conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
+        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation', 'does not reach a Codex or OpenCode conversation',
+        'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
     [true, [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
-      + '--resume and --archive by key, no SendMessage, and the link by source id');
+      + '--resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session id');
     for (const agent of ['codex', 'opencode']) {
       const s = made[agent];
       const [, description, version] = front(s);

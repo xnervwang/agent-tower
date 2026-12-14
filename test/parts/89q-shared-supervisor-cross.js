@@ -293,7 +293,7 @@ print(json.dumps(out))`;
         const text = typeof each[i] === 'string' ? each[i] : JSON.stringify(each[i]);
         const lines = text.split('\n');
         const at = lines.indexOf('latest reply:');
-        const head = c.key.includes(':') ? `source: ${split(c.key)[0] === 'codex' ? 'Codex Plus' : 'OpenCode Agent Plus'}` : `title: "${c.title}"; who set it is not recorded.`;
+        const head = c.key.includes(':') ? `source: ${split(c.key)[0] === 'codex' ? 'Codex' : 'OpenCode'}` : `title: "${c.title}"; who set it is not recorded.`;
         eq([lines[0], at > 0 && lines.slice(at + 1).join('\n'), c.key.includes(':') ? fs.existsSync(planOf(c.key)) : false],
           [head, REPLIES[c.key], false],
           `${c.name}: peek() in the supervisor's plugin reads the conversation's latest reply, ${c.key.includes(':')

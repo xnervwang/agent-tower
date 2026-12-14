@@ -7,9 +7,8 @@
  * Makes the work plan plugin for Claude Code that the chat pages install (chat/claude-plugin/agent-work-plan) from
  * Agent Tower's shared files. The scripts and the vendored skillfind are copied as they are. Each skill's SKILL.md is
  * rendered from its template with Claude Code's fill (shared/build/sync-shared.js render), and the data folder Claude
- * Code Plus's plugin gets is named in it as the one Agent Tower's plugin gets. The supervisor skill is left out until
- * Agent Tower carries out a supervisor's requests. hooks.json, plugin-host.json and the two manifests are the plugin's
- * own and are not made here.
+ * Code Plus's plugin gets is named in it as the one Agent Tower's plugin gets. hooks.json, plugin-host.json and the two
+ * manifests are the plugin's own and are not made here.
  *
  *   node build/claude-plugin.js           write the made files
  *   node build/claude-plugin.js --check   exit 1 if a made file differs from what would be written
@@ -29,7 +28,7 @@ const HOOKS = ['plan_path.py', 'claude_data.py', 'source_ids.py', 'plan_common.p
 const CLAUDE = ['plan_agent.py', 'steward-relay.py', 'steward.py', 'steward-peek.py', 'steward_table.py', 'steward-send-guard.py',
   'proc_alive.py', 'agent_states.py', 'guard-work-plan.py', 'record-background.py', 'refresh-work-plan.py', 'run-event.py',
   'skill-list.py'];
-const SKILLS = ['maintain', 'retitle', 'messages', 'skill-search'];
+const SKILLS = ['maintain', 'retitle', 'messages', 'skill-search', 'supervisor'];
 const VENDOR = ['skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
   'skillfind/reader.py', 'skillfind/store.py'];
 
