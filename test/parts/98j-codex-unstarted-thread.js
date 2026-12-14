@@ -48,6 +48,14 @@ module.exports = async ({ eq, tmp, root }) => {
     }
   }
 
+  /* ── The window's facade of a conversation passes it on ── */
+  {
+    const { withModelChoice } = require(path.join(root, 'chat', 'src', 'host', 'model-choice.js'));
+    const inner = { id: 'x', engine: 'codex', on: () => () => {}, hasThread: () => true };
+    const facade = withModelChoice(inner, {});
+    eq(typeof facade.hasThread === 'function' && facade.hasThread(), true, 'the conversation a window\'s pages and sources get says it too');
+  }
+
   /* ── A window's Codex source ── */
   {
     const { registerAll } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
