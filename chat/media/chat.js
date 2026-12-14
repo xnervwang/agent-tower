@@ -3971,6 +3971,7 @@
     const toggle = () => {
       if (focusOpen.has(turn)) focusOpen.delete(turn); else focusOpen.add(turn);
       renderSide();
+      paintFocus();
     };
     r.el.addEventListener('click', toggle);
     r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -4059,14 +4060,25 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
+  /* With Focus view on and tool calls opened from its lines, the button's arrows point away, as with Focus view off, and
+     a click folds those calls again with Focus view staying on, as Claude Code Plus's button does. */
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
     focusBtn.hidden = !view.toggle;
+    const opened = view.focus && focusOpen.size > 0;
     focusBtn.setAttribute('aria-pressed', view.focus ? 'true' : 'false');
-    focusBtn.title = view.focus ? 'Focus view is on: it shows only your messages and the last reply of each turn. Click to show everything (Ctrl+Alt+F).'
-      : 'Focus view: show only your messages and the last reply of each turn (Ctrl+Alt+F)';
+    focusBtn.classList.toggle('opened', opened);
+    focusBtn.title = opened ? 'Focus view is on, with tool calls you opened. Click to fold them again.'
+      : view.focus ? 'Focus view is on: it shows only your messages and the last reply of each turn. Click to show everything (Ctrl+Alt+F).'
+        : 'Focus view: show only your messages and the last reply of each turn (Ctrl+Alt+F)';
   }
   focusBtn.addEventListener('click', () => {
+    if (view.focus && focusOpen.size) {
+      focusOpen.clear();
+      renderSide();
+      paintFocus();
+      return;
+    }
     view = { ...view, focus: !view.focus };
     paintFocus();
     renderSide();

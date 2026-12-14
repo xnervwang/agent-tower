@@ -4064,6 +4064,12 @@ body:not(.focus-view) .focus-line {
 #focusBtn[aria-pressed="true"] .fold-in {
   display: block;
 }
+#focusBtn[aria-pressed="true"].opened .fold-in {
+  display: none;
+}
+#focusBtn[aria-pressed="true"].opened .fold-out {
+  display: block;
+}
 /* Lined up with your messages in the log, whose left padding is 20px and right 35px beside the scrollbar. */
 #pinned {
   position: absolute;
