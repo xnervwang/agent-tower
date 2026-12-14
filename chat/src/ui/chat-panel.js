@@ -136,6 +136,12 @@
  */
 const path = require('path');
 const fs = require('fs');
+/* What the page is told when Run in background did not move the call (src/engines/contract.js runInBackground). */
+const BACKGROUND_NOTES = Object.freeze({
+  notFound: 'That call no longer runs in the foreground.',
+  disabled: 'This conversation runs nothing in the background.',
+  failed: 'Claude Code did not answer. Try again.',
+});
 /* The most commands kept for an agent's slash menu before its program lists them. */
 const KNOWN_COMMANDS = 300;
 /* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
@@ -1704,6 +1710,16 @@ ${hl}<script src="${media('kit.js')}"></script>
             .catch((err) => this.showError(err));
         }
         break;
+      /* Run in background on a call's row (view-model.js `movable`), as Claude Code's own. */
+      case 'runInBackground': {
+        const toolId = String(msg.toolId || '');
+        if (!toolId || typeof this.conversation.runInBackground !== 'function') break;
+        Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then((r) => {
+          const why = BACKGROUND_NOTES[r];
+          if (why) this.post({ type: 'note', text: why });
+        }, (err) => this.showError(err));
+        break;
+      }
       case 'viewDiff':
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;

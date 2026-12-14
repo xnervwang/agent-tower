@@ -901,6 +901,13 @@
     return i < 0 ? { name: t, dir: '' } : { name: t.slice(i + 1), dir: t.slice(0, i) || t.slice(0, 1) };
   }
 
+  /* The command a shell call ran, from its input's `command`, or ''. */
+  function commandOf(raw) {
+    let v = null;
+    try { v = JSON.parse(String(raw || '')); } catch (_) { return ''; }
+    return v && typeof v === 'object' && typeof v.command === 'string' ? v.command : '';
+  }
+
   /* A call's input as its row shows it: a command as typed; arguments that are all one-line words as "name: value"
      lines; anything else as its JSON. */
   function inputText(raw) {
@@ -1017,7 +1024,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, commandOf, OUT_OVER, declineOf, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -2630,7 +2637,32 @@
         entry.state = el('span', 'tool-state');
         entry.exit = el('span', 'exit-code');
         entry.exit.hidden = true;
-        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit);
+        /* Copy command on a command's row, and Run in background while one can be moved there, as Claude Code's panel
+           has them. */
+        entry.copyCmd = el('button', 'tool-act tool-copy');
+        entry.copyCmd.type = 'button';
+        entry.copyCmd.title = 'Copy command';
+        entry.copyCmd.setAttribute('aria-label', 'Copy command');
+        entry.copyCmd.append(icon('copy'));
+        entry.copyCmd.hidden = true;
+        entry.copyCmd.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const command = P.commandOf(entry.item && entry.item.input);
+          if (!command) return;
+          api.postMessage({ type: 'copy', text: command });
+          entry.copyCmd.replaceChildren(icon('check'));
+          setTimeout(() => entry.copyCmd.replaceChildren(icon('copy')), 1500);
+        });
+        entry.bgBtn = el('button', 'tool-act tool-bg', 'Run in background');
+        entry.bgBtn.type = 'button';
+        entry.bgBtn.hidden = true;
+        entry.bgBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!entry.item || !entry.item.toolId) return;
+          entry.bgBtn.disabled = true;
+          api.postMessage({ type: 'runInBackground', toolId: entry.item.toolId });
+        });
+        entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.copyCmd);
         entry.bodyBox = el('div', 'tool-body');
         const inRow = toolRow('tool-in', 'IN');
         const outRow = toolRow('tool-out', 'OUT');
@@ -3121,6 +3153,11 @@
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
         if (P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
+        if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
+        if (entry.bgBtn) {
+          entry.bgBtn.hidden = !(item.movable && item.state === 'running');
+          if (entry.bgBtn.hidden) entry.bgBtn.disabled = false;
+        }
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
         entry.outBox.classList.toggle('no-output', ended.noOutput);

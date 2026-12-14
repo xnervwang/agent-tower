@@ -4595,3 +4595,33 @@ body[data-off~="userMessageEdge"] .msg.user .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
+
+/* Copy command and Run in background on a call's row (chat.js): the copy button shows on pointing at the row. */
+.tool-head .tool-act {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tool-head .tool-act[hidden] {
+  display: none;
+}
+.tool-head .tool-act:hover, .tool-head .tool-act:focus-visible {
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-widget-border, transparent);
+}
+.tool-head .tool-copy {
+  visibility: hidden;
+}
+.tool:hover .tool-head .tool-copy, .tool-head .tool-copy:focus-visible {
+  visibility: visible;
+}
+.tool-head .tool-bg {
+  border-color: var(--vscode-widget-border, var(--muted));
+}

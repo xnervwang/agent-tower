@@ -1410,6 +1410,14 @@ function reduce(s, ev, now) {
     case 'subagent':
       return onSubagent(s, ev, at);
 
+    /* Claude Code: a call that has run in the foreground for a few seconds can be moved to the background (the
+       conversation's runInBackground()); its row offers that while it runs (`movable`). */
+    case 'foreground': {
+      const id = toolItemOf(s, typeof ev.toolId === 'string' ? ev.toolId : '');
+      const it = id ? s.items[indexOf(id)] : null;
+      return it && it.state === 'running' && !it.movable ? replace(s, id, { movable: true }) : s;
+    }
+
     case 'background': {
       const id = typeof ev.id === 'string' ? ev.id : '';
       if (!id || (ev.status !== 'running' && ev.status !== 'done')) return s;
