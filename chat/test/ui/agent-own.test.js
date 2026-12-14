@@ -100,7 +100,7 @@ test("a hook's feedback and an Agent Tower notice are folded asides that leave w
   assert.equal(s.queued.length, 0);
 });
 
-test("a scheduled wake-up's message is a user row marked as one, with the prompt as its text, and its turn is not the user's", () => {
+test("a scheduled wake-up's message is a user row marked as one, with the prompt as its text, and its turn is nobody's", () => {
   const prefix = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
   const s = run([
     { type: 'userMessage', text: `${prefix}Check the build again.`, at: 1 },
@@ -109,10 +109,8 @@ test("a scheduled wake-up's message is a user row marked as one, with the prompt
   const [user] = ofKind(s, 'user');
   assert.equal(user.wakeup, true);
   assert.equal(user.text, 'Check the build again.');
-  assert.equal(s.turnBy, 'message');
-  assert.equal(vm.head(s).byMessage, true, 'its reply ends without a chime');
-  const answered = run([{ type: 'userMessage', text: 'And the docs too.', at: 2 }], s);
-  assert.equal(vm.head(answered).byMessage, false, 'once the user writes in that turn, it chimes again');
+  assert.equal(s.turnBy, '');
+  assert.equal(vm.head(s).byMessage, false, 'its reply chimes like one of a turn the agent started itself');
   const typed = run([{ type: 'userMessage', text: 'Wake-up set in this conversation: no', at: 1 }]);
   assert.equal(ofKind(typed, 'user')[0].wakeup, undefined);
 });

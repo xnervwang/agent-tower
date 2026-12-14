@@ -140,7 +140,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge, which moves between your messages and opens the list of them |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down the left edge and a fill; off, they keep only their outline |
 | `agentTower.chat.infoButton` | `true` | Shows the information button under the message box |
-| `agentTower.chat.chime` | `true` | Chimes when a turn finishes or the agent waits for you. A turn that another conversation's message, a supervisor notice or a wake-up started ends without a chime unless you also wrote in it. Off, no page chimes and the mute button is not shown |
+| `agentTower.chat.chime` | `true` | Chimes when a turn finishes or the agent waits for you; off, no page chimes and the mute button is not shown |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button under the message box that mutes the chimes |
 | `agentTower.chat.contextMeter` | `true` | Shows the context ring under the message box |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context ring when the context runs low |
