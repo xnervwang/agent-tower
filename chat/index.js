@@ -87,6 +87,7 @@ const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
+const { blurTarget } = require('./src/host/blur-target');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
 const { createPlanBar } = require('./src/host/plan-bar');
@@ -1649,10 +1650,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName) => signIn(engineId, channelName)),
     vscode.commands.registerCommand(`${brand.prefix}.focusInput`, () => toFrontChat((c) => c.focusInput())),
     /* Back from the chat tab to the file editor last in front. */
+    /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
     vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
-      const ed = selection.lastEditor() || (vscode.window.visibleTextEditors || []).find((x) => x.document && x.document.uri.scheme === 'file');
-      if (!ed) return false;
-      await vscode.window.showTextDocument(ed.document, { viewColumn: ed.viewColumn, preserveFocus: false });
+      const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,
+        groups: (vscode.window.tabGroups && vscode.window.tabGroups.all) || [],
+        isFileTab: (t) => t.input instanceof vscode.TabInputText && t.input.uri.scheme === 'file' });
+      if (to && to.editor) await vscode.window.showTextDocument(to.editor.document, { viewColumn: to.editor.viewColumn, preserveFocus: false });
+      else if (to) await vscode.window.showTextDocument(to.uri, { viewColumn: to.viewColumn, preserveFocus: false });
+      else await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
       return true;
     }),
     vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`, () => {
