@@ -104,8 +104,10 @@ function relink(link, target) {
 
 /*
  * The contexts the host's engines get. The first configure decides which engines load and their storage folders;
- * later ones replace the channels, and an engine hears of a change through onDidChangeChannels. The OpenCode options
- * of a later configure are kept for nothing: changing them restarts OpenCode, which only a window's restart() asks.
+ * later ones replace the channels, and an engine hears of a change through onDidChangeChannels; Claude Code's and
+ * Codex's own settings (claudeSettings, codexSettings) likewise, through onDidChangeSettings, when a later configure
+ * brings other values. The OpenCode options of a later configure are kept for nothing: changing them restarts
+ * OpenCode, which only a window's restart() asks.
  *
  * deps: log; spawn (runners.js), given to the engines as ctx.spawn; d (dirs.js dirs()), for the agent link and each
  * engine's own folder (ctx.dataDir); scratchDir (test seam).
@@ -116,11 +118,13 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   let env = null;
   const scope = new AsyncLocalStorage();
   const listeners = new Map();
-  const listen = (id) => (fn) => {
-    if (!listeners.has(id)) listeners.set(id, new Set());
-    listeners.get(id).add(fn);
-    return { dispose: () => { listeners.get(id).delete(fn); } };
+  const listen = (id, map = listeners) => (fn) => {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(fn);
+    return { dispose: () => { map.get(id).delete(fn); } };
   };
+  const settingsListeners = new Map();
+  const SETTINGS = Object.freeze({ claude: 'claudeSettings', codex: 'codexSettings' });
   const channelsOf = (id) => {
     const c = packed && packed[id] ? packed[id].channels : [];
     return normalizeChannels(c, LABELS[id]).channels;
@@ -159,8 +163,14 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
       /* An engine's own settings of the latest configure: what it reads each time, such as whether a wake-up is sent or
          a notice is given, follows them at once; what a conversation is loaded with, such as Codex's context window,
          from the next conversation it opens. */
-      if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
-      if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
+      const changed = [];
+      for (const [id, key] of Object.entries(SETTINGS)) {
+        if (!next[id] || !packed[id]) continue;
+        const value = next[id][key] || null;
+        if (JSON.stringify(value) !== JSON.stringify(packed[id][key] || null)) changed.push(id);
+        packed[id][key] = value;
+      }
+      for (const id of changed) for (const fn of [...(settingsListeners.get(id) || [])]) { try { fn(); } catch (e) { log(`a settings listener of ${id} failed: ${e.message}`); } }
       const moved = [];
       for (const id of Object.keys(packed)) {
         if (!next[id] || same(next[id].channels || [], packed[id].channels)) continue;
@@ -190,6 +200,7 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
         if (id === 'codex') out[id].codexSettings = () => (packed.codex && packed.codex.codexSettings) || {};
         if (id === 'claude') out[id].claudeSettings = () => (packed.claude && packed.claude.claudeSettings) || {};
+        if (SETTINGS[id]) out[id].onDidChangeSettings = listen(id, settingsListeners);
       }
       return out;
     },

@@ -77,6 +77,7 @@ const { refusal: folderRefusal } = require('./no-folder');
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
 const firstTitle = require('./first-title');
+const { effortAfterPick } = require('./effort-pick');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -1577,13 +1578,15 @@ function createConversation(opts) {
     _isDisposed: () => disposed,
     send,
     abort,
+    /* The effort goes with the model as Codex's composer has it (effort-pick.js). */
     async setModel(m) {
       const was = model;
       model = modelIdOf(m);
       notePick(was);
-      const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
-      const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
-      if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
+      const entries = typeof opts.models === 'function' ? opts.models() : [];
+      const entryOf = (id) => entries.find((x) => x.id === id || x.model === id) || null;
+      const entry = entryOf(model);
+      if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
       emit({ type: 'options', options: options() });
     },
@@ -1604,6 +1607,9 @@ function createConversation(opts) {
       if (!policy) return null;
       return mode === 'full-access';
     },
+    /* Whether Codex keeps a thread of the conversation: one opened from Codex's records, or one that has had a turn.
+       A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
+    hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
        profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
     policy() {

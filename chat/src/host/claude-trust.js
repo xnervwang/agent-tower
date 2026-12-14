@@ -12,11 +12,13 @@
  * `claude -p` in a folder nobody trusted stop with "Workspace not trusted. Run `claude` in <folder> once and accept the
  * trust prompt, then retry."
  *
- * The Claude Code panel asks before its first session in a folder, since it starts none in a folder nobody trusted.
- * These pages start the conversation either way, so they ask when it matters: when a command of a conversation stopped
- * for want of that trust, with the panel's words, and once it is trusted they tell the conversation, so that the agent
- * can start the command again. The answer is written as Claude Code writes it. The home folder is never asked about:
- * Claude Code keeps no answer for it.
+ * The Claude Code panel asks before its first session in a folder, since it starts none in a folder nobody trusted,
+ * and so do these pages (src/host/claude-folder-trust.js). A conversation a page did not start, as one another
+ * conversation's message started, can still run in a folder nobody trusted, so these pages also ask when a command of
+ * a conversation stopped for want of that trust, with the panel's words, and once it is trusted they tell the
+ * conversation, so that the agent can start the command again. A conversation that says and marks its folder's trust
+ * itself (folderTrust() and trustFolder(), src/engines/claude/trust.js) is asked and told; for another the answer is
+ * written as Claude Code writes it. The home folder is never asked about: Claude Code keeps no answer for it.
  *
  *   configFile(env, home)            the path of Claude Code's config file
  *   trustedIn(config, folder)        whether `folder`, or a folder above it, is trusted in a parsed config
@@ -107,11 +109,11 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
   }
 
   /* The question, once at a time for a folder, in the Claude Code panel's words: what trusting it lets run. */
-  function ask(folder, why) {
+  function ask(folder, why, mark = trust) {
     if (asking.has(folder)) return asking.get(folder);
     const text = `${why} ${ASK} Claude Code then reads its .claude/settings.json and .mcp.json, and any .mcp.json in the folders above it, which can run `
       + 'programs on your computer: hooks, environment variables, helper commands, and MCP servers. Trust the folder only if you created it or know who did.';
-    const p = Promise.resolve(noticeTime.warning(vscode, text, TRUST, DONT)).then((pick) => (pick === TRUST ? trust(folder) : false), () => false)
+    const p = Promise.resolve(noticeTime.warning(vscode, text, TRUST, DONT)).then((pick) => (pick === TRUST ? mark(folder) : false), () => false)
       .finally(() => asking.delete(folder));
     asking.set(folder, p);
     return p;
@@ -119,8 +121,9 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
 
   return {
     /* An event of Claude Code conversation `id`, which works in `folder`: a tool's output saying the folder is not
-       trusted offers the trust again, and once given tells the conversation. */
-    heard(id, ev, folder) {
+       trusted offers the trust again, and once given tells the conversation. `conv`, when it has folderTrust() and
+       trustFolder(), is asked whether the folder is trusted and marks it so. */
+    heard(id, ev, folder, conv = null) {
       if (!ev || ev.type !== 'toolResult') return Promise.resolve(null);
       const named = untrustedFolderOf(ev.content);
       if (named === null) return Promise.resolve(null);
@@ -135,15 +138,17 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
           + 'Open the conversation in a project folder instead.')).catch(() => {});
         return Promise.resolve(false);
       }
-      if (trusted(where)) return Promise.resolve(true);
-      return ask(where, `A command of a Claude Code conversation stopped: Claude Code has not trusted ${where}.`).then((ok) => {
+      const own = conv && typeof conv.folderTrust === 'function' && typeof conv.trustFolder === 'function' && where === folder ? conv : null;
+      const known = own ? Promise.resolve().then(() => own.folderTrust()).then((t) => !!t && t.trusted === true, () => false) : Promise.resolve(trusted(where));
+      const mark = own ? () => Promise.resolve().then(() => own.trustFolder()).then((t) => !!t && t.trusted === true, (e) => { log(`Claude Code trust: ${e.message}`); return false; }) : trust;
+      return known.then((yes) => (yes ? true : ask(where, `A command of a Claude Code conversation stopped: Claude Code has not trusted ${where}.`, mark).then((ok) => {
         if (!ok) return false;
         const text = `${NOTICE_HEAD} The user trusted ${where} in Claude Code. A \`claude --bg\` or \`claude -p\` that stopped with "Workspace not trusted" can be started again.`;
         const tell = () => { try { send(id, text); } catch (e) { log(`telling ${id} the folder is trusted: ${e.message}`); } };
         if (idle(id) || typeof onIdle !== 'function') tell();
         else onIdle(id, tell);
         return true;
-      });
+      })));
     },
     trust,
   };

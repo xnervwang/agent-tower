@@ -1,0 +1,46 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The events a conversation gives between its history() and its first page. In the conversation host a turn goes on
+ * while the window reloads, so events keep coming while the session manager opens the conversation and before the page
+ * is made, and a page subscribes only when it is made: without these, the words of a reply under way would be missing
+ * from the page.
+ *
+ *   keepLate(conv, opts)   keeps every event `conv` gives from now on, and adds to it
+ *                            takeLate()  ends the keeping and returns the events kept, for the page to replay after
+ *                                        the saved ones; [] once taken
+ *                            dropLate()  forgets the events kept so far, as when the host gives the conversation's
+ *                                        events anew, and goes on keeping
+ *                          Nothing is kept after opts.ms (by default LATE_MS), or once more than opts.max (LATE_MAX)
+ *                          have come, as for a conversation no page takes up.
+ */
+const LATE_MS = 120000;
+const LATE_MAX = 5000;
+
+function keepLate(conv, { ms = LATE_MS, max = LATE_MAX, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  let late = [];
+  let sub = null;
+  let timer = null;
+  const stop = () => {
+    late = null;
+    if (timer) { clearTimer(timer); timer = null; }
+    const s = sub;
+    sub = null;
+    try { if (typeof s === 'function') s(); else if (s && typeof s.dispose === 'function') s.dispose(); } catch (_) { /* gone */ }
+  };
+  sub = conv.on((ev) => {
+    if (!late) return;
+    if (late.length < max) late.push(ev);
+    else stop();
+  });
+  timer = setTimer(stop, ms);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+  conv.takeLate = () => { const out = late || []; stop(); return out; };
+  conv.dropLate = () => { if (late) late = []; };
+  return conv;
+}
+
+module.exports = { keepLate, LATE_MS, LATE_MAX };

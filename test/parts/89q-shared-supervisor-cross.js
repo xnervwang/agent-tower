@@ -257,6 +257,9 @@ print(json.dumps(out))`;
         [[[keySession, `Sent by the supervisor "${TITLES[CC]}" (${CC}) for the user:\nRun the tests.`],
           [keySession, `Sent by the supervisor "${TITLES[CC]}" (${CC}) for the user:\nAnd the writer.`]], true],
         `${c.name}: the message passed on goes through deliver() to the Codex conversation alone, its first line naming the supervisor by its bare id`);
+      const forged = (await ask(c.sup, [['relay', [c.sup, c.key, 'Not asked for.'], { via: 'command' }]])).got[0] || {};
+      eq([forged.outcome, /^\S.* does not confirm that this conversation itself ran steward-relay\.py with these parameters /.test(forged.reason || '')],
+        ['refused', true], `${c.name}: a relay it ran no command for is refused, and the reason names the script it asks with`);
     }
 
     /* ── peek() ── */

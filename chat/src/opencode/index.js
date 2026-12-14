@@ -60,6 +60,7 @@ const mapper = require('./mapper');
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { notTyped } = require('../notices');
+const { stopSession } = require('../host/agent-stop');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -1179,6 +1180,16 @@ function createOpenCode(opts = {}) {
         const first = h.running && !h.running.sent && !h.running.aborted ? [{ text: h.running.text, extra: h.running.extra, running: true }] : [];
         return [...first, ...queue.map((item) => ({ text: item.text, extra: item.extra }))];
       },
+      /* Stops every command the conversation's shell started that still runs, one started with background true or
+         moved to the background, and one it detached, by the OPENCODE_SESSION_ID each carries
+         (src/host/agent-stop.js stopSession): OpenCode's own stop ends a turn and leaves them running. Then the
+         background events of those that ended follow. Promise of { ok, said } (src/engines/contract.js). */
+      async stopAllBackground() {
+        const own = proc && proc.child && proc.child.pid ? [proc.child.pid] : [];
+        const r = await stopSession({ sessionId: id, protect: own });
+        checkBackground();
+        return { ok: r.ok, said: r.said };
+      },
       /* Stops the running turn and drops the messages queued behind it. */
       abort() {
         for (const item of queue.splice(0)) item.done(null);
@@ -1275,6 +1286,32 @@ function createOpenCode(opts = {}) {
       /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window). */
       history() { return Promise.resolve(h.events.slice()); },
       checkBackground() { checkBackground(); },
+      /* Whether one subagent can be stopped on its own (stopSubagent()): where OpenCode offers session/close (2.x), which
+         interrupts a session it runs no turn of over ACP, as its terminal interface's Interrupt subagent does. Stopping
+         the turn leaves the subagents running: 2.x runs them in the background. */
+      stopsSubagents() {
+        const c = proc && proc.info ? sessionCaps(proc) : knownSessionCaps;
+        return !!(c && c.close);
+      },
+      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session. It counts as
+         stopped once OpenCode says it no longer runs (its child_update status), given STOP_WAIT_MS. Promise of
+         { ok, said }, `said` a sentence for the user when nothing was stopped. */
+      async stopSubagent(childId) {
+        const c = children.get(String(childId || ''));
+        if (!c || c.status !== 'running') return { ok: false, said: 'It has already ended.' };
+        if (!h.stopsSubagents()) return { ok: false, said: 'This OpenCode cannot stop one subagent on its own.' };
+        const p = proc;
+        if (!p || p.conn.closed) return { ok: false, said: 'OpenCode is not running, so it cannot be stopped from here.' };
+        try {
+          await p.conn.request('session/close', { sessionId: String(childId) }, { timeoutMs: STOP_WAIT_MS });
+        } catch (e) {
+          return { ok: false, said: `OpenCode could not stop it: ${(e && e.message) || e}` };
+        }
+        for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
+        return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
+      },
+      remoteCalls: ['stopSubagent'],
+      remoteFields: ['stopsSubagents'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {

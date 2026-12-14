@@ -392,6 +392,20 @@ async function main() {
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
+  /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
+     folders of its own, Agent Tower installed in it as in the first, `settings` added to its user settings. Its ext()
+     is the first window's for it; close() it when done. */
+  const second = async (settings = {}) => {
+    const q = { exts: path.join(root, 'exts-2'), user: path.join(root, 'user-2'), folder: p.folder, control: path.join(root, 'ctl-2') };
+    for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+    const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
+    if (r.status !== 0) throw new Error(`installing ${vsix} for the second window failed: ${r.out}`);
+    writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
+    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, 'vscode-2.log') });
+    const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+    await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+    return { ...two, ext: ext2 };
+  };
   const { setting, exec, viaUi } = helpers(call);
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
@@ -3064,7 +3078,7 @@ async function main() {
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
-    if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
+    if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });

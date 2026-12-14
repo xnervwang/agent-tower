@@ -24,6 +24,7 @@
  * No editor API here: the conversation host loads this file too.
  */
 const { messageSends } = require('./shell-calls');
+const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])message_conversation$/;
@@ -32,7 +33,7 @@ const CODEX_TOOL = 'work_plan_message_conversation';
 /* The tool starts Python, which writes the request a moment after the call begins; a slow machine may take seconds. */
 const CALL_BEFORE_MS = 60000;
 /* A command can wait at its permission prompt before it runs and writes the request, and Claude Code reports the call
-   when the model makes it. */
+   when the model makes it. A call a permission request names counts from the moment it is allowed (approved-calls.js). */
 const COMMAND_BEFORE_MS = 5 * 60 * 1000;
 /* OpenCode reports the call to this window at about the time the tool starts, which may be just after the request. */
 const CALL_AFTER_MS = 8000;
@@ -54,14 +55,14 @@ function createMessageChecks(deps = {}) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
   const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
-  /* id -> [{ to, text, via, command, at }], the calls seen in it lately, oldest first; `text` null for a command whose
-     text came from a pipe, which `command` then has to contain */
+  /* id -> [{ to, text, via, command, toolId, at, waiting? }], the calls seen in it lately, oldest first; `text` null for a
+     command whose text came from a pipe, which `command` then has to contain */
   const calls = new Map();
   let gone = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function saw(id, call) {
-    const list = (calls.get(id) || []).filter((c) => now() - c.at < (c.via === 'command' ? COMMAND_BEFORE_MS : CALL_BEFORE_MS) + CALL_AFTER_MS);
+    const list = (calls.get(id) || []).filter((c) => c.waiting || now() - c.at < (c.via === 'command' ? COMMAND_BEFORE_MS : CALL_BEFORE_MS) + CALL_AFTER_MS);
     list.push({ ...call, at: now() });
     calls.set(id, list.slice(-KEPT));
   }
@@ -70,17 +71,19 @@ function createMessageChecks(deps = {}) {
      an earlier request, which has had its answer. */
   function track(id, conversation) {
     const engine = engineOf(id);
+    const approvals = approvedCalls.follow({ now, get: () => calls.get(id) || [], set: (list) => calls.set(id, list) });
     const take = (ev) => {
-      if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return;
+      if (!ev || typeof ev !== 'object' || approvals(ev) || ev.type !== 'toolCall') return;
       const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
+      const toolId = String(ev.id || '');
       if (engine === 'claude') {
         if (name !== 'Bash' || typeof input.command !== 'string') return;
-        for (const m of messageSends(input.command)) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command: input.command });
+        for (const m of messageSends(input.command)) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command: input.command, toolId });
         return;
       }
       if (engine === 'codex' ? name !== CODEX_TOOL : !TOOL.test(name)) return;
-      if (typeof input.to === 'string' && typeof input.text === 'string') saw(id, { to: input.to.trim(), text: input.text, via: 'tool' });
+      if (typeof input.to === 'string' && typeof input.text === 'string') saw(id, { to: input.to.trim(), text: input.text, via: 'tool', toolId });
     };
     let off = null;
     try { off = conversation && typeof conversation.on === 'function' ? conversation.on(take) : null; } catch (_) { /* nothing to follow */ }

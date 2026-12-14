@@ -179,6 +179,10 @@
  *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
  *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
  *                              window has it; without it the engine reads its own settings
+ *   reloadUserConfig()         optional (Codex, a remote call): Promise of { reloaded: [channel], failed: [{ channel,
+ *                              error }] }: each app-server the engine has started reads config.toml again, so that the
+ *                              conversations it has loaded run the hooks trusted since from their next turn
+ *                              (src/engines/codex/config-reload.js)
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
@@ -724,6 +728,10 @@
  *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps
  *                    the name (thread/name/set), its rename notice gives the page a `title` event, and the row is
  *                    `named` from then on. A later message, and a conversation that had messages before, name nothing.
+ *                    A conversation that comes into the engine's sight from elsewhere with no name (Codex reports it
+ *                    started with words in it already, or a turn here spawns it as a sub-agent with a call that gives
+ *                    its prompt) is named by the same rule from its preview or that prompt, as Codex's page names one it
+ *                    adds to its list (src/engines/codex/added-title.js); a sub-agent's row keeps its nickname as title.
  *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
  *                    and channel, three switches of its own model menu, each with `name` and `description` and the
  *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
@@ -775,9 +783,11 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send. A Codex
- *                    conversation with no message yet (lastUserAt and lastReplyAt 0, no message among its events, title
- *                    '' and not in Codex's list) takes no message from another conversation, as Codex keeps no thread
- *                    of it yet (src/agent-host/codex-deliver.js unstarted).
+ *                    conversation with no message yet takes no message from another conversation, as Codex keeps no
+ *                    thread of it yet (src/agent-host/codex-deliver.js unstarted): in a window, as its hasThread() says;
+ *                    in the conversation host, when lastUserAt and lastReplyAt are 0 and no message is among its events.
+ *   hasThread        optional (Codex): whether Codex keeps a thread of the conversation, one opened from Codex's records
+ *                    or one that has had a turn; false for a new one before its first message starts a turn.
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
@@ -822,8 +832,10 @@
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
  *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
- *   stopAllBackground optional (Codex, among its remoteCalls): stops every command the conversation left running at once,
- *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
+ *   stopAllBackground optional (Codex, among its remoteCalls; OpenCode): stops every command the conversation left
+ *                    running at once, as Codex's panel's "Stop all background terminals" does; the conversation host
+ *                    calls it when its background conversations are stopped. Promise of { ok, said }, as
+ *                    stopBackground's.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
@@ -853,6 +865,7 @@
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   runsUnasked?(): boolean | null,
+ *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,

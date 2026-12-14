@@ -64,6 +64,8 @@ module.exports = [
   require('./subagent-open'),
   /* Each open conversation's sub-agents for its agent map, the finished ones too, with what each is doing. */
   require('./subagents'),
+  /* A name for a conversation added from elsewhere with none, as Codex's page names one it adds to its list. */
+  require('./added-title'),
   /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
      config.toml, signing out and feedback. */
   require('./settings'),
@@ -77,4 +79,6 @@ module.exports = [
   require('./approvals'),
   /* The tool a listed conversation open here waits for an approval of. */
   require('./waiting-tool'),
+  /* config.toml read again by the app-servers, so that their conversations run the hooks trusted elsewhere. */
+  require('./config-reload'),
 ];

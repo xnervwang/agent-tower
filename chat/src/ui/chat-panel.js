@@ -26,7 +26,8 @@
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
  *              { name, text } to runPageCommand(name, text)
- *   rewind     back to before a user message: (target, how) with `how` { mode: 'code' } for Rewind code to here, and
+ *   rewind     back to before a user message: (target, how) with `how` { mode: 'code' } for Rewind code to here,
+ *              { mode: 'conversation' } for Rewind session to here, and
  *              { mode: 'code', turnId, undo: true } for the Undo on a turn's change card (`target` the user message the
  *              turn answered). What a rewind can take back comes later, with setRewindModes(modes)
  *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
@@ -836,6 +837,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
 
+  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
+     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
+     what the next command does agree. Not kept as the mode chosen last. */
+  leaveBypass() {
+    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
+    const mode = this.readOptions().find((o) => o && o.id === 'mode');
+    if (!mode || mode.value !== 'bypassPermissions') return;
+    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
+      () => { this.options = this.readOptions(); this.postOptions(); },
+      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+  }
+
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
     if (this.disposed || (this.state.model && this.state.model.id)) return;
@@ -1012,7 +1025,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => this.mapExtra(name, fallback);
-    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const conv = this.conversation;
+    /* An OpenCode conversation that stops one subagent itself (stopsSubagents()) has its subagents stopped through it. */
+    const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
+    const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
@@ -1844,7 +1860,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.rewind && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before rewinding.')); break; }
-        const how = msg.mode === 'code' && this.rewindModes.includes('code') ? { mode: 'code' } : undefined;
+        const how = (msg.mode === 'code' || msg.mode === 'conversation') && this.rewindModes.includes(msg.mode) ? { mode: msg.mode } : undefined;
         Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
         break;

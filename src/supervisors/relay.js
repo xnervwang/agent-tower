@@ -269,7 +269,8 @@ function create(deps) {
     let yes = false;
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
-      const what = TOOL_OF[kind] || `${SCRIPT} ${FLAGS[action]}`;
+      /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
+      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
       return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; `
         + 'only its own call counts, and its extension has to be one that confirms requests' };
     }

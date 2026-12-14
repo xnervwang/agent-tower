@@ -46,6 +46,7 @@ const COPIED = Object.freeze([
   'chat/src/host/messages.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
+  'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
@@ -59,12 +60,19 @@ const COPIED = Object.freeze([
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',
   'chat/src/host/codex-titles.js',
+  /* What engine-source.js requires for the title records of Claude Code's conversations. */
+  'chat/src/host/claude-titles.js',
   /* What engine-source.js requires to delete a deleted Codex conversation's long pastes. */
   'chat/src/host/codex-files.js',
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
   'chat/media/codex-settings.js',
+  /* What the OpenCode engine requires to stop the commands a conversation left running (agent-stop.js stopSession). */
+  'chat/src/host/agent-stop.js',
+  'chat/src/host/agent-map.js',
+  'chat/src/host/plan-asks.js',
+  'chat/src/host/detached.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
      context) the host loads beside the Claude engine. */
   'chat/src/claude-workplan',
