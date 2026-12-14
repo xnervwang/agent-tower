@@ -807,6 +807,34 @@ body.vscode-high-contrast .md pre {
 .reply-act .codicon {
   font-size: 14px;
 }
+/* The Copy menu of a reply's … button (chat.js openCopyMenu), styled as the page's other menus. */
+.copy-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.copy-menu[hidden] {
+  display: none;
+}
+.copy-menu .menu-item {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  line-height: 18px;
+}
+.copy-menu .menu-item:hover, .copy-menu .menu-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+  outline: none;
+}
 .reply-act:hover, .reply-act:focus-visible {
   color: var(--vscode-foreground);
   background: var(--pill);
@@ -1053,6 +1081,10 @@ body.vscode-high-contrast .exit-code {
 .tool-end .codicon {
   font-size: 12px;
   color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+/* A command that exited with another code says which, in the error colour. */
+.tool-end.failed {
+  color: var(--vscode-errorForeground);
 }
 .tool.state-running .tool-state {
   color: var(--vscode-foreground);
@@ -1698,6 +1730,114 @@ body.vscode-high-contrast .exit-code {
   font-size: var(--small);
   border-radius: 6px;
 }
+/* A turn's changes (chat.js createChanges), as Codex's own page closes a turn: a card with an icon, what was edited and
+   the lines added and removed, a row per file, and View changes. */
+.changes-box {
+  clear: left;
+  margin-top: 4px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.changes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+}
+.changes-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--vscode-textCodeBlock-background);
+}
+.changes-icon .codicon {
+  font-size: 16px;
+}
+.changes-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.changes-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.changes-counts {
+  font-size: var(--small);
+}
+.changes-view {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+.changes-files {
+  border-top: 0.5px solid var(--box-edge);
+  padding: 4px 0;
+}
+.changes-file {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px;
+  line-height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.changes-file:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.changes-name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.changes-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.changes-n {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: var(--small);
+}
+.changes-more {
+  display: block;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+.changes-more:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.changes-more[hidden], .changes-view[hidden], .changes-files[hidden] {
+  display: none;
+}
+.changes-diff {
+  border-top: 0.5px solid var(--box-edge);
+}
 /* A code review's start, drawn as a compaction's line is; its prompt folds under it. */
 .review-start .compaction-label {
   max-width: 80%;
@@ -1905,12 +2045,50 @@ body.one-subagent .sub-out {
   gap: 4px;
   margin-top: 6px;
 }
-.att {
+/* What went with a message, a card each (chat.js attachmentEl), as Codex's own page draws them: an icon or the picture
+   small, the name, then its type and lines in grey. */
+.att-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
   font-size: var(--small);
-  padding: 0 8px;
   line-height: 18px;
-  border-radius: 9px;
-  background: var(--pill);
+  border: 0.5px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--vscode-editor-background);
+}
+.att-card.opens, .att-card.zoomable {
+  cursor: pointer;
+}
+.att-card.opens:hover, .att-card.zoomable:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.att-card .codicon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.att-img {
+  display: block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.att-img[hidden] {
+  display: none;
+}
+.att-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.att-type {
+  flex: 0 0 auto;
+  color: var(--muted);
 }
 button.rewind {
   position: absolute;
@@ -1945,12 +2123,21 @@ button.rewind .codicon {
   margin: 6px 0;
   border-radius: 8px;
 }
+/* An image Codex looked at shows small under its row, as on Codex's own page; a click shows it large. */
+.md.tool-image.viewed img.reply-image {
+  max-width: min(100%, 160px);
+  max-height: 120px;
+  margin: 4px 0;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
 /* Until it loads, its box (.image-loading) stands in its place. */
 .md img.reply-image[hidden] {
   display: none;
 }
-/* An image drawn smaller than it is opens larger on a click (chat.js openImage): over the whole page, dimmed in the
-   editor's background, as large as the panel allows, with a close button at the top right. */
+/* An image drawn smaller than it is opens larger on a click (chat.js openImage), as does one drawn at its own size:
+   over the whole page, dimmed in the editor's background, as large as the panel allows, with Download image at the top
+   right, Previous and Next image at the sides, and its alt text and the zoom at the bottom. */
 .md img.zoomable {
   cursor: zoom-in;
 }
@@ -1959,15 +2146,21 @@ button.rewind .codicon {
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   box-sizing: border-box;
   padding: 24px;
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 85%, transparent);
   cursor: zoom-out;
 }
+.iv-stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
 .image-view-img {
   display: block;
+  margin: auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -1976,8 +2169,97 @@ button.rewind .codicon {
   background: var(--vscode-editor-background);
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
 }
+/* Zoomed, it has the size its scale gives, and the stage scrolls. */
+.image-view-img.zoomed {
+  max-width: none;
+  max-height: none;
+  flex: 0 0 auto;
+}
+.iv-ctl {
+  cursor: default;
+}
+button.iv-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+button.iv-ctl:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-editorWidget-background));
+}
+button.iv-ctl[hidden] {
+  display: none;
+}
+.iv-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+/* With Previous and Next image at its sides, the image keeps clear of them. */
+#imageView.paged .iv-stage {
+  margin: 0 24px;
+}
+.iv-prev, .iv-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.iv-prev {
+  left: 8px;
+}
+.iv-next {
+  right: 8px;
+}
+.iv-foot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.iv-caption {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  font-size: var(--small);
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.iv-count {
+  color: var(--muted);
+}
+.iv-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.iv-pct {
+  min-width: 48px;
+  text-align: center;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
 #imageView:focus {
   outline: none;
+}
+/* An image a Codex conversation's page cannot show (chat.js imageBlank): a grey block, as on Codex's own page. */
+.image-blank {
+  display: block;
+  width: min(100%, 200px);
+  height: 120px;
+  margin: 6px 0;
+  border-radius: 8px;
+  background: var(--vscode-textCodeBlock-background, var(--pill));
 }
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {
@@ -2063,7 +2345,7 @@ body.vscode-light .rail-btn {
   right: calc(var(--sb, 0px) + 36px);
   top: 8px;
   z-index: 7;
-  width: min(360px, calc(100% - 60px));
+  width: min(280px, calc(100% - 60px));
   max-height: calc(100% - 16px - var(--float-h, var(--fade)) + var(--fade));
   box-sizing: border-box;
   display: flex;
@@ -2586,6 +2868,18 @@ body.vscode-high-contrast .ring:not(.high) .fill {
 }
 .ring-label {
   display: none;
+}
+/* Codex's own page writes the share in use beside its ring. */
+body[data-agent="Codex"] .ring {
+  width: auto;
+  gap: 4px;
+  padding: 0 4px;
+}
+body[data-agent="Codex"] .ring-label:not(:empty) {
+  display: inline;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
    agent compacts (chat.js applyHead). */
@@ -3943,6 +4237,43 @@ details.reasoning.aside > summary .label {
 /* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
    theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
    empty page's invitation to ask is left out. */
+/* A sub-agent's tab: a line above the log with a back arrow to the conversation that started it (chat.js applyParent). */
+/* A request's own heading (Codex's Terminal, Edit files) is the card's quiet first word; its question follows. */
+.perm-heading {
+  font-weight: normal;
+  color: var(--muted);
+}
+.parent-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 8px 16px 0;
+}
+.parent-bar[hidden] {
+  display: none;
+}
+.parent-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+.parent-back:hover:not(:disabled) {
+  background: var(--pill);
+}
+.parent-label {
+  flex: none;
+  color: var(--muted);
+}
+.parent-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .held-bar {
   flex: none;
   display: flex;

@@ -13,7 +13,7 @@
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
  *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
- *               earlier, compact, implementPlan, savePlan, branch }, ideContext { shown, on },
+ *               earlier, compact, implementPlan, savePlan, branch, cwd }, ideContext { shown, on },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
@@ -21,13 +21,15 @@
  *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
- *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }; each carries the extension
+ *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
+ *               open }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, background, stopWork { key },
+ *               { itemId }, forkFrom { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
+ *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
@@ -213,6 +215,8 @@
     for (const it of items || []) {
       if (!it || ['user', 'figures', 'compaction'].includes(it.kind)) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
+      /* A turn's change card stays, as the plan does: it is what the turn did. */
+      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
       if (it.kind === 'text' && kept.has(it.id)) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
@@ -429,8 +433,14 @@
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
     const described = text(r.description).trim();
-    return { label: 'Allow', tool: `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
-      desc: command ? described || (detail !== command ? detail : '') : '', detail: !command && detail !== summary ? detail : '' };
+    /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
+       detail is not said again when it is that question. */
+    const asked = text(r.title).trim();
+    const headed = text(r.heading).trim();
+    const again = (d) => !!asked && d.trim() === asked;
+    return { label: headed || 'Allow', tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
+      desc: command ? described || (detail !== command && !again(detail) ? detail : '') : '', detail: !command && detail !== summary && !again(detail) ? detail : '',
+      ...(headed ? { headed: true } : {}) };
   }
   /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
      only the reasons that tell something, such as which part of a pipe needs approval. */
@@ -441,7 +451,7 @@
     const r = req && typeof req === 'object' ? req : {};
     const described = text(r.description).trim();
     const detail = text(r.detail).trim();
-    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || ANY_COMMAND_REASON.test(detail)) return '';
+    if (!text(r.command) || !described || !detail || detail === described || detail === text(r.command) || detail === text(r.title).trim() || ANY_COMMAND_REASON.test(detail)) return '';
     return detail;
   }
 
@@ -649,6 +659,40 @@
     return p ? drivePath(p) : null;
   }
 
+  /* The file a link in a reply points at, which the page opens in the editor as the Claude Code panel does: a file: or
+     vscode-remote: URI, or a path with no scheme (absolute, or relative to a workspace folder or the conversation's
+     folder), ending in :line, :line:column, #Lline or #LlineCcolumn, of which a range (:12-20, #L12-L20) keeps its first
+     line. { path, line, col } with 0 for none; null for a web address, any other scheme, a link to a place in the page
+     and a protocol-relative address. */
+  function linkFile(href) {
+    const h = String(href || '').trim();
+    if (!h || h.length > 2048 || h.startsWith('#') || h.startsWith('//')) return null;
+    const hash = h.indexOf('#');
+    const head = hash < 0 ? h : h.slice(0, hash);
+    const frag = hash < 0 ? '' : h.slice(hash + 1);
+    let p;
+    if (/^(file|vscode-remote):\/\//.test(head)) p = uriPath(head);
+    else {
+      /* A scheme has two letters or more, so C:\ and C:/ are paths, and is not followed by a line number, so
+         report.py:12 is one. */
+      if (/^[A-Za-z][A-Za-z0-9+.-]+:(?!\d)/.test(head)) return null;
+      try { p = decodeURIComponent(head.replace(/\?[\s\S]*$/, '')); } catch (_) { return null; }
+    }
+    if (!p || /[\0\r\n]/.test(p)) return null;
+    let line = 0;
+    let col = 0;
+    const at = /:(\d{1,7})(?::(\d{1,5}))?(?:-\d{1,7})?$/.exec(p);
+    if (at && at.index > 0 && !/^[A-Za-z]$/.test(p.slice(0, at.index))) {
+      line = Number(at[1]);
+      col = Number(at[2]) || 0;
+      p = p.slice(0, at.index);
+    }
+    const lm = /^L(\d{1,7})(?:C(\d{1,5}))?(?:-L?\d{1,7}(?:C\d{1,5})?)?$/.exec(frag);
+    if (lm) { line = Number(lm[1]); col = Number(lm[2]) || 0; }
+    if (!p || p.length > 1024) return null;
+    return { path: p, line, col };
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -709,6 +753,103 @@
   function imageShrunk(img) {
     if (!img || !(img.naturalWidth > 0)) return false;
     return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
+  }
+
+  /* The conversation as Markdown, as Codex's own page copies it with Copy as Markdown: your messages and the agent's
+     replies in order, each under a heading with who wrote it; its narration between calls, its reasoning and its calls are
+     left out. `agent` names the agent's headings. */
+  function conversationMarkdown(items, agent) {
+    const out = [];
+    let last = '';
+    for (const it of items || []) {
+      if (!it) continue;
+      const who = it.kind === 'user' && !it.sender ? 'You' : it.kind === 'text' && it.phase !== 'commentary' ? String(agent || 'Agent') : '';
+      const text = who ? String(it.text || '').trim() : '';
+      if (!text) continue;
+      if (who !== last) out.push(`## ${who}`);
+      out.push(text);
+      last = who;
+    }
+    return out.join('\n\n');
+  }
+  /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
+     the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
+     knows the folder of. */
+  function copyMenuRows(hasFolder) {
+    return [
+      { id: 'reply-md', label: 'Copy as Markdown', title: 'Copy this reply as the Markdown the agent wrote' },
+      { id: 'reply-text', label: 'Copy as plain text', title: 'Copy this reply as it reads, without its Markdown' },
+      { id: 'conv-md', label: 'Copy conversation as Markdown', title: 'Copy your messages and the replies of the whole conversation as Markdown' },
+      ...(hasFolder ? [{ id: 'cwd', label: 'Copy working directory', title: 'Copy the folder the conversation works in' }] : []),
+    ];
+  }
+
+  /* Where a turn's change card goes once the turn has ended, as Codex's own page closes a turn with it: after the turn's
+     last reply, else after its last row that is not the agent's own; null while the turn runs. `rows` is the log's
+     [{ id, kind, turn }] in order, `card` the card's { id, turn }, `ended` the turns whose figures have come. */
+  function changesSpot(rows, card, ended) {
+    if (!card || !ended || !ended.has(card.turn)) return null;
+    let text = null;
+    let last = null;
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r || r.turn !== card.turn || r.id === card.id || r.kind === 'figures') continue;
+      if (r.kind === 'text') text = r.id;
+      if (r.kind !== 'other' && r.kind !== 'aside') last = r.id;
+    }
+    return text || last;
+  }
+
+  /* The end of the working line while calls run and their rows are out of view, as Claude Code Plus and Codex Plus
+     write it: the call's name, how long it has run and since when (shell running for 6s (since 23:43:04)), or how many
+     run, from the oldest. `runs` is [{ name, at }]; `dur` and `clock` write a span and a time of day. */
+  function toolClock(runs, now, dur, clock) {
+    const list = (Array.isArray(runs) ? runs : []).filter((r) => r && Number(r.at) > 0);
+    if (!list.length) return '';
+    const from = Math.min(...list.map((r) => Number(r.at)));
+    const what = list.length > 1 ? `${list.length} tools` : String(list[0].name || 'tool');
+    return `${what} running for ${dur(Math.max(0, now - from))} (since ${clock(from)})`;
+  }
+
+  /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
+     file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
+     opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
+     the first line of a selection. */
+  const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
+  function attachmentCard(a) {
+    const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
+    const raw = String((a && a.name) || '');
+    const p = a && typeof a.path === 'string' ? a.path : '';
+    let name = raw;
+    let lines = '';
+    const m = kind === 'selection' ? /^(.*?):(\d{1,7}(?:-\d{1,7})?)$/.exec(raw) : null;
+    if (m) { name = m[1]; lines = m[2]; }
+    if (kind === 'image' && (!name || name === 'image')) name = 'Image';
+    const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
+    const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
+    const thumb = kind === 'image' && /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp|svg)$/i.test(p) ? p : '';
+    return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, line: lines ? Number(lines.split('-')[0]) : 0 };
+  }
+
+  /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
+     ZOOMS, as Codex's own page steps it with its - and + buttons. */
+  const ZOOMS = Object.freeze([0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]);
+  function zoomStep(scale, dir) {
+    const s = Number(scale) > 0 ? Number(scale) : 1;
+    if (dir > 0) return ZOOMS.find((z) => z > s + 1e-3) || ZOOMS[ZOOMS.length - 1];
+    return [...ZOOMS].reverse().find((z) => z < s - 1e-3) || ZOOMS[0];
+  }
+  /* The name a downloaded image is saved under: its file's name from the path or file: URL the reply gave, else
+     image.<type> from its data: URL. */
+  const IMAGE_TYPES = Object.freeze({ png: 'png', jpeg: 'jpg', gif: 'gif', webp: 'webp', 'svg+xml': 'svg' });
+  function imageFileName(src, dataUrl) {
+    let p = String(src || '');
+    if (!/^data:/i.test(p)) {
+      try { p = decodeURIComponent(p.replace(/^file:\/\//i, '')); } catch (_) { /* as written */ }
+      const name = p.replace(/[?#][\s\S]*$/, '').split(/[\\/]/).pop() || '';
+      if (/^[^\0<>:"|?*]{1,200}\.(?:png|jpe?g|gif|webp|svg)$/i.test(name)) return name;
+    }
+    const m = /^data:image\/([\w.+-]+)[;,]/i.exec(String(dataUrl || '') || String(src || ''));
+    return `image.${(m && IMAGE_TYPES[m[1].toLowerCase()]) || 'png'}`;
   }
 
   /* The colour of your own messages ('userColor' { color }) when it is one, else '': a plain CSS colour or a theme colour
@@ -774,7 +915,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1723,6 +1864,7 @@
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
+    if (style === 'changes') { createChanges(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -1761,6 +1903,7 @@
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
+    if (entry.changes) { fillChanges(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -1806,6 +1949,85 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* A turn's changes as Codex's own page closes a turn: a card with what it edited and the lines added and removed in
+     all, a row per file that opens it, and View changes, which shows the turn's diff under them. */
+  function createChanges(entry) {
+    entry.changes = true;
+    entry.el = el('div', 'changes-card tl');
+    const { meta, time } = metaRow();
+    entry.time = time;
+    const box = el('div', 'changes-box');
+    const top = el('div', 'changes-head');
+    const mark = el('span', 'changes-icon');
+    mark.append(icon('diff'));
+    const words = el('div', 'changes-words');
+    entry.label = el('span', 'changes-title');
+    entry.counts = el('span', 'changes-counts');
+    words.append(entry.label, entry.counts);
+    entry.viewBtn = el('button', 'changes-view secondary', 'View changes');
+    entry.viewBtn.type = 'button';
+    top.append(mark, words, entry.viewBtn);
+    entry.files = el('div', 'changes-files');
+    entry.moreBtn = el('button', 'changes-more');
+    entry.moreBtn.type = 'button';
+    entry.diffBox = el('div', 'tool-diff changes-diff');
+    entry.diffBox.hidden = true;
+    box.append(top, entry.files, entry.moreBtn, entry.diffBox);
+    entry.el.append(meta, box);
+    entry.viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.diffShown = !entry.diffShown;
+      if (entry.item) fillChanges(entry, entry.item);
+    });
+    entry.moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.filesWhole = !entry.filesWhole;
+      if (entry.item) fillChanges(entry, entry.item);
+    });
+  }
+  function countsOf(added, removed) {
+    return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
+  }
+  function fillChanges(entry, item) {
+    stampIn(entry.time, item);
+    const c = O.changesCard(item, !!entry.filesWhole);
+    put(entry.label, c.title);
+    entry.counts.replaceChildren(...countsOf(c.added, c.removed));
+    entry.label.title = c.list ? '' : (c.rows[0] && c.rows[0].path) || '';
+    entry.files.hidden = !c.list;
+    entry.files.replaceChildren(...(c.list ? c.rows.map((r) => {
+      const row = el('button', `changes-file kind-${r.kind}`);
+      row.type = 'button';
+      row.title = `Open ${r.path}`;
+      row.dataset.path = r.path;
+      row.append(el('span', 'changes-name', r.name), ...(r.dir ? [el('span', 'changes-dir', r.dir)] : []), el('span', 'changes-n', ''));
+      row.lastChild.replaceChildren(...countsOf(r.added, r.removed));
+      return row;
+    }) : []));
+    entry.moreBtn.hidden = !c.list || (!c.more && !entry.filesWhole);
+    put(entry.moreBtn, entry.filesWhole ? 'Show fewer files' : `Show ${c.more} more file${c.more === 1 ? '' : 's'}`);
+    const change = item.change || null;
+    entry.viewBtn.hidden = !change;
+    put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
+    entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
+    if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    entry.diffBox.hidden = !(change && entry.diffShown);
+    placeChanges();
+  }
+  /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
+     where Codex first sent it. */
+  const endedTurns = new Set();
+  function placeChanges() {
+    const cards = ordered.filter((e) => e.changes && e.item);
+    if (!cards.length) return;
+    const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
+    for (const c of cards) {
+      const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
+      const host = spot ? nodes.get(spot) : null;
+      if (host && host.el && host.el.parentNode && host.el.nextElementSibling !== c.el) host.el.after(c.el);
+    }
+  }
+
   function createPlan(entry) {
     entry.plan = true;
     entry.el = el('div', 'plan-card tl');
@@ -2191,9 +2413,10 @@
         outWrap.append(outRow.pre, entry.outMore, entry.outTail);
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
-        /* How a command ended, under its output, as Codex's own command card ends (O.commandEnd). */
+        /* How a command ended, under its output, as Codex's own command card ends (O.commandFooter). */
         entry.endLine = el('div', 'tool-end');
-        entry.endLine.append(icon('check'), el('span', null, 'Success'));
+        entry.endWords = el('span', null, 'Success');
+        entry.endLine.append(icon('check'), entry.endWords);
         entry.endLine.hidden = true;
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.inBox, entry.outBox, entry.endLine);
         /* An image the call made shows under its row whether or not the row is open, as a reply's image shows. */
@@ -2357,13 +2580,83 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
+      host.moreBtn = actButton('reply-more', 'ellipsis', 'More ways to copy');
+      host.moreBtn.setAttribute('aria-haspopup', 'menu');
+      host.moreBtn.setAttribute('aria-expanded', 'false');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
-      host.acts.append(host.copyBtn, host.markBtn);
+      host.acts.append(host.copyBtn, host.moreBtn, host.markBtn);
       addBranchButton(host);
       host.el.appendChild(host.acts);
     }
     paintMark(host);
   }
+  /* The Copy menu of a reply's … button (P.copyMenuRows), over the page next to the button: Esc, a click elsewhere or a
+     pick closes it, and its Esc does not stop the turn. */
+  let copyMenu = null;
+  function openCopyMenu(host, btn) {
+    if (!copyMenu) {
+      copyMenu = el('div', 'copy-menu');
+      copyMenu.setAttribute('role', 'menu');
+      copyMenu.hidden = true;
+      document.body.append(copyMenu);
+      copyMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const row = e.target.closest('.menu-item');
+        if (row && copyMenu.host) copyFrom(copyMenu.host, row.dataset.copy);
+        closeCopyMenu();
+      });
+    }
+    copyMenu.host = host;
+    copyMenu.btn = btn;
+    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true).map((r) => {
+      const row = el('button', 'menu-item');
+      row.type = 'button';
+      row.setAttribute('role', 'menuitem');
+      row.dataset.copy = r.id;
+      row.title = r.title;
+      row.append(icon('copy'), el('span', 'menu-name', r.label));
+      return row;
+    }));
+    copyMenu.hidden = false;
+    const at = btn.getBoundingClientRect();
+    const w = copyMenu.offsetWidth;
+    const h = copyMenu.offsetHeight;
+    copyMenu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - w - 8))}px`;
+    copyMenu.style.top = `${at.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, at.top - h - 4) : at.bottom + 4}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    const first = copyMenu.querySelector('.menu-item');
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closeCopyMenu() {
+    if (!copyMenu || copyMenu.hidden) return;
+    copyMenu.hidden = true;
+    const btn = copyMenu.btn;
+    copyMenu.host = null;
+    copyMenu.btn = null;
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (btn.isConnected) btn.focus({ preventScroll: true }); }
+  }
+  function copyFrom(host, what) {
+    const item = host.item || {};
+    if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
+      : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
+    api.postMessage({ type: 'copy', text });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!copyMenu || copyMenu.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeCopyMenu(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const rows = [...copyMenu.querySelectorAll('.menu-item')];
+      const i = rows.indexOf(document.activeElement);
+      const next = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
+      if (next) next.focus({ preventScroll: true });
+    }
+  }, true);
+  document.addEventListener('mousedown', (e) => {
+    if (copyMenu && !copyMenu.hidden && !copyMenu.contains(e.target) && e.target !== copyMenu.btn && !(copyMenu.btn && copyMenu.btn.contains(e.target))) closeCopyMenu();
+  }, true);
+
   /* Fork from here under a reply, as the Codex page's Branch in new chat: a new conversation with everything up to the
      reply. Under the latest reply that is the whole conversation (/fork); under an earlier one it is the conversation
      before the next message of yours, with the message box left empty. Shown while the conversation is idle and its
@@ -2516,7 +2809,10 @@
           entry.el.classList.remove('peer-sup');
           delete entry.el.dataset.peerColor;
         }
-        entry.att.replaceChildren(...(item.attachments || []).map((a) => el('span', `att att-${a.kind}`, a.kind === 'image' ? 'Image' : a.kind === 'selection' ? `Selection ${a.name}` : a.name)));
+        if (entry.attKey !== JSON.stringify([item.attachments || [], caps.replyImages])) {
+          entry.attKey = JSON.stringify([item.attachments || [], caps.replyImages]);
+          entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
+        }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
         if (!resetting) paintFold(entry);
@@ -2539,9 +2835,13 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
-        entry.name.textContent = asking ? 'Question' : item.name;
+        /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
+           words. */
+        const viewed = O.viewedImage(AGENT, item.name, item.file);
+        const named = O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
-        const said = inFolder(item.summary || '');
+        const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         put(entry.summary, parts ? parts.name + parts.rest : said);
@@ -2549,7 +2849,8 @@
         entry.dir.hidden = !(parts && parts.dir);
         if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
-        const code = item.state === 'error' ? P.exitCode(item.name, item.result) : null;
+        const given = O.failedCode(item.display);
+        const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
@@ -2571,24 +2872,31 @@
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
-        if (P.isShell(item.name) && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        /* One Codex read as reading or searching files is a line, as on Codex's own page. */
+        if (P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
-        entry.endLine.hidden = !ended.success;
-        const made = O.generatedImage(item.name, item.state, result);
+        const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
+        entry.endLine.hidden = !footer;
+        entry.endLine.classList.toggle('failed', /^Exit code/.test(footer));
+        entry.endLine.firstChild.hidden = footer !== 'Success';
+        put(entry.endWords, footer);
+        /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
+        const made = O.generatedImage(item.name, item.state, result) || viewed;
         if (made !== (entry.made || '')) {
           entry.made = made;
           entry.madeBox.replaceChildren();
           if (made) {
             const img = el('img');
             img.setAttribute('src', made);
-            img.alt = summarizedPrompt(item);
+            img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
           }
         }
+        entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
@@ -2623,7 +2931,7 @@
         const from = el('span', 'from-sub');
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
-        entry.heading.replaceChildren(el('span', 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;
@@ -2656,10 +2964,13 @@
           b.hidden = decided;
           if (!decided && !entry.sent) b.disabled = false;
         }
-        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. */
-        const grant = decided ? null : P.allowLabel(req);
-        put(entry.decide[1], grant ? grant.text : 'Allow in this project');
-        entry.decide[1].title = grant ? grant.title : '';
+        /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
+           an agent lists itself (paintChoices) keep their own words. */
+        if (!entry.choiceKey) {
+          const grant = decided ? null : P.allowLabel(req);
+          put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+          entry.decide[1].title = grant ? grant.title : '';
+        }
         paintDeny(entry);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
@@ -2734,6 +3045,8 @@
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
+        endedTurns.add(item.turn);
+        placeChanges();
         break;
       }
       case 'other':
@@ -2795,6 +3108,15 @@
     if (src) box.append(el('span', 'image-note-path', src));
     return box;
   }
+  /* An image a Codex conversation's page cannot show is a grey block in its place, as on Codex's own page; the other
+     pages say why, as Claude Code Plus does. */
+  function imageBlank(src) {
+    const box = el('span', 'image-blank');
+    box.title = src;
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', 'Image not shown');
+    return box;
+  }
   const loadingNote = (img) => (img.previousElementSibling && img.previousElementSibling.classList.contains('image-loading') ? img.previousElementSibling : null);
   function drawImage(img, src) {
     const got = imageCache.get(src);
@@ -2806,7 +3128,7 @@
     const note = loadingNote(img);
     if (note) note.remove();
     if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; }
-    else img.replaceWith(imageNote(src, got.reason));
+    else img.replaceWith(AGENT === 'Codex' ? imageBlank(src) : imageNote(src, got.reason));
   }
   function imageLate(id) {
     const src = imageWaiting.get(id);
@@ -2814,6 +3136,7 @@
     imageWaiting.delete(id);
     imageCache.set(src, { state: 'error', reason: IMAGE_LATE });
     for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
+    for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
   }
   /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
@@ -2848,38 +3171,153 @@
       drawImage(img, src);
     }
   }
-  /* A click on an image of a reply that is drawn smaller than it is shows it over the page, as large as the panel
-     allows, as Claude Code Plus does; it keeps the data: URL the image has, so the page's policy is unchanged. Esc or a
-     click anywhere on it closes it, as in Claude Code Plus, and the focus goes back to where it was. While it is open
-     the page's own keys do nothing, and its Esc does not stop the turn. */
+  /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
+     large on a click, a file or selection opens in the editor. */
+  function attachmentEl(a) {
+    const c = P.attachmentCard(a);
+    const card = el('span', `att-card att-${c.kind}`);
+    card.title = c.path || c.thumb || c.name;
+    if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
+    if (c.thumb && caps.replyImages) {
+      const img = el('img', 'att-img');
+      img.alt = c.name;
+      img.dataset.src = c.thumb;
+      card.append(img);
+      askImage(c.thumb);
+      drawAttImage(img);
+    } else card.append(icon(c.icon));
+    card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
+    return card;
+  }
+  function drawAttImage(img) {
+    const got = imageCache.get(img.dataset.src);
+    const ok = !!got && got.state === 'ok';
+    img.hidden = !ok;
+    if (ok) img.src = got.url; else img.removeAttribute('src');
+    img.parentElement && img.parentElement.classList.toggle('zoomable', ok);
+  }
+  /* Asks the extension for a local image once, as a reply's image is asked for. */
+  function askImage(src) {
+    if (imageCache.has(src)) return;
+    const id = `img${++imageSeq}`;
+    imageCache.set(src, { state: 'loading' });
+    imageWaiting.set(id, src);
+    api.postMessage({ type: 'image', id, src });
+    setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
+  }
+
+  /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
+     keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
+     closes it, as in Claude Code Plus, and the focus goes back to where it was. As on Codex's own page it also has, each
+     a button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
+     them (the view opens fitted to the panel, and 0 fits it again), the image's alt text under it, and Previous and Next
+     image when its reply has more than one (also the arrow keys). While it is open the page's own keys do nothing, and
+     its Esc does not stop the turn. */
   let imageView = null;
   let imageBack = null;
+  function ivButton(cls, name, label, run) {
+    const b = el('button', `iv-ctl ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.append(icon(name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+    return b;
+  }
+  function buildImageView() {
+    const box = el('div');
+    box.id = 'imageView';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.hidden = true;
+    box.tabIndex = -1;
+    box.title = 'Click or press Esc to close';
+    const stage = el('div', 'iv-stage');
+    const shown = el('img', 'image-view-img');
+    stage.append(shown);
+    const tools = el('div', 'iv-tools');
+    const download = ivButton('iv-download', 'desktop-download', 'Download image', () => saveShownImage());
+    tools.append(download);
+    const prev = ivButton('iv-prev', 'chevron-left', 'Previous image', () => showImageAt(imageView.at - 1));
+    const next = ivButton('iv-next', 'chevron-right', 'Next image', () => showImageAt(imageView.at + 1));
+    const foot = el('div', 'iv-foot');
+    const caption = el('div', 'iv-caption');
+    const alt = el('span', 'iv-alt');
+    const count = el('span', 'iv-count');
+    caption.append(alt, count);
+    const zoom = el('div', 'iv-zoom iv-ctl');
+    const out = ivButton('iv-out', 'zoom-out', 'Zoom out', () => zoomImage(-1));
+    const pct = el('span', 'iv-pct');
+    pct.title = 'Zoom (0 fits the image to the panel)';
+    const inn = ivButton('iv-in', 'zoom-in', 'Zoom in', () => zoomImage(1));
+    zoom.append(out, pct, inn);
+    zoom.addEventListener('click', (e) => e.stopPropagation());
+    foot.append(caption, zoom);
+    box.append(stage, tools, prev, next, foot);
+    box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
+    shown.addEventListener('load', () => paintZoom());
+    document.body.append(box);
+    imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+  }
   function openImage(img) {
-    if (!imageView) {
-      const box = el('div');
-      box.id = 'imageView';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
-      box.hidden = true;
-      box.tabIndex = -1;
-      box.title = 'Click or press Esc to close';
-      const shown = el('img', 'image-view-img');
-      box.append(shown);
-      box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
-      document.body.append(box);
-      imageView = { box, shown };
-    }
+    if (!imageView) buildImageView();
     imageBack = document.activeElement;
+    const md = img.closest('.md');
+    const list = md ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
+    imageView.list = list.length ? list : [img];
+    imageView.box.hidden = false;
+    showImageAt(Math.max(0, imageView.list.indexOf(img)));
+    imageView.box.focus({ preventScroll: true });
+  }
+  function showImageAt(i) {
+    const list = imageView.list;
+    if (!(i >= 0 && i < list.length)) return;
+    const img = list[i];
+    imageView.at = i;
+    imageView.scale = 0;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
     imageView.box.setAttribute('aria-label', img.alt || 'Image');
-    imageView.box.hidden = false;
-    imageView.box.focus({ preventScroll: true });
+    put(imageView.alt, img.alt || '');
+    put(imageView.count, list.length > 1 ? `${i + 1} of ${list.length}` : '');
+    imageView.box.classList.toggle('paged', list.length > 1);
+    imageView.prev.hidden = list.length < 2;
+    imageView.next.hidden = list.length < 2;
+    imageView.prev.disabled = i === 0;
+    imageView.next.disabled = i === list.length - 1;
+    paintZoom();
+  }
+  /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
+     panel's edges. */
+  function paintZoom() {
+    if (!imageView) return;
+    const img = imageView.shown;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const s = imageView.scale;
+    img.classList.toggle('zoomed', s > 0);
+    img.style.width = s > 0 && w ? `${Math.round(w * s)}px` : '';
+    img.style.height = s > 0 && h ? `${Math.round(h * s)}px` : '';
+    const now = s > 0 ? s : (w ? img.clientWidth / w : 0);
+    put(imageView.pct, now > 0 ? `${Math.round(now * 100)}%` : '');
+  }
+  function zoomImage(dir) {
+    if (!imageView || !imageView.shown.naturalWidth) return;
+    if (dir === 0) imageView.scale = 0;
+    else imageView.scale = P.zoomStep(imageView.scale > 0 ? imageView.scale : imageView.shown.clientWidth / imageView.shown.naturalWidth, dir);
+    paintZoom();
+  }
+  function saveShownImage() {
+    const img = imageView && imageView.list[imageView.at];
+    const dataUrl = imageView ? imageView.shown.getAttribute('src') || '' : '';
+    if (!img || !/^data:image\//i.test(dataUrl)) return;
+    api.postMessage({ type: 'saveImage', dataUrl, name: P.imageFileName(img.dataset.src || img.getAttribute('src'), dataUrl) });
   }
   function closeImage() {
     if (!imageView || imageView.box.hidden) return;
     imageView.box.hidden = true;
     imageView.shown.removeAttribute('src');
+    imageView.list = [];
     const back = imageBack;
     imageBack = null;
     if (back && back !== document.body && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
@@ -2888,16 +3326,18 @@
     if (!imageView || imageView.box.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img) img.classList.toggle('zoomable', P.imageShrunk(img));
+    if (img) img.classList.toggle('zoomable', !!img.getAttribute('src'));
   });
   /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
   log.addEventListener('mousedown', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img && e.button === 0 && P.imageShrunk(img)) e.preventDefault();
+    if (img && e.button === 0 && img.getAttribute('src')) e.preventDefault();
   });
 
   function upsert(item) {
@@ -2952,7 +3392,9 @@
       const k = c && typeof c.sessionId === 'string' ? `${c.sourceId}:${c.sessionId.toLowerCase()}` : '';
       if (k && !colorBy.has(k)) colorBy.set(k, c.color);
     }
-    convIx = KIT && typeof KIT.mentionIndex === 'function' && list.length ? KIT.mentionIndex(list, { sourceId: self.sourceId, sessionId: self.sessionId, title: head ? head.title : '' }) : null;
+    /* This conversation is left out by its id alone: the list may name it under another form of this window's source id
+       (src/host/conversation-links.js compares them loosely), and a session id names one conversation. */
+    convIx = KIT && typeof KIT.mentionIndex === 'function' && list.length ? KIT.mentionIndex(list, { sessionId: self.sessionId, title: head ? head.title : '' }) : null;
     if (convIx && !convIx.size) convIx = null;
     /* Past a few dozen changes, as when the list first arrives, every reply is drawn again. */
     const all = selfChanged || change.keys.size > 40;
@@ -4210,7 +4652,14 @@
         const run = lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running');
         if (run) doing = ` · ${run.item.name}${run.item.summary ? ` ${run.item.summary}` : ''}`;
       }
-      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}`;
+      /* The calls still running whose rows are not in view, by name and since when. */
+      const box = log.getBoundingClientRect();
+      const out = ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
+        const r = e.el.getBoundingClientRect();
+        return !(r.height > 0 && r.bottom > box.top && r.top < box.bottom);
+      })()).map((e) => ({ name: e.item.name, at: e.item.at }));
+      const clockWords = P.toolClock(out, hostNow(), seconds, clock);
+      statusEl.textContent = `${head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'}${doing}${clockWords ? ` · ${clockWords}` : ''}`;
     }
   }
 
@@ -4566,6 +5015,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (childNote) input.placeholder = childNote;
     const more = [];
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
@@ -5044,10 +5494,11 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
-    const shrunk = target.closest('.md img');
-    if (shrunk && shrunk.getAttribute('src') && P.imageShrunk(shrunk)) {
+    /* Any image of a reply opens larger, also one drawn at its own size, as on Codex's own page. */
+    const shown = target.closest('.md img');
+    if (shown && shown.getAttribute('src') && !shown.hidden) {
       e.preventDefault();
-      openImage(shrunk);
+      openImage(shown);
       return;
     }
     const conv = target.closest('a.conv-link');
@@ -5069,6 +5520,17 @@
       api.postMessage({ type: 'openSupervisor', sourceId: from.dataset.source || '', sessionId: from.dataset.session, title: from.dataset.title || '' });
       return;
     }
+    const att = target.closest('.att-card');
+    if (att) {
+      const pic = att.querySelector('img.att-img');
+      if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
+      if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
+    }
+    const changed = target.closest('button.changes-file');
+    if (changed && changed.dataset.path) {
+      api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
+      return;
+    }
     const file = target.closest('.file-link');
     if (file && file.dataset.path) {
       e.preventDefault();
@@ -5078,7 +5540,10 @@
     const link = target.closest('a[href]');
     if (link) {
       e.preventDefault();
-      api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
+      /* A link to a file opens it in the editor, at its line; any other goes to the extension, which opens a web one. */
+      const to = link.classList.contains('image-link') ? null : P.linkFile(link.getAttribute('href'));
+      if (to) api.postMessage({ type: 'openFile', path: to.path, line: to.line, col: to.col });
+      else api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
     }
     const wrapCode = target.closest('button.wrap-code');
@@ -5153,6 +5618,11 @@
     if (act) {
       const entry = nodes.get(act.closest('[data-id]').dataset.id);
       if (!entry || !entry.item) return;
+      if (act.classList.contains('reply-more')) {
+        if (copyMenu && !copyMenu.hidden && copyMenu.btn === act) closeCopyMenu();
+        else openCopyMenu(entry, act);
+        return;
+      }
       if (act.classList.contains('reply-copy')) {
         api.postMessage({ type: 'copy', text: entry.item.text || '' });
         act.classList.add('copied');
@@ -5277,6 +5747,7 @@
      asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
      extension builds the page anew once the conversation opens here. */
   let heldBar = null;
+  let childNote = '';
   function applyReadOnly(m) {
     if (!heldBar) {
       heldBar = el('div', 'held-bar');
@@ -5296,7 +5767,33 @@
     document.body.classList.add('read-only');
     form.inert = true;
     form.setAttribute('aria-disabled', 'true');
-    form.title = 'This conversation is open elsewhere, so this tab only shows its history.';
+    form.title = m.child === true ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    /* A sub-agent's box says why it sends nothing, in its place for the words. */
+    childNote = m.child === true ? String(m.text || '') : '';
+    placeholder();
+  }
+
+  /* 'parent' { parent: { id, title }, open }: a sub-agent's tab has a line above the log with a back arrow to the
+     conversation that started it, as Codex's own page has; a click opens that conversation. */
+  let parentBar = null;
+  function applyParent(m) {
+    const p = m.parent && typeof m.parent === 'object' ? m.parent : null;
+    if (!p) { if (parentBar) parentBar.hidden = true; return; }
+    if (!parentBar) {
+      parentBar = el('div', 'parent-bar');
+      parentBar.id = 'parentBar';
+      const back = el('button', 'parent-back');
+      back.type = 'button';
+      back.append(icon('arrow-left'), el('span', 'parent-label', 'Parent chat'), el('span', 'parent-title'));
+      back.addEventListener('click', () => api.postMessage({ type: 'openParent' }));
+      parentBar.append(back);
+      document.body.insertBefore(parentBar, $('middle'));
+    }
+    parentBar.hidden = false;
+    const back = parentBar.querySelector('.parent-back');
+    back.disabled = m.open !== true;
+    back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
+    parentBar.querySelector('.parent-title').textContent = p.title || '';
   }
 
   /* ---------- messages from the extension ---------- */
@@ -5384,6 +5881,8 @@
       showNote(typeof m.text === 'string' ? m.text : '');
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+    } else if (m.type === 'parent') {
+      applyParent(m);
     } else if (m.type === 'compose') {
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
@@ -5451,7 +5950,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
@@ -5486,6 +5985,7 @@
         : { state: 'error', reason: typeof m.reason === 'string' && m.reason ? m.reason : 'The image could not be read.' });
       const wasAtBottom = stick;
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
+      for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'draft') {
       if (!input.value.trim() && typeof m.text === 'string') {

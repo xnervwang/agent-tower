@@ -408,6 +408,44 @@ function shellDescription(name, input) {
   return typeof input.description === 'string' ? input.description.trim() : '';
 }
 
+/* What Codex read a command as (its input's commandActions): [{ type: 'read' | 'listFiles' | 'search', name?, path?,
+   query? }], or null when it gave none or one it could not read, whose command then stays a command's row. */
+const ACTION_TYPES = new Set(['read', 'listFiles', 'search']);
+function actionsOf(name, input) {
+  if (!SHELLS.has(String(name || '')) || !input || !Array.isArray(input.commandActions) || !input.commandActions.length) return null;
+  const out = [];
+  for (const a of input.commandActions.slice(0, 50)) {
+    if (!a || !ACTION_TYPES.has(a.type)) return null;
+    const one = { type: a.type };
+    for (const k of ['name', 'path', 'query']) if (typeof a[k] === 'string' && a[k] && !/[\0\n]/.test(a[k])) one[k] = a[k].slice(0, 1000);
+    out.push(one);
+  }
+  return out;
+}
+/* The file a command that only read one file read, which its row links. */
+function actionFile(actions) {
+  if (!actions || actions.length !== 1 || actions[0].type !== 'read') return null;
+  const p = actions[0].path || '';
+  return p && p.length <= 1024 ? { path: p } : null;
+}
+/* The names an MCP call's row shows (Codex's toolCall.mcp): { server, tool, serverTitle, toolTitle?, invoking?,
+   invoked? }, or null. */
+function mcpOf(mcp) {
+  if (!mcp || typeof mcp !== 'object') return null;
+  const s = (v, max = 200) => (typeof v === 'string' && v.trim() ? oneLine(v.trim(), max) : '');
+  const out = { server: s(mcp.server), tool: s(mcp.tool), serverTitle: s(mcp.serverTitle) || s(mcp.server) };
+  for (const k of ['toolTitle', 'invoking', 'invoked']) if (s(mcp[k])) out[k] = s(mcp[k]);
+  return out.serverTitle ? out : null;
+}
+/* The files a whole turn's diff changed (Codex's turn/diff/updated detail.files): [{ path, kind, added, removed }]. */
+function turnFiles(detail) {
+  const files = detail && Array.isArray(detail.files) ? detail.files : null;
+  if (!files) return null;
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+  return files.filter((f) => f && typeof f.path === 'string' && f.path && f.path.length <= 1024 && !/[\0\n]/.test(f.path)).slice(0, 500)
+    .map((f) => ({ path: f.path, kind: ['add', 'delete', 'update'].includes(f.kind) ? f.kind : 'update', added: n(f.added), removed: n(f.removed) }));
+}
+
 function inputText(input) {
   try {
     return clip(JSON.stringify(input == null ? {} : input, null, 2));
@@ -664,9 +702,12 @@ function leftRunning(s, id, status, at) {
   return s;
 }
 
+/* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
+   the image. */
 function attachmentsOf(list) {
   return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.kind === 'string')
-    .map((a) => ({ kind: a.kind, name: String(a.name || a.kind) }));
+    .map((a) => ({ kind: a.kind, name: String(a.name || a.kind),
+      ...(typeof a.path === 'string' && a.path && a.path.length <= 1024 && !/[\0\n]/.test(a.path) ? { path: a.path } : {}) }));
 }
 
 function subagentOf(ev) {
@@ -1052,6 +1093,8 @@ function onOther(s, ev, at) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows);
   }
+  const files = otherKind === TURN_DIFF ? turnFiles(ev.detail) : null;
+  if (files) patch.files = files;
   const id = typeof ev.id === 'string' ? ev.id : '';
   const known = id ? s.others[id] : '';
   if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };
@@ -1170,7 +1213,9 @@ function reduce(s, ev, now) {
       s = ensureTurn(s, at);
       const change = changeOf(ev.name, ev.input);
       const todos = todosOf(ev.name, ev.input);
-      const file = fileOf(ev.input, change);
+      const actions = actionsOf(ev.name, ev.input);
+      const mcp = mcpOf(ev.mcp);
+      const file = fileOf(ev.input, change) || actionFile(actions);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
       const described = shellDescription(ev.name, ev.input);
       const r = append(s, {
@@ -1180,6 +1225,7 @@ function reduce(s, ev, now) {
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
+        ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };

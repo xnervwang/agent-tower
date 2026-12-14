@@ -60,7 +60,7 @@ test('a message names the images and files that went with it', () => {
   const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, { kind: 'bogus' }, null] }]);
   assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
-    [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt' }, { kind: 'bogus', name: 'bogus' }]);
+    [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, { kind: 'bogus', name: 'bogus' }]);
 });
 
 test('compacting shows as one divider: in progress, then done with its summary; a failure says so', () => {
@@ -379,7 +379,7 @@ test('the page gets the commands and what a message may carry; files and selecti
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
   assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, rewind: false, info: false, replyImages: false,
     connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
-    now: posted(panel, 'caps').pop().now });
+    cwd: false, now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);
   assert.equal(chat.state.items.length, 0, 'a commands event draws nothing in the log');

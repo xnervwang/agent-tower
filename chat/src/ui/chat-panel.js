@@ -182,6 +182,10 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
+/* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
+   change. */
+const MAP_ASK_MS = 5000;
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -392,6 +396,12 @@ class ChatPanel {
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
     this.readOnly = readOnlyOf(opts.readOnly);
+    /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
+       same way, with that sentence and no Retry. */
+    if (!this.readOnly) {
+      const own = readOnlyOf({ text: this.read('readOnly', '') });
+      if (own) this.readOnly = { ...own, child: true };
+    }
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
@@ -451,7 +461,7 @@ class ChatPanel {
       this.subs.push(toOff(this.supervisor.onDidChange(() => this.postSupervisors())));
     }
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
-      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else this.postMap(); })));
+      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else { this.mapAskedAt = {}; this.postMap(); } })));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -686,7 +696,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let snap;
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
-    const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
+    const extra = (name, fallback) => this.mapExtra(name, fallback);
     const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
@@ -696,6 +706,30 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.mapKey = key;
     this.map = map;
     this.post(map);
+  }
+
+  /* The goal or the wake-ups (`name`) of the map's extras. An engine in the conversation host answers them later: the
+     map then shows what it last said, asks again at most every MAP_ASK_MS or after the extras say they changed, and is
+     drawn again once an answer differs. */
+  mapExtra(name, fallback) {
+    const x = this.mapExtras;
+    if (!this.mapKept) { this.mapKept = {}; this.mapAskedAt = this.mapAskedAt || {}; }
+    const kept = () => (Object.prototype.hasOwnProperty.call(this.mapKept, name) ? this.mapKept[name] : fallback);
+    if (!x || typeof x[name] !== 'function') return fallback;
+    const now = Date.now();
+    if (this.mapAskedAt[name] === -1 || now - (this.mapAskedAt[name] || 0) < MAP_ASK_MS) return kept();
+    let v;
+    try { v = x[name](); } catch (_) { return kept(); }
+    if (!v || typeof v.then !== 'function') { this.mapKept[name] = v == null ? fallback : v; return this.mapKept[name]; }
+    this.mapAskedAt[name] = -1;
+    Promise.resolve(v).then((got) => {
+      this.mapAskedAt[name] = Date.now();
+      if (this.disposed) return;
+      const was = JSON.stringify(kept());
+      this.mapKept[name] = got == null ? fallback : got;
+      if (JSON.stringify(this.mapKept[name]) !== was) this.postMap();
+    }, () => { this.mapAskedAt[name] = Date.now(); });
+    return kept();
   }
 
   stopEntry(key) {
@@ -989,7 +1023,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
-      implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch });
+      implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
+      cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd });
     this.postIdeContext();
   }
 
@@ -1269,7 +1304,15 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.sendReset();
         this.postRecent();
         this.postReadOnly();
+        this.postParent();
         break;
+      /* The back arrow of a sub-agent's tab: its parent conversation, opened as a link to it would be. */
+      case 'openParent': {
+        const p = this.parentOf();
+        if (!p || !this.links) break;
+        Promise.resolve().then(() => this.links.open(ownId.current(), p.id)).catch((err) => this.showError(err));
+        break;
+      }
       case 'retry':
         if (this.readOnly && this.retryOpen) Promise.resolve().then(() => this.retryOpen()).catch((err) => this.showError(err));
         break;
@@ -1290,8 +1333,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.state.status !== 'idle') {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         }
+        /* A send the agent refuses comes back as a turn that ended in error (as a Codex sub-agent's does), which is shown. */
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
+          .then((r) => { if (r && r.type === 'turnEnd' && r.error && r.error.message) this.showError(new Error(String(r.error.message))); })
           .catch((err) => this.showError(err));
         break;
       }
@@ -1303,6 +1348,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
+        break;
+      case 'saveImage':
+        this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
         break;
       case 'branch': {
         const item = this.branch && this.state.items.find((it) => it.id === String(msg.itemId || ''));
@@ -1328,7 +1376,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'info':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
-          (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
+          (rows) => this.post({ type: 'info', rows: this.titled((Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) }))) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
         break;
       /* The work plan's line of the information box, for the box over the context ring. */
@@ -1348,7 +1396,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
         if (!id || !this.drawsImages()) break;
-        Promise.resolve().then(() => this.loadImage(src)).then(
+        Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
         break;
@@ -1504,6 +1552,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'copy':
         Promise.resolve(this.vscode.env.clipboard.writeText(String(msg.text || ''))).catch(() => {});
         break;
+      /* Copy working directory, from the Copy menu under a reply. */
+      case 'copyCwd': {
+        const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
+        if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
+        break;
+      }
       case 'openLink': {
         const href = String(msg.href || '');
         if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
@@ -1534,6 +1588,31 @@ ${hl}<script src="${media('kit.js')}"></script>
     const fsApi = this.vscode.workspace && this.vscode.workspace.fs;
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
+    return true;
+  }
+
+  /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
+  titled(rows) {
+    if (rows.some((r) => r.label === 'Title')) return rows;
+    let title = '';
+    try { title = String(vm.head(this.state).title || (this.conversation && this.conversation.title) || '').trim(); } catch (_) { title = ''; }
+    return title ? [{ label: 'Title', value: title }, ...rows] : rows;
+  }
+
+  /* Download image in the page's larger view of a reply's image: saves the image it shows (a data: URL, checked to be
+     the image it says) where the user picks, under `name` in the conversation's folder to start with. */
+  async saveImage(dataUrl, name) {
+    const w = this.vscode.window;
+    const got = imageBytes(dataUrl);
+    if (!got || !w || typeof w.showSaveDialog !== 'function') return false;
+    let file = typeof name === 'string' ? path.basename(name.replace(/\\/g, '/')).slice(0, 200) : '';
+    if (!/^[^\0<>:"|?*]+\.(?:png|jpe?g|gif|webp|svg)$/i.test(file)) file = `image.${got.ext}`;
+    const cwd = (this.conversation && this.conversation.cwd) || '';
+    const uri = await w.showSaveDialog({ ...(cwd ? { defaultUri: this.vscode.Uri.file(path.join(cwd, file)) } : {}), filters: { Images: [got.ext] }, saveLabel: 'Save Image' });
+    if (!uri) return false;
+    const fsApi = this.vscode.workspace && this.vscode.workspace.fs;
+    if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, got.bytes);
+    else await fs.promises.writeFile(uri.fsPath, got.bytes);
     return true;
   }
 
@@ -1602,6 +1681,18 @@ ${hl}<script src="${media('kit.js')}"></script>
 
   postReadOnly() {
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
+  }
+
+  /* The conversation that started this one, { id, title }, when it is a sub-agent's (the conversation's parent()). */
+  parentOf() {
+    const p = this.read('parent', null);
+    return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200) } : null;
+  }
+
+  postParent() {
+    const parent = this.parentOf();
+    if (this.ready && parent) this.post({ type: 'parent', parent, open: !!this.links });
   }
 
   showError(err) {

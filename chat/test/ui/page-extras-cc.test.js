@@ -147,8 +147,8 @@ test('an image drawn smaller than it is opens larger on a click; one drawn at it
 });
 
 test('the view opens over the page from a click on a reply\'s image, and Esc or a click anywhere on it closes it and gives the focus back', () => {
-  assert.match(PAGE, /const shrunk = target\.closest\('\.md img'\);\n\s*if \(shrunk && shrunk\.getAttribute\('src'\) && P\.imageShrunk\(shrunk\)\) \{\n\s*e\.preventDefault\(\);\n\s*openImage\(shrunk\);/,
-    'before the link a linked image would follow');
+  assert.match(PAGE, /const shown = target\.closest\('\.md img'\);\n\s*if \(shown && shown\.getAttribute\('src'\) && !shown\.hidden\) \{\n\s*e\.preventDefault\(\);\n\s*openImage\(shown\);/,
+    'before the link a linked image would follow; one drawn at its own size opens too');
   assert.match(PAGE, /imageView\.shown\.src = img\.currentSrc \|\| img\.src;/, 'the same data: URL the reply shows');
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
   assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own, as Claude Code Plus has none');
@@ -159,7 +159,7 @@ test('the view opens over the page from a click on a reply\'s image, and Esc or 
   assert.match(PAGE, /else if \(\/\^\[,\.123\]\$\/\.test\(e\.key\)\) e\.preventDefault\(\);\n\s*\}, true\);/, 'the page\'s keys wait while it is open');
   assert.match(PAGE, /imageBack = document\.activeElement;/);
   assert.match(PAGE, /back\.focus\(\{ preventScroll: true \}\);/);
-  assert.match(PAGE, /if \(img && e\.button === 0 && P\.imageShrunk\(img\)\) e\.preventDefault\(\);/, 'pressing the image does not move the focus');
+  assert.match(PAGE, /if \(img && e\.button === 0 && img\.getAttribute\('src'\)\) e\.preventDefault\(\);/, 'pressing the image does not move the focus');
   assert.match(PAGE, /if \(e\.defaultPrevented \|\| e\.isComposing\) return;/, 'the page handler skips a key the view took');
 });
 

@@ -292,7 +292,8 @@
   const commandTitle = (cmd) => String(cmd || '').replace(/^[/~]\S*\/([^/\s]+)(?=\s|$)/, '$1');
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
-  const OUTLINE_CHARS = 80;
+  /* A row of the outline holds this many characters, as Codex Plus's list of your messages does. */
+  const OUTLINE_CHARS = 44;
   /* The outline beside the log: the user's messages, numbered, the points where the conversation was compacted, and the
      replies bookmarked (ids in `bookmarks`, a Set or an array), in the order of `items` ({ id, kind, text, at, status,
      hidden }). A bookmark's label is the first line of its reply that has words. */

@@ -208,3 +208,24 @@ test("the engine's word that the work left running changed makes the panel look 
   assert.equal(asked, 2, 'a change of the goal or a wake-up redraws without looking');
   chat.dispose();
 });
+
+test('an engine in the conversation host answers the goal and the wake-ups later: the map shows them once it has', async () => {
+  let asked = 0;
+  const x = extras({ goal: () => { asked++; return Promise.resolve(goal()); }, wakeups: () => Promise.resolve([wakeup]) });
+  const { panel, chat } = panelFor(conversation(), { snapshot: () => snap(), mapExtras: x });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const m = posted(panel, 'agentMap').pop();
+  assert.equal(m.shown, true, 'with only a goal and a wake-up');
+  assert.equal(m.goal.objective, 'Make the parser pass');
+  assert.deepEqual(m.wakeups.map((w) => w.key), [`wakeup:${THREAD}`]);
+  const before = asked;
+  for (let i = 0; i < 5; i++) chat.postMap();
+  await settle();
+  assert.equal(asked, before, 'not asked again on every redraw');
+  x.goal = () => { asked++; return Promise.resolve(null); };
+  x.change();
+  await settle();
+  assert.equal(posted(panel, 'agentMap').pop().goal, undefined, 'asked again when the extras say it changed');
+  chat.dispose();
+});

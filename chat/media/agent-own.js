@@ -85,7 +85,28 @@
      of its Markdown; 'review' for the start of a code review, which its end replaces, a line across the log; 'row' for
      any other, a row as a tool call's. */
   const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review' });
-  const otherStyle = (item) => STYLES[String((item && item.otherKind) || '')] || 'row';
+  /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
+  const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
+    : STYLES[String((item && item.otherKind) || '')] || 'row');
+
+  /* The words of a turn's change card, as Codex's own page writes them: `title` (Edited budget.py, Edited 3 files), the
+     counts of lines added and removed in all, and the files a row each in the order Codex gives them, of which the first
+     FILES_SHOWN show until Show N more files; `list` is false for one file, which the title names. */
+  const FILES_SHOWN = 5;
+  function changesCard(item, whole) {
+    const files = (item && Array.isArray(item.files) ? item.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
+    const base = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+    const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+    const rows = files.map((f) => {
+      const i = Math.max(f.path.lastIndexOf('/'), f.path.lastIndexOf('\\'));
+      return { path: f.path, name: base(f.path), dir: i > 0 ? f.path.slice(0, i) : '', kind: f.kind || 'update', added: n(f.added), removed: n(f.removed) };
+    });
+    const added = rows.reduce((a, r) => a + r.added, 0);
+    const removed = rows.reduce((a, r) => a + r.removed, 0);
+    const title = rows.length === 1 ? `Edited ${rows[0].name}` : `Edited ${rows.length} files`;
+    const shown = whole ? rows : rows.slice(0, FILES_SHOWN);
+    return { title, added, removed, list: rows.length > 1, rows: shown, more: rows.length - shown.length };
+  }
 
   /* The words of a plan's card: its title, and a word while Codex still writes it. */
   function planHead(item) {
@@ -128,6 +149,53 @@
     return { noOutput: own && ended && !String(result || '').trim(), success: own && state === 'done' };
   }
 
+  /* The words under a finished command's output, as Codex's own command card ends: Success when it exited with 0 (or
+     ended well without a code), Exit code N when it did not, Stopped when it was stopped; '' while it runs, for any
+     other call, and on the other agents' pages. `display` is the result's (Codex's { exitCode }). */
+  function commandFooter(agent, shell, state, display) {
+    if (!COMMAND_END_AGENTS.has(String(agent || '')) || shell !== true) return '';
+    const code = display && typeof display === 'object' && Number.isInteger(display.exitCode) ? display.exitCode : null;
+    if (state === 'aborted') return 'Stopped';
+    if (code !== null && code !== 0) return `Exit code ${code}`;
+    return state === 'done' ? 'Success' : '';
+  }
+  /* The exit code a failed command's row names at its end: the one its result gives, else none. */
+  function failedCode(display) {
+    const code = display && typeof display === 'object' && Number.isInteger(display.exitCode) ? display.exitCode : null;
+    return code !== null && code !== 0 ? code : null;
+  }
+
+  /* The name and summary a call's row shows in Codex's words, or null for the call's own: a command Codex read as
+     reading, listing or searching files says so (Read report.py, Searched for total in src, Listed src; one that did
+     more than one kind of these, Explored with each), and an MCP call names its server by its title and the tool by what
+     Codex says it is doing or did, else by its title or its name. */
+  const VERBS = Object.freeze({ read: 'Read', search: 'Searched', listFiles: 'Listed' });
+  function actionWords(a) {
+    if (a.type === 'read') return a.path || a.name || '';
+    if (a.type === 'search') return [a.query ? `for ${a.query}` : '', a.path ? `in ${a.path}` : ''].filter(Boolean).join(' ');
+    return a.path || 'files';
+  }
+  function callHead(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const m = it.mcp;
+    if (m && typeof m === 'object' && m.serverTitle) {
+      const said = it.state === 'running' ? m.invoking : it.state === 'done' ? m.invoked : '';
+      return { name: String(m.serverTitle), summary: String(said || m.toolTitle || m.tool || '') };
+    }
+    const acts = Array.isArray(it.actions) ? it.actions.filter((a) => a && VERBS[a.type]) : [];
+    if (!acts.length || acts.length !== it.actions.length) return null;
+    if (acts.every((a) => a.type === acts[0].type)) return { name: VERBS[acts[0].type], summary: acts.map(actionWords).filter(Boolean).join(', ') };
+    return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${actionWords(a)}`.trim()).join(', ') };
+  }
+
+  /* The image a call looked at, which its row shows small: Codex's image view is a read call on an image file. */
+  const VIEWED = /\.(?:png|jpe?g|gif|webp|svg)$/i;
+  function viewedImage(agent, name, file) {
+    if (!COMMAND_END_AGENTS.has(String(agent || '')) || String(name || '') !== 'read') return '';
+    const p = file && typeof file.path === 'string' ? file.path : '';
+    return p && VIEWED.test(p) && (/^(?:\/|[A-Za-z]:[\\/]|file:\/\/)/.test(p)) ? p : '';
+  }
+
   /* The image a call made, by the path its result gives first: Codex's image generation saves the image and names its
      path ('' for any other call, one still running or failed, or a result that names no image file). */
   const IMAGE_FILE = /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp)$/i;
@@ -137,5 +205,5 @@
     return IMAGE_FILE.test(first) ? first : '';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, choicesOf, choiceWords, asideLine, commandEnd, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
 }));

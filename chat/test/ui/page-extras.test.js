@@ -130,7 +130,7 @@ test('a reply gets no Fork from here while a turn runs, or where its agent canno
 });
 
 test("the button sits after Copy and Bookmark, and a click forks the whole conversation or before the next message", () => {
-  assert.match(fn('replyActions'), /host\.acts\.append\(host\.copyBtn, host\.markBtn\);\n {6}addBranchButton\(host\);/);
+  assert.match(fn('replyActions'), /host\.acts\.append\(host\.copyBtn, host\.moreBtn, host\.markBtn\);\n {6}addBranchButton\(host\);/);
   const add = fn('addBranchButton');
   assert.match(add, /actButton\('reply-branch', 'repo-forked', X\.BRANCH_TITLE\)/, 'the icon of Fork from here on your messages');
   assert.match(add, /hidden = true/);

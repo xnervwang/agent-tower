@@ -28,7 +28,7 @@ test('a shell call that failed names its exit code from the first or last line o
   assert.equal(P.exitCode('Bash', 'a\nExit code 3 was printed by the test\nb'), null, 'a line in the middle of the output is output');
   assert.equal(P.exitCode('Read', 'Exit code 2'), null, 'only a shell call');
   assert.ok(P.isShell('Bash') && P.isShell('local_shell') && !P.isShell('Grep'));
-  assert.match(PAGE, /const code = item\.state === 'error' \? P\.exitCode\(item\.name, item\.result\) : null;/);
+  assert.match(PAGE, /const code = item\.state === 'error' \? \(given != null \? given : P\.exitCode\(item\.name, item\.result\)\) : null;/);
   assert.match(CSS, /\.exit-code \{[\s\S]*?margin-left: auto;[\s\S]*?color: var\(--vscode-errorForeground\);/);
 });
 
@@ -37,7 +37,7 @@ test('a command output over the limit shows its first three and last five lines 
   assert.equal(P.outputFold(lines.slice(0, P.OUT_OVER).join('\n')), null, 'up to the limit it shows whole');
   assert.deepEqual(P.outputFold(`${lines.join('\n')}\n`), { head: '1\n2\n3', tail: '36\n37\n38\n39\n40', hidden: 32 });
   assert.match(PAGE, /const fold = P\.isShell\(entry\.item && entry\.item\.name\) && !entry\.outAll \? P\.outputFold\(result\) : null;/, 'only a command, until the button shows it all');
-  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
+  assert.match(PAGE, /if \(P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
 });
 
 test('a file on a row is named by its name and then its folder', () => {
