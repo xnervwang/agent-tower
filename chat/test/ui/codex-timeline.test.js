@@ -58,7 +58,8 @@ test('a command\'s row says Ran, Running … for, Started background terminal wi
   assert.deepEqual(CT.callWords(waiting, { now: 7400 }), { name: 'Running', summary: 'touch a', icon: 'terminal', after: 'for 7s' }, 'counted from the call\'s start, rounded down');
   assert.deepEqual(CT.callWords(left, { background: true }), { name: 'Started background terminal with', summary: 'sleep 30; echo imported', icon: 'terminal' });
   assert.equal(CT.callWords({ ...ran, state: 'aborted' }).name, 'Stopped');
-  assert.equal(CT.callWords({ ...ran, state: 'error' }).name, 'Ran', 'a failed command still says what it ran; its card says how it ended');
+  assert.deepEqual(CT.callWords({ ...ran, state: 'error' }), { name: 'Command failed', summary: '(python3 -c "print(1)")', icon: 'terminal' },
+    "a failed command says so, with what it ran, as Codex's page names it in its log");
   assert.equal(CT.clockName('shell'), 'exec_command', 'the working line names a command as Codex does');
   assert.equal(CT.clockName('apply_patch'), 'apply_patch');
 });
@@ -364,7 +365,7 @@ test("Codex's page draws no plan update and no reasoning summary, but the one a 
   assert.equal(CT.workFolds(quiet).size, 0, "a turn whose only work Codex's page does not draw has no Worked for line");
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /e\.el\.classList\.toggle\('cx-unshown', unshown\(e\.item, live\)\);/, 'the page hides them');
+  assert.match(SRC, /e\.el\.classList\.toggle\('cx-unshown', unshown\(e\.item, kept\)\);/, 'the page hides them');
 });
 
 test("a call still running alone is a group of one headed by its own words, folded, and once done it stands by itself, as on Codex's page", () => {
@@ -385,10 +386,17 @@ test("a call still running alone is a group of one headed by its own words, fold
   assert.deepEqual(running(shell('c1', 'sleep 5')), [], "a command running alone stays its own row, which heads its group on Codex's page");
   assert.deepEqual([mcp('m1'), web, edit, read].map((ev) => CT.activityGroups(itemsOf([start, ev, done(ev.id)])).length), [0, 0, 0, 0], 'once done, each stands by itself');
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /r\.open = groupOpen\.has\(g\.key\) \? groupOpen\.get\(g\.key\) : g\.running && !g\.single;/, 'a call running alone starts folded');
+  assert.match(SRC, /r\.open = groupOpen\.has\(g\.key\) \? groupOpen\.get\(g\.key\) : false;/, 'a group starts folded, one running too');
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-mcp \.tool-name \{\n  display: none;/, 'an MCP call by itself is named by its tool, as in a group');
 });
 
+/* The first element under `node` (or `node` itself) whose class matches `re`. */
+function findIn(node, re) {
+  if (!node) return undefined;
+  if (re.test(node.className || '')) return node;
+  for (const c of node.children || []) { const f = findIn(c, re); if (f) return f; }
+  return undefined;
+}
 /* A small stand-in for the elements the page draws: children, classes, attributes and the text in them. */
 function fakeEl(tag = 'div') {
   const e = {
@@ -407,6 +415,7 @@ function fakeEl(tag = 'div') {
         contains: (c) => list().includes(c),
       };
     },
+    get nextElementSibling() { if (!this.parent) return null; const i = this.parent.children.indexOf(this); return this.parent.children[i + 1] || null; },
     append(...kids) { for (const k of kids) { if (k.parent) k.remove(); k.parent = this; this.children.push(k); } },
     prepend(k) { if (k.parent) k.remove(); k.parent = this; this.children.unshift(k); },
     replaceChildren(...kids) { for (const k of this.children) k.parent = null; this.children = []; this.append(...kids); },
@@ -450,12 +459,10 @@ test("any other tool still running alone is a group of one headed by the words i
   page.paintTimeline();
   const line = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
   assert.ok(line(), 'a line heads the call');
-  assert.equal(line().children.find((c) => /\bcx-line-label\b/.test(c.className)).textContent, 'lookup_order 1042', "the line says the row's words");
+  assert.deepEqual([row.name.textContent, row.summary.textContent], ['Lookup order', ''], "the row says the tool's name in Codex's words, and nothing after it");
+  assert.equal(findIn(line(), /\bcx-line-label\b/).textContent, 'Lookup order', "the line says the row's words");
   assert.equal(line().getAttribute('aria-expanded'), 'false', 'and starts folded');
   assert.ok(row.el.classList.contains('cx-group-out'), 'the row is folded under it');
-  row.summary.textContent = 'order 1042';
-  page.paintTimeline();
-  assert.equal(line().children.find((c) => /\bcx-line-label\b/.test(c.className)).textContent, 'lookup_order order 1042', 'what the row says next, the line says');
   row.item = tools(itemsOf([start, call, done('d1')]))[0];
   page.paintTimeline();
   assert.equal(line(), undefined, 'once the call is done its line goes');
@@ -607,7 +614,7 @@ test("the lines of the log draw those icons, none where there is none, and a run
   const mark = (node) => node.children.find((c) => c.className === 'cx-row-icon');
   assert.equal(mark(rows[0].head).hidden, true, "another tool's row has no icon");
   assert.equal(mark(line()).hidden, true, 'nor has the line of its group');
-  const label = () => line().children.find((c) => /cx-line-label/.test(c.className));
+  const label = () => findIn(line(), /cx-line-label/);
   assert.ok(label().classList.contains('cx-shimmer'), "the running group's words shimmer");
   rows[0].item = tools(itemsOf([...evs, done('d1')]))[0];
   page.paintTimeline();
@@ -707,4 +714,200 @@ test("a turn without a Worked for line has its time over its reply, in the words
   assert.ok(second.el.classList.contains('cx-own-dur'), 'one without has it over its reply');
   assert.equal(second.dur.textContent, '2m7s', "written as Codex's page writes it");
   assert.match(CSS, /body\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur,\nbody\.cx-tl #log \.figures:not\(\.cx-own-dur\) \.dur-sep \{/);
+});
+
+test("a command that failed or was declined says so, in a group or by itself, as Codex's page names a command in its log", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const failed = (id, line, at) => [shell(id, `/bin/bash -lc "${line}"`, [{ type: 'unknown', command: line }], at), { type: 'toolResult', id, content: 'Exit code 3', isError: true, at: at + 1, display: { exitCode: 3 } }];
+  const declined = (id, line, actions, at) => [shell(id, `/bin/bash -lc '${line}'`, actions || [{ type: 'unknown', command: line }], at),
+    { type: 'toolResult', id, content: 'The command was declined.', isError: true, at: at + 1, display: { exitCode: null } }];
+  const items = itemsOf([start, shell('c1', 'echo first', [{ type: 'unknown', command: 'echo first' }]), done('c1'), ...failed('c2', "sh -c 'exit 3'", 4), ...failed('c3', "sh -c 'exit 4'", 6),
+    ...declined('d1', 'touch made.txt', null, 8), ...declined('d2', 'cat secret.txt', [{ type: 'read', command: 'cat secret.txt', name: 'secret.txt', path: 'secret.txt' }], 10)]);
+  const [ok, inGroup, alone, refused, refusedRead] = tools(items);
+  assert.deepEqual(CT.callWords(ok), { name: 'Ran', summary: 'echo first', icon: 'terminal' });
+  assert.deepEqual([CT.callWords(inGroup), CT.callWords(alone)].map((w) => `${w.name} ${w.summary}`), ["Command failed (sh -c 'exit 3')", "Command failed (sh -c 'exit 4')"],
+    'a command that ended with another exit code says it failed, with what it ran');
+  assert.equal(CT.declinedCommand(refused), true, "the engine's words say it was declined");
+  assert.deepEqual(CT.callWords(refused), { name: 'Declined', summary: "/bin/bash -lc 'touch made.txt'", icon: 'terminal' }, 'a declined command, by the line it was handed to its shell as');
+  assert.deepEqual(CT.callWords(refusedRead), { name: 'Declined', summary: "/bin/bash -lc 'cat secret.txt'", icon: 'terminal' }, 'whatever Codex read it as');
+  assert.equal(CT.groupRole(refusedRead), 'command', 'and counted as a command');
+  assert.equal(CT.callParts({ ...refusedRead, input: JSON.stringify({ command: 'x', commandActions: [{ type: 'read', path: 'a' }, { type: 'read', path: 'b' }] }) }), null, 'it is one row');
+  assert.equal(CT.callWords({ ...inGroup, state: 'aborted' }).name, 'Stopped', 'one stopped part way says so');
+});
+
+test("a command Codex read as doing several things is a row for each, each in its own words and with its own icon, as Codex's page draws it", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const acts = [{ type: 'read', command: 'cat README.md', name: 'README.md', path: 'README.md' }, { type: 'search', command: 'rg -n total expenses/report.py', query: 'total', path: 'report.py' }];
+  const evs = [{ type: 'userMessage', text: 'Look.', at: 1 }, start, shell('c1', 'cat README.md && rg -n total expenses/report.py', acts), done('c1')];
+  const items = itemsOf(evs);
+  const parts = CT.callParts(tools(items)[0]);
+  assert.deepEqual(parts.map((p) => p.id), [`${tools(items)[0].id}:0`, `${tools(items)[0].id}:1`], "each part is the call's id and its place, as Codex's page names it");
+  assert.deepEqual(parts.map((p) => { const w = CT.callWords(p); return [w.name, w.summary, w.icon]; }), [['Read', 'README.md', 'book'], ['Searched', 'for total in report.py', 'search']]);
+  const rows = CT.expandCalls(items);
+  assert.deepEqual(CT.activityGroups(rows).map((g) => [g.label, g.calls.length]), [['Read files', 2]], 'so it is a group of its rows');
+  assert.equal(CT.callWords({ ...tools(itemsOf([start, shell('r1', 'cat expenses/models.py', [{ type: 'read', command: 'cat expenses/models.py', name: 'models.py', path: 'expenses/models.py' }])]))[0], state: 'done' }).summary,
+    'models.py', 'a read names the file by its name, as Codex reads it out of the command');
+  assert.equal(CT.callParts(tools(itemsOf([start, shell('c2', 'cat pyproject.toml && echo built', [{ type: 'unknown', command: 'cat pyproject.toml && echo built' }]), done('c2')]))[0]), null,
+    'a command Codex read as one thing is one row');
+
+  /* The page: chat.js's row stands for the first part, a row of this page's for the second goes after it, both under the group's line. */
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const row = { el: el('div', 'tool'), head: el('div', 'tool-head'), name: el('span', 'tool-name', 'Explored'), summary: el('span', 'tool-summary', ''), dir: el('span', 'dir'), item: tools(items)[0] };
+  row.dir.hidden = true;
+  row.head.append(row.name, row.summary, row.dir);
+  row.el.append(row.head);
+  log.append(row.el);
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [row], head: () => null, now: () => 5000 });
+  page.paintTool(row, row.item);
+  page.paintTimeline();
+  assert.deepEqual([row.name.textContent, row.summary.textContent], ['Read', 'README.md'], "chat.js's row says its part's words");
+  const mine = log.children[log.children.indexOf(row.el) + 1];
+  assert.ok(mine && /\bcx-part\b/.test(mine.className), "the other part's row is the next");
+  assert.equal(findIn(mine, /\btool-head\b/), undefined, "its head is not chat.js's, so chat.js's clicks pass it by");
+  assert.deepEqual([findIn(mine, /\btool-name\b/).textContent, findIn(mine, /\btool-summary\b/).textContent], ['Searched', 'for total in report.py']);
+  assert.equal(findIn(mine, /\bcx-row-icon\b/).children[0].className, 'codicon codicon-search', 'with its own icon');
+  const line = log.children.find((c) => /\bcx-group-line\b/.test(c.className));
+  assert.equal(findIn(line, /cx-line-label/).textContent, 'Read files');
+  assert.ok(row.el.classList.contains('cx-group-out') && mine.classList.contains('cx-group-out'), 'both fold under it');
+});
+
+test("a group's line names any other tool by its own words, last, and counts a skill read as a tool loaded, as Codex's page does", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const skill = (id, name) => shell(id, `cat .agents/skills/${name}/SKILL.md`, [{ type: 'read', command: 'cat', name: 'SKILL.md', path: `.agents/skills/${name}/SKILL.md` }]);
+  const order = (id) => ({ type: 'toolCall', id, name: 'lookup_order', input: { order: id }, at: 2 });
+  const label = (evs) => { const items = itemsOf([start, ...evs]); return CT.activityGroups(items).map((g) => g.label); };
+  assert.deepEqual(label([skill('r1', 'demo-notes'), done('r1'), order('d1'), done('d1'), shell('c1', 'echo after'), done('c1')]), ['Loaded a tool, ran a command, lookup order']);
+  assert.deepEqual(label([order('d1'), done('d1'), shell('c1', 'echo later'), done('c1')]), ['Ran a command, lookup order'], 'another tool comes last, in lower case after the first part');
+  assert.deepEqual(label([order('d1'), done('d1'), order('d2'), done('d2')]), ['Lookup order'], 'each tool once');
+  assert.deepEqual(label([skill('r1', 'a'), done('r1'), skill('r2', 'b'), done('r2'), shell('r3', 'cat x.py', [{ type: 'read', command: 'cat x.py', name: 'x.py', path: 'x.py' }]), done('r3')]),
+    ['Loaded tools, read files'], 'skills loaded, then the files read');
+  assert.deepEqual([CT.toolName('lookup_order'), CT.toolName('lookupOrder'), CT.toolName('get_HTTPResponse2', false)], ['Lookup order', 'Lookup order', 'get http response 2']);
+  assert.deepEqual(CT.callWords(tools(itemsOf([start, order('d1')]))[0]), { name: 'Lookup order', summary: '', icon: '' }, "the call's own row says the same");
+  assert.equal(CT.callWords({ ...tools(itemsOf([start, skill('r1', 'gh-fix-ci')]))[0], state: 'done' }).summary, 'GH Fix CI skill', "a skill's name as Codex's page writes it");
+  assert.equal(CT.callWords({ ...tools(itemsOf([start, skill('r1', 'set-up-with-api')]))[0], state: 'done' }).summary, 'Set up with API skill');
+});
+
+test("calls fold under one line only in a group, only once each ended well; a command run again is a run of it, as on Codex's page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const ledger = (id, at, fail) => [{ type: 'toolCall', id, name: 'ledger_get_totals', input: { month: id }, at, mcp: { server: 'ledger', tool: 'get_totals', serverTitle: 'Ledger', toolTitle: 'Get totals' } },
+    { type: 'toolResult', id, content: fail ? 'No totals.' : 'ok', isError: !!fail, at: at + 1 }];
+  const items = itemsOf([start, ...ledger('m1', 2), ...ledger('m2', 4), ...ledger('m3', 6, true), ...ledger('m4', 8)]);
+  const runs = CT.repeatRuns(items);
+  assert.deepEqual(runs.map((x) => [x.label, x.count, x.unit]), [['Get totals', 2, 'calls']], 'the one that failed parts the run, and the one after it stands by itself');
+  const ran = (id, line, at, code = 0) => [shell(id, line, [{ type: 'unknown', command: line }], at), { type: 'toolResult', id, content: 'ok', isError: code !== 0, at: at + 1, display: { exitCode: code } }];
+  const cmds = itemsOf([start, ...ran('c1', 'echo same', 2), ...ran('c2', 'echo same', 4), ...ran('c3', 'echo other', 6)]);
+  assert.deepEqual(CT.repeatRuns(cmds).map((x) => [x.label, x.count, x.unit]), [['echo same', 2, 'runs']], 'a command run twice that ended with 0');
+  assert.deepEqual(CT.repeatRuns(itemsOf([start, ...ran('c1', 'false', 2, 1), ...ran('c2', 'false', 4, 1)])), [], 'not one that failed');
+  const apart = itemsOf([start, ...ledger('m1', 2), { type: 'text', delta: 'Now April.', at: 3, phase: 'commentary' }, ...ledger('m2', 4)]);
+  assert.deepEqual(CT.repeatRuns(apart), [], 'two calls each by itself are no run');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /put\(r\.count, `\\u00b7 \$\{x\.count\} \$\{x\.unit \|\| 'calls'\}`\);/, 'the line says calls or runs');
+});
+
+test("a running turn's live line says Thinking, then what it is on, and its words come in from the left as on Codex's page", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  let t = 0;
+  let status = 'working';
+  let evs = [{ type: 'userMessage', text: 'Search.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }];
+  const rows = new Map();
+  const entries = () => itemsOf(evs).map((it) => {
+    let r = rows.get(it.id);
+    if (!r) {
+      r = { el: el('div', it.kind) };
+      if (it.kind === 'tool') { r.head = el('div', 'tool-head'); r.name = el('span', 'tool-name'); r.summary = el('span', 'tool-summary'); r.dir = el('span', 'dir'); r.dir.hidden = true; r.head.append(r.name, r.summary, r.dir); r.el.append(r.head); }
+      log.append(r.el);
+      rows.set(it.id, r);
+    }
+    r.item = it;
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries, head: () => ({ status }), now: () => t, clock: () => t });
+  const paint = () => { for (const r of entries()) if (r.item.kind === 'tool') page.paintTool(r, r.item); page.paintTimeline(); };
+  const think = () => log.children.find((c) => /\bcx-think-line\b/.test(c.className));
+  const group = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
+  paint();
+  assert.equal(think(), undefined, 'nothing at once');
+  t = 1100;
+  paint();
+  assert.ok(think(), 'a second on, the Thinking line');
+  assert.equal(findIn(think(), /cx-line-label/).textContent, 'Thinking');
+  assert.ok(findIn(think(), /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
+  assert.equal(log.children[log.children.length - 1], think(), 'at the end of the log');
+  /* A web search starts: the group's line takes over from Thinking. */
+  t = 2000;
+  evs = [...evs, { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'march grocery prices' }, at: 2000 }];
+  paint();
+  assert.equal(think(), undefined, 'the Thinking line gives way');
+  const line = group();
+  assert.equal(findIn(line, /cx-line-label/).textContent, 'Searching the web for march grocery prices');
+  const out = findIn(line, /cx-outgoing/);
+  assert.deepEqual([out.hidden, out.textContent], [false, 'Thinking'], 'Thinking fading out under the new words');
+  assert.ok(findIn(line, /cx-slot/).classList.contains('cx-handoff'), 'which come in from the left');
+  assert.ok(findIn(line, /cx-row-icon/).classList.contains('cx-receive'), 'its icon fading in');
+  /* Done, the turn still running: the group stays, its words as they were. */
+  t = 6000;
+  evs = [...evs, done('w1', 6000)];
+  paint();
+  assert.equal(group(), line, 'the group stays between calls');
+  assert.equal(findIn(line, /cx-line-label/).textContent, 'Searching the web for march grocery prices', 'saying what it said');
+  assert.ok(findIn(line, /cx-line-label/).classList.contains('cx-shimmer'), 'and shimmering');
+  /* A command starts while the band passes: its words wait for the band, then come in from the left (another kind). */
+  t = 6100;
+  evs = [...evs, shell('c1', 'sleep 3; echo z', [{ type: 'unknown', command: 'sleep 3; echo z' }], 6100)];
+  paint();
+  const label = () => findIn(group(), /cx-line-label/).textContent;
+  const sweepStart = 2000;
+  const inSweep = (6100 - sweepStart) % 3000 < 1000;
+  if (inSweep) assert.equal(label(), 'Searching the web for march grocery prices', 'not while the band passes');
+  t = sweepStart + 6000 + 1100;
+  paint();
+  assert.equal(label(), 'Running sleep 3; echo z', "then the command's words");
+  assert.equal(findIn(group(), /cx-outgoing/).textContent, 'Searching the web for march grocery prices', 'the old fading out');
+  /* An MCP call next: words of a kind without an action of its own simply replace the old. */
+  t += 3000 * 2;
+  evs = [...evs, done('c1', t), { type: 'toolCall', id: 'm1', name: 'ledger_get_totals', input: {}, at: t, mcp: { server: 'ledger', tool: 'get_totals', serverTitle: 'Ledger', toolTitle: 'Get totals' } }];
+  t += 1500;
+  findIn(group(), /cx-slot/).classList.remove('cx-handoff');
+  paint();
+  assert.equal(label(), 'Get totals');
+  assert.ok(!findIn(group(), /cx-slot/).classList.contains('cx-handoff'), 'with no handoff');
+  /* The turn ends: what the group did, still. */
+  status = 'idle';
+  evs = [...evs, done('m1', t + 10), { type: 'text', delta: 'Done.', at: t + 20 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: t + 30 }];
+  paint();
+  assert.equal(findIn(group(), /cx-line-label/).textContent, 'Used Ledger integration, ran a command, searched the web');
+  assert.ok(!findIn(group(), /cx-line-label/).classList.contains('cx-shimmer'), 'no longer shimmering');
+});
+
+test("the summary of reasoning a running turn is on is what its live line says, in place of the summary's row, as Codex's page heads it", () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const evs = [{ type: 'userMessage', text: 'Think.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'reasoning', delta: '**Checking the prices**\n\nI will search.', at: 200 }];
+  const rows = itemsOf(evs).map((it) => { const r = { el: el('div', it.kind), item: it }; log.append(r.el); return r; });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => ({ status: 'working' }), now: () => 300, clock: () => 300 });
+  page.paintTimeline();
+  const think = log.children.find((c) => /\bcx-think-line\b/.test(c.className));
+  assert.ok(think, 'at once, with the summary to say');
+  assert.equal(findIn(think, /cx-line-label/).textContent, 'Checking the prices');
+  assert.ok(rows.find((r) => r.item.kind === 'reasoning').el.classList.contains('cx-unshown'), "the summary's row is not drawn as well");
+  const after = itemsOf([...evs, { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'may grocery prices' }, at: 300 }]);
+  assert.equal(CT.liveHeading(after.slice(1)), 'Checking the prices', 'with a call after it, the summary still heads what the turn does now');
+  assert.equal(CT.liveHeading([...after.slice(1), ...itemsOf([{ type: 'text', delta: 'Found it.', at: 400 }])]), '', 'until a message comes');
+  rows.push(...after.filter((it) => it.kind === 'tool').map((it) => {
+    const r = { el: el('div', 'tool'), item: it, head: el('div', 'tool-head'), name: el('span', 'tool-name'), summary: el('span', 'tool-summary'), dir: el('span', 'dir') };
+    r.head.append(r.name, r.summary, r.dir); r.el.append(r.head); log.append(r.el); return r;
+  }));
+  page.paintTimeline();
+  const line = log.children.find((c) => /\bcx-group-line\b/.test(c.className));
+  assert.equal(findIn(line, /cx-line-label/).textContent, 'Checking the prices', "the running group's line says the summary's heading over the search's words, as Codex's page prefers it");
+  assert.match(CSS, /@keyframes cx-reveal \{\n  0% \{ transform: translateX\(var\(--cx-handoff\)\); \}\n  74%, 100% \{ transform: translateX\(0\); \}\n\}/, 'the words come in over 74% of the band');
+  assert.match(CSS, /body:not\(\.vscode-reduce-motion\) \.cx-handoff > \.cx-outgoing \{\n    animation: cx-release 0\.2s ease-out both;/, 'the old words fade in 0.2 s');
+  assert.match(CSS, /@media \(prefers-reduced-motion: reduce\) \{\n  \.cx-outgoing \{\n    visibility: hidden;/, 'and none of it where motion is reduced');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /if \(!live \|\| r\.shown === undefined \|\| reducedMotion\(\)\) \{ r\.shown = text;/, 'where motion is reduced the words change at once');
 });
