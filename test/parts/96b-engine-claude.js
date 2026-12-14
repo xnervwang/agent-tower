@@ -562,8 +562,10 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
     ]);
     eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running' },
       { type: 'compaction', status: 'completed', id: 'cb1' }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
-      { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT }],
-    'commands, compaction, retries and the program\'s warnings become events; hook messages are dropped');
+      { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT,
+        line: { type: 'other', kind: 'localCommand', title: 'Model "x" is restricted. Using y instead.', text: 'Model "x" is restricted. Using y instead.', status: 'done', at: AT, level: 'warning',
+          id: `informational:${T}:${require('crypto').createHash('sha1').update('Model "x" is restricted. Using y instead.').digest('hex').slice(0, 12)}` } }],
+    'commands, compaction, retries and the program\'s warnings become events, a warning with the line a chat page draws for it; hook messages are dropped');
   }
 
   /* Permission requests */

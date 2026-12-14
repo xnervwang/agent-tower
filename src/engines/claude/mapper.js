@@ -50,10 +50,12 @@
  * Such a turn begins when the program says it starts (a command_lifecycle, init or status message while no turn runs),
  * not when its first content comes, so that its length is the program's.
  *
- * `notice` is an extra event for a warning the program showed the user (a model the organization does not allow, and
- * the model it used instead); the conversation logs it and does not pass it to the chat page. `permissionMode` is
- * another, the mode the program says it runs in (its init, and a status message after each switch), which the
- * conversation's mode option follows.
+ * `notice` is an extra event for a message the program showed the user (a model the organization does not allow, and
+ * the model it used instead), which the conversation logs. One that Claude Code's panel shows carries `line`, the line
+ * a chat page draws for it (noticeLine()), with `onStart` when the program gave it as it started on a message, and
+ * `anytime` when the panel shows it before the conversation shows anything; the conversation passes the line on.
+ * `permissionMode` is another, the mode the program says it runs in (its init, and a status message after each switch),
+ * which the conversation's mode option follows.
  *
  * What the program tells the user rather than the model comes as `other` events: the output of a command it ran itself
  * (/model, /rename, /cost), which it sends as a reply of its own making, is a line of kind 'localCommand', and a
@@ -71,6 +73,7 @@
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
  * attachments a page draws.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -243,6 +246,40 @@ function promptBlockedOf(content, ending, { id = '', at } = {}) {
   if (id) ev.id = `blocked:${id}`;
   return ev;
 }
+
+/* The tags of the informational messages Claude Code's panel shows whatever their level, also before the conversation
+   shows anything. */
+const SHOWN_TAGS = new Set(['brass_thimble', 'managed_mcp_arrived']);
+
+/*
+ * The line for an informational message of the program's (as it comes, or as a transcript keeps it) that Claude Code's
+ * panel shows in the conversation: an `other` event of kind 'localCommand', the grey line a command the program ran
+ * itself gives, with `title` its first line, `text` all of it, and `level` the program's level ('warning', 'error').
+ * Its `id` is made of the time the program gives it and its words, which the message and the transcript's record of it
+ * share, their uuids being different. null for one the panel leaves out: of level 'info' and no tag of SHOWN_TAGS,
+ * with no words, or a message a hook blocked (promptBlockedOf()).
+ */
+function noticeLine(msg, { at } = {}) {
+  const m = msg && typeof msg === 'object' ? msg : null;
+  if (!m || m.type !== 'system' || m.subtype !== 'informational' || typeof m.content !== 'string') return null;
+  const text = m.content.trim();
+  if (!text || (m.level === 'info' && !SHOWN_TAGS.has(m.tag))) return null;
+  if (promptBlockedOf(m.content, m.prompt_submit_outcome || m.promptSubmitEnding)) return null;
+  const title = text.split('\n').map((l) => l.trim()).find(Boolean);
+  const ev = { type: 'other', kind: 'localCommand', title, text, status: 'done', at };
+  if (typeof m.level === 'string' && m.level) ev.level = m.level;
+  if (typeof m.timestamp === 'string' && m.timestamp) ev.id = `informational:${m.timestamp}:${crypto.createHash('sha1').update(text).digest('hex').slice(0, 12)}`;
+  else if (typeof m.uuid === 'string' && m.uuid) ev.id = `informational:${m.uuid}`;
+  return ev;
+}
+
+/* When the organization's settings refused the model that informational message `msg` says they refused
+   (model_restriction, modelRestriction in a transcript): 'start' as the program started on a message, 'switch' as it
+   was switched to that model; '' for a message of another kind. */
+const restrictionAt = (msg) => {
+  const r = msg && typeof msg === 'object' ? msg.model_restriction || msg.modelRestriction : null;
+  return r && typeof r === 'object' && (r.at === 'start' || r.at === 'switch') ? r.at : '';
+};
 
 /* What a compaction's metadata says of it (compact_metadata, compactMetadata in a transcript): `trigger` 'manual' or
    'auto', and the context's tokens before and after it. */
@@ -917,7 +954,14 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'informational' && typeof msg.content === 'string' && msg.content) {
       const blocked = promptBlockedOf(msg.content, msg.prompt_submit_outcome, { id: msg.uuid, at });
       if (blocked) { begin(out, at, true); out.push(blocked); return; }
-      out.push({ type: 'notice', level: msg.level === 'warning' || msg.level === 'error' ? msg.level : 'info', text: msg.content, at });
+      const ev = { type: 'notice', level: msg.level === 'warning' || msg.level === 'error' ? msg.level : 'info', text: msg.content, at };
+      const line = noticeLine(msg, { at });
+      if (line) {
+        ev.line = line;
+        if (restrictionAt(msg) === 'start') ev.onStart = true;
+        if (SHOWN_TAGS.has(msg.tag)) ev.anytime = true;
+      }
+      out.push(ev);
     }
   };
 
@@ -1007,4 +1051,4 @@ function commandsOf(list) {
 }
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, compactionFields, ideContextOf, fetchedOf };
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf };
