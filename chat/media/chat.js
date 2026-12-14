@@ -440,6 +440,12 @@
       const shown = command || detail;
       return { label: 'Permission', tool: text(r.tool), summary, what: '', mono: false, desc: '', detail: shown && shown !== summary ? shown : '' };
     }
+    /* A plan to review (Claude Code's ExitPlanMode) is headed by the question its card asks, "Accept this plan?", and
+       says that text selected in the plan takes a comment. */
+    if (typeof r.plan === 'string') {
+      return { label: summary || 'Exit plan mode?', tool: '', summary: '', what: '', mono: false,
+        desc: r.plan.trim() ? 'Select text in the plan to add comments' : '', detail: '', headed: true };
+    }
     const described = text(r.description).trim();
     /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
        detail is not said again when it is that question. */
@@ -494,9 +500,22 @@
   /* The words of the allowSession button and its tooltip, from what the request says that answer grants: `allowRules`
      ([{ tool, content?, destination }], a rule on the whole tool without content), `allowDirectories` ([{ path,
      destination }]) and `allowMode` ({ mode, destination }). Null when it says none of these, or only a mode other
-     than acceptEdits; the button then keeps its own words. */
-  function allowLabel(req) {
+     than acceptEdits; the button then keeps its own words. With `agent` 'Claude Code', in the words of Claude Code's
+     panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
+     the mode alone. */
+  const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  function allowLabel(req, agent) {
     const r = req && typeof req === 'object' ? req : {};
+    /* Claude Code's request names its grant itself (`allowSession`, src/engines/contract.js): "Yes, allow" and its
+       label, or "Yes, return to normal mode" for a switch back to it alone. */
+    const g = agent === 'Claude Code' && r.allowSession && typeof r.allowSession === 'object' ? r.allowSession : null;
+    if (g) {
+      const rules = Array.isArray(g.rules) ? g.rules.filter((x) => typeof x === 'string') : [];
+      const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
+      if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
+      const label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
+      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n') };
+    }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
     const mode = r.allowMode && typeof r.allowMode === 'object' && r.allowMode.mode === 'acceptEdits' ? r.allowMode : null;
@@ -509,6 +528,12 @@
     const dirWords = dirs.length === 1 ? folderLabel(oneRow(dirs[0].path)) : dirs.length ? `${dirs.length} folders` : '';
     const words = ruleWords && dirWords ? `${ruleWords} and access to ${dirWords}` : ruleWords || (dirWords ? `access to ${dirWords}` : 'all edits and deletes');
     const title = [...named.map((n) => n.full), ...dirs.map((d) => oneRow(d.path)), ...(!rules.length && !dirs.length ? ['Switches the permission mode to Edit automatically'] : []), tip].filter(Boolean).join('\n');
+    if (agent === 'Claude Code') {
+      if (!rules.length && !dirs.length) return { text: 'Yes, allow all edits and deletes this session', title };
+      const place = CLAUDE_PLACES[first.destination] || 'this project';
+      const andEdits = !rules.length && mode ? ', and all edits and deletes this session' : '';
+      return { text: `Yes, allow ${words} for ${place}${andEdits}`, title };
+    }
     return { text: `Allow ${words} ${where}`, title };
   }
 
@@ -517,6 +542,17 @@
   /* The words typed to deny a request with, as they are sent; '' denies with none. */
   function denyWords(v) {
     return String(v == null ? '' : v).trim().slice(0, DENY_MAX);
+  }
+  /* What "keep planning" sends with comments on the plan, each { selectedText, comment }, as Claude Code's plan card
+     sends them: the words typed in the deny box, then the comments one to a line as `[Re: "<selected text>"] <comment>`;
+     the words alone when there are no comments. */
+  function planFeedback(words, comments) {
+    const said = denyWords(words);
+    const lines = (Array.isArray(comments) ? comments : [])
+      .filter((c) => c && typeof c.selectedText === 'string' && typeof c.comment === 'string' && c.comment.trim())
+      .map((c) => `[Re: "${c.selectedText}"] ${c.comment.trim()}`);
+    if (!lines.length) return said;
+    return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
   }
   /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
      only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
@@ -749,6 +785,15 @@
     if (!DECLINED.test(t)) return null;
     const at = t.indexOf(DECLINED_REASON);
     return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
+  }
+  /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
+     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. Only the
+     label and those words show, not what the model was told. */
+  const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
+  function outcomeOf(agent, item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
+    return declineOf(agent, it.state, it.result || '');
   }
   function exitCode(name, text) {
     if (!isShell(name)) return null;
@@ -1079,7 +1124,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf };
 }));
 
 (function () {
@@ -1185,6 +1230,8 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* Claude Code's panel's second answer when the request names nothing it grants. */
+  const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full. */
   const CWDS = (document.body.dataset.cwd || '').split('\n').map((d) => d.replace(/[\\/]+$/, '')).filter(Boolean);
@@ -1850,26 +1897,46 @@
   function questionForm(entry, item) {
     const inputs = [];
     const name = (k) => `${item.requestId}:${k}`;
+    /* Claude Code's card (ccAskCard): each question under its own words, its answers numbered, and its own answer as
+       a last numbered row, Other. */
+    const cc = !!entry.ccAsk;
     for (const f of item.fields || []) {
       const box = el('fieldset', 'q-field');
-      box.append(el('legend', null, `${f.title}${f.required ? ' *' : ''}`));
-      if (!inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
-      if (f.description && f.description !== f.title && f.description !== item.message) box.append(el('div', 'q-desc', f.description));
+      box.append(el('legend', null, cc ? f.title : `${f.title}${f.required ? ' *' : ''}`));
+      if (!cc && !inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
+      if (!cc && f.description && f.description !== f.title && f.description !== item.message) box.append(el('div', 'q-desc', f.description));
       if (f.type === 'choice' || f.type === 'multi') {
         const defaults = Array.isArray(f.default) ? f.default.map(String) : f.default != null ? [String(f.default)] : [];
-        for (const o of f.options) {
+        f.options.forEach((o, n) => {
           const label = el('label', 'q-option');
           const i = el('input');
           i.type = f.type === 'choice' ? 'radio' : 'checkbox';
           i.name = name(f.key);
           i.value = o.value;
           i.checked = defaults.includes(o.value);
+          if (cc) label.append(el('span', 'q-num', String(n + 1)));
           label.append(i, el('span', null, o.label));
           if (o.description && o.description !== o.label) label.append(el('span', 'q-hint', o.description));
           box.append(label);
           inputs.push(i);
-        }
-        if (f.otherKey) {
+        });
+        if (f.otherKey && cc) {
+          const row = el('label', 'q-option q-other-row');
+          const pick = el('input');
+          pick.type = f.type === 'choice' ? 'radio' : 'checkbox';
+          pick.name = name(f.key);
+          pick.value = '';
+          const other = el('input', 'q-other');
+          other.type = 'text';
+          other.name = name(f.otherKey);
+          other.placeholder = 'Other';
+          other.setAttribute('aria-label', f.otherLabel || 'Your own answer');
+          other.addEventListener('input', () => { pick.checked = !!other.value.trim(); });
+          pick.addEventListener('change', () => { if (pick.checked) other.focus(); });
+          row.append(el('span', 'q-num', String(f.options.length + 1)), pick, other);
+          box.append(row);
+          inputs.push(pick, other);
+        } else if (f.otherKey) {
           const other = el('input', 'q-other');
           other.type = 'text';
           other.name = name(f.otherKey);
@@ -1914,7 +1981,7 @@
       for (const f of item.fields || []) {
         const own = inputs.filter((i) => i.name === name(f.key));
         if (f.type === 'choice') out[f.key] = (own.find((i) => i.checked) || {}).value || '';
-        else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked).map((i) => i.value);
+        else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked && i.value).map((i) => i.value);
         else if (f.type === 'boolean') out[f.key] = !!(own[0] && own[0].checked);
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
@@ -1924,6 +1991,77 @@
       }
       return out;
     };
+  }
+
+  /* A Claude Code question as Claude Code's panel shows it: a card that stays right above the message box while it
+     waits (dockAsk), headed by the question with buttons that fold it to that line and that cancel it, its answers
+     numbered (keys 1 to 9 pick one), "Submit answer" and "Esc to cancel". Once answered, it goes back to its place in the
+     log as the answered row. */
+  function ccAskCard(entry) {
+    entry.ccAsk = true;
+    entry.el.classList.add('cc-ask');
+    entry.askHead = el('div', 'q-card-head');
+    entry.askTitle = el('span', 'q-card-title');
+    const fold = el('button', 'q-card-fold');
+    fold.type = 'button';
+    fold.append(icon('chevron-down'));
+    fold.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const on = !entry.el.classList.contains('q-folded');
+      entry.el.classList.toggle('q-folded', on);
+      fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
+      fold.title = on ? 'Show the question' : 'Fold the question to its title';
+      fold.setAttribute('aria-expanded', on ? 'false' : 'true');
+    });
+    fold.title = 'Fold the question to its title';
+    fold.setAttribute('aria-expanded', 'true');
+    const close = el('button', 'q-card-close');
+    close.type = 'button';
+    close.title = 'Cancel';
+    close.setAttribute('aria-label', 'Cancel');
+    close.append(icon('close'));
+    close.addEventListener('click', (e) => { e.stopPropagation(); if (!entry.cancel.disabled) answerAsk(entry, false); });
+    entry.askHead.append(entry.askTitle, fold, close);
+    entry.heading.before(entry.askHead);
+    entry.cancel.hidden = true;
+    put(entry.hint, 'Esc to cancel');
+    /* Out of the log the log's own click handling does not see its buttons. */
+    entry.el.addEventListener('click', (e) => {
+      if (entry.el.parentElement !== dock) return;
+      const b = e.target.closest && e.target.closest('button.q-submit');
+      if (b) { e.stopPropagation(); answerAsk(entry, true); }
+    });
+  }
+  /* Puts a Claude Code question's card above the message box while it waits (`on`), and back where it was in the log. */
+  function dockAsk(entry, on) {
+    if (on) {
+      if (entry.el.parentElement === dock) return;
+      if (!entry.askSlot) { entry.askSlot = el('div', 'q-slot'); entry.askSlot.hidden = true; }
+      if (entry.el.parentElement) entry.el.replaceWith(entry.askSlot);
+      dock.insertBefore(entry.el, form);
+      entry.el.classList.add('docked');
+      return;
+    }
+    if (entry.el.parentElement !== dock) return;
+    entry.el.classList.remove('docked', 'q-folded');
+    if (entry.askSlot && entry.askSlot.parentElement) entry.askSlot.replaceWith(entry.el);
+    else entry.el.remove();
+  }
+  /* The open Claude Code question above the message box, when there is one. */
+  function dockedAsk() {
+    for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
+    return null;
+  }
+  /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
+  function answerAsk(entry, accepting) {
+    if (!entry || !entry.values || !entry.item) return;
+    entry.submit.disabled = true;
+    entry.cancel.disabled = true;
+    const values = accepting ? entry.values() : {};
+    if (accepting) entry.answerText = answerText(entry.item, values);
+    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values });
+    entry.sent = true;
+    noteAsks();
   }
 
   function restoreAnswer(entry, item) {
@@ -2003,7 +2141,8 @@
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
   }
   function changeLabel(target, change) {
-    if (change.kind === 'write') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
+    /* A new file's lines, in Claude Code's panel as the lines added. */
+    if (change.kind === 'write' && AGENT !== 'Claude Code') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
     const parts = [];
     if (change.added || !change.removed) parts.push(el('span', 'n-add', `+${change.added}`));
     if (change.removed) parts.push(el('span', 'n-del', `-${change.removed}`));
@@ -2089,6 +2228,18 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
+       hook blocked, a warning line with the hook under it. */
+    if (style === 'line' || style === 'blocked') {
+      entry.line = style;
+      entry.el = el('div', style === 'line' ? 'notice level-local' : 'notice level-warning prompt-blocked');
+      if (style === 'blocked') {
+        entry.lineHead = el('div', 'blocked-head');
+        entry.lineSource = el('div', 'blocked-source');
+        entry.el.append(entry.lineHead, entry.lineSource);
+      }
+      return;
+    }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -2131,6 +2282,18 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.line === 'line') {
+      put(entry.el, String(item.text || item.title || ''));
+      entry.el.classList.toggle('failed', item.state === 'error');
+      return;
+    }
+    if (entry.line === 'blocked') {
+      const b = O.blockedPrompt(item);
+      entry.lineHead.replaceChildren(icon('warning'), el('span', 'blocked-words', `A hook blocked the prompt${b.reason ? `: ${b.reason}` : ''}`));
+      put(entry.lineSource, b.source);
+      entry.lineSource.hidden = !b.source;
+      return;
+    }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -2166,6 +2329,13 @@
       if (!markdown && !change) setText(entry, 'textShown', entry.textPre, text);
       setText(entry, 'detailShown', entry.detailPre, detail);
     }
+  }
+
+  /* A finished compaction's line: in a Claude Code conversation as Claude Code's panel words it, "Compacted · manual ·
+     from 61k tokens", the dots kept with the words before them; "Conversation compacted" with the same words elsewhere. */
+  function compactedWords(detail) {
+    if (AGENT !== 'Claude Code') return `Conversation compacted${detail ? ` \u00b7 ${detail}` : ''}`;
+    return `Compacted${detail ? ` \u00b7 ${detail}` : ''}`.replace(/ \u00b7/g, '\u00a0\u00b7');
   }
 
   /* The words an image a call made is described by: the prompt it was made from, as the row's line has it. */
@@ -2331,6 +2501,7 @@
     entry.moreBtn.hidden = true;
     box.append(top, entry.body, entry.moreBtn);
     entry.el.append(meta, box);
+    attachNotes(entry, box);
     entry.copyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
@@ -2370,6 +2541,172 @@
     put(entry.moreBtn, entry.planWhole ? 'Collapse plan' : 'Expand plan');
     paintPlanSize(entry);
   }
+  /* ---------- comments on a plan whose request is open (Claude Code's plan card) ---------- */
+
+  /* While the plan's request is open, text selected in the plan (`entry.body`, inside `holder`, which places the
+     button) takes a comment, as in Claude Code's plan preview: a Comment button by the selection, then a box for the
+     comment under the plan. */
+  function attachNotes(entry, holder) {
+    entry.noteBtn = el('button', 'plan-note-btn', 'Comment');
+    entry.noteBtn.type = 'button';
+    entry.noteBtn.hidden = true;
+    entry.noteForm = el('div', 'plan-note-form');
+    entry.noteForm.hidden = true;
+    entry.noteQuote = el('div', 'plan-note-quote');
+    entry.noteInput = el('input', 'perm-deny plan-note-input');
+    entry.noteInput.type = 'text';
+    entry.noteInput.maxLength = P.DENY_MAX;
+    entry.noteInput.placeholder = 'Add a comment';
+    entry.noteInput.setAttribute('aria-label', 'A comment on the selected text. Enter adds it, Esc leaves it.');
+    const noteAdd = el('button', 'plan-note-add', 'Add');
+    noteAdd.type = 'button';
+    const noteCancel = el('button', 'plan-note-cancel', 'Cancel');
+    noteCancel.type = 'button';
+    const noteRow = el('div', 'plan-note-row');
+    noteRow.append(entry.noteInput, noteAdd, noteCancel);
+    entry.noteForm.append(entry.noteQuote, noteRow);
+    holder.append(entry.noteBtn, entry.noteForm);
+    const pick = () => setTimeout(() => notePick(entry), 0);
+    entry.body.addEventListener('mouseup', pick);
+    entry.body.addEventListener('keyup', pick);
+    entry.noteBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    entry.noteBtn.addEventListener('click', (e) => { e.stopPropagation(); noteOpen(entry); });
+    noteAdd.addEventListener('click', (e) => { e.stopPropagation(); noteAddNow(entry); });
+    noteCancel.addEventListener('click', (e) => { e.stopPropagation(); noteClose(entry); });
+    entry.noteInput.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); noteAddNow(entry); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteClose(entry); }
+    });
+  }
+  /* A plan request whose plan has no card of its own (Claude Code gives the plan only with the request, not with the
+     call): the plan shows in the request, where its text takes comments as a card's does. */
+  function paintAskPlan(entry, req, decided) {
+    const turn = entry.item && entry.item.turn;
+    const carded = [...nodes.values()].some((e) => e.plan && e.item && e.item.turn === turn);
+    const shown = !decided && typeof req.plan === 'string' && !!req.plan.trim() && !carded;
+    if (!entry.askPlanBox) {
+      if (!shown) return;
+      entry.askPlanBox = el('div', 'ask-plan-box');
+      entry.body = el('div', 'md plan-md ask-plan');
+      entry.askPlanBox.append(entry.body);
+      entry.path.after(entry.askPlanBox);
+      attachNotes(entry, entry.askPlanBox);
+    }
+    entry.askPlanBox.hidden = !shown;
+    if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); }
+  }
+
+  /* The comments on each open plan request, by request id: [{ id, selectedText, comment }]. */
+  const planNotes = new Map();
+  let noteSeq = 0;
+  /* The open request that asks to accept a plan, for an agent that takes words with a denial; null when none. */
+  function openPlanAsk() {
+    if (!caps.denyMessage) return null;
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (it && it.kind === 'permission' && !it.decision && !e.sent && it.request && typeof it.request.plan === 'string') return e;
+    }
+    return null;
+  }
+  /* The text selected in plan card `entry`'s body, one line, or ''. */
+  function noteSelection(entry) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    const range = sel.getRangeAt(0);
+    if (!entry.body.contains(range.commonAncestorContainer)) return '';
+    return sel.toString().replace(/\s+/g, ' ').trim();
+  }
+  /* Shows the Comment button by the selection while a plan request is open, and hides it otherwise. */
+  function notePick(entry) {
+    const text = openPlanAsk() ? noteSelection(entry) : '';
+    entry.noteBtn.hidden = !text;
+    if (!text) return;
+    entry.noteText = text;
+    const sel = window.getSelection();
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    const box = entry.noteBtn.parentElement.getBoundingClientRect();
+    entry.noteBtn.style.top = `${Math.max(0, r.bottom - box.top + 4)}px`;
+    entry.noteBtn.style.left = `${Math.max(0, Math.min(r.left - box.left, box.width - 90))}px`;
+  }
+  function noteOpen(entry) {
+    if (!entry.noteText || !openPlanAsk()) return;
+    entry.noteBtn.hidden = true;
+    const t = entry.noteText;
+    entry.noteQuote.textContent = `"${t.length > 80 ? `${t.slice(0, 80)}\u2026` : t}"`;
+    entry.noteInput.value = '';
+    entry.noteForm.hidden = false;
+    entry.noteInput.focus();
+  }
+  function noteClose(entry) {
+    entry.noteForm.hidden = true;
+    entry.noteBtn.hidden = true;
+    entry.noteText = '';
+    input.focus();
+  }
+  function noteAddNow(entry) {
+    const ask = openPlanAsk();
+    const comment = entry.noteInput.value.trim();
+    if (!ask || !comment || !entry.noteText) { if (!ask) noteClose(entry); return; }
+    const id = ask.item.requestId;
+    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment }]);
+    const sel = window.getSelection();
+    if (sel) sel.removeAllRanges();
+    noteClose(entry);
+    fill(ask, ask.item);
+  }
+  function noteRemove(requestId, id) {
+    const left = (planNotes.get(requestId) || []).filter((n) => n.id !== id);
+    if (left.length) planNotes.set(requestId, left); else planNotes.delete(requestId);
+    const e = [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId);
+    if (e) fill(e, e.item);
+  }
+  /* An open plan request with comments, as Claude Code's card has it: "Send N comments?" over the comments, each with
+     its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses; without
+     comments its own answers. */
+  function paintPlanNotes(entry, req, decided) {
+    const plan = typeof req.plan === 'string';
+    const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
+    if (!entry.notesBox) {
+      if (!notes.length) return;
+      entry.notesBox = el('div', 'plan-notes');
+      entry.actions.before(entry.notesBox);
+    }
+    entry.notesBox.hidden = !notes.length;
+    const many = notes.length === 1 ? 'comment' : 'comments';
+    if (notes.length) {
+      entry.heading.querySelector('.perm-label').textContent = `Send ${notes.length} ${many}?`;
+      entry.desc.textContent = `Remove the ${many} to ${req.plan.trim() ? 'accept the plan' : 'exit plan mode'}`;
+      entry.desc.hidden = false;
+      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n) => {
+        const row = el('div', 'plan-note');
+        const body = el('div', 'plan-note-body');
+        body.append(el('div', 'plan-note-quote', `"${n.selectedText.length > 80 ? `${n.selectedText.slice(0, 80)}\u2026` : n.selectedText}"`), el('div', null, n.comment));
+        const x = el('button', 'plan-note-remove', '\u00d7');
+        x.type = 'button';
+        x.title = 'Remove comment';
+        x.setAttribute('aria-label', 'Remove comment');
+        x.addEventListener('click', (e) => { e.stopPropagation(); noteRemove(entry.item.requestId, n.id); });
+        row.append(body, x);
+        return row;
+      }));
+    }
+    const list = O.choicesOf(req) || [];
+    entry.decide.forEach((b, i) => {
+      const deny = b.dataset.decision === 'deny';
+      const c = list[i];
+      if (notes.length) {
+        if (!deny) b.hidden = true;
+        else { b.textContent = 'Send feedback and keep planning'; b.dataset.key = '1'; b.classList.add('primary'); }
+      } else if (c) {
+        if (b.textContent !== c.label) b.textContent = c.label;
+        b.dataset.key = String(i + 1);
+        b.classList.toggle('primary', i === 0);
+      }
+    });
+    if (!decided) put(entry.hint, notes.length ? `Press 1 to answer${escHint()}` : `Press 1 to ${list.length || 3} to answer${escHint()}`);
+  }
+
   /* Expand plan shows only while the plan is cut short, or once it was pressed. */
   function paintPlanSize(entry) {
     const cut = !entry.planFolded && !entry.planWhole && entry.body.scrollHeight > entry.body.clientHeight + 1;
@@ -2645,7 +2982,9 @@
       if (c.description) b.title = c.description;
       return b;
     });
-    entry.actions.replaceChildren(...entry.decide, entry.diffBtn);
+    /* The answer that denies keeps the box for the words to deny with, as Claude Code's plan card keeps it under
+       "No, keep planning". */
+    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
 
@@ -2952,18 +3291,21 @@
           b.dataset.key = KEYS[decision];
           return b;
         };
+        /* Claude Code's panel's words for the three: Yes, Yes and don't ask again (or what it grants), No. */
+        const ccWords = AGENT === 'Claude Code';
         entry.decide = [
-          button('allowOnce', 'Allow once', 'primary'),
-          button('allowSession', 'Allow in this project', ''),
-          button('deny', 'Deny', ''),
+          button('allowOnce', ccWords ? 'Yes' : 'Allow once', 'primary'),
+          button('allowSession', ccWords ? CLAUDE_ALWAYS : 'Allow in this project', ''),
+          button('deny', ccWords ? 'No' : 'Deny', ''),
         ];
         /* The words to deny with, under Deny, as on Claude Code's request: Deny, 3 or Enter in the box sends them with
            the denial. Shown only for an agent that passes them on (caps.denyMessage). */
         entry.denyBox = el('input', 'perm-deny');
         entry.denyBox.type = 'text';
         entry.denyBox.maxLength = P.DENY_MAX;
-        entry.denyBox.placeholder = `Tell ${AGENT} what to do instead`;
-        entry.denyBox.setAttribute('aria-label', `Tell ${AGENT} what to do instead. Enter denies the request with these words.`);
+        const told = AGENT === 'Claude Code' ? 'Claude' : AGENT;
+        entry.denyBox.placeholder = `Tell ${told} what to do instead`;
+        entry.denyBox.setAttribute('aria-label', `Tell ${told} what to do instead. Enter denies the request with these words.`);
         entry.denyBox.hidden = true;
         entry.denyBox.addEventListener('keydown', (e) => {
           const act = P.denyKey(e);
@@ -3013,6 +3355,7 @@
           entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
         });
         entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.errors, entry.actions, entry.hint);
+        if (AGENT === 'Claude Code') ccAskCard(entry);
         break;
       }
       case 'compaction': {
@@ -3367,7 +3710,9 @@
         const asking = P.questionAsking(item, asked && asked.item);
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
-        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}`;
+        /* A Claude Code shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
+        const ccShell = AGENT === 'Claude Code' && P.isShell(item.name) && prompt == null;
+        entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
@@ -3392,8 +3737,9 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
-        /* A call you declined or stopped is marked so, and shows only the words you gave (P.declineOf). */
-        const declined = P.declineOf(AGENT, item.state, item.result || '');
+        /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
+           (P.outcomeOf). */
+        const declined = P.outcomeOf(AGENT, item);
         const result = declined ? declined.reason : item.result || '';
         const lines = result ? result.split('\n').length : 0;
         const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
@@ -3518,11 +3864,13 @@
         /* allowSession says what it grants when the request names it: `npm test *`, a folder, or all edits. The answers
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
-          const grant = decided ? null : P.allowLabel(req);
-          put(entry.decide[1], grant ? grant.text : 'Allow in this project');
+          const grant = decided ? null : P.allowLabel(req, AGENT);
+          put(entry.decide[1], grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project');
           entry.decide[1].title = grant ? grant.title : '';
         }
         paintDeny(entry);
+        paintAskPlan(entry, req, decided);
+        paintPlanNotes(entry, req, decided);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
@@ -3559,6 +3907,13 @@
         }
         /* Inert rather than disabled: a disabled radio is drawn grey, checked or not. */
         const decided = !!item.decision;
+        if (entry.ccAsk) {
+          const many = (item.fields || []).length > 1;
+          put(entry.askTitle, many ? item.summary || 'Questions' : ((item.fields || [])[0] || {}).title || item.message || 'Question');
+          entry.el.classList.toggle('q-one', !many);
+          put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          dockAsk(entry, !decided);
+        }
         entry.form.inert = decided;
         entry.actions.hidden = decided;
         if (decided) entry.errors.textContent = '';
@@ -3577,7 +3932,7 @@
       case 'compaction': {
         entry.el.className = `compaction status-${item.status}`;
         entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
-          : item.status === 'completed' ? `Conversation compacted${item.detail ? ` \u00b7 ${item.detail}` : ''}`
+          : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
         if (item.summary && item.summary !== entry.text) {
@@ -5440,7 +5795,9 @@
     if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
-    const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
+    const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
+    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(entry.denyBox.value, notes) : '';
+    planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
     api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}) });
@@ -5494,7 +5851,14 @@
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
-      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); }
+      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
+      /* Claude Code's fourth answer: the box for what to do instead, after the three. */
+      if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* The answer a key names on Claude Code's question card of one question. */
+      const ask = entry ? null : dockedAsk();
+      const row = ask && ask.el.classList.contains('q-one') ? ask.form.querySelectorAll('.q-option')[Number(e.key) - 1] : null;
+      const pick = row && row.querySelector('input[type="radio"], input[type="checkbox"]');
+      if (pick) { e.preventDefault(); if (pick.type === 'checkbox' || !pick.checked) pick.click(); }
     }
   });
 
@@ -5536,9 +5900,30 @@
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
       const word = P.workingVerb(verbs, head.turnStartedAt);
-      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word),
-        ...(tail ? [el('span', 'tool-clock', tail)] : []));
+      /* A Claude Code turn reads as Claude Code's panel has it, with no clock: one of Claude Code's own verbs while the
+         settings list no words (claudeVerb), else the word picked from them. */
+      const listed = verbs.some((w) => w !== 'Working');
+      const lead = AGENT === 'Claude Code' ? (listed ? `${word}…` : claudeVerb(head.turnStartedAt))
+        : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
+      statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
+  }
+  /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, picked anew for each turn,
+     such as "Pontificating…", with no clock. */
+  const CLAUDE_VERBS = ['Accomplishing', 'Actioning', 'Actualizing', 'Baking', 'Booping', 'Brewing', 'Calculating', 'Cerebrating', 'Channeling',
+    'Churning', 'Clauding', 'Coalescing', 'Cogitating', 'Computing', 'Combobulating', 'Concocting', 'Considering', 'Contemplating', 'Cooking',
+    'Crafting', 'Creating', 'Crunching', 'Deciphering', 'Deliberating', 'Determining', 'Discombobulating', 'Doing', 'Effecting', 'Elucidating',
+    'Enchanting', 'Envisioning', 'Finagling', 'Flibbertigibbeting', 'Forging', 'Forming', 'Frolicking', 'Generating', 'Germinating', 'Hatching',
+    'Herding', 'Honking', 'Ideating', 'Imagining', 'Incubating', 'Inferring', 'Manifesting', 'Marinating', 'Meandering', 'Moseying', 'Mulling',
+    'Mustering', 'Noodling', 'Percolating', 'Perusing', 'Philosophizing', 'Pontificating', 'Pondering', 'Processing', 'Puttering', 'Puzzling',
+    'Reticulating', 'Ruminating', 'Schlepping', 'Shimmying', 'Simmering', 'Smooshing', 'Spelunking', 'Spinning', 'Stewing', 'Sussing',
+    'Synthesizing', 'Thinking', 'Tinkering', 'Transmuting', 'Unfurling', 'Unraveling', 'Vibing', 'Wandering', 'Whirring', 'Wibbling', 'Working',
+    'Wrangling'];
+  let verbTurn = null;
+  let verbWord = '';
+  function claudeVerb(turnAt) {
+    if (verbTurn !== turnAt || !verbWord) { verbTurn = turnAt; verbWord = CLAUDE_VERBS[Math.floor(Math.random() * CLAUDE_VERBS.length)]; }
+    return `${verbWord}…`;
   }
 
   /* ---------- models ---------- */
@@ -5644,7 +6029,8 @@
     box.dataset.key = f.key;
     if (f.variants.length === 1) {
       const v = f.variants[0];
-      box.append(modelRow('model-row', f.name, v.geo ? v.label : '', { modelId: v.id }, v.id === current));
+      /* A model the agent describes has its line under its name, as in Claude Code's model list. */
+      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, f.name, v.description || (v.geo ? v.label : ''), { modelId: v.id }, v.id === current));
       return box;
     }
     const open = !!query || modelOpen.has(f.key);
@@ -5810,7 +6196,8 @@
     for (const [id, sel] of Object.entries(optionSels)) {
       if (id === 'mode' && AGENT === 'OpenCode' && applyMode()) continue;
       const o = byId.get(id);
-      const values = o && Array.isArray(o.values) ? o.values : [];
+      /* A Claude Code conversation's modes in Claude Code's words, each with its line in its tooltip. */
+      const values = id === 'mode' && AGENT === 'Claude Code' && o ? C.claudeModes(o.values, o.value) : o && Array.isArray(o.values) ? o.values : [];
       sel.hidden = !values.length;
       if (!values.length) { sel.replaceChildren(); continue; }
       sel.replaceChildren(...values.map((v) => {
@@ -5824,7 +6211,7 @@
       sel.value = value;
       sel.dataset.current = value;
       const shown = values.find((v) => v.value === value);
-      sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}`;
+      sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}${shown && shown.description && AGENT === 'Claude Code' ? `. ${shown.description}` : ''}`;
       if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
     }
     /* The effort is picked in the model list's popup and named on the model pill. */
@@ -6120,9 +6507,9 @@
     button('attach', 'Attach files or images', 'attach', attachBtn);
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     button('focus', view.focus ? 'Show the whole conversation again' : 'Show only your messages and the last reply of each turn', 'eye', focusBtn);
-    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : 'Turn plan mode on: Codex works out a plan with you before it changes anything', 'checklist', planBtn);
-    button('ide', T.ideToggle(ideState).on ? 'Stop telling Codex the state of the editor with each message'
-      : "Tell Codex the editor's file, selection and the files opened last with each message", 'code', ideBtn);
+    button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
+    button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
+      : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     return list;
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
@@ -6625,14 +7012,7 @@
     if (answerBtn) {
       const entry = nodes.get(answerBtn.closest('[data-id]').dataset.id);
       if (!entry || !entry.values) return;
-      const accepting = answerBtn.classList.contains('q-submit');
-      entry.submit.disabled = true;
-      entry.cancel.disabled = true;
-      const values = accepting ? entry.values() : {};
-      if (accepting) entry.answerText = answerText(entry.item, values);
-      api.postMessage({ type: 'question', requestId: answerBtn.dataset.request, action: accepting ? 'accept' : 'cancel', values });
-      entry.sent = true;
-      noteAsks();
+      answerAsk(entry, answerBtn.classList.contains('q-submit'));
       return;
     }
     const diff = target.closest('button.diff');
@@ -6693,7 +7073,7 @@
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
         entry.outAll = true;
-        const declined = P.declineOf(AGENT, entry.item.state, entry.item.result || '');
+        const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
       }
       return;
@@ -6897,6 +7277,7 @@
       toRender.clear();
       pace.clear();
       plainOpen.clear();
+      for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       log.replaceChildren();
       staged.replaceChildren();
       focusLineOf.clear();

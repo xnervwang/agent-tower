@@ -83,7 +83,8 @@
  * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends. A turn the agent started by itself after background work carries on what it was asked to
- * do, so it ends with a chime for every agent; one a scheduled prompt started does not (below). head().quietEnd is true
+ * do, so it ends with a chime for every agent; one a scheduled prompt, another conversation's message or a subagent's
+ * report started (turnStart's `origin`, QUIET_ORIGINS) does not. head().quietEnd is true
  * once the latest turn answered with quiet replies only (QUIET), which the page hides and does not chime for. A message
  * that comes before its turnStart, as Codex sends it, belongs to the turn that starts next, and a turn it starts gets no
  * line saying the agent started it.
@@ -153,6 +154,9 @@ const ORIGIN_NOTES = Object.freeze({
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
 });
+/* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
+   prompt, another conversation's message and a subagent's report. One a background task's end began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -394,14 +398,22 @@ function contextPct(used, window) {
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. */
-function figuresText(f) {
+/* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
+   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
+   geography after it, "opus-5-5 medium". */
+function figuresText(f, engine) {
+  const cc = engine === 'claude';
   const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
-  if (f.costUsd != null) parts.push(`cost ${fmtCost(f.costUsd)}`);
-  if (f.model) parts.push(f.effort ? `${f.model} ${f.effort}` : f.model);
+  if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
+  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  const effort = cc ? CLAUDE_EFFORTS[f.effort] || f.effort : f.effort;
+  if (model) parts.push(effort ? `${model} ${effort}` : model);
   return parts.filter(Boolean).join(' · ');
 }
+/* Claude Code's names of its effort levels, as its panel writes them. */
+const CLAUDE_EFFORTS = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
@@ -527,6 +539,7 @@ function errorText(error) {
    queued behind it are dropped as for any stop. */
 const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind === 'stuck';
 
+/* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -534,6 +547,10 @@ const END_NOTICES = {
   reasoningOnly: ['info', "The model's reply had reasoning but no text."],
   toolUse: ['info', 'The turn ended while the model still wanted to call tools.'],
 };
+
+/* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
+   or kept the agent planning. */
+const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
 
 /* ---------- state helpers ---------- */
 
@@ -727,7 +744,7 @@ function endTurn(s, ev, at) {
   s = { ...s, pending: {} };
   if (ev.reason === 'error') {
     s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
-  } else if (END_NOTICES[ev.reason]) {
+  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
@@ -744,7 +761,7 @@ function endTurn(s, ev, at) {
     effort: turn.effort || '',
     reason: ev.reason || 'endTurn',
   };
-  figures.text = figuresText(figures);
+  figures.text = figuresText(figures, s.engine);
   if (quietTurn(s, turn.id)) figures.quiet = true;
   const hookRuns = hookRunsOf(ev.hookRuns);
   if (hookRuns.length) figures.hookRuns = hookRuns;
@@ -1253,6 +1270,16 @@ function onOther(s, ev, at) {
   if (otherKind === 'hook/completed') return s;
   const title = oneLine(ev.title || otherKind || 'Event', 300);
   if (!title) return s;
+  /* A message a hook blocked before the model saw it (Claude Code's 'promptBlocked') shows as the user's message, as
+     Claude Code's panel draws it, with the warning after it; it leaves the queue. */
+  const blocked = otherKind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+  if (blocked.trim() && !(typeof ev.id === 'string' && s.others[ev.id])) {
+    const turn = s.turn ? s.turn.id : null;
+    const last = lastItem(s, (it) => it.kind === 'user');
+    const qi = queuedIndex(s.queued, blocked);
+    if (qi >= 0) s = { ...s, queued: [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] };
+    if (!last || last.turn !== turn || String(last.text).trim() !== blocked.trim()) s = append(s, { kind: 'user', turn, at, text: blocked }).s;
+  }
   const state = OTHER_STATES[ev.status] || 'done';
   const text = typeof ev.text === 'string' ? clip(ev.text) : '';
   const patch = { otherKind, title, text, detail: ev.detail === undefined || ev.detail === null ? '' : inputText(ev.detail), state, doneAt: state === 'running' ? null : at };
@@ -1314,7 +1341,9 @@ function originMessage(s, ev, at) {
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
     const label = from ? `Report from “${from}”` : 'Report from a subagent';
-    return placed(append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin }), keptBy);
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin });
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
@@ -1346,6 +1375,7 @@ function reduce(s, ev, now) {
       {
         const loose = s.loose;
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
+        if (QUIET_ORIGINS.includes(ev.origin) && s.turnBy !== 'user') s = { ...s, turnBy: 'message' };
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
@@ -1437,6 +1467,11 @@ function reduce(s, ev, now) {
         state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
+      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
+      if (TOOL_OUTCOMES.includes(ev.outcome)) {
+        patch.outcome = ev.outcome;
+        if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
+      }
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -1802,7 +1837,9 @@ function compactionFacts(ev) {
   if (ev.trigger === 'manual' || ev.trigger === 'auto') out.trigger = ev.trigger;
   if (n(ev.preTokens)) out.preTokens = n(ev.preTokens);
   if (n(ev.postTokens)) out.postTokens = n(ev.postTokens);
-  const detail = [out.trigger || '', out.preTokens ? `from ${fmtTokens(out.preTokens)} tokens` : ''].filter(Boolean).join(' · ');
+  /* The size in whole thousands, as Claude Code's panel writes it: "from 61k tokens". */
+  const k = out.preTokens ? Math.round(out.preTokens / 1000) : 0;
+  const detail = [out.trigger || '', k > 0 ? `from ${k}k tokens` : ''].filter(Boolean).join(' · ');
   if (detail) out.detail = detail;
   return out;
 }

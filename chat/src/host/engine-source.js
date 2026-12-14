@@ -99,6 +99,7 @@ const { isMessage } = require('../shared/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
 const supervisorLine = require('../shared/supervisor-line');
 const { isNotice } = require('../notices');
+const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 
@@ -187,9 +188,7 @@ function toConversation(s) {
   if (s.lastReplyAt > 0) out.lastReplyAt = s.lastReplyAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   if (activity === 'waiting') {
-    const w = s.waitingFor || {};
-    const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
-    out.waitingFor = w.kind === 'question' || w.kind === 'heldMessage' ? { kind: w.kind } : tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
   }
   return out;
 }
@@ -202,6 +201,8 @@ function busyReason(s, engine) {
   if (w.kind === 'heldMessage') return '';
   if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
   if (w.kind === 'question') return 'it is waiting in its window for the user to answer its question';
+  if (w.kind === 'plan') return 'it is waiting in its window for the user to review its plan';
+  if (w.kind === 'choice') return 'it is waiting in its window for the user to choose';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
   return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
@@ -295,7 +296,10 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false } 
   } else if (row.status === 'working' || row.status === 'waiting') {
     /* Another process runs it: the engine's list says so, and this window cannot drive it. */
     out.activity = row.status === 'waiting' ? 'waiting' : 'working';
-    if (row.waitingFor && row.waitingFor.kind) out.waitingFor = { kind: row.waitingFor.kind === 'question' ? 'question' : 'permission' };
+    if (row.waitingFor && row.waitingFor.kind) {
+      const r = reasonOf(row.waitingFor);
+      out.waitingFor = { kind: r ? r.kind : 'permission' };
+    }
   } else if (left && left.detached + left.codexExec > 0) {
     /* No turn runs, but something it started still does: the list draws the green ring. */
     out.activity = 'background';

@@ -28,8 +28,31 @@ test('a declined or stopped Claude Code call is marked so, with only the words y
 });
 
 test('the row puts the mark in place of its line count, keeps the text it hides as a tooltip, and does not open for it', () => {
-  assert.match(PAGE, /const declined = P\.declineOf\(AGENT, item\.state, item\.result \|\| ''\);\n\s*const result = declined \? declined\.reason : item\.result \|\| '';/);
+  assert.match(PAGE, /const declined = P\.outcomeOf\(AGENT, item\);\n\s*const result = declined \? declined\.reason : item\.result \|\| '';/);
   assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declined\.label;/);
   assert.match(PAGE, /entry\.state\.title = declined \? String\(item\.result \|\| ''\)\.trim\(\) : '';/);
   assert.match(PAGE, /&& !\(declined && !declined\.reason\)\) setOpen\(entry, true\);/, 'a decline with words of yours opens to them');
+});
+
+test("the outcome the engine gives names the row's end in Claude Code's words, with the words you gave", () => {
+  const vm = require('../../src/ui/view-model');
+  let st = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'go', at: 1 },
+    { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' }, at: 2 },
+    { type: 'toolResult', id: 'c1', content: WITH, isError: true, outcome: 'declined', reason: ' use tabs, not spaces ', at: 3 },
+    { type: 'toolCall', id: 'c2', name: 'ExitPlanMode', input: { plan: '# Plan' }, at: 4 },
+    { type: 'toolResult', id: 'c2', content: 'User has approved your plan.', isError: false, outcome: 'approved', at: 5 },
+    { type: 'toolCall', id: 'c3', name: 'Bash', input: { command: 'sleep 9' }, at: 6 },
+    { type: 'toolResult', id: 'c3', content: 'whatever', isError: true, outcome: 'nonsense', at: 7 },
+    { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 8 }], vm.initialState(), 8);
+  const tools = st.items.filter((it) => it.kind === 'tool');
+  assert.deepEqual(tools.map((t) => [t.outcome, t.reason]), [['declined', 'use tabs, not spaces'], ['approved', undefined], [undefined, undefined]]);
+  assert.deepEqual(P.outcomeOf('Claude Code', tools[0]), { label: 'Declined', reason: 'use tabs, not spaces' });
+  assert.deepEqual(P.outcomeOf('Claude Code', tools[1]), { label: 'Approved', reason: '' });
+  assert.deepEqual(P.outcomeOf('Claude Code', { outcome: 'interrupted', state: 'aborted', result: 'x' }), { label: 'Stopped', reason: '' });
+  assert.deepEqual(P.outcomeOf('Claude Code', { outcome: 'kept', state: 'error', result: 'x', reason: 'Smaller steps' }), { label: 'Stayed in plan mode', reason: 'Smaller steps' });
+  assert.equal(P.outcomeOf('Claude Code', tools[2]), null, 'an outcome the engine does not give is read as none');
+  assert.deepEqual(P.outcomeOf('Claude Code', { state: 'error', result: NO }), { label: 'Declined', reason: '' }, 'without one, the result is read as before');
+  assert.equal(st.items.some((it) => it.kind === 'notice' && it.text === 'Stopped.'), false, "a Claude Code turn the user stopped has no Stopped. line, as on Claude Code's panel");
+  st = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 2 }], vm.initialState(), 2);
+  assert.equal(st.items.some((it) => it.kind === 'notice' && it.text === 'Stopped.'), true, 'the other agents keep it');
 });

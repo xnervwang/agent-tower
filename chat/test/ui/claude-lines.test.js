@@ -1,0 +1,181 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Two lines of Claude Code's own that the chat page draws as Claude Code's panel does: what a command the program ran
+ * itself said (/model, /cost), a grey line, and a message a UserPromptSubmit hook blocked, a warning line with the hook
+ * and its script under it, whose message goes back into the message box.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const O = require('../../media/agent-own.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
+
+test('a local command is a line and a blocked message a warning, each in its own style', () => {
+  assert.equal(O.otherStyle({ otherKind: 'localCommand' }), 'line');
+  assert.equal(O.otherStyle({ otherKind: 'promptBlocked' }), 'blocked');
+  assert.deepEqual(O.blockedPrompt({ text: BLOCKED, title: 'A UserPromptSubmit hook blocked this message: The message names a key' }),
+    { reason: 'The message names a key', source: 'UserPromptSubmit · ~/.claude/hooks/no-secrets.sh' });
+  const two = 'UserPromptSubmit operation blocked by hook:\n  [a.sh]: first\n  [b.sh]: second';
+  assert.deepEqual(O.blockedPrompt({ text: two }), { reason: '[a.sh]: first\n  [b.sh]: second', source: 'UserPromptSubmit' }, 'two scripts keep their names in the reason');
+  assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message: no tokens' }), { reason: 'no tokens', source: '' });
+  assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message.' }), { reason: '', source: '' });
+  assert.match(PAGE, /`A hook blocked the prompt\$\{b\.reason \? `: \$\{b\.reason\}` : ''\}`/);
+  assert.match(CSS, /\.notice\.level-local \{[^}]*color: var\(--muted\);/);
+  assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
+});
+
+test('the message a hook blocked goes back into the message box, once the page is up', async () => {
+  const listeners = new Set();
+  const conversation = { engine: 'claude', on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: false, files: false, selection: false }) };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => true });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  fire({ type: 'other', kind: 'promptBlocked', id: 'blocked:u1', title: 'A UserPromptSubmit hook blocked this message: The message names a key', text: BLOCKED,
+    detail: { reason: 'The message names a key', prompt: 'deploy with key AKIA' }, status: 'failed', at: 5 });
+  fire({ type: 'other', kind: 'localCommand', id: 'local:u2', title: 'Set model to Haiku', text: 'Set model to Haiku', status: 'done', at: 6 });
+  await settle();
+  assert.deepEqual(panel.posted.filter((m) => m.type === 'draft').map((m) => m.text), ['deploy with key AKIA'], 'only the blocked message comes back');
+  chat.dispose();
+});
+
+test("the slash menu's plan and editor commands name the conversation's agent", () => {
+  assert.match(PAGE, /`Turn plan mode on: \$\{AGENT\} works out a plan with you before it changes anything`/);
+  assert.match(PAGE, /`Stop telling \$\{AGENT\} the state of the editor with each message`/);
+  assert.doesNotMatch(PAGE, /'Turn plan mode on: Codex works out/);
+});
+
+test("a Claude Code conversation's program starts once its page is up, once; other agents' do not", async () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const make = (engine) => {
+    const c = { engine, started: 0, on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+      attachments: () => ({ images: false, files: false, selection: false }), start: async () => { c.started++; } };
+    return c;
+  };
+  const open = async (conversation) => {
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => true });
+    panel.fromPage({ type: 'ready' });
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    chat.dispose();
+  };
+  const claude = make('claude');
+  await open(withModelChoice(claude, { choose: async () => null }));
+  assert.equal(claude.started, 1, 'started once, though the page came up twice');
+  const codex = make('codex');
+  await open(withModelChoice(codex, { choose: async () => null }));
+  assert.equal(codex.started, 0, "another agent's start() is not this");
+  const bare = make('claude');
+  await open(bare);
+  assert.equal(bare.started, 0, 'only the facade names the program start: a conversation\'s own start() may mean something else');
+});
+
+test("a Claude Code question is Claude Code's card: above the message box while it waits, numbered, Submit answer", () => {
+  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) ccAskCard\(entry\);/);
+  assert.match(PAGE, /dockAsk\(entry, !decided\);/, 'it stays above the box until answered, then goes back to the log');
+  assert.match(PAGE, /dock\.insertBefore\(entry\.el, form\);/);
+  assert.match(PAGE, /if \(entry\.askSlot && entry\.askSlot\.parentElement\) entry\.askSlot\.replaceWith\(entry\.el\);/);
+  assert.match(PAGE, /put\(entry\.submit, many \? 'Submit answers' : 'Submit answer'\);/);
+  assert.match(PAGE, /put\(entry\.hint, 'Esc to cancel'\);/);
+  assert.match(PAGE, /if \(cc\) label\.append\(el\('span', 'q-num', String\(n \+ 1\)\)\);/, 'its answers are numbered');
+  assert.match(PAGE, /other\.placeholder = 'Other';/, 'its own answer is the last numbered row');
+  assert.match(PAGE, /for \(const q of \[\.\.\.dock\.querySelectorAll\(':scope > \.question\.docked'\)\]\) q\.remove\(\);/, 'a reset takes it away with the log');
+  assert.match(CSS, /\.question\.cc-ask\.docked \{/);
+  assert.match(CSS, /\.question\.cc-ask\.q-folded > :not\(\.q-card-head\) \{\n\s*display: none;/);
+});
+
+test('a message a hook blocked shows as the user\'s message before the warning, once', () => {
+  const vm = require('../../src/ui/view-model');
+  const blocked = { type: 'other', kind: 'promptBlocked', id: 'blocked:u1', title: 'A UserPromptSubmit hook blocked this message: The message names a key', text: BLOCKED,
+    detail: { reason: 'The message names a key', prompt: 'deploy with key AKIA' }, status: 'failed', at: 3 };
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 2 }, blocked, blocked], vm.initialState(), 3);
+  assert.deepEqual(s.items.filter((it) => it.kind === 'user' || it.kind === 'other').map((it) => [it.kind, it.kind === 'user' ? it.text : it.otherKind]),
+    [['user', 'deploy with key AKIA'], ['other', 'promptBlocked']]);
+  s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 2 }, { type: 'userMessage', text: 'deploy with key AKIA', at: 2 }, blocked], vm.initialState(), 3);
+  assert.equal(s.items.filter((it) => it.kind === 'user').length, 1, 'one the program showed already is not drawn twice');
+});
+
+test("a Claude Code conversation's modes are Claude Code's four, each with its line, Bypass permissions only while it is the mode", () => {
+  const C = require('../../media/composer.js');
+  const values = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((value) => ({ value, name: value }));
+  assert.deepEqual(C.claudeModes(values, 'default').map((m) => `${m.name}: ${m.description}`), [
+    'Manual: Asks before edits and most commands',
+    'Accept edits: Edits and deletes project files without asking',
+    'Plan: Explores and presents a plan before editing',
+    'Auto: Runs what it judges lower-risk, blocks the rest, rarely asks',
+  ]);
+  assert.equal(C.claudeModes(values, 'bypassPermissions').pop().name, 'Bypass permissions');
+  assert.deepEqual(C.claudeModes([{ value: 'other', name: 'Other mode' }], 'other'), [{ value: 'other', name: 'Other mode' }], 'a mode it does not know keeps its name');
+  assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
+});
+
+test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort by its name", () => {
+  const vm = require('../../src/ui/view-model');
+  const run = (engine, modelId) => {
+    const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
+      { type: 'usage', input: 10, output: 5, contextUsed: 15, contextWindow: 1000, costUsd: 0.1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 14000 }], vm.initialState(), 14000);
+    return s.items.find((it) => it.kind === 'figures').text;
+  };
+  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 Medium');
+  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 Medium');
+  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
+});
+
+test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
+  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tl\.state-running\.waiting::before, body\[data-agent="Claude Code"\] \.tool\.asking::before \{\n\s*background: var\(--vscode-focusBorder\);/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
+  assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
+  assert.match(PAGE, /const ccShell = AGENT === 'Claude Code' && P\.isShell\(item\.name\) && prompt == null;/);
+  assert.match(PAGE, /if \(change\.kind === 'write' && AGENT !== 'Claude Code'\)/, "a new file's row is +N in Claude Code's words, its line count elsewhere");
+});
+
+test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked for each turn, with no clock", () => {
+  assert.match(PAGE, /const listed = verbs\.some\(\(w\) => w !== 'Working'\);\n\s*const lead = AGENT === 'Claude Code' \? \(listed \? `\$\{word\}…` : claudeVerb\(head\.turnStartedAt\)\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
+  assert.equal(verbs.length, 82);
+  assert.ok(verbs.includes('Pontificating') && verbs.includes('Clauding'));
+  assert.match(PAGE, /if \(verbTurn !== turnAt \|\| !verbWord\)/, 'one verb for the whole turn');
+});
+
+test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  let model = '';
+  const inner = { engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: false, files: false, selection: false }), getModel: () => model, start: async () => { model = 'claude/claude-haiku-5-5'; } };
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: withModelChoice(inner, { choose: async () => null }),
+    listModels: async () => [{ id: 'claude/claude-haiku-5-5', name: 'Haiku 5.5', vendor: 'Anthropic', contextWindow: 200000, description: 'Fastest for quick answers' }], respond: () => true });
+  panel.fromPage({ type: 'ready' });
+  await settle(60);
+  const last = panel.posted.filter((m) => m.type === 'models').pop();
+  assert.equal(last && last.current, 'claude/claude-haiku-5-5', 'the pill names the model the program applies');
+  assert.equal(last.models[0].description, 'Fastest for quick answers', 'the description reaches the page');
+  chat.dispose();
+  const C = require('../../media/composer.js');
+  const fams = C.modelFamilies([{ id: 'claude/claude-haiku-5-5', name: 'Haiku 5.5', description: 'Fastest for quick answers' }], () => 'Anthropic');
+  assert.equal(fams[0].families[0].variants[0].description, 'Fastest for quick answers');
+  assert.match(PAGE, /modelRow\(`model-row\$\{v\.description \? ' described' : ''\}`, f\.name, v\.description \|\| \(v\.geo \? v\.label : ''\)/);
+  assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
+});
+
+test("the effort on a Claude Code reply's figures is named as Claude Code names it, Extra high for xhigh", () => {
+  const vm = require('../../src/ui/view-model');
+  const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
+    { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);
+  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 Extra high');
+});

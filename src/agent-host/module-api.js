@@ -43,6 +43,7 @@
  */
 const path = require('path');
 const sourceIds = require('../source-ids');
+const { KINDS: WAIT_KINDS } = require('../wait-reason');
 
 const LIST_MS = 15000;
 const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
@@ -62,10 +63,13 @@ function planOf(engine, id) {
   } catch (_) { return ''; }
 }
 
-/* Why a conversation does not take a message now: it waits for an approval or an answer; '' when it takes one. */
+/* Why a conversation does not take a message now: it waits for an approval, an answer or a review; '' when it takes
+   one. */
 function waitingWhy(conv) {
   if (!conv || conv.status !== 'waiting') return '';
   if (conv.waitingKind === 'question') return 'it is waiting for the user to answer a question';
+  if (conv.waitingKind === 'plan') return 'it is waiting for the user to review its plan';
+  if (conv.waitingKind === 'choice') return 'it is waiting for the user to choose';
   const tool = String(conv.waitingTool || '').slice(0, 80);
   return tool ? `it is waiting for the user to approve ${tool}` : 'it is waiting for the user to approve a tool';
 }
@@ -110,9 +114,10 @@ function createModuleApi(inner) {
     return listing;
   }
 
+  /* As the engine names the wait (src/wait-reason.js KINDS); a permission otherwise. */
   function waitingFor(conv) {
     if (!conv || conv.status !== 'waiting') return null;
-    if (conv.waitingKind === 'question') return { kind: 'question' };
+    if (conv.waitingKind !== 'permission' && WAIT_KINDS.includes(conv.waitingKind)) return { kind: conv.waitingKind };
     const tool = String(conv.waitingTool || '').slice(0, 80);
     return tool ? { kind: 'permission', tool } : { kind: 'permission' };
   }

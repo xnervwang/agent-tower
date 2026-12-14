@@ -36,7 +36,7 @@ function createFakeEngine({ reportsPending = true } = {}) {
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
       history: async () => rec.events.slice(),
       getModel: () => 'fake/model', options: () => [], commands: () => [], attachments: () => ({ images: false, files: true, selection: true }),
-      setModel: async () => {}, checkBackground() {},
+      setModel: async () => {}, checkBackground() {}, started: 0, start: async () => { c.started++; },
       abort() { for (const a of asks.values()) a(false); asks.clear(); },
       respondPermission(requestId, decision) {
         const a = asks.get(requestId);
@@ -64,6 +64,12 @@ function createFakeEngine({ reportsPending = true } = {}) {
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
+          } else if (cmd === 'askplan') {
+            const requestId = `p${n}`;
+            c.status = 'waiting'; c.waitingTool = 'ExitPlanMode'; c.waitingKind = 'plan';
+            const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } }); });
+            c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+            emit({ type: 'text', delta: ok ? 'accepted' : 'kept planning' });
           } else if (m) {
             for (let i = 0; i < Number(m[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
           } else if (cmd === 'pend') {

@@ -378,7 +378,9 @@ function ownColor(value) {
 }
 
 function modelForPage(m) {
-  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0 };
+  /* `description`, where the engine gives one, is the line the model list shows under its name. */
+  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
+    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}) };
 }
 
 class ChatPanel {
@@ -523,6 +525,7 @@ class ChatPanel {
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
+    this.log = log;
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
@@ -677,6 +680,29 @@ ${hl}<script src="${media('kit.js')}"></script>
 </html>`;
   }
 
+  /* A Claude Code conversation's program starts once its page is up, as Claude Code's panel starts it when it opens:
+     the program then says the mode it runs in, its slash commands and its model before the first message (the
+     conversation's startProgram(), src/host/model-choice.js). Once per panel; a page hidden since it was restored has
+     not loaded and starts nothing. */
+  startProgram() {
+    const c = this.conversation;
+    if (this.programStarted || typeof c.startProgram !== 'function') return;
+    this.programStarted = true;
+    Promise.resolve().then(() => c.startProgram()).then(() => this.startedModel())
+      .catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+
+  /* Once the program runs, the model it applies names the model pill before the first message has named one. */
+  startedModel() {
+    if (this.disposed || (this.state.model && this.state.model.id)) return;
+    let id = '';
+    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    if (!id) return;
+    const known = (this.models || []).find((m) => m && m.id === id);
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
+    if (this.ready) this.postModels();
+  }
+
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
   offers(requestId, choice) {
     if (typeof choice !== 'string' || !choice) return false;
@@ -720,6 +746,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const now = this.now();
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
+    /* A message a hook blocked before the model saw it goes back into an empty message box, as Claude Code's panel
+       gives it back. */
+    const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+    if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
        Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
@@ -1499,6 +1529,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
+        this.startProgram();
         if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */

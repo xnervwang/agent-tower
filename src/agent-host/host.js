@@ -63,6 +63,9 @@
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   stopBackground { key, id }            { ok, said }: stops one item of what the conversation left running
+ *   start { key }                         true once the conversation's program runs, where its engine's conversation
+ *                                         has start() (the snap's `starts`), so that it says its mode, commands and
+ *                                         model before the first message; false where it has none
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
  *   yield { build, loadedAt } or { now }  { yielding }: hands the host over to a newer build once it is quiet, or
@@ -106,6 +109,7 @@ const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
+const { KINDS: WAIT_KINDS } = require('../wait-reason');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -253,9 +257,11 @@ function createHost(deps) {
   /* No turn runs: the conversation is idle, or it waits only for the answer to a question its reply left
      (turnRunning false, as Codex's has it). */
   const turnOver = (conv) => conv.status === 'idle' || conv.turnRunning === false;
-  /* What a waiting conversation waits for; `afterTurn` marks the wait for a question its reply left. */
+  /* What a waiting conversation waits for, as the engine names it (src/wait-reason.js KINDS; a permission otherwise);
+     `afterTurn` marks the wait for a question its reply left. */
+  const kindOf = (conv) => (WAIT_KINDS.includes(conv.waitingKind) ? conv.waitingKind : '');
   const waitingOf = (conv) => {
-    const w = { kind: conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(conv.waitingTool || '') };
+    const w = { kind: kindOf(conv) || 'permission', tool: String(conv.waitingTool || '') };
     if (conv.turnRunning === false) w.afterTurn = true;
     return w;
   };
@@ -267,7 +273,7 @@ function createHost(deps) {
       title: String(c.title || ''),
       status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
       waitingTool: String(c.waitingTool || ''),
-      waitingKind: c.waitingKind === 'question' || c.waitingKind === 'permission' ? c.waitingKind : '',
+      waitingKind: kindOf(c),
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,
@@ -288,6 +294,8 @@ function createHost(deps) {
       ...(typeof c.runsUnasked === 'function' ? { unasked: read(() => { const v = c.runsUnasked(); return v === true || v === false ? v : null; }, null) } : {}),
       /* Whether the engine's conversation can stop what it left running (stopBackground()). */
       ...(typeof c.stopBackground === 'function' ? { stops: true } : {}),
+      /* Whether it can start its program before a message (start()). */
+      ...(typeof c.start === 'function' ? { starts: true } : {}),
     };
   }
   /* The snap when it changed since the last one sent, else null. */
@@ -739,6 +747,12 @@ function createHost(deps) {
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
+    },
+    async start(p) {
+      const rec = recordOrThrow(p && p.key);
+      if (typeof rec.conv.start !== 'function') return false;
+      try { await rec.conv.start(); } finally { pushSnap(rec); }
+      return true;
     },
     async stopBackground(p) {
       const rec = recordOrThrow(p && p.key);

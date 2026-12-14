@@ -205,6 +205,20 @@ test('two permission requests: waiting until both are settled', async () => {
   assert.strictEqual(manager.snapshot(A).activity, 'working');
 });
 
+test('a request that carries a plan waits for the plan to be reviewed, and a saved wait keeps its kind', async () => {
+  const { manager, made } = setup({ infos: { [B]: { id: B, cwd: '/w', status: 'waiting', waitingFor: { kind: 'plan' } } } });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't', at: 1 });
+  c.fire({ type: 'permission', requestId: 'p1', request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' });
+  c.fire({ type: 'permission', requestId: 'p2', request: { tool: 'bash' } });
+  c.fire({ type: 'permissionSettled', requestId: 'p2', decision: 'deny' });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' }, 'once the later request is answered, the plan is what it waits for again');
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'plan' });
+});
+
 test('a reply the user is looking at and an aborted turn do not mark the conversation unseen', async () => {
   const looking = setup({ looking: true });
   await looking.manager.open(A);
