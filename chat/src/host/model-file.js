@@ -11,8 +11,10 @@
  *
  * `agent` is this extension's source id in use, 'opencode' or 'opencode-plus' (src/host/source-id.js). `model` is the
  * <provider>/<model> the next message goes to, `label` the model picker's name for it and `effort` the
- * value of OpenCode's effort option, '' when it offers none. `choices` are the models the picker shows; OpenCode lists
- * the efforts of the conversation's current model only, so the others have none listed. With more than MAX_CHOICES the
+ * value of OpenCode's effort option, '' when it offers none. `choices` are the models the picker shows, each with the
+ * efforts its ModelInfo lists (`efforts`, which Codex gives for every model); a model whose ModelInfo has none gets the
+ * conversation's effort values when it is the current one and none otherwise, since OpenCode lists the efforts of the
+ * conversation's current model only. With more than MAX_CHOICES the
  * file has no `choices`: a supervisor's request is checked against them, and one cut from the list would be refused,
  * so this extension judges the model instead (src/host/set-model.js).
  * A Claude Code or Codex conversation's file (deps.as) has that agent's source id as `agent`, and its model ids, in
@@ -51,7 +53,8 @@ function currentOf(conv) {
   return { model, effort: o && typeof o.value === 'string' ? o.value : '', efforts };
 }
 
-/* `models` is what the picker shows (ModelInfo[]); the one named `model` gets `efforts`. [] for more than MAX_CHOICES. */
+/* `models` is what the picker shows (ModelInfo[]): each lists the efforts its ModelInfo gives, or, without them, the one
+   named `model` gets `efforts`. [] for more than MAX_CHOICES. */
 function choicesOf(models, model, efforts) {
   const out = [];
   const seen = new Set();
@@ -60,7 +63,9 @@ function choicesOf(models, model, efforts) {
     const id = text(fullId(m));
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ model: id, label: text(m.name || m.id) || id, efforts: id === model ? efforts.slice(0, MAX_EFFORTS).map(text) : [] });
+    const own = Array.isArray(m.efforts) ? m.efforts.filter((e) => typeof e === 'string' && e) : [];
+    const listed = own.length ? own : id === model ? efforts : [];
+    out.push({ model: id, label: text(m.name || m.id) || id, efforts: listed.slice(0, MAX_EFFORTS).map(text) });
   }
   return out.length > MAX_CHOICES ? [] : out;
 }
@@ -77,7 +82,8 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
  * deps:
  *   dir(id)             the plans folder of conversation `id`
  *   models(current)     the models the picker shows now, `current` kept among them (src/host/models.js shown)
- *   told(id, change, record)  optional: called when a window shows the conversation and its `change` has `told: false`
+ *   told(id, change, record, title)  optional: called when a window shows the conversation and its `change` has
+ *                       `told: false`; `title` is the conversation's own title, for when nothing else names it yet
  *   as(id)              optional: { agent, prefix } for a conversation of another agent: its source id, and the prefix
  *                       of its model ids in the picker ('codex/'); null for this extension's own
  *   now(), log(line)
@@ -158,7 +164,9 @@ function createModelFiles(deps) {
     if (rec.change && rec.change.told === false) {
       const { told, ...rest } = rec.change;
       rec.change = rest;
-      try { if (typeof deps.told === 'function') deps.told(id, rest, rec); } catch (_) { /* not told */ }
+      let title = '';
+      try { title = typeof conv.title === 'string' ? conv.title : ''; } catch (_) { title = ''; }
+      try { if (typeof deps.told === 'function') deps.told(id, rest, rec, title); } catch (_) { /* not told */ }
     }
     return put(id, rec);
   }

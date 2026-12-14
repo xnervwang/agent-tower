@@ -142,6 +142,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentTower.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentTower.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
+| `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the front of its figures |
@@ -149,6 +150,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
+| `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
@@ -181,6 +183,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** (also the button with the Codex mark in an editor's title bar, once Codex's program has been found) | Starts a conversation with that agent |
 | **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
 | **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Tower Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
+| **Open the Chat Sidebar** (also the button with the OpenCode mark in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`) | Shows the [sidebar](#open-a-conversation-in-the-sidebar) with the conversation it holds |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
 | **Show Conversation History** (also the history button in the title bar of the Agent Tower Chat view) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens in the sidebar |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |
@@ -203,7 +206,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
-| **Download Python for Work Plans** | Downloads Python from python.org for the work plans of OpenCode and Claude Code conversations |
+| **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans of OpenCode and Claude Code conversations; on Linux and macOS, where python.org has no such build, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
 | **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel |

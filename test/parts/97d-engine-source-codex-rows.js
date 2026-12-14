@@ -226,7 +226,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const regs = [];
     registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend, manager,
       seenInList: (ids, seen) => told.push([ids, seen]), open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home, switchRecord: { read: () => 'legacy' } });
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home });
     const cx = regs.find((s) => s.id === 'codex');
     const cc = regs.find((s) => s.id === 'claude-code');
     asked.length = 0;
@@ -339,7 +339,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
       open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'new-temp-id'; }, isChatTab: () => false, sessionOfUri: () => '',
-      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tempHome, switchRecord: { read: () => 'legacy' } });
+      folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tempHome });
     const cx = regs.find((x) => x.id === 'codex'), cc = regs.find((x) => x.id === 'claude-code');
     eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false], 'the Codex source starts temporary conversations while this window keeps them; the Claude Code source does not');
     const made = (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0];
@@ -361,8 +361,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const button = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newCodexConversation') || {};
     const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversation') || {};
     eq([button.when, /^navigation@/.test(button.group || ''), ['light', 'dark'].every((t) => cmd.icon && fs.existsSync(path.join(root, cmd.icon[t])))],
-      ['isWorkspaceTrusted && agentTower.chat.codexFound', true, true],
-      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found');
+      ["isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton != 'off' && (config.agentTower.chat.tabBarButton == 'sidebar' || agentTower.chat.newEngine != 'codex')", true, true],
+      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found, unless the setting '
+      + 'turns the bar\'s buttons off or the New Conversation button beside it starts Codex too');
   }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],

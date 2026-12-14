@@ -453,3 +453,19 @@ test('through extension.js: the steward file of an open conversation follows Age
   assert.ok(!fs.existsSync(path.join(plans, `${id}.handoff-abcdef12.result.json`)));
   extension.deactivate();
 });
+
+test('a Claude Code or Codex conversation\'s supervisors, for drawing a message one of them sent, are asked for under its own source', () => {
+  const dir = tmp();
+  const CX = '01a20000-0000-7000-8000-0000000e00aa';
+  const s = createStewards({ dir: () => dir, ids: () => [A, CX], title: () => '', pollMs: 60000, watch: () => ({ close() {} }),
+    sourceOf: (id) => (id === CX ? 'codex' : '') });
+  const core = fakeCore({ features: ['deliver', 'stewards', 'stewardList'], list: (sourceId) => (sourceId === 'codex' ? [DOCS] : [NIGHT]), answer: () => null });
+  try {
+    assert.strictEqual(s.attach(core), true);
+    core.listed.length = 0;
+    assert.deepStrictEqual(s.supervisorsOf(CX), [`${DOCS.sourceId}:${DOCS.sessionId}`], 'the Codex conversation\'s, under the codex source');
+    assert.deepStrictEqual(core.listed, [['codex', CX]]);
+    assert.deepStrictEqual(s.supervisorsOf(A), [`${NIGHT.sourceId}:${NIGHT.sessionId}`], 'an OpenCode conversation\'s, under this extension\'s');
+    assert.notStrictEqual(core.listed[1][0], 'codex');
+  } finally { s.dispose(); }
+});

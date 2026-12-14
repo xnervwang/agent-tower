@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The settings that turn parts of the chat page off (agentTower.chat.timestamps, .turnFigures, .replyDuration,
- * .conversationNavigation, .userMessageEdge, .infoButton, .lowContextOutline, .chimeButton): the panel names them to the
+ * .conversationNavigation, .userMessageEdge, .infoButton, .lowContextOutline, .chimeButton, .contextMeter): the panel names them to the
  * page with the view, the page puts them on its body and chat.css hides each; the chimes follow agentTower.chat.chime;
  * and the work plan's offer and quiet pattern go into every agent's plugin settings.
  */
@@ -25,7 +25,8 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
-const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton'];
+const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton',
+  'contextMeter'];
 
 test('each part has a setting, on by default, and the extension tells every page again when one changes', () => {
   for (const k of [...PARTS, 'chime']) {
@@ -58,7 +59,7 @@ test('the panel names the parts turned off with the view, and drops what is not 
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
   for (const [name, selector] of [['timestamps', '.meta .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
-    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box']]) {
+    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring']]) {
     assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);
   }
 });

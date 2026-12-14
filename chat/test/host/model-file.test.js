@@ -181,3 +181,20 @@ test('the shared plan_common.read_model() reads the file back', { skip: !PYTHONS
   const got = JSON.parse(r.stdout);
   assert.deepEqual([got.agent, got.model, got.label, got.effort, got.choices.length, got.change.byTitle], ['opencode', A.id, 'Model A', 'low', 2, 'Codex lead']);
 });
+
+test('a model whose ModelInfo lists its efforts is written with them, current or not', (t) => {
+  const TH = '01a20000-0000-7000-8000-0000000e0004';
+  const CX = { id: 'codex/gpt-5.1-codex', invokeId: 'gpt-5.1-codex', name: 'GPT-5.1 Codex', providerId: 'codex', efforts: ['low', 'medium', 'high'] };
+  const CY = { id: 'codex/gpt-5.1', invokeId: 'gpt-5.1', name: 'GPT-5.1', providerId: 'codex', efforts: ['minimal', 'low'] };
+  const CZ = { id: 'codex/gpt-5.1-mini', invokeId: 'gpt-5.1-mini', name: 'GPT-5.1 Mini', providerId: 'codex' };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-model-file-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = createModelFiles({ dir: () => dir, models: () => [CX, CY, CZ], now: () => 1765555200000, as: () => ({ agent: 'codex', prefix: 'codex/' }) });
+  files.write(TH, conversation(CZ.id, 'low', ['low', 'high']));
+  const rec = JSON.parse(fs.readFileSync(path.join(dir, `${TH}.model.json`), 'utf8'));
+  assert.deepEqual(rec.choices, [
+    { model: 'gpt-5.1-codex', label: 'GPT-5.1 Codex', efforts: ['low', 'medium', 'high'] },
+    { model: 'gpt-5.1', label: 'GPT-5.1', efforts: ['minimal', 'low'] },
+    { model: 'gpt-5.1-mini', label: 'GPT-5.1 Mini', efforts: ['low', 'high'] },
+  ], 'each its own efforts, and the current one without them the conversation\'s');
+});

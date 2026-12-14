@@ -155,10 +155,12 @@ const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
 const OTHER_CHAT = /claudeVSCodePanel/;
 /* Whether the chat pages chime. The footer's button sets it, and it stays on until muted, as in Claude Code Plus. */
 const SOUND_KEY = `${brand.prefix}.sound`;
+/* The agent New Conversation starts now (newEngine), for the editor title bar's buttons. */
+const NEW_ENGINE = `${brand.prefix}.newEngine`;
 /* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
    postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton']);
+  'lowContextOutline', 'chimeButton', 'contextMeter']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -308,9 +310,13 @@ function start(context, log, gate, channel, core) {
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
-  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
+  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js), and has this
+     window's lines of the Codex work plan after them. */
   if (core && typeof core.offerStatus === 'function') {
-    try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
+    try {
+      subs.push(core.offerStatus({ engine: (id) => backend.statusEngine(id), started: () => backend.started,
+        lines: (id) => (id === 'codex' ? codexPlan.statusLines({ planDir: engineAgents.planDirFor(engineAgents.AGENTS.find((a) => a.engine === 'codex')) }) : []) }));
+    } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
   }
   /* The Rename and Fork context keys follow the conversation of the chat tab in front: whether its engine can rename or
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
@@ -508,6 +514,12 @@ function start(context, log, gate, channel, core) {
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
+  /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
+  const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
+  const planSweep = require('./src/host/plan-sweep').createPlanSweep({ planDir: () => engineAgents.planDirFor(codexAgent),
+    codexHome: () => codexAgent.home(process.env, os.homedir()), trusted: () => vscode.workspace.isTrusted !== false, log });
+  subs.push(planSweep);
+  planSweep.start();
   /* For OpenCode's plugin, Claude Code's (claudePlan) and Codex's (codexPlan). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
@@ -1136,6 +1148,27 @@ function start(context, log, gate, channel, core) {
     return true;
   }
 
+  /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the
+     conversation is not open yet; restoredTab() says so. loadTab() brings that tab to the front of its group, which
+     builds its page and opens the conversation, and resolves whether it opened within LOAD_TAB_MS: a message for it is
+     handed over then, as Codex Plus brings such a tab forward to hand it one. */
+  const LOAD_TAB_MS = 20000;
+  const restoredTab = (id) => !manager.has(id) && chatTabs(id).length > 0;
+  async function loadTab(id) {
+    if (manager.has(id)) return true;
+    const tab = chatTabs(id)[0];
+    if (!tab) return false;
+    const opened = new Promise((resolve) => {
+      let d = null;
+      const timer = setTimeout(() => { if (d) d.dispose(); resolve(manager.has(id)); }, LOAD_TAB_MS);
+      d = manager.onDidChange(() => { if (manager.has(id)) { clearTimeout(timer); d.dispose(); resolve(true); } });
+    });
+    await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn, preserveFocus: true });
+    const ok = await opened;
+    log(ok ? `loaded the restored tab of ${id} for a message` : `the restored tab of ${id} did not open its conversation within ${LOAD_TAB_MS / 1000} s`);
+    return ok;
+  }
+
   /*
    * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
    * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
@@ -1228,14 +1261,26 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
+  /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
+     engine setting does. The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex
+     Conversation button while the New Conversation button beside it starts Codex as well. */
+  function newEngine() {
+    const model = named();
+    const ofModel = model ? engineOfModel(model) : '';
+    return ofModel === 'claude' || ofModel === 'codex' ? ofModel : String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
+  }
+  const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
+  noteNewEngine();
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
+  }));
+
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
     let s;
     const model = named();
-    const setting = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
     const ofModel = model ? engineOfModel(model) : '';
-    /* A Claude Code or Codex model in the model setting picks its agent; otherwise the engine setting does. A command
-       that names its agent starts that one. */
-    const engine = asked || (ofModel === 'claude' || ofModel === 'codex' ? ofModel : setting);
+    /* A command that names its agent starts that one. */
+    const engine = asked || newEngine();
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
@@ -1296,7 +1341,17 @@ function start(context, log, gate, channel, core) {
   /* Titles of conversations that are not open here: from OpenCode's session list, or the last one each had while open here. */
   const titles = new Map();
   subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s && s.named) titles.set(s.sessionId, s.title); }));
-  const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || ''; };
+  /* The title of a conversation as this window knows it: its own once it has one, else the list's or the last it had
+     here, else the one this extension last recorded beside its plan (src/host/title-record.js). */
+  const recordedTitle = (id) => { try { const r = titleRecords.read(id); return r && r.title ? plainTitle(r.title) : ''; } catch (_) { return ''; } };
+  const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || recordedTitle(id) || ''; };
+  /* Claude Code's and Codex's rows as their list read them (src/host/engine-source.js noted). */
+  const noteRows = (rows) => {
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
+    for (const r of list) if (typeof r.title === 'string' && r.title.trim()) titles.set(r.id, r.title);
+    manager.update(list.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
+    editor.retitleFailed();
+  };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
   /* The conversations marked unread from their tab or page (src/host/unread-marks.js). */
@@ -1354,6 +1409,7 @@ function start(context, log, gate, channel, core) {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
+    knownTitle: (id) => titleOf(id),
     titleOf: (id) => {
       const t = titleOf(id);
       if (!t) return t;
@@ -1477,6 +1533,8 @@ function start(context, log, gate, channel, core) {
       log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
+    /* The editor title bar's button with agentTower.chat.tabBarButton set to sidebar: the view, with what it holds. */
+    vscode.commands.registerCommand(`${brand.prefix}.openSidebar`, () => vscode.commands.executeCommand(`${sidebar.viewId}.focus`)),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;
       return id ? openSession(id) : pickConversation();
@@ -1797,6 +1855,7 @@ function start(context, log, gate, channel, core) {
         if (r.title) titles.set(r.id, r.title);
       }
       manager.update(records.map((r) => ({ id: r.id, title: r.title, lastReplyAt: r.lastReplyAt, lastActiveAt: r.lastActiveAt })));
+      editor.retitleFailed();
     },
     log,
   });
@@ -1808,6 +1867,8 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
+    restored: (id) => restoredTab(id),
+    load: (id) => loadTab(id),
     isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
@@ -1856,6 +1917,8 @@ function start(context, log, gate, channel, core) {
     dir: () => workplan.planDir(),
     ids: () => manager.ids(),
     title: (id) => { const s = manager.snapshot(id); return s ? plainTitle(s.title) : ''; },
+    /* A Claude Code or Codex conversation's supervisors are under that agent's source. */
+    sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     log,
   });
   subs.push(stewards, manager.onDidChange(() => stewards.opened()));
@@ -1972,6 +2035,10 @@ function start(context, log, gate, channel, core) {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
         programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id),
+        /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
+           and while it reports none of its own, as OpenCode's records do (noted, below). */
+        noted: (rows) => noteRows(rows),
         closeTabs: (id) => closeShown(id), shownIn, fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this

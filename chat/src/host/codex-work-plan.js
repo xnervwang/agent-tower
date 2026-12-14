@@ -140,6 +140,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const changed = new vscode.EventEmitter();
   subs.push(changed);
   let python = null;
+  let looked = false;
   let started = false;
   let timer = null;
   let running = null;
@@ -194,6 +195,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   async function locate() {
     try { python = (await find(undefined, runtime.pythons(storage))) || null; } catch (e) { say(`looking for Python failed: ${msgOf(e)}`); python = null; }
+    looked = true;
     say(python ? `Python ${python.executable} (${python.version})` : 'no Python found');
   }
 
@@ -439,6 +441,23 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
     planNotice,
+    /* Show Status's lines about the work plan in Codex as this window has it (src/engine-status.js): who looks after the
+       plugin, what is to be fixed first (the row above the plan), the Python for its hooks, and `planDir`, the folder of
+       the plans. */
+    statusLines({ planDir = '' } = {}) {
+      const held = !trusted() ? '; Restricted Mode: nothing is written' : '';
+      const n = planNotice();
+      const tried = runtime.pythons(storage).map((l) => l.join(' ')).join(', ');
+      const py = python ? `${python.version} as ${python.launcher.join(' ')} (${python.executable})`
+        : !looked ? 'not looked for yet'
+          : `none found, tried ${tried}${runtime.build() ? `; "${brand.displayName}: Download Python for Work Plans" fetches one` : ''}`;
+      return [
+        `Codex work plan: ${brand.displayName} looks after the plugin${held}`,
+        `Codex work plan, to fix first: ${n ? `${n.title}. ${n.detail || n.description || ''}`.trim() : 'nothing'}`,
+        `Codex work plan, Python for the hooks: ${py}`,
+        ...(planDir ? [`Codex plans: ${planDir}`] : []),
+      ];
+    },
     onDidChangeNotice: changed.event,
     get python() { return python; },
     /* For tests: resolves once nothing queued here is left to run. */

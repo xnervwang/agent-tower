@@ -4357,12 +4357,13 @@ body[data-off~="replyDuration"] .figures .dur-sep,
 body[data-off~="replyDuration"] .figures.only-dur {
   display: none;
 }
-/* agentTower.chat.conversationNavigation, agentTower.chat.infoButton and agentTower.chat.chimeButton: chat.js shows and
-   hides these with `hidden`, which this outranks. */
+/* agentTower.chat.conversationNavigation, agentTower.chat.infoButton, agentTower.chat.chimeButton and
+   agentTower.chat.contextMeter: chat.js shows and hides these with `hidden`, which this outranks. */
 body[data-off~="conversationNavigation"] #rail,
 body[data-off~="conversationNavigation"] #outline,
 body[data-off~="infoButton"] #infoBtn,
-body[data-off~="chimeButton"] #sound {
+body[data-off~="chimeButton"] #sound,
+body[data-off~="contextMeter"] #ring {
   display: none !important;
 }
 /* agentTower.chat.lowContextOutline. */

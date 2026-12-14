@@ -53,6 +53,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.foldedMessageLines` | `8` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.tabBarButton` | `tab` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.timestamps` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.turnFigures` | `true` | [Chat pages](chat.md#settings) |
@@ -61,6 +62,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.userMessageEdge` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextMeter` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
@@ -107,6 +109,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Open the Chat Sidebar** | yes | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |

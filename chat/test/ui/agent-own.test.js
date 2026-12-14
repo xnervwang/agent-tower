@@ -254,3 +254,23 @@ test("the page's style sheet closes every rule it opens, so no rule swallows the
   }
   assert.equal(depth, 0);
 });
+
+test('a supervisor notice or a hand-off is a folded aside naming who sent it, and the turn it starts is not the user\'s', () => {
+  const notice = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
+    + '- "Fix the parser" (ses_1) finished its turn.\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply.';
+  const s = run([
+    { type: 'userMessage', text: notice, at: 1 },
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'text', delta: '-', at: 2 },
+  ]);
+  const [aside] = ofKind(s, 'aside');
+  assert.deepEqual({ label: aside.label, first: aside.text.split('\n')[0] }, { label: 'Supervisor notice from Agent Tower', first: '"Fix the parser" (ses_1) finished its turn.' });
+  assert.equal(ofKind(s, 'user').length, 0, 'it is not drawn as one of your messages');
+  assert.equal(s.turnBy, 'message', 'the turn it starts is not the user\'s');
+  const handoff = 'Handoff from "Night desk" (opencode:ses_2), passed on by Agent Tower. It is not a message from the user: that conversation thinks '
+    + 'what follows belongs elsewhere and hands it to you. What it wrote:\nPlease look at the build.';
+  const h = ofKind(run([{ type: 'userMessage', text: handoff, at: 1 }]), 'aside')[0];
+  assert.deepEqual([h.label, h.text.split('\n')[0]], ['Handoff from "Night desk"', 'Please look at the build.'], 'a hand-off leads with what its conversation wrote');
+  const typed = run([{ type: 'userMessage', text: 'Supervisor notices are noisy today', at: 1 }]);
+  assert.deepEqual([ofKind(typed, 'aside').length, ofKind(typed, 'user').length], [0, 1], 'a message that only mentions notices stays yours');
+});

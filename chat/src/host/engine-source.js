@@ -65,6 +65,12 @@
  *                           it shows the conversation
  *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
  *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
+ *   noted(rows)             optional: called with the engine's rows of this agent each time they are read for the
+ *                           list, as session-source.js calls its noted() with OpenCode's records
+ *   restored(id), load(id)  optional: whether a chat tab of this window holds the conversation without having shown it
+ *                           since VS Code restored it behind another, and Promise<boolean>: bring that tab to the
+ *                           front, which opens the conversation, resolving whether it opened. Such a conversation can
+ *                           take a message: it is loaded first, as Codex Plus brings such a tab forward to hand it one
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
  *   installed(extensionId)
@@ -176,14 +182,16 @@ function toConversation(s) {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` now, or ''. */
-function busyReason(s) {
+/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words Codex Plus and Claude Code Plus
+   give for one of their conversations. */
+function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';
   const w = s.waitingFor || {};
   if (w.kind === 'heldMessage') return '';
-  if (w.kind === 'question') return 'a question in its window is waiting for an answer';
+  if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
+  if (w.kind === 'question') return 'it is waiting in its window for the user to answer its question';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
-  return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
+  return `it is waiting in its window for the user to approve ${tool || 'a tool'}`;
 }
 
 /* The badge and row actions of a goal: the badge says its status, dimmed unless it is active, and its hover what it has
@@ -361,6 +369,15 @@ function createEngineSource(agent, deps) {
     return Promise.race([done, late]).finally(() => clearTimeout(timer));
   }
 
+  /* A conversation in a restored chat tab that has not been shown yet (deps.restored), and loading it (deps.load). */
+  const restored = (sessionId) => { try { return typeof deps.restored === 'function' && deps.restored(sessionId) === true; } catch (_) { return false; } };
+  async function loaded(sessionId) {
+    if (deps.manager.has(sessionId)) return true;
+    if (!restored(sessionId) || typeof deps.load !== 'function') return false;
+    try { await deps.load(sessionId); } catch (e) { log(`loading the restored tab of ${sessionId} failed: ${(e && e.message) || e}`); }
+    return deps.manager.has(sessionId);
+  }
+
   /* Whether the conversation runs tools without asking first; true when its engine cannot tell yet. */
   const runsUnasked = (sessionId) => {
     try {
@@ -371,8 +388,8 @@ function createEngineSource(agent, deps) {
 
   async function deliver(sessionId, text) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
-    if (!mine(sessionId) || !deps.manager.has(sessionId)) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
-    const busy = busyReason(snapshotOf(sessionId));
+    if (!mine(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
+    const busy = busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
@@ -401,6 +418,7 @@ function createEngineSource(agent, deps) {
     const rows = await deps.backend.listSessions({ folders });
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
+    if (typeof deps.noted === 'function') { try { deps.noted(lastRows); } catch (e) { log(`noting the rows failed: ${(e && e.message) || e}`); } }
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
@@ -591,7 +609,7 @@ function createEngineSource(agent, deps) {
       if (!trusted() || !mine(sessionId)) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
-    canDeliver: (sessionId) => trusted() && mine(sessionId) && deps.manager.has(sessionId),
+    canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId)),
     deliverAnswer: (sessionId, text) => deliver(sessionId, text).then(({ waiting, ...r }) => r),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),

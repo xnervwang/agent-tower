@@ -289,6 +289,53 @@ test('a release that comes while an attempt is still running is not lost, and a 
   assert.strictEqual(s.provider.reopen(A), false);
 });
 
+test('an open conversation that reports no title of its own keeps the title the window knows, or the one its tab was opened under', async () => {
+  let known = '';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
+  const convs = [];
+  const manager = createSessionManager({
+    locks: createLocks({ dir, pid: 1000, alive: () => false }),
+    info: async (id) => ({ id, title: '', cwd: '/w', status: 'idle' }),
+    makeConversation: async () => {
+      const listeners = new Set();
+      const c = { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, fire: (e) => listeners.forEach((f) => f(e)), send() {}, abort() {}, dispose() {} };
+      convs.push(c);
+      return c;
+    },
+  });
+  const provider = new ChatEditorProvider({ manager, show: () => ({ dispose() {} }), focus: () => {}, busy: async () => false,
+    knownTitle: () => known, label: (s) => `${s.title}${s.unseen ? ' ✉' : ''}` });
+  const fromUri = control.panel();
+  await open(provider, uriOf(A, 'Import bank statements'), fromUri);
+  assert.strictEqual(fromUri.title, 'Import bank statements', 'the title the tab was opened under, rather than New conversation');
+  fromUri.dispose();
+  known = 'Budget check';
+  const panel = control.panel();
+  await open(provider, uriOf(A, 'Older name'), panel);
+  assert.strictEqual(panel.title, 'Budget check', 'the title the window knows comes first');
+  convs[1].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
+  assert.strictEqual(panel.title, 'Budget check ✉', 'and goes through the label, with its marks');
+  convs[1].fire({ type: 'title', title: 'Its own title' });
+  assert.strictEqual(panel.title, 'Its own title ✉', 'once it has its own, that one');
+  panel.dispose();
+  known = '';
+  const fresh = control.panel();
+  await open(provider, uriOf(A, ''), fresh);
+  assert.strictEqual(fresh.title, 'New conversation', 'with nothing known it is a new conversation');
+});
+
+test('a tab that shows the history of a conversation another program has open takes the title the window learns for it', async () => {
+  const s = heldSetup();
+  let title = '';
+  s.provider.deps.titleOf = () => title;
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  assert.strictEqual(panel.title, '');
+  title = 'Port the parser';
+  s.provider.retitleFailed();
+  assert.strictEqual(panel.title, 'Port the parser', 'the list\'s title once it is read');
+});
+
 test('a tab brought forward while restored tabs load is not taken as looked at', async () => {
   let loading = true;
   const s = setup({ loading: () => loading });

@@ -248,6 +248,12 @@ test('through extension.js: the OpenCode source opens and starts conversations i
     await until(() => api.test.sidebar().current);
     assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), true);
     assert.strictEqual(api.test.sidebar().current, '');
+
+    /* The editor title bar's sidebar button shows the view. */
+    const ran = control.state.commands.length;
+    await control.state.handlers['agentTower.chat.openSidebar']();
+    assert.ok(control.state.commands.slice(ran).some((c) => (Array.isArray(c) ? c[0] : c && c.id ? c.id : c) === `${api.test.sidebar().viewId}.focus`),
+      'Open the Chat Sidebar focuses the view');
   } finally {
     await extension.deactivate();
   }

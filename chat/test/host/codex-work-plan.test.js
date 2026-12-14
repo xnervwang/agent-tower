@@ -376,3 +376,25 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
   assert.deepEqual([plan.planNotice(), /trusted_hash/.test(fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8'))], [null, true], 'and once trusted, the row is gone');
   plan.dispose();
 });
+
+test('Show Status lines: who looks after the plugin, what to fix first, the Python for the hooks and the plans folder', async () => {
+  const t = make();
+  assert.deepEqual(t.plan.statusLines({ planDir: '/plans' }).slice(2), ['Codex work plan, Python for the hooks: not looked for yet', 'Codex plans: /plans'],
+    'before the first look for Python, it says so');
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const lines = t.plan.statusLines({ planDir: '/plans' });
+  assert.equal(lines[0], 'Codex work plan: Agent Tower looks after the plugin');
+  assert.match(lines[1], /^Codex work plan, to fix first: /);
+  assert.equal(lines[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
+  assert.equal(lines[3], 'Codex plans: /plans');
+  t.plan.dispose();
+  const none = make({ find: async () => null });
+  await none.plan.start();
+  await none.plan.whenIdle();
+  const n = none.plan.statusLines();
+  assert.match(n[1], /^Codex work plan, to fix first: Work plans need Python 3\. /, 'the missing Python is what to fix first');
+  assert.match(n[2], /^Codex work plan, Python for the hooks: none found, tried \S/);
+  assert.equal(n.length, 3, 'without a plans folder there is no line for it');
+  none.plan.dispose();
+});

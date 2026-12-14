@@ -233,6 +233,16 @@ test('deliverAnswer sends each delivery id once, and a delivery that was not rec
   assert.match(failed.reason, /closing/);
 });
 
+test('a conversation in a restored tab that has not been shown takes a message once its tab is brought forward', async () => {
+  const rows = {};
+  const manager = fakeManager(rows);
+  const loads = [];
+  const { source } = make(manager, { restored: (id) => id === B && !rows[B], load: async (id) => { loads.push(id); rows[id] = { sessionId: id }; return true; } });
+  assert.deepStrictEqual([source.canDeliver(B), source.canDeliver(A)], [true, false]);
+  assert.deepStrictEqual(await source.deliverAnswer(B, 'from the lead', {}), { outcome: 'submitted' });
+  assert.deepStrictEqual([loads, manager.sent], [[B], [[B, 'from the lead']]], 'loaded first, then sent');
+});
+
 test('nothing is typed into a conversation of an untrusted workspace', async () => {
   const manager = fakeManager({ [A]: { sessionId: A } });
   const { source } = make(manager, { trusted: () => false });

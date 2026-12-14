@@ -52,9 +52,10 @@ const TOLD_KEY = `${brand.prefix}.toldWorkPlanNeedsOpenCode2`;
  *   tell(text)                       shows a message
  *   memo                             optional Memento (workspaceState) remembering which OpenCode version was told about
  *   log(line)                        optional
- *   find, download                   python-runtime's, replaceable in tests
+ *   find, download, build            python-runtime's, replaceable in tests
  */
-function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = () => {}, log = () => {}, find = runtime.findPython, download = runtime.download }) {
+function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = () => {}, log = () => {}, find = runtime.findPython, download = runtime.download,
+  build = runtime.build }) {
   const noticed = new vscode.EventEmitter();
   const subs = [noticed];
   let installProblem = null;
@@ -159,6 +160,12 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { who: brand.displayName, log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {
+      /* python.org's embeddable build is for Windows only: elsewhere the command says how to get one instead. */
+      if (!build()) {
+        Promise.resolve(noticeTime.info(vscode, `${brand.displayName}: python.org publishes an embeddable Python for Windows only. `
+          + `On this machine, install Python 3 and run "${brand.displayName}: Look for Python Again for Work Plans".`)).catch(() => {});
+        return false;
+      }
       const pick = await noticeTime.info(vscode, `Download Python ${runtime.VERSION} from python.org?`,
         { modal: true, detail: `11 MB, saved in ${runtime.home()}.` }, 'Download');
       return pick === 'Download' ? getPython() : false;

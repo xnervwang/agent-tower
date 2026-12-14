@@ -53,6 +53,8 @@ The dialog asks `Delete "<title>" from disk?` and says `This cannot be undone.` 
 
 The list drops the deleted conversations as soon as you confirm.
 
+A minute after a window starts, Agent Tower also deletes the work plans that Codex conversations deleted elsewhere left behind, once such a plan has not changed for a week.
+
 ## Settings
 
 | Setting | Default | What it does |

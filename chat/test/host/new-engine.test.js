@@ -64,3 +64,16 @@ test("New Conversation starts the agent of a Claude Code or Codex model in the m
   control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
   assert.deepStrictEqual((await started('agentTower.chat.newClaudeConversation'))[0], 'claude', 'a command that names its agent starts that one');
 });
+
+test('the context key agentTower.chat.newEngine follows the agent New Conversation starts, for the title bar\'s Codex button', async () => {
+  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.engine', 'opencode');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'opencode');
+  control.setConfig('agentTower.chat.model', 'codex/gpt-test');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'a Codex model');
+  control.setConfig('agentTower.chat.model', 'claude/sonnet');
+  control.setConfig('agentTower.chat.engine', 'codex');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'claude', 'a Claude Code model before the engine setting');
+  control.setConfig('agentTower.chat.model', '');
+  assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
+});
