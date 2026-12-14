@@ -92,6 +92,7 @@ const { createAccount } = require('./account');
 const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
+const { createExtras } = require('./extras');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -144,6 +145,8 @@ function createEngine(ctx = {}) {
   const python = createPythonEnvironments();
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
+  /* Session changes, the prompt cache, the program's dialogs and auto mode's cards (extras.js). */
+  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }) });
   if (typeof ctx.onDidChangeChannels === 'function') {
     try { ctx.onDidChangeChannels(() => account.changed()); } catch (_) { /* no change events */ }
   }
@@ -234,7 +237,8 @@ function createEngine(ctx = {}) {
   const make = (cwd, o) => {
     const c = createConversation({
       /* Each start names the program's session after the conversation and activates its folder's Python environment. */
-      ctx: { ...ctx, env: atStart(ctx.env || env, (e) => pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd))), channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
+      ctx: { ...ctx, env: atStart(ctx.env || env, (e) => extras.envOf(pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd)))), channels }, cwd, sessionId: o.sessionId, unsent: o.unsent, forkFrom: o.forkFrom, forkAt: o.forkAt, forkBefore: o.forkBefore,
+      ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
@@ -245,6 +249,7 @@ function createEngine(ctx = {}) {
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
     });
     open.set(c.id, c);
+    extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
     /* When the conversation last had a message: its transcript's last one (`o.since`), or a later one sent or answered
        here. A host that opens the conversation without sending takes this for its last activity, not the moment it
        opened it; 0 for one with no message yet. */
@@ -460,7 +465,9 @@ function createEngine(ctx = {}) {
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments'],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', ...extras.callNames],
+    /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
+    ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
     setPythonEnvironments: async (list) => python.set(list),
     /* The programs' calls of the editor's tools, which a window answers with answerEditor() (ide-tools.js). */
