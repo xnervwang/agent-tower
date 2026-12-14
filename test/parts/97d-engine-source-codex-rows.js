@@ -264,8 +264,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const stub = { listSessions: async () => { lists.push(1); return []; }, onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '', engine: () => null,
       engines: () => engines };
     const regs = [];
+    const found = [];
     const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
+      programFound: (engine, ok) => found.push([engine, ok]),
       home: tmp('codex-notice-home'), switchRecord: { read: () => 'legacy' }, missingNoted: (engine) => engine !== 'codex' || used,
       onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
     const cx = regs.find((s) => s.id === 'codex');
@@ -300,11 +302,20 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     engines = [];
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 4], 'without the Codex engine nothing is known of its program, and nothing is said');
+    eq([found.length > 0, found.every(([e]) => e === 'codex'), found.slice(-2).map(([, ok]) => ok)], [true, true, [false, true]],
+      'each look for the program tells the window whether Codex was found (its title bar button), and nothing when the engine is not there to ask');
     two.dispose();
   }
 
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  {
+    const button = pkg.contributes.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newCodexConversation') || {};
+    const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.newCodexConversation') || {};
+    eq([button.when, /^navigation@/.test(button.group || ''), ['light', 'dark'].every((t) => cmd.icon && fs.existsSync(path.join(root, cmd.icon[t])))],
+      ['isWorkspaceTrusted && agentTower.chat.codexFound', true, true],
+      'the editor title bar has a button for a new Codex conversation, with Codex\'s mark in each theme, where Codex\'s program was found');
+  }
   const cmds = ['pause', 'resume', 'clear'].map((a) => pkg.contributes.commands.find((c) => c.command === `agentTower.chat.${a}Goal`) || {});
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
     'Pause Goal, Resume Goal and Clear Goal are commands of Agent Tower');

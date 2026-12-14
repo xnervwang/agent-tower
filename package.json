@@ -188,7 +188,11 @@
       {
         "command": "agentTower.chat.newCodexConversation",
         "title": "New Codex Conversation",
-        "category": "Agent Tower"
+        "category": "Agent Tower",
+        "icon": {
+          "light": "chat/images/editor-title-codex-light.svg",
+          "dark": "chat/images/editor-title-codex-dark.svg"
+        }
       },
       {
         "command": "agentTower.chat.newConversationInSidebar",
@@ -831,6 +835,11 @@
           "command": "agentTower.chat.newConversationInEditor",
           "when": "isWorkspaceTrusted",
           "group": "navigation@0.5"
+        },
+        {
+          "command": "agentTower.chat.newCodexConversation",
+          "when": "isWorkspaceTrusted && agentTower.chat.codexFound",
+          "group": "navigation@0.6"
         }
       ],
       "webview/context": [

@@ -680,7 +680,12 @@ function createEngineSource(agent, deps) {
         let found = '';
         try { found = typeof e.program === 'function' ? String((await e.program()) || '') : ''; } catch (_) { found = ''; }
         missing = !found;
-      })().catch(() => { missing = null; }).finally(() => { looking = null; update(); });
+      })().catch(() => { missing = null; }).finally(() => {
+        looking = null;
+        update();
+        /* The window shows its button for new Codex conversations once the program is known to be there. */
+        if (missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
+      });
       return looking;
     };
     if (typeof deps.onDidChangeMissingNoted === 'function') {
