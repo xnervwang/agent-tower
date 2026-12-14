@@ -1249,6 +1249,13 @@ test("a gallery's count rolls as it grows while its turn runs, the plural's endi
   f.paint();
   assert.equal(name().textContent, 'Viewed 10 images');
   assert.deepEqual(name().children[1].children.map((p) => [p.getAttribute('data-from'), p.textContent]), [['', '1'], ['3', '0']]);
+  const tens = name().children[1].children[0];
+  evs = [...evs, ...view('v11', 'p11.png', 30)];
+  show(f);
+  f.paint();
+  assert.equal(name().textContent, 'Viewed 11 images');
+  assert.equal(name().children[1].children[0], tens, 'the 1 that stays in its place is the same, not drawn again');
+  assert.deepEqual(name().children[1].children.map((p) => [p.getAttribute('data-from'), p.textContent]), [['', '1'], ['0', '1']]);
   /* Drawn after its turn, as when reopened: nothing moves. */
   status = 'idle';
   evs = [...evs, { type: 'text', delta: 'Done.', at: 40 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 41 }];
@@ -1256,7 +1263,7 @@ test("a gallery's count rolls as it grows while its turn runs, the plural's endi
   show(again);
   again.paint();
   const head = [...again.rows.values()].find((r) => r.el.classList.contains('cx-gallery'));
-  assert.equal(head.name.textContent, 'Viewed 10 images');
+  assert.equal(head.name.textContent, 'Viewed 11 images');
   assert.ok(!findIn(head.name, /\bcx-arrive\b/) && head.name.children[1].children.every((p) => p.getAttribute('data-from') == null), 'reopened, nothing moves');
   /* Where motion is reduced, the words simply change. */
   let still = [{ type: 'userMessage', text: 'Look.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, ...view('w1', 'a.png', 2)];

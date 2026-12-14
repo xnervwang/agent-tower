@@ -1077,6 +1077,16 @@
     const rightToLeft = (node) => typeof document !== 'undefined' && ((document.documentElement && document.documentElement.dir === 'rtl')
       || (typeof getComputedStyle === 'function' && !!node.isConnected && getComputedStyle(node).direction === 'rtl'));
     const DIGIT = /\p{Nd}/u;
+    /* Makes `kids` the children of `parent`, in order, leaving in place those already there: a part taken out and put
+       back would start its animation again. */
+    function arrange(parent, kids) {
+      for (const c of [...parent.children]) if (!kids.includes(c)) c.remove();
+      kids.forEach((k, i) => {
+        const at = parent.children[i];
+        if (at === k) return;
+        if (at) at.before(k); else parent.append(k);
+      });
+    }
     function paintCount(entry, n) {
       const node = entry.name;
       const label = galleryWords(n);
@@ -1121,7 +1131,7 @@
         return place;
       });
       num.setAttribute('aria-label', count);
-      if (inNum.length !== num.children.length || inNum.some((k, i) => num.children[i] !== k)) { num.textContent = ''; num.append(...inNum); }
+      arrange(num, inNum);
       const leadEl = intact && r.kids[0] ? r.kids[0] : el('span', 'cx-count-lead');
       const restEl = intact && r.kids[2] ? r.kids[2] : el('span', 'cx-count-rest');
       put(leadEl, lead);
@@ -1133,8 +1143,8 @@
         put(r.ending, tail.slice(rest.length));
         kids2.push(r.ending);
       } else r.ending = null;
-      if (!intact) { node.textContent = ''; node.append(...kids2); }
-      else if (kids2.length !== kids.length || kids2.some((k, i) => kids[i] !== k)) { node.textContent = ''; node.append(...kids2); }
+      if (!intact || !r.kids.length) { node.textContent = ''; node.append(...kids2); }
+      else arrange(node, kids2);
       r.kids = kids2;
       r.places = places;
       r.text = node.textContent;
