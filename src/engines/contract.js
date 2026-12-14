@@ -541,6 +541,10 @@
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
+ *                    A Codex command gives `display.exitCode`, its exit code (null when none), by which a page folds the
+ *                    runs of a command that ended with 0; a declined one's `content` ends with the line "The command was
+ *                    declined.", by which a page names it Declined. Its toolCall's `input.commandActions` are what Codex
+ *                    read the command as, a row each on a Codex page when there are several.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
  *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd

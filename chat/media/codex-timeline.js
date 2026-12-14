@@ -118,26 +118,75 @@
   }
   /* The command a call ran as Codex's page names it: the commands Codex read out of the line (its input's
      commandActions), joined as Codex's page joins them, else the line without its shell. */
+  const commandLine = (input) => unwrapShell(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '');
   function shellCommand(raw) {
     const input = inputOf(raw);
     const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? a.command.trim() : '')).filter(Boolean) : [];
     if (acts.length) return acts.join(' && ');
-    return unwrapShell(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '');
+    return commandLine(input);
   }
+  /* The line a command was handed to its shell as, as Codex gives it (`/bin/bash -lc 'touch a'`). */
+  const rawCommand = (input) => (typeof input.command === 'string' ? input.command.trim() : Array.isArray(input.command) ? input.command.join(' ') : '');
+  /* Whether a command was declined: the engine ends its output with these words (src/engines/codex/mapper.js). Codex's
+     page names such a command by that line as it is, whatever Codex read it as. */
+  const DECLINED_NOTE = 'The command was declined.';
+  function declinedCommand(it) {
+    if (!it || it.state !== 'error' || !isShell(it.name)) return false;
+    const lines = String(it.result || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    return lines[lines.length - 1] === DECLINED_NOTE;
+  }
+  /* What Codex read a call's command as doing (the view model's actions), none for one that was declined. */
+  const actionsOf = (it) => (it && !declinedCommand(it) && Array.isArray(it.actions) ? it.actions : null);
+
+  /*
+   * The rows Codex's page draws for one call: a command Codex read as doing several things (several commandActions) is
+   * a row for each, as Codex's page makes each of them an item of its own (`<id>:<n>`), each with its own words and
+   * icon; any other call is itself. A part is the call with that one action: `cxOf` the call's id, `cxPart` its place.
+   * A declined command is one row, named by its line.
+   */
+  function callParts(it) {
+    if (!it || it.kind !== 'tool' || !isShell(it.name) || declinedCommand(it)) return null;
+    const input = inputOf(it.input);
+    const acts = (Array.isArray(input.commandActions) ? input.commandActions : []).filter((a) => a && typeof a === 'object');
+    if (acts.length < 2) return null;
+    return acts.map((a, n) => {
+      const one = { ...it, id: `${it.id}:${n}`, input: { ...input, commandActions: [a] }, cxOf: it.id, cxPart: n };
+      if (VERBS[a.type]) one.actions = [a]; else delete one.actions;
+      return one;
+    });
+  }
+  /* The log's items with each call as the rows Codex's page draws for it (callParts). */
+  const expandCalls = (items) => (Array.isArray(items) ? items : []).flatMap((it) => callParts(it) || [it]);
 
   /* What Codex read a command as reading, searching or listing ({ name, summary } in Codex's words), or null for one it
      ran as a command. */
   const VERBS = Object.freeze({ read: 'Read', search: 'Searched', listFiles: 'Listed' });
-  /* A skill's definition, which Codex's page names by the skill: .../skills/<name>/SKILL.md is "Maintain skill". */
+  /* A skill's definition, which Codex's page names by the skill, its words each with a capital but the small ones
+     after the first (and, or, to, up, with), the acronyms it knows in capitals: .../skills/demo-notes/SKILL.md is
+     "Demo Notes skill". */
   const SKILL_FILE = /(?:^|[\\/])skills[\\/]([^\\/]+)[\\/]SKILL\.md$/i;
-  const skillOf = (p) => { const m = SKILL_FILE.exec(String(p || '')); return m ? `${m[1].replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase())} skill` : ''; };
+  const ACRONYMS = new Set(['GH', 'IA', 'MCP', 'API', 'CI', 'CLI', 'LLM', 'PDF', 'PR', 'RCS', 'UI', 'URL', 'SQL', 'TW', 'GPU', 'CPU']);
+  const NAMES = Object.freeze({ openai: 'OpenAI', openaideveloperdocs: 'OpenAI Developer Docs', openapi: 'OpenAPI', github: 'GitHub', imessage: 'iMessage',
+    pagerduty: 'PagerDuty', datadog: 'DataDog', sharepoint: 'SharePoint', sqlite: 'SQLite', fastapi: 'FastAPI' });
+  const SMALL = new Set(['and', 'or', 'to', 'up', 'with']);
+  function skillTitle(id) {
+    return String(id || '').split(':').map((part) => part.replace(/[_-]+/g, ' ').split(/\s+/).filter(Boolean).map((w, i) => {
+      const up = w.toUpperCase();
+      if (ACRONYMS.has(up)) return up;
+      if (/s$/i.test(w) && ACRONYMS.has(up.slice(0, -1))) return `${up.slice(0, -1)}s`;
+      const low = w.toLowerCase();
+      if (NAMES[low]) return NAMES[low];
+      return i > 0 && SMALL.has(low) ? low : low[0].toUpperCase() + low.slice(1);
+    }).join(' ')).join(': ');
+  }
+  const skillOf = (p) => { const m = SKILL_FILE.exec(String(p || '')); return m ? `${skillTitle(m[1])} skill` : ''; };
   /* Codex's own system skill that reads the workspace's internal knowledge, which Codex's page marks apart. */
   const KNOWLEDGE_FILE = /(?:^|[\\/])\.system[\\/]internal-knowledge[\\/]SKILL\.md$/i;
   function exploreWords(actions) {
     const acts = Array.isArray(actions) ? actions.filter((a) => a && VERBS[a.type]) : [];
     if (!acts.length || acts.length !== actions.length) return null;
     const words = (a) => {
-      if (a.type === 'read') return skillOf(a.path) || a.path || a.name || 'a file';
+      if (a.type === 'read') return skillOf(a.path) || a.name || a.path || 'a file';
       if (a.type === 'listFiles') return a.path ? `files in ${a.path}` : 'files';
       if (a.query) return `for ${a.query}${a.path ? ` in ${a.path}` : ''}`;
       return a.path ? `for files in ${a.path}` : 'for files';
@@ -181,7 +230,9 @@
    * that stands for the icon Codex's page puts before the row, and `after`, words that follow the rest however much of
    * it the row cuts off (how long a command has run); null leaves the row as it is. `item` is the log's item,
    * `background` whether the command runs on after its turn as a background terminal, `stopped` whether the user
-   * stopped its turn, `now` the time to count a running command's time to.
+   * stopped its turn, `now` the time to count a running command's time to. A command that failed or was declined says
+   * so, as Codex's page names a command in its log, in a group or by itself: Command failed (<command>), Declined
+   * <the line it was handed to its shell as>.
    */
   function callWords(item, { background = false, stopped = false, now = Date.now() } = {}) {
     const it = item && typeof item === 'object' ? item : {};
@@ -200,10 +251,11 @@
       const created = /^\*\*\* Add File:/m.test(patch) && !/^\*\*\* (?:Update|Delete) File:/m.test(patch);
       return { name: created ? 'Created file' : 'Edited file', summary: '', icon: ICONS.edit };
     }
-    if (!isShell(name)) return null;
-    const explored = exploreWords(it.actions);
+    if (!isShell(name)) return toolWords(it);
+    const declined = declinedCommand(it);
+    const explored = exploreWords(actionsOf(it));
     if (explored) return { ...explored, icon: exploreIcon(it.actions) };
-    const command = shellCommand(it.input);
+    const command = declined ? rawCommand(inputOf(it.input)) : shellCommand(it.input);
     const left = Math.max(0, now - (Number(it.at) || now));
     /* A command stopped part way is drawn with a stop; one that fetches from the web, with a globe. A command still
        running once the user stopped its turn is a background terminal whose end Codex has not confirmed, which Codex's
@@ -211,6 +263,7 @@
     if (it.state === 'aborted') return { name: 'Stopped', summary: command, icon: ICONS.stopped };
     if (it.state === 'running' && stopped) return { name: 'Background terminal status unknown', summary: '', icon: ICONS.stopped };
     const icon = webCommand(command) ? ICONS.webCommand : ICONS.command;
+    if (command && it.state === 'error') return declined ? { name: 'Declined', summary: command, icon } : { name: 'Command failed', summary: `(${command})`, icon };
     if (it.state === 'running') {
       if (background) return { name: 'Started background terminal with', summary: command, icon };
       return { name: 'Running', summary: command, icon, after: `for ${durationText(left)}` };
@@ -235,6 +288,19 @@
     if (name === 'task') return ICONS.agent;
     return '';
   }
+  /* A tool's name in the words Codex's page gives a tool it has no words of its own for: lower-case words, split where
+     its name changes case, has a digit or anything but a letter or digit ("lookup_order" and "lookupOrder" are
+     "lookup order"); `leading` with its first letter a capital, as the first words of a line. */
+  function toolName(name, leading = true) {
+    const w = String(name || '').replace(/['’]/g, '').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z])/g, '$1 $2').split(/[^A-Za-z\d]+/).filter(Boolean).join(' ').toLowerCase();
+    return leading && w ? w[0].toUpperCase() + w.slice(1) : w;
+  }
+  /* The row of a call of any other tool (a dynamic tool's), as Codex's page draws it: the tool's name in those words,
+     nothing after it, no icon. null for a call of a tool this page names otherwise. */
+  function toolWords(it) {
+    return groupRole(it) === 'tool' ? { name: toolName(it.name) || 'Tool', summary: '', icon: '' } : null;
+  }
   /* The name the working line gives a call still running out of view: Codex's own name for a command. */
   const clockName = (name) => (isShell(name) ? 'exec_command' : String(name || 'tool'));
 
@@ -258,6 +324,21 @@
     const last = [...list].reverse().find((it) => it.turn != null && !isPlanUpdate(it) && !isSleep(it) && !(it.kind === 'other' && it.otherKind === 'reasoning'));
     if (!last || last.kind !== 'reasoning') return '';
     return list.some((it) => it.kind === 'figures' && it.turn === last.turn) ? '' : last.id;
+  }
+  /* The heading of the summary of reasoning that heads what a running turn does now, as Codex's page heads its live
+     line with it: the last summary with a heading of its own since the turn's last message (yours or its own), calls
+     after it or not; '' for none. `items` are the turn's rows after your last message. */
+  function liveHeading(items) {
+    const list = Array.isArray(items) ? items : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (!it) continue;
+      if (it.kind === 'user' || (it.kind === 'text' && it.quiet !== true)) break;
+      if (it.kind !== 'reasoning') continue;
+      const title = reasoningTitle(it.text);
+      if (title && title !== 'Thinking') return title;
+    }
+    return '';
   }
   /*
    * Whether Codex's page draws no row for `it`. It lists neither a plan update (update_plan), a sleep nor a reasoning
@@ -376,7 +457,7 @@
     if (it.mcp && typeof it.mcp === 'object' && it.mcp.serverTitle) return 'mcp';
     if (name === 'apply_patch') return 'edit';
     if (name === 'websearch') return 'web';
-    if (isShell(name)) return exploreWords(it.actions) ? 'explore' : 'command';
+    if (isShell(name)) return exploreWords(actionsOf(it)) ? 'explore' : 'command';
     if (['read', 'imageGeneration', 'task'].includes(name)) return 'break';
     return 'tool';
   }
@@ -389,9 +470,19 @@
     if (!out.size && it && it.file) out.add(String(it.file));
     return out;
   }
-  /* The words of a group's line, in Codex's order and words: Used <servers> integration, called tools, edited files,
-     read files, ran commands, searched the web; the first part as its own sentence's start. `calls` are the group's
-     counted rows. Codex's page counts the files its changes touched, not the changes. */
+  /* The skill a call read the definition of (a skill loaded, as Codex's page counts it), or ''. */
+  const skillRead = (it) => {
+    const acts = groupRole(it) === 'explore' ? actionsOf(it) : null;
+    const a = acts && acts.length === 1 && acts[0].type === 'read' ? acts[0] : null;
+    return a && SKILL_FILE.test(String(a.path || a.name || '')) ? String(a.path || a.name) : '';
+  };
+  /*
+   * The words of a group's line, in Codex's order and words: Used <servers> integration, loaded tools (a skill's
+   * definition read), edited files, read files (reads, searches and listings), ran commands, searched the web, and then
+   * each other tool the group called by its name (toolName), once each; the first part as its own sentence's start.
+   * `calls` are the group's counted rows. Codex's page counts the files its changes touched, not the changes, and the
+   * skills loaded, not the reads.
+   */
   function groupLabel(calls) {
     const roles = calls.map((c) => ({ role: groupRole(c), item: c }));
     const count = (r) => roles.filter((x) => x.role === r).length;
@@ -399,12 +490,15 @@
     const parts = [];
     if (sources.length) parts.push([`Used ${conjunction(sources)} integration${sources.length === 1 ? '' : 's'}`, `used ${conjunction(sources)} integration${sources.length === 1 ? '' : 's'}`]);
     const plural = (n, one, other) => (n === 1 ? one : other);
+    const skills = new Set(roles.map((x) => skillRead(x.item)).filter(Boolean));
+    if (skills.size) parts.push(plural(skills.size, ['Loaded a tool', 'loaded a tool'], ['Loaded tools', 'loaded tools']));
     const files = new Set(roles.filter((x) => x.role === 'edit').flatMap((x) => [...patchFiles(x.item)]));
-    if (count('tool')) parts.push(plural(count('tool'), ['Called a tool', 'called a tool'], ['Called tools', 'called tools']));
     if (count('edit')) parts.push(plural(Math.max(1, files.size), ['Edited a file', 'edited a file'], ['Edited files', 'edited files']));
-    if (count('explore')) parts.push(['Read files', 'read files']);
+    if (roles.some((x) => x.role === 'explore' && !skillRead(x.item))) parts.push(['Read files', 'read files']);
     if (count('command')) parts.push(plural(count('command'), ['Ran a command', 'ran a command'], ['Ran commands', 'ran commands']));
     if (count('web')) parts.push(['Searched the web', 'searched the web']);
+    const named = [...new Set(roles.filter((x) => x.role === 'tool').map((x) => String(x.item.name || '')))];
+    for (const n of named) parts.push([toolName(n) || 'Tool', toolName(n, false) || 'tool']);
     return parts.map((p, i) => p[i === 0 ? 0 : 1]).join(', ');
   }
   /*
@@ -434,12 +528,12 @@
     const c = headCall(calls);
     return c ? rowIcon(c, undefined, stopped) : '';
   }
-  /* What a call still running says on the line of the group it is alone in, as Codex's page heads that group with
-     the call itself: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
-     its title or name, as the call's row says them), and a command that reads, searches or lists files in the present
-     tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does. ''
-     for a call whose row heads its group itself (a command), and for any other tool, whose group's line says what its
-     row says (activityGroups' `ownWords`). */
+  /* What a call still running says on the line of its group, as Codex's page heads a running group with the call
+     running last: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
+     its title or name, as the call's row says them), a command that reads, searches or lists files in the present
+     tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does, any
+     other command Running <command>, and any other tool its name (toolName). A command alone heads its group with its
+     own row (activityGroups). */
   function runningLabel(item) {
     const it = item && typeof item === 'object' ? item : {};
     const role = groupRole(it);
@@ -448,75 +542,104 @@
       const w = callWords({ ...it, state: 'running' });
       return w ? [w.name, w.summary].filter(Boolean).join(' ') : '';
     }
+    if (role === 'command') return `Running ${shellCommand(it.input)}`;
+    if (role === 'tool') return toolName(it.name) || 'Tool';
     if (role !== 'explore') return '';
     const a = it.actions.filter((x) => x && VERBS[x.type]).pop();
-    if (a.type === 'read') return `Reading ${skillOf(a.path) || a.path || a.name || 'a file'}`;
+    if (a.type === 'read') return `Reading ${skillOf(a.path) || a.name || a.path || 'a file'}`;
     if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${a.path} folder` : 'Searching files';
     return a.path ? `Listing files in ${a.path} folder` : 'Listing files';
   }
+  /* What kind of thing a running group's line says, which decides how its words change (the page's handoff): a
+     command's, a read's, a search's or a listing's, a file change's and a web search's words have one each, as Codex's
+     page gives them an action; an MCP call's and another tool's have none. */
+  const ACTION_ROLES = new Set(['command', 'explore', 'edit', 'web']);
+  const actionOf = (it) => (it && ACTION_ROLES.has(groupRole(it)) ? `${groupRole(it)}:${rowIcon(it)}` : '');
   /*
    * The groups of calls next to each other, as Codex's page draws them: [{ key, turn, before, ids, calls, label,
-   * running, single, ownWords }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of
-   * the calls it counts. A group of one call that has ended is left out, its row standing by itself, as Codex's page
-   * draws it once its line is no longer live, live or reopened alike, a call to an MCP server too; only a file change
-   * that touches more than one file stays a group ("Edited files"). A call still running is a group of one (`single`),
-   * its line the call's own words (runningLabel), except a command, whose own row heads its group there and so stands as
-   * it is. A call of any other tool running alone (`ownWords`) is headed by the words its row says, as Codex's page
-   * heads it with the words it gives the call's row; the page reads them from the row (rowWords). A look at an image, a
-   * sub-agent's call and an image made end a group (groupRole), so each stands by itself while it runs too, as Codex's
-   * page draws them.
+   * action, running, live, single, ownWords }], `before` the id of the group's first row, `ids` every row it holds,
+   * `calls` the ids of the calls it counts. A group of one call that has ended is left out, its row standing by itself,
+   * as Codex's page draws it once its line is no longer live, live or reopened alike, a call to an MCP server too; only
+   * a file change that touches more than one file stays a group ("Edited files"). A call still running is a group of
+   * one (`single`), except a command, whose own row heads its group there and so stands as it is. While a group runs its
+   * line says what the call running last does (runningLabel, `action` the kind of thing that is, actionOf); once done,
+   * what the group did (groupLabel). A call of any other tool running alone (`ownWords`) is headed by the words its row
+   * says; the page reads them from the row (rowWords). A look at an image, a sub-agent's call and an image made end a
+   * group (groupRole), so each stands by itself while it runs too, as Codex's page draws them.
+   *
+   * `live` is the turn still running, whose last group Codex's page keeps live between its calls: a group still, one of
+   * one call too (but a command's), its line saying what it said last (`label` '', which the page keeps) until a call in
+   * it runs again, something else comes after it, or the turn ends.
    */
   const RUNNING_ALONE = new Set(['mcp', 'web', 'edit', 'explore', 'tool']);
-  function activityGroups(items) {
+  function activityGroups(items, { live = null } = {}) {
     const out = [];
     let cur = null;
-    const close = () => {
+    const close = (last) => {
       if (!cur) return;
       while (cur.rows.length && groupRole(cur.rows[cur.rows.length - 1]) === 'skip') cur.rows.pop();
       const calls = cur.rows.filter((r) => groupRole(r) !== 'skip');
       const role = calls.length === 1 ? groupRole(calls[0]) : '';
-      const single = calls.length === 1 && calls[0].state === 'running' && RUNNING_ALONE.has(role);
+      const lastRun = [...calls].reverse().find((c) => c.state === 'running') || null;
+      const liveHere = !!last && live != null && cur.turn === live && !(calls.length === 1 && role === 'command');
+      const single = calls.length === 1 && (!!lastRun || liveHere) && RUNNING_ALONE.has(role);
       const alone = calls.length === 1 && !single && !(role === 'edit' && patchFiles(calls[0]).size > 1);
       if (calls.length && !alone) {
         out.push({ key: `g:${calls[0].id}`, turn: cur.turn, before: cur.rows[0].id, ids: cur.rows.map((r) => r.id), calls: calls.map((c) => c.id),
-          label: single ? runningLabel(calls[0]) : groupLabel(calls), running: calls.some((c) => c.state === 'running'), single,
-          ownWords: single && role === 'tool' });
+          label: lastRun ? runningLabel(lastRun) : liveHere ? '' : groupLabel(calls), action: lastRun ? actionOf(lastRun) : '',
+          running: !!lastRun, live: liveHere, single, ownWords: single && !!lastRun && role === 'tool' });
       }
       cur = null;
     };
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || !it.id) continue;
       const role = groupRole(it);
-      if (role === 'break' || (cur && it.turn !== cur.turn)) { close(); if (role === 'break') continue; }
+      if (role === 'break' || (cur && it.turn !== cur.turn)) { close(false); if (role === 'break') continue; }
       if (role === 'skip' && !cur) continue;
       if (!cur) cur = { turn: it.turn, rows: [] };
       cur.rows.push(it);
     }
-    close();
+    close(true);
     return out;
   }
   /* What an MCP call is named by in its group: the tool's own words, as the row says them after the server's name. */
   const mcpWords = (it) => String((it.mcp && (it.mcp.toolTitle || it.mcp.tool)) || it.summary || it.name || 'tool');
+  /* What joins a call to the run of calls before it, as Codex's page joins them inside a group: a call to an MCP
+     server's tool that ended well, by server and tool; a command that ran to exit code 0 without being asked about, by
+     its folder and its line. '' for a call that joins none, and parts any run it falls in: one still running, one that
+     failed, any other. */
+  function runKey(it) {
+    if (!it || it.state !== 'done') return '';
+    const role = groupRole(it);
+    if (role === 'mcp') return `mcp\n${it.mcp.server || it.mcp.serverTitle}\n${it.mcp.tool || ''}`;
+    if (role !== 'command' || it.permissionItem || !(it.display && it.display.exitCode === 0)) return '';
+    const command = shellCommand(it.input);
+    return command ? `run\n${String(inputOf(it.input).cwd || '')}\n${command}` : '';
+  }
   /*
-   * The calls to the same tool of the same MCP server one after another (two or more), which Codex's page folds under
-   * one line "<tool> · N calls": [{ key, before, ids, label, count }]. Rows a group holds without counting do not part
-   * them.
+   * The calls of a group one after another that Codex's page folds under one line (two or more): calls to the same tool
+   * of an MCP server, "<tool> · N calls", and runs of the same command, "<command> · N runs": [{ key, before, ids, label,
+   * count, unit }]. Only a group's calls fold so; rows it holds without counting do not part them. `items` are the log's
+   * items, each call as the rows Codex's page draws for it (expandCalls).
    */
   function repeatRuns(items) {
+    const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
+    const byId = new Map(list.map((it) => [it.id, it]));
     const out = [];
-    let run = null;
-    const close = () => { if (run && run.calls >= 2) out.push({ key: `r:${run.ids[0]}`, before: run.ids[0], ids: run.ids.slice(0, run.last + 1), label: run.label, count: run.calls }); run = null; };
-    for (const it of Array.isArray(items) ? items : []) {
-      if (!it || !it.id) continue;
-      const role = groupRole(it);
-      if (role === 'skip') { if (run) run.ids.push(it.id); continue; }
-      if (role !== 'mcp') { close(); continue; }
-      const key = `${it.turn}\n${it.mcp.server || it.mcp.serverTitle}\n${it.mcp.tool || ''}`;
-      if (run && run.key === key) { run.ids.push(it.id); run.calls += 1; run.last = run.ids.length - 1; continue; }
+    for (const g of activityGroups(list)) {
+      let run = null;
+      const close = () => { if (run && run.calls >= 2) out.push({ key: `r:${run.ids[0]}`, before: run.ids[0], ids: run.ids.slice(0, run.last + 1), label: run.label, count: run.calls, unit: run.unit }); run = null; };
+      for (const id of g.ids) {
+        const it = byId.get(id);
+        if (!it) continue;
+        if (groupRole(it) === 'skip') { if (run) run.ids.push(id); continue; }
+        const key = runKey(it);
+        if (run && key && run.key === key) { run.ids.push(id); run.calls += 1; run.last = run.ids.length - 1; continue; }
+        close();
+        if (key) run = { key, ids: [id], calls: 1, last: 0, label: key.startsWith('mcp\n') ? mcpWords(it) : shellCommand(it.input), unit: key.startsWith('mcp\n') ? 'calls' : 'runs' };
+      }
       close();
-      run = { key, ids: [it.id], calls: 1, last: 0, label: mcpWords(it) };
     }
-    close();
     return out;
   }
 
@@ -662,7 +785,8 @@
 
   /*
    * deps: { el(tag, cls, text), icon(name), entries() (the log's entries in order, each { item, el, ... }), head()
-   * (the conversation's head, with `background`), now() (the host's time) }.
+   * (the conversation's head, with `status` and `background`), now() (the host's time), clock() (the time animations go
+   * by, the page's own when not given) }.
    */
   function create(deps) {
     const { el, icon } = deps;
@@ -688,15 +812,27 @@
       if (entry.cxIconName !== name) { entry.cxIconName = name; entry.cxIcon.replaceChildren(...(name ? [icon(name)] : [])); }
       entry.cxIcon.hidden = !name;
     }
-    /* Draws `entry`, a call's row chat.js has just filled from `item`, in Codex's words. */
+    /* The part of a call whose row is chat.js's own, when Codex's page draws the call as several rows (callParts): the
+       first that runs a command, whose card the row keeps, else the first; the others are rows of this page's
+       (partRow). { parts, host }, or null for a call drawn as one row. */
+    function partsOf(item) {
+      const parts = callParts(item);
+      if (!parts) return null;
+      const n = parts.findIndex((p) => !p.actions);
+      return { parts, host: n >= 0 ? n : 0 };
+    }
+    /* Draws `entry`, a call's row chat.js has just filled from `item`, in Codex's words: for a call drawn as several
+       rows, the words of the part it is. */
     function paintTool(entry, item) {
       if (!entry || !entry.head || !item) return;
+      const split = partsOf(item);
+      const one = split ? split.parts[split.host] : item;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
-      const w = callWords(item, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now() });
+      const w = callWords(one, { background: bgRows.has(item.id), stopped: stoppedNow.has(item.turn), now: now() });
       entry.el.classList.add('cx-call');
       entry.el.classList.toggle('cx-mcp', !!mcp);
       const shell = isShell(item.name);
-      const explored = shell && !!exploreWords(item.actions);
+      const explored = shell && !!exploreWords(actionsOf(one));
       entry.el.classList.toggle('cx-shell', shell && !explored);
       /* A command's card starts closed, as Codex's page draws it, also once the command failed; chat.js opens it then. */
       if (shell && (entry.cxState === undefined || (item.state === 'error' && entry.cxState !== 'error')) && entry.open) {
@@ -705,7 +841,7 @@
         entry.head.setAttribute('aria-expanded', 'false');
       }
       entry.cxState = item.state;
-      markIcon(entry, rowIcon(item, w));
+      markIcon(entry, rowIcon(one, w));
       if (!entry.cxAfter) { entry.cxAfter = el('span', 'cx-after'); entry.summary.after(entry.cxAfter); }
       put(entry.cxAfter, (w && w.after) || '');
       entry.cxAfter.hidden = !(w && w.after);
@@ -730,11 +866,71 @@
       /* A command's card opens on the line it ran, as Codex's Shell card: `$ <command>`. chat.js keeps the text it
          shows for the call's input by the input it came from, so the line goes there, and an open card shows it now. */
       if (shell && !explored && entry.inPre) {
-        const line = `$ ${shellCommand(item.input)}`;
+        const line = `$ ${declinedCommand(one) ? rawCommand(inputOf(one.input)) : shellCommand(one.input)}`;
         entry.inputRaw = item.input;
         entry.inputText = line;
         if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
       }
+    }
+    /* A row of this page's for a part of a call that is not chat.js's row's (partsOf): an icon and the part's words,
+       a line with nothing to open, as Codex's page draws a read, a search or a listing. */
+    const partRows = new Map();
+    function partRow() {
+      const r = { el: el('div', 'tool tl cx-call cx-part') };
+      /* Not chat.js's tool-head: its clicks on a row's head go to chat.js's own rows. */
+      r.head = el('div', 'cx-part-head');
+      r.icon = el('span', 'cx-row-icon');
+      r.name = el('span', 'tool-name');
+      r.summary = el('span', 'tool-summary');
+      r.after = el('span', 'cx-after');
+      r.head.append(r.icon, r.name, r.summary, r.after);
+      r.el.append(r.head);
+      return r;
+    }
+    function paintPart(r, part) {
+      const w = callWords(part, { background: bgRows.has(part.cxOf), stopped: stoppedNow.has(part.turn), now: now() });
+      for (const c of String(r.el.className).split(/\s+/)) if (/^state-/.test(c) && c !== `state-${part.state}`) r.el.classList.remove(c);
+      r.el.classList.add(`state-${part.state}`);
+      const name = rowIcon(part, w);
+      if (r.iconName !== name) { r.iconName = name; r.icon.replaceChildren(...(name ? [icon(name)] : [])); }
+      r.icon.hidden = !name;
+      put(r.name, w ? w.name : '');
+      put(r.summary, w ? (typeof deps.inFolder === 'function' ? deps.inFolder(w.summary) : w.summary) : '');
+      tip(r.summary, w ? w.summary : '');
+      put(r.after, (w && w.after) || '');
+      r.after.hidden = !(w && w.after);
+    }
+    /*
+     * The log's entries with each call as the rows Codex's page draws for it: chat.js's row stands for one part of a
+     * call drawn as several, and this page's rows for the others go in beside it, in the call's order. Each is { el,
+     * head, name, summary, item }, the item the part's.
+     */
+    function expandEntries(entries) {
+      const out = [];
+      const live = new Set();
+      for (const e of entries) {
+        const split = e.item.kind === 'tool' ? partsOf(e.item) : null;
+        if (!split) { out.push(e); continue; }
+        live.add(e.item.id);
+        let rows = partRows.get(e.item.id);
+        if (!rows) { rows = new Map(); partRows.set(e.item.id, rows); }
+        const els = [];
+        split.parts.forEach((p, n) => {
+          if (n === split.host) { out.push({ ...e, item: p, cxEntry: e }); els.push(e.el); return; }
+          let r = rows.get(n);
+          if (!r) { r = partRow(); rows.set(n, r); }
+          r.part = p;
+          out.push({ el: r.el, head: r.head, name: r.name, summary: r.summary, item: p, cxPart: r });
+          els.push(r.el);
+        });
+        for (const [n, r] of rows) if (n >= split.parts.length || n === split.host) { r.el.remove(); rows.delete(n); }
+        if (!e.el.parentNode) { for (const r of rows.values()) r.el.remove(); continue; }
+        placeBefore(e.el, els.slice(0, split.host));
+        let at = e.el;
+        for (const n of els.slice(split.host + 1)) { if (at.nextElementSibling !== n) at.after(n); at = n; }
+      }
+      for (const [id, rows] of partRows) if (!live.has(id)) { for (const r of rows.values()) r.el.remove(); partRows.delete(id); }
+      return out;
     }
     /* A file change's card, as Codex's page draws it: each file's name with the lines it added and removed and a copy
        button, then its lines, numbered and highlighted, the added ones green and the removed ones red. */
@@ -1251,13 +1447,25 @@
     const repRows = new Map();
     const dayRows = new Map();
     const timeOf = new WeakMap();
+    /* A line's words, in a slot that can hold the words they replace while new ones come in (handoff): the words going
+       (cx-outgoing) and, over them, the words (cx-line-label) in a window that opens from the left (cx-view). */
+    function wordsSlot(r) {
+      r.slot = el('span', 'cx-slot');
+      r.out = el('span', 'cx-outgoing');
+      r.out.hidden = true;
+      r.out.setAttribute('aria-hidden', 'true');
+      r.view = el('span', 'cx-view');
+      r.label = el('span', 'cx-line-label');
+      r.view.append(r.label);
+      r.slot.append(r.out, r.view);
+      return r.slot;
+    }
     function lineRow(cls, onToggle) {
       const r = { el: el('div', cls) };
       r.el.setAttribute('role', 'button');
       r.el.tabIndex = 0;
-      r.label = el('span', 'cx-line-label');
       r.chev = el('span', 'chev');
-      r.el.append(r.label, r.chev);
+      r.el.append(wordsSlot(r), r.chev);
       r.el.addEventListener('click', (e) => { e.stopPropagation(); onToggle(); });
       r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } });
       return r;
@@ -1280,7 +1488,7 @@
       }
     }
     function drop(map, keep) {
-      for (const [k, r] of map) if (!keep.has(k)) { if (r.label) shine(r.label, false); r.el.remove(); map.delete(k); }
+      for (const [k, r] of map) if (!keep.has(k)) { if (r.label) shine(r.label, false); clearTimeout(r.wantTimer); clearTimeout(r.handTimer); r.el.remove(); map.delete(k); }
     }
     /*
      * The shimmer over a running line's words, as Codex's page has it (codex-timeline.css .cx-shimmer): a light band
@@ -1289,10 +1497,15 @@
      */
     const shining = new Set();
     let sight = null;
-    const restart = (node) => { if (typeof node.getAnimations === 'function') for (const a of node.getAnimations()) a.currentTime = 0; };
+    /* The time the page's animations go by (deps.clock, else the page's own). */
+    const clock = () => (typeof deps.clock === 'function' ? deps.clock() : typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+    /* The band's own animation on `node`, not the handoff's, which moves the same words. */
+    const sweeps = (node) => (typeof node.getAnimations === 'function' ? node.getAnimations().filter((a) => !a.animationName || a.animationName === 'cx-sweep') : []);
+    const restart = (node) => { node.cxShineAt = clock(); for (const a of sweeps(node)) a.currentTime = 0; };
     function shine(node, on) {
       if (!node || !node.classList || node.classList.contains('cx-shimmer') === !!on) return;
       node.classList.toggle('cx-shimmer', !!on);
+      if (on) node.cxShineAt = clock();
       if (!sight && typeof IntersectionObserver === 'function') {
         sight = new IntersectionObserver((seen) => { for (const s of seen) if (s.isIntersecting && shining.has(s.target)) restart(s.target); });
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const n of shining) restart(n); });
@@ -1303,18 +1516,138 @@
     const rowWords = (entry) => (!entry ? '' : [entry.name, entry.summary, entry.dir && !entry.dir.hidden ? entry.dir : null]
       .map((n) => (n ? String(n.textContent || '').trim() : '')).filter(Boolean).join(' '));
 
+    /*
+     * The line a running turn is on, as Codex's page heads it (its live line): the turn's last group's line while the
+     * turn runs, else, while nothing of the turn shows yet, a line of its own (thinkLine) saying Thinking, from a second
+     * after it starts. The heading of the summary of reasoning that heads what the turn does now (liveHeading) is what
+     * that line says while there is one, over the words of the call running, and the summary the turn is on is not drawn
+     * as a row as well.
+     *
+     * New words come in as on Codex's page. A group's line that takes over from the line before it (the Thinking line,
+     * or the words the summary gave) holds those words fading out while its own come in from the left, its icon fading
+     * in (handoff). A running line's words change only once the band of its shimmer has passed; then words of another
+     * kind (another action, actionOf) come in that way too, and the band passes over them at once, while words of the
+     * same kind simply replace the old. Where motion is reduced, the words change at once.
+     */
+    const SWEEP_MS = 1000;
+    const CYCLE_MS = 3000;
+    const reducedMotion = () => typeof window !== 'undefined' && (!!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      || !!(document.body && document.body.classList.contains('vscode-reduce-motion')));
+    /* How long the band of `node`'s shimmer still takes to pass, 0 when it is not passing. */
+    function sweepLeft(node) {
+      if (!node || !node.classList || !node.classList.contains('cx-shimmer') || reducedMotion()) return 0;
+      const phase = (clock() - (node.cxShineAt || 0)) % CYCLE_MS;
+      return phase < SWEEP_MS ? SWEEP_MS - phase : 0;
+    }
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); if (t && typeof t.unref === 'function') t.unref(); return t; };
+    function restartClass(node, cls) {
+      node.classList.remove(cls);
+      void node.offsetWidth;
+      node.classList.add(cls);
+    }
+    /* `r`'s words `from` fade out while its own come in from the left; with `withIcon`, its icon fades in and its words
+       make room for it. */
+    function handoff(r, from, withIcon) {
+      if (!from || reducedMotion()) return;
+      r.out.textContent = from;
+      r.out.hidden = false;
+      restartClass(r.slot, 'cx-handoff');
+      if (withIcon && r.mark && !r.mark.hidden) { restartClass(r.mark, 'cx-receive'); restartClass(r.slot, 'cx-make-room'); }
+      /* The band's round starts with the handoff, as on Codex's page; codex-timeline.css draws the moving words without
+         it, so it is next seen a round later. */
+      r.label.cxShineAt = clock();
+      clearTimeout(r.handTimer);
+      r.handTimer = later(() => {
+        r.out.hidden = true;
+        r.out.textContent = '';
+        r.slot.classList.remove('cx-handoff', 'cx-make-room');
+        if (r.mark) r.mark.classList.remove('cx-receive');
+        if (r.label.classList.contains('cx-shimmer')) for (const a of sweeps(r.label)) a.currentTime = clock() - r.label.cxShineAt;
+      }, SWEEP_MS);
+    }
+    /* Puts `text` on a line's words: at once on a line that does not run (`live` false), else as a running line's words
+       change. `action` is the kind of words they are: a running call's (actionOf, '' for a call of a kind without
+       one), or null for words of the turn's own (a summary's, Working). New words come in as a handoff unless both are
+       a running call's and not both of a kind with an action of its own that differs, as Codex's page decides it. */
+    function setWords(r, text, action, live, apply) {
+      clearTimeout(r.wantTimer);
+      const done = () => { if (apply) apply(); };
+      if (!live || r.shown === undefined || reducedMotion()) { r.shown = text; r.shownAction = action; put(r.label, text); done(); return; }
+      if (text === r.shown) { r.shownAction = action; done(); return; }
+      const wait = sweepLeft(r.label);
+      if (wait > 0) { r.wantTimer = later(() => { if (r.el.isConnected) setWords(r, text, action, true, apply); }, wait + 20); return; }
+      done();
+      const from = r.shown;
+      const calls = action != null && r.shownAction != null;
+      const kinds = calls ? !!action && !!r.shownAction && action !== r.shownAction : true;
+      r.shown = text;
+      r.shownAction = action;
+      put(r.label, text);
+      if (kinds) handoff(r, from, false);
+    }
+    let thinkLine = null;
+    let thinkSince = null;
+    let thinkTimer = null;
+    let lastHead = null;
+    function thinkRow() {
+      const r = { el: el('div', 'cx-think-line') };
+      r.el.setAttribute('role', 'status');
+      r.el.append(wordsSlot(r));
+      return r;
+    }
+
+    /* The Thinking line (thinkLine): at the end of the log while the turn runs and nothing of it shows yet, from a
+       second after that began, or at once with the words of the summary the turn is on; shimmering. Words of a summary
+       that take over from Thinking come in as a handoff. */
+    function paintThink(entries, { thinking, liveTitle }) {
+      clearTimeout(thinkTimer);
+      if (!thinking) {
+        thinkSince = null;
+        if (thinkLine) { shine(thinkLine.label, false); thinkLine.el.remove(); thinkLine = null; }
+        return;
+      }
+      if (thinkSince == null) thinkSince = now();
+      const due = thinkSince + 1000 - now();
+      if (!liveTitle && due > 0 && !thinkLine) { thinkTimer = later(paintTimeline, due + 20); return; }
+      const fresh = !thinkLine;
+      if (fresh) thinkLine = thinkRow();
+      const lastEl = [...entries].reverse().map((e) => e.el).find((n) => n.parentNode);
+      if (lastEl && lastEl.nextElementSibling !== thinkLine.el) lastEl.after(thinkLine.el);
+      shine(thinkLine.label, true);
+      const words = liveTitle || 'Thinking';
+      if (thinkLine.shown === words) return;
+      const from = thinkLine.shown;
+      thinkLine.shown = words;
+      put(thinkLine.label, words);
+      if (from === 'Thinking') handoff(thinkLine, from, false);
+    }
+
     /* Draws the Worked for lines, the groups' lines and the MCP calls' lines, the lines between messages far apart in
        time, and the time under each turn's reply; hides what a closed line holds. */
     function paintTimeline() {
-      const entries = (typeof deps.entries === 'function' ? deps.entries() : []).filter((e) => e && e.item && e.el);
+      const entries = expandEntries((typeof deps.entries === 'function' ? deps.entries() : []).filter((e) => e && e.item && e.el));
       const items = entries.map((e) => e.item);
       const byId = new Map(entries.map((e) => [e.item.id, e]));
       bgRows = backgroundRows();
       stoppedNow = stoppedTurns(items);
       const endedTurns = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
       const folds = workFolds(items);
-      const groups = activityGroups(items);
+      /* The turn still running, and what of it shows: its rows after your last message. */
+      const h = head();
+      let lastUser = -1;
+      items.forEach((it, i) => { if (it.kind === 'user') lastUser = i; });
+      const tail = items.slice(lastUser + 1);
+      const working = !!h && h.status === 'working' && !tail.some((it) => it.kind === 'figures');
+      const liveTurn = working ? ([...tail].reverse().find((it) => it.turn != null) || {}).turn : null;
+      const groups = activityGroups(items, { live: liveTurn == null ? null : liveTurn });
       const reps = repeatRuns(items);
+      const live = liveReasoning(items);
+      const liveTitle = working ? liveHeading(tail) : '';
+      const liveGroup = working ? groups.find((g) => g.live) || null : null;
+      const shownInTail = tail.some((it) => it.id !== live && !unshown(it, live) && it.hidden !== true
+        && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary' && it.quiet !== true)));
+      const thinking = working && !liveGroup && !shownInTail;
+      for (const e of entries) if (e.cxPart) paintPart(e.cxPart, e.item);
       const inWork = new Map();
       for (const f of folds.values()) for (const id of f.ids) inWork.set(id, f.turn);
       const closedWork = (turn) => turn != null && folds.has(turn) && !(workOpen.has(turn) ? workOpen.get(turn) : false);
@@ -1345,15 +1678,30 @@
         let r = groupRows.get(g.key);
         if (!r) { r = lineRow('cx-group-line', () => { groupOpen.set(g.key, !r.open); paintTimeline(); }); groupRows.set(g.key, r); r.mark = el('span', 'cx-row-icon'); r.el.prepend(r.mark); }
         const first = byId.get(g.calls[0]);
-        /* The line has the icon of the call Codex's page heads it with, or none (groupIcon). */
+        /* The line has the icon of the call Codex's page heads it with, or none (groupIcon), which changes with its
+           words. */
         const iconName = groupIcon(g.calls.map((id) => (byId.get(id) || {}).item), stoppedNow);
-        if (r.markName !== iconName) { r.markName = iconName; r.mark.replaceChildren(...(iconName ? [icon(iconName)] : [])); }
-        r.mark.hidden = !iconName;
-        /* A call running alone starts folded, its line saying what it does, as on Codex's page. */
-        r.open = groupOpen.has(g.key) ? groupOpen.get(g.key) : g.running && !g.single;
+        const markIt = () => {
+          if (r.markName !== iconName) { r.markName = iconName; r.mark.replaceChildren(...(iconName ? [icon(iconName)] : [])); }
+          r.mark.hidden = !iconName;
+        };
+        if (r.shown === undefined) markIt();
+        /* A group starts folded, running or not, its line saying what it does, as on Codex's page. */
+        r.open = groupOpen.has(g.key) ? groupOpen.get(g.key) : false;
         r.el.className = `cx-group-line${r.open ? ' open' : ''}`;
-        put(r.label, g.ownWords ? rowWords(first) : g.label);
-        shine(r.label, g.running && !endedTurns.has(g.turn));
+        /* The turn's live line says the summary it is on, else what the call running last does, else what it said
+           last (between calls), as Codex's page heads it. */
+        const runs = (g.running || g.live) && !endedTurns.has(g.turn);
+        const isHead = g === liveGroup;
+        const words = isHead && liveTitle ? liveTitle : g.label ? (g.ownWords ? rowWords(first) : g.label) : (r.shown || 'Working');
+        const action = isHead && liveTitle ? null : g.label ? g.action : r.shown ? r.shownAction : null;
+        const fresh = r.shown === undefined;
+        shine(r.label, runs);
+        setWords(r, words, action, runs, markIt);
+        /* The turn's first group's line takes over from the Thinking line, when it has an icon; a live line that comes
+           after a row has its icon fade in. */
+        if (fresh && isHead && lastHead && lastHead.key === 'think' && lastHead.text && !r.mark.hidden) handoff(r, lastHead.text, true);
+        else if (fresh && isHead && !r.mark.hidden && !reducedMotion()) restartClass(r.mark, 'cx-receive');
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
         r.el.dataset.tip = r.open ? 'Fold these calls' : 'Show these calls';
         if (closedWork(inWork.get(g.before))) out.work.add(`line:${g.key}`);
@@ -1366,7 +1714,7 @@
          shimmers the same while its turn runs. */
       for (const e of entries) {
         const it = e.item;
-        const lone = it.kind === 'tool' && it.state === 'running' && isShell(it.name) && !exploreWords(it.actions)
+        const lone = it.kind === 'tool' && it.state === 'running' && isShell(it.name) && !exploreWords(actionsOf(it))
           && !e.el.classList.contains('cx-in-group') && !endedTurns.has(it.turn);
         if (e.head) shine(e.head, lone);
       }
@@ -1375,7 +1723,7 @@
       drop(repRows, repKeys);
       for (const x of reps) {
         let r = repRows.get(x.key);
-        if (!r) { r = lineRow('cx-rep-line', () => { repOpen.set(x.key, !r.open); paintTimeline(); }); r.count = el('span', 'cx-rep-count'); r.label.after(r.count); r.mark = el('span', 'cx-row-icon'); r.el.prepend(r.mark); repRows.set(x.key, r); }
+        if (!r) { r = lineRow('cx-rep-line', () => { repOpen.set(x.key, !r.open); paintTimeline(); }); r.count = el('span', 'cx-rep-count'); r.slot.after(r.count); r.mark = el('span', 'cx-row-icon'); r.el.prepend(r.mark); repRows.set(x.key, r); }
         /* The line of a run of calls has the icon of the tool they call, as Codex's page draws it. */
         const repIcon = rowIcon((byId.get(x.before) || {}).item);
         if (r.markName !== repIcon) { r.markName = repIcon; r.mark.replaceChildren(...(repIcon ? [icon(repIcon)] : [])); }
@@ -1383,7 +1731,7 @@
         r.open = repOpen.has(x.key) ? repOpen.get(x.key) : false;
         r.el.className = `cx-rep-line${r.open ? ' open' : ''}`;
         put(r.label, x.label);
-        put(r.count, `\u00b7 ${x.count} calls`);
+        put(r.count, `\u00b7 ${x.count} ${x.unit || 'calls'}`);
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
         if (closedWork(inWork.get(x.before))) out.work.add(`line:${x.key}`);
         const g = groups.find((y) => y.ids.includes(x.before));
@@ -1393,7 +1741,11 @@
       }
 
       for (const [id, nodes] of lead) { const e = byId.get(id); if (e && e.el.parentNode) placeBefore(e.el, nodes); }
-      const live = liveReasoning(items);
+      paintThink(entries, { thinking, liveTitle });
+      /* The summary of reasoning the live line says is not drawn as a row as well. */
+      const kept = (liveGroup || thinking) ? '' : live;
+      lastHead = liveGroup ? { key: liveGroup.key, text: (groupRows.get(liveGroup.key) || {}).shown || '' }
+        : thinking && thinkLine && !thinkLine.el.hidden ? { key: 'think', text: thinkLine.shown || '' } : null;
       const stopped = stoppedNow;
       for (const e of entries) {
         const id = e.item.id;
@@ -1401,14 +1753,14 @@
         const quiet = stopNote(e.item, stopped);
         if (e.item.kind === 'figures') {
           if (e.row) e.row.classList.toggle('cx-unshown', quiet);
-          e.el.classList.toggle('cx-unshown', unshown(e.item, live));
+          e.el.classList.toggle('cx-unshown', unshown(e.item, kept));
           /* The turn's time stands over its reply when no Worked for line says it, in the words of Codex's page. */
           const own = !folds.has(e.item.turn);
           e.el.classList.toggle('cx-own-dur', own);
           const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
           if (d) put(d, replyDuration(e.item.durationMs));
         }
-        else e.el.classList.toggle('cx-unshown', unshown(e.item, live) || quiet);
+        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet);
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
         e.el.classList.toggle('cx-rep-out', out.rep.has(id));
@@ -1468,12 +1820,13 @@
     function tick() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
+      for (const rows of partRows.values()) for (const r of rows.values()) if (r.part && r.part.state === 'running') paintPart(r, r.part);
     }
 
     return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName };
   }
 
-  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, webCommand, rowIcon, clockName, reasoningTitle,
-    liveReasoning, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
+  return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, callWords, toolName, webCommand, rowIcon, clockName, reasoningTitle,
+    liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

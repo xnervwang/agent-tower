@@ -105,6 +105,107 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
   }
 }
 
+/* A line's words sit in a slot that can hold, under them, the words they replace (codex-timeline.js handoff): the
+   words going fade out in 0.2 s while the new ones come in from the left behind a window whose right edge is soft,
+   over 1 s, done at 74% of it; a line with an icon has it fade in, its words moving right by the icon's room. As
+   Codex's page has them; where motion is reduced, the words change at once. */
+.cx-slot {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+  overflow: hidden;
+}
+.cx-slot > .cx-outgoing,
+.cx-slot > .cx-view {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.cx-view {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+}
+.cx-outgoing {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.cx-outgoing[hidden] {
+  display: none;
+}
+@keyframes cx-release {
+  to { opacity: 0; }
+}
+@keyframes cx-receive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cx-reveal {
+  0% { transform: translateX(var(--cx-handoff)); }
+  74%, 100% { transform: translateX(0); }
+}
+@keyframes cx-make-room {
+  from { transform: translateX(-24px); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .cx-handoff > .cx-outgoing {
+    animation: cx-release 0.2s ease-out both;
+  }
+  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view {
+    --cx-handoff: -108%;
+    margin-right: -1em;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1em), #0000);
+    animation: cx-reveal 1s linear both;
+  }
+  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label {
+    --cx-handoff: 108%;
+    border-right: 1em solid #0000;
+    animation: cx-reveal 1s linear both;
+  }
+  /* Words that move are not drawn through their background (the shimmer's), which a page drawn without a GPU leaves
+     clear: they come in grey, without the band. */
+  body:not(.vscode-reduce-motion) .cx-handoff > .cx-view > .cx-line-label.cx-shimmer {
+    background-image: none;
+    color: var(--muted) !important;
+  }
+  body:not(.vscode-reduce-motion) .cx-receive {
+    animation: cx-receive 0.2s ease-out both;
+  }
+  body:not(.vscode-reduce-motion) .cx-make-room {
+    animation: cx-make-room 0.2s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-outgoing {
+    visibility: hidden;
+  }
+}
+body.vscode-reduce-motion .cx-outgoing {
+  visibility: hidden;
+}
+/* The line a running turn is on while nothing of it shows yet: Thinking, or the summary it is on, grey and
+   shimmering, where the turn's first group's line comes. */
+.cx-think-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  user-select: none;
+}
+/* A command Codex read as doing several things is a row for each, the ones beyond chat.js's own row lines of this
+   page's with nothing to open, laid out as a call's row. */
+.cx-part-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
 /* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
    without the IN and OUT labels and without a rule between them. */
 body.cx-tl #log .tool.cx-shell > .tool-body::before {
