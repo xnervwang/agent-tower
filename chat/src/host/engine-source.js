@@ -497,10 +497,12 @@ function createEngineSource(agent, deps) {
     if (typeof deps.fork !== 'function' || !r || r.parentId) return false;
     try { return deps.backend.canFork(String(r.id)) === true; } catch (_) { return false; }
   };
-  /* Codex's temporary conversations (docs/protocol.md, Temporary conversations): started from the list's hourglass,
-     marked on their tab (deps.temporary, src/host/temporary.js), and deleted by the engine (deleteTemporary) once Agent
-     Tower asks, with their plans and those of their subagents. */
-  const temps = () => { try { return agent.engine === 'codex' && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; } };
+  /* Codex's and Claude Code's temporary conversations (docs/protocol.md, Temporary conversations): started from the
+     list's hourglass, marked on their tab (deps.temporary, src/host/temporary.js), and deleted by the engine
+     (deleteTemporary) once Agent Tower asks, with their plans and, for Codex, those of their subagents. */
+  const temps = () => {
+    try { return (agent.engine === 'codex' || agent.engine === 'claude') && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; }
+  };
   const canTemp = () => { const t = temps(); try { return !!t && t.supported() === true; } catch (_) { return false; } };
   async function removeTemporary(id) {
     const t = temps();
@@ -509,11 +511,12 @@ function createEngineSource(agent, deps) {
     if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
     let e = null;
     try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
-    if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: 'Not deleted: Codex has not started in this window yet.' };
+    if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${agent.label} has not started in this window yet.` };
     const r = (await e.deleteTemporary(id)) || {};
     const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
     if (outcome === 'done') {
-      for (const x of [id, ...(Array.isArray(r.children) ? r.children : [])]) {
+      /* Claude Code's engine deletes the plan files with the conversation, as it does for any it deletes. */
+      for (const x of agent.engine === 'codex' ? [id, ...(Array.isArray(r.children) ? r.children : [])] : []) {
         try { removeThreadPlan(String(x), planDir()); } catch (err) { log(`could not delete the plan files of ${x}: ${(err && err.message) || err}`); }
       }
       if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }

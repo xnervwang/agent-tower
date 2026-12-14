@@ -341,7 +341,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'new-temp-id'; }, isChatTab: () => false, sessionOfUri: () => '',
       folders: () => ['/w'], log: () => {}, env: {}, home: tempHome });
     const cx = regs.find((x) => x.id === 'codex'), cc = regs.find((x) => x.id === 'claude-code');
-    eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false], 'the Codex source starts temporary conversations while this window keeps them; the Claude Code source does not');
+    eq([cx.features.includes('temporary'), cc.features.includes('temporary')], [true, false],
+      'the Codex source starts temporary conversations while this window keeps them; the Claude Code source, for which it keeps none here, does not');
     const made = (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0];
     eq([made, created, answered], [{ sessionId: 'new-temp-id', outcome: 'done', reason: '' }, [['codex', 'tab', { temporary: true }]], ['new-temp-id']],
       'a temporary one starts as such and is registered once its id is known');
@@ -353,6 +354,39 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     supported = false;
     eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
       'while this window keeps no temporary conversations, the source offers none');
+  }
+
+  /* ── Claude Code's temporary conversations, as Codex's ── */
+  {
+    const TEMP = 'c1a0d000-1111-4222-8333-444455557001', PLAIN = 'c1a0d000-1111-4222-8333-444455557002';
+    const tempHome = tmp('claude-temp-home');
+    const tempPlans = path.join(tempHome, '.claude', 'plugins', 'data', 'agent-work-plan-agent-tower');
+    fs.mkdirSync(tempPlans, { recursive: true });
+    fs.writeFileSync(path.join(tempPlans, `${TEMP}.json`), '{}');
+    let up = false;
+    const answered = [], created = [], deleted = [], forgot = [];
+    const records = { supported: () => true, registered: (id) => id === TEMP, answered: (id) => answered.push(id) };
+    const stub = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'claude', engines: () => [],
+      engine: (e) => (up && e === 'claude' ? { deleteTemporary: async (id) => { deleted.push(id); return { sessionId: id, outcome: 'done', reason: '', gone: false, children: [], removed: [`projects/-w/${id}.jsonl`] }; } } : null) };
+    const regs = [];
+    registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
+      temporary: (engine) => (engine === 'claude' ? records : null), forget: (id) => forgot.push(id),
+      open: async () => true, create: async (engine, where, opts) => { created.push([engine, where, opts || null]); return 'c1a0d000-1111-4222-8333-444455557003'; },
+      isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {}, env: {}, home: tempHome });
+    const cc = regs.find((x) => x.id === 'claude-code');
+    const { capsOf } = require(path.join(root, 'src', 'session-list.js'));
+    eq([cc.features.includes('temporary'), capsOf(cc).temporary], [true, ['tab', 'sidebar']],
+      'the Claude Code source starts temporary conversations too, and the list offers its hourglass where it starts conversations');
+    const made = (await cc.runSessionAction('create', [], { where: 'sidebar', temporary: true })).results[0];
+    eq([made.outcome, created, answered], ['done', [['claude', 'sidebar', { temporary: true }]], ['c1a0d000-1111-4222-8333-444455557003']],
+      'one starts as temporary and is registered once its id is known');
+    const early = (await cc.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
+    eq([early.outcome, early.reason], ['refused', 'Not deleted: Claude Code has not started in this window yet.'], 'before its engine runs here, the refusal names Claude Code');
+    up = true;
+    const plain = (await cc.runSessionAction('delete', [PLAIN], { temporary: true })).results[0];
+    const gone = (await cc.runSessionAction('delete', [TEMP], { temporary: true })).results[0];
+    eq([plain.outcome, gone, deleted, forgot, fs.existsSync(path.join(tempPlans, `${TEMP}.json`))], ['refused', { sessionId: TEMP, outcome: 'done', reason: '' }, [TEMP], [TEMP], true],
+      'deleting is refused for one that is not temporary, and otherwise left to the engine, which removes the plan files itself; this window forgets it');
   }
 
   /* ── the commands in the manifest ── */
