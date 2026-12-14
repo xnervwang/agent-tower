@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 
-module.exports = async ({ eq, ok, tmp, wait, root }) => {
+module.exports = async ({ eq, tmp, wait, root }) => {
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
   const { fakeProgram } = require('./96b-engine-claude.js');
@@ -106,10 +106,10 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
       const w = S.watchOpen({ env: { CLAUDE_CONFIG_DIR: config }, onChange: () => { heard += 1; }, everyMs: 100, alive: (pid) => live.has(pid) });
       try {
         fs.writeFileSync(path.join(config, 'sessions', '4242.json'), JSON.stringify({ pid: 4242, sessionId: ID(2), status: 'idle' }));
-        ok(await until(() => heard >= 1, 5000), 'a record written is heard');
+        eq(await until(() => heard >= 1, 5000), true, 'a record written is heard');
         const before = heard;
         live.delete(4242);
-        ok(await until(() => heard > before, 5000), 'a process that stopped without removing its record is heard');
+        eq(await until(() => heard > before, 5000), true, 'a process that stopped without removing its record is heard');
         const after = heard;
         await wait(400);
         eq(heard, after, 'nothing more while nothing changes');
@@ -123,7 +123,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
     /* With FAKE_WINDOW its settings name the model with that context-window suffix, as get_settings' `effective` does. */
     const source = fakeProgram.toString().replace('streamText(msgId, 0, `echo: ${text}`);', 'if (text.startsWith(\'/model \')) model = text.slice(7).trim();\n    streamText(msgId, 0, `echo: ${text}`);')
       .replace("ok({ effective: {}, sources: [], applied:", "ok({ effective: process.env.FAKE_WINDOW ? { model: model + process.env.FAKE_WINDOW } : {}, sources: [], applied:");
-    ok(source.includes('model = text.slice(7)') && source.includes('FAKE_WINDOW ?'), 'the stand-in takes /model and names a window');
+    eq([source.includes('model = text.slice(7)'), source.includes('FAKE_WINDOW ?')], [true, true], 'the stand-in takes /model and names a window');
     fs.writeFileSync(fake, `'use strict';\n(${source})();\n`);
     const config = tmp('sess-config');
     const sdir = path.join(config, 'sessions');
@@ -159,7 +159,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
         c.abort();
         await withTimeout(done, 20000, 'the turn');
         const after = await row();
-        ok(after.lastReplyAt > Date.parse('2026-12-05T10:00:02.000Z'), 'once the turn has ended, the row\'s last reply is its end');
+        eq(after.lastReplyAt > Date.parse('2026-12-05T10:00:02.000Z'), true, 'once the turn has ended, the row\'s last reply is its end');
         /* A terminal that has it open too: two processes. */
         const k = kid();
         fs.writeFileSync(path.join(sdir, `${k.pid}.json`), JSON.stringify({ pid: k.pid, sessionId: id, kind: 'interactive', entrypoint: 'cli', cwd, status: 'idle', startedAt: Date.now() - 2000 }));
@@ -194,7 +194,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
         const text = events.filter((e) => e.type === 'text').map((e) => e.delta || e.text || '').join('');
         eq([typed, /TERMINAL-B/.test(text), events.filter((e) => e.type === 'turnStart').length, events.filter((e) => e.type === 'turnEnd').length, c.status],
           [['from the terminal'], true, 1, 1, 'idle'], 'the turn comes as the replay gives it, after the ones the conversation had shown');
-        ok(base.filter((e) => e.type === 'turnStart').length === 1, 'the replay it opened with had the first turn alone');
+        eq(base.filter((e) => e.type === 'turnStart').length, 1, 'the replay it opened with had the first turn alone');
         eq(await c.catchUp(), 0, 'a turn is given once');
         c.dispose();
       }
