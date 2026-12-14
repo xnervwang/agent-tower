@@ -1236,6 +1236,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     let off = [];
     try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }
     this.post({ type: 'parts', off: (Array.isArray(off) ? off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)) });
+    /* The conversation, for what the page's right-click menu does on it (chat/index.js). */
+    this.post({ type: 'menuOf', id: this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '' });
     /* The words the working line starts with (view.workingVerbs(engine), chat/src/host/working-verbs.js). */
     if (this.view && typeof this.view.workingVerbs === 'function') {
       let verbs = [];
@@ -1273,6 +1275,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const again = new Set(Array.isArray(fresh) ? fresh : []);
     return Promise.all(refs.map((r) => this.resolveFile(r, again.has(r)).then((file) => ({ path: r, ok: !!file }), () => ({ path: r, ok: false }))))
       .then((results) => this.post({ type: 'paths', results }));
+  }
+
+  /* Reveal in Explorer View from the page's right-click menu on a link to a file. */
+  async revealFile(ref) {
+    const file = fileRef(ref) ? await this.resolveFile(fileRef(ref), true) : '';
+    if (!file) throw new Error(`${ref || 'That file'} is not there any more.`);
+    await this.vscode.commands.executeCommand('revealInExplorer', this.vscode.Uri.file(file));
+  }
+
+  /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
+  quote(text) {
+    if (typeof text === 'string' && text.trim()) this.post({ type: 'quote', text: text.slice(0, 20000) });
   }
 
   async openFile(ref, line, col) {

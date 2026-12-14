@@ -1017,6 +1017,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return 'done';
   }
 
+  /* Add to Group from a chat page's menu (src/host.js addToGroup): the groups but one the conversation is in already,
+     and New Group last, which asks for a name and makes a group of the conversation as New Group from Conversation does. */
+  const NEW_GROUP = '\0new';
+  async function addToGroupFrom(sourceId, sessionId) {
+    const k = keyOf(sourceId, sessionId);
+    const r = rows.get(k);
+    if (!r) return 'gone';
+    if (host.trusted && !host.trusted()) return 'refused';
+    const rec = store.record(sourceId, sessionId);
+    if (rec.archived) return 'archived';
+    const items = [...store.groups().filter((g) => g.id !== rec.group).map((g) => ({ label: g.name, id: g.id })), { label: '$(add) New Group...', id: NEW_GROUP }];
+    const pick = await vscode.window.showQuickPick(items, { title: `Add "${r.title || r.sessionId}" to Group`, placeHolder: 'Pick a group' });
+    if (!pick) return 'cancelled';
+    if (pick.id !== NEW_GROUP) return act('addToGroup', [k], pick.id);
+    const name = await vscode.window.showInputBox({ title: 'New Group', prompt: 'Name of the new group', value: 'New group',
+      validateInput: (v) => (String(v || '').trim() ? null : 'Enter a name.') });
+    if (name === undefined || !String(name).trim()) return 'cancelled';
+    const made = await act('newGroupFrom', [k]);
+    if (made && made.renameGroup && store.renameGroup(made.renameGroup, String(name).trim())) schedule(0);
+    return made && made.renameGroup ? 'done' : 'full';
+  }
+
   async function groupAct(name, groupId, pick) {
     if (host.trusted && !host.trusted()) return 'refused';
     const order = store.groups();
@@ -1344,7 +1366,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
     renameGroup: (id, name) => { if (store.renameGroup(id, name)) schedule(0); },
     moveTo: (keys, groupKey) => {
       if (host.trusted && !host.trusted()) return;

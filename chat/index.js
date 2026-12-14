@@ -1621,6 +1621,46 @@ function start(context, log, gate, channel, core) {
     /* From a chat tab's context menu, which passes that tab (and the selected tabs), and the chat page's, which acts on
        the tab in front: the tab and the conversation's row in the session list show it unread until the user looks at
        it again. */
+    /* The page's right-click menu on a link or on words selected in a reply: `ctx` is the page's data-vscode-context
+       (chat.js menuContext), naming the conversation and what the menu was opened on. */
+    vscode.commands.registerCommand(`${brand.prefix}.copyLink`, async (ctx) => {
+      const link = ctx && typeof ctx.link === 'string' ? ctx.link : '';
+      if (!link) return false;
+      await vscode.env.clipboard.writeText(link);
+      return true;
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.openLinkInBrowser`, async (ctx) => {
+      const link = ctx && typeof ctx.link === 'string' && /^https?:\/\//i.test(ctx.link) ? ctx.link : '';
+      if (!link) return false;
+      /* VS Code's integrated browser where it has one, else the Simple Browser, else the system's. */
+      for (const [cmd, ...args] of [['workbench.action.browser.open', link], ['simpleBrowser.show', link]]) {
+        try { await vscode.commands.executeCommand(cmd, ...args); return true; } catch (_) { /* not in this VS Code */ }
+      }
+      return vscode.env.openExternal(vscode.Uri.parse(link));
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.path !== 'string' || !ctx.path) return false;
+      try { await panel.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+    }),
+    vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
+      const panel = ctx && typeof ctx.agentTowerChatSession === 'string' ? manager.panelOf(ctx.agentTowerChatSession) : null;
+      if (!panel || typeof ctx.text !== 'string') return false;
+      panel.quote(ctx.text);
+      return true;
+    }),
+    /* Add to Group from the page's own menu or the Command Palette: the conversation goes into a group of the
+       Conversations list (src/host.js addToGroup). */
+    vscode.commands.registerCommand(`${brand.prefix}.addToGroup`, async (arg) => {
+      const id = arg && typeof arg.agentTowerChatSession === 'string' && arg.agentTowerChatSession ? arg.agentTowerChatSession : conversationOf(arg);
+      if (!id || !core || typeof core.addToGroup !== 'function') return false;
+      const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+      const r = await core.addToGroup(source, id);
+      if (r === 'gone') tell('This conversation is not in the Conversations list.');
+      else if (r === 'archived') tell('An archived conversation cannot go into a group. Unarchive it first.');
+      else if (r === 'refused') tell('Groups change only in a trusted workspace.');
+      return r === 'done';
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.markUnread`, async (arg, selected) => {
       const ids = unreading.chosen(arg, selected, conversationOf);
       if (!ids.length) return false;

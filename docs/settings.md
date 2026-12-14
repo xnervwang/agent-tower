@@ -124,6 +124,11 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Add to Group...** | yes, with a chat tab in front | The chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Copy Link** | no | The chat page's right-click menu on a link | [Chat pages](chat.md#commands) |
+| **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
+| **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
+| **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |
 | **Archive Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page | [Chat pages](chat.md#commands) |
 | **Set Goal...** | yes, with a chat tab in front | `/goal <objective>` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |

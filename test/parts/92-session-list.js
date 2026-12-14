@@ -497,6 +497,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     codex.made = 'new-one';
     await list.groupAct('newInGroup', made.renameGroup, 'codex');
     eq([codex.calls.pop(), rec('new-one').group === made.renameGroup], [['create', [], { where: 'tab' }], true], 'a new conversation started for a group goes into it, found by the id the source returns');
+    /* Add to Group from a chat page's menu: the groups but its own, then New Group..., which is named first. */
+    {
+      const picks = [];
+      let answer = null;
+      let named;
+      t.vscode.window.showQuickPick = async (items, opts) => { picks.push([items.map((x) => x.id), opts.title, items.map((x) => x.label)]); return answer ? answer(items) : undefined; };
+      t.vscode.window.showInputBox = async () => named;
+      await list.refresh();
+      answer = (items) => items.find((x) => x.id === made.renameGroup);
+      eq([await list.addToGroupFrom('codex', 'b'), rec('b').group === made.renameGroup, picks[0][1]], ['done', true, 'Add "B" to Group'],
+        'a group picked takes the conversation, as the row menu\'s Add to Group does');
+      answer = (items) => items[items.length - 1];
+      named = '  Parsers ';
+      await list.addToGroupFrom('codex', 'b');
+      const parsers = list.store().groups().find((g) => g.name === 'Parsers');
+      eq([picks[1][0].includes(made.renameGroup), picks[1][2][picks[1][2].length - 1], !!parsers && rec('b').group === parsers.id], [false, '$(add) New Group...', true],
+        'the group it is in is not offered; New Group... makes one of it, with the name given');
+      named = undefined;
+      const groupsBefore = list.store().groups().length;
+      eq([await list.addToGroupFrom('codex', 'b'), list.store().groups().length], ['cancelled', groupsBefore], 'no name, no group');
+      answer = null;
+      eq([await list.addToGroupFrom('codex', 'b'), await list.addToGroupFrom('codex', 'zz')], ['cancelled', 'gone'], 'nothing picked; one the list does not show');
+      await list.act('archive', [k('b')]);
+      eq(await list.addToGroupFrom('codex', 'b'), 'archived', 'an archived one is not put in a group');
+    }
     list.dispose();
   }
 

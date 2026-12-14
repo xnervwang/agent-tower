@@ -634,6 +634,14 @@ function start(context, log, opts = {}) {
       if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
       try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
     },
+    /* For Agent Tower's own chat pages too: Add to Group from a chat page's menu, the group picked from this window's
+       session list's groups, or a new one named then (session-list.js addToGroupFrom). Resolves to 'done', 'cancelled',
+       'archived', 'refused', 'full', 'gone' or 'failed'; never rejects. */
+    async addToGroup(sourceId, sessionId) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      if (!id || typeof sessionId !== 'string' || !sessionId || closing || !views || !views.sessionList || typeof views.sessionList.addToGroupFrom !== 'function') return 'gone';
+      try { return await views.sessionList.addToGroupFrom(id, sessionId); } catch (e) { say(`add to group: ${(e && e.message) || e}`); return 'failed'; }
+    },
     /* For Agent Tower's own chat pages too: their history list. snapshot() gives the rows of this window's session list
        (src/session-history.js), or null without the views; onDidChange fires when they may differ; open(key, where) does
        what the row menu's Open in Sidebar or Open in Tab does, and archive(key) what its Archive does. Neither rejects. */

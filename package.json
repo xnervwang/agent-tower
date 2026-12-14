@@ -248,6 +248,31 @@
         "icon": "$(repo-forked)"
       },
       {
+        "command": "agentTower.chat.copyLink",
+        "title": "Copy Link",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openLinkInBrowser",
+        "title": "Open in Integrated Browser",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.revealLink",
+        "title": "Reveal in Explorer View",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.quoteSelection",
+        "title": "Quote Reply Text",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.addToGroup",
+        "title": "Add to Group...",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.markUnread",
         "title": "Mark as Unread",
         "category": "Agent Tower"
@@ -617,6 +642,26 @@
       ],
       "commandPalette": [
         {
+          "command": "agentTower.chat.addToGroup",
+          "when": "activeCustomEditorId == agentTower.chat.chat && !agentTower.alone && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.copyLink",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.openLinkInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.revealLink",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.quoteSelection",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversationFromPage",
           "when": "false"
         },
@@ -943,6 +988,31 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "agentTower.chat.openLinkInBrowser",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPage",
+          "group": "0_link@1"
+        },
+        {
+          "command": "agentTower.chat.revealLink",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatFile",
+          "group": "0_link@1"
+        },
+        {
+          "command": "agentTower.chat.copyLink",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatLink",
+          "group": "0_link@2"
+        },
+        {
+          "command": "agentTower.chat.quoteSelection",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected",
+          "group": "2_reply@1"
+        },
+        {
+          "command": "agentTower.chat.addToGroup",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && !agentTowerChatLink && !agentTower.alone",
+          "group": "1_agentTower.chat@4"
+        },
         {
           "command": "agentTower.chat.forkConversation",
           "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canFork",
