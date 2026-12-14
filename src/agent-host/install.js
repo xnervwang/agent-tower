@@ -66,6 +66,11 @@ const COPIED = Object.freeze([
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
   'chat/media/codex-settings.js',
+  /* What the OpenCode engine requires to stop the commands a conversation left running (agent-stop.js stopSession). */
+  'chat/src/host/agent-stop.js',
+  'chat/src/host/agent-map.js',
+  'chat/src/host/plan-asks.js',
+  'chat/src/host/detached.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
      context) the host loads beside the Claude engine. */
   'chat/src/claude-workplan',

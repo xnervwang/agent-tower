@@ -268,11 +268,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const rec7 = await until(() => { const r = host.records.get(`opencode:${c7.id}`); return r && r.conv.status === 'waiting' ? r : null; }, 3000);
     const atDispose = [];
     if (rec7) { const own = rec7.conv.dispose; rec7.conv.dispose = function dispose(...a) { atDispose.push(this.status); return own.apply(this, a); }; }
+    /* What conversations left running in the background is stopped with them: each command its events reported, where
+       its engine stops them one by one, and all at once where its engine can; a `claude --bg` session goes on. */
+    const c8 = await w2.createSession(base, {});
+    await c8.history();
+    await c8.send('leave');
+    await c8.send(`emit ${JSON.stringify([{ type: 'background', id: 'job1', kind: 'session', title: 'claude --bg', status: 'running' }])}`);
+    const rec8 = host.records.get(`opencode:${c8.id}`);
+    const leftStopped = [];
+    let allStopped = 0;
+    if (rec8) rec8.conv.stopBackground = async (id) => { leftStopped.push(id); return { ok: true, said: '' }; };
+    if (rec7) rec7.conv.stopAllBackground = async () => { allStopped++; return { ok: true, said: '' }; };
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
     eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
     await until(() => exited === 1, 8000);
     eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
+    eq([leftStopped, allStopped], [['detached:901:1'], 1],
+      'the command a conversation left running is stopped through its engine before the host goes, and all of them at once where the engine can; its claude --bg session is not');
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
