@@ -178,8 +178,8 @@ test("a Claude Code or OpenCode conversation's subagent card opens its details, 
   assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : 'Working',/);
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], true\)/, 'the prompt shows open, as on the Claude Code panel');
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:tools`, `Tool calls \(\$\{tools\.length\}\)`, \[list\], true\)/);
-  assert.match(PAGE, /const show = el\('button', 'map-act map-show', 'Show in conversation'\);/);
-  assert.match(PAGE, /const row = e\.target\.closest\('\.map-card, \.map-show'\);/, 'which shows its call in the conversation, as a click on the card did');
+  assert.doesNotMatch(PAGE, /Show in conversation/, 'no button of its own to show its call, as on the Claude Code panel');
+  assert.match(PAGE, /const row = e\.target\.closest\('\.map-card'\);/, 'a card without details shows its call in the conversation');
 });
 
 test('in a subagent\'s details Esc and the back button go back to the list, and the map opens again on its list', () => {
