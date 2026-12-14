@@ -64,13 +64,14 @@ test('lockEditorGroups: off, a new conversation opens in the first group; on, as
   assert.deepStrictEqual([opened.pop(), locks()], [2, 2], 'the next one joins that group of chats, locked again, which leaves a locked group locked');
 });
 
-test('the new group is locked once the window\'s tabs show the chat tab in it, which may come after vscode.openWith resolved', async () => {
+test('the new group is locked also when the window\'s tabs show the chat tab only after vscode.openWith resolved', async () => {
   control.groups.splice(1);
   control.groups[0].tabs = [];
   control.setTabs([{ label: 'b.txt', input: new vscode.TabInputText(vscode.Uri.file('/w/b.txt')) }]);
   control.groups[0].isActive = true;
+  /* The groups the extension knew of when it locked: VS Code locks its own active group, the new one. */
   const lockedWith = [];
-  control.state.handlers['workbench.action.lockEditorGroup'] = () => { lockedWith.push(control.groups.find((g) => g.isActive).viewColumn); };
+  control.state.handlers['workbench.action.lockEditorGroup'] = () => { lockedWith.push(control.groups.length); };
   /* The editor opens in a new group to the right, and the extension hears of the group and its tab a moment later. */
   const columns = [];
   control.state.handlers['vscode.openWith'] = (uri, viewType, opts) => {
@@ -86,5 +87,6 @@ test('the new group is locked once the window\'s tabs show the chat tab in it, w
     }, 150);
   };
   await control.state.handlers['agentTower.chat.newConversation']();
-  assert.deepStrictEqual([columns[0], lockedWith], [vscode.ViewColumn.Beside, [2]], 'beside the file, and the group of the chat tab is the one locked, not the group with the file');
+  assert.deepStrictEqual([columns[0], lockedWith], [vscode.ViewColumn.Beside, [1]], 'beside the file, and locked before the extension knew of the new group');
+  await new Promise((r) => setTimeout(r, 300));
 });

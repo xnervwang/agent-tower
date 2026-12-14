@@ -1479,9 +1479,8 @@ function start(context, log, gate, channel, core) {
     editor.reopen(id);
     return true;
   }
-  /* Locks the group the new tab of `id` went into, when it is the active one and holds chat tabs alone, so that files
-     open in the others (agentTower.chat.lockEditorGroups); once the window's tabs show the tab there
-     (src/host/chat-group.js lockChatGroup). */
+  /* Locks the group the new tab of `id` went into, so that files open in the others (agentTower.chat.lockEditorGroups),
+     also before the window's tabs show the tab (src/host/chat-group.js lockChatGroup). */
   async function lockChatGroup(id) {
     await lockGroupOf(vscode, (t) => ap.isChatTab(t), (t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id, { log });
   }
