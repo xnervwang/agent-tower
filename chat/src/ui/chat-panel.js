@@ -219,8 +219,8 @@ async function branchesIn(cwd) {
   return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
 }
 
-/* Codex's page's questions about the goal. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal', resume: 'Resume paused goal?', resumeGo: 'Resume goal' });
+/* Codex's page's question before a goal takes the place of another. */
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -231,6 +231,8 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const codexFiles = require('../host/codex-files');
+const { followUpModeOf } = require('../host/codex-settings');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -611,6 +613,8 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-messages.css')}">
+<link rel="stylesheet" href="${media('codex-chrome.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -663,6 +667,9 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-messages.js')}"></script>
+<script src="${media('codex-cmds.js')}"></script>
+<script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 ${md}
@@ -715,14 +722,11 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
-    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
-       resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
-       paused while the page is open (its bar's Pause, or the model) is not. */
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
+       about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
       const g = ev.goal;
       if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
-      else if (g && this.ready && !this.goalSeen) this.askResumeGoal(g);
-      if (this.ready) this.goalSeen = true;
     }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
@@ -1375,6 +1379,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   async openFile(ref, line, col) {
+    if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
@@ -1494,6 +1499,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || this.disposed) return;
     if (this.onPage) { try { this.onPage(); } catch (_) { /* the caller's */ } }
+    if (this.conversation && this.conversation.engine === 'codex' && codexFiles.onMessage(this, msg)) return;
     switch (msg.type) {
       case 'alive':
         break;
@@ -1530,7 +1536,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postReadOnly();
         this.postParent();
         this.startProgram();
-        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
@@ -1919,16 +1924,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     await c.setGoal({ objective: text, status: 'active' });
   }
 
-  /* Once per page, for a conversation whose goal is paused: Codex's own page asks whether to resume it. */
-  askResumeGoal(goal) {
-    if (this.goalAsked || !goal || goal.status !== 'paused' || typeof this.conversation.resumeGoal !== 'function') return;
-    this.goalAsked = true;
-    const w = this.vscode.window;
-    if (!w || typeof w.showInformationMessage !== 'function') return;
-    Promise.resolve(w.showInformationMessage(GOAL_ASKS.resume, { modal: true, detail: String(goal.objective || '') }, GOAL_ASKS.resumeGo))
-      .then((pick) => (pick === GOAL_ASKS.resumeGo ? this.conversation.resumeGoal() : undefined)).catch((err) => this.showError(err));
-  }
-
   agentName() {
     const e = this.conversation && this.conversation.engine;
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
@@ -1940,7 +1935,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   followUpMode() {
-    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+    try { return followUpModeOf(this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode')); } catch (_) { return 'queue'; }
   }
 
   /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */
@@ -2113,10 +2108,11 @@ function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
 }
 
-/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
+   conversation that did not open (src/host/resume-failed.js). */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, ownColor, reviewBranches, branchesIn, contextEventOf };

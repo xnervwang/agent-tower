@@ -334,6 +334,15 @@ test('an open conversation that reports no title of its own keeps the title the 
   const fresh = control.panel();
   await open(provider, uriOf(A, ''), fresh);
   assert.strictEqual(fresh.title, 'New conversation', 'with nothing known it is a new conversation');
+  fresh.dispose();
+  /* A Codex conversation before it has a title is named as Codex's own tab is; with its title, that one. */
+  provider.deps.engineOf = (id) => (id === A ? 'codex' : '');
+  provider.deps.label = (s) => s.title;
+  const codex = control.panel();
+  await open(provider, uriOf(A, ''), codex);
+  assert.strictEqual(codex.title, 'Codex');
+  convs[convs.length - 1].fire({ type: 'title', title: 'Import bank statements' });
+  assert.strictEqual(codex.title, 'Import bank statements');
 });
 
 test('a tab that shows the history of a conversation another program has open takes the title the window learns for it', async () => {

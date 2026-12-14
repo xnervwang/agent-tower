@@ -1,0 +1,329 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How a Codex conversation's page draws the messages and replies that Codex's own panel draws its own way: a reply's
+ * link to a file (its file's icon and "(line N)"), inline code that is not a link, a reply's images as small pictures
+ * side by side and their larger view, images turned off as "[Image]", a message that set a goal (/goal <objective>)
+ * as its objective, and a long paste that goes with the message as a file of its own. The functions with no DOM are
+ * for the tests; create() gives the page (media/chat.js) what it calls. The page loads this as window.CodexMessages
+ * before chat.js, and uses it only in a Codex conversation.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CodexMessages = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  /* Codex's panel's file names and extensions of code, which it labels with a line even at line 1. */
+  const CODE_NAMES = new Set(['.env', '.env.example', '.env.local', '.gitignore', '.npmrc', '.prettierignore', '.prettierrc', 'dockerfile', 'makefile', 'requirements.txt']);
+  const CODE_EXTS = new Set(['bash', 'c', 'cc', 'cfg', 'conf', 'cpp', 'css', 'cxx', 'go', 'h', 'har', 'hh', 'hpp', 'htm', 'html', 'hxx', 'ini', 'ipynb', 'java', 'js',
+    'json', 'json5', 'jsonl', 'jsx', 'less', 'lock', 'm', 'mjs', 'mts', 'php', 'phtml', 'ps1', 'py', 'pyi', 'rb', 'rs', 'sass', 'scss', 'sh', 'sql', 'toml', 'ts', 'tsx',
+    'vue', 'webmanifest', 'xhtml', 'xml', 'yaml', 'yml', 'zsh']);
+  /* Extensions longer than four letters that Codex's panel still takes for a file's. */
+  const LONG_EXTS = new Set(['asciidoc', 'backup', 'bundle', 'config', 'deploy', 'design', 'docbook', 'dockerfile', 'dockerignore', 'editorconfig', 'eslintignore',
+    'gitattributes', 'gitignore', 'gitkeep', 'gradle', 'graphqls', 'ignore', 'ipynb', 'keynote', 'lockfile', 'markdown', 'markup', 'matlab', 'mkdocs', 'module',
+    'notebook', 'npmignore', 'output', 'parquet', 'pickle', 'policy', 'postcssrc', 'prettierignore', 'python', 'readme', 'schema', 'shader', 'sqlite', 'sqlite3',
+    'storyboard', 'styles', 'target', 'terraform', 'webpackrc', 'workspace', 'xcodeproj', 'yarnlock']);
+  /* The codicon a file link starts with, by the file's extension; a folder's, and any other file's. */
+  const ICONS = Object.freeze({ py: 'python', pyi: 'python', ipynb: 'python', json: 'json', json5: 'json', jsonl: 'json', md: 'markdown', markdown: 'markdown',
+    rb: 'ruby', go: 'go', sh: 'terminal-bash', bash: 'terminal-bash', zsh: 'terminal-bash', png: 'file-media', jpg: 'file-media', jpeg: 'file-media', gif: 'file-media',
+    webp: 'file-media', svg: 'file-media', pdf: 'file-pdf', zip: 'file-zip', gz: 'file-zip', tgz: 'file-zip', tar: 'file-zip' });
+  const FOLDER_ICON = 'folder';
+  const FILE_ICON = 'file';
+  const CODE_ICON = 'file-code';
+  /* Codex's panel's words in its larger view of an image, and for an image turned off. */
+  const CLOSE_IMAGE = 'Close image preview';
+  const IMAGE_OFF = '[Image]';
+  /* A paste this long goes with the message as a file, as in Codex's panel, under this name. */
+  const PASTE_ATTACH_CHARS = 5000;
+  const PASTE_NAME = 'Pasted text.txt';
+  const PASTE_TITLE = 'Pasted text';
+  const PASTE_SHOW = 'Show in text field';
+  const PASTE_ADDING = 'Adding pasted text\u2026';
+  const PASTE_REMOVE = 'Remove pasted text attachment';
+  const PASTE_PREVIEW_CHARS = 80;
+
+  const basename = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || String(p || '');
+
+  /* The objective of a message that set a goal in Codex's panel ("/goal <objective>"), or '' for any other text. */
+  function goalObjective(text) {
+    const m = /^\/goal[ \t]+(\S[\s\S]*)$/i.exec(String(text == null ? '' : text).trim());
+    return m ? m[1].trim() : '';
+  }
+  /* A user message as the page draws it: one that set a goal shows its objective, marked as a goal. */
+  function userItem(item) {
+    if (!item || item.kind !== 'user' || item.supervisor || item.sender) return item;
+    const objective = goalObjective(item.text);
+    return objective ? { ...item, text: objective, goal: true } : item;
+  }
+
+  /*
+   * Where a link's address or words point in a file, as Codex's panel reads them: { path, line, col, endLine } with 0 for
+   * none, from :line, :line:col, :line-end, #Lline, #LlineCcol or #Lline-Lend at its end; null for an empty one.
+   */
+  function locationOf(text) {
+    let p = String(text == null ? '' : text).trim();
+    if (!p) return null;
+    let line = 0, col = 0, endLine = 0;
+    const hash = /#L(\d{1,7})(?:C(\d{1,5}))?(?:-L?(\d{1,7})(?:C\d{1,5})?)?$/.exec(p);
+    if (hash) {
+      line = Number(hash[1]); col = Number(hash[2]) || 0; endLine = Number(hash[3]) || 0;
+      p = p.slice(0, hash.index);
+    } else {
+      const at = /:(\d{1,7})(?::(\d{1,5}))?(?:-(\d{1,7}))?$/.exec(p);
+      if (at && at.index > 0 && !/^[A-Za-z]$/.test(p.slice(0, at.index))) {
+        line = Number(at[1]); col = Number(at[2]) || 0; endLine = Number(at[3]) || 0;
+        p = p.slice(0, at.index);
+      }
+    }
+    return { path: p, line, col, endLine: endLine && endLine !== line ? endLine : 0 };
+  }
+  /* "line 3", "lines 3-5", "line 3, column 4" as Codex's panel writes a location, or ''. */
+  function locationText(ref) {
+    if (!ref || !(ref.line > 0)) return '';
+    const parts = [ref.endLine > 0 && ref.endLine !== ref.line ? `lines ${ref.line}-${ref.endLine}` : `line ${ref.line}`];
+    if (ref.col > 0) parts.push(`column ${ref.col}`);
+    return parts.join(', ');
+  }
+  const extOf = (name) => {
+    const m = /(?:^|[\\/])[^\\/]+\.(?!\d+$)([^\\/.]+)$/i.exec(String(name || ''));
+    return m ? m[1] : '';
+  };
+  /* Whether `text` reads as a file's path rather than words, as Codex's panel decides when a link's words name its
+     file: a location at its end, or a name with an extension that is short or one it knows. */
+  function looksLikeFile(text) {
+    const ref = locationOf(text);
+    if (!ref) return false;
+    const p = ref.path;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p) || /^www\./i.test(p) || /^(mailto|tel):/i.test(p)) return false;
+    if (ref.line > 0) return true;
+    const ext = extOf(p);
+    if (!ext) return false;
+    if (/[\\/]/.test(p)) return true;
+    if (/^[A-Za-z_$][\w.$]*\(\)$/.test(p) || (/[a-z]/.test(ext) && /[A-Z]/.test(ext.slice(1)))) return false;
+    const e = ext.toLowerCase();
+    return e.length <= 4 || LONG_EXTS.has(e);
+  }
+  /* Whether two paths name one file, one of them perhaps relative to the other's folder. */
+  function samePath(a, b) {
+    const x = String(a || '').replace(/\\/g, '/').replace(/\/+$/, '');
+    const y = String(b || '').replace(/\\/g, '/').replace(/\/+$/, '');
+    return !!x && !!y && (x === y || y.endsWith(`/${x}`) || x.endsWith(`/${y}`));
+  }
+
+  /*
+   * The words of a reply's link to a file, as Codex's panel writes them: `label` is what the reply wrote, `href` where
+   * it points, `target` the { path, line, col } the page opens (media/chat.js linkFile). A link whose words are its
+   * address, or none, is the file's name with its location ("budget.py (line 3)"); one whose words name the file gets
+   * the location after them; other words keep theirs, with the location after them ("the limits (line 5)").
+   */
+  function fileLinkText(label, href, target) {
+    const raw = String(label == null ? '' : label).trim();
+    const words = /^`[^`]+`$/.test(raw) ? raw.slice(1, -1) : raw;
+    const at = locationOf(href) || { path: '', line: 0, col: 0, endLine: 0 };
+    const ref = { path: (target && target.path) || at.path, line: (target && target.line) || at.line, col: (target && target.col) || at.col, endLine: at.endLine };
+    const where = locationText(ref);
+    const suffix = where ? ` (${where})` : '';
+    const full = ref.path + suffix;
+    if (!words || words === String(href || '').trim() || words === full) return basename(ref.path) + suffix;
+    if (!suffix) return words;
+    const said = locationOf(words);
+    if (said && samePath(said.path, ref.path)) return looksLikeFile(words) ? said.path + suffix : (words.endsWith(suffix) ? words : words + suffix);
+    return words.endsWith(suffix) ? words : words + suffix;
+  }
+  /* The codicon in front of a link to `path`: a folder's when it ends in a slash, else by its extension. */
+  function fileIcon(path) {
+    const p = String(path || '');
+    if (/[\\/]$/.test(p)) return FOLDER_ICON;
+    const name = basename(p).toLowerCase();
+    const ext = extOf(name).toLowerCase();
+    if (ICONS[ext]) return ICONS[ext];
+    return CODE_NAMES.has(name) || CODE_EXTS.has(ext) ? CODE_ICON : FILE_ICON;
+  }
+  /* The hover text of a file link: the path and its location, as Codex's panel shows it. */
+  function fileLinkTitle(target) {
+    const where = locationText({ line: target && target.line, col: target && target.col });
+    return `${(target && target.path) || ''}${where ? ` (${where})` : ''}`;
+  }
+
+  /* Where Previous and Next image show in the larger view of image `at` of `count`: none before the first or after the
+     last, as in Codex's panel; and the view does not write "2 of 3". */
+  function viewerArrows(at, count) {
+    const n = Number(count) || 0;
+    return { prev: n > 1 && at > 0, next: n > 1 && at < n - 1, count: '' };
+  }
+  /* Codex's panel's view has no keys for the zoom; only its - and + buttons change it. */
+  const viewerZoomKey = () => false;
+
+  /* An image turned off (agentTower.chat.replyImages) in Codex's panel's words: "[Image]" in the text, with its path
+     to hover; a web image stays a link. */
+  function imageOffParts(src) {
+    const s = String(src || '');
+    return { text: IMAGE_OFF, title: /^data:/i.test(s) ? '' : s };
+  }
+
+  /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
+  const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
+  /* A pasted file's card title: its first line with words in it, cut to PASTE_PREVIEW_CHARS, else "Pasted text". */
+  function pastePreview(text) {
+    const line = String(text || '').split(/\r?\n/).map((l) => l.replace(/^#{1,6}\s+/, '').trim()).find(Boolean) || '';
+    if (!line) return PASTE_TITLE;
+    return line.length > PASTE_PREVIEW_CHARS ? `${line.slice(0, PASTE_PREVIEW_CHARS - 1)}…` : line;
+  }
+
+  /* `text` without the @-tokens of the selections that go with it as cards (`tokens`, such as @budget.py#L2-3), as Codex's
+     panel sends only the words around them: each token goes with the spaces after it, or the one before it when
+     punctuation follows; the rest of the text is left as it was. */
+  function withoutTokens(text, tokens) {
+    const was = String(text == null ? '' : text);
+    let t = was;
+    for (const token of Array.isArray(tokens) ? tokens : []) {
+      if (typeof token !== 'string' || !token) continue;
+      const esc = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      t = t.replace(new RegExp(`[ \\t]${esc}(?=[.,;:!?)])`, 'g'), '');
+      t = t.replace(new RegExp(`(^|[ \\t\\n])${esc}(?=$|\\s)[ \\t]*`, 'g'), '$1');
+    }
+    return t === was ? was : t.trim();
+  }
+
+  /*
+   * What the page calls in a Codex conversation. deps: el(tag, cls, text), icon(name), linkFile(href) (media/chat.js),
+   * api (the webview's), input (the message box), render() to draw the message box's cards again, and note(text) to say
+   * why a paste could not be attached.
+   */
+  function create({ el, icon, linkFile, api, input, render, note } = {}) {
+    /* Puts `text` back in the message box where its caret is, as if typed there. */
+    function insertText(text) {
+      if (!input) return;
+      const at = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+      const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : at;
+      input.value = input.value.slice(0, at) + text + input.value.slice(end);
+      input.selectionStart = input.selectionEnd = at + text.length;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    }
+    /* Draws each link of a reply's that opens a file as Codex's panel does: the file's icon, then its words with the
+       location (fileLinkText); the hover shows where it goes. Links to images, conversations and web pages, and those
+       already drawn, stay as they are. */
+    function fileLinks(target) {
+      if (!target || typeof linkFile !== 'function') return;
+      for (const a of [...target.querySelectorAll('a[href]')]) {
+        if (a.classList.contains('image-link') || a.classList.contains('conv-link') || a.classList.contains('file-link') || a.classList.contains('cx-file')) continue;
+        const href = a.getAttribute('href') || '';
+        const to = linkFile(href);
+        if (!to) continue;
+        const text = fileLinkText(a.textContent, href, to);
+        a.classList.add('cx-file');
+        a.title = fileLinkTitle(to);
+        a.replaceChildren(icon(fileIcon(to.path)), el('span', 'cx-file-name', text));
+      }
+    }
+    /* "[Image]" in an image's place, with its path to hover. */
+    function imageOff(src) {
+      const p = imageOffParts(src);
+      const s = el('span', 'cx-image-off', p.text);
+      if (p.title) s.title = p.title;
+      return s;
+    }
+    /* The larger view's parts as Codex's panel has them, once it is built: Close image preview after Download, Codex's
+       icons for Download and the arrows at its sides. */
+    function dressViewer(view, close) {
+      if (!view || view.closeBtn) return;
+      const b = el('button', 'iv-ctl iv-close');
+      b.type = 'button';
+      b.title = CLOSE_IMAGE;
+      b.setAttribute('aria-label', CLOSE_IMAGE);
+      b.append(icon('close'));
+      b.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+      view.download.after(b);
+      view.closeBtn = b;
+      for (const [btn, name] of [[view.download, 'download'], [view.prev, 'arrow-left'], [view.next, 'arrow-right']]) {
+        const i = btn.querySelector('.codicon');
+        if (i) i.className = `codicon codicon-${name}`;
+      }
+    }
+    /* Previous and Next image and the count for image `at` of `count`. */
+    function paintViewer(view, at, count) {
+      const a = viewerArrows(at, count);
+      view.prev.hidden = !a.prev;
+      view.next.hidden = !a.next;
+      view.count.textContent = a.count;
+      view.count.hidden = true;
+    }
+    /*
+     * Long pastes waiting in the message box, each { id, text, path, name, pending } until the message goes: a card
+     * each (pasteChips), with its first line and Show in text field, which puts its words back in the box; the file
+     * goes with the message (pasteFiles) once the extension has written it ('pastedFile').
+     */
+    const pastes = [];
+    let pasteSeq = 0;
+    const redraw = () => { if (typeof render === 'function') render(); };
+    function takeBack(p, restore) {
+      const i = pastes.indexOf(p);
+      if (i < 0) return;
+      pastes.splice(i, 1);
+      if (p.path && api) api.postMessage({ type: 'pasteDrop', path: p.path });
+      if (restore) insertText(p.text);
+      redraw();
+    }
+    function pasteCard(p) {
+      const card = el('span', 'att-card att-paste');
+      card.title = p.path || PASTE_NAME;
+      card.append(icon('note'));
+      const words = el('span', 'cx-paste-words');
+      words.append(el('span', 'att-name', pastePreview(p.text)));
+      if (p.pending) words.append(el('span', 'cx-paste-sub', PASTE_ADDING));
+      else {
+        const show = el('button', 'cx-paste-show', PASTE_SHOW);
+        show.type = 'button';
+        show.append(icon('chevron-right'));
+        show.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, true); });
+        words.append(show);
+      }
+      card.append(words);
+      const x = el('button', 'att-remove', '\u00d7');
+      x.type = 'button';
+      x.title = PASTE_REMOVE;
+      x.setAttribute('aria-label', PASTE_REMOVE);
+      x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, false); });
+      card.append(x);
+      return card;
+    }
+    /* A paste into the message box: a long one goes as a file of its own (true), anything else is left to the box. */
+    function onPaste(e) {
+      const text = e && e.clipboardData && typeof e.clipboardData.getData === 'function' ? e.clipboardData.getData('text/plain') : '';
+      if (!pasteAttaches(text) || !api) return false;
+      e.preventDefault();
+      const p = { id: `paste${++pasteSeq}`, text, path: '', name: PASTE_NAME, pending: true };
+      pastes.push(p);
+      api.postMessage({ type: 'pasteFile', id: p.id, text });
+      redraw();
+      return true;
+    }
+    function pasteAnswered(m) {
+      const p = pastes.find((x) => x.id === String((m && m.id) || ''));
+      if (!p) { if (m && typeof m.path === 'string' && m.path && api) api.postMessage({ type: 'pasteDrop', path: m.path }); return; }
+      if (m.error || typeof m.path !== 'string' || !m.path) {
+        pastes.splice(pastes.indexOf(p), 1);
+        if (typeof note === 'function') note(String(m.error || 'The pasted text could not be attached.'));
+        insertText(p.text);
+      } else {
+        p.path = m.path;
+        p.name = typeof m.name === 'string' && m.name ? m.name : PASTE_NAME;
+        p.pending = false;
+      }
+      redraw();
+    }
+    const pasteChips = () => pastes.map(pasteCard);
+    const pasteFiles = () => pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name }));
+    const hasPastes = () => pastes.length > 0;
+    /* The message went: its pastes went with it. */
+    const sent = () => { pastes.length = 0; };
+    return { userItem, fileLinks, imageOff, dressViewer, paintViewer, viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, sent };
+  }
+
+  return { goalObjective, userItem, withoutTokens, locationOf, locationText, looksLikeFile, samePath, fileLinkText, fileIcon, fileLinkTitle, viewerArrows, viewerZoomKey,
+    imageOffParts, pasteAttaches, pastePreview, create, CLOSE_IMAGE, IMAGE_OFF, PASTE_ATTACH_CHARS, PASTE_NAME, PASTE_SHOW };
+}));

@@ -61,6 +61,7 @@ const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
+const { newFolder, NO_FOLDER_OK } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
@@ -131,6 +132,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
 const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
@@ -726,6 +728,8 @@ function start(context, log, gate, channel, core) {
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onCommands: () => chat.postCommands(), memo }) : null;
+    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
+    if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -1423,7 +1427,7 @@ function start(context, log, gate, channel, core) {
     if (temp) opts.temporary = true;
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
-    const making = backend.createSession(folder(), opts);
+    const making = backend.createSession(newFolder(engine, vscode.workspace.workspaceFolders, os.homedir()), opts);
     if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
@@ -1432,7 +1436,7 @@ function start(context, log, gate, channel, core) {
       usedEngine(engine, e);
       /* Codex starts no conversation without a folder; its own page says so in these words. */
       if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
-        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, 'OK')).catch(() => {});
+        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, NO_FOLDER_OK)).catch(() => {});
         return '';
       }
       fail('A new conversation could not be started', e);
@@ -1586,9 +1590,15 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: () => newConversationId({ where: 'sidebar' }), log,
-    history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview) => history.attach(webview, { where: () => 'sidebar' }) } });
+    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ text: (o && o.text) || '' }), log,
+    history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
+  /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
+  let codexFoundNow = null;
+  const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text) => deliverHere(id, text), toFrontChat,
+    refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
+    engineOf: engineOfId, codexFound: () => codexFoundNow });
+  subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');
   /* The chat tabs VS Code did not bring back when this window opened (src/host/tab-record.js) open again, a moment after
@@ -1616,7 +1626,9 @@ function start(context, log, gate, channel, core) {
     log }));
   const recordTimer = setTimeout(() => {
     if (vscode.workspace.isTrusted === false) return;
-    tabRecord.restore().catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
+    tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
+      if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
@@ -2297,7 +2309,11 @@ function start(context, log, gate, channel, core) {
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList, open: (id, where) => openSession(id, where, { fromList: true }),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */
-        programFound: (engine, found) => { if (engine === 'codex') Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {}); },
+        programFound: (engine, found) => {
+          if (engine !== 'codex') return;
+          Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
+          if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
+        },
         restored: (id) => restoredTab(id), load: (id) => loadTab(id),
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
@@ -2329,8 +2345,11 @@ function start(context, log, gate, channel, core) {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
-        missingNoted: (engine) => engine !== 'codex' || codexUsed,
-        onDidChangeMissingNoted: (fn) => codexUsedChanged.event(fn),
+        missingNoted: (engine) => engine !== 'codex' || codexUsed || codexCmds.codexWanted(),
+        onDidChangeMissingNoted: (fn) => {
+          const both = [codexUsedChanged.event(fn), codexCmds.onDidChangeWanted(fn)];
+          return { dispose() { for (const d of both) d.dispose(); } };
+        },
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;

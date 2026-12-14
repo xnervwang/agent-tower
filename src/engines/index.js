@@ -6,8 +6,10 @@
 /*
  * The engines (src/engines/contract.js) behind one backend for the chat pages. Each conversation belongs to one
  * engine, which the router learns from the lists, when it creates the conversation, or by calling each engine's
- * owns(); an id none of them owns is OpenCode's. A model id `claude/<model>` or `codex/<model>` belongs to that
- * engine, any other to OpenCode. When one engine fails to list, the lists of the others are still returned.
+ * owns(); an id none of them owns goes to the engine whose ids have its shape (SHAPES: Codex's thread ids), so that it
+ * is the one to say why it cannot open it, and any other to OpenCode. A model id `claude/<model>` or `codex/<model>`
+ * belongs to that engine, any other to OpenCode. When one engine fails to list, the lists of the others are still
+ * returned.
  *
  * createBackend({ engines, log, onListError, loadEngine }):
  *   engines        { opencode?, claude?, codex? }: the EngineContext of each engine to load
@@ -19,6 +21,10 @@ const { ENGINE_IDS, EngineError } = require('./contract');
 const MODULES = { opencode: './opencode', claude: './claude', codex: './codex' };
 const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
 const PREFIXED = ['claude', 'codex'];
+/* The ids of an engine no other engine's ids look like: Codex names its threads with time-ordered UUIDs (version 7),
+   where Claude Code's session ids are random ones (version 4) and OpenCode's start with ses_. An id Codex does not know
+   (its owns() answers no for one it has no record of) then still reaches Codex, which says it has no record of it. */
+const SHAPES = Object.freeze({ codex: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i });
 
 function engineOfModel(model) {
   const id = String((model && typeof model === 'object' ? model.id : model) || '');
@@ -65,6 +71,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       try { yes = typeof e.owns === 'function' && (await e.owns(id)) === true; } catch (_) { yes = false; }
       if (yes) { owner.set(id, eid); return eid; }
     }
+    const shaped = [...loaded.keys()].filter((eid) => eid !== fallback && SHAPES[eid] && SHAPES[eid].test(String(id || '')));
+    if (shaped.length === 1) { owner.set(id, shaped[0]); return shaped[0]; }
     return fallback;
   }
 

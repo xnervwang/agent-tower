@@ -53,9 +53,9 @@ async function run(t) {
   check(!!await until(async () => (((await state()) || {}).current === '' && !(await snapshot(id))) || null, 10000),
     "Close the Sidebar's Conversation closes it in this window", { sidebar: await state(), snapshot: await snapshot(id) });
   const empty = await frameWith(page, '#start', 10000);
-  check(!!empty, 'the sidebar shows its empty page with a New Conversation button');
+  check(!!empty, 'the sidebar shows its home page with a message box that starts a conversation');
   await shot('sidebar-02-empty', { features: ['sidebar chat'], part,
-    expect: 'The side bar shows the chat view with no conversation: the line "No conversation in the sidebar.", a New Conversation button in the theme\'s button colour, and a dimmer line saying to right-click a conversation in the Conversations sidebar and choose Open in Sidebar. The title bar has a plus button and no close button.' });
+    expect: 'The side bar shows the chat view with no conversation, as Codex\'s sidebar home looks: at the top a dim "Chats" heading over up to three conversations, each a title with its time on the right, and a dim "View all (N)" link under them; at the bottom a rounded message box with the placeholder "Do anything" and a round send button with an up arrow in the theme\'s button colour. The title bar has a plus button and no close button.' });
 }
 
 module.exports = { run, VIEWS };

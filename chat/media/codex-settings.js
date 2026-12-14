@@ -14,11 +14,12 @@
   else api.run(root);
 }(typeof self !== 'undefined' ? self : this, () => {
   const SECTIONS = Object.freeze([
+    { id: 'general', label: 'General', icon: 'settings-gear', subtitle: 'Set your app language and other preferences' },
     { id: 'configuration', label: 'Configuration', icon: 'settings', subtitle: 'Codex\'s own configuration file' },
     { id: 'personalization', label: 'Personalization', icon: 'person', subtitle: 'Choose what Codex remembers and how it works' },
     { id: 'mcp', label: 'MCP servers', icon: 'server', subtitle: 'Connect external tools and data sources' },
     { id: 'hooks', label: 'Hooks', icon: 'zap', subtitle: 'Manage lifecycle hooks from config and enabled plugins' },
-    { id: 'plugins', label: 'Plugins', icon: 'extensions', subtitle: 'Turn the plugins of Codex\'s local marketplaces on or off' },
+    { id: 'plugins', label: 'Plugins', icon: 'extensions', subtitle: 'Manage plugins, skills, and MCPs' },
     { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'What your ChatGPT plan has left, its credits and its usage resets' },
   ]);
 
@@ -128,6 +129,37 @@
   /* The plugins Codex installed, and the marketplaces' others. */
   const pluginGroups = (list) => ({ installed: list.filter((p) => p.installed), available: list.filter((p) => !p.installed) });
 
+  /* General's three ways for Enter, as Codex's Send message names them; the middle one only once the setting has it. */
+  const SEND_CHOICES = Object.freeze([{ value: 'enter', label: 'Enter' }, { value: 'cmdIfMultiline', label: 'Ctrl + Enter for multiline prompts' },
+    { value: 'cmdAlways', label: 'Ctrl + Enter always' }]);
+
+  /* The counts of the tabs over MCP servers and Plugins: the plugins installed, config.toml's servers, the marketplaces;
+     null for one whose section has not been read. */
+  function tabCounts(mcp, plugins) {
+    const list = plugins && Array.isArray(plugins.plugins) ? plugins.plugins.filter((p) => p && p.id) : null;
+    const markets = list ? new Set(list.map((p) => p.marketplace || '').filter(Boolean)).size : null;
+    return { plugins: list ? list.filter((p) => p.installed).length : null, mcps: mcp && Array.isArray(mcp.servers) ? serverGroups(mcp.servers).mine.length : null,
+      marketplace: markets };
+  }
+
+  /* Whether `query`'s words are all in one of `texts`, in any case. */
+  function matchesQuery(query, ...texts) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const all = texts.filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => all.includes(w));
+  }
+
+  /* A group of hooks folded into one line as Codex's Hooks page has it: its count, and its issues, one for the hooks
+     that wait for trust. */
+  function hookLine(g) {
+    const n = g.hooks.length;
+    const issues = g.review ? 1 : 0;
+    return { count: `${n} ${n === 1 ? 'hook' : 'hooks'}`, issues: issues ? `${issues} ${issues === 1 ? 'issue' : 'issues'}` : '' };
+  }
+
+  /* Where Learn more of the Hooks section goes. */
+  const HOOKS_DOCS = 'https://developers.openai.com/codex/hooks';
+
   /* The text the instructions box shows: the draft being edited, or what AGENTS.md holds. */
   const instructionsShown = (draft, saved) => (typeof draft === 'string' ? draft : String(saved || ''));
 
@@ -138,7 +170,7 @@
     const vsapi = win.acquireVsCodeApi();
     const nav = doc.getElementById('nav');
     const main = doc.getElementById('main');
-    const state = { section: 'configuration', target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,
+    const state = { section: 'general', pluginView: 'installed', query: { mcp: '', plugins: '' }, open: {}, peeked: {}, target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,
       confirming: '', resetKeys: {} };
     /* The key of one attempt to use reset `id`, the same for a retry of it. */
     const keyOf = (id) => {
@@ -209,8 +241,17 @@
     function head(s) {
       const h = el('header', 'head');
       const titles = el('div', 'titles');
-      titles.append(el('h1', '', s.label), el('div', 'subtitle', s.subtitle));
+      const sub = el('div', 'subtitle', s.subtitle);
+      if (s.id === 'hooks') sub.append('. ', button('link', 'Learn more', () => send({ type: 'openDocs', url: HOOKS_DOCS })));
+      titles.append(el('h1', '', s.label), sub);
       const side = el('div', 'head-side');
+      if (s.id === 'general') { h.append(titles); return h; }
+      if (s.id === 'plugins') {
+        side.append(button('secondary', 'Browse directory', () => { state.pluginView = 'marketplace'; draw(); }, 'The plugins of Codex\'s marketplaces that are not installed'));
+        const add = button('primary add', '', () => openAdd(add), 'Add an MCP server or a marketplace in config.toml');
+        add.append(el('span', '', 'Add'), icon('chevron-down'));
+        side.append(add);
+      }
       const t = state.target;
       if (t.conversation) {
         const of = el('span', 'for', t.conversation === true ? 'For this conversation' : `For “${t.conversation}”`);
@@ -252,7 +293,88 @@
       main.replaceChildren(...parts);
     }
 
+    /* A row's choice of two or three as Codex's segmented control. */
+    const segmented = (label, choices, now, onPick) => {
+      const box = el('div', 'seg');
+      box.setAttribute('role', 'radiogroup');
+      box.setAttribute('aria-label', label);
+      for (const c of choices) {
+        const b = button(`seg-item${c.value === now ? ' on' : ''}`, c.label, () => { if (c.value !== now) onPick(c.value); });
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', c.value === now ? 'true' : 'false');
+        box.append(b);
+      }
+      return box;
+    };
+    const picker = (label, choices, now, onPick, { disabled = [] } = {}) => {
+      const sel = el('select', 'pick');
+      sel.setAttribute('aria-label', label);
+      for (const c of choices) {
+        const o = el('option', '', c.label);
+        o.value = c.value;
+        if (c.value === now) o.selected = true;
+        if (disabled.includes(c.value)) o.disabled = true;
+        sel.append(o);
+      }
+      sel.addEventListener('change', () => onPick(sel.value));
+      return sel;
+    };
+    /* The tabs over MCP servers and Plugins, with their counts, and the section's search field. */
+    function tabsRow(id) {
+      const counts = tabCounts(state.data.mcp, state.data.plugins);
+      for (const other of ['mcp', 'plugins']) {
+        if (!state.data[other] && !state.peeked[other]) { state.peeked[other] = true; send({ type: 'peek', section: other }); }
+      }
+      const tabs = el('div', 'tabs');
+      const tab = (label, n, on, go) => {
+        const b = button(`tab${on ? ' on' : ''}`, '', go);
+        b.append(el('span', '', label), el('span', 'tab-count', n == null ? '' : String(n)));
+        return b;
+      };
+      tabs.append(tab('Plugins', counts.plugins, id === 'plugins' && state.pluginView === 'installed', () => { state.pluginView = 'installed'; show('plugins'); }),
+        tab('MCPs', counts.mcps, id === 'mcp', () => show('mcp')),
+        tab('Marketplace', counts.marketplace, id === 'plugins' && state.pluginView === 'marketplace', () => { state.pluginView = 'marketplace'; show('plugins'); }));
+      const find = el('label', 'search');
+      const input = el('input', '');
+      input.type = 'search';
+      input.placeholder = id === 'mcp' ? 'Search MCP servers' : 'Search plugins';
+      input.setAttribute('aria-label', input.placeholder);
+      input.value = state.query[id] || '';
+      input.addEventListener('input', () => { state.query[id] = input.value; const at = input.selectionStart; draw(); const again = main.querySelector('.search input'); if (again) { again.focus(); again.setSelectionRange(at, at); } });
+      find.append(icon('search'), input);
+      const r = el('div', 'tabs-row');
+      r.append(tabs, find);
+      return r;
+    }
+    /* The Add menu of Plugins: both are added in config.toml. */
+    function openAdd(anchor) {
+      const was = doc.querySelector('.menu');
+      if (was) { was.remove(); return; }
+      const m = el('div', 'menu');
+      m.setAttribute('role', 'menu');
+      const item = (label, title) => { const b = button('menu-item', label, () => { m.remove(); send({ type: 'openConfig' }); }, title); b.setAttribute('role', 'menuitem'); return b; };
+      m.append(item('MCP server', 'Add a server to config.toml\'s [mcp_servers] table'), item('Marketplace', 'Add a marketplace to config.toml'));
+      anchor.parentNode.append(m);
+      const off = (e) => { if (!m.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { m.remove(); doc.removeEventListener('mousedown', off, true); } };
+      doc.addEventListener('mousedown', off, true);
+    }
+
     const DRAW = {
+      general(d) {
+        const out = [];
+        out.push(row('App language', 'Choose the language for menus and controls',
+          picker('App language', [{ value: 'auto', label: 'Auto detect' }], 'auto', () => {}, {})));
+        out.push(row('Review delivery', 'Start /review in the current chat when possible or launch a separate review chat',
+          segmented('Review delivery', [{ value: 'inline', label: 'Inline' }, { value: 'detached', label: 'Detached' }], d.reviewDelivery, (v) => send({ type: 'setGeneral', key: 'reviewDelivery', value: v }))));
+        out.push(group('Composer'));
+        out.push(row('Show context usage', 'See how close the current chat is to its context limit',
+          toggle(d.contextMeter !== false, 'Show context usage', (on) => send({ type: 'setGeneral', key: 'contextMeter', value: on }))));
+        out.push(row('Send message', 'Choose when Enter sends a prompt or inserts a new line',
+          picker('Send message', SEND_CHOICES, d.send, (v) => send({ type: 'setGeneral', key: 'send', value: v }), { disabled: d.threeSends ? [] : ['cmdIfMultiline'] })));
+        out.push(row('Follow-up behavior', 'Queue follow-ups while Codex runs or steer the current run. Press Ctrl+⏎ to do the opposite for one message',
+          segmented('Follow-up behavior', [{ value: 'queue', label: 'Queue' }, { value: 'steer', label: 'Steer' }], d.followUp, (v) => send({ type: 'setGeneral', key: 'followUp', value: v }))));
+        return out;
+      },
       configuration(d) {
         const open = button('secondary', 'Open config.toml', () => send({ type: 'openConfig' }));
         return [group('Custom config.toml settings'), row('config.toml', ['Edit your config to customize agent behavior', d.path ? el('div', 'row-desc mono', d.path) : null], open)];
@@ -284,11 +406,13 @@
         return out;
       },
       mcp(d) {
-        const { mine, plugins } = serverGroups(d.servers);
-        const out = [];
-        const add = button('secondary', 'Add in config.toml', () => send({ type: 'openConfig' }), 'MCP servers are added in config.toml\'s [mcp_servers] table');
+        const q = state.query.mcp;
+        const { mine, plugins } = serverGroups((Array.isArray(d.servers) ? d.servers : []).filter((s) => s && matchesQuery(q, s.name)));
+        const out = [tabsRow('mcp')];
+        const add = button('secondary add', '', () => send({ type: 'openConfig' }), 'MCP servers are added in config.toml\'s [mcp_servers] table');
+        add.append(icon('add'), el('span', '', 'Add server'));
         out.push(group('Servers', add));
-        if (!mine.length) out.push(el('div', 'muted', 'No MCP servers in config.toml'));
+        if (!mine.length) out.push(el('div', 'muted', q ? 'No MCP servers found' : 'No MCP servers in config.toml'));
         /* A failure's whole text is the line's tooltip; the line shows two lines of it. */
         const stateLine = (s) => { const t = serverState(s); const d = el('div', /^Failed/.test(t) ? 'row-desc bad clamp' : 'row-desc', t); d.title = t; return d; };
         for (const s of mine) {
@@ -306,10 +430,25 @@
         const groups = hookGroups(d.hooks, d.pluginNames || {});
         if (groups.some((g) => g.review)) out.push(el('div', 'notice', 'Hooks run outside of the sandbox and may be unsafe'));
         if (!groups.length) out.push(row('No hooks found', 'Configured hooks will appear here'));
+        /* Each source is one line, as on Codex's page, under From Plugins or From Config; a click opens its hooks. */
+        let heading = '';
         for (const g of groups) {
+          const under = g.kind === 'plugin' ? 'From Plugins' : 'From Config';
+          if (under !== heading) { heading = under; out.push(group(under)); }
+          const line = hookLine(g);
+          const opened = state.open[g.key] === true;
+          const fold = button(`fold${opened ? ' open' : ''}`, '', () => { state.open[g.key] = !opened; draw(); });
+          fold.setAttribute('aria-expanded', opened ? 'true' : 'false');
+          const words = el('span', 'fold-words');
+          words.append(el('span', 'row-title', g.detail ? `${g.title} · ${g.detail}` : g.title), el('span', 'row-desc', line.count));
+          const side = el('span', 'fold-side');
+          if (line.issues) { const i = el('span', 'issues'); i.append(icon('warning'), el('span', '', line.issues)); i.title = `${g.review} ${g.review === 1 ? 'hook needs' : 'hooks need'} review`; side.append(i); }
+          side.append(icon(opened ? 'chevron-down' : 'chevron-right'));
+          fold.append(icon(g.kind === 'plugin' ? 'extensions' : 'file'), words, side);
+          out.push(fold);
+          if (!opened) continue;
           const all = g.review ? button('secondary', 'Trust all', () => send({ type: 'trustHooks', keys: g.hooks.filter(needsReview).map((h) => h.key) })) : null;
-          const count = el('span', 'count', `${g.hooks.length} ${g.hooks.length === 1 ? 'hook' : 'hooks'}${g.review ? ` · ${g.review} ${g.review === 1 ? 'needs' : 'need'} review` : ''}`);
-          out.push(group(g.detail ? `${g.title} · ${g.detail}` : g.title, count, all));
+          if (all) { const bar = el('div', 'fold-bar'); bar.append(all); out.push(bar); }
           for (const h of g.hooks) {
             const title = el('div', 'row-title');
             title.append(el('span', '', eventName(h.eventName)), h.matcher ? el('span', 'tag', h.matcher) : '');
@@ -392,9 +531,11 @@
         return out;
       },
       plugins(d) {
-        const list = Array.isArray(d.plugins) ? d.plugins.filter((p) => p && p.id) : [];
-        const out = [];
-        if (!list.length) out.push(el('div', 'muted', 'No plugins in Codex\'s local marketplaces'));
+        const all = Array.isArray(d.plugins) ? d.plugins.filter((p) => p && p.id) : [];
+        const q = state.query.plugins;
+        const list = all.filter((p) => matchesQuery(q, p.displayName, p.name, p.id, p.description));
+        const out = [tabsRow('plugins')];
+        if (!list.length) out.push(el('div', 'muted', q || all.length ? 'No plugins found' : 'No plugins in Codex\'s local marketplaces'));
         const line = (p) => {
           const { name, detail } = pluginName(p, list);
           const title = el('div', 'row-title');
@@ -402,12 +543,14 @@
           return row(title, p.description || null, p.installed ? toggle(p.enabled, `Turn ${name} on`, (on) => send({ type: 'setPlugin', id: p.id, enabled: on })) : null);
         };
         const { installed, available } = pluginGroups(list);
-        for (const p of installed) out.push(line(p));
-        /* The marketplaces' other plugins, which Codex has not installed: Codex installs them, not this page. */
-        if (available.length) {
-          const show = button('link', state.moreShown ? 'Hide' : 'Show', () => { state.moreShown = !state.moreShown; draw(); });
-          out.push(group('Not installed', el('span', 'count', `${available.length} in the marketplaces`), show));
-          if (state.moreShown) for (const p of available) out.push(line(p));
+        /* Plugins lists those Codex installed; Marketplace, and Browse directory, the marketplaces' others, which Codex
+           installs, not this page. */
+        if (state.pluginView === 'marketplace') {
+          if (list.length && !available.length) out.push(el('div', 'muted', 'Every plugin of the marketplaces is installed'));
+          for (const p of available) out.push(line(p));
+        } else {
+          if (list.length && !installed.length) out.push(el('div', 'muted', 'No plugins installed'));
+          for (const p of installed) out.push(line(p));
         }
         for (const e of Array.isArray(d.errors) ? d.errors : []) out.push(el('div', 'row-desc bad', `${e.path}: ${e.message}`));
         return out;
@@ -424,12 +567,14 @@
         const changed = m.channel !== state.target.channel || m.conversation !== state.target.conversation;
         state.target = { channels: Array.isArray(m.channels) ? m.channels.filter((c) => typeof c === 'string') : [], channel: String(m.channel || ''),
           conversation: m.conversation === true ? true : String(m.conversation || '') };
-        if (changed) { state.data = {}; state.draft = null; }
+        if (changed) { state.data = {}; state.draft = null; state.peeked = {}; }
         draw();
       } else if (m.type === 'section') {
         state.busy[m.section] = false;
         if (m.error) { state.error[m.section] = String(m.error); state.data[m.section] = null; } else { state.error[m.section] = ''; state.data[m.section] = m.data || {}; }
-        if (m.section === state.section) draw();
+        /* MCP servers and Plugins each count the other's in their tabs. */
+        const counted = (m.section === 'mcp' || m.section === 'plugins') && (state.section === 'mcp' || state.section === 'plugins');
+        if (m.section === state.section || counted) draw();
       } else if (m.type === 'notice') {
         state.notice[m.section] = { text: String(m.text || ''), ok: m.ok === true };
         /* A use of a reset that got an answer is over; a new one gets a new key. */
@@ -443,5 +588,6 @@
   }
 
   return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
+    SEND_CHOICES, tabCounts, matchesQuery, hookLine, HOOKS_DOCS,
     resetsIn, planTitle, tokens, spendText, run };
 }));

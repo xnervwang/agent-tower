@@ -1316,8 +1316,24 @@
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
-    refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
+    refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
+    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions) }),
+    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(),
+    pickFile: (f) => { if (!picked.some((p) => p.path === f.path)) picked.push(f); } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
+  /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
+     panel draws them (codex-messages.js). */
+  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
+    render: () => renderAttachments(), note: (t) => showNote(t) }) : null;
+  /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, and Persistent
+     mode's Sleeping (codex-cmds.js). */
+  const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
+    effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
+    entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
+  /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
+  const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => head, caps: () => caps,
+    effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
+    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -1478,7 +1494,7 @@
   function linkFiles(target) {
     if (!P) return;
     for (const code of [...target.querySelectorAll('code')]) {
-      if (code.closest('pre, a')) continue;
+      if (CM || code.closest('pre, a')) continue;
       const ref = P.codePathRef(code.textContent);
       if (!ref || !fileOk(ref.path)) continue;
       const a = fileLink(ref);
@@ -1569,6 +1585,7 @@
     placeImages(target);
     linkConversations(target);
     linkFiles(target);
+    if (CM) CM.fileLinks(target);
     let block = 0;
     for (const pre of target.querySelectorAll('pre')) {
       const wrap = el('div', 'code');
@@ -3488,6 +3505,7 @@
       row.append(icon(r.icon || 'copy'), el('span', 'menu-name', r.label));
       return row;
     }));
+    if (CH) CH.replyMenu(copyMenu, { branch: caps.branch === true, branchable: !!(host.branchBtn && !host.branchBtn.hidden) });
     copyMenu.hidden = false;
     const at = btn.getBoundingClientRect();
     const w = copyMenu.offsetWidth;
@@ -3509,6 +3527,7 @@
   function copyFrom(host, what) {
     const item = host.item || {};
     if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    if (what === 'branch') { if (host.branchBtn && !host.branchBtn.hidden) host.branchBtn.click(); return; }
     if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
       : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
@@ -3663,6 +3682,7 @@
     entry.item = item;
     switch (item.kind) {
       case 'user':
+        if (CM) item = entry.item = CM.userItem(item);
         entry.time.textContent = stamp(item.at);
         if (item.turn != null && item.at) turnSent.set(item.turn, item.at);
         showRewind(entry);
@@ -4101,7 +4121,7 @@
   }
   /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
-  const imageOff = (src, alt) => imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off');
+  const imageOff = (src, alt) => (CM ? CM.imageOff(src) : imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off'));
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
       if (img.classList.contains('reply-image')) continue;
@@ -4109,7 +4129,7 @@
       let src = raw;
       try { src = decodeURI(raw); } catch (_) { /* as written */ }
       /* Decoded first: markdown-it writes a Windows path's backslashes as %5C. */
-      if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
+      if (!caps.replyImages && (CM ? !/^(?:https?:)?\/\//i.test(src) : C.imageKind(src, true) !== 'link')) { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
       if (kind === 'link') {
@@ -4230,6 +4250,7 @@
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
     imageView = { box, stage, shown, alt, count, pct, prev, next, download, list: [], at: 0, scale: 0 };
+    if (CM) CM.dressViewer(imageView, closeImage);
   }
   function openImage(img) {
     if (!imageView) buildImageView();
@@ -4257,6 +4278,7 @@
     imageView.next.hidden = list.length < 2;
     imageView.prev.disabled = i === 0;
     imageView.next.disabled = i === list.length - 1;
+    if (CM) CM.paintViewer(imageView, i, list.length);
     paintZoom();
   }
   /* 0 is fitted to the panel; any other scale draws the image at that many times its own size, scrolling past the
@@ -4299,7 +4321,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
-    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (!CM || CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
@@ -4866,7 +4888,7 @@
   /* ---------- head ---------- */
 
   /* What the user attached to the message: images, and selections added with their button. */
-  const attached = () => images.length > 0 || selections.length > 0;
+  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasPastes());
   function paintSend() {
     const busy = !!head && head.status !== 'idle';
     const typed = !!input.value.trim() || attached();
@@ -5577,7 +5599,8 @@
      counts by kind of token and the cost so far. A click on the ring keeps the box open until a click elsewhere, Esc
      or another click on the ring. Compact now sends /compact, as the slash menu would, and shows only when the agent
      lists that command. A click on the ring does not compact by itself: compacting cannot be undone, and the ring is a
-     small button between the / button and the model pill, easy to hit on the way to either. */
+     small button between the / button and the model pill, easy to hit on the way to either. On a Codex page it does,
+     as Codex's own meter does, and the box is Codex's (codex-chrome.js). */
   const ctxBox = $('ctxBox');
   /* The swatch colours, one theme chart colour each (chat.css .sw-0 to .sw-5). */
   const SWATCHES = 6;
@@ -5587,6 +5610,7 @@
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
   function fillCtxBox() {
+    if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;
     const m = C.contextBox(head, { compact: agentHas('compact') || caps.compact, kfmt: KIT && KIT.kfmt, pct: KIT && KIT.pct });
     const out = [el('div', 'ctx-remaining', m.remaining)];
     /* An agent's own counts beyond these, as Codex gives: where it compacts, the reasoning share, the totals. */
@@ -5707,6 +5731,7 @@
   ctxBox.addEventListener('focusout', leaveCtxBox);
   /* A click keeps the box open, or closes one it kept open. From the keyboard it also takes the focus to Compact now. */
   ring.addEventListener('click', (e) => {
+    if (CH && CH.ringClick(e)) return;
     e.stopPropagation();
     if (!ctxBox.hidden && ctxPinned) { closeCtxBox(); return; }
     openCtxBox(true);
@@ -5739,7 +5764,7 @@
 
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
   function showInfo(m) {
-    const rows = Array.isArray(m.rows) ? m.rows : [];
+    const rows = CH ? CH.infoRows(m.rows) : Array.isArray(m.rows) ? m.rows : [];
     const box = [];
     if (m.error) box.push(el('div', 'info-error', m.error));
     for (const r of rows) {
@@ -5890,6 +5915,8 @@
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
       statusEl.className = 'working';
+      const asleep = CC ? CC.status() : '';
+      if (asleep) { statusEl.textContent = asleep; return; }
       let doing = '';
       const run = view.focus ? lastEntry((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running') : null;
       if (run) doing = ` · ${P.focusDoing(run.item, hostNow(), seconds, clock)}`;
@@ -5968,6 +5995,7 @@
     const effort = loading ? null : effortNow();
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -5978,6 +6006,7 @@
     const e = effortNow();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
+    if (CH && CH.paintEffort(effortBox, e, (modelSel.querySelector('.model-name') || modelSel).textContent)) return;
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
@@ -6298,6 +6327,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (CH) input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
     const more = [];
@@ -6308,7 +6338,9 @@
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
     sendBtn.title = `Send (${composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter` : 'Enter'})`;
+    if (CC) CC.placeholder(input, sendBtn, mac);
     slashBtn.hidden = !anyCommand;
+    if (CH) CH.paint();
   }
 
   function showNote(text) {
@@ -6372,7 +6404,7 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    attachEl.replaceChildren(...chips);
+    attachEl.replaceChildren(...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -6415,6 +6447,7 @@
   });
 
   input.addEventListener('paste', (e) => {
+    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file' && /^image\//.test(i.type)).map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) return;
@@ -6544,6 +6577,7 @@
       else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
@@ -6589,8 +6623,8 @@
     }
     const at = caps.files ? C.atToken(text, caret) : null;
     if (at) {
-      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: [], index: 0, token: at, loading: true };
-      else { menu.token = at; menu.loading = true; }
+      if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: CX ? CX.atItems(at.query, null) : [], index: 0, token: at, loading: true };
+      else { menu.token = at; menu.loading = true; if (CX) menu.items = CX.atItems(at.query, menu.files || null); }
       clearTimeout(fileTimer);
       const seq = ++fileSeq;
       fileTimer = setTimeout(() => api.postMessage({ type: 'findFiles', query: at.query, seq }), 120);
@@ -6648,6 +6682,14 @@
     /* /review offers its two ways first where the extension can list the branches. */
     if (menu.kind === 'slash' && !it.page && it.name === 'review' && caps.reviewBranches) { openReviewMenu(); return; }
     let r;
+    /* Branch chat and MCP open their own lists on a Codex page (codex-chrome.js), the slash left out of the box. */
+    if (menu.kind === 'slash' && CH && CH.slashPick(it)) {
+      input.value = input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
       /* The command runs here and leaves the box as it was before the slash. */
@@ -6790,7 +6832,9 @@
     const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
-    const files = named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name }));
+    /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
+    if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
+    const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
     const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
@@ -6802,6 +6846,7 @@
     if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
     recall.at = -1;
+    if (CM) CM.sent();
     input.value = '';
     images.length = 0;
     selections.length = 0;
@@ -6854,12 +6899,12 @@
         return;
       }
     }
-    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
+    if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();
       submit({ reverse: true });
       return;
     }
-    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: composerSet.ctrlEnter });
+    const act = C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing, menu: !!(menu && menu.items.length), ctrlEnter: CC ? CC.sendCtrl(composerSet.ctrlEnter, input.value) : composerSet.ctrlEnter });
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
@@ -7203,7 +7248,8 @@
 
   /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
      asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
-     extension builds the page anew once the conversation opens here. */
+     extension builds the page anew once the conversation opens here. With `error` the banner is the red row Codex's
+     own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
   let heldBar = null;
   let childNote = '';
   function applyReadOnly(m) {
@@ -7219,13 +7265,17 @@
       document.body.insertBefore(heldBar, $('middle'));
     }
     heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
+    const failed = m.error === true;
+    heldBar.classList.toggle('held-error', failed);
+    heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
     const retry = heldBar.querySelector('.held-retry');
     retry.hidden = m.retry !== true;
     retry.disabled = m.busy === true;
+    retry.classList.toggle('secondary', !failed);
     document.body.classList.add('read-only');
     form.inert = true;
     form.setAttribute('aria-disabled', 'true');
-    form.title = m.child === true ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    form.title = m.child === true || failed ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
     /* A sub-agent's box says why it sends nothing, in its place for the words. */
     childNote = m.child === true ? String(m.text || '') : '';
     placeholder();
@@ -7259,6 +7309,8 @@
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
+    if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
+    if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
@@ -7467,6 +7519,8 @@
         paintSend();
       }
       input.focus();
+    } else if (m.type === 'pastedFile') {
+      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {
@@ -7486,7 +7540,8 @@
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
       const at = C.atToken(input.value, input.selectionStart);
       if (!at) { closeMenu(); return; }
-      menu = { kind: 'at', items: Array.isArray(m.items) ? m.items : [], index: 0, token: at, loading: false };
+      const files = Array.isArray(m.items) ? m.items : [];
+      menu = { kind: 'at', items: CX ? CX.atItems(at.query, files) : files, index: 0, token: at, loading: false, files };
       renderMenu();
     } else if (m.type === 'fold') {
       setFold(m.lines);

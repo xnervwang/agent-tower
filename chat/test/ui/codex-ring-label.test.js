@@ -23,10 +23,11 @@ test('a Codex page writes the share in use beside the ring; the other pages keep
   assert.match(CSS, /body\[data-agent="Codex"\] \.ring-label:not\(:empty\) \{\n\s*display: inline;/);
 });
 
-test('the handbook says a click on the ring keeps its box open with Compact now, as the page does', () => {
+test('the handbook says a click on a Codex conversation\'s ring compacts it, as the page does', () => {
   const row = DOCS.split('\n').find((l) => l.startsWith('| The context ring |'));
   assert.ok(row);
-  assert.match(row, /click it to keep that box open, with \*\*Compact now\*\* in it/);
-  assert.doesNotMatch(row, /Click it to compact/);
-  assert.match(PAGE, /A click on the ring does not compact by itself/);
+  assert.match(row, /click it to compact the conversation, as Codex's own meter does/);
+  assert.doesNotMatch(row, /Compact now/);
+  assert.match(PAGE, /A click on the ring does not compact by itself/, 'on the other pages');
+  assert.match(PAGE, /if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex page hands its click to codex-chrome.js, which compacts');
 });
