@@ -15,15 +15,14 @@
  *                    lets no name it gives replace a rename
  *   the user's       'custom', once the record is SETTLE_MS old: a rename made here writes the record first, and the
  *                    list shows the new title a moment later; a rename elsewhere (/rename in a terminal) lands here
- *   no record        a conversation with none keeps none unless it started less than NAMED_WITHIN_MS ago, since an
- *                    older one may have been named before records were kept; sub-agents and background runs get none
+ *   no record        a conversation with none gets one whatever its age, the user's for 'custom' and the extension's
+ *                    otherwise, since each row says where its title came from; sub-agents and background runs get none
  *
  * noteClaudeTitles(records, rows, { now }) returns how many records it wrote. Each title that matched its record is
  * remembered for those records, so that a list with no changes reads no file.
  */
 const { cleanTitle, PLACEHOLDER } = require('./title-record');
 
-const NAMED_WITHIN_MS = 10 * 60e3;
 const SETTLE_MS = 30e3;
 const matched = new WeakMap();
 
@@ -37,11 +36,9 @@ function noteClaudeTitles(records, rows, { now = Date.now() } = {}) {
     const title = cleanTitle(r.title);
     const from = String(r.titleFrom || '');
     if (!title || title === PLACEHOLDER || !from || seen.get(r.id) === title) continue;
-    const created = Number(r.createdAt) || 0;
-    const young = created > 0 && now - created < NAMED_WITHIN_MS;
     let rec = null;
     try { rec = records.read(r.id); } catch (_) { rec = null; }
-    if ((!rec && !young) || (rec && rec.title === title)) { seen.set(r.id, title); continue; }
+    if (rec && rec.title === title) { seen.set(r.id, title); continue; }
     let by = '';
     if (from === 'custom') {
       if (rec && rec.at && now - rec.at < SETTLE_MS) continue;
@@ -53,4 +50,4 @@ function noteClaudeTitles(records, rows, { now = Date.now() } = {}) {
   return n;
 }
 
-module.exports = { noteClaudeTitles, NAMED_WITHIN_MS, SETTLE_MS };
+module.exports = { noteClaudeTitles, SETTLE_MS };
