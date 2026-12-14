@@ -7905,6 +7905,7 @@
       } else {
         if (marked.has(entry.item.id)) marked.delete(entry.item.id); else marked.add(entry.item.id);
         keep({ bookmarks: [...marked].slice(-200) });
+        api.postMessage({ type: 'bookmarks', ids: [...marked] });
         paintMark(entry);
         renderSide();
       }
@@ -8120,6 +8121,7 @@
       if (shift && marked.size) {
         marked = new Set([...marked].map((id) => P.shiftedId(id, shift)));
         keep({ bookmarks: [...marked].slice(-200) });
+        api.postMessage({ type: 'bookmarks', ids: [...marked] });
       }
       heard = null;
       foldWatch.disconnect();
@@ -8192,6 +8194,13 @@
       paintThreshold();
       placeholder();
       renderAttachments();
+    } else if (m.type === 'marks') {
+      /* The bookmarks a copy's replies had in the conversation it was made of (src/ui/fork-marks.js). */
+      for (const id of Array.isArray(m.add) ? m.add : []) if (typeof id === 'string') marked.add(id);
+      keep({ bookmarks: [...marked].slice(-200) });
+      api.postMessage({ type: 'bookmarks', ids: [...marked] });
+      for (const e of nodes.values()) if (e.markBtn) paintMark(e);
+      renderSide();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
     } else if (m.type === 'claudeQueueSettled') {
@@ -8415,7 +8424,7 @@
   input.focus();
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
-  api.postMessage({ type: 'ready', tz });
+  api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });
   /* Tells the host that this window still shows the page. A hidden tab keeps its page, so it reports too. */
   setInterval(() => api.postMessage({ type: 'alive' }), 30000);
 })();

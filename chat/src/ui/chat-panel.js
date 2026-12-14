@@ -166,6 +166,7 @@ const noticeTime = require('../shared/notice-time');
 const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
+const forkMarks = require('./fork-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
@@ -200,6 +201,8 @@ const AGENT_MARKS = Object.freeze({
 /* A file found is trusted for FILE_OK_MS and a missing one for FILE_MISS_MS, as a reply may name a file about to be written. */
 const FILE_OK_MS = 60000;
 const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
+/* The ids of the replies a page says it has bookmarked. */
+const pageMarksOf = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.length <= 40).slice(-forkMarks.MARKS_MAX) : []);
 const FILE_MISS_MS = 5000;
 const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
@@ -609,6 +612,10 @@ class ChatPanel {
     this.detachedTimer = null;
     /* True while the conversation's compact() is asked (compactNow). */
     this.compacting = false;
+    /* The page's bookmarks, by the ids of the replies they are on ('ready' and 'bookmarks'), and those a copy's page
+       takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
+    this.pageMarks = [];
+    this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
     state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
@@ -1050,6 +1057,28 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.posted = this.state;
     this.post({ type: 'update', items, head: vm.head(this.state) });
     this.postMap();
+    this.postHeldMarks();
+  }
+
+  /* The page's bookmarks named by the records their replies follow (fork-marks.js named), for a copy to take. */
+  marksByMessage() {
+    return forkMarks.named(this.state.items, this.pageMarks);
+  }
+
+  /* Gives the page of a copy the bookmarks it took over (fork-marks.js) whose replies its view now shows. */
+  postHeldMarks() {
+    if (!this.heldMarks || !this.ready || this.disposed) return;
+    const { ids, left } = forkMarks.placed(this.state.items, this.heldMarks);
+    this.heldMarks = left.length ? left : null;
+    if (ids.length) this.post({ type: 'marks', add: ids });
+  }
+
+  /* A grey line in the conversation, as Claude Code's panel says something of the conversation itself (its meta
+     message, as when there is nothing to fork yet): a row of the agent's own drawn as a command's line
+     (media/agent-own.js). */
+  noteLine(text) {
+    const t = String(text || '').trim();
+    if (t) this.dispatch({ type: 'other', kind: 'localCommand', title: t, at: this.now() });
   }
 
   postMap() {
@@ -1226,6 +1255,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.postMap();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
+    this.postHeldMarks();
   }
 
   postComposer() {
@@ -1747,6 +1777,9 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         break;
+      case 'bookmarks':
+        this.pageMarks = pageMarksOf(msg.ids);
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
@@ -1756,6 +1789,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'ready':
         this.ready = true;
+        this.pageMarks = pageMarksOf(msg.bookmarks);
         /* The page runs on the user's machine, so this is the user's time zone even over Remote-SSH. */
         if (this.onTimeZone && typeof msg.tz === 'string' && msg.tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(msg.tz)) {
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
