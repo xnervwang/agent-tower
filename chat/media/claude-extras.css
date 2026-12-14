@@ -891,3 +891,298 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--at-ink-quiet);
   white-space: nowrap;
 }
+
+/* The Hooks, Permission rules and Memory dialogs (claude-extras.js drawHooks, drawPermissions, drawMemory), as wide as
+   Claude Code's panel draws them. */
+.cl-dialog-box.cl-settings-box {
+  width: min(600px, calc(100vw - 32px));
+}
+.cl-dialog-box.cl-hooks-box {
+  width: min(640px, calc(100vw - 32px));
+}
+.cl-dialog-box.cl-settings-box .cl-dialog-content, .cl-dialog-box.cl-hooks-box .cl-dialog-content {
+  overflow-y: auto;
+}
+/* A page inside a dialog: its back button and title. */
+.cl-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.cl-step-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+  overflow-wrap: anywhere;
+}
+/* A line of warning above a list, and one the organization's settings decide. */
+.cl-rule-banner {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 10%, transparent);
+  color: var(--at-ink-read);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cl-rule-banner.locked {
+  border-color: var(--at-hairline-strong);
+  background: var(--at-fill);
+}
+.cl-rule-empty {
+  margin: 4px 0 12px;
+}
+.cl-rule-empty p {
+  margin: 0 0 4px;
+}
+.cl-rule-section, .cl-hook-group {
+  margin: 0 0 12px;
+}
+.cl-rule-heading, .cl-hook-event {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.cl-rule-heading {
+  justify-content: space-between;
+}
+.cl-rule-heading-text, .cl-hook-event-name {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+.cl-hook-event-summary {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+.cl-rule-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.cl-rule-item.source {
+  padding-top: 6px;
+}
+.cl-rule-item.off .cl-rule-main {
+  opacity: 0.6;
+}
+.cl-rule-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cl-rule-text {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.cl-rule-desc, .cl-rule-source, .cl-rule-readonly, .cl-memory-meta, .cl-memory-desc {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+  overflow-wrap: anywhere;
+}
+.cl-rule-source.locked, .cl-memory-desc.locked {
+  font-style: italic;
+}
+.cl-rule-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.cl-rule-panel-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.cl-rule-note, .cl-rule-scope {
+  margin: 0;
+  color: var(--at-ink-quiet);
+  line-height: 1.45;
+}
+.cl-rule-confirm {
+  padding: 6px 10px;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+}
+.cl-rule-destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-rule-select {
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-dropdown-border, var(--at-hairline-strong));
+  border-radius: 4px;
+  background: var(--vscode-dropdown-background, var(--at-fill-control));
+  color: var(--vscode-dropdown-foreground, var(--at-fg));
+  font: inherit;
+}
+.cl-rule-buttons, .cl-memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cl-action.removes {
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.cl-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cl-confirm-text {
+  color: var(--at-ink-read);
+}
+/* The Memory dialog's rows: a switch, the way to Instructions, a memory, a folder. */
+.cl-memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.cl-memory-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-memory-row:hover, .cl-memory-row:focus-visible {
+  background: var(--at-fill-hover);
+  outline: none;
+}
+.cl-memory-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+}
+.cl-memory-row.toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cl-memory-row.inert {
+  cursor: default;
+}
+.cl-memory-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cl-memory-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cl-memory-label {
+  color: var(--at-ink-strong);
+  overflow-wrap: anywhere;
+}
+.cl-memory-text, .cl-hook-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 320px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+  font-family: var(--mono);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea.cl-memory-text {
+  resize: vertical;
+}
+/* The Hooks dialog's rows and its form. */
+.cl-hook-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-hook-row:hover, .cl-hook-row:focus-visible {
+  background: var(--at-fill-hover);
+  outline: none;
+}
+.cl-hook-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+}
+.cl-hook-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-hook-disabled {
+  flex: none;
+  font-size: var(--small);
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-hook-badge {
+  flex: none;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+.cl-hook-add {
+  margin: 0 0 12px;
+}
+.cl-hook-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cl-hook-foot p {
+  margin: 0;
+}
+.cl-hook-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.cl-hook-label, .cl-hook-content-label {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+.cl-hook-input.multi {
+  font-family: var(--mono);
+  resize: vertical;
+}
+.cl-hook-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
