@@ -294,7 +294,9 @@ function toolCallOf(item) {
       return { id, name: `${item.server || 'mcp'}_${item.tool || 'tool'}`, input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments },
         mcp: items.mcpOf(item.server || 'mcp', item.tool || 'tool', item.appContext) };
     case 'dynamicToolCall':
-      return { id, name: item.namespace ? `${item.namespace}_${item.tool}` : String(item.tool || 'tool'), input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments } };
+      /* Named by the tool alone, as Codex's page names it; its namespace, when it has one, beside it. */
+      return { id, name: String(item.tool || 'tool'), ...(item.namespace ? { namespace: String(item.namespace) } : {}),
+        input: item.arguments && typeof item.arguments === 'object' ? item.arguments : { arguments: item.arguments } };
     case 'webSearch':
       return { id, name: 'websearch', input: webSearchInputOf(item) };
     case 'imageView':
@@ -477,7 +479,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     const call = toolCallOf(item);
     if (!call || called.has(call.id)) return;
     called.add(call.id);
-    emit({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}) });
+    emit({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}), ...(call.namespace ? { namespace: call.namespace } : {}) });
   };
 
   function onItem(item, phase, at, itemTurn = '') {
@@ -713,7 +715,7 @@ function historyEvents(thread) {
       default: {
         const call = toolCallOf(item);
         if (!call) { out.push(...tracker.item(item, 'completed', ms(item.completedAtMs) || at)); break; }
-        out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}) });
+        out.push({ type: 'toolCall', id: call.id, name: call.name, input: call.input, at, ...(call.mcp ? { mcp: call.mcp } : {}), ...(call.namespace ? { namespace: call.namespace } : {}) });
         for (const ev of subagentEventsOf(item)) out.push({ ...ev, at });
         const r = toolResultOf(item);
         if (r) out.push({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: ms(item.completedAtMs), ...(r.display ? { display: r.display } : {}) });

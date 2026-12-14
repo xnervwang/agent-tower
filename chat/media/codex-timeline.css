@@ -75,6 +75,33 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
 .cx-row-icon[hidden] {
   display: none;
 }
+/* A running line's icon that gives way fades out over the one taking its place (codex-timeline.js markIt). */
+.cx-group-line > .cx-row-icon {
+  position: relative;
+}
+.cx-row-icon > .cx-icon-out {
+  position: absolute;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .cx-icon-out {
+    animation: cx-release 0.2s ease-out both;
+  }
+}
+
+/* The images a turn looked at are one gallery: the rows after the first are their images only, under it. */
+body.cx-tl #log .tool.cx-gallery-more > .tool-head {
+  display: none;
+}
+body.cx-tl #log .tool.cx-gallery-more {
+  padding-top: 0;
+}
+
+/* Codex's page has no line over its message box saying a turn works, for how long, and which calls run out of view;
+   the log's Thinking line and running group's line say what the turn does. Sleeping, which it writes there, stays. */
+body.cx-tl[data-agent="Codex"] #status.working:not(.cx-sleeping) {
+  display: none;
+}
 
 /* A running line's words shimmer, as Codex's page has a running group's line (and a command running by itself, which
    heads a group of its own there): at once and then every 3 s a light band passes over them from left to right in 1 s,
