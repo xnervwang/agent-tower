@@ -502,7 +502,7 @@ function createEngine(ctx = {}) {
   const missing = createMissingCwd({ log, home: ctx.home || os.homedir() });
   /* Codex's thread/list keeps the folder a conversation was recorded in after it goes on in another (missing-cwd.js),
      while thread/read gives the one it is in: the list reads that of a conversation whose listed folder is gone, kept
-     here by id with the folder listed, { from, cwd } ('' when Codex gave none), until it moves again. */
+     here by id with the folder listed, { from, cwd } ('' when Codex gave none or the read failed), until it moves again. */
   const folderNow = new Map();
 
   function wrap(s, channelName, thread, extra = {}) {
@@ -707,7 +707,7 @@ function createEngine(ctx = {}) {
               const cwd = r && r.thread && typeof r.thread.cwd === 'string' && r.thread.cwd ? realPath(r.thread.cwd) : '';
               folderNow.set(String(info.id), { from, cwd });
               if (cwd) info.cwd = cwd;
-            }, (e) => log(`the folder of ${info.id}: ${e.message}`)));
+            }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); }));
           }
         }
         for (const more of each('sessionInfo', info, t)) {
