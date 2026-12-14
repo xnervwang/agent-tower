@@ -5,7 +5,7 @@ Agent Tower gives you a work plan, conversation lists and notifications in Claud
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows.
-- At least one of [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus), with its agent (Claude Code, Codex or OpenCode). To use only the chat pages, you need Agent Tower and the agent's program (OpenCode, `claude` or `codex`).
+- At least one of [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus), with its agent (Claude Code, Codex or OpenCode). To use only the chat pages, you need Agent Tower and the agent's program (OpenCode, `claude` or `codex`), without the matching Plus extension.
 - If you use Remote-SSH, install Agent Tower on the remote machine, and the extension that uses it if you have one. They run there.
 
 ## Install
