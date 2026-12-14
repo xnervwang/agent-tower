@@ -118,3 +118,13 @@ test('the page asks when the box opens, and the box has a Custom agents section 
   assert.match(PAGE, /contextUsage: m\.contextUsage === true/);
   assert.match(PAGE, /sec\.append\(el\('span', 'ctx-section-name', 'Custom agents'\)\);\n\s*if \(agentHas\('agents'\)\) sec\.append\(el\('span', 'ctx-hint', '\/agents'\)\);/);
 });
+
+test('the shares of the categories are of the window the agent counts them in, when it is less than the model\'s', () => {
+  const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 1000000 } },
+    { type: 'usage', input: 2, output: 2, contextUsed: 22200 }, contextEventOf({ ...USAGE, totalTokens: 22200, maxTokens: 400000 })], vm.initialState(), 1);
+  const box = C.contextBox({ ...vm.head(s), status: 'idle' }, { kfmt: kit.kfmt, pct: kit.pct });
+  assert.equal(box.figures, '22.2k / 1.0M tokens (2%)', 'the head line keeps the model\'s window');
+  const free = box.rows.find((r) => r.free);
+  assert.deepEqual([free.tokens, free.pct], ['348.3k', '87.1%'], 'free space is a share of the 400k the categories fill');
+  assert.equal(box.bar.find((b) => b.label === 'Autocompact buffer').width, 33000 / 400000 * 100);
+});

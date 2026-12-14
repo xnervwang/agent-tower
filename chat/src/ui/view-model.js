@@ -86,7 +86,8 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), not a user item, and leaves whose turn it is as it was. A message the engine marks
+ * `origin` 'task-notification'), or an aside that opens to the result when a subagent's notice has one (`<result>`),
+ * not a user item, and leaves whose turn it is as it was. A message the engine marks
  * `synthetic` with an `origin` is drawn as the Claude Code panel draws it (originMessage): a background task's end as
  * that line, a subagent's report as an aside that opens to the report, a scheduled prompt as a user item with `wakeup`
  * and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
@@ -227,14 +228,19 @@ function crossSessionOf(text) {
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
 }
 
-/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status } of it. */
+/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result } of
+   it, `result` being what a subagent answered ('' for none). */
 const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
 function taskNoticeOf(text) {
   const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
-  return { summary: tag('summary'), status: tag('status') };
+  const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
+  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '' };
 }
+/* The row of a task's end: an aside that opens to what the subagent answered when the notice has it, as the Claude Code
+   panel's row of a subagent's end opens to its result, else an info line. */
+const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result } : { kind: 'notice', level: 'info', text: line, unsolicited: true });
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
@@ -1210,24 +1216,27 @@ function peerSender(text, from, fromSession) {
  * it: a message from another conversation as a user item with its sender; a scheduled prompt as a user item with
  * `wakeup` and `fired`, what fired it, which leaves whose turn it is as it was; a subagent's report as an aside, its
  * label naming the subagent and its text the report; a background task's end as an info line. The turn's own line
- * saying the agent began it (`own`) gives way to what follows it when that is the latest item: the task's line takes
- * its words, and it is hidden before anything else, so the turn shows one row for what began it. A second message of
- * the same origin in the turn adds a row of its own.
+ * saying the agent began it (`own`) gives way to what follows it when that is the latest item and has its origin, or
+ * any origin when the line names none: the task's line takes its words, origin and time, and the line is hidden before
+ * anything else, so the turn shows one row for what began it. A second message in the turn adds a row of its own.
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];
-  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && last.origin === ev.origin ? last : null;
+  /* The turn's own line gives way to a message of its origin, and the line that names none to a message of any. */
+  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && (!last.origin || last.origin === ev.origin) ? last : null;
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    if (own) return { ...replace(s, own.id, { text: line, own: false }), lastAt: at };
-    return placed(append({ ...s, lastAt: at }, { kind: 'notice', turn, at, level: 'info', text: line, unsolicited: true, origin: ev.origin }), keptBy);
+    const row = taskRow(task, line);
+    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
+    if (own) s = replace(s, own.id, { hidden: true, own: false });
+    return placed(append({ ...s, lastAt: at }, { ...row, turn, at, origin: ev.origin }), keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
@@ -1266,7 +1275,7 @@ function reduce(s, ev, now) {
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
           const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin, own: true } : {}) }).s;
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
         }
       }
       return s;
@@ -1284,7 +1293,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true, origin: 'task-notification' });
+        const r = append({ ...s, queued, lastAt: at }, { ...taskRow(task, taskNoticeText(task)), turn: s.turn ? s.turn.id : null, at, origin: 'task-notification' });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
       const woke = WAKEUP_LINE.exec(text);
