@@ -52,7 +52,8 @@ test('the box has the button while the choice is explicit: a model and effort ou
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /const reset = resetButton\(e\);\n\s+if \(reset\) top\.append\(reset\);/, 'in the head of the slider');
   assert.match(own, /b\.setAttribute\('aria-label', RESET_WORDS\);\n\s+b\.append\(icon\('discard'\)\);\n\s+tip\(b, \[RESET_WORDS\]\);/, 'a ↺ named Reset to default');
-  assert.match(own, /if \(slugOf\(modelNow\(\)\) !== t\.model\) api\.postMessage\(\{ type: 'setModel', id: `codex\/\$\{t\.model\}` \}\);/, 'the model first');
+  assert.match(own, /picked = false;\n\s+goTo\(t\.model, t\.effort\);/, 'to the pair it goes to');
+  assert.match(own, /if \(slugOf\(modelNow\(\)\) !== model\) api\.postMessage\(\{ type: 'setModel', id: `codex\/\$\{model\}` \}\);/, 'the model first');
   assert.match(own, /if \(e\.value !== r\.effort && e\.values\.some\(\(v\) => v && v\.value === r\.effort\)\) api\.postMessage\(\{ type: 'setOption', id: 'effort', value: r\.effort \}\);/, 'then its effort');
 });
 
@@ -62,7 +63,7 @@ test('the host sends Codex\'s default slider and default model once the page has
   const h = host.createCodexChrome({ conversation: { id: 'th1', cwd: '/w' }, engine: () => engine, post: (m) => posts.push(m), vscode: {} });
   h.ready();
   await settle();
-  assert.deepEqual(posts.find((m) => m.type === 'cxChromeDefault'), { type: 'cxChromeDefault', set: CH.defaultSet(MODELS), model: 'gpt-5.5', effort: 'low' });
+  assert.deepEqual(posts.find((m) => m.type === 'cxChromeDefault'), { type: 'cxChromeDefault', set: CH.defaultSet(MODELS), model: 'gpt-5.5', effort: 'low', names: {} });
   h.dispose();
 });
 

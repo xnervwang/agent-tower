@@ -8,10 +8,12 @@
  * then runs in the host. The rest of the run has the setting off, so this step turns it on and reloads. A conversation
  * stops at a permission request and the window reloads: the request is still open afterwards and answering it ends the
  * turn. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
- * whole, each word once. Through both reloads one host process runs, and it holds the conversation once. Restart
- * Background Host with nothing busy asks nothing; another host process takes over and the open page goes on with it.
- * Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts no
- * other by itself; the setting goes back off.
+ * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
+ * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
+ * another host process takes over and the open page goes on with it. With the conversation's tab closed, after a
+ * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
+ * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
+ * no other by itself; the setting goes back off.
  */
 const cp = require('child_process');
 const path = require('path');
@@ -55,6 +57,19 @@ async function run(t) {
     const list = (await askHost('conversations', { d }).catch(() => null)) || [];
     return list.filter((c) => c.id === id);
   };
+  /* The entries of `id` in the state file of the host that runs, which the windows' lists read. */
+  const { readStates } = require(path.join(ROOT, 'src', 'agent-host', 'state.js'));
+  const stated = (id) => {
+    const live = (readStates(d.instances) || []).find((s) => s && s.pid > 0 && hostProcesses(base).some((h) => h.pid === s.pid));
+    return live ? Object.values(live.conversations || {}).filter((c) => c && c.id === id).length : 0;
+  };
+  /* The session list's rows of `id`, apart from Recently closed: { rows, closed }, once the list has read them. */
+  const list = require('./session-list').create({ page, call, until, sleep });
+  const rowsOf = async (id, want) => {
+    await list.show();
+    const got = await list.wait((r) => r.filter((x) => x.id === id && x.section !== 'closed').length === want, 20000) || await list.rows().catch(() => []);
+    return { rows: got.filter((x) => x.id === id && x.section !== 'closed').length, closed: got.filter((x) => x.id === id && x.section === 'closed').length };
+  };
 
   // H1. The setting on, after a reload.
   await setting('agentTower.chat.runInBackground', true);
@@ -81,6 +96,8 @@ async function run(t) {
   check(after.length === 1 && hosts.length === 1 && after[0].pid === hosts[0].pid, 'the same host process runs after the reload, and no other', { before: hosts, after });
   const once = await held(id);
   check(once.length === 1 && once[0].state === 'waiting' && once[0].attached === 1, 'the host holds the conversation once, waiting, shown in one window', once);
+  const listed = await rowsOf(id, 1);
+  check(listed.rows === 1 && stated(id) === 1, 'after the reload the session list has one row of it, and the host\'s state file one entry', { listed, stated: stated(id) });
   if (open) await open.click();
   const answered = f ? await until(() => f.evaluate(() => document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)') || null), 30000) : null;
   check(!!answered, 'answering it there ends the turn');
@@ -102,6 +119,8 @@ async function run(t) {
   check(!!whole && counts.every((n) => n === 1), 'after a reload in the middle of a reply, the page has the reply whole, each word once', { counts, whole: whole && whole.slice(0, 300) });
   const still = hostProcesses(base);
   check(still.length === 1 && hosts.length === 1 && still[0].pid === hosts[0].pid && (await held(id)).length === 1, 'still one host process, holding the conversation once', still);
+  const again = await rowsOf(id, 1);
+  check(again.rows === 1 && stated(id) === 1, 'and the session list still one row of it, the state file one entry', { again, stated: stated(id) });
   await page.mouse.move(2, 450);
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
@@ -120,6 +139,19 @@ async function run(t) {
   }
   const goesOn = f ? await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /after the restart/.test([...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n'))) || null), 40000) : null;
   check(!!goesOn && (await held(id)).length === 1, 'after the restart the page sends to the new host and gets the reply, and the host holds the conversation once');
+
+  // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
+  //      has one row of it besides Recently closed.
+  const hostNow = hostProcesses(base);
+  await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id).catch(() => {});
+  await until(async () => !((await chatUris()) || []).includes(`agenttowerchat-session:/${id}`) || null, 15000);
+  await reloaded();
+  const away = await until(async () => { const h = await held(id); return h.length === 1 && h[0].attached === 0 ? h : null; }, 20000);
+  const closedRows = await rowsOf(id, 1);
+  const afterHosts = hostProcesses(base);
+  check(!!away && closedRows.rows === 1 && stated(id) === 1 && afterHosts.length === 1 && hostNow.length === 1 && afterHosts[0].pid === hostNow[0].pid,
+    'with its tab closed, after a reload the same host holds the conversation once with no window on it, its state file has one entry, and the list one row besides Recently closed',
+    { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
   //     when the window came back, so the count is the host's. Afterwards the window starts no other host by itself:

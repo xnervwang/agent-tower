@@ -520,6 +520,9 @@ function start(context, log, gate, channel, core) {
       messageChecks.track(id, conv);
       superviseChecks.track(id, conv);
       modelFiles.track(id, conv);
+      /* In the conversation host a turn goes on while the window reloads, and its events after history() come before
+         the first page of the conversation is made (show()) and subscribes: they are kept for that page. */
+      if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
       return conv;
     },
     isLooking: (id) => {
@@ -598,7 +601,7 @@ function start(context, log, gate, channel, core) {
   subs.push(backend.onDidReset(({ id, events }) => {
     const shown = historyFor(events);
     const e = manager.get(id);
-    if (e) e.conversation.saved = shown;
+    if (e) { e.conversation.saved = shown; if (typeof e.conversation.dropLate === 'function') e.conversation.dropLate(); }
     for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id) c.replaceHistory(shown.events);
     log(`${id} was drawn again from the conversation host's events`);
   }));
@@ -925,8 +928,10 @@ function start(context, log, gate, channel, core) {
     if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
+    /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
+    const late = typeof conv.takeLate === 'function' ? conv.takeLate() : [];
     if (twin) chat.adopt(twin.state, twin.events);
-    else chat.replay((conv.saved && conv.saved.events) || [], conv.model || infoOf(conv.modelName));
+    else chat.replay([...((conv.saved && conv.saved.events) || []), ...late], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
     const follow = (name) => {
@@ -1522,7 +1527,12 @@ function start(context, log, gate, channel, core) {
     if (n) log(`loaded ${n} restored chat tab(s) that were behind another tab${all ? '' : ', for the messages queued in them or a reply not yet read'}`);
     return n;
   }
-  const loadTimer = setTimeout(() => { loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)); }, 8000);
+  /* Settles once that loading has run, for the window tests (startTabs below). */
+  let restoredLoaded = null;
+  const loadedAtStart = new Promise((r) => { restoredLoaded = r; });
+  const loadTimer = setTimeout(() => {
+    loadRestored().catch((e) => log(`loading the restored chat tabs failed: ${(e && e.message) || e}`)).finally(restoredLoaded);
+  }, 8000);
   subs.push({ dispose: () => clearTimeout(loadTimer) });
 
   /*
@@ -1781,11 +1791,14 @@ function start(context, log, gate, channel, core) {
     reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
       { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
     log }));
+  /* Settles once the dropped tabs were opened again, or were not to be, for the window tests (startTabs below). */
+  let droppedReopened = null;
+  const reopenedAtStart = new Promise((r) => { droppedReopened = r; });
   const recordTimer = setTimeout(() => {
-    if (vscode.workspace.isTrusted === false) return;
+    if (vscode.workspace.isTrusted === false) { droppedReopened(); return; }
     tabRecord.restore({ reopen: vscode.workspace.getConfiguration(brand.prefix).get('reopenDroppedTabs') !== false }).then((opened) => {
       if (opened.length && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(droppedNote(opened.length), 10000);
-    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`));
+    }).catch((e) => log(`opening the dropped chat tabs failed: ${(e && e.message) || e}`)).finally(droppedReopened);
   }, 1000);
   subs.push({ dispose: () => clearTimeout(recordTimer) });
   /* Closes the conversation's chat tabs, and the sidebar's when it shows the conversation. */
@@ -2523,6 +2536,10 @@ function start(context, log, gate, channel, core) {
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
+        /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
+           no page of this window shows, as for the OpenCode source. */
+        hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
+          instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
         /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
         brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
@@ -2586,6 +2603,9 @@ function start(context, log, gate, channel, core) {
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
       loadRestored: () => loadRestored(),
+      /* Resolves true once the two things this window does to its chat tabs a moment after it starts are done: the tabs
+         VS Code did not restore are open again, and the restored tabs that wait for a load were loaded. */
+      startTabs: () => Promise.all([reopenedAtStart, loadedAtStart]).then(() => true),
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */

@@ -260,10 +260,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let next = null;
     const w3 = window({ start: () => { starts += 1; next = makeHost(); return next.listen(); } });
     const listed = await w3.listSessions();
+    /* A turn that waits for a permission when the host is stopped: it is stopped, and its conversation let go of only
+       once the turn has ended, so that the engine stops what the turn runs while its program is still there. */
+    const c7 = await w2.createSession(base, {});
+    await c7.history();
+    c7.send('ask');
+    const rec7 = await until(() => { const r = host.records.get(`opencode:${c7.id}`); return r && r.conv.status === 'waiting' ? r : null; }, 3000);
+    const atDispose = [];
+    if (rec7) { const own = rec7.conv.dispose; rec7.conv.dispose = function dispose(...a) { atDispose.push(this.status); return own.apply(this, a); }; }
     const list = await remote.askHost('conversations', { d });
     eq(Array.isArray(list) && list.length >= 2 && list.every((x) => x.key && x.state), true, 'the host lists its conversations to any window');
     eq((await remote.askHost('stop', { d })).stopped, list.length, 'and stops them all');
-    await until(() => exited === 1, 5000);
+    await until(() => exited === 1, 8000);
+    eq(atDispose, ['idle'], 'a turn running when the host stops is stopped, and its conversation let go of once the turn has ended');
     eq([exited, fs.existsSync(instanceDirs(d, host.instanceId).dir), fs.existsSync(d.lock), fs.readdirSync(d.leases).length], [1, false, false, 0],
       'the host exits and removes its instance folder, its lock and its leases');
     eq(await remote.askHost('conversations', { d }), null, 'after that nothing answers, and asking starts no host');
