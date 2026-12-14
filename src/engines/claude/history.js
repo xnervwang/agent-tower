@@ -53,7 +53,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, compactionFields } = require('./mapper');
+  promptBlockedOf, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -574,7 +574,10 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       start(at, offset, '', notice, typeof r.uuid === 'string' ? r.uuid : '');
       const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
       if (notice) ev.synthetic = true;
-      if (images.length) ev.attachments = images;
+      /* The file open in the editor, or the lines selected in it, that the message carried (mapper.js ideContextOf),
+         come first, as they did while it ran. */
+      const ide = ideContextOf(contentOf(r));
+      if (ide.length || images.length) ev.attachments = [...ide, ...images];
       out.push(ev);
       if (compacted) { out.push(compacted); compaction = null; }
       continue;
@@ -640,6 +643,13 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '' });
         if (how) Object.assign(ev, how);
+        /* Whether a WebFetch call got the page, as while it ran (mapper.js fetchedOf); the transcript keeps the call's
+           account (toolUseResult) and not what a plugin did to the result, so a 2xx answer counts unless the account
+           says it may have been rewritten. */
+        if (tools.get(id) === 'WebFetch' && !ev.isError) {
+          const got = fetchedOf(ev.content, single ? r.toolUseResult : null, null);
+          if (got !== null) ev.fetched = got;
+        }
         out.push(ev);
         const c = callsOpen.get(id);
         if (c) {

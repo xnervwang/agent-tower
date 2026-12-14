@@ -190,6 +190,19 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
       if (table) { const c = candidates(sessionId); if (c.some((e) => table.peek(e.pid) === undefined)) ask(c).then(prune, () => {}); }
       return left(sessionId).map((e) => e.pid);
     },
+    /* Every conversation an earlier window left a process finishing a turn of, as a Map of its session id to those
+       processes' pids, read in one pass for a list. On Windows, as far as the last PowerShell run tells (left()). */
+    leftAll: () => {
+      const out = new Map();
+      if (!file) return out;
+      for (const e of live(read())) {
+        if (!local(e) || e.host === host || alive(e.host) || !argsNow(e.pid).includes(String(e.sessionId))) continue;
+        const id = String(e.sessionId);
+        if (!out.has(id)) out.set(id, []);
+        out.get(id).push(e.pid);
+      }
+      return out;
+    },
     /* On Windows, asks PowerShell about the processes in question for `sessionId` that it has told nothing fresh about,
        so that left() answers from what runs now; elsewhere there is nothing to ask. */
     async look(sessionId) {
