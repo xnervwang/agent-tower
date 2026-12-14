@@ -313,3 +313,11 @@ test("a Claude Code request's answers are in the words of Claude Code's panel: Y
   assert.match(PAGE, /button\('deny', ccWords \? 'No' : 'Deny', ''\)/);
   assert.match(PAGE, /const CLAUDE_ALWAYS = "Yes, and don't ask again";/);
 });
+
+test('a plan request whose plan has no card shows the plan in the request, where its text takes comments', () => {
+  assert.match(PAGE, /paintAskPlan\(entry, req, decided\);\n\s*paintPlanNotes\(entry, req, decided\);/);
+  assert.match(PAGE, /const shown = !decided && typeof req\.plan === 'string' && !!req\.plan\.trim\(\) && !carded;/);
+  assert.match(PAGE, /attachNotes\(entry, entry\.askPlanBox\);/);
+  assert.match(PAGE, /attachNotes\(entry, box\);/, "and a plan card's own text as before");
+  assert.match(CSS, /\.ask-plan-box \.ask-plan \{[^}]*max-height: 300px;/);
+});

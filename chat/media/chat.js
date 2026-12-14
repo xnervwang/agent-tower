@@ -2419,40 +2419,9 @@
     entry.moreBtn = el('button', 'plan-more');
     entry.moreBtn.type = 'button';
     entry.moreBtn.hidden = true;
-    /* While the plan's request is open, text selected in the plan takes a comment, as in Claude Code's plan preview: a
-       Comment button by the selection, then a box for the comment under the plan. */
-    entry.noteBtn = el('button', 'plan-note-btn', 'Comment');
-    entry.noteBtn.type = 'button';
-    entry.noteBtn.hidden = true;
-    entry.noteForm = el('div', 'plan-note-form');
-    entry.noteForm.hidden = true;
-    entry.noteQuote = el('div', 'plan-note-quote');
-    entry.noteInput = el('input', 'perm-deny plan-note-input');
-    entry.noteInput.type = 'text';
-    entry.noteInput.maxLength = P.DENY_MAX;
-    entry.noteInput.placeholder = 'Add a comment';
-    entry.noteInput.setAttribute('aria-label', 'A comment on the selected text. Enter adds it, Esc leaves it.');
-    const noteAdd = el('button', 'plan-note-add', 'Add');
-    noteAdd.type = 'button';
-    const noteCancel = el('button', 'plan-note-cancel', 'Cancel');
-    noteCancel.type = 'button';
-    const noteRow = el('div', 'plan-note-row');
-    noteRow.append(entry.noteInput, noteAdd, noteCancel);
-    entry.noteForm.append(entry.noteQuote, noteRow);
-    box.append(top, entry.body, entry.moreBtn, entry.noteBtn, entry.noteForm);
+    box.append(top, entry.body, entry.moreBtn);
     entry.el.append(meta, box);
-    const pick = () => setTimeout(() => notePick(entry), 0);
-    entry.body.addEventListener('mouseup', pick);
-    entry.body.addEventListener('keyup', pick);
-    entry.noteBtn.addEventListener('mousedown', (e) => e.preventDefault());
-    entry.noteBtn.addEventListener('click', (e) => { e.stopPropagation(); noteOpen(entry); });
-    noteAdd.addEventListener('click', (e) => { e.stopPropagation(); noteAddNow(entry); });
-    noteCancel.addEventListener('click', (e) => { e.stopPropagation(); noteClose(entry); });
-    entry.noteInput.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); noteAddNow(entry); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteClose(entry); }
-    });
+    attachNotes(entry, box);
     entry.copyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
@@ -2493,6 +2462,60 @@
     paintPlanSize(entry);
   }
   /* ---------- comments on a plan whose request is open (Claude Code's plan card) ---------- */
+
+  /* While the plan's request is open, text selected in the plan (`entry.body`, inside `holder`, which places the
+     button) takes a comment, as in Claude Code's plan preview: a Comment button by the selection, then a box for the
+     comment under the plan. */
+  function attachNotes(entry, holder) {
+    entry.noteBtn = el('button', 'plan-note-btn', 'Comment');
+    entry.noteBtn.type = 'button';
+    entry.noteBtn.hidden = true;
+    entry.noteForm = el('div', 'plan-note-form');
+    entry.noteForm.hidden = true;
+    entry.noteQuote = el('div', 'plan-note-quote');
+    entry.noteInput = el('input', 'perm-deny plan-note-input');
+    entry.noteInput.type = 'text';
+    entry.noteInput.maxLength = P.DENY_MAX;
+    entry.noteInput.placeholder = 'Add a comment';
+    entry.noteInput.setAttribute('aria-label', 'A comment on the selected text. Enter adds it, Esc leaves it.');
+    const noteAdd = el('button', 'plan-note-add', 'Add');
+    noteAdd.type = 'button';
+    const noteCancel = el('button', 'plan-note-cancel', 'Cancel');
+    noteCancel.type = 'button';
+    const noteRow = el('div', 'plan-note-row');
+    noteRow.append(entry.noteInput, noteAdd, noteCancel);
+    entry.noteForm.append(entry.noteQuote, noteRow);
+    holder.append(entry.noteBtn, entry.noteForm);
+    const pick = () => setTimeout(() => notePick(entry), 0);
+    entry.body.addEventListener('mouseup', pick);
+    entry.body.addEventListener('keyup', pick);
+    entry.noteBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    entry.noteBtn.addEventListener('click', (e) => { e.stopPropagation(); noteOpen(entry); });
+    noteAdd.addEventListener('click', (e) => { e.stopPropagation(); noteAddNow(entry); });
+    noteCancel.addEventListener('click', (e) => { e.stopPropagation(); noteClose(entry); });
+    entry.noteInput.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); noteAddNow(entry); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteClose(entry); }
+    });
+  }
+  /* A plan request whose plan has no card of its own (Claude Code gives the plan only with the request, not with the
+     call): the plan shows in the request, where its text takes comments as a card's does. */
+  function paintAskPlan(entry, req, decided) {
+    const turn = entry.item && entry.item.turn;
+    const carded = [...nodes.values()].some((e) => e.plan && e.item && e.item.turn === turn);
+    const shown = !decided && typeof req.plan === 'string' && !!req.plan.trim() && !carded;
+    if (!entry.askPlanBox) {
+      if (!shown) return;
+      entry.askPlanBox = el('div', 'ask-plan-box');
+      entry.body = el('div', 'md plan-md ask-plan');
+      entry.askPlanBox.append(entry.body);
+      entry.path.after(entry.askPlanBox);
+      attachNotes(entry, entry.askPlanBox);
+    }
+    entry.askPlanBox.hidden = !shown;
+    if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); }
+  }
 
   /* The comments on each open plan request, by request id: [{ id, selectedText, comment }]. */
   const planNotes = new Map();
@@ -3731,6 +3754,7 @@
           entry.decide[1].title = grant ? grant.title : '';
         }
         paintDeny(entry);
+        paintAskPlan(entry, req, decided);
         paintPlanNotes(entry, req, decided);
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */

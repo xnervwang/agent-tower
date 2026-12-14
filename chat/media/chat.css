@@ -1839,8 +1839,20 @@ body.vscode-high-contrast .exit-code {
 /* Comments on a plan whose request is open (chat.js paintPlanNotes), as Claude Code's plan card draws them: a Comment
    button by the selected text, a box for the comment under the plan, and on the request the comments, each a quote and
    the comment beside a line, with a button that removes it. */
-.plan-box {
+.plan-box, .ask-plan-box {
   position: relative;
+}
+/* The plan shown in its request when it has no card of its own. */
+.ask-plan-box {
+  margin-top: 6px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+}
+.ask-plan-box .ask-plan {
+  padding: 4px 12px 8px;
+  max-height: 300px;
+  overflow: auto;
 }
 .plan-note-btn {
   position: absolute;
