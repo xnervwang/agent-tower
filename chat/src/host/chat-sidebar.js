@@ -114,6 +114,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let shown = memo && typeof memo.get === 'function' ? String(memo.get(KEY, '') || '') : '';
   let blankSub = null;
   let flagged = null;
+  /* Waiting for VS Code to build the view, which it does after the command that shows it has returned. */
+  const builtWaiters = new Set();
 
   const flag = () => {
     const on = !!holder;
@@ -192,6 +194,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       })];
       if (shown) attach(shown);
       else blank();
+      for (const w of [...builtWaiters]) w(v.webview);
     },
   };
 
@@ -204,6 +207,15 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     /* Shows the view, which builds it when it has not been; then webview() is its page's, for the history list. */
     show: () => showView(),
     webview: () => (view ? view.webview : null),
+    /* The view's webview once VS Code has built the view, or null after `ms`. */
+    whenBuilt(ms = 5000) {
+      if (view) return Promise.resolve(view.webview);
+      return new Promise((resolve) => {
+        const done = (w) => { clearTimeout(timer); builtWaiters.delete(done); resolve(w); };
+        const timer = setTimeout(() => done(null), ms);
+        builtWaiters.add(done);
+      });
+    },
     /* Whether `panel` is the view's. */
     isSidebar: (panel) => !!panel && panel === holder,
     /*

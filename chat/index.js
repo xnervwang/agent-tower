@@ -1391,8 +1391,9 @@ function start(context, log, gate, channel, core) {
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();
-      const webview = sidebar.webview();
+      const webview = await sidebar.whenBuilt();
       if (webview && history.available()) return history.show(webview, { at: 'top' });
+      log(webview ? 'history list: the session list gave no rows, so Open Conversation lists the conversations' : 'history list: the sidebar view was not built in time');
       return pickConversation('sidebar');
     }),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
