@@ -10,7 +10,8 @@
  * message held back while it waits, a rename. Then a window booted on the fake VS Code beside the host: it asks the
  * host to take over, its panel's tick goes to the host, a request and a message are carried out by the host alone;
  * with agentTower.chat.runInBackground turned off the window asks the host to hand back, and the next ones are carried
- * out by the window alone.
+ * out by the window alone. With the setting on again and a conversation under another extension's source, the window
+ * asks the host to hand back too, and carries that conversation's message out itself.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -128,7 +129,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const asked = [];
     const delivered = [];
     const conv = (sessionId, title) => ({ sessionId, title, cwd: base, lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' });
-    b.api.registerSource({ protocol: 1, id: sid, label: 'OpenCode', features: ['supervise', 'messages', 'shows'],
+    b.api.registerSource({ protocol: 1, id: sid, label: 'OpenCode', extensionId: 'xnervwang.agent-tower', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [conv(S, 'Supervisor'), conv(C, 'Worker')], shows: () => true, canDeliver: () => true,
       messaging: { generic: true, channels: [] },
       deliverAnswer: async (sessionId, text) => { delivered.push([sessionId, text]); return { outcome: 'submitted' }; },
@@ -169,6 +170,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r2 = await resultOf(hsvc.dir, id2);
     eq([r2 && r2.outcome, asked.length, delivered.filter(([s2]) => s2 === C).length, userTexts(h.api, C).filter((x) => x.includes('Window, carry this.')).length], ['submitted', 1, 1, 0],
       'then the window alone carries the next one out, through its own source');
+
+    /* A conversation under another extension's source runs in that extension, not in the host. */
+    b.control.state.config['agentTower.chat.runInBackground'] = true;
+    await sup.step();
+    await until(() => sup.hostKeeps() && h.mods.running());
+    eq([sup.hostKeeps(), h.mods.running()], [true, true], 'with runInBackground on again the window asks the host to take over again');
+    const otherAsked = [];
+    const other = b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus', features: ['messages', 'shows'],
+      listConversations: async () => [conv('cx-other', 'Codex Plus conversation')], shows: () => true, canDeliver: () => true,
+      messaging: { generic: true, channels: [] }, deliverAnswer: async () => ({ outcome: 'submitted' }),
+      madeRequest: (...a) => { otherAsked.push(a); return true; } });
+    await until(() => sup.service().sessions().length === 3);
+    await sup.step();
+    await until(() => !sup.hostKeeps() && !h.mods.running());
+    eq([sup.hostKeeps(), h.mods.running(), owner.holder(owner.fileOf(shared))], [false, false, null],
+      "with a conversation under another extension's source, such as Codex Plus's, the window asks the host to hand back");
+    const deliveredBefore = delivered.length;
+    const m2 = messages.writeRequest(shared, { kind: 'send', from: { sourceId: 'codex', sessionId: 'cx-other' }, to: kC, text: 'From the other extension.', via: 'tool' });
+    await until(() => fs.existsSync(path.join(shared, 'messages', `${m2}.result.json`)));
+    let mr2 = null;
+    try { mr2 = JSON.parse(fs.readFileSync(path.join(shared, 'messages', `${m2}.result.json`), 'utf8')); } catch (_) { mr2 = null; }
+    eq([mr2 && mr2.outcome, otherAsked.filter((a) => a[0] === 'cx-other').length, delivered.length - deliveredBefore], ['submitted', 1, 1],
+      "and a message from that conversation is confirmed by its own extension's source and carried out by the window");
+    if (other && other.registration) other.registration.dispose();
 
     listen.dispose();
     b.close();
