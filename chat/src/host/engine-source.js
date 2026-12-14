@@ -28,7 +28,11 @@
  *   focus          reported when a chat tab of one of these conversations comes to the front
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
  *                  Codex's CODEX_HOME), as planDirFor() picks it; 'brief' is listed while deps.brief(engine) says the
- *                  plugin keeps one, so that a row of the Conversations view shows where the conversation stands
+ *                  plugin keeps one, so that a row of the Conversations view shows where the conversation stands.
+ *                  While another copy of the plugin keeps the plans in Agent Tower's place (deps.plansFrom), planPath()
+ *                  and the plans the lists look for are in that copy's folder, given as planReadDirs() for the core
+ *                  to watch (readDirOf()); planDir() stays this agent's own, for the window entries in it, and nothing
+ *                  here writes in the other copy's
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
  *                  as it takes what the user types in its box meanwhile, as Claude Code Plus types it in
@@ -95,6 +99,10 @@
  *   records                 optional: src/host/title-record.js createTitleRecords; with it a rename records who set the
  *                           title, and a supervisor's meets its rules (src/host/rename-record.js)
  *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
+ *   plansFrom(engine), onDidChangePlansFrom(fn)  optional: the data folders of the other copy of that agent's work plan
+ *                           plugin that keeps the plans while Agent Tower's copy is left out for it
+ *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
+ *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
@@ -383,6 +391,20 @@ function planDirFor(agent, { env = process.env, home = os.homedir() } = {}) {
   return path.join(agent.home(env, home), 'plugins', 'data', agent.planDir);
 }
 
+/* The folders of `from` that can hold plans: absolute paths, a few at most. */
+const usableDirs = (from) => (Array.isArray(from) ? from : []).filter((d) => typeof d === 'string' && d && path.isAbsolute(d)).slice(0, 4);
+
+/*
+ * The folder conversation `id`'s plan is read from: with the other copy's folders `from` (deps.plansFrom), the first of
+ * them that has the plan, else the first of them; with none, `own`, this agent's.
+ */
+function readDirOf(from, own, id, exists = (p) => { try { return fs.existsSync(p); } catch (_) { return false; } }) {
+  const dirs = usableDirs(from);
+  if (!dirs.length) return own;
+  if (dirs.length > 1) for (const d of dirs) if (exists(path.join(d, `${id}.json`))) return d;
+  return dirs[0];
+}
+
 function createEngineSource(agent, deps) {
   const log = (line) => { try { if (deps.log) deps.log(`${agent.label} source: ${line}`); } catch (_) { /* not logged */ } };
   const vscode = deps.vscode;
@@ -412,6 +434,10 @@ function createEngineSource(agent, deps) {
   };
 
   const planDir = () => planDirFor(agent, { env, home });
+  /* The other copy's folders the plans are read from (deps.plansFrom), none while Agent Tower's copy keeps them. */
+  const plansFrom = () => { try { return typeof deps.plansFrom === 'function' ? usableDirs(deps.plansFrom(agent.engine)) : []; } catch (_) { return []; } };
+  /* Where conversation `id`'s plan is read from. */
+  const planFile = (id) => path.join(readDirOf(plansFrom(), planDir(), id, exists), `${id}.json`);
   /* A deleted Codex conversation's long pastes, which its page wrote in the conversation's own folder (codex-files.js). */
   const dropPastes = (id) => dropCodexPastes(id, agent.home(env, home)).then((gone) => {
     if (gone.length) log(`deleted the ${gone.length === 1 ? 'paste' : `${gone.length} pastes`} of ${id}`);
@@ -541,7 +567,7 @@ function createEngineSource(agent, deps) {
     for (const r of lastRows) {
       if (deps.manager.has(r.id)) continue;
       const a = activityOfRow(r, t);
-      if (!a || (!a.running && !exists(path.join(planDir(), `${r.id}.json`)))) continue;
+      if (!a || (!a.running && !exists(planFile(r.id)))) continue;
       out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
         lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Number(r.lastReplyAt) || 0, waitingFor: a.waitingFor }));
     }
@@ -730,7 +756,9 @@ function createEngineSource(agent, deps) {
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, vscode, exists, deps.mark); },
     planDir,
-    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? path.join(planDir(), `${sessionId}.json`) : null),
+    planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) ? planFile(sessionId) : null),
+    /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
+    planReadDirs: () => plansFrom(),
     onDidFocus: focused.event,
     onDidChangeConversations: conversationsChanged.event,
     onDidChangeSessions: sessionsChanged.event,
@@ -758,9 +786,8 @@ function createEngineSource(agent, deps) {
         for (const c of listedElsewhere()) if (!seen.has(c.sessionId)) { seen.add(c.sessionId); here.push(c); }
         return here;
       }
-      const dir = planDir();
       for (const r of lastRows) {
-        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(path.join(dir, `${r.id}.json`))) continue;
+        if (seen.has(r.id) || r.status === 'working' || r.status === 'waiting' || !exists(planFile(r.id))) continue;
         seen.add(r.id);
         here.push({ sessionId: r.id, title: String(r.title || 'New conversation').slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
           activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
@@ -960,6 +987,11 @@ function createEngineSource(agent, deps) {
   /* A turn that ends, or a window that lets go, in the conversation host: the engine itself tells no window that does not
      have the conversation open. */
   if (typeof deps.onDidChangeHost === 'function') subs.push(deps.onDidChangeHost(() => sessionsChanged.fire()));
+  /* The plans moving to or from another copy's folder: the core reads planPath() and planReadDirs() again when the
+     conversations change, and the lists look for the plans there. */
+  if (typeof deps.onDidChangePlansFrom === 'function') {
+    try { const d = deps.onDidChangePlansFrom(() => conversationsChanged.fire()); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* read again with the next change */ }
+  }
   if (deps.manager && typeof deps.manager.onDidChange === 'function') {
     subs.push(deps.manager.onDidChange((e) => {
       if (e && e.sessionId && !mine(e.sessionId)) return;
@@ -1028,4 +1060,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, planDirFor, logoOf, toConversation, toSession, changeGoal, busyReason, within, AGENTS };
+module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, AGENTS };

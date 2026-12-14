@@ -185,6 +185,11 @@ test('while Codex loads the plugin from another marketplace, a pass writes nothi
   assert.deepEqual([!!row, row && row.command, row && row.title, row && row.detail.includes(OTHER_ID), /does not install or load its own/.test(row && row.detail)],
     [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row says which copy holds the plugin back, and a click looks again');
   assert.equal(t.control.state.context[CONTEXT], true, 'the commands stay offered, to say why');
+  const otherPlans = path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-elsewhere');
+  assert.deepEqual([t.plan.plansFrom(), /The plans shown are the ones that copy keeps/.test(row.detail), fs.existsSync(otherPlans)], [[otherPlans], true, false],
+    'the plans are read from the data folder Codex gives that copy, which nothing here makes, and the row says the plans shown are that copy\'s');
+  let fired = 0;
+  const sub = t.plan.onDidChangePlansFrom(() => fired++);
 
   await t.plan.sync();
   await t.plan.whenIdle();
@@ -202,6 +207,8 @@ test('while Codex loads the plugin from another marketplace, a pass writes nothi
   await t.plan.whenIdle();
   assert.deepEqual([t.f.st.current, t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, true, null],
     'once config.toml changed and Codex loads no other copy, the next pass installs this one');
+  assert.deepEqual([t.plan.plansFrom(), fired], [[], 1], 'and its own plans are read again, which is told once');
+  sub.dispose();
   t.plan.dispose();
 });
 
@@ -214,9 +221,11 @@ test('when Codex loads another copy as well as this one, the row says both run, 
   let row = t.plan.planNotice();
   assert.deepEqual([t.f.writes(), /as well as Agent Tower's copy/.test(row.detail), /Stop Loading the Work Plan Plugin in Codex/.test(row.detail)], [[], true, true],
     'nothing is changed, and the row says both plugins\' hooks run and how to stop this one');
+  assert.deepEqual(t.plan.plansFrom(), [], 'while this copy runs too, its own plans are read');
   assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
   row = t.plan.planNotice();
   assert.deepEqual([t.f.st.loaded, t.f.writes(), /does not install or load its own/.test(row.detail)], [false, ['setPluginLoaded'], true]);
+  assert.deepEqual(t.plan.plansFrom(), [path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-elsewhere')], 'once it stops, the other copy\'s plans are read');
   t.plan.dispose();
 });
 

@@ -18,7 +18,10 @@
  * While Codex's config.toml has Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies), a pass does none of that: a conversation would run both copies' hooks, with two plans and two
  * of every reminder. The row above the plan names the other copy. Every EVERY_MS, once config.toml has changed since
- * that look, a pass looks again, and installs this one when the other is no longer loaded.
+ * that look, a pass looks again, and installs this one when the other is no longer loaded. While this one is not loaded
+ * beside it, the plans are the other copy's: plansFrom() names its data folder in Codex's home
+ * (<home>/plugins/data/<plugin>-<marketplace>, src/engines/codex/plugin-names.js), which the window reads the plans
+ * from and never writes in, and onDidChangePlansFrom fires when that changes.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: another copy of
  *                 the plugin is loaded, the plugin is not installed, no Python, its hooks are not trusted; null when
@@ -41,6 +44,7 @@ const noticeTime = require('../shared/notice-time');
 const codexSettings = require('./codex-settings');
 const codexStrays = require('./codex-strays');
 const { DOWNLOAD, RETRY } = require('./work-plan');
+const names = require('../../../src/engines/codex/plugin-names');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellCodexYourTimeZone' });
@@ -78,7 +82,17 @@ function othersDetail(ids, oursLoaded) {
     ? `Codex loads ${named}, as well as ${brand.displayName}'s copy, so every Codex conversation runs the hooks of both: two plans and two of `
       + `every reminder. Stop Codex loading one of them; "Stop Loading the Work Plan Plugin in Codex" stops ${brand.displayName}'s.`
     : `Codex loads ${named}, so ${brand.displayName} does not install or load its own copy beside it: a conversation would run the hooks of `
-      + `both. Once Codex no longer loads it, ${brand.displayName} installs its own.`;
+      + `both. The plans shown are the ones that copy keeps, and ${brand.displayName} leaves them to it. Once Codex no longer loads it, `
+      + `${brand.displayName} installs its own.`;
+}
+
+/* The data folder Codex gives the copy `id` of the plugin (<plugin>@<marketplace>) in Codex's home `home`, or '' for an
+   id of another plugin or a marketplace name that is not one folder name. */
+function dataDirOf(id, home) {
+  if (!home || !names.isOtherCopy(id)) return '';
+  const market = id.slice(names.PLUGIN.length + 1);
+  if (/[\\/\0]/.test(market)) return '';
+  return path.join(names.dataRoot(home), `${names.PLUGIN}-${market}`);
 }
 const othersNotice = (ids, oursLoaded) => ({ title: 'Another work plan plugin is loaded in Codex', description: 'click to look again',
   detail: othersDetail(ids, oursLoaded), command: COMMANDS.install, arguments: [] });
@@ -148,6 +162,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const opener = open || localOpener({ channels, env, storage, home, log });
   const changed = new vscode.EventEmitter();
   subs.push(changed);
+  const fromChanged = new vscode.EventEmitter();
+  subs.push(fromChanged);
   let python = null;
   let looked = false;
   let started = false;
@@ -164,6 +180,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* The other copies of the plugin Codex loaded at the last look, and config.toml as it was then: while it is
      unchanged, so is that answer. */
   let others = [];
+  /* Whether Codex loaded this copy as well when the other copies held it back. */
+  let heldLoaded = false;
   let seenConfig = null;
   let lastSaid = '';
   let disposed = false;
@@ -193,15 +211,26 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) return null;
     return problems.others || problems.install || problems.python || problems.trust || null;
   }
+  /* The other copies' data folders the plans are read from while they hold this copy back and Codex does not load it
+     beside them; empty otherwise. */
+  function plansFrom() {
+    if (!blocked() || heldLoaded) return [];
+    const home = codexHome || names.codexHomeIn(env);
+    return others.map((id) => dataDirOf(id, home)).filter(Boolean);
+  }
   let shownKey = null;
   let shownNotice = 'null';
-  /* The context key of the commands and the row above the plan, after anything that can change them. */
+  let shownFrom = '[]';
+  /* The context key of the commands, the row above the plan and the folders the plans are read from, after anything
+     that can change them. */
   function note() {
     if (disposed) return;
     const on = trusted();
     if (on !== shownKey) { shownKey = on; Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT, on)).catch(() => {}); }
     const n = JSON.stringify(planNotice());
     if (n !== shownNotice) { shownNotice = n; changed.fire(); }
+    const f = JSON.stringify(plansFrom());
+    if (f !== shownFrom) { shownFrom = f; say(f === '[]' ? 'the plans are read from this copy\'s folder' : `the plans are read from ${JSON.parse(f).join(', ')}`); fromChanged.fire(); }
   }
 
   const notInstalled = (step, said) => ({ title: 'The work plan plugin is not installed in Codex', description: 'click to try again',
@@ -229,6 +258,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* Codex loads other copies of the plugin, `ids`: nothing more is done for this one, and the row says why. */
   function holdBack(ids, oursLoaded) {
     others = ids.slice();
+    heldLoaded = !!oursLoaded;
     seenConfig = configStat();
     problems.others = othersNotice(others, oursLoaded);
     problems.install = null;
@@ -431,7 +461,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { await run((e) => e.setPluginLoaded({ enabled: false })); } catch (err) { ask('error', `Codex was not told to stop loading the work plan plugin: ${msgOf(err)}`); return false; }
     review = [];
     problems.trust = null;
-    if (blocked()) problems.others = othersNotice(others, false);
+    if (blocked()) { heldLoaded = false; problems.others = othersNotice(others, false); }
     note();
     tell('Codex no longer loads the work plan plugin. "Install the Work Plan Plugin into Codex" loads it again.');
     return true;
@@ -482,12 +512,15 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
     planNotice,
+    plansFrom,
+    onDidChangePlansFrom: fromChanged.event,
     /* Show Status's lines about the work plan in Codex as this window has it (src/engine-status.js): who looks after the
        plugin, what is to be fixed first (the row above the plan), the Python for its hooks, and `planDir`, the folder of
-       the plans. */
+       the plans, or the other copy's that they are read from. */
     statusLines({ planDir = '' } = {}) {
       const held = !trusted() ? '; Restricted Mode: nothing is written' : '';
       const n = planNotice();
+      const from = plansFrom();
       const tried = runtime.pythons(storage).map((l) => l.join(' ')).join(', ');
       const py = python ? `${python.version} as ${python.launcher.join(' ')} (${python.executable})`
         : !looked ? 'not looked for yet'
@@ -496,7 +529,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         `Codex work plan: ${brand.displayName} looks after the plugin${held}`,
         `Codex work plan, to fix first: ${n ? `${n.title}. ${n.detail || n.description || ''}`.trim() : 'nothing'}`,
         `Codex work plan, Python for the hooks: ${py}`,
-        ...(planDir ? [`Codex plans: ${planDir}`] : []),
+        ...(from.length ? [`Codex plans: ${from.join(', ')}, read from the other copy`] : planDir ? [`Codex plans: ${planDir}`] : []),
       ];
     },
     onDidChangeNotice: changed.event,
@@ -518,4 +551,4 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS };
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS };
