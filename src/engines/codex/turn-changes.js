@@ -51,7 +51,7 @@ function createTurnChanges() {
       if (!id || had || !list) return null;
       const turn = items.turnChangesOf(list, String(cwd || ''));
       if (!turn) return null;
-      return native.other('turn/diff/updated', items.diffTitleOf(turn.files), at, { id: `diff:${id}`, status: 'done', text: clip(turn.diff), detail: { files: turn.files } });
+      return native.other('turn/diff/updated', items.diffTitleOf(turn.files), at, { id: `diff:${id}`, turnId: id, status: 'done', text: clip(turn.diff), detail: { files: turn.files } });
     },
   };
 }

@@ -294,6 +294,8 @@
    */
   function create(deps) {
     const { api, el, icon } = deps;
+    /* The Undo on the card of a turn's edits (codex-undo.js). */
+    const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
     let skills = null;
     let skillsError = '';
     let skillsSeq = 0;
@@ -957,8 +959,12 @@
         return out;
       },
       marks: () => marksOf(picked),
+      undoMount: (entry) => { if (undo) undo.mount(entry); },
+      undoFill: (entry, item) => { if (undo) undo.fill(entry, item); },
+      undoTurns: (ended) => { if (undo) undo.turns(ended); },
       handles: (type) => /^codex[A-Z]/.test(String(type || '')),
       onMessage(m) {
+        if (undo && undo.onMessage(m)) return;
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];
