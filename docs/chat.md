@@ -34,11 +34,11 @@ The Agent Plus Chat view shows one OpenCode, Claude Code or Codex conversation a
 - To open an existing conversation, right-click its row in the Conversations sidebar and select `Open in Sidebar`.
 - Run **New Conversation in the Sidebar** or click the `+` button in the Agent Plus Chat title bar. Both start a conversation with the same agent as **New Conversation** (see [Start a conversation](#start-a-conversation)).
 
-Opening a different conversation in the view closes the previous one just as closing its chat tab would, stopping any turn it was running. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
+Opening a different conversation in the view closes the previous one just as closing its chat tab would. With `agentPlus.chat.runInBackground` on (the default), a turn it was running goes on. A conversation has only one page per window: if it's already open in a tab, that tab comes to the front; if it's open in the sidebar, opening it again brings it to the front there, including when you use **Open Conversation** or follow a link in a reply. If another VS Code window has the conversation open, the view offers to take it over, just as a chat tab does.
 
-To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation stops in this window and stays in the Conversations sidebar. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
+To close the conversation, click the close button in the view's title bar or run **Close the Sidebar's Conversation**; the conversation leaves the view and stays in the Conversations sidebar, and with `agentPlus.chat.runInBackground` on, a turn it was running goes on. The empty view says "No conversation in the sidebar." and has a `New Conversation` button.
 
-The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view stops its conversation; showing it again reopens the conversation.
+The view remembers its conversation for the workspace and reopens it when you show the view after a reload. Hiding the view or switching the side bar to another view leaves its conversation running; showing it again shows the conversation.
 
 ## On the chat page
 
@@ -57,7 +57,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 
 `agentPlus.chat.runInBackground` is on by default and runs OpenCode and Claude Code conversations in Agent Plus's own background process instead of in the VS Code window. On Windows, Claude Code conversations still run in the window. When a chat page first needs OpenCode, Agent Plus starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
 
-If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab still stops its turn.
+If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab leaves its turn running too: the Conversations sidebar shows it working until it ends, then marks it unread.
 
 After 30 minutes without a window showing it, a conversation closes if it has no running turn, open request, background command, or running subagent. It reopens from the agent's own record. The process exits after 10 minutes with no window connected and no program running.
 

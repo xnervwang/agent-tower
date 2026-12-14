@@ -173,7 +173,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         if (view !== v) return;
         view = null;
         offBlank();
-        /* The conversation stops as with a closed tab, and opens again when the view is shown again. */
+        /* The conversation leaves the view as with a closed tab, and opens again when the view is shown again. */
         const keep = shown;
         drop();
         shown = keep;
