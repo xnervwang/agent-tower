@@ -45,6 +45,8 @@
  * drives, as the engine's processes file names it. A conversation opened here keeps the last activity of its
  * transcript (`lastActiveAt`) until a message is sent or answered. A copy (forkSession) is a new conversation with its
  * own id that starts from the other one's history, through the program's --fork-session; the original is not touched.
+ * The copy holds the conversation as it was when it was made: it goes on from the record that was its last then, or
+ * from where a rewind no message has followed yet went back to, so what the original says after it is not copied.
  * forkBefore makes one from before a typed message, and a rewind (rewindStage, rewindCommit) takes the conversation
  * itself back to before one, the conversation only: both go on from the record before that message
  * (--resume-session-at), and the files stay as they are.
@@ -84,7 +86,7 @@ const { createEditorTools } = require('./ide-tools');
 const effortEnv = require('./effort-env');
 const { PROVIDER } = require('./mapper');
 const sessions = require('./sessions');
-const { baseModel } = require('./history');
+const { baseModel, lastRecordOf } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
 const { createProcesses } = require('./processes');
 const { createSentIds } = require('./sent-ids');
@@ -397,13 +399,16 @@ function createEngine(ctx = {}) {
     if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; copy it there.`);
     const l = located(id);
     if (!l) throw new EngineError('notFound', 'This conversation has no transcript to copy yet.');
+    const k = choices.get(id);
+    /* The whole conversation as it is now: as far as a rewind went back, else up to and with its last record. */
+    if (!place && k.rewindAt && k.rewindBefore) place = { at: k.rewindAt, before: k.rewindBefore };
+    if (!place) { const at = await lastRecordOf(l.file); if (at) place = { at }; }
     const s = sessions.summarize(l.file);
     const from = open.get(id);
     const kept = chosenFor(id);
     const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
-    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, forkBefore: place.before } : {}) };
+    const fork = place && !place.at ? {} : { forkFrom: id, ...(place ? { forkAt: place.at, ...(place.before ? { forkBefore: place.before } : {}) } : {}) };
     const c = make(folderFor((s && s.cwd) || (from && from.cwd), s), { ...fork, ...base });
-    const k = choices.get(id);
     if (k.model || k.effort || k.mode) choices.set(c.id, { model: k.model, effort: k.effort, mode: k.mode });
     return c;
   };

@@ -56,6 +56,10 @@
  * to it again. A slash command shows as the program starts on it, before what it says. sendNotice() sends a notice of the
  * engine's own as a turn the user did not ask for.
  *
+ * A copy (forkFrom) has no transcript of its own until the program has taken its first message. Until then its history
+ * is the original's as it was where the copy was made, and what the original says after that is neither shown in the
+ * copy nor copied into it; turns another process adds are looked for in the copy's own transcript only.
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -228,9 +232,10 @@ function contextOf(u) {
  *   sessionId        an existing conversation's id; without one a new conversation is started
  *   unsent           with sessionId: the conversation has no transcript yet, so it starts as a new one under that id
  *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
- *   forkAt, forkBefore   with forkFrom, a copy made from before one of its messages: the uuid of the record before
- *                    that message, where the copy goes on from (--resume-session-at), and the message's own uuid, where
- *                    the history it shows before its first message ends
+ *   forkAt, forkBefore   with forkFrom: the uuid of the record the copy goes on from (--resume-session-at), and for a
+ *                    copy made from before one of the messages, that message's own uuid. Until the copy's first message
+ *                    its history is the original's up to that place: before forkBefore, or without it with forkAt's
+ *                    record, the original's last when a copy of the whole conversation was made
  *   rewound()        optional: { at, before } of a rewind to before a message that no message has followed yet, kept by
  *                    the engine across windows; keepRewound(r) keeps one, or with null forgets it
  *   model, effort, channel, permissionMode   to start with
@@ -908,18 +913,27 @@ function createConversation(opts) {
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
   };
 
-  const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
+  /* The conversation's own transcript, '' while it has none: a new conversation, or a copy no message has reached yet. */
+  const ownTranscript = () => sessions.transcriptOf(id, { cwd, env: here() });
+  /* The transcript the history is read from: the conversation's own, else, for a copy without one, the original's. */
+  const transcript = () => ownTranscript() || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
+  /* Where the history it shows ends, as historyOf() options: before the message a rewind went back to, until a message
+     follows; for a copy without a transcript of its own, where it was made in the original's (forkAt, forkBefore). */
+  const ends = () => {
+    if (rewound) return { upTo: rewound.before };
+    if (!forkFrom || ownTranscript()) return {};
+    return forkBefore ? { upTo: forkBefore } : forkAt ? { through: forkAt } : {};
+  };
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
-  /* Where the history it shows ends: before the message a copy was made from before, while the copy has no transcript of
-     its own, or before the message a rewind went back to, until a message follows. */
-  const upTo = () => (rewound ? rewound.before : forkBefore && !sessions.transcriptOf(id, { cwd, env: here() }) ? forkBefore : '');
   conv.history = (opts) => {
     const file = transcript();
-    const end = upTo();
+    /* How far the transcript was seen is kept for the conversation's own only: the original's is not where another
+       process adds to the copy. */
+    const mine = !!file && file === ownTranscript();
     const whole = !opts || opts.before === undefined;
-    const size = whole && file ? sizeOf(file) : -1;
-    return Promise.resolve(file ? sessions.historyOf(file, end ? { ...(opts || {}), upTo: end } : opts) : []).then((events) => {
-      if (whole) {
+    const size = whole && mine ? sizeOf(file) : -1;
+    return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends() }) : []).then((events) => {
+      if (whole && mine) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
       }
@@ -929,7 +943,7 @@ function createConversation(opts) {
   /* The transcript's size now, -1 when it is not there. */
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
-  function noteKnown() { const file = transcript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
+  function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
   /* The uuids of the conversation's messages in the bytes of `file` from `from` on: another process wrote them. */
   function messagesAfter(file, from) {
     const out = new Set();
@@ -959,7 +973,7 @@ function createConversation(opts) {
     if (catching) return catching;
     catching = (async () => {
       if (known < 0 || current || inbox.size || starting) return 0;
-      const file = transcript();
+      const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
       const added = messagesAfter(file, known);
@@ -968,7 +982,7 @@ function createConversation(opts) {
       if (proc && proc !== ending) conv.stop();
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
-      const events = await sessions.historyOf(file, rewound ? { upTo: rewound.before } : {});
+      const events = await sessions.historyOf(file, ends());
       if (current) return 0;
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];
@@ -992,7 +1006,7 @@ function createConversation(opts) {
   };
   conv.userMessages = () => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.userMessagesOf(file, { upTo: upTo() }) : []);
+    return Promise.resolve(file ? sessions.userMessagesOf(file, ends()) : []);
   };
   /*
    * Rewinds the conversation to before its message `before`, the conversation only: the files stay as they are. The
@@ -1124,7 +1138,7 @@ function createConversation(opts) {
    * tool results).
    */
   conv.info = async () => {
-    const file = transcript();
+    const file = ownTranscript();
     const size = (p) => {
       let st;
       try { st = fs.statSync(p); } catch (_) { return 0; }

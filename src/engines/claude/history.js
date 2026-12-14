@@ -358,11 +358,13 @@ function activeBranch(records) {
   return out;
 }
 
-/* `records` up to the one with uuid `upTo`, which is left out with everything after it; all of them without one. */
-function upToRecord(records, upTo) {
-  if (!upTo) return records;
-  const i = records.findIndex((x) => x.r && x.r.uuid === upTo);
-  return i < 0 ? records : records.slice(0, i);
+/* `records` up to the one with uuid `upTo`, which is left out with everything after it, or up to and with the one with
+   uuid `through`; all of them without either, or when the record is not among them. */
+function upToRecord(records, upTo, through = '') {
+  const end = upTo || through;
+  if (!end) return records;
+  const i = records.findIndex((x) => x.r && x.r.uuid === end);
+  return i < 0 ? records : records.slice(0, upTo ? i : i + 1);
 }
 
 /*
@@ -372,8 +374,10 @@ function upToRecord(records, upTo) {
  *   windows   { [model]: context window } reported by turns run here, by baseModel()
  *   upTo      the uuid of a record: the replay stops before it (a copy made from before that message, or a rewind to
  *             before it that no message has followed yet)
+ *   through   the uuid of a record: the replay stops after it (a copy of the whole conversation, made when that record
+ *             was its last)
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '' } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '' } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -400,7 +404,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '' } = {}
     });
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
     const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
-    const records = upToRecord(activeBranch(back.reverse()), upTo);
+    const records = upToRecord(activeBranch(back.reverse()), upTo, through);
     return await replay(file, records, { firstAt, cost, title: named, windows, carry: before === undefined });
   } catch (_) {
     return [];
@@ -658,12 +662,17 @@ async function subagentEvents(file, priced) {
 
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
- * those of the branches a rewind left (activeBranch); `upTo` as historyOf()'s.
+ * those of the branches a rewind left (activeBranch); `upTo` and `through` as historyOf()'s.
  */
-async function userMessagesOf(file, { upTo = '' } = {}) {
+async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
   const typed = [];
+  /* `through` may name a record that is not a typed message: the messages after its line are left out. */
+  const last = through ? `"uuid":"${through}"` : '';
+  let past = false;
   try {
     await eachLine(file, (line) => {
+      if (past) return;
+      if (last && line.indexOf(last) >= 0) past = true;
       if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
       const r = parse(line.toString('utf8'));
       if (originOf(r) !== 'typed' || !startsTurn(r)) return;
@@ -674,6 +683,31 @@ async function userMessagesOf(file, { upTo = '' } = {}) {
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
+}
+
+/*
+ * The uuid of the last user or assistant record of the conversation in `file`, not a subagent's: where a copy of the
+ * whole conversation made now goes on from (--resume-session-at), so that what the conversation says after it is not
+ * copied. '' when it has none. A record longer than LINE_MAX, whose uuid is past the part read, is passed over.
+ */
+async function lastRecordOf(file) {
+  let fh;
+  try { fh = await fs.promises.open(file, 'r'); } catch (_) { return ''; }
+  let found = '';
+  try {
+    await eachLineBack(fh, (await fh.stat()).size, (line, offset, cut) => {
+      if (cut || (line.indexOf('"type":"user"') < 0 && line.indexOf('"type":"assistant"') < 0)) return true;
+      const r = parse(line.toString('utf8'));
+      if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || typeof r.uuid !== 'string' || !r.uuid) return true;
+      found = r.uuid;
+      return false;
+    });
+  } catch (_) {
+    found = '';
+  } finally {
+    await fh.close().catch(() => {});
+  }
+  return found;
 }
 
 /* The record of `file` whose uuid is `uuid`, read through the whole transcript; null when it has none. */
@@ -691,5 +725,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };
