@@ -474,7 +474,7 @@ function createConversation(opts) {
     errorLines.set(child, rest.slice(-STDERR_KEPT));
     for (const line of lines) {
       if (!line.trim()) continue;
-      try { if (ctx.log) ctx.log(`Claude Code (pid ${child.pid}): ${line.length > LOGGED_LINE ? `${line.slice(0, LOGGED_LINE)}…` : line}`); } catch (_) { /* not logged */ }
+      try { if (ctx.log) ctx.log(`claude (pid ${child.pid}) stderr: ${line.length > LOGGED_LINE ? `${line.slice(0, LOGGED_LINE)}…` : line}`); } catch (_) { /* not logged */ }
     }
   };
 

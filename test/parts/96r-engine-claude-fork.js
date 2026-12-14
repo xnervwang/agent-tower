@@ -255,7 +255,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await withTimeout(d.send('hi'), 20000, 'the start with error output');
       await d.dispose();
       await d.stopped();
-      const said = lines.filter((l) => l.includes(`(pid ${d.pid() || ''}`) || /\(pid \d+\): /.test(l)).map((l) => l.replace(/^.*\(pid \d+\): /, ''));
+      const said = lines.filter((l) => /claude \(pid \d+\) stderr: /.test(l)).map((l) => l.replace(/^.*claude \(pid \d+\) stderr: /, ''));
       const mcp = (records().slice(n).find((r) => r.mcp) || {}).mcp;
       eq([said, mcp], [['first warning', 'second warning', 'partial'], ['ide']],
         'each line of the program\'s error output goes to the log, the last unended one when the program exits; initialize names the editor\'s tools to the program');
