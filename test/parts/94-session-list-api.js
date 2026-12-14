@@ -70,18 +70,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.api.registerSource(plain('codex', 'Codex', async () => { await gate; return { sessions: [row('c-slow')], cursor: null }; }));
     let fast = ['o-fast'];
     const changed = new b.vscode.EventEmitter();
-    b.api.registerSource(Object.assign(plain('opencode-agent-plus', 'OpenCode', async () => ({ sessions: fast.map(row), cursor: null })), { onDidChangeSessions: changed.event }));
+    b.api.registerSource(Object.assign(plain('fast-agent', 'Fast agent', async () => ({ sessions: fast.map(row), cursor: null })), { onDidChangeSessions: changed.event }));
     await wait(2500);
-    eq([views.sessionList.has('opencode-agent-plus', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, false],
+    eq([views.sessionList.has('fast-agent', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, false],
       'while one source has not answered after a second, the rows of the others are shown');
     fast = ['o-fast', 'o-new'];
     changed.fire();
     await wait(1200);
-    eq([views.sessionList.has('opencode-agent-plus', 'o-new'), views.sessionList.has('codex', 'c-slow')], [true, false],
+    eq([views.sessionList.has('fast-agent', 'o-new'), views.sessionList.has('codex', 'c-slow')], [true, false],
       'and a source that changes meanwhile is read and shown again without waiting for the slow one');
     release();
     await wait(800);
-    eq([views.sessionList.has('opencode-agent-plus', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, true], 'and the slow one\'s once it answers');
+    eq([views.sessionList.has('fast-agent', 'o-fast'), views.sessionList.has('codex', 'c-slow')], [true, true], 'and the slow one\'s once it answers');
     b.close();
   }
 
