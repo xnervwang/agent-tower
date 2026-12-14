@@ -5262,7 +5262,7 @@
     if (!values.length) return null;
     const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
     const at = values.find((v) => v.value === value);
-    return { values, value, name: (at && (at.name || at.value)) || value };
+    return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
   /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does; the effort is picked in
      the model list's popup, under the models. */
@@ -5272,7 +5272,7 @@
     const name = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
-    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -5292,8 +5292,11 @@
       b.dataset.effort = v.value;
       b.setAttribute('aria-pressed', v.value === e.value ? 'true' : 'false');
       if (v.description) b.title = v.description;
+      /* An effort an environment variable fixes says so where it is picked. */
+      if (e.fixed) b.title = e.fixed;
       return b;
     }));
+    effortBox.title = e.fixed || '';
     effortBox.replaceChildren(label, steps);
   }
   effortBox.addEventListener('click', (e) => {

@@ -315,6 +315,13 @@
     return view;
   }
 
+  /* The hover of an effort an environment variable fixes (the option's fixedBy, CLAUDE_CODE_EFFORT_LEVEL from the Claude
+     Code engine), or '' for one picked on the page. */
+  function effortFixedNote(by) {
+    const name = typeof by === 'string' ? by.trim() : '';
+    return name ? `Set by ${name}: every turn runs at this effort. Remove the variable to pick one here.` : '';
+  }
+
   /* The image a call looked at, which its row shows small: Codex's image view is a read call on an image file. */
   const VIEWED = /\.(?:png|jpe?g|gif|webp|svg)$/i;
   function viewedImage(agent, name, file) {
@@ -344,5 +351,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, diagnosticsView, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN };
 }));
