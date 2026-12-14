@@ -178,6 +178,32 @@ test('a Claude Code supervisor\'s steward-relay.py commands confirm the requests
   assert.equal(await ask('archive', '', { ids: `${OC_KEY} ${CX}` }), true, 'an archive');
 });
 
+test('a command that waited at its permission prompt counts from the moment it was allowed; a denied one counts for nothing', async () => {
+  for (const [make, kind, command, text, details] of [
+    [createMessageChecks, 'send', `${MESSAGE} send --to ${CX} <<'EOF'\nRun the tests.\nEOF`, 'Run the tests.', { to: CX }],
+    [createSuperviseChecks, 'relay', `${RELAY} ${CX} <<'EOF'\nRun the tests.\nEOF`, 'Run the tests.', { to: CX, action: 'send', asked: false }],
+  ]) {
+    const t = setup(make, 'claude', CC);
+    const ask = () => t.checks.madeRequest(CC, kind, text, { ...details, at: t.clock.at, via: 'command' });
+    const late = (id, decision) => {
+      t.conv.emit({ type: 'toolCall', id, name: 'Bash', input: { command } });
+      t.conv.emit({ type: 'permission', requestId: `r-${id}`, toolId: id, request: {} });
+      t.clock.at += 20 * 60 * 1000;
+      /* Another command meanwhile, which drops what is too old to count. */
+      t.conv.call('Bash', { command: `${MESSAGE} list` });
+      t.conv.emit({ type: 'permissionSettled', requestId: `r-${id}`, decision });
+    };
+    late('b1', 'allowOnce');
+    assert.equal(await ask(), true, `${kind}: allowed twenty minutes after the call, the request it writes then is confirmed`);
+    late('b2', 'deny');
+    assert.equal(await ask(), false, `${kind}: denied, the call writes nothing and confirms nothing`);
+    t.conv.call('Bash', { command });
+    t.conv.emit({ type: 'permission', requestId: 'r-sub', toolId: 'c-none', request: {}, subagent: { childId: 'a1', title: 'Helper' } });
+    t.clock.at += 6 * 60 * 1000;
+    assert.equal(await ask(), false, `${kind}: a call no permission named still counts from when it was seen`);
+  }
+});
+
 test('a Codex supervisor\'s requests come from the work plan server\'s supervise tools', async () => {
   const t = setup(createSuperviseChecks, 'codex', 'th-2');
   t.conv.call('mcp_supervise_relay', { to: CC, text: 'x' });
