@@ -358,7 +358,9 @@ function create(api) {
   /* The account rows another part of the engine gives, as one value, or ''. */
   async function accountOf(id) {
     for (const f of api.features || []) {
-      const fn = (f && f.engine && typeof f.engine.accountInfo === 'function' && f.engine.accountInfo) || (f && typeof f.accountInfo === 'function' && f.accountInfo);
+      /* The part once it has been read, so that the box names the account rather than saying it is reading. */
+      const fn = (f && f.engine && typeof f.engine._accountSettled === 'function' && f.engine._accountSettled)
+        || (f && f.engine && typeof f.engine.accountInfo === 'function' && f.engine.accountInfo) || (f && typeof f.accountInfo === 'function' && f.accountInfo);
       if (!fn) continue;
       let r = null;
       try { r = await fn(id); } catch (e) { api.log(`accountInfo for the information box: ${e.message}`); }

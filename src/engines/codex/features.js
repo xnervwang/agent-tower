@@ -59,4 +59,7 @@ module.exports = [
   require('./context-window'),
   /* A sub-agent's conversation opened in its own tab: unloaded when Codex will not resume it, and naming its parent. */
   require('./subagent-open'),
+  /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
+     config.toml, signing out and feedback. */
+  require('./settings'),
 ];

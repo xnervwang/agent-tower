@@ -17,16 +17,18 @@
  *
  * Whether they fit is judged from the list Codex last gave the model, the developer message between
  * <skills_instructions> and </skills_instructions> in the conversation's rollout, one line per skill:
- * "- name: description (file: path)", or "- name: (file: path)" without one. Before the first turn there is no such
- * message, and the judgement follows Codex's own renderer (codex-rs ext/skills/src/render.rs, 0.177) instead:
+ * "- name: description (file: path)", or "- name: (file: path)" without one. A rollout without such a message is
+ * judged by Codex's own renderer (codex-rs ext/skills/src/render.rs, 0.177) instead:
  *   - with the omit_skill_descriptions feature on, which is Codex's default, the model gets names and paths only;
  *   - otherwise the budget is skills.max_context_tokens (at most 10000), or 2% of the model's context window, in tokens
  *     of four bytes; each skill takes one line "- name: description (file: path)", a description is cut at 1024
  *     characters, and when the lines are over the budget Codex shortens the descriptions or drops skills.
  * Without a context window and without skills.max_context_tokens the budget is not known, and no file is written.
  *
- * A conversation's list is written when it opens, again when a turn of it ends RECHECK_MS or more after the last write,
- * and at once when Codex says its skills changed (skills/changed).
+ * No list is written before the conversation's first turn: Codex has given the model none yet and
+ * keeps no rollout for it, and without the file the hooks give the first message no note of the search. A conversation's
+ * list is written when it opens, when a turn of it ends (at once while the last list was not judged from Codex's own,
+ * else RECHECK_MS or more after the last write), and at once when Codex says its skills changed (skills/changed).
  */
 const fs = require('fs');
 const path = require('path');
@@ -157,7 +159,8 @@ function create(api) {
   const { ctx, log } = api;
   const now = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
   const recheckMs = Number.isFinite(ctx.skillListRecheckMs) ? ctx.skillListRecheckMs : RECHECK_MS;
-  /* id -> { at, window, path, busy }: when its list was last looked at, the context window its usage gave, its rollout. */
+  /* id -> { at, window, path, busy, fromCatalog }: when its list was last looked at, the context window its usage gave,
+     its rollout, and whether that look found the list Codex gave the model. */
   const known = new Map();
   let disposed = false;
   const legacy = () => switchRecord.isLegacy(names.PART, { home: ctx.agentTowerHome || undefined });
@@ -180,6 +183,9 @@ function create(api) {
     }
     let catalog = null;
     if (rollout) { try { catalog = lastCatalog(tailOf(rollout)); } catch (_) { catalog = null; } }
+    known.set(conv.id, { ...known.get(conv.id), fromCatalog: !!catalog });
+    /* Before its first turn: Codex has written no rollout, so no list is written then. */
+    if (!catalog && !(rollout && fs.existsSync(rollout))) return null;
     const verdict = catalog ? judgeFromCatalog(skills, catalog) : judge(skills, cfg && cfg.config, (known.get(conv.id) || {}).window);
     if (!verdict || disposed) return null;
     const next = content(skills, verdict, now());
@@ -209,7 +215,8 @@ function create(api) {
     conversation(conv) {
       conv.on((ev) => {
         if (ev.type === 'usage' && ev.contextWindow) known.set(conv.id, { ...known.get(conv.id), window: ev.contextWindow });
-        if (ev.type === 'turnEnd' && now() - ((known.get(conv.id) || {}).at || 0) >= recheckMs) run(conv);
+        const k = known.get(conv.id) || {};
+        if (ev.type === 'turnEnd' && (!k.fromCatalog || now() - (k.at || 0) >= recheckMs)) run(conv);
       });
       Promise.resolve().then(() => run(conv));
       return {};
