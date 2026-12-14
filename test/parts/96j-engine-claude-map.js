@@ -248,6 +248,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([ev.startedAt, ev.task, ev.detail, ev.tokens], [T0, 'Digest', 'Reading logs', 900], 'a running session gives when it started, its task, what it is doing and its tokens');
     put({ state: 'working', intent: 'Digest', detail: 'Reading logs', tokens: 1900, createdAt: new Date(T0).toISOString(), updatedAt: new Date(clock).toISOString() });
     eq(jobs.check().map((e) => e.tokens), [1900], 'its tokens going up is a change');
+    put({ state: 'working', intent: 'Digest', needs: 'approve Write: notes/x.txt', tokens: 1900, createdAt: new Date(T0).toISOString(), updatedAt: new Date(clock).toISOString() });
+    eq(jobs.check().map((e) => [e.state, e.needs]), [['working', 'approve Write: notes/x.txt']], 'a session that waits on a permission prompt keeps working as its state and says what it waits for');
     eq(B.launchesIn('backgrounded · 1234abcd\n'), ['1234abcd'], 'the launch line names the job');
   }
 
@@ -315,13 +317,13 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(rows > 0, true, 'and says when it changed');
     sent.length = 0;
     conv.status = 'working';
-    emit({ type: 'background', kind: 'session', id: '2f2f2f2f', title: 'asks', status: 'running', state: 'blocked', needs: 'Allow Bash: rm build?' });
+    emit({ type: 'background', kind: 'session', id: '2f2f2f2f', title: 'asks', status: 'running', state: 'working', needs: 'Allow Bash: rm build?' });
     await run(70000);
     eq(sent.length, 0, 'a busy conversation is not told');
     conv.status = 'idle';
     emit({ type: 'turnEnd', turnId: 't' });
     await run(1000);
-    eq(sent.map((t) => /\(2f2f2f2f\) is waiting for an answer: Allow Bash: rm build\?/.test(t)), [true], 'it is told once its turn ends; a session waiting for an answer is news');
+    eq(sent.map((t) => /\(2f2f2f2f\) is waiting for an answer: Allow Bash: rm build\?/.test(t)), [true], 'it is told once its turn ends; a session waiting for an answer or a permission is news');
     sent.length = 0;
     emit({ type: 'toolCall', id: 'x', name: 'Bash', input: { command: 'claude stop 2f2f2f2f' } });
     emit({ type: 'background', kind: 'session', id: '2f2f2f2f', title: 'asks', status: 'done', outcome: 'stopped', endedAt: clock });

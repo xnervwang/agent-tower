@@ -6,7 +6,7 @@
 /*
  * Tells a Claude Code conversation, with a turn of its own, that work it left running outside its program has news:
  * a `claude --bg` session it started has ended (done, failed, stopped, or its process died) or stopped to wait for an
- * answer, or a command it left detached is no longer running. Claude Code wakes a conversation when one of its own
+ * answer or a permission (its `needs`), or a command it left detached is no longer running. Claude Code wakes a conversation when one of its own
  * background tasks ends, but not for these, so without this the conversation learns of them only by looking.
  *
  * The news comes from the conversation's `background` events (background.js, left-running.js). A session that had
@@ -143,7 +143,7 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     if (!was || was.ended !== s.ended || was.costUsd !== s.costUsd || was.title !== s.title) { try { onRows(); } catch (_) { /* heard */ } }
     if (ev.status === 'running') {
       seenRunning.add(id);
-      if (ev.state === 'blocked') record({ type: 'session', key: `${id}:blocked:${ev.needs || ''}`, kind: 'blocked', job: id, name: s.title, needs: ev.needs, goneAt: now() });
+      if (ev.state === 'blocked' || ev.needs) record({ type: 'session', key: `${id}:blocked:${ev.needs || ''}`, kind: 'blocked', job: id, name: s.title, needs: ev.needs, goneAt: now() });
       return;
     }
     if (!ENDED.has(s.outcome)) return;

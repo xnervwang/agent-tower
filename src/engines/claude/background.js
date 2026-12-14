@@ -279,7 +279,7 @@ function launchesInTranscript(file, { known = () => true, maxBytes = LAUNCH_BYTE
  * The `claude --bg` sessions of one conversation, read from the records in `dir()` (the conversation's Claude Code
  * folder). add(id) starts watching one; check() reads the records again and returns a `background` event for each
  * session whose state changed: kind 'session', `id` its job id, `status` 'running' (with its `state`, its `detail` while
- * it works, `needs` when it waits for an answer, and the `tokens` it has used) until it has ended, then 'done' with
+ * it works, `needs` when it waits for an answer or for a permission, and the `tokens` it has used) until it has ended, then 'done' with
  * `outcome` ('done', 'failed', 'stopped' or 'died'), its `result`, `endedAt`, and `costUsd` once its transcript has it.
  * Every event has `startedAt` (when the session was created) and `task`, its prompt.
  *
@@ -340,7 +340,8 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     if (!j.ended) {
       j.state = str(d.state);
       j.detail = clip(d.detail, 300);
-      j.needs = j.state === 'blocked' ? clip(d.needs, 300) : '';
+      /* A session waiting on a permission prompt keeps the state 'working' and says what it waits for in `needs`. */
+      j.needs = j.state === 'blocked' || str(d.needs) ? clip(d.needs, 300) : '';
       const result = d.output && typeof d.output === 'object' ? d.output.result : d.output;
       if (ENDED_STATES.has(j.state)) {
         j.ended = true; j.outcome = j.state; j.result = cut(result);
