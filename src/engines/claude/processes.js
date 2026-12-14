@@ -224,6 +224,12 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
     drivenElsewhere() {
       return new Set(live(read()).filter((e) => local(e) && Number.isInteger(e.host) && e.host !== host && alive(e.host)).map((e) => e.pid));
     },
+    /* What the file says of this machine's live process `pid`: { host, at }, the extension host that started it and when
+       its entry was written, which is when it started; null for a process it does not name. */
+    entryOf(pid) {
+      const e = live(read()).find((x) => local(x) && x.pid === pid);
+      return e ? { host: Number.isInteger(e.host) ? e.host : 0, at: Number.isFinite(e.at) ? e.at : 0 } : null;
+    },
   };
 }
 

@@ -60,13 +60,15 @@
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
  * ends. `processes` counts the processes that have the conversation open, this engine's own among them, when that is
- * more than one. The Claude Code folders' sessions folders are watched (sessions.js watchOpen): when the processes in
- * them change, the list is read again, and each conversation open here that runs no turn gets the turns another
- * process added to its transcript (conversation.js catchUp).
+ * more than one, and `procs` lists each of them, oldest first, with its pid, when it started and where it runs
+ * (sessions.js processRow), for the supervisors. The Claude Code folders' sessions folders are watched (sessions.js
+ * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
+ * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
  * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
- * describeDeletion() says what that is, for the confirmation.
+ * describeDeletion() says what that is, for the confirmation. A temporary conversation is deleted the same way once
+ * Agent Tower asks (deleteTemporary, temporary.js).
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -93,6 +95,7 @@ const { createAccount } = require('./account');
 const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
+const temporary = require('./temporary');
 
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
@@ -125,6 +128,8 @@ function createEngine(ctx = {}) {
   const summaries = new Map();
   /* When the user last typed a message in each conversation open here, by conversation. */
   const typedAt = new WeakMap();
+  /* When a message was first sent here in each conversation open here, by conversation. */
+  const firstSentAt = new WeakMap();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
@@ -259,8 +264,14 @@ function createEngine(ctx = {}) {
     Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, sentAt, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
     const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options, send = c.send;
-    /* A new conversation is named after its first message, as conversation.js names it, before its program starts. */
-    c.send = (text, extra) => { if (!c.title && typeof text === 'string' && text.trim()) c.title = text.trim().split('\n')[0].slice(0, 80); return send(text, extra); };
+    /* A new conversation is named after its first message, as conversation.js names it, before its program starts: its
+       words, without the line that names a supervisor or a conversation that sent it (sessions.js wordsOf). */
+    c.send = (text, extra) => {
+      const t = typeof text === 'string' ? sessions.wordsOf(text).trim() : '';
+      if (!c.title && t) c.title = t.split('\n')[0].slice(0, 80);
+      if (!firstSentAt.has(c)) firstSentAt.set(c, Date.now());
+      return send(text, extra);
+    };
     /* The information box says whether the engine was checked with the program's version (program.js). */
     c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
@@ -307,7 +318,7 @@ function createEngine(ctx = {}) {
       if (ev.type === 'turnEnd' || ev.type === 'title') changed({ sessionId: c.id });
     });
     account.track(c);
-    follow(c, { followers, ctx, log, onRows: () => account.changed() });
+    follow(c, { followers, ctx, log, onRows: () => account.changed(), home: () => { const l = located(c.id, c.cwd); return l ? l.home.dir : ''; } });
   };
 
   /* Writes `key` of the user settings in every Claude Code folder the channels use. */
@@ -342,7 +353,7 @@ function createEngine(ctx = {}) {
   const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
   /* Where other processes have each of `ids` open: a Map of id to the `elsewhere` entries of its list row
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's. */
-  const placesOf = (ids, { tty } = {}) => {
+  const placesOf = (ids, { tty, procs = null } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
@@ -355,11 +366,27 @@ function createEngine(ctx = {}) {
         /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
         const c = open.get(id);
         const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
-        const places = shown.map((p) => { const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) }); if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid)); return e; });
+        const places = shown.map((p) => {
+          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, ...(tty ? { tty } : {}) });
+          if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
+          /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf })));
+          return e;
+        });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
       }
     }
     return out;
+  };
+  /* The extension host that started process `pid`, as the engine's processes file names it, or 0. */
+  const hostOf = (pid) => { try { const e = typeof processes.entryOf === 'function' ? processes.entryOf(pid) : null; return e ? e.host : 0; } catch (_) { return 0; } };
+  /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. */
+  const ownProcess = (c) => {
+    const pid = c && c.running() ? c.pid() : 0;
+    if (!pid) return null;
+    let e = null;
+    try { e = typeof processes.entryOf === 'function' ? processes.entryOf(pid) : null; } catch (_) { e = null; }
+    return sessions.processRow({ pid, startedAt: e ? e.at : 0 }, sessions.HERE, { hostOf: () => (e && e.host) || process.pid });
   };
   const elsewhereOf = (id) => {
     const p = (placesOf(new Set([id]), { tty: () => '' }).get(id) || [])[0];
@@ -456,13 +483,14 @@ function createEngine(ctx = {}) {
     return s;
   };
 
-  return {
+  const engine = {
     id: PROVIDER,
     label: 'Claude Code',
     /* Its conversations send `pending` (conversation.js), so the conversation host may close one left idle. */
     reportsPending: true,
-    /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host. */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments'],
+    /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
+       and asks it to delete a temporary conversation (temporary.js). */
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary'],
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
     setPythonEnvironments: async (list) => python.set(list),
     /* The programs' calls of the editor's tools, which a window answers with answerEditor() (ide-tools.js). */
@@ -504,7 +532,13 @@ function createEngine(ctx = {}) {
       }
       for (const c of open.values()) {
         let row = out.find((r) => r.id === c.id);
-        if (!row && c.running()) { row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: c.lastUserAt, lastActiveAt: Math.max(c.lastUserAt, c.lastReplyAt) }; out.unshift(row); }
+        /* One whose program runs before its transcript has a message began when its first message was sent here: the
+           program says it has the message only a moment later. */
+        if (!row && c.running()) {
+          const began = c.lastUserAt || firstSentAt.get(c) || 0;
+          row = { id: c.id, title: c.title, cwd: c.cwd, createdAt: began, lastActiveAt: Math.max(began, c.lastReplyAt) };
+          out.unshift(row);
+        }
         if (!row) continue;
         row.status = c.status;
         if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool };
@@ -513,12 +547,17 @@ function createEngine(ctx = {}) {
         if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
         row.channel = c.channel();
       }
-      const places = placesOf(new Set(out.map((r) => r.id)));
+      const procs = new Map();
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs });
       for (const r of out) {
         if (places.has(r.id)) r.elsewhere = places.get(r.id);
         const c = open.get(r.id);
         const n = (places.get(r.id) || []).length + (c && c.running() ? 1 : 0);
         if (n > 1) r.processes = n;
+        /* Each process that has the conversation open, this engine's own among them: its pid, start and place. */
+        const mine = ownProcess(c);
+        const all = (mine ? [mine] : []).concat(procs.get(r.id) || []);
+        if (all.length) r.procs = sessions.byStart(all);
       }
       return out;
     },
@@ -669,6 +708,9 @@ function createEngine(ctx = {}) {
       editor.dispose();
     },
   };
+  /* canTemporary() and deleteTemporary(id) (temporary.js). */
+  Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id) => engine.deleteSession(id), log }).engine);
+  return engine;
 }
 
 module.exports = { createEngine, modelInfo, ALIASES, LIST_MAX };
