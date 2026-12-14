@@ -6483,7 +6483,7 @@
       return;
     }
     const transcript = e.target.closest('.map-transcript');
-    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0 }); return; }
+    if (transcript) { api.postMessage({ type: 'openFile', path: transcript.dataset.path || '', line: 0, col: 0, transcript: true }); return; }
     const stop = e.target.closest('.map-stop');
     if (stop) {
       const key = stop.dataset.key || '';

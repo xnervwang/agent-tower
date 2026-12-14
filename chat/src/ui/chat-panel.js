@@ -933,8 +933,21 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
     if (this.disposed || (this.state.model && this.state.model.id)) return;
-    let id = '';
-    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    this.showModel(this.runningModel());
+  }
+
+  /* A Claude Code program that goes on with another model than the one picked (one its organization's settings
+     refuse, or a /model typed in a message) says so with its options: while no turn runs, the model pill names the one
+     it runs on then, before the next turn names it. Not while a model picked here is still being set. */
+  followModel() {
+    if (this.disposed || (this.conversation.engine || '') !== 'claude' || this.state.turn || this.settingModel > 0) return;
+    const id = this.runningModel();
+    if (id && !(this.state.model && this.state.model.id === id)) this.showModel(id);
+  }
+  runningModel() {
+    try { return String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { return ''; }
+  }
+  showModel(id) {
     if (!id) return;
     const known = (this.models || []).find((m) => m && m.id === id);
     this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
@@ -987,6 +1000,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      this.followModel();
       return;
     }
     /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
@@ -1806,6 +1820,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     await commands.executeCommand('vscode.open', Uri.file(file), options);
   }
 
+  /* A subagent's transcript, which the agent map's Open transcript opens beside the chat. The engine names the file
+     when the subagent starts, a moment before its program writes it. It is no file the user picked, so it does not go
+     with the next message as the editor's file (src/host/selection.js aside). */
+  async openTranscript(file) {
+    if (!file || !path.isAbsolute(file)) return;
+    let there = false;
+    try { there = fs.statSync(file).isFile(); } catch (_) { there = false; }
+    if (!there) { this.post({ type: 'note', text: "This subagent's transcript is not written yet. Try again in a moment." }); return; }
+    const { Uri, ViewColumn, commands } = this.vscode;
+    if (this.selection && typeof this.selection.aside === 'function') this.selection.aside(Uri.file(file).fsPath);
+    await commands.executeCommand('vscode.open', Uri.file(file), { preview: true, ...(ViewColumn ? { viewColumn: ViewColumn.Beside } : {}) });
+  }
+
   postPlanBar() {
     let summary = null;
     try { summary = this.planBar ? this.planBar.summary() || null : null; } catch (_) { summary = null; }
@@ -2167,6 +2194,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openFile': {
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
+        if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
         this.openFile(fileRef(msg.path), line, col).catch((err) => this.showError(err));
         break;
       }
@@ -2277,11 +2305,15 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'setModel': {
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
+        this.settingModel = (this.settingModel || 0) + 1;
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
-          () => this.dispatch({ type: 'ui.model', model }),
+          () => { this.settingModel--; this.dispatch({ type: 'ui.model', model }); },
           (err) => {
+            this.settingModel--;
             this.showError(err);
             this.postModels();
+            /* The program went on with another model than the one asked for (followModel). */
+            this.followModel();
           });
         break;
       }
