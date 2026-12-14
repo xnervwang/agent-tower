@@ -102,7 +102,7 @@ const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionProgr
 const { createProtocol } = require('./protocol');
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
-const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
+const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -443,7 +443,7 @@ function createConversation(opts) {
   const stillWaiting = () => {
     const last = [...pendingAsks.values()].pop();
     if (last) setStatus('waiting', last.isQuestion ? 'question' : last.isPlan ? 'plan' : 'permission', String(last.req.tool_name || ''), callSubject(last.req));
-    else if (conv.status === 'waiting') setStatus('working');
+    else if (conv.status === 'waiting') setStatus(current ? 'working' : 'idle');
   };
   /* Whether the conversation has a title of its own (a rename, one the program gave it), and how many times it asked the
      program for one: only a new conversation asks. */
@@ -519,6 +519,25 @@ function createConversation(opts) {
     mapper.startTurn('');
     const aborting = current && current.aborting;
     emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: errorOf({ result: message }) }) });
+  };
+
+  /*
+   * A subagent the program runs in the background goes on after the turn that started it has ended, and its messages
+   * are not a turn of the conversation's: as in Claude Code's own panel, the turn is over once its result has come, and
+   * the subagent shows as work left running (its `subagent` events). The mapper begins a turn for any message with
+   * content while none runs; one it begins for a subagent's message is ended again at once, unseen, by a result that
+   * costs nothing.
+   */
+  const feedMessage = (msg) => {
+    const outside = !!msg.parent_tool_use_id && !mapper.turnId && !current;
+    const evs = mapper.feed(msg);
+    const opened = mapper.turnId;
+    if (!outside || !opened) return evs;
+    const cost = mapper.state.costSoFar;
+    const closing = mapper.feed({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, stop_reason: 'end_turn', total_cost_usd: cost || 0, usage: {}, modelUsage: {} });
+    mapper.state.costSoFar = cost;
+    return evs.filter((ev) => !(ev.type === 'turnStart' && ev.turnId === opened))
+      .concat(closing.filter((ev) => ev.type !== 'usage' && !(ev.type === 'turnEnd' && ev.turnId === opened)));
   };
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
@@ -801,7 +820,7 @@ function createConversation(opts) {
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = mapper.feed(msg).map(savedModel);
+          const evs = feedMessage(msg).map(savedModel);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
           for (const e of mine) emit(shownMessage(e, echo && echo.at));
@@ -1210,8 +1229,9 @@ function createConversation(opts) {
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
-  /* The uuids of the conversation's messages in the bytes of `file` from `from` on: another process wrote them. */
-  function messagesAfter(file, from) {
+  /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote; with
+     `ownWork`, without those the conversation's running program writes for its background work (catchUp()). */
+  function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
     try {
@@ -1224,7 +1244,9 @@ function createConversation(opts) {
         if (!l || l[0] !== '{' || (!l.includes('"type":"user"') && !l.includes('"type":"assistant"'))) continue;
         let r;
         try { r = JSON.parse(l); } catch (_) { continue; }
-        if (r && (r.type === 'user' || r.type === 'assistant') && r.isSidechain !== true && !r.isMeta) out.add(String(r.uuid || ''));
+        if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
+        if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
+        out.add(String(r.uuid || ''));
       }
       return out;
     } catch (_) { return out; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
@@ -1232,7 +1254,9 @@ function createConversation(opts) {
   /*
    * Gives the turns another process added to the transcript since this conversation last saw it, once none has the
    * conversation open: while this one runs no turn, and has seen the transcript once. The program, if it runs, is
-   * stopped first, as it does not know them. Resolves to the number of turns given.
+   * stopped first, as it does not know them. Resolves to the number of turns given. What the conversation's own program
+   * writes for its background work while no turn runs is not another process's: the notice of a task that ended, which
+   * it may keep without a turn, a subagent's report, another conversation's message, a scheduled prompt that fired.
    */
   let catching = null;
   conv.catchUp = () => {
@@ -1242,7 +1266,7 @@ function createConversation(opts) {
       const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
-      const added = messagesAfter(file, known);
+      const added = messagesAfter(file, known, { ownWork: !!proc && proc !== ending });
       if (!added.size) { known = size; return 0; }
       if (elsewhere(id)) return 0;
       if (proc && proc !== ending) conv.stop();

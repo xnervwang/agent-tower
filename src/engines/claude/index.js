@@ -71,7 +71,8 @@
  * Deleting a conversation also deletes what Claude Code keeps for it besides the transcript (its file checkpoints,
  * session environment, debug log and todo lists) and the work plan's files for it (sessions.js planFilesOf);
  * describeDeletion() says what that is, for the confirmation. A temporary conversation is deleted the same way once
- * Agent Tower asks (deleteTemporary, temporary.js).
+ * Agent Tower asks (deleteTemporary, temporary.js). Whether Claude Code trusts a conversation's folder, and marking it
+ * trusted when a page asks, are folderTrust() and trustFolder() (trust.js), of the engine and of each conversation.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -99,6 +100,7 @@ const { createChoices, userSetting } = require('./choices');
 const retention = require('./retention');
 const { follow } = require('./follow');
 const temporary = require('./temporary');
+const trust = require('./trust');
 const { createExtras } = require('./extras');
 
 const LIST_MAX = 200;
@@ -154,6 +156,8 @@ function createEngine(ctx = {}) {
   const editor = createEditorTools({ log });
   /* The Python environments the windows found for their folders (python-env.js). */
   const python = createPythonEnvironments();
+  /* Whether Claude Code trusts a conversation's folder, and marking it trusted when a page asks (trust.js). */
+  const folders = trust.create({ env, channels });
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and auto mode's cards (extras.js). */
@@ -306,6 +310,9 @@ function createEngine(ctx = {}) {
       else if (id === 'effort' && value !== 'max') userDefault('effortLevel', value || undefined);
       else if (id === 'mode') choices.set(c.id, { mode: value });
     };
+    c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
+    c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
+    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
     c.history = async (...a) => withWindows(await history(...a));
     c.reload = async (...a) => withWindows(await reload(...a));
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
@@ -839,6 +846,10 @@ function createEngine(ctx = {}) {
   engine.remoteCalls.push('rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'forkBefore');
   /* canTemporary() and deleteTemporary(id) (temporary.js). */
   Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id) => engine.deleteSession(id), log }).engine);
+  /* folderTrust(cwd, channel) and trustFolder(cwd, channel) (trust.js), which a window calls through the conversation
+     host. */
+  Object.assign(engine, folders.engine);
+  engine.remoteCalls = [...engine.remoteCalls, ...folders.callNames];
   return engine;
 }
 
