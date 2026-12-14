@@ -410,7 +410,8 @@ function start(context, log, gate, channel, core) {
   /* Set once the session manager exists: changes a conversation's model for a supervisor. */
   let modelChanges = null;
   const modelFiles = createModelFiles({ dir: (id) => planDirOf(id), models: (current) => models.shown(current),
-    told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); },
+    /* The conversation's own title goes with it: the window has none for it yet while the conversation opens. */
+    told: (id, change, rec, title) => { if (modelChanges) modelChanges.told(id, change, rec, title); },
     /* A Claude Code or Codex conversation's file names that agent's source and its models as that agent does
        (docs/protocol.md, Model files). */
     as: (id) => {

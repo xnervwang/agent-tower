@@ -211,9 +211,10 @@
     return c ? c.label : '';
   }
 
-  /* The line a folded aside shows: its label, then its first line. */
+  /* The line a folded aside shows: its label, then its first line, or the whole of it on one line where the page has
+     that (`line`, chat/src/notices.js noticeParts). */
   function asideLine(item) {
-    const first = line(item && item.text);
+    const first = item && typeof item.line === 'string' && item.line ? item.line : line(item && item.text);
     const label = String((item && item.label) || 'Note');
     return first ? `${label}: ${first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }

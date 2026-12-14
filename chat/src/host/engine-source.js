@@ -273,9 +273,13 @@ function toSession(row, here, { goal = null, fork = false } = {}) {
     if (c.waitingFor) out.waitingFor = c.waitingFor;
     if (here.unseen) out.unseen = true;
   } else if (row.status === 'working' || row.status === 'waiting') {
-    /* Another process runs it: the engine's list says so, and this window cannot drive it. */
+    /* Another process runs it, or the conversation host with no page of it here: the engine's list says so, and this
+       window cannot drive it. What it waits for keeps the tool's name, as while its page was open. */
     out.activity = row.status === 'waiting' ? 'waiting' : 'working';
-    if (row.waitingFor && row.waitingFor.kind) out.waitingFor = { kind: row.waitingFor.kind === 'question' ? 'question' : 'permission' };
+    if (row.waitingFor && row.waitingFor.kind) {
+      const tool = row.waitingFor.kind !== 'question' && typeof row.waitingFor.tool === 'string' ? row.waitingFor.tool.slice(0, 80) : '';
+      out.waitingFor = row.waitingFor.kind === 'question' ? { kind: 'question' } : tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    }
   } else if (left && left.detached + left.codexExec > 0) {
     /* No turn runs, but something it started still does: the list draws the green ring. */
     out.activity = 'background';
@@ -419,6 +423,11 @@ function createEngineSource(agent, deps) {
     } catch (_) { return ''; }
   };
 
+  /* The chat tab of the conversation to the front of its group, the focus left where it is. */
+  const bringForward = (sessionId) => {
+    try { const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null; if (p) p.reveal(p.viewColumn, true); } catch (_) { /* left behind */ }
+  };
+
   /* `answer`: the user's own answer from the Answer view (deliverAnswer), not a message, a supervisor's word or a notice. */
   async function deliver(sessionId, text, { answer = false } = {}) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
@@ -433,10 +442,14 @@ function createEngineSource(agent, deps) {
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
     if (message && (inbound === 'hold' || (inbound !== 'accept' && runsUnasked(sessionId)))) {
       if (typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: 'this window cannot put the message in its message box' };
+      /* Codex's own extension brings the tab forward, leaving the focus where it is, and its page adds the message at
+         the end of the box. */
+      if (agent.engine === 'codex') bringForward(sessionId);
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
     try {
-      deps.manager.send(sessionId, String(text));
+      /* A Codex conversation takes what is handed to it into the turn that runs, as Codex's own extension hands it. */
+      deps.manager.send(sessionId, String(text), agent.engine === 'codex' ? { followUp: 'steer' } : undefined);
       return { outcome: 'submitted' };
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };

@@ -930,6 +930,14 @@
     };
   }
 
+  /* The message box with a message from another conversation added for the user to send, as Codex's own page adds one
+     (chat/src/host/engine-source.js deliver): at the end of what the box holds, after a space unless it is empty or ends in
+     one. */
+  function heldText(had, text) {
+    const h = String(had || ''), t = String(text || '');
+    return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
+  }
+
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, create };
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
 }));

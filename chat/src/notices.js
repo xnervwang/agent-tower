@@ -28,11 +28,18 @@ const notTyped = (text) => isNotice(text) || isMessage(typeof text === 'string' 
 const LABEL = /^((?:Supervisor|Steward) notice from [^,.:\n]+|Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)))/;
 const NOT_USER = /^[\s,.:]*(?:\([^)\n]*\),\s*passed on by [^.\n]+\.\s*)?(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
 const WROTE = /\s*What it wrote:\n/;
+/* A conversation's key after its title in a notice: " (codex:<id>)", " (<source>:ses_<id>)". */
+const KEY = /\s\((?:[a-z][a-z-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+
+/* The words of `text` on one line, as Codex's own page folds a notice: each line that has words, without its list
+   marker, joined with " · ", and the conversations named by title alone. */
+const oneLine = (text) => String(text || '').replace(KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean).join(' · ');
 
 /*
- * { label, text } for a notice or a hand-off, for the chat page to fold to a line, or null for any other text. `label`
- * names who sent it; `text` starts with what changed: a notice's first line about a conversation, without the line that
- * introduces the list, or what a hand-off's conversation wrote, with the rest of the words after it.
+ * { label, text, line } for a notice or a hand-off, for the chat page to fold to a line, or null for any other text.
+ * `label` names who sent it; `text` starts with what changed: a notice's first line about a conversation, without the
+ * line that introduces the list, or what a hand-off's conversation wrote, with the rest of the words after it. `line`
+ * is all of `text` on one line (oneLine), which a Codex conversation's page folds the notice to.
  */
 function noticeParts(raw) {
   const t = typeof raw === 'string' ? raw.replace(/^\s+/, '') : '';
@@ -45,7 +52,8 @@ function noticeParts(raw) {
   const lines = rest.split('\n');
   if (lines.length > 1 && /:\s*$/.test(lines[0])) lines.shift();
   if (lines.length && /^- /.test(lines[0])) lines[0] = lines[0].slice(2);
-  return { label, text: lines.join('\n').trim() };
+  const text = lines.join('\n').trim();
+  return { label, text, line: oneLine(text) };
 }
 
 module.exports = { NOTICE_HEADS, isNotice, notTyped, noticeParts };
