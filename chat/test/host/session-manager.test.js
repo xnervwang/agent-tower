@@ -722,3 +722,32 @@ test("a turn a Codex wake-up starts is not the user's, and gives no title", asyn
   c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
   assert.deepStrictEqual(['lastTurnByUser' in manager.snapshot(A), manager.snapshot(A).lastUserAt], [false, 32], 'a turn in which the user also wrote is the user\'s');
 });
+
+test('a Claude Code conversation opened again takes the work it left running from the events the host gave so far; others do not', async () => {
+  const saved = { events: [
+    { type: 'turnStart', turnId: 't1', at: 10 },
+    { type: 'background', id: 'detached:65166:900', kind: 'detached', title: 'python3 job.py', command: 'python3 job.py', pid: 65166, startedAt: 9, status: 'running', at: 11 },
+    { type: 'background', id: 'call_1', kind: 'shell', title: 'sleep 600', status: 'running', at: 12 },
+    { type: 'background', id: 'call_2', kind: 'shell', title: 'npm test', status: 'running', at: 13 },
+    { type: 'background', id: 'call_2', kind: 'shell', title: 'npm test', status: 'done', at: 14 },
+    { type: 'pending', items: [{ kind: 'timer', id: '401c2133', prompt: 'Say hi', cron: '1 2 3 4 *', armed: true }] },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 },
+  ] };
+  const make = (engine) => {
+    const manager = createSessionManager({
+      info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+      makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; c.engine = engine; c.saved = saved; return c; },
+      now: () => 5000,
+    });
+    return manager;
+  };
+  const claude = make('claude');
+  await claude.open(A);
+  const s = claude.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], ['background', ['detached:65166:900', 'call_1'], ['401c2133']],
+    'the running ones, not the one that ended, and the scheduled prompt');
+  assert.strictEqual(s.lastActiveAt, 5000, 'nothing else of the earlier turns is taken');
+  const codex = make('codex');
+  await codex.open(A);
+  assert.deepStrictEqual([codex.snapshot(A).activity, codex.snapshot(A).background], ['stopped', []], 'a Codex conversation is left as it was');
+});

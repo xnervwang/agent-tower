@@ -361,6 +361,12 @@ function createSessionManager(deps) {
       };
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
+      /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: the work it
+         left running is in the events the host gave so far (conversation.saved), which no later event repeats. */
+      if (conversation.engine === 'claude') {
+        const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
+        for (const ev of saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
+      }
       e.unsub = subscribe(conversation, (ev) => onEvent(e, ev));
       entries.set(id, e);
       fire(id);
