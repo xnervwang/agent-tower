@@ -4,18 +4,24 @@
 
 'use strict';
 /*
- * This window's Python environments for the Claude Code engine (src/engines/claude/python-env.js), found as Claude
- * Code's panel finds the one it activates: the Python extension's active environment of each workspace folder, when it
- * is a virtual environment or a Conda one, by its sysPrefix. They are sent again when the extension says the active
- * environment changed, when the folders change, and when <section>.claude.usePythonEnvironment does; with that setting
- * off every folder is sent with none. Without the Python extension nothing is sent.
+ * This module reports this window's Python environments to the Claude Code engine
+ * (src/engines/claude/python-env.js) for the claude programs the engine starts.
  *
- * The Python extension is not started for this: while it has not started, the report waits for it, looking again every
- * few seconds a limited number of times and whenever a Python file or a notebook opens, which is when it starts or is
- * asked to.
+ * It selects environments the same way Claude Code's panel chooses one to activate. For each workspace folder
+ * on disk, it reports the sysPrefix of the Python extension's active environment if it is a virtual environment
+ * or a Conda environment. Otherwise it reports the folder with no environment.
  *
- * The engine may run in the conversation host, whose remote calls a window has once the host has said which ones its
- * engines have; until then the report is tried again in the same way.
+ * It reports again when the Python extension signals an active environment change, when the workspace folders
+ * change, or when <section>.claude.usePythonEnvironment changes. With the setting off, it reports each folder
+ * with no environment. If the Python extension is not installed, it sends no report.
+ *
+ * This module waits for the Python extension to start without starting it. It checks every few seconds for a
+ * limited number of attempts. It also checks whenever a Python file or notebook opens, since that is when the
+ * extension starts on its own or is asked to start.
+ *
+ * The engine may run in the conversation host. This window can make remote calls to the host only after the host
+ * announces which calls its engines support. Until then, the module retries the report on the same schedule and
+ * when a Python file or notebook opens.
  */
 const path = require('path');
 

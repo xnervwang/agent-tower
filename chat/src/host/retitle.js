@@ -28,9 +28,11 @@
  * The record is first brought up to date from OpenCode's stored title, as reading the list does. The folder, which
  * the plugin makes, is read every second while a conversation is open here; files older than ten minutes are removed.
  *
- * A Claude Code conversation no window shows, run in a terminal or by claude --bg, has its request taken all the same
- * (transcriptOf below): the call is read from its transcript, and the Claude Code engine refuses to rename one another
- * process has open, which would write its old title back; the answer then says so.
+ * With the transcriptOf dependency described below, a window can take a rename request for a Claude Code
+ * conversation running in a terminal or under claude --bg even if no window shows it. The window confirms the
+ * call from the conversation's transcript instead of its own events. If another process has the conversation
+ * open, the Claude Code engine refuses the rename because that process would write the old title back. The window
+ * replies with the reason without waiting for a timeout.
  */
 const fs = require('fs');
 const path = require('path');
@@ -78,10 +80,11 @@ const ASKED_MS = 30 * 60 * 1000;
 const NOT_ASKED = 'the user typed nothing in this conversation in the 30 minutes before this rename, so it is not one the user asked for; '
   + 'rename it without asked, or suggest the title in your reply';
 
-/* A Claude Code conversation this window does not show, run in a terminal or by claude --bg, is not watched: a window
-   waits OTHERS_WAIT_MS for one that shows it, then takes its request and finds the call in its transcript, among the
-   last TAIL_BYTES, read again after each of RAN_RETRIES since Claude Code writes the call a moment after the command
-   starts. */
+/* When this window does not show a Claude Code conversation, it waits OTHERS_WAIT_MS so a window showing it
+   can take the rename request first. If no window watches the conversation, as when it runs in a terminal or
+   under claude --bg, this window then takes the request and looks for the call in the last TAIL_BYTES of the
+   transcript. Claude Code writes the call a moment after the command starts. If the call is missing, the window
+   reads the transcript again after each wait in RAN_RETRIES before refusing the request. */
 const OTHERS_WAIT_MS = 2000;
 const TAIL_BYTES = 2 * 1024 * 1024;
 const RAN_RETRIES = Object.freeze([500, 1000, 2000, 3000]);
@@ -168,9 +171,9 @@ const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true
  *   records             title-record.js createTitleRecords over the same plans folder
  *   storedTitle(id)     optional: Promise of OpenCode's stored title of the conversation, or null
  *   strip(title)        optional: takes the extension's marks off a title
- *   transcriptOf(id)    optional, for Claude Code: the path of a conversation's transcript, or ''. With it the folder is
- *                       read while nothing is open here too, and the request of a conversation this window does not show
- *                       is taken once it has waited OTHERS_WAIT_MS, confirmed from its transcript (transcriptCall)
+ *   transcriptOf(id)    optional, for Claude Code: the path of a conversation's transcript, or ''. With it the folder
+ *                       is read while nothing is open here too, and the request of a conversation this window does not
+ *                       show is taken once it has waited OTHERS_WAIT_MS, confirmed from its transcript (transcriptCall)
  *   log(line)           optional
  *   now(), pollMs, confirmMs, ranRetries   optional, for tests
  */

@@ -267,13 +267,13 @@
     return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${actionWords(a)}`.trim()).join(', ') };
   }
 
-  /* A Claude Code call of the editor's getDiagnostics tool (mcp__ide__getDiagnostics, or mcp__claude-vscode__getDiagnostics
-     as Claude Code's panel names it), read for its row as that panel draws it: { head: { name, summary }, label, rows,
-     more }, or null for any other call. The head is the server's name with "MCP", then "get diagnostics" and the file
-     asked about. Once the call is done and its result is the tool's JSON, `label` is "No problems reported" for a file
-     or a whole editor without any, else the count, and `rows` the problems at most PROBLEMS_SHOWN: { line, column,
-     severity, message, source } after a { file } row for each file other than the one asked about; `more` is how many
-     are left out. */
+  /* A Claude Code call of the editor's getDiagnostics tool (mcp__ide__getDiagnostics, or
+     mcp__claude-vscode__getDiagnostics as Claude Code's panel names it), read for its row as that panel draws it:
+     { head: { name, summary }, label, rows, more }, or null for any other call. The head is the server's name with
+     "MCP", then "get diagnostics" and the file asked about. Once the call is done and its result is the tool's JSON,
+     `label` is "No problems reported" for a file or a whole editor without any, else the count, and `rows` the
+     problems at most PROBLEMS_SHOWN: { line, column, severity, message, source } after a { file } row for each file
+     other than the one asked about; `more` is how many are left out. */
   const DIAGNOSTICS = /^mcp__(ide|claude-vscode)__getDiagnostics$/;
   const SERVER_NAMES = Object.freeze({ ide: 'IDE', 'claude-vscode': 'Claude-vscode' });
   const SEVERITY_WORDS = new Set(['Error', 'Warning', 'Information', 'Hint']);
@@ -315,8 +315,8 @@
     return view;
   }
 
-  /* The hover of an effort an environment variable fixes (the option's fixedBy, CLAUDE_CODE_EFFORT_LEVEL from the Claude
-     Code engine), or '' for one picked on the page. */
+  /* The hover of an effort an environment variable fixes (the option's fixedBy, CLAUDE_CODE_EFFORT_LEVEL from the
+     Claude Code engine), or '' for one picked on the page. */
   function effortFixedNote(by) {
     const name = typeof by === 'string' ? by.trim() : '';
     return name ? `Set by ${name}: every turn runs at this effort. Remove the variable to pick one here.` : '';
