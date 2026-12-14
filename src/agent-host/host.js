@@ -704,12 +704,16 @@ function createHost(deps) {
       await rec.conv.setOption(p.id, p.value);
       return true;
     },
-    /* First come, first served: false when the request is no longer open, answered from another window maybe. */
+    /* First come, first served: false when the request is no longer open, answered from another window maybe. The
+       words of a Deny go on as a string; with the input an allow changes (a part of an edit accepted) they go as
+       { message, input } (src/engines/contract.js). */
     respondPermission(p) {
       const rec = recordOrThrow(p && p.key);
       const f = typeof rec.conv.respondPermission === 'function' ? rec.conv.respondPermission : rec.conv.respond;
-      const words = typeof p.message === 'string' ? [p.message] : [];
-      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...words) === true : false;
+      const input = p.input && typeof p.input === 'object' && !Array.isArray(p.input) ? p.input : null;
+      const words = typeof p.message === 'string' ? p.message : undefined;
+      const more = input ? [{ ...(words !== undefined ? { message: words } : {}), input }] : words !== undefined ? [words] : [];
+      return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...more) === true : false;
     },
     async runInBackground(p) {
       const rec = recordOrThrow(p && p.key);

@@ -435,13 +435,16 @@ function connectHost(options = {}) {
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
       /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result; a string, or
-         { message } as the page hands it over. */
+         { message, input } as the page hands it over, `input` being the call's input as an allow changes it (a part of
+         an edit accepted). */
       respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
         const said = message && typeof message === 'object' ? message.message : message;
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        const given = message && typeof message === 'object' ? message.input : null;
+        const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */

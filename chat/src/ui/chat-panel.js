@@ -126,7 +126,9 @@
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. For an
+ * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. That of a
+ * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
+ * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
@@ -155,9 +157,15 @@ const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+const { createReview, changeAt } = require('./diff-review');
+const { createChangeBars } = require('./change-bars');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
+/* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
+const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
+/* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
+const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -240,16 +248,22 @@ const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
 
-/* One read-only content provider for every panel; it holds the before/after texts of recent diffs. */
+/* One read-only content provider for every panel; it holds the before/after texts of recent diffs, and says when the
+   right side of one under review changes. */
 const diffDocs = new Map();
 let diffRegistration = null;
 let diffUsers = 0;
+let diffChanged = null;
+let changeBars = null;
 
 function acquireDiffProvider(vscode) {
   if (!diffRegistration) {
+    diffChanged = typeof vscode.EventEmitter === 'function' ? new vscode.EventEmitter() : null;
     diffRegistration = vscode.workspace.registerTextDocumentContentProvider(DIFF_SCHEME, {
+      ...(diffChanged ? { onDidChange: diffChanged.event } : {}),
       provideTextDocumentContent: (uri) => diffDocs.get(uri.toString()) || '',
     });
+    changeBars = createChangeBars(vscode, { reviews: () => [...reviews.values()], scheme: DIFF_SCHEME });
   }
   diffUsers++;
 }
@@ -259,14 +273,29 @@ function releaseDiffProvider() {
   diffRegistration.dispose();
   diffRegistration = null;
   diffDocs.clear();
+  if (changeBars) changeBars.dispose();
+  changeBars = null;
+  if (diffChanged) diffChanged.dispose();
+  diffChanged = null;
+  reviews.clear();
 }
 
 /* Diffs of permission requests still open: right side's path -> { panel, requestId }. */
 const openDiffs = new Map();
+/* Those of them under review one change at a time: right side's path -> { panel, requestId, uri, tool, review }. */
+const reviews = new Map();
 let diffKeyVscode = null;
+/* The list last put under REVIEW_DIFFS_KEY, as JSON. */
+let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
+  const under = JSON.stringify([...reviews.keys()]);
+  if (under !== reviewsShown) {
+    reviewsShown = under;
+    Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', REVIEW_DIFFS_KEY, [...reviews.keys()])).catch(() => {});
+  }
+  if (changeBars) changeBars.refresh();
 }
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
@@ -293,6 +322,7 @@ function forgetDiffs(panel, requestId) {
   let gone = false;
   const closed = [];
   for (const [k, v] of openDiffs) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { openDiffs.delete(k); closed.push(k); gone = true; }
+  for (const [k, v] of reviews) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { reviews.delete(k); gone = true; }
   if (gone) publishDiffs();
   if (closed.length) closeDiffTabs(closed);
 }
@@ -306,15 +336,57 @@ function closeDiffTabs(paths) {
 
 /*
  * Answers the permission request whose diff has `uri` as its right side. Returns false when no such request is open
- * or `decision` is not one of PERMISSION_DECISIONS. The title bar's buttons call it.
+ * or `decision` is not one of PERMISSION_DECISIONS. The title bar's buttons call it. An allow of a diff some of whose
+ * changes were rejected makes the change its right side shows (reviewedInput()).
  */
 function answerFromDiff(uri, decision) {
   const key = uri && typeof uri.path === 'string' ? uri.path : '';
   const d = openDiffs.get(key);
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
+  const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   forgetDiffs(d.panel, d.requestId);
-  Promise.resolve().then(() => d.panel.respond(d.requestId, decision)).catch((err) => d.panel.showError(err));
+  Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision))).catch((err) => d.panel.showError(err));
   return true;
+}
+
+/* The input that makes the change the right side of request `requestId`'s diff shows, once some of it was rejected;
+   null when nothing of it was (diff-review.js). */
+function reviewedInput(panel, requestId) {
+  for (const v of reviews.values()) if (v.panel === panel && v.requestId === requestId) return v.review.input(v.tool);
+  return null;
+}
+
+/* What the status bar says when a change cannot be decided. */
+const CHANGE_NOTES = Object.freeze({
+  noDiff: 'Click in the right side of a proposed change first.',
+  tooMany: 'This diff has too many changes to review one by one. Use Allow Once or Deny.',
+  none: 'No change at the cursor.',
+  gone: 'That change was already decided.',
+});
+
+/*
+ * Accepts (keeps) or rejects (puts the file's own lines back) one change of a diff under review: the one whose bar
+ * `thread` is, or without one, the one at the cursor in the active editor. Returns '' once done, else what the status
+ * bar says instead. The bars' buttons and Accept or Reject Change at Cursor call it.
+ */
+function decideChange(thread, accept) {
+  const vscode = diffKeyVscode;
+  if (!vscode) return CHANGE_NOTES.noDiff;
+  const ed = vscode.window && vscode.window.activeTextEditor;
+  const uri = thread && thread.uri ? thread.uri : ed && ed.document ? ed.document.uri : null;
+  const v = uri && uri.scheme === DIFF_SCHEME ? reviews.get(uri.path) : null;
+  const say = (text, ms = 3000) => { if (typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(text, ms); return text; };
+  if (!v) return say(CHANGE_NOTES.noDiff);
+  const left = v.review.left();
+  if (!left) return say(CHANGE_NOTES.tooMany, 5000);
+  const key = thread ? (changeBars ? changeBars.keyOf(thread) : '') : ((changeAt(left, ed && ed.selection ? ed.selection.active.line : -1) || {}).key || '');
+  const ok = key && (accept ? v.review.accept(key) : v.review.rejectChange(key));
+  if (!ok) return say(thread ? CHANGE_NOTES.gone : CHANGE_NOTES.none);
+  if (!accept) putDiffDoc(v.uri, v.review.text);
+  publishDiffs();
+  const done = v.review.done();
+  if (done) say(done, 5000);
+  return '';
 }
 
 /* The commands that make the first to the eighth editor group the active one. */
@@ -330,9 +402,12 @@ async function focusGroupOf(vscode, right) {
 
 function putDiffDoc(uri, text) {
   const key = uri.toString();
+  const had = diffDocs.get(key);
+  const next = String(text == null ? '' : text);
   diffDocs.delete(key);
-  diffDocs.set(key, String(text == null ? '' : text));
+  diffDocs.set(key, next);
   while (diffDocs.size > 100) diffDocs.delete(diffDocs.keys().next().value);
+  if (had !== undefined && had !== next && diffChanged) diffChanged.fire(uri);
 }
 
 function subscribe(conversation, listener) {
@@ -678,6 +753,13 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  /* The tool request `requestId` asks for, as its card has it; '' for none. */
+  requestTool(requestId) {
+    const itemId = this.state.pending[requestId];
+    const item = itemId ? this.state.items.find((it) => it.id === itemId) : null;
+    return item && item.request && typeof item.request.tool === 'string' ? item.request.tool : '';
+  }
+
   offers(requestId, choice) {
     if (typeof choice !== 'string' || !choice) return false;
     const itemId = this.state.pending[requestId];
@@ -1746,7 +1828,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
-          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message }) : this.respond(requestId, msg.decision)))
+          /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
+          const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
+            : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
         break;
@@ -2002,9 +2087,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const name = path.basename(diff.path || 'file') || 'file';
     const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/before/${name}` });
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/after/${name}` });
-    putDiffDoc(left, diff.before);
-    putDiffDoc(right, diff.after);
-    if (this.state.pending[requestId]) {
+    /* A Claude Code request to edit or write a file, while it is open, is reviewed one change at a time, as Claude
+       Code's own diff has it: its right side shows what is kept so far. */
+    const tool = this.requestTool(requestId);
+    const open = !!this.state.pending[requestId];
+    let review = reviews.get(right.path);
+    if (!review && open && this.state.engine === 'claude' && REVIEWED_TOOLS.has(tool) && typeof diff.after === 'string') {
+      review = { panel: this, requestId, uri: right, tool, review: createReview(diff.before, diff.after) };
+      reviews.set(right.path, review);
+    }
+    putDiffDoc(left, review ? review.review.before : diff.before);
+    putDiffDoc(right, review ? review.review.text : diff.after);
+    if (open) {
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
@@ -2088,4 +2182,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, ownColor, reviewBranches, branchesIn, contextEventOf };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf };

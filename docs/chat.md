@@ -57,7 +57,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - Ctrl+F (Cmd+F on macOS) in a chat tab finds words in the conversation.
 - In the `/` list, Enter runs the command you moved to with the arrow keys, or one of the page's own that you typed in full; otherwise it sends what you typed. Tab puts the highlighted command in the box.
 - `@` lists files and folders. A folder goes in as `@<folder>/`. Files git ignores are left out while `agentTower.chat.respectGitIgnore` is on.
-- A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**.
+- A Claude Code request to edit a file opens its diff beside the conversation. **View diff** brings it to the front, where its title bar has **Allow Once**, **Allow in This Project** and **Deny**. Each change in it has a bar with a check (**Accept this change**) and a discard icon (**Reject this change**); **Accept Change at Cursor** and **Reject Change at Cursor** are in the editor's context menu. A rejected change shows the file's lines again, and allowing the request then makes only the changes left.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
 - `/instructions` opens the folder's `CLAUDE.md` in a Claude Code conversation, or its `AGENTS.md` in the others, made empty if there is none. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick. In a Claude Code conversation, `/hooks` and `/permissions` open the Claude Code settings file you pick (the user's, the project's or the project's local one), made if there is none, and `/memory` a `CLAUDE.md` file.
 - Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
@@ -295,6 +295,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Add Cell to Conversation** | In a notebook cell's title bar: adds the cell's number, its notebook, its source and what it printed to the message box; for a cell that failed, asks to fix it |
 | **Resolve Merge Conflicts** | In the title bar of a file with merge conflicts, and on the Merge Changes group of the Source Control view: asks the agent to resolve the conflicts in those files. Finish or close an open merge editor first |
 | **Allow Once**, **Allow in This Project**, **Deny** | In the diff a permission request opens for a file edit, answers that request |
+| **Accept Change at Cursor**, **Reject Change at Cursor** | In the diff of a Claude Code request to edit a file, keeps the change at the cursor or puts the file's lines back in its place |
 
 ## See also
 

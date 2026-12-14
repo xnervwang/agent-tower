@@ -475,6 +475,28 @@
         "title": "Deny",
         "category": "Agent Tower",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.chat.acceptChangeAtCursor",
+        "title": "Accept Change at Cursor",
+        "category": "Agent Tower",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectChangeAtCursor",
+        "title": "Reject Change at Cursor",
+        "category": "Agent Tower",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "agentTower.chat.acceptChange",
+        "title": "Accept this change",
+        "icon": "$(check)"
+      },
+      {
+        "command": "agentTower.chat.rejectChange",
+        "title": "Reject this change",
+        "icon": "$(discard)"
       }
     ],
     "viewsContainers": {
@@ -802,6 +824,22 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.acceptChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs"
+        },
+        {
+          "command": "agentTower.chat.rejectChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs"
+        },
+        {
+          "command": "agentTower.chat.acceptChange",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.rejectChange",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversation",
           "when": "isWorkspaceTrusted"
         },
@@ -1067,6 +1105,28 @@
           "command": "agentTower.chat.addToConversation",
           "when": "isWorkspaceTrusted && (resourceScheme == file || resourceScheme == vscode-remote)",
           "group": "5_chat@3"
+        },
+        {
+          "command": "agentTower.chat.acceptChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs",
+          "group": "agentTower@1"
+        },
+        {
+          "command": "agentTower.chat.rejectChangeAtCursor",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs",
+          "group": "agentTower@2"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "agentTower.chat.acceptChange",
+          "when": "commentController == agenttower-changes",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.chat.rejectChange",
+          "when": "commentController == agenttower-changes",
+          "group": "inline@2"
         }
       ],
       "explorer/context": [

@@ -97,10 +97,12 @@ function withModelChoice(inner, deps) {
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
     /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
-       The page hands it over as { message }; the conversation gets the string. */
+       The page hands it over as { message }; the conversation gets the string, or { message, input } when an allow
+       changes the call's input (a part of an edit accepted). */
     respond(requestId, decision, message) {
       const words = message && typeof message === 'object' ? message.message : message;
-      const more = typeof words === 'string' ? [words] : [];
+      const input = message && typeof message === 'object' && message.input && typeof message.input === 'object' && !Array.isArray(message.input) ? message.input : null;
+      const more = input ? [{ ...(typeof words === 'string' ? { message: words } : {}), input }] : typeof words === 'string' ? [words] : [];
       if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },

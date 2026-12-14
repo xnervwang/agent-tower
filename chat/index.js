@@ -796,7 +796,8 @@ function start(context, log, gate, channel, core) {
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
-      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : saveEdited().then(() => conv.respond(requestId, decision))),
+      respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts)
+        : saveEdited().then(() => (opts && opts.input ? conv.respond(requestId, decision, { input: opts.input }) : conv.respond(requestId, decision)))),
       beforeSend: saveEdited,
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
@@ -1915,6 +1916,12 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
+    /* One change of a Claude Code request's diff at a time: from the cursor (the editor's context menu), or from the
+       bar under the change, which hands over its comment thread. */
+    vscode.commands.registerCommand(`${brand.prefix}.acceptChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, true) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, false) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.acceptChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, true) === ''),
+    vscode.commands.registerCommand(`${brand.prefix}.rejectChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, false) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().catch((e) => fail('The models could not be listed', e))),
     vscode.commands.registerCommand(fetcher.COMMAND, () => { usedEngine('opencode'); return fetcher.run(); }),
     vscode.commands.registerCommand(`${brand.prefix}.setBedrockApiKey`, () => settings.setApiKey()),

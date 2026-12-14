@@ -10,6 +10,11 @@
   { "id": "diff-title-bar", "what": "A permission request's diff, opened beside the conversation, answered from its title bar with Allow Once, Allow in This Project or Deny: the diff closes and the file is written or not",
     "steps": ["fake-chat", "rewind", "diff-answers"], "looks": ["03b-diff-title-bar", "16-diff-title-bar", "diff-01-deny", "diff-02-allow-in-project", "diff-03-answered"], "settings": [],
     "commands": ["agentTower.chat.diffAllowOnce", "agentTower.chat.diffAllowInProject", "agentTower.chat.diffDeny"], "views": [] },
+  { "id": "diff-one-change", "what": "A Claude Code request's diff reviewed one change at a time, as in Claude Code: a bar under each change with Accept this change and Reject this change, Accept and Reject Change at Cursor in the editor's context menu; a rejected change shows the file's lines again and an allow then makes only what is left",
+    "steps": [], "looks": [], "settings": [],
+    "commands": ["agentTower.chat.acceptChangeAtCursor", "agentTower.chat.rejectChangeAtCursor", "agentTower.chat.acceptChange", "agentTower.chat.rejectChange"], "views": [],
+    "notInWindow": "The window test's conversations are OpenCode's, on its fake backend, and only a Claude Code conversation reviews its diffs one change at a time. chat/test/ui/change-review.test.js covers the changes, the bars and marks, both commands of each kind and what an allow then passes."
+  },
   { "id": "replies", "what": "A turn on its line of dots: thinking, tool rows, the reply with its time and the turn's figures on a line of their own, spaced as in Claude Code, and a log at its end following the rows that come",
     "steps": ["fake-chat", "opencode"], "looks": ["04-reply", "04-answer"], "settings": [], "commands": [], "views": [] },
   { "id": "rename-from-tab", "what": "Rename Conversation in the chat tab's menu: the tab, the page, Agent Tower's lists and OpenCode's record take the new title",
