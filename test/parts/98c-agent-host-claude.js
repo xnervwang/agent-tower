@@ -136,4 +136,46 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     await wait(300);
   }
   ok('the host and its runners stopped');
+
+  /* The program behind a launcher (a wrapper script's claude), as Claude Code records it in its sessions folder: once the
+     tab lets the conversation go and its program stays in the host, it is still Agent Tower's own, so the list does not
+     show it as open elsewhere, and opening it again or renaming it is not refused. */
+  {
+    const config = tmp('host-claude-wrapped-config');
+    const wrapper = path.join(tmp('host-claude-wrapper'), 'claude-wrapper.js');
+    fs.writeFileSync(wrapper, `'use strict';
+const cp = require('child_process');
+const child = cp.spawn(process.execPath, [${JSON.stringify(fake)}, ...process.argv.slice(2)], { stdio: 'inherit' });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => child.kill(sig));
+child.on('exit', (code) => process.exit(code === null ? 1 : code));
+`);
+    const wrapped = { name: 'Fake', program: process.execPath, args: [wrapper], env: { FAKE_CHANNEL: 'Fake', FAKE_SESSIONS_DIR: path.join(config, 'sessions') } };
+    const env2 = { ...env, CLAUDE_CONFIG_DIR: config };
+    const base2 = tmp('host-claude-wrapped');
+    const d2 = dirs(base2);
+    const runners2 = createRunners({ d: d2, node: process.execPath, log: () => {} });
+    const host2 = createHost({ d: d2, version: 't', log: () => {}, runners: runners2, descendants: async () => 1, idleConversationMs: 600000, idleHostMs: 60000,
+      makeBackend: () => createRouter({ engines: { claude: { channels: () => [wrapped], env: env2, storageDir: tmp('host-claude-wrapped-store'), spawn: runners2.spawn, log: () => {} } } }) });
+    await host2.listen();
+    const w = remote.createBackend({ dirs: d2, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [wrapped], storageDir: base2 } } });
+    try {
+      const c = await w.createSession(cwd, {});
+      await c.history();
+      await c.send('hello');
+      const recorded = await until(() => fs.existsSync(path.join(config, 'sessions')) && fs.readdirSync(path.join(config, 'sessions')).length > 0, 5000);
+      c.dispose();
+      await wait(300);
+      const renamed = await w.renameSession(c.id, 'Renamed with its tab closed').then(() => '', (e) => e.message);
+      const again = await w.session(c.id).then((x) => x.id, (e) => e.message);
+      const row = (await w.listSessions({ folders: [cwd] })).find((r) => r.id === c.id);
+      eq([!!recorded, renamed, again, row ? (row.elsewhere || []).length : 'no row'], [true, '', c.id, 0],
+        'with its tab closed and its program, a launcher\'s child, still in the host, the conversation is not open elsewhere: it opens again and is renamed');
+    } catch (e) {
+      bad(`a launcher's program in the host: ${(e && e.stack) || e}`);
+    } finally {
+      await w.dispose();
+      host2.close({});
+      await wait(300);
+    }
+  }
 };

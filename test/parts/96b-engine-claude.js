@@ -46,6 +46,13 @@ function fakeProgram() {
   const args = process.argv.slice(2);
   const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
   const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
+  /* FAKE_SESSIONS_DIR: the record of the open session Claude Code keeps in its sessions folder while it runs. */
+  if (process.env.FAKE_SESSIONS_DIR) {
+    const rec = require('path').join(process.env.FAKE_SESSIONS_DIR, `${process.pid}.json`);
+    fs.mkdirSync(process.env.FAKE_SESSIONS_DIR, { recursive: true });
+    fs.writeFileSync(rec, JSON.stringify({ pid: process.pid, sessionId: opt('--session-id') || opt('--resume'), kind: 'interactive', entrypoint: 'sdk-cli', cwd: process.cwd() }));
+    process.on('exit', () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } });
+  }
   /* FAKE_SETTINGS_MODEL stands for a model the user's settings choose, which the default model's entry does not know. */
   let model = opt('--model') || process.env.FAKE_SETTINGS_MODEL || 'claude-fake-1';
   /* The effort set by --effort or apply_flag_settings; without one the program's own, medium. */
@@ -1397,6 +1404,26 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
   await wait(300);
   eq(c.running(), false, 'dispose() ends the engine\'s processes');
+
+  /* A long transcript renamed long ago: the rename names it, though its tail holds only a later generated title or none */
+  {
+    const S2 = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+    const dir = tmp('claude-long-title');
+    const rec = (o) => JSON.stringify({ timestamp: '2026-12-01T09:00:00.000Z', cwd: dir, ...o });
+    const filler = (n) => Array.from({ length: n }, (_, i) => rec({ type: 'assistant', uuid: `f${i}`, message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'x'.repeat(2000) }] } }));
+    const head = [rec({ type: 'user', uuid: 'u1', message: { role: 'user', content: [{ type: 'text', text: 'The first prompt' }] } }), JSON.stringify({ type: 'ai-title', aiTitle: 'Early generated title' })];
+    const write = (name, lines) => { const f = path.join(dir, `${name}.jsonl`); fs.writeFileSync(f, lines.join('\n') + '\n'); return f; };
+    const renamed = [JSON.stringify({ type: 'custom-title', customTitle: 'Named by the user' })];
+    const a = write('a', [...head, ...filler(50), ...renamed, ...filler(300), JSON.stringify({ type: 'ai-title', aiTitle: 'Later generated title' }), ...filler(5)]);
+    const b = write('b', [...head, ...filler(50), ...renamed, ...filler(300)]);
+    const c = write('c', [...head, ...filler(400), JSON.stringify({ type: 'ai-title', aiTitle: 'Later generated title' }), ...filler(5)]);
+    const titles = [a, b, c].map((f) => (S2.summarize(f) || {}).title);
+    fs.appendFileSync(b, renamed.map(() => JSON.stringify({ type: 'custom-title', customTitle: 'Renamed again' })).join('\n') + '\n' + filler(300).join('\n') + '\n');
+    const replayed = async (f) => ((await S2.historyOf(f)).filter((x) => x.type === 'title').pop() || {}).title;
+    eq([fs.statSync(a).size > 512 * 1024, titles, S2.summarize(b).title, await replayed(a), await replayed(c)],
+      [true, ['Named by the user', 'Named by the user', 'Later generated title'], 'Renamed again', 'Named by the user', 'Later generated title'],
+      'a rename far back in a long transcript names it, in the list and in the replay, over a generated title in its tail or none; a later rename, once the tail has moved past it, names it then; without a rename the latest generated title does');
+  }
 
   /* A copy made from before a message, and a rewind to before one, the conversation only */
   {
