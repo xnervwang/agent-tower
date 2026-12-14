@@ -61,7 +61,7 @@ function statusLine(text) {
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
 const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
-const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
+const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
 
 function modelValue(m) {

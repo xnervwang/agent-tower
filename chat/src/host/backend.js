@@ -30,6 +30,10 @@
  *                                stage lists the files ({ messageId, tracked, files, restored? }, OpenCode's having put
  *                                them back already), commit carries it out and resolves undefined or the new
  *                                conversation it goes on in ({ id }), clear undoes stage
+ *                                Codex's options also take scope: 'turn' (only that turn's files) and reapply: true
+ *   rewindCheck(id, messageId, opts?)
+ *                                whether staging with these options would put the files back: Promise of
+ *                                { ok, why, files }, where the engine has it
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
@@ -171,6 +175,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
       return typeof b.canRewind === 'function' && b.canRewind(id) === true ? ['conversation'] : [];
     }).then((l) => (Array.isArray(l) ? l : []), () => []),
     rewindStage: (id, messageId, opts) => (opts ? call('rewindStage', id, messageId, opts) : call('rewindStage', id, messageId)),
+    rewindCheck: (id, messageId, opts) => (opts ? call('rewindCheck', id, messageId, opts) : call('rewindCheck', id, messageId)),
     rewindCommit: (id) => call('rewindCommit', id),
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),

@@ -2470,6 +2470,7 @@
       showUndo(entry);
       api.postMessage({ type: 'undoTurn', itemId: entry.item.id });
     });
+    if (CX) CX.undoMount(entry);
   }
   /* Undo shows on a change card of a turn that has ended while the conversation is idle, until it has undone it. */
   function showUndo(entry) {
@@ -2512,6 +2513,7 @@
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    if (CX) CX.undoFill(entry, item);
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
@@ -2519,6 +2521,7 @@
      where Codex first sent it. */
   const endedTurns = new Set();
   function placeChanges() {
+    if (CX) CX.undoTurns(endedTurns);
     const cards = ordered.filter((e) => e.changes && e.item);
     if (!cards.length) return;
     for (const c of cards) showUndo(c);
