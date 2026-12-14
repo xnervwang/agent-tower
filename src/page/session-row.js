@@ -35,6 +35,9 @@
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
   const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', closed: 'Closed here lately' };
+  /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
+     work is still running says so. */
+  const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
   const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program' };
 
   /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
@@ -138,7 +141,7 @@
       r.dataset.stripe = row.stripe || 'none';
       r.dataset.away = row.away || '';
       r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
-      r._p.stripe.title = STRIPE_WORDS[row.stripe] || '';
+      r._p.stripe.title = stripeWords(row);
       o.setLogo(r._p.img, row.s);
       r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
@@ -214,5 +217,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, stripeWords, forkEnd, letterLogo, kit, createRowPainter };
 }));
