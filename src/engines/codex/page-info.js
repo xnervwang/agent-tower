@@ -32,6 +32,8 @@
  * run, which may be another. So the window of a conversation is the one a model call of this load reported, else the
  * one a model call reported for the same model opened with the same model_context_window (kept in the engine's storage
  * folder, codex-windows.json), else not known; the information box then gives the last run's, said as such.
+ * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
+ * another writes it gets the whole of one or the other.
  *
  * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, file? }), is judged as Codex
  * Plus's meter judges it, against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
@@ -51,6 +53,7 @@
 const fs = require('fs');
 const path = require('path');
 const { realPath } = require('../../folders');
+const replaceFile = require('./replace-file');
 
 /* How the work plan plugin's text for the model begins (chat/codex-plugin/agent-work-plan/hooks/inject-work-plan.py),
    which Codex keeps in the rollout as a developer message. */
@@ -311,7 +314,14 @@ function create(api) {
     if (!windowsFile) return;
     try {
       fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
-      fs.writeFileSync(windowsFile, JSON.stringify(Object.fromEntries(kept)));
+      const tmp = `${windowsFile}.${process.pid}.tmp`;
+      try {
+        fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(kept)));
+        replaceFile.renameSync(tmp, windowsFile);
+      } catch (e) {
+        try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
+        throw e;
+      }
     } catch (e) { api.log(`the context windows could not be kept: ${e.message}`); }
   }
   const sentOf = (conv) => (conv && typeof conv._windowSent === 'number' ? conv._windowSent : 0);
