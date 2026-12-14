@@ -72,6 +72,10 @@ function createOpenCodeDownload({ vscode, done = () => {}, ask, tell = () => {},
   return {
     COMMAND,
     run: () => get(),
+    /* Whether a download is published for this machine. */
+    available: () => lib.available(),
+    /* Whether offer(e) would show the offer now: the first notFound error in this window, where a download is published. */
+    willOffer: (e) => !offered && !!e && e.code === 'notFound' && lib.available(),
     /* Gets every error the backend rejects with. Resolves to whether OpenCode was downloaded. */
     offer(e) {
       if (offered || !e || e.code !== 'notFound' || !lib.available()) return Promise.resolve(false);

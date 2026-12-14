@@ -405,3 +405,38 @@ test("a Codex sub-agent's own tab is titled Codex, as Codex's page titles it, wh
   convs[0].fire({ type: 'title', title: 'A Claude Code subagent' });
   assert.strictEqual(panel.title, 'A Claude Code subagent \u2709', "and another agent's sub-agent keeps its title too");
 });
+
+test("a tab whose failure has an action shows a button for it, which runs the action and goes once the tab opens", async () => {
+  let fail = true;
+  let ran = 0;
+  const manager = createSessionManager({
+    info: async (id) => ({ id, title: 'Saved title', cwd: '/w', status: 'idle' }),
+    makeConversation: async () => {
+      if (fail) throw Object.assign(new Error('OpenCode was not found. Install it. Or run "X" from the Command Palette.'), { code: 'notFound' });
+      return { on: () => () => {}, send() {}, abort() {}, dispose() {} };
+    },
+  });
+  const shown = [];
+  const provider = new ChatEditorProvider({
+    manager,
+    show: (panel, entry) => { const v = { panel, entry, dispose() {} }; shown.push(v); return v; },
+    focus: () => {},
+    busy: async () => false,
+    failAction: (id, f, r) => (f.code === 'notFound' ? { label: 'Download OpenCode', text: r.error.replace(' Or run "X" from the Command Palette.', ''), run: () => { ran++; } } : null),
+  });
+  const panel = control.panel();
+  await open(provider, uriOf(A), panel);
+  assert.match(panel.webview.html, /could not be opened: OpenCode was not found\. Install it\.<\/p>/);
+  assert.match(panel.webview.html, /<button id="failAction" type="button">Download OpenCode<\/button>/);
+  assert.strictEqual(panel.webview.options.enableScripts, true);
+  panel.fromPage({ type: 'failAction' });
+  await tick();
+  assert.strictEqual(ran, 1, 'the button runs the action');
+  fail = false;
+  assert.strictEqual(provider.reopenFailed((f) => f.code === 'notFound'), 1);
+  for (let i = 0; i < 5 && !shown.length; i++) await tick();
+  assert.strictEqual(shown.length, 1, 'the tab opens its conversation');
+  panel.fromPage({ type: 'failAction' });
+  await tick();
+  assert.strictEqual(ran, 1, 'and the button no longer runs anything');
+});

@@ -124,7 +124,7 @@ const { createConversationLinks } = require('./src/host/conversation-links');
 const hookSettings = require('./src/shared/hook-settings');
 const tokenMode = require('./src/shared/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
-const { createOpenCodeDownload } = require('./src/host/opencode-download');
+const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
 const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
@@ -1594,8 +1594,11 @@ function start(context, log, gate, channel, core) {
         () => making.catch(() => null))).catch(() => {});
     }
     try { s = await making; } catch (e) {
+      /* Where OpenCode can be downloaded, the offer to download it is the one notification that it was not found. */
+      const offering = engine === 'opencode' && fetcher.willOffer(e);
       usedEngine(engine, e);
-      fail('A new conversation could not be started', e);
+      if (offering) log(`A new conversation could not be started: ${(e && e.message) || e}`);
+      else fail('A new conversation could not be started', e);
       return '';
     }
     usedEngine(engine);
@@ -1716,6 +1719,13 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     engineOf: (id) => backend.engineOf(id),
+    /* A tab that found no OpenCode offers to download it, where a download is published; the download then opens it
+       (refound()), and the page leaves out the sentence that names the download command. */
+    failAction: (id, f, r) => {
+      if (!f || f.code !== 'notFound' || (f.engine && f.engine !== 'opencode') || !fetcher.available()) return null;
+      const { DOWNLOAD_HINT } = require('./src/opencode/server');
+      return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
+    },
     label: (s) => {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
