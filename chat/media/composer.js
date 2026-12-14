@@ -45,7 +45,8 @@
    *                  and then by title
    *   any other      as Claude Code's panel (slash-match.js claudeMenu): the agent's commands by name, as the panel
    *                  lists its slash commands, a page command of a section of its own (`section`) in that section after
-   *                  the page's others; with words the groups in the order of their best command
+   *                  the page's others; with words the groups, and the sections in a group, in the order of their best
+   *                  command
    */
   function matchGroups(groups, query, { agentName, titleOf } = {}) {
     const M = matchOf();
@@ -77,11 +78,16 @@
       const at = Number(key.slice(0, key.indexOf(':')));
       if (!order.includes(at)) order.push(at);
     }
-    return order.map((at) => {
-      const mine = found.filter(([key]) => key.startsWith(`${at}:`));
-      const plain = mine.filter(([key]) => key === `${at}:`);
-      return { ...groups[at], list: [...plain, ...mine.filter(([key]) => key !== `${at}:`)].flatMap(([, list]) => list.map((it) => it.src)) };
-    });
+    return order.map((at) => ({ ...groups[at], list: found.filter(([key]) => key.startsWith(`${at}:`)).flatMap(([, list]) => list.map((it) => it.src)) }));
+  }
+
+  /* Whether the slash menu lights its first row (`items` as slashItems gives them) for the words typed after the "/"
+     before the user moves the highlight: always as Codex's menu does; as Claude Code's panel does elsewhere, only when
+     that row is a good match for the words (slash-match.js claudeGood), none for no words. */
+  function slashLit(items, query, { agentName } = {}) {
+    const first = Array.isArray(items) ? items[0] : null;
+    if (!first || typeof first.name !== 'string') return false;
+    return agentName === CODEX || matchOf().claudeGood(String(query || ''), asClaude(first));
   }
 
   /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,
@@ -853,5 +859,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
+  return { slashToken, filterCommands, slashItems, slashLit, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
 }));

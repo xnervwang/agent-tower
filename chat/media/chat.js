@@ -7737,15 +7737,23 @@
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });
 
-  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches. */
-  function matchName(lead, name, query) {
-    const box = el('span', 'menu-name');
+  /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
+     together in it. */
+  function matchName(lead, name, query, cls = 'menu-name') {
+    const box = el('span', cls);
     const n = String(name || '');
     const q = String(query || '').toLowerCase();
     const at = q ? n.toLowerCase().indexOf(q) : -1;
     if (at < 0) { box.textContent = `${lead}${n}`; return box; }
     box.append(`${lead}${n.slice(0, at)}`, el('b', 'menu-match', n.slice(at, at + q.length)), n.slice(at + q.length));
     return box;
+  }
+  /* A slash command's description, with the words typed in bold where they stand in it when its name does not hold
+     them and more than two letters are typed, as Claude Code's panel marks its rows' notes. */
+  function matchDesc(name, description, query) {
+    const q = String(query || '').toLowerCase();
+    if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
+    return matchName('', description, q, 'menu-desc');
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
@@ -7755,7 +7763,10 @@
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
-      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      /* The page's own commands come under 'This page', also after a section of the page's that came first (words that
+         match Claude Code's Model switches best), which has its own name over it. */
+      if (grouped && (i === 0 || it.page !== menu.items[i - 1].page) && !(it.page && it.section)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
+      else if (menu.kind === 'slash' && it.page && !it.section && i > 0 && menu.items[i - 1].page && menu.items[i - 1].section) rows.push(el('div', 'model-group-label', 'This page'));
       /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
       if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -7774,7 +7785,7 @@
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
         const title = CH ? CH.slashTitle(it) : '';
-        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
@@ -7801,10 +7812,13 @@
     if (slash) {
       const items = slashCommands(slash.query);
       if (!items.length) { closeMenu(); return; }
-      const keep = menu && menu.kind === 'slash' && menu.items[menu.index];
-      const index = keep ? Math.max(0, items.findIndex((x) => x.name === keep.name && x.page === keep.page)) : 0;
-      /* A highlight the user moved holds while the words typed stay the same (C.slashEnter). */
-      const moved = !!(keep && menu.moved && menu.token.query === slash.query);
+      /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
+         Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
+         lights it. A highlight the user moved counts for Enter (C.slashEnter). */
+      const keep = menu && menu.kind === 'slash' && menu.token.query === slash.query ? menu.items[menu.index] : null;
+      const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
+      const index = kept >= 0 ? kept : C.slashLit(items, slash.query, { agentName: AGENT }) ? 0 : -1;
+      const moved = !!(keep && menu.moved && kept >= 0);
       menu = { kind: 'slash', items, index, token: slash, moved };
       renderMenu();
       return;
@@ -8081,7 +8095,8 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const n = menu.items.length;
-        menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        /* With no row lit, Down lights the first and Up the last. */
+        menu.index = menu.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
         menu.moved = true;
         renderMenu();
         return;
@@ -8128,7 +8143,9 @@
         accept(how.pick);
         return;
       }
-      accept(menu.index);
+      /* Tab with no row lit takes the first, unless it is a switch, as Claude Code's panel completes a command. */
+      const first = menu.items[0];
+      accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' ? 0 : -1);
       return;
     }
     if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {
