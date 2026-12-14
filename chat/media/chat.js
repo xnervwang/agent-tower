@@ -767,6 +767,15 @@
     const at = t.indexOf(DECLINED_REASON);
     return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
   }
+  /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
+     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. Only the
+     label and those words show, not what the model was told. */
+  const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
+  function outcomeOf(agent, item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
+    return declineOf(agent, it.state, it.result || '');
+  }
   function exitCode(name, text) {
     if (!isShell(name)) return null;
     const lines = String(text || '').split('\n').filter((l) => l.trim());
@@ -1063,7 +1072,7 @@
     });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, planFeedback, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, planFeedback, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, outcomeOf, shiftedId, readingRow, earlierView, figurePart, modelLabel };
 }));
 
 (function () {
@@ -3459,8 +3468,9 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
-        /* A call you declined or stopped is marked so, and shows only the words you gave (P.declineOf). */
-        const declined = P.declineOf(AGENT, item.state, item.result || '');
+        /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
+           (P.outcomeOf). */
+        const declined = P.outcomeOf(AGENT, item);
         const result = declined ? declined.reason : item.result || '';
         const lines = result ? result.split('\n').length : 0;
         const label = item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
@@ -6603,7 +6613,7 @@
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
         entry.outAll = true;
-        const declined = P.declineOf(AGENT, entry.item.state, entry.item.result || '');
+        const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
       }
       return;

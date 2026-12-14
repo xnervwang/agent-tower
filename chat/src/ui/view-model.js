@@ -515,6 +515,7 @@ function errorText(error) {
    queued behind it are dropped as for any stop. */
 const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind === 'stuck';
 
+/* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -522,6 +523,10 @@ const END_NOTICES = {
   reasoningOnly: ['info', "The model's reply had reasoning but no text."],
   toolUse: ['info', 'The turn ended while the model still wanted to call tools.'],
 };
+
+/* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
+   or kept the agent planning. */
+const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
 
 /* ---------- state helpers ---------- */
 
@@ -715,7 +720,7 @@ function endTurn(s, ev, at) {
   s = { ...s, pending: {} };
   if (ev.reason === 'error') {
     s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error) }).s;
-  } else if (END_NOTICES[ev.reason]) {
+  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
@@ -1384,6 +1389,11 @@ function reduce(s, ev, now) {
         state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
       };
+      /* What the user's answer did to the call, when the engine says (Claude Code's `outcome`), and the words they gave. */
+      if (TOOL_OUTCOMES.includes(ev.outcome)) {
+        patch.outcome = ev.outcome;
+        if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
+      }
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
