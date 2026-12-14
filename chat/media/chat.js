@@ -6035,10 +6035,10 @@
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
-       where it says something of the work. */
+       where it says something of the work. A Codex page (CT) keeps its words. */
     const tip = AGENT === 'Claude Code' ? C.claudePillTip(m) || PILL_TITLE[dot] : PILL_TITLE[dot];
     bgSum.title = `${bgSum.textContent}\n${tip}`;
-    if (CT) CT.pillTip(bgSum, tip);
+    if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
     const same = !!was && was.dataset.view === mapDetail;
