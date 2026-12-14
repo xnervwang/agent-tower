@@ -84,7 +84,9 @@
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it.
- *   session(id, { cwd })       Promise of a Conversation for an existing conversation id
+ *   session(id, { cwd, folders })   Promise of a Conversation for an existing conversation id. `folders`, the
+ *                              opening window's, are where Codex's goes on when the folder it was recorded in is gone
+ *                              (src/engines/codex/missing-cwd.js), also for one already open; the others ignore them.
  *   runningElsewhere(id)       Promise of '' or a short phrase naming where the conversation runs now, such as "Claude
  *                              Code's panel"; the router then does not open it, so that one conversation is never
  *                              driven by two programs at once

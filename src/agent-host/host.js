@@ -39,7 +39,7 @@
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
  *                                         one loads the engines
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders
- *   createSession { cwd, opts }, open { id, cwd }
+ *   createSession { cwd, opts }, open { id, cwd, folders? }
  *                                         a record: { key, id, engine, epoch, seq, snap }
  *   attach { key, since, epoch }          { epoch, seq, snap, full, events }: with full, every event so far as plain
  *                                         events; otherwise [{ seq, ev }] after `since`
@@ -457,9 +457,25 @@ function createHost(deps) {
     if (!got.ok) throw new HostError('leaseHeld', `The conversation ${id} is held by a lease this host could not take.`);
   }
 
-  async function openRecord(id, cwd) {
+  /* Whether `dir`, a conversation's folder, is not there any more. */
+  const folderGone = (dir) => {
+    const d = String(dir || '');
+    if (!d || !path.isAbsolute(d)) return false;
+    try { return !fs.statSync(d).isDirectory(); } catch (e) { return !!e && (e.code === 'ENOENT' || e.code === 'ENOTDIR'); }
+  };
+
+  /* `folders` are the opening window's: where a conversation whose own folder is gone goes on (the Codex engine's
+     src/engines/codex/missing-cwd.js). One open here already is offered them while its folder is gone. */
+  async function openRecord(id, cwd, folders) {
     const sid = String(id || '');
-    for (const rec of records.values()) if (rec.id === sid) return rec;
+    const given = Array.isArray(folders) ? folders.map(String).filter(Boolean) : null;
+    for (const rec of records.values()) {
+      if (rec.id !== sid) continue;
+      if (given && given.length && folderGone(rec.conv.cwd)) {
+        await Promise.resolve().then(() => backendOrThrow().session(sid, { folders: given })).catch((e) => log(`the folders of ${sid}: ${(e && e.message) || e}`));
+      }
+      return rec;
+    }
     if (opening.has(sid)) return opening.get(sid);
     const p = (async () => {
       const b = backendOrThrow();
@@ -467,7 +483,7 @@ function createHost(deps) {
       await lease(engine, sid);
       let conv;
       try {
-        conv = await b.session(sid, cwd ? { cwd } : {});
+        conv = await b.session(sid, { ...(cwd ? { cwd } : {}), ...(given ? { folders: given } : {}) });
       } catch (e) {
         leases.release(engine, sid);
         throw e;
@@ -633,7 +649,7 @@ function createHost(deps) {
     listSessions(p) { return backendOrThrow().listSessions((p && p.opts) || {}); },
     async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     /* A conversation opened again from another window goes on with that window's environment. */
-    async open(p, c) { const rec = await openRecord(p && p.id, p && p.cwd); if (c && c.env) rec.env = c.env; return recordOut(rec); },
+    async open(p, c) { const rec = await openRecord(p && p.id, p && p.cwd, p && p.folders); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     attach(p, c) {
       const rec = recordOrThrow(p && p.key);
       const since = Number(p && p.since) || 0;

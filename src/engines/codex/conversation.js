@@ -700,6 +700,10 @@ function createConversation(opts) {
     starting++;
     asking++;
     try {
+      /* A working folder that is gone gives way to the window's, which the turn carries and Codex keeps for the turns
+         after it; a worktree of Codex's own that is gone refuses the turn (opts.turnCwd, missing-cwd.js). */
+      const where = typeof opts.turnCwd === 'function' ? String((await opts.turnCwd(String(thread.cwd || ''))) || '') : '';
+      if (where) { thread.cwd = where; params.cwd = where; }
       const r = await (await live()).request('turn/start', params, { timeoutMs: 120000 });
       starting--;
       persisted = true;
@@ -1255,6 +1259,7 @@ function createConversation(opts) {
     /* Codex's own panel, or another client, or this conversation, changed the conversation's settings. */
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
+      if (typeof t.cwd === 'string' && t.cwd) thread.cwd = t.cwd;
       const m = typeof t.model === 'string' ? modelIdOf(t.model) : model;
       const e = typeof t.effort === 'string' ? t.effort : effort;
       let changed = m !== model || e !== effort;
@@ -1484,6 +1489,8 @@ function createConversation(opts) {
        when it loads it on another app-server. */
     get _windowSent() { return windowSent; },
     _noteWindowSent: (v) => { windowSent = Number(v) > 0 ? Number(v) : 0; },
+    /* The folder the conversation goes on in once its own is gone (src/engines/codex/missing-cwd.js). */
+    _noteCwd: (v) => { if (v) thread.cwd = String(v); },
     get _server() { return server; },
     _onServerRequest: onServerRequest,
     /* The title of `threadId` when it is a sub-agent this conversation started, else undefined. */
