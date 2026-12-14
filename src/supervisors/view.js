@@ -7,7 +7,8 @@
  * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors. It is about the conversation
  * in front (the one the Work plan view shows), of any agent: it lists the other conversations Agent Tower knows on this
  * machine, one group per agent, those a VS Code window shows first and the others after them, the most recent first,
- * each saying how long ago it was active; the ticked rows are what the conversation in front manages. It shows what
+ * each saying how long ago it was active, with an envelope when it has a reply the user has not seen, and its title a
+ * link that opens it; the ticked rows are what the conversation in front manages. It shows what
  * the supervisors service has (src/supervisors/service.js) and hands it what the user does: a tick, the two switches,
  * Select all and Clear, unticking the conversations no window shows, and making the conversation in front the lead of
  * one it observes. Everything it draws comes from model(), which the tests read too.
@@ -41,8 +42,8 @@ const DOT = { working: 'working', background: 'background', waiting: 'waiting' }
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
- *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago }] }], count, closed, full }
- * `ago` says how long ago a conversation no window shows was active ('5m ago'), '' for one a window shows.
+ *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago, unseen }] }], count, closed, full }
+ * `ago` says how long ago the conversation was active ('5m ago'), '' when that is not known.
  */
 function model(svc, front) {
   const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false };
@@ -74,7 +75,8 @@ function model(svc, front) {
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
     const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
     const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: c.open ? DOT[c.activity] || '' : '', ticked, role, supervisor: !!t[c.key],
-      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: c.open ? '' : agoOf(nowMs - activeAt(c), activeAt(c)) };
+      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: agoOf(nowMs - activeAt(c), activeAt(c)),
+      unseen: c.unseen === true };
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(row);
@@ -112,8 +114,9 @@ function body(m) {
       const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
       const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
       lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
-        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
-        + `${r.open ? '' : ` <span class="dim">not open${r.ago ? ` · ${esc(r.ago)}` : ''}</span>`}</label>${take}${eye}</li>`);
+        + ` <span class="dot ${r.dot}"></span>${role}${r.unseen ? ' <span class="env" title="It has a reply you have not seen">📩</span>' : ''}`
+        + ` <a class="title" href="#" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.title)}</a>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
+        + `${r.open ? (r.ago ? ` <span class="dim">${esc(r.ago)}</span>` : '') : ` <span class="dim">not open${r.ago ? ` · ${esc(r.ago)}` : ''}</span>`}</label>${take}${eye}</li>`);
     }
     lines.push('</ul>');
   }
@@ -127,7 +130,7 @@ li{display:flex;align-items:center;gap:.4em;padding:1px 0}.bar{display:flex;flex
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3);width:5px;height:5px}.dot.waiting{background:var(--vscode-charts-red,#c33)}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:1px 8px;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}`;
+button:disabled{opacity:.5;cursor:default}a.title{color:inherit;text-decoration:none}a.title:hover{text-decoration:underline}`;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -142,6 +145,8 @@ document.addEventListener('change', (e) => {
   else if (t.dataset.switch) vscode.postMessage({ type: 'switch', which: t.dataset.switch, on: t.checked });
 });
 document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-open]');
+  if (a) { e.preventDefault(); vscode.postMessage({ type: 'open', key: a.dataset.open }); return; }
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.lead) vscode.postMessage({ type: 'lead', key: t.dataset.lead });
@@ -171,6 +176,11 @@ function create({ vscode, front, service, say = () => {} }) {
     if (!svc || !me || !msg || typeof msg !== 'object') return;
     const cur = m();
     if (cur.why) return;
+    if (msg.type === 'open' && typeof msg.key === 'string') {
+      const p = keys.parse(msg.key), row = cur.groups.flatMap((g) => g.rows).find((r) => r.key === msg.key);
+      if (p && row) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId: p.sourceId, sessionId: p.sessionId, title: row.title })).catch(() => {});
+      return;
+    }
     /* The service's panel calls answer at once in a window that keeps the supervisors, and as a promise when the
        conversation host keeps them (src/supervisors/window.js). */
     if (msg.type === 'tick' && typeof msg.key === 'string') {

@@ -92,7 +92,7 @@ function create(deps) {
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,
-        supervises: (c && c.supervises === true) || had.supervises === true,
+        supervises: (c && c.supervises === true) || had.supervises === true, unseen: (c && c.unseen === true) || had.unseen === true,
       }));
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));

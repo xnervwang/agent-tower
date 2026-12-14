@@ -4637,7 +4637,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
         'it lists the other two open conversations under their agent, none ticked', before);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its view starts with the heading Supervisor: Release supervisor, then two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and a line Manages 0. Under a heading Codex are two rows, Docs pass and Port the parser, each with an unticked checkbox; Port the parser has a green dot before its title.' },
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its view starts with the heading Supervisor: Release supervisor, then two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and a line Manages 0. Under a heading Codex are two rows, Docs pass and Port the parser, each with an unticked checkbox and, in grey after its title, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);

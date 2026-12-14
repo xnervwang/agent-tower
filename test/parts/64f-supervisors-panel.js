@@ -21,14 +21,24 @@ module.exports = async ({ eq, root }) => {
     state: () => ({ table: tableOf(manages), leads: {} }), now: () => NOW });
   const m = view.model(svc([]), { sourceId: 'codex', sessionId: 'S1' });
   eq(m.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.open, r.ago, r.dot])]), [['Codex', [
-    ['Alpha open', true, '', ''], ['Zeta open', true, '', 'working'],
+    ['Alpha open', true, '50m ago', ''], ['Zeta open', true, '1m ago', 'working'],
     ['Recent one', false, '5m ago', ''], ['Hours ago', false, '2h ago', ''], ['Old one', false, '3d ago', ''], ['No time', false, '', ''],
-  ]]], 'the open ones first by title, then the ones no window shows, the most recent first, with how long ago');
+  ]]], 'the open ones first by title, then the ones no window shows, the most recent first, each with how long ago');
   const ticked = view.model(svc(['codex:C1']), { sourceId: 'codex', sessionId: 'S1' });
   eq([ticked.groups[0].rows[0].title, ticked.groups[0].rows[0].ticked, ticked.closed], ['Old one', true, 1], 'a ticked one comes first, and counts as not open');
   const html = view.body(m);
-  eq([/Recent one<\/span> <span class="dim">not open · 5m ago<\/span>/.test(html), /data-key="codex:C2"(?![^>]*disabled)/.test(html)], [true, true],
-    'its row says it is not open and when it was active, and its box can be ticked');
+  eq([/Recent one<\/a> <span class="dim">not open · 5m ago<\/span>/.test(html), /data-key="codex:C2"(?![^>]*disabled)/.test(html),
+    /Alpha open<\/a> <span class="dim">50m ago<\/span>/.test(html), /data-open="codex:C2"/.test(html)], [true, true, true, true],
+    'a row says when it was active, and not open for one no window shows; its box can be ticked and its title opens it');
+  list.push(conv('U1', 'Unread one', true, 2, { unseen: true }));
+  const unread = view.body(view.model(svc([]), { sourceId: 'codex', sessionId: 'S1' }));
+  eq([/📩<\/span> <a class="title" href="#" data-open="codex:U1"/.test(unread), (unread.match(/📩/g) || []).length], [true, 1], 'a row with a reply the user has not seen has an envelope');
+  list.pop();
+  const opened = [];
+  const panel = view.create({ vscode: { commands: { executeCommand: async (...a) => { opened.push(a); } } }, front: () => ({ sourceId: 'codex', sessionId: 'S1' }), service: () => svc([]) });
+  await panel.act({ type: 'open', key: 'codex:C2' });
+  await panel.act({ type: 'open', key: 'codex:nothere' });
+  eq(opened, [['agentTower.openConversation', { sourceId: 'codex', sessionId: 'C2', title: 'Recent one' }]], 'a click on a title opens that conversation, and only one the panel lists');
   const picked = [];
   const acting = { ...svc([]), panel: { selectAll: async (me, keys) => { picked.push(me, keys); } } };
   await view.create({ vscode: null, front: () => ({ sourceId: 'codex', sessionId: 'S1' }), service: () => acting }).act({ type: 'selectAll' });
