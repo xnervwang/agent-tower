@@ -31,7 +31,8 @@
  *
  * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation
  * last ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice)
- * are kept in the engine's storage folder (choices.js) and passed each time the conversation starts again.
+ * are kept in the engine's storage folder (choices.js) and passed each time the conversation starts again. A model or
+ * effort never kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice).
  *
  * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
  * the one it began in, whichever of them exists: `claude --resume` finds a transcript by its id in any project folder.
@@ -116,7 +117,8 @@ function modelInfo(m, known) {
 
 function createEngine(ctx = {}) {
   const env = ctx.env || process.env;
-  const log = (line) => { try { if (ctx.log) ctx.log(`Claude Code: ${line}`); } catch (_) { /* not logged */ } };
+  /* The window and the conversation host both name the engine at the start of each line it logs. */
+  const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
   const channels = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const open = new Map();
   const listeners = new Set();
@@ -125,9 +127,9 @@ function createEngine(ctx = {}) {
   const typedAt = new WeakMap();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
   const sent = createSentIds({ dir: ctx.storageDir, log });
-  const choices = createChoices({ dir: ctx.storageDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
   const remember = { model: true, effort: true };
+  const choices = createChoices({ dir: ctx.storageDir, log, takePlus: (field) => remember[field] !== false });
   /* The watchers of the sessions folders, by Claude Code folder. */
   const watchers = new Map();
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
