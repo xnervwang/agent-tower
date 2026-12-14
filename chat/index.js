@@ -615,6 +615,12 @@ function start(context, log, gate, channel, core) {
       return verbs.verbsFor({ setting: vscode.workspace.getConfiguration(brand.prefix).get('spinnerVerbs'), engine,
         claudeSetting: () => verbs.claudeSetting(require('./src/claude-workplan').configDir(process.env)) });
     },
+    /* Only the words the settings list, with their mode ({ mode, verbs } or null), for a Claude Code page. */
+    workingList: (engine) => {
+      const verbs = require('./src/host/working-verbs');
+      return verbs.listedFor({ setting: vscode.workspace.getConfiguration(brand.prefix).get('spinnerVerbs'), engine,
+        claudeSetting: () => verbs.claudeSetting(require('./src/claude-workplan').configDir(process.env)) });
+    },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);

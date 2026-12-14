@@ -1697,7 +1697,7 @@
             "verbs": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "maxItems": 100, "default": [] }
           },
           "additionalProperties": false,
-          "markdownDescription": "The words the working line in the chat page starts with, one for each turn. `append` adds yours to the built-in \"Working\", and `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings."
+          "markdownDescription": "The words the working line in the chat page starts with, one for each turn. `append` adds yours to the built-in \"Working\" (in a Claude Code conversation, to Claude Code's own words), and `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings."
         },
         "agentTower.chat.scrollToBottomOnSend": {
           "type": "boolean",

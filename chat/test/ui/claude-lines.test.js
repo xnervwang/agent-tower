@@ -145,7 +145,11 @@ test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while
 });
 
 test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked for each turn, with no clock", () => {
-  assert.match(PAGE, /const listed = verbs\.some\(\(w\) => w !== 'Working'\);\n\s*const lead = AGENT === 'Claude Code' \? \(listed \? `\$\{word\}…` : claudeVerb\(head\.turnStartedAt\)\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /if \(verbsOwn\) return verbsOwn\.mode === 'replace' \? `\$\{P\.workingVerb\(verbsOwn\.listed, head\.turnStartedAt\)\}…` : claudeVerb\(head\.turnStartedAt, verbsOwn\.listed\);/,
+    "the listed words alone in replace mode, added to Claude Code's own in append mode");
+  assert.match(PAGE, /return listed \? `\$\{word\}…` : claudeVerb\(head\.turnStartedAt\);/, 'a host that sends the words only combined');
+  assert.match(PAGE, /const lead = AGENT === 'Claude Code' \? ccLead\(\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /const pool = extra\.length \? \[\.\.\.new Set\(\[\.\.\.CLAUDE_VERBS, \.\.\.extra\]\)\] : CLAUDE_VERBS;/);
   const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
   assert.equal(verbs.length, 82);
   assert.ok(verbs.includes('Pontificating') && verbs.includes('Clauding'));
@@ -185,4 +189,17 @@ test("the question card's own classes are put back after the row's class is writ
   assert.ok(fill, 'the class is written first');
   assert.match(fill[0], /entry\.el\.classList\.add\('cc-ask'\);[\s\S]*entry\.el\.classList\.toggle\('q-folded', !decided && !!entry\.askFolded\);[\s\S]*dockAsk\(entry, !decided\);/);
   assert.match(PAGE, /if \(on\) \{\n\s*entry\.el\.classList\.add\('docked'\);/);
+});
+
+test("the panel sends the listed words apart with their mode, which a Claude Code page adds to Claude Code's own in append mode", () => {
+  const panel = createFakePanel();
+  const conversation = { engine: 'claude', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {}, attachments: () => ({ images: false, files: false, selection: false }) };
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => true,
+    view: { focus: () => false, pin: () => true, workingVerbs: () => ['Working', 'Herding'], workingList: () => ({ mode: 'append', verbs: ['Herding', 3, ''] }) } });
+  panel.fromPage({ type: 'ready' });
+  chat.postView();
+  const sent = panel.posted.filter((m) => m.type === 'verbs').map(({ now, ...m }) => m).pop();
+  assert.deepEqual(sent, { type: 'verbs', verbs: ['Working', 'Herding'], mode: 'append', listed: ['Herding'] });
+  chat.dispose();
+  assert.match(PAGE, /verbsOwn = \(m\.mode === 'append' \|\| m\.mode === 'replace'\) && listed\.length \? \{ mode: m\.mode, listed \} : null;/);
 });
