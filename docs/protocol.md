@@ -533,7 +533,7 @@ A Claude Code Plus window takes the request and confirms that the supervisor mad
 
 ### Shared functions
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functions in `shared/plugin/hooks/`. Supervisor request kinds gives the parameters of each request, and Supervisor requests gives the two waits.
+The work plan plugins that Agent Tower installs in Claude Code, Codex and OpenCode each copy the Python functions in `shared/plugin/hooks/`. Supervisor request kinds gives the parameters of each request, and Supervisor requests gives the two waits.
 
 | Item | Rule |
 | --- | --- |
