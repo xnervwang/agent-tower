@@ -987,6 +987,8 @@ function todosOf(name, input) {
    ({ order: [id], byId: { id: { content, status } } }), and a TaskUpdate's row shows the whole list after it, as a
    todowrite's does; a TaskCreate's row names the task it adds. */
 const TASK_STATES = new Set(['pending', 'in_progress', 'completed']);
+/* Calls a Claude Code conversation shows no row for. */
+const HIDDEN_TOOLS = new Set(['ToolSearch']);
 const tasksOf = (s) => (s.tasks && Array.isArray(s.tasks.order) ? s.tasks : { order: [], byId: {} });
 const taskList = (t) => t.order.map((id) => t.byId[id]).filter(Boolean).slice(0, 100).map((x) => ({ content: x.content, status: x.status }));
 function taskCall(s, name, input) {
@@ -1310,6 +1312,8 @@ function reduce(s, ev, now) {
 
     case 'toolCall': {
       s = ensureTurn(s, at);
+      /* Claude Code's ToolSearch loads the tools it holds back until they are used; its panel shows no row for it. */
+      if (s.engine === 'claude' && HIDDEN_TOOLS.has(ev.name)) return { ...s, turn: { ...s.turn, hidden: { ...(s.turn.hidden || {}), [ev.id]: true } } };
       const change = changeOf(ev.name, ev.input);
       const task = s.engine === 'claude' ? taskCall(s, ev.name, ev.input) : null;
       if (task) s = task.s;
@@ -1333,6 +1337,7 @@ function reduce(s, ev, now) {
     }
 
     case 'toolResult': {
+      if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
       const patch = {
         state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,

@@ -48,3 +48,11 @@ test('a failed TaskCreate adds nothing, and another agent\'s tools of these name
   const other = claude([update('a', { taskId: '1', status: 'completed' })], 'opencode').items.find((i) => i.kind === 'tool');
   assert.equal(other.todos, undefined);
 });
+
+test("Claude Code's ToolSearch, which loads the tools it holds back, has no row, nor its result", () => {
+  const s = claude([{ type: 'toolCall', id: 'ts', name: 'ToolSearch', input: { query: 'select:WebFetch' }, at: T }, { type: 'toolResult', id: 'ts', content: 'WebFetch loaded', isError: false, at: T },
+    { type: 'toolCall', id: 'wf', name: 'WebFetch', input: { url: 'https://example.com' }, at: T }]);
+  assert.deepEqual(s.items.filter((i) => i.kind === 'tool').map((i) => i.name), ['WebFetch']);
+  const other = claude([{ type: 'toolCall', id: 'ts', name: 'ToolSearch', input: {}, at: T }], 'opencode');
+  assert.equal(other.items.filter((i) => i.kind === 'tool').length, 1, "another agent's tool of that name keeps its row");
+});
