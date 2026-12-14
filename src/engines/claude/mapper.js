@@ -64,6 +64,8 @@ const INTERRUPTED = '[Request interrupted by user';
    stopped), as the Codex engine's and the chat page's NOTICE_HEAD: the program replays it as a message the user typed,
    and it is given as one nobody typed. */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
+/* The output of a command run in the program itself (/model and the like), which goes to the user and not to the model. */
+const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
 /* How many ended subagents keep their titles, for messages of theirs that come after they ended. */
 const ENDED_TITLES = 200;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
@@ -433,6 +435,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (msg.isReplay) {
       const text = userText(content);
       if (!text || text.startsWith(INTERRUPTED)) return;
+      /* A local command's output, and a model change the program carried out for the chat page as if /model had been
+         typed, are not messages of the user's (history.js leaves them out of a replay too). */
+      if (LOCAL_OUTPUT.test(text) || msg.noCommandRan === true) return;
       /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
       const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
       if (kind) {

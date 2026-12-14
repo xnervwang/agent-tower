@@ -88,6 +88,8 @@ function originOf(rec) {
   const synthetic = syntheticOrigin(rec);
   if (synthetic) return synthetic;
   if (rec.isMeta) return '';
+  /* A model change the program carried out for the chat page, recorded as if /model had been typed. */
+  if (rec.noCommandRan === true) return '';
   return userText(contentOf(rec)).startsWith(INTERRUPTED) ? 'interrupted' : 'typed';
 }
 

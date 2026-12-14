@@ -63,6 +63,35 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(page(h).filter((it) => it.kind === 'aside').map((it) => it.label), ['Agent Tower notice'], 'and the page draws it as it does while the conversation runs');
   }
 
+  /* A model change the program carried out for the chat page, and a local command's output, are no messages of the user */
+  {
+    const dir = tmp('claude-model-replay');
+    const proj = path.join(dir, 'projects', '-work-here');
+    fs.mkdirSync(proj, { recursive: true });
+    const R = 'c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f';
+    let n = 0;
+    const rec = (ms, o) => JSON.stringify({ sessionId: R, cwd: '/work/here', uuid: `q-${++n}`, timestamp: iso(ms), ...o });
+    const user = (ms, content, o = {}) => rec(ms, { type: 'user', message: { role: 'user', content }, ...o });
+    const asst = (ms, id, text) => rec(ms, { type: 'assistant', message: { id, model: 'claude-x', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'end_turn',
+      usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 10, cache_creation_input_tokens: 0 } } });
+    fs.writeFileSync(path.join(proj, `${R}.jsonl`), [
+      user(0, [{ type: 'text', text: 'Reply with ONE.' }]), asst(1000, 'q1', 'ONE'),
+      user(2000, '<local-command-caveat>The command below was run directly in Claude Code.</local-command-caveat>', { isMeta: true, rowSource: 'harness' }),
+      user(2000, '<command-name>/model</command-name>\n            <command-message>model</command-message>\n            <command-args>claude-y</command-args>', { rowSource: 'local', noCommandRan: true }),
+      user(2000, '<local-command-stdout>Set model to `claude-y`</local-command-stdout>', { rowSource: 'local' }),
+      user(3000, [{ type: 'text', text: 'Reply with TWO.' }]), asst(4000, 'q2', 'TWO'),
+    ].join('\n') + '\n');
+    const h = await H.historyOf(path.join(proj, `${R}.jsonl`));
+    eq(h.filter((e) => e.type === 'userMessage').map((e) => e.text), ['Reply with ONE.', 'Reply with TWO.'], 'a replay shows neither the model change made for the page nor its output');
+    const m = mapper();
+    m.startTurn('t3');
+    const live = feedAll(m, [
+      { type: 'user', message: { role: 'user', content: '<command-name>/model</command-name>' }, parent_tool_use_id: null, session_id: S, uuid: 'u-m', timestamp: iso(2000), isReplay: true, noCommandRan: true },
+      { type: 'user', message: { role: 'user', content: '<local-command-stdout>Set model to `claude-y`</local-command-stdout>' }, parent_tool_use_id: null, session_id: S, uuid: 'u-o', timestamp: iso(2000), isReplay: true },
+    ]);
+    eq(live.filter((e) => e.type === 'userMessage').length, 0, 'nor does the running conversation');
+  }
+
   /* A subagent's message after it ended keeps its title */
   {
     const m = mapper();
