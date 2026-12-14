@@ -438,8 +438,9 @@
     const asked = text(r.title).trim();
     const headed = text(r.heading).trim();
     const again = (d) => !!asked && d.trim() === asked;
-    return { label: headed || 'Allow', headed: !!headed, tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
-      desc: command ? described || (detail !== command && !again(detail) ? detail : '') : '', detail: !command && detail !== summary && !again(detail) ? detail : '' };
+    return { label: headed || 'Allow', tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
+      desc: command ? described || (detail !== command && !again(detail) ? detail : '') : '', detail: !command && detail !== summary && !again(detail) ? detail : '',
+      ...(headed ? { headed: true } : {}) };
   }
   /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
      only the reasons that tell something, such as which part of a pipe needs approval. */
