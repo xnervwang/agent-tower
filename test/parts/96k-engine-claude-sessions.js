@@ -120,8 +120,10 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
     const fakeDir = tmp('sess-fake');
     const fake = path.join(fakeDir, 'fake-claude.js');
     /* The stand-in, which also takes a `/model <name>` message as Claude Code's own model command. */
-    const source = fakeProgram.toString().replace('streamText(msgId, 0, `echo: ${text}`);', 'if (text.startsWith(\'/model \')) model = text.slice(7).trim();\n    streamText(msgId, 0, `echo: ${text}`);');
-    ok(source.includes('model = text.slice(7)'), 'the stand-in takes /model');
+    /* With FAKE_WINDOW its settings name the model with that context-window suffix, as get_settings' `effective` does. */
+    const source = fakeProgram.toString().replace('streamText(msgId, 0, `echo: ${text}`);', 'if (text.startsWith(\'/model \')) model = text.slice(7).trim();\n    streamText(msgId, 0, `echo: ${text}`);')
+      .replace("ok({ effective: {}, sources: [], applied:", "ok({ effective: process.env.FAKE_WINDOW ? { model: model + process.env.FAKE_WINDOW } : {}, sources: [], applied:");
+    ok(source.includes('model = text.slice(7)') && source.includes('FAKE_WINDOW ?'), 'the stand-in takes /model and names a window');
     fs.writeFileSync(fake, `'use strict';\n(${source})();\n`);
     const config = tmp('sess-config');
     const sdir = path.join(config, 'sessions');
@@ -216,6 +218,17 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
         eq(settings().effortLevel, 'high', 'Max is not made the default');
         await engine.setRemember({ model: true, effort: true });
         c.dispose();
+      }
+
+      /* The model a conversation is first shown with keeps the context window its settings name. */
+      {
+        const windowStore = tmp('sess-storage-window');
+        const e2 = createEngine({ env, storageDir: windowStore, channels: () => [{ ...chan, env: { ...chan.env, FAKE_WINDOW: '[1m]' } }], log: () => {} });
+        const c = await e2.createSession(cwd, {});
+        await withTimeout(c.send('hi'), 20000, 'the first message');
+        const file = path.join(windowStore, 'claude-choices.json');
+        eq(JSON.parse(fs.readFileSync(file, 'utf8'))[c.id].model, 'claude-fake-1[1m]', 'the model kept is the settings\' one, with its [1m]');
+        await e2.dispose();
       }
 
       /* What deleting a conversation removes. */

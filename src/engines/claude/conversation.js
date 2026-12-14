@@ -233,6 +233,8 @@ function createConversation(opts) {
   let known = -1;
   const shownTurns = new Set();
   let appliedTold = false;
+  /* The applied model as the settings name it, with its context window (readApplied). */
+  let appliedName = '';
   /* The `/model` message whose turn runs, for the model it leaves. */
   let modelCommand = false;
   const listeners = new Set();
@@ -336,17 +338,20 @@ function createConversation(opts) {
     return proto.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS }).then((r) => {
       const a = r && r.applied && typeof r.applied === 'object' ? r.applied : {};
       applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '' };
+      /* The applied model has no context-window suffix; the settings' one ([1m]) is the same model with its window. */
+      const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
+      appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
       if (!model && applied.model) mapper.state.model = applied.model;
       if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
         appliedTold = true;
-        try { opts.onApplied({ ...applied }); } catch (_) { /* the engine's own */ }
+        try { opts.onApplied({ model: appliedName, effort: applied.effort }); } catch (_) { /* the engine's own */ }
       }
     }, () => {});
   };
   /* After the turn of a `/model` message: the program says the model it now applies, which is the conversation's. */
   const afterModelCommand = () => {
     readApplied().then(() => {
-      const next = modelName(applied.model);
+      const next = modelName(appliedName);
       if (!next || next === model) return;
       model = next;
       emit({ type: 'options', options: conv.options() });
