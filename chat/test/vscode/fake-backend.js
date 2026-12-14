@@ -258,6 +258,7 @@ function pluginScript(script, asked, args = [], not = 'Not sent') {
     child.stdout.on('data', (d) => { out += d; });
     child.on('error', (e) => resolve(`${not}: ${e.message}`));
     child.on('close', () => resolve(out.trim() || `${not}: ${script} printed nothing.`));
+    child.stdin.on('error', () => { /* the script may exit without reading */ });
     child.stdin.end(JSON.stringify(asked));
   });
 }
