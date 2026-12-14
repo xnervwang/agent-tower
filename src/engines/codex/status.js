@@ -164,17 +164,70 @@ function versionOf(userAgent) {
   return m ? m[1] : '';
 }
 
-/* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (plugin.js installState, which compares the
-   version and the digest of its files), as words for the plugin's line; '' when there is no copy to compare. */
-function copyWords(home) {
-  let st;
-  try { st = require('./plugin').installState(home); } catch (_) { return ''; }
+/* The folder config.toml in `home` has Codex install the plugin from ([marketplaces.agent-tower] source): where Agent
+   Tower staged its copy for Codex. '' when config.toml names none. */
+function marketplaceSource(home) {
+  let text;
+  try { text = fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return ''; }
+  const want = ['marketplaces', MARKETPLACE, 'source'];
+  let table = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const head = /^\[\s*([^[\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
+    if (head) { table = keyParts(head[1]) || ['\0']; continue; }
+    if (line.startsWith('[')) { table = ['\0']; continue; }
+    const at = assignmentAt(line);
+    const key = at < 0 ? null : keyParts(line.slice(0, at));
+    if (!key || !same(table.concat(key), want)) continue;
+    const value = line.slice(at + 1).trim();
+    if (value.startsWith("'")) { const end = value.indexOf("'", 1); return end > 0 ? value.slice(1, end) : ''; }
+    const m = /^"(?:[^"\\]|\\.)*"/.exec(value);
+    try { return m ? JSON.parse(m[0]) : ''; } catch (_) { return ''; }
+  }
+  return '';
+}
+
+/*
+ * How Codex's copy of the plugin in `home` stands against the one Agent Tower ships (plugin.js installState, which
+ * compares the version and the digest of its files): against the plugin's tree beside this engine, or, where the engine
+ * runs without that tree (the conversation host's copy of the engine holds none), against the copy Agent Tower staged
+ * for Codex to install from, whose digest file holds the digest of the tree it was staged from. Null when there is
+ * nothing to compare with.
+ */
+function shippedState(home, source) {
+  const plugin = require('./plugin');
+  try { return plugin.installState(home, source ? { source } : {}); } catch (_) { /* no plugin tree here */ }
+  const staged = marketplaceSource(home);
+  if (!staged) return null;
+  let want = '', digest = '';
+  try {
+    want = plugin.pluginVersion(staged);
+    digest = (fs.readFileSync(path.join(staged, PLUGIN, plugin.DIGEST_FILE), 'utf8').split(/\r?\n/)[0] || '').trim();
+  } catch (_) { return null; }
+  if (!want || !digest) return null;
+  const versions = plugin.installedVersions(home);
+  let why = 'current';
+  if (!versions.length) why = 'not installed';
+  else if (!versions.includes(want)) why = 'other version';
+  else {
+    const have = plugin.installedDigest(home, want);
+    why = !have ? 'no digest' : have !== digest ? 'files differ' : 'current';
+  }
+  return { current: why === 'current', why, versions, want };
+}
+
+/* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (shippedState), as words for the plugin's
+   line; '' when there is no copy to compare. `source` is the plugin's tree to compare with, plugin.js SOURCE when not
+   given. */
+function copyWords(home, source) {
+  const st = shippedState(home, source);
   if (!st || !st.versions.length) return '';
   return st.current ? '; the same as the copy Agent Tower ships' : `; NOT the copy Agent Tower ships (${st.why}: Agent Tower ships ${st.want})`;
 }
 
-/* The plugin's line for CODEX_HOME `home`. */
-function pluginLine(home) {
+/* The plugin's line for CODEX_HOME `home`; `opts.source` as copyWords takes it. */
+function pluginLine(home, { source } = {}) {
   const state = pluginLoadState(home, PLUGIN_ID);
   const versions = cachedVersions(home);
   const held = versions.length ? ` ${versions.join(', ')}` : '';
@@ -188,7 +241,7 @@ function pluginLine(home) {
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
-  if (state !== 'no entry') what += copyWords(home);
+  if (state !== 'no entry') what += copyWords(home, source);
   const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
   const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
   const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
