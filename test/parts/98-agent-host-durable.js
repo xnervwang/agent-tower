@@ -17,7 +17,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
+module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -320,7 +320,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       /* A turn waits on a permission request; its host is killed. */
       const asked = c.send('ask');
       const perm = await until(() => seen.find((e) => e.type === 'permission'), 15000);
-      ok(perm ? `the turn waits on permission ${perm.requestId}` : 'no permission request came');
+      if (perm) ok(`the turn waits on permission ${perm.requestId}`); else bad('no permission request came');
       const program = agents().filter((x) => !before.includes(x));
       eq(program.length, 1, 'one stand-in OpenCode runs, in a runner');
       const h1 = await until(holder, 5000);

@@ -104,8 +104,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.writeFileSync(f, read(f).replace('python3 \\"${PLUGIN_ROOT}/hooks/inject.py', 'env python3 \\"${PLUGIN_ROOT}/hooks/inject.py'));
     let thrown = '';
     try { plugin.stageMarketplace(path.join(tmp('codex-stage-odd'), 'codex'), { source: odd, python: OTHER }); } catch (e) { thrown = e.message; }
-    ok(/not in the form/.test(thrown) ? 'a hook command of another shape stops the fitting rather than leaving it naming a Python that is not there'
-      : `a hook command of another shape was fitted anyway: ${thrown}`);
+    if (/not in the form/.test(thrown)) ok('a hook command of another shape stops the fitting rather than leaving it naming a Python that is not there');
+    else bad(`a hook command of another shape was fitted anyway: ${thrown}`);
 
     fs.mkdirSync(path.join(tree, 'agent-work-plan', 'hooks', '__pycache__'), { recursive: true });
     fs.writeFileSync(path.join(tree, 'agent-work-plan', 'hooks', '__pycache__', 'x.pyc'), 'bytes');
@@ -357,12 +357,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       await plain.trustPluginHooks({ shown: (await plain.pluginHooks()).review });
       let said = '';
       try { await stubborn.uninstallPlugin({ source: tree }); } catch (e) { said = e.message; }
-      ok(/still holds the trust given to its hooks/.test(said)
-        ? 'what Codex keeps after the removal is read back and reported' : `the removal did not report what Codex kept: ${said}`);
+      if (/still holds the trust given to its hooks/.test(said)) ok('what Codex keeps after the removal is read back and reported');
+      else bad(`the removal did not report what Codex kept: ${said}`);
       let over = '';
       try { await overridden.setPluginLoaded({ enabled: false }); } catch (e) { over = e.message; }
-      ok(/overrides these settings/.test(over) ? 'a setting another configuration layer overrides is reported rather than taken as written'
-        : `an overridden write was taken as written: ${over}`);
+      if (/overrides these settings/.test(over)) ok('a setting another configuration layer overrides is reported rather than taken as written');
+      else bad(`an overridden write was taken as written: ${over}`);
     } finally {
       await plain.dispose();
       await stubborn.dispose();

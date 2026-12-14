@@ -19,12 +19,25 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 let passed = 0, failures = 0, skipped = 0;
-const ok = (msg) => { passed++; console.log('  ok    ' + msg); };
+const pass = (msg) => { passed++; console.log('  ok    ' + msg); };
 const bad = (msg) => { failures++; console.log('  FAIL  ' + msg); };
 const note = (msg) => { skipped++; console.log('  note  ' + msg); };
+/* Where the function calling this one was itself called, as a path under the repository and a line. */
+const callSite = () => {
+  const frame = (new Error().stack || '').split('\n')[3] || '';
+  const m = frame.match(/\(?([^()\s]+):(\d+):\d+\)?$/);
+  return m ? `${path.relative(root, m[1]).split(path.sep).join('/')}:${m[2]}` : frame.trim();
+};
+/* ok() records a check the part has already decided, so it takes the message alone. A condition given to it, in place
+   of the message or before it, would pass whatever it holds, so such a call fails and names where it was made. */
+const ok = (...args) => {
+  if (args.length === 1 && typeof args[0] === 'string') { pass(args[0]); return; }
+  const given = args.map((a) => (typeof a === 'string' ? JSON.stringify(a.slice(0, 120)) : typeof a)).join(', ');
+  bad(`ok() takes one message string but was given (${given}) at ${callSite()}`);
+};
 const eq = (got, want, msg) => {
   const g = JSON.stringify(got), w = JSON.stringify(want);
-  if (g === w) ok(msg); else bad(`${msg}: got ${g}, want ${w}`);
+  if (g === w) pass(msg); else bad(`${msg}: got ${g}, want ${w}`);
 };
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-work-plan-check-')));
 /* Nothing a check runs may reach the real home folder: the shared folder (src/files.js) and every other path derived
