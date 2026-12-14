@@ -2012,7 +2012,9 @@
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
           const o = inputs.find((i) => i.name === name(f.otherKey));
-          out[f.otherKey] = o ? o.value : '';
+          /* On Claude Code's card the words count only while their row, Other, is the one picked. */
+          const pick = cc ? own.find((i) => i.value === '' && (i.type === 'radio' || i.type === 'checkbox')) : null;
+          out[f.otherKey] = o && (!pick || pick.checked) ? o.value : '';
         }
       }
       return out;

@@ -101,6 +101,20 @@ test("a question becomes a form: a single-choice and a multiple-choice field, ea
   assert.deepEqual(more.map((f) => [f.key, f.type, f.required]), [['name', 'text', true], ['sure', 'boolean', false], ['n', 'integer', true], ['x', 'number', false], ['size', 'choice', false]]);
   assert.deepEqual(more[4].options.map((o) => o.label), ['Small', 'Medium']);
   assert.deepEqual(vm.formFields(null), []);
+  /* Claude Code's questions give enum beside oneOf, and enum beside anyOf in items: the options keep their descriptions. */
+  const asked = vm.formFields({
+    properties: {
+      q0: { type: 'string', title: 'Which?', enum: ['A', 'B'], oneOf: [{ const: 'A', title: 'A', description: 'The first' }, { const: 'B', title: 'B', description: 'The second' }] },
+      q0_custom: { type: 'string', title: 'Other' },
+      q1: { type: 'array', title: 'Checks?', items: { type: 'string', enum: ['lint', 'types'], anyOf: [{ const: 'lint', title: 'lint', description: 'Style' }, { const: 'types', title: 'types', description: 'Types' }] } },
+      q1_custom: { type: 'string', title: 'Other' },
+    },
+    required: ['q0', 'q1'],
+  });
+  assert.deepEqual(asked.map((f) => [f.key, f.type, f.otherKey, f.options.map((o) => o.description)]),
+    [['q0', 'choice', 'q0_custom', ['The first', 'The second']], ['q1', 'multi', 'q1_custom', ['Style', 'Types']]]);
+  assert.deepEqual(vm.formContent(asked, { q0: '', q0_custom: 'neither', q1: ['lint'], q1_custom: 'tests' }),
+    { content: { q0_custom: 'neither', q1: ['lint'], q1_custom: 'tests' }, errors: [] }, 'an answer of the user\'s own answers a required question');
 
   assert.deepEqual(vm.formContent(fields, { q0: 'Blue', q1: ['Apple', 'Plum', 'Grape'], q0_custom: '', q1_custom: ' fig ' }),
     { content: { q0: 'Blue', q1: ['Apple', 'Plum'], q1_custom: 'fig' }, errors: [] });
