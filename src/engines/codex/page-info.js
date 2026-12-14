@@ -225,7 +225,14 @@ function planLine(got, used) {
   const since = got.sinceCompaction ? 'since the last compaction' : got.whole ? 'since the conversation began' : 'in the last 64 MB of the rollout';
   const pct = used ? Math.round((100 * tokens) / used) : 0;
   const share = used ? `, ${pct ? `${pct}%` : 'under 1%'} of the ${num(used)} in context` : '';
-  return `added ${got.count} time${got.count === 1 ? '' : 's'} ${since}: ${num(got.chars)} characters, about ${num(tokens)} tokens${share}`;
+  return `injected ${got.count} time${got.count === 1 ? '' : 's'} ${since}: ${num(got.chars)} characters, about ${num(tokens)} tokens${share}`;
+}
+
+/* The effort of the last turn rollout `file` names one for, or ''. */
+function lastEffort(file) {
+  const turns = [...rolloutFigures(file).values()];
+  for (let i = turns.length - 1; i >= 0; i--) if (turns[i] && turns[i].effort) return turns[i].effort;
+  return '';
 }
 
 function rolloutFile(file) {
@@ -417,11 +424,12 @@ function create(api) {
           try { thread = ((await s.request('thread/read', { threadId: conv.id, includeTurns: false })) || {}).thread || null; } catch (_) { /* not written yet */ }
           const named = thread && typeof thread.path === 'string' ? thread.path : '';
           const file = rolloutFile(named);
-          const rows = [{ label: 'App-server process', value: s && s.pid ? String(s.pid) : '' }];
+          const rows = [{ label: 'Process', value: s && s.pid ? String(s.pid) : '' }];
           rows.push({ label: 'Rollout', value: named || 'not written yet' });
           if (file) { try { rows.push({ label: 'On disk', value: sizeText(fs.statSync(file).size) }); } catch (_) { /* gone */ } }
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
-          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || '';
+          /* Without an effort Codex gives for the model, the one its last turn ran with. */
+          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || lastEffort(file);
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
           const live = usage.get(conv.id);
           const u = live || restored.get(conv.id) || rolloutFigures(file).last;
@@ -430,14 +438,14 @@ function create(api) {
           const inContext = u && u.last ? n(u.last.inputTokens) || n(u.last.totalTokens) : 0;
           if (u && window) {
             const used = inContext;
-            const point = compactPoint(window, conv.id);
-            /* Without a window of its own load, the last run's, which Codex may have changed in loading it. */
+            /* Without a window of its own load, the last run's, which Codex may have changed in loading it. Where
+               Codex compacts is on the context meter's hover (usageDetail). */
             const asOf = now ? '' : ', as of its last turn';
-            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${asOf}${point ? `, compacts at ${num(point.at)}` : ''}` });
+            rows.push({ label: 'Context', value: `${num(used)} of ${num(window)} (${Math.round(100 * used / window)}%)${asOf}` });
           }
           const t = u && u.total;
           if (t && n(t.totalTokens)) {
-            const parts = [`${num(n(t.inputTokens))} in`, n(t.cachedInputTokens) ? `${num(n(t.cachedInputTokens))} cached` : '', `${num(n(t.outputTokens))} out`,
+            const parts = [`${num(n(t.inputTokens))} in`, `${num(n(t.outputTokens))} out`, n(t.cachedInputTokens) ? `${num(n(t.cachedInputTokens))} cached` : '',
               n(t.reasoningOutputTokens) ? `${num(n(t.reasoningOutputTokens))} reasoning` : ''].filter(Boolean);
             rows.push({ label: 'Tokens', value: `${num(n(t.totalTokens))} (${parts.join(', ')})` });
           }

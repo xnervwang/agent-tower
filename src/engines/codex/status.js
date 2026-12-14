@@ -14,6 +14,10 @@
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
  *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, whether that copy
  *                         is the one Agent Tower ships, and the same plugin from any other marketplace config.toml names
+ *   the state database    for each CODEX_HOME, the state_<n>.sqlite Codex keeps there, the newest when there are several
+ *   the account           for each CODEX_HOME with an app-server running here, the model provider its config.toml signs
+ *                         in with, by the name config.toml gives it
+ *   waiting for you       the conversations open in this window that wait for an approval or an answer
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -26,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isOtherCopy } = require('./plugin-names');
+const { providerOf } = require('./account');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -159,17 +164,70 @@ function versionOf(userAgent) {
   return m ? m[1] : '';
 }
 
-/* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (plugin.js installState, which compares the
-   version and the digest of its files), as words for the plugin's line; '' when there is no copy to compare. */
-function copyWords(home) {
-  let st;
-  try { st = require('./plugin').installState(home); } catch (_) { return ''; }
+/* The folder config.toml in `home` has Codex install the plugin from ([marketplaces.agent-tower] source): where Agent
+   Tower staged its copy for Codex. '' when config.toml names none. */
+function marketplaceSource(home) {
+  let text;
+  try { text = fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return ''; }
+  const want = ['marketplaces', MARKETPLACE, 'source'];
+  let table = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const head = /^\[\s*([^[\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
+    if (head) { table = keyParts(head[1]) || ['\0']; continue; }
+    if (line.startsWith('[')) { table = ['\0']; continue; }
+    const at = assignmentAt(line);
+    const key = at < 0 ? null : keyParts(line.slice(0, at));
+    if (!key || !same(table.concat(key), want)) continue;
+    const value = line.slice(at + 1).trim();
+    if (value.startsWith("'")) { const end = value.indexOf("'", 1); return end > 0 ? value.slice(1, end) : ''; }
+    const m = /^"(?:[^"\\]|\\.)*"/.exec(value);
+    try { return m ? JSON.parse(m[0]) : ''; } catch (_) { return ''; }
+  }
+  return '';
+}
+
+/*
+ * How Codex's copy of the plugin in `home` stands against the one Agent Tower ships (plugin.js installState, which
+ * compares the version and the digest of its files): against the plugin's tree beside this engine, or, where the engine
+ * runs without that tree (the conversation host's copy of the engine holds none), against the copy Agent Tower staged
+ * for Codex to install from, whose digest file holds the digest of the tree it was staged from. Null when there is
+ * nothing to compare with.
+ */
+function shippedState(home, source) {
+  const plugin = require('./plugin');
+  try { return plugin.installState(home, source ? { source } : {}); } catch (_) { /* no plugin tree here */ }
+  const staged = marketplaceSource(home);
+  if (!staged) return null;
+  let want = '', digest = '';
+  try {
+    want = plugin.pluginVersion(staged);
+    digest = (fs.readFileSync(path.join(staged, PLUGIN, plugin.DIGEST_FILE), 'utf8').split(/\r?\n/)[0] || '').trim();
+  } catch (_) { return null; }
+  if (!want || !digest) return null;
+  const versions = plugin.installedVersions(home);
+  let why = 'current';
+  if (!versions.length) why = 'not installed';
+  else if (!versions.includes(want)) why = 'other version';
+  else {
+    const have = plugin.installedDigest(home, want);
+    why = !have ? 'no digest' : have !== digest ? 'files differ' : 'current';
+  }
+  return { current: why === 'current', why, versions, want };
+}
+
+/* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (shippedState), as words for the plugin's
+   line; '' when there is no copy to compare. `source` is the plugin's tree to compare with, plugin.js SOURCE when not
+   given. */
+function copyWords(home, source) {
+  const st = shippedState(home, source);
   if (!st || !st.versions.length) return '';
   return st.current ? '; the same as the copy Agent Tower ships' : `; NOT the copy Agent Tower ships (${st.why}: Agent Tower ships ${st.want})`;
 }
 
-/* The plugin's line for CODEX_HOME `home`. */
-function pluginLine(home) {
+/* The plugin's line for CODEX_HOME `home`; `opts.source` as copyWords takes it. */
+function pluginLine(home, { source } = {}) {
   const state = pluginLoadState(home, PLUGIN_ID);
   const versions = cachedVersions(home);
   const held = versions.length ? ` ${versions.join(', ')}` : '';
@@ -183,7 +241,7 @@ function pluginLine(home) {
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
-  if (state !== 'no entry') what += copyWords(home);
+  if (state !== 'no entry') what += copyWords(home, source);
   const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
   const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
   const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
@@ -193,6 +251,17 @@ function pluginLine(home) {
   } else if (off.length && state !== 'loaded') what += `; ${off.join(', ')}, the same plugin from another marketplace, ${are(off)} there but not loaded`;
   return `Codex work plan plugin in ${home}: ${what}`;
 }
+
+/* The state database Codex keeps in `home`: the state_<n>.sqlite with the highest n, or '' with none. */
+function stateDbOf(home) {
+  let names = [];
+  try { names = fs.readdirSync(home); } catch (_) { return ''; }
+  const found = names.map((n) => /^state_(\d+)\.sqlite$/.exec(n)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1]));
+  return found.length ? path.join(home, found[0][0]) : '';
+}
+
+/* What a conversation waiting for the user waits for, from its waitingKind. */
+const WAIT_WORDS = { permission: 'an approval', question: 'a question', elicitation: 'a form to fill in' };
 
 /* `p`, or a rejection once `ms` have gone by without it settling. */
 function within(p, ms) {
@@ -247,6 +316,7 @@ function create(api) {
         const own = api.ownServers();
         const handles = new Map(own.map((o) => [o.name, api.server(o.name)]));
         const homes = [];
+        const providers = new Map();
         const channels = channelList();
         const rows = await Promise.all(channels.map(async (c, i) => {
           const label = `Codex channel ${JSON.stringify(c.name)}${i === 0 ? ' (default)' : ''}`;
@@ -259,6 +329,8 @@ function create(api) {
             try {
               const r = await within(handles.get(c.name).then((h) => h.request('config/read', {}, { timeoutMs: waitMs })), waitMs);
               provider = String((r && r.config && r.config.model_provider) || '');
+              const named = r && r.config ? providerOf(r.config) : null;
+              if (named && !providers.has(home)) providers.set(home, named.region ? `${named.name} · ${named.region}` : named.name);
             } catch (e) { api.log(`status: config/read on channel ${c.name}: ${e.message}`); }
             const open = [...api.open.values()].filter((conv) => conv._channel === c.name).length;
             const version = versionOf(info.userAgent);
@@ -281,7 +353,11 @@ function create(api) {
           if (seen.has(home)) continue;
           seen.add(home);
           lines.push(pluginLine(home));
+          lines.push(`Codex state database in ${home}: ${stateDbOf(home) || '(not found)'}`);
+          if (providers.has(home)) lines.push(`Codex account in ${home}: ${providers.get(home)} (the model provider in config.toml)`);
         }
+        const waiting = [...api.open.values()].filter((c) => c && c.status === 'waiting');
+        lines.push(`Codex waiting for you: ${waiting.length ? waiting.map((c) => `${String(c.title || c.id).split('\n')[0].slice(0, 80)} (${WAIT_WORDS[c.waitingKind] || 'a request'})`).join(', ') : 'nothing'}`);
 
         const parts = api.features.filter((f) => f && f !== self && typeof f.status === 'function');
         const answers = await Promise.all(parts.map((f) => within(Promise.resolve().then(() => f.status()), waitMs)
@@ -294,4 +370,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };
+module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, stateDbOf, shown, PLUGIN_ID };

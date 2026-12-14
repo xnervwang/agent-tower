@@ -86,7 +86,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w2', tool: 'sendInput', receiverThreadIds: ['k1'], agentsStates: {} }),
       mapper.subagentEventsOf({ type: 'subAgentActivity', id: 'v', agentThreadId: 'k1', agentPath: '/root/explorer', kind: 'interrupted' })],
     [[{ type: 'subagent', childId: 'k1', title: '', status: 'done' }], [],
-      [{ type: 'subagent', childId: 'k1', title: 'explorer', status: 'stopped' }]],
+      [{ type: 'subagent', childId: 'k1', title: 'Explorer', status: 'stopped' }]],
     'a later call on a sub-agent gives its state with no title, one with no state gives none, and a sub-agent activity gives its kind as the state');
     const live = [];
     const lm = mapper.createLiveMapper((e) => live.push(e), { now: () => 5 });
