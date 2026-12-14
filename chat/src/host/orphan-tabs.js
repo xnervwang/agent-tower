@@ -12,8 +12,9 @@
  * one, so a message typed there is cleared from the box and never sent. A window that reloads is different: VS Code
  * resolves the tab in front of each group as it restores it, and the others when they come to the front.
  *
- * So a chat tab in front of its group that the chat editor has not resolved a few seconds later, at the start or
- * after it came to the front, is closed and opened again where it was, which has the new extension host resolve it.
+ * So a chat tab in front of its group that the chat editor has not resolved a moment later (three seconds at the start,
+ * one second after a tab came to the front, by which time VS Code has resolved a tab it restored) is closed and opened
+ * again where it was, which has the new extension host resolve it.
  * One tab is opened again at most once a minute, so a tab that cannot resolve is not opened again and again.
  *
  * deps:
@@ -24,9 +25,10 @@
  *   log(line)       optional
  */
 const GRACE_MS = 3000;
+const SWITCH_MS = 1000;
 const AGAIN_MS = 60 * 1000;
 
-function createOrphanTabs(deps, { graceMs = GRACE_MS, againMs = AGAIN_MS, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
+function createOrphanTabs(deps, { graceMs = GRACE_MS, switchMs = SWITCH_MS, againMs = AGAIN_MS, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   const { vscode } = deps;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const last = new Map();
@@ -64,21 +66,21 @@ function createOrphanTabs(deps, { graceMs = GRACE_MS, againMs = AGAIN_MS, setTim
       return false;
     }
   }
-  /* Looks at the tabs in front a moment from now. */
-  function soon() {
+  /* Looks at the tabs in front `ms` from now. */
+  function soon(ms = switchMs) {
     if (disposed) return;
     const t = setTimer(() => {
       timers.delete(t);
       if (disposed) return;
       for (const { tab, group } of fronts()) fix(tab, group);
-    }, graceMs);
+    }, ms);
     if (t && typeof t.unref === 'function') t.unref();
     timers.add(t);
   }
   const subs = [];
   try { subs.push(vscode.window.tabGroups.onDidChangeTabs(() => soon())); } catch (_) { /* no event */ }
   try { subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => soon())); } catch (_) { /* no event */ }
-  soon();
+  soon(graceMs);
 
   return {
     fix,
@@ -92,4 +94,4 @@ function createOrphanTabs(deps, { graceMs = GRACE_MS, againMs = AGAIN_MS, setTim
   };
 }
 
-module.exports = { createOrphanTabs, GRACE_MS };
+module.exports = { createOrphanTabs, GRACE_MS, SWITCH_MS };

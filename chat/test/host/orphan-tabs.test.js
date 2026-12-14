@@ -24,12 +24,13 @@ function setup({ resolved = [], now = 1000 } = {}) {
     onDidChangeTabGroups: (fn) => { listeners.push(fn); return { dispose() {} }; },
   } } };
   const timers = [];
+  const delays = [];
   let clock = now;
   const o = createOrphanTabs({ vscode, isChatTab: (t) => t.chat === true, resolved: (u) => resolved.includes(String(u)),
     reopen: async (u, col, focus) => { opened.push([String(u), col, focus]); } },
-  { setTimer: (fn) => { timers.push(fn); return fn; }, clearTimer: () => {}, now: () => clock });
+  { setTimer: (fn, ms) => { timers.push(fn); delays.push(ms); return fn; }, clearTimer: () => {}, now: () => clock });
   const run = async () => { for (const fn of timers.splice(0)) fn(); await new Promise((r) => setImmediate(r)); };
-  return { o, closed, opened, groups, a, b, run, listeners, tick: (ms) => { clock += ms; } };
+  return { o, closed, opened, groups, a, b, run, listeners, delays, tick: (ms) => { clock += ms; } };
 }
 
 test('a chat tab in front that this extension host did not resolve is closed and opened again where it was', async () => {
@@ -59,4 +60,10 @@ test('a tab that comes to the front is looked at a moment later, and one tab is 
   for (const fn of t.listeners) fn();
   await t.run();
   assert.deepEqual(t.opened.map((x) => x[0]), ['chat:/a', 'chat:/b', 'chat:/a']);
+});
+
+test('the first look waits three seconds after the start, a look after a tab change one second', async () => {
+  const t = setup({ resolved: ['chat:/a'] });
+  t.listeners[0]();
+  assert.deepEqual(t.delays, [3000, 1000]);
 });
