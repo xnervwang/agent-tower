@@ -39,8 +39,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([s.enumItemLabels, s.enumDescriptions], [tm.MODES.map((m) => m.label), tm.MODES.map((m) => m.detail)],
       'its labels and descriptions are the ones src/token-mode.js gives the status bar\'s list');
     eq(s.enumItemLabels, ['Interface features', 'Essential features', 'All features', 'Custom'], 'and the labels are the four names agreed on');
-    const link = /\]\((https:\/\/github\.com\/xnervwang\/vscode-agent-tower\/blob\/main\/docs\/[\w-]+\.md)\)/.exec(s.markdownDescription || '') || [];
-    eq([link[1], choice.TOKEN_COSTS], [choice.TOKEN_COSTS, 'https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md'],
+    const link = /\]\((https:\/\/github\.com\/xnervwang\/agent-tower\/blob\/main\/docs\/[\w-]+\.md)\)/.exec(s.markdownDescription || '') || [];
+    eq([link[1], choice.TOKEN_COSTS], [choice.TOKEN_COSTS, 'https://github.com/xnervwang/agent-tower/blob/main/docs/token-costs.md'],
       'its description links to the handbook\'s token chapter, as the first-install notice does');
     const section = /^## What each feature adds$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(costs);
     const table = section ? section[1].split('\n').filter((l) => l.startsWith('|')).join('\n') : '';
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([tm.SKILL_SEARCH, s.type, s.scope, s.enum, s.default, (s.enumDescriptions || []).length],
       ['agentTower.skillSearch', 'string', 'application', tm.SKILL_SEARCH_VALUES, tm.SKILL_SEARCH_DEFAULT, 3],
       'agentTower.skillSearch is an application setting with the values auto, on and off, auto by default, each described');
-    eq(/\]\(https:\/\/github\.com\/xnervwang\/vscode-agent-tower\/blob\/main\/docs\/skill-search\.md\)/.test(s.markdownDescription || ''), true,
+    eq(/\]\(https:\/\/github\.com\/xnervwang\/agent-tower\/blob\/main\/docs\/skill-search\.md\)/.test(s.markdownDescription || ''), true,
       'and its description links to the handbook\'s skill search chapter');
     const value = (config) => tm.skillSearchValue(settings(config).vscode);
     eq(MODES.map((mode) => ['auto', 'on', 'off'].map((v) => value({ 'agentTower.tokenMode': mode, 'agentTower.skillSearch': v }))),

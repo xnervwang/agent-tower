@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/claude/skill-list.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/claude/skill-list.py; sync-shared.js copies it, so edit it there.
 
 """Keep <session id>.skills beside the conversation's work plan: the skills Agent Tower's search ranks with skillfind.
 When agentTower.skillSearch is "auto", Agent Tower tells the model about the search only if this file says "fits": false,

@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/supervising.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/supervising.py; sync-shared.js copies it, so edit it there.
 
 """A supervisor's requests for the conversations it looks after (Agent Tower's docs/protocol.md, "Supervisors in any
 agent"): pass the user's words on to a conversation or rename it (request_relay), change the supervisor's own list

@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/supervisor_line.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/supervisor_line.py; sync-shared.js copies it, so edit it there.
 
 """The first line of a message a supervisor sends for the user (Agent Tower's docs/protocol.md, "The supervisor's first
 line"):

@@ -4,7 +4,7 @@ description: Load when the user asks to rename this conversation or its title no
 version: 1.0.0
 tags: [conversation, title, agent-tower]
 ---
-<!-- Source: vscode-agent-tower shared/plugin/skills/retitle/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: agent-tower shared/plugin/skills/retitle/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Rename this conversation
 

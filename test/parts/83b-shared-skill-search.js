@@ -50,7 +50,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     put('shared/vendor/tool/LICENSE', 'MIT\n');
     put('shared/vendor/tool.json', JSON.stringify({ files: { 'tool/run.py': crypto.createHash('sha256').update('print("hi")\n').digest('hex'),
       LICENSE: crypto.createHash('sha256').update('MIT\n').digest('hex') } }));
-    put('shared/plain.py', '# Source: vscode-agent-tower shared/plain.py; sync-shared.js copies it, so edit it there.\n');
+    put('shared/plain.py', '# Source: agent-tower shared/plain.py; sync-shared.js copies it, so edit it there.\n');
     const ext = tmp('vendor-ext');
     const manifest = (files) => fs.writeFileSync(path.join(ext, 'shared.json'), JSON.stringify({ core: '', files }));
     const entries = [

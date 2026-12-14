@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/tell-skill-search.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/tell-skill-search.py; sync-shared.js copies it, so edit it there.
 
 """While skill search is on, tell the model how to run skill-search.py.
 

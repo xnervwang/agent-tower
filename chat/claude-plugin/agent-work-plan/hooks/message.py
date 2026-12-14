@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/message.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/message.py; sync-shared.js copies it, so edit it there.
 
 """List the other conversations, or send one of them a message, through Agent Tower.
 

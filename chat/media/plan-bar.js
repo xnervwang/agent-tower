@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-tower shared/page/plan-bar.js; sync-shared.js copies it, so edit it there.
+// Source: agent-tower shared/page/plan-bar.js; sync-shared.js copies it, so edit it there.
 
 /*
  * The plan bar: one line above an agent's input box, drawn from the summary Agent Tower gives for the conversation

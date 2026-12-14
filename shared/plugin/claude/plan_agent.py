@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/claude/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/claude/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """Claude Code's side of the work plan hooks: its plugin data directory, how a transcript line is read, and what it
 calls things. plan_common.py imports this module, which needs nothing from the plugin but claude_data.py.

@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/plan_path.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/plan_path.py; sync-shared.js copies it, so edit it there.
 
 """Where this conversation keeps its work plan, and the few facts about it that more than one script needs.
 

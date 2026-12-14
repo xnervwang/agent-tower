@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/codex/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/codex/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """Codex's side of the work plan hooks: its plugin data directory, how a rollout line is read, its MCP server, and what
 it calls things. plan_common.py imports this module, which imports nothing from the plugin.

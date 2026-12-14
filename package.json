@@ -8,7 +8,11 @@
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/xnervwang/vscode-agent-tower"
+    "url": "https://github.com/xnervwang/agent-tower"
+  },
+  "homepage": "https://github.com/xnervwang/agent-tower#readme",
+  "bugs": {
+    "url": "https://github.com/xnervwang/agent-tower/issues"
   },
   "engines": {
     "vscode": "^1.96.0"
@@ -968,7 +972,7 @@
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
-          "markdownDescription": "Choose which features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md)"
+          "markdownDescription": "Choose which features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/agent-tower/blob/main/docs/token-costs.md)"
         },
         "agentTower.skillSearch": {
           "type": "string",
@@ -984,7 +988,7 @@
             "Off in every conversation."
           ],
           "default": "auto",
-          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/skill-search.md)"
+          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/agent-tower/blob/main/docs/skill-search.md)"
         },
         "agentTower.workPlanView": {
           "type": "boolean",

@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/peeking.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/peeking.py; sync-shared.js copies it, so edit it there.
 
 """A supervisor's look at one conversation (Agent Tower's docs/protocol.md, "Shared functions"), for a supervisor of any
 agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of the Codex and OpenCode plugins

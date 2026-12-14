@@ -126,12 +126,12 @@ module.exports = async (h) => {
        whose sync script checks every source for that old wording. */
     const repo = tmp('older-copies');
     const older = (from) => fs.readFileSync(path.join(root, from), 'utf8')
-      .replace(sync.sourceLine(from), `Source: vscode-agent-tower ${from}, copied by sync-shared.js; edit it there, not in a copy.`);
+      .replace(sync.sourceLine(from), `Source: agent-tower ${from}, copied by sync-shared.js; edit it there, not in a copy.`);
     const files = [{ path: 'build/sync-shared.js', from: 'shared/build/sync-shared.js' }, { path: 'build/make-manifest.js', from: 'shared/build/make-manifest.js' }];
     for (const f of files) {
       fs.mkdirSync(path.dirname(path.join(repo, f.path)), { recursive: true });
       let text = older(f.from);
-      if (f.path === 'build/sync-shared.js') text = text.replace("namesSource(fs.readFileSync(from, 'utf8'), f.from)", "fs.readFileSync(from, 'utf8').includes(`Source: vscode-agent-tower ${f.from}, copied`)");
+      if (f.path === 'build/sync-shared.js') text = text.replace("namesSource(fs.readFileSync(from, 'utf8'), f.from)", "fs.readFileSync(from, 'utf8').includes(`Source: agent-tower ${f.from}, copied`)");
       fs.writeFileSync(path.join(repo, f.path), text);
     }
     fs.writeFileSync(path.join(repo, 'shared.json'), JSON.stringify({ core: '', files }));

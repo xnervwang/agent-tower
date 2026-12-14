@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/plan-row.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/plan-row.py; sync-shared.js copies it, so edit it there.
 
 """Change one row of a work plan, or add a row: the state, the note, the description, and the times that go with them.
 

@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/opencode/plan_agent.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/opencode/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """The OpenCode side of the work plan hooks, run by the Agent Tower extension's plugin: where the plans are, how
 the plugin's turn record is read, and what the model is told to change rows with. plan_common.py imports this module,

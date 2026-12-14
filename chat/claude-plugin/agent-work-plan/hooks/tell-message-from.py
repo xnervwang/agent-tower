@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/tell-message-from.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/tell-message-from.py; sync-shared.js copies it, so edit it there.
 
 """Tell the model that a message in this turn came from another conversation, not from the user.
 

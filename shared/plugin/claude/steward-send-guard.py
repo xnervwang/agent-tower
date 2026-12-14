@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
 
 """PreToolUse hook on SendMessage: refuses a steward's message to a conversation that another steward leads, or that
 has no lead, and any message between two Claude Code conversations that have sent each other as many in a row as Agent

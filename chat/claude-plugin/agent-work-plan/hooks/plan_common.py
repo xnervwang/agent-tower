@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/plan_common.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/plan_common.py; sync-shared.js copies it, so edit it there.
 
 """Everything plan_path.py gives the hooks that is the same for every agent; plan_agent.py holds what differs.
 

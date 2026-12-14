@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/skill-search.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/skill-search.py; sync-shared.js copies it, so edit it there.
 
 """List the skills a conversation can use that best match a few keywords.
 
