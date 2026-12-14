@@ -58,7 +58,22 @@ body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-to
 .cx-toast-words { min-width: 0; }
 .cx-toast-title, .cx-toast-text { font-weight: 500; }
 .cx-toast-body { opacity: 0.86; }
-.cx-toast-x { color: inherit; width: 24px; height: 24px; border-radius: 9999px; }
+/* The x as Codex's toasts draw it; its own look here, since the sidebar's home page has none of the conversation
+   page's button styles. */
+.cx-toast-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cx-toast-x:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .cx-toast-foot {
   grid-column: 1 / -1;
   display: flex;
