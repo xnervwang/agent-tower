@@ -106,10 +106,14 @@ async function run(t) {
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on.
+  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
+  //      window counts the host it starts (H4 counts on that).
+  const startsThen = await ext('return api.test.hostStarts();');
   call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
   check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
+  const startsNow = await ext('return api.test.hostStarts();');
+  check(Number.isInteger(startsThen) && Number.isInteger(startsNow) && startsNow > startsThen, 'the window counts the host it started', { startsThen, startsNow });
   if (f) {
     await f.fill('#input', 'Say: after the restart');
     await f.press('#input', 'Enter');
@@ -137,7 +141,7 @@ async function run(t) {
   const listedAfter = ids(await ext('return api.test.sessions();').catch(() => null));
   const startsAfter = await ext('return api.test.hostStarts();');
   const left = hostProcesses(base);
-  check(Number.isInteger(startsBefore) && startsBefore >= 1 && startsAfter === startsBefore && left.length === 0 && !!listedBefore && listedAfter === listedBefore,
+  check(Number.isInteger(startsBefore) && startsAfter === startsBefore && left.length === 0 && !!listedBefore && listedAfter === listedBefore,
     'and the window starts no other: its session list, read again, keeps its rows', { startsBefore, startsAfter, left, listedBefore, listedAfter });
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
   await setting('agentTower.chat.runInBackground', false);
