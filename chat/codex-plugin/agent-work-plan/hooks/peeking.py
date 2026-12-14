@@ -8,8 +8,9 @@ agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of 
 returns it.
 
 peek(caller, key) gives the conversation's title and who set it, from the title record beside its plan
-(plan_common.read_title), its state, the model it uses next, its plan's open rows with the questions it has for the
-user, and the text it wrote after the user's last message, without tool calls, tool output or thinking. With `said`, it
+(plan_common.read_title), its state, the model it uses next, the brief it keeps in its plan (its summary and the three
+parts of its status), its plan's open rows with the questions it has for the user, and the text it wrote after the
+user's last message, without tool calls, tool output or thinking. With `said`, it
 gives the user's latest messages in that conversation instead, oldest first, each with its time: what was typed into it,
 also while a turn ran, and not messages from other sessions or notices, nor a message another conversation sent through
 Agent Tower, whose first line says so (messaging.is_message). A message a supervisor sent there is marked with the
@@ -144,6 +145,31 @@ def model_lines(plan):
         out.append("Changed at a supervisor's request: by %s%s, from %s%s." % (
             by, at, was["model"] or "the agent's default model", " " + was["effort"] if was["effort"] else ""))
     return out
+
+
+# The widths the work plan plugins keep a brief's parts within (Agent Tower's docs/protocol.md, "Plan files"), as
+# characters: a plan written by hand is cut to them.
+BRIEF_WIDTHS = (("summary", 400), ("doing", 80), ("progress", 100), ("next", 60))
+
+
+def brief_lines(path):
+    """The brief in the plan at `path`: a "brief:" line, then each of its summary and the parts of its status that is
+    written, on a line of its own; none when the plan has no brief."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            plan = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    brief = plan.get("brief") if isinstance(plan, dict) else None
+    if not isinstance(brief, dict):
+        return []
+    status = brief.get("status") if isinstance(brief.get("status"), dict) else {}
+    out = []
+    for name, width in BRIEF_WIDTHS:
+        text = brief.get(name) if name == "summary" else status.get(name)
+        if isinstance(text, str) and text.strip():
+            out.append("  %s: %s" % (name, " ".join(text.split())[:width]))
+    return ["brief:"] + out if out else []
 
 
 def project_folder(cwd):
@@ -308,7 +334,7 @@ def other_lines(key, directory, said):
             if fmt == REPLY_FORMAT else []
         return said_lines(found)
     lines = ["source: " + steward_table.label_of(key), title_line(plan, table, key),
-             "state: " + state_words(key)] + model_lines(plan) + ["plan:"]
+             "state: " + state_words(key)] + model_lines(plan) + (brief_lines(plan) if plan else []) + ["plan:"]
     lines += ["  " + line for line in (plan_lines(plan) if plan else [
         "(where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)"])]
     lines.append("latest reply:")
@@ -338,7 +364,7 @@ def peek(caller, key, said=False, data=None):
         return "\n".join(said_lines(user_said(path) if path else []))
     table = steward_table.read(directory)
     plan = steward_table.plan_path(table, k, steward_table.claude_plans(data))
-    lines = [title_line(plan, table, k), "state: " + state_of(k, records)] + model_lines(plan) + ["plan:"]
+    lines = [title_line(plan, table, k), "state: " + state_of(k, records)] + model_lines(plan) + brief_lines(plan) + ["plan:"]
     lines += ["  " + line for line in plan_lines(plan)]
     lines += ["latest reply:", (latest_reply(path) if path else "") or "(none found)"]
     return "\n".join(lines)
