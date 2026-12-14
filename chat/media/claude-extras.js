@@ -1416,6 +1416,8 @@
             const dot = el('span', `cl-mcp-dot ${s.dot}`);
             dot.setAttribute('role', 'img');
             dot.setAttribute('aria-label', s.word);
+            /* As the panel draws them: a ring that turns while it connects, a crossed circle where it failed. */
+            if (s.dot === 'failed') dot.append(icon('error'));
             item.append(dot, document.createTextNode(s.name));
             if (s.attention) {
               const said = el('span', 'cl-mcp-state', mcpWord(s.status));
@@ -1433,17 +1435,17 @@
         const li = el('li', 'cl-plugin');
         li.dataset.availableId = a.id;
         const top = el('div', 'cl-plugin-top');
-        const head = el('span', 'cl-plugin-head');
-        head.append(el('span', 'cl-plugin-name', a.name));
-        if (a.installs) head.append(el('span', 'cl-plugin-installs', a.installs));
-        top.append(head);
+        top.append(el('span', 'cl-plugin-name', a.name));
+        const side = el('span', 'cl-plugin-side');
+        if (a.installs) side.append(el('span', 'cl-plugin-installs', a.installs));
         const installing = p.busy.get(`install ${a.id}`);
         if (p.scopeFor !== a.id) {
           const b = button('cl-action primary', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
           b.setAttribute('aria-label', installing ? `Installing ${a.name}` : `Install ${a.name} ${a.from}`);
           b.disabled = busyAny;
-          top.append(b);
+          side.append(b);
         }
+        if (side.childNodes.length) top.append(side);
         li.append(top);
         if (a.description) li.append(el('div', 'cl-plugin-desc', a.description));
         if (a.from) {
