@@ -228,6 +228,21 @@ test('a step a stopped subagent sends after its end is kept, and its row stays s
   assert.deepEqual([child.status, child.ended], ['running', 0], 'an event of the subagent itself starts it again');
 });
 
+test("a call a subagent still running made keeps running when the turn is stopped, and ends with the subagent", () => {
+  let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'subagent', input: { description: 'oc sleeper' }, at: 11 });
+  const from = { childId: 'ses_c', title: 'oc sleeper' };
+  s = vm.reduceAll([
+    { type: 'subagent', childId: 'ses_c', title: 'oc sleeper', status: 'running', toolId: 'call_sub' },
+    { type: 'toolCall', id: 'ses_c:call_b', name: 'shell', input: { command: 'sleep 60' }, subagent: from, at: 13 },
+    { type: 'toolCall', id: 'call_own', name: 'shell', input: { command: 'sleep 40' }, at: 13 },
+    { type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 15 },
+  ], s, 15);
+  const row = (id) => s.items.find((it) => it.kind === 'tool' && it.toolId === id);
+  assert.deepEqual([row('ses_c:call_b').state, row('call_own').state], ['running', 'aborted'], "the subagent's call is its own, not the turn's");
+  s = vm.reduce(s, { type: 'subagent', childId: 'ses_c', status: 'stopped' }, 20);
+  assert.deepEqual([row('ses_c:call_b').state, row('ses_c:call_b').doneAt], ['aborted', 20], 'it ends when the subagent is stopped');
+});
+
 test('only the last steps of a long-running subagent are kept', () => {
   let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'subagent', input: {}, at: 11 });
   for (let i = 0; i < 70; i++) {

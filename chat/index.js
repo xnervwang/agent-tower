@@ -2262,8 +2262,10 @@ function start(context, log, gate, channel, core) {
   /* What the conversation's engine stops itself (src/engines/contract.js stopBackground): `work.id` is the id of the
      background event, or the subagent event's childId. */
   async function stopEngineWork(id, conv, work) {
-    if (!conv || typeof conv.stopBackground !== 'function') return { ok: false, said: 'This cannot be stopped from here.' };
-    const r = await conv.stopBackground(work.id);
+    /* An OpenCode conversation stops one of its subagents with stopSubagent(), by the subagent's session id. */
+    const sub = work.kind === 'subagent' && conv && typeof conv.stopSubagent === 'function';
+    if (!conv || (!sub && typeof conv.stopBackground !== 'function')) return { ok: false, said: 'This cannot be stopped from here.' };
+    const r = await (sub ? conv.stopSubagent(work.id) : conv.stopBackground(work.id));
     log(`stop ${work.kind} ${work.id} of ${id}: ${r && r.ok ? 'stopped' : (r && r.said) || 'not stopped'}`);
     return r;
   }

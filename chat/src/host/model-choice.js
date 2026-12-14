@@ -130,8 +130,8 @@ function withModelChoice(inner, deps) {
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
      Sandbox and Skills dialogs with their edits, restarting its program, and auto mode's offer and cards
-     (src/engines/claude/extras.js); its taking a queued message back or sending it at once. Absent when the engine's
-     conversation has none. */
+     (src/engines/claude/extras.js); its taking a queued message back or sending it at once; OpenCode's stopping one
+     subagent. Absent when the engine's conversation has none. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
   if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   /* The engine conversation's methods the facade passes on when it has them, one a line and sorted. */
@@ -180,6 +180,8 @@ function withModelChoice(inner, deps) {
     'stopAllBackground',
     'stopBackground',
     'stopDetached',
+    'stopSubagent',
+    'stopsSubagents',
     'subagents',
     'takeBack',
     'trustFolder',

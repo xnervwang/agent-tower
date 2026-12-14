@@ -1283,6 +1283,32 @@ function createOpenCode(opts = {}) {
       /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window). */
       history() { return Promise.resolve(h.events.slice()); },
       checkBackground() { checkBackground(); },
+      /* Whether one subagent can be stopped on its own (stopSubagent()): where OpenCode offers session/close (2.x), which
+         interrupts a session it runs no turn of over ACP, as its terminal interface's Interrupt subagent does. Stopping
+         the turn leaves the subagents running: 2.x runs them in the background. */
+      stopsSubagents() {
+        const c = proc && proc.info ? sessionCaps(proc) : knownSessionCaps;
+        return !!(c && c.close);
+      },
+      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session. It counts as
+         stopped once OpenCode says it no longer runs (its child_update status), given STOP_WAIT_MS. Promise of
+         { ok, said }, `said` a sentence for the user when nothing was stopped. */
+      async stopSubagent(childId) {
+        const c = children.get(String(childId || ''));
+        if (!c || c.status !== 'running') return { ok: false, said: 'It has already ended.' };
+        if (!h.stopsSubagents()) return { ok: false, said: 'This OpenCode cannot stop one subagent on its own.' };
+        const p = proc;
+        if (!p || p.conn.closed) return { ok: false, said: 'OpenCode is not running, so it cannot be stopped from here.' };
+        try {
+          await p.conn.request('session/close', { sessionId: String(childId) }, { timeoutMs: STOP_WAIT_MS });
+        } catch (e) {
+          return { ok: false, said: `OpenCode could not stop it: ${(e && e.message) || e}` };
+        }
+        for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
+        return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
+      },
+      remoteCalls: ['stopSubagent'],
+      remoteFields: ['stopsSubagents'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {
