@@ -546,13 +546,13 @@ test("each call's row has the icon Codex's page draws before it, or none where i
     { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: a.py\n+x\n*** End Patch' }, at: 3 }, done('p1'),
     mcp('m1'), done('m1'), { type: 'toolCall', id: 'v1', name: 'read', input: { path: 'chart.png' }, at: 4 }, done('v1'),
     { type: 'toolCall', id: 'a1', name: 'task', input: { description: 'Verify totals', prompt: 'Verify totals' }, at: 5 }, done('a1')]),
-  ['search', 'edit', 'extensions', 'file-media', 'hubot'], "a web search, a file change, an MCP call, a look at an image and a sub-agent's call");
+  ['search', 'edit', 'extensions', CT.PHOTOS, 'hubot'], "a web search, a file change, an MCP call, a look at an image and a sub-agent's call");
   assert.deepEqual(icons([{ type: 'toolCall', id: 'd1', name: 'lookup_order', input: { order: '1042' }, at: 2 }, done('d1'),
     { type: 'toolCall', id: 'z1', name: 'sleep', input: { durationMs: 6000 }, at: 3 }, done('z1'),
     { type: 'toolCall', id: 'i1', name: 'imageGeneration', input: { prompt: 'a chart' }, at: 4 }, done('i1')]),
   ['', '', ''], "no icon for any other tool's call, a sleep, or an image Codex made, which Codex's page draws as the image alone");
   const failed = itemsOf([start, { type: 'toolCall', id: 'i1', name: 'imageGeneration', input: { prompt: 'a chart' }, at: 2 }, { type: 'toolResult', id: 'i1', content: 'Image generation failed', isError: true, at: 3 }]);
-  assert.equal(CT.rowIcon(tools(failed)[0]), 'file-media', 'one it could not make says so beside the picture');
+  assert.equal(CT.rowIcon(tools(failed)[0]), CT.PHOTOS, 'one it could not make says so beside the picture');
 });
 
 test("a group's line has the icon Codex's page heads it with: the call running last while it runs, then the first of the kind its line names first", () => {
@@ -956,6 +956,100 @@ test("only a conversation's first turn says Starting chat before Thinking, as Co
   assert.match(SRC, /const STARTING_MS = 450;/, "Starting chat for about half a second, as Codex's page shows it");
 });
 
+test("a later turn says Thinking the moment it starts, with no time of its own, as Codex's page shows a turn in progress", () => {
+  let t = 5000;
+  let evs = [{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'Done.', at: 2 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }];
+  const state = () => vm.reduceAll(evs, codex(), 1000);
+  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  f.paint();
+  assert.equal(f.line(/\bcx-think-line\b/), undefined, 'not while the message waits for its turn to start');
+  t = 5040;
+  evs = [...evs, { type: 'turnStart', turnId: 't2', at: 5040 }];
+  f.paint();
+  const think = f.line(/\bcx-think-line\b/);
+  assert.ok(think, 'at once once the turn has started (its turnStart)');
+  assert.equal(findIn(think, /cx-line-label/).textContent, 'Thinking');
+  assert.ok(findIn(think, /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
+  /* The conversation's first turn still comes a second after it starts, saying Starting chat. */
+  let u = 0;
+  const first = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }]), { head: () => ({ status: 'working' }), now: () => u });
+  first.paint();
+  u = 900;
+  first.paint();
+  assert.equal(first.line(/\bcx-think-line\b/), undefined, 'not yet on the first turn');
+  u = 1100;
+  first.paint();
+  assert.equal(findIn(first.line(/\bcx-think-line\b/), /cx-line-label/).textContent, 'Starting chat');
+});
+
+test("a row of images looked at has Codex's page's icon, a photo over a tilted card, for one image and several alike, drawn by this page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
+  assert.ok(CT.PHOTOS && CT.PHOTOS !== 'file-media', 'not the codicon of a picture file');
+  for (const n of [1, 3]) {
+    const items = itemsOf([{ type: 'userMessage', text: 'Look.', at: 0 }, start, ...Array.from({ length: n }, (_, i) => view(`v${i}`, `p${i}.png`, 2 + i * 2)).flat(),
+      { type: 'text', delta: 'Done.', at: 20 }, { type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 21 }]);
+    const f = fakeLog(() => items, { now: () => 50 });
+    for (const r of f.entries()) if (r.madeBox) r.madeBox.hidden = false;
+    f.paint();
+    const head = [...f.rows.values()].find((r) => r.el.classList.contains('cx-gallery'));
+    const mark = findIn(head.el, /\bcx-row-icon\b/);
+    assert.equal(head.name.textContent, n === 1 ? 'Viewed an image' : `Viewed ${n} images`);
+    const glyph = mark.children[0];
+    assert.ok(glyph && /\bcx-photos\b/.test(glyph.className) && /^<svg [^>]*viewBox="0 0 16 16"/.test(glyph.innerHTML), `${n} image(s): the photos icon, an svg of its own`);
+    assert.equal(glyph.getAttribute('aria-hidden'), 'true');
+  }
+  assert.match(CSS, /\.cx-photos \{\n  display: inline-flex;\n  width: 16px;\n  height: 16px;/, "16px, as Codex's page draws it");
+});
+
+test("a gallery folds and unfolds in 0.2 s, and while its turn runs each image comes in from its top left over 0.58 s once loaded, as Codex's page has it", () => {
+  const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
+  let evs = [{ type: 'userMessage', text: 'Look.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, ...view('v1', 'a.png', 2)];
+  let status = 'working';
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status }), now: () => 50 });
+  const row = (n) => [...f.rows.values()].find((r) => r.item.toolId === n);
+  f.entries();
+  row('v1').madeBox.hidden = false;
+  f.paint();
+  const disc = findIn(row('v1').el, /\bcx-gallery-disc\b/);
+  assert.ok(disc.classList.contains('cx-reveal'), 'a gallery whose turn runs reveals its images');
+  assert.ok(row('v1').madeBox.classList.contains('cx-ready') && disc.classList.contains('cx-ready'), 'an image with its picture there is ready at once, and the line with it');
+  /* A second image whose picture has not loaded yet waits for it. */
+  evs = [...evs, ...view('v2', 'b.png', 4)];
+  f.entries();
+  const box = row('v2').madeBox;
+  const img = { complete: false, naturalWidth: 0, on: {}, addEventListener(t, fn) { this.on[t] = fn; } };
+  box.querySelector = (sel) => (sel === 'img' ? img : null);
+  box.hidden = true;
+  f.paint();
+  assert.ok(!box.classList.contains('cx-ready'), 'not while it is not shown');
+  box.hidden = false;
+  f.paint();
+  assert.ok(!box.classList.contains('cx-ready'), 'nor while its picture loads');
+  img.on.load();
+  assert.ok(box.classList.contains('cx-ready'), 'then it comes in');
+  /* Folded and unfolded. */
+  row('v1').head.listeners.click[0]({ stopPropagation: () => {} });
+  assert.deepEqual([disc.getAttribute('aria-hidden'), disc.getAttribute('inert'), disc.hidden], ['true', '', false], 'folded: hidden, and out of reach, its box still there');
+  row('v1').head.listeners.click[0]({ stopPropagation: () => {} });
+  assert.deepEqual([disc.getAttribute('aria-hidden'), disc.getAttribute('inert')], ['false', null], 'unfolded');
+  /* One drawn once its turn is over, as when the conversation is reopened, shows its images at once. */
+  status = 'idle';
+  evs = [...evs, { type: 'text', delta: 'Done.', at: 20 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 21 }];
+  const again = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  for (const r of again.entries()) if (r.madeBox) r.madeBox.hidden = false;
+  again.paint();
+  const shut = [...again.rows.values()].find((r) => r.el.classList.contains('cx-gallery'));
+  assert.ok(!findIn(shut.el, /\bcx-gallery-disc\b/).classList.contains('cx-reveal'), 'no reveal for a gallery drawn after its turn');
+  assert.match(CSS, /\.cx-gallery-disc\[aria-hidden="true"\] \{\n  grid-template-rows: 0fr;\n  visibility: hidden;/, 'folded to nothing, hidden at once');
+  assert.match(CSS, /@media \(prefers-reduced-motion: no-preference\) \{\n  body:not\(\.vscode-reduce-motion\) \.cx-gallery-disc \{\n    transition: grid-template-rows 0\.2s ease-out;/, 'over 0.2 s, but where motion is reduced');
+  assert.match(CSS, /transition: --cx-viewed 0\.58s cubic-bezier\(0\.34, 0\.06, 0\.26, 1\);/, 'an image comes in over 0.58 s');
+  assert.match(CSS, /@property --cx-viewed \{\n  syntax: '<number>';\n  inherits: true;\n  initial-value: 1;/);
+  assert.match(CSS, /mask-image: radial-gradient\(circle farthest-corner at top left,/, 'from its top left');
+  assert.match(CSS, /mask-image: linear-gradient\(to bottom, #000 calc\(var\(--cx-tip\) - 18%\), transparent var\(--cx-tip\)\);/, 'the line growing down');
+});
+
 test("a running group's line that changes its icon swaps it as Codex's page does: the old one fades out over the new one as that fades in", () => {
   let t = 100;
   let evs = [{ type: 'userMessage', text: 'Search, then get totals.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
@@ -1046,15 +1140,17 @@ test("the images a turn looked at are one gallery after the group they came in, 
   assert.equal(row('v1').name.textContent, 'Viewed 2 images', 'its first row says how many');
   const strip = findIn(row('v1').el, /\bcx-gallery-strip\b/);
   assert.deepEqual(strip && strip.children, [row('v1').madeBox, row('v2').madeBox], 'under it, both images side by side');
-  assert.equal(strip.hidden, false, 'open at first');
+  const disc = findIn(row('v1').el, /\bcx-gallery-disc\b/);
+  assert.equal(disc.getAttribute('aria-hidden'), 'false', 'open at first');
   assert.ok(row('v2').el.classList.contains('cx-gallery-more') && !row('v1').el.classList.contains('cx-gallery-more'), "the other image's row put away");
   let stopped = false;
   row('v1').head.listeners.click[0]({ stopPropagation: () => { stopped = true; } });
-  assert.equal(strip.hidden, true, 'a click on the row folds the images');
+  assert.equal(disc.getAttribute('aria-hidden'), 'true', 'a click on the row folds the images');
   assert.equal(stopped, true, "and goes no further, so chat.js does not open the row's input and result");
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-gallery-more \{\n  display: none !important;/);
   assert.match(CSS, /\.cx-gallery-strip \{\n  display: flex;\n  align-items: flex-start;\n  gap: 4px;/, '4px apart');
   assert.match(CSS, /max-height: 80px;\n  margin: 0;\n  border-radius: 12px;/, 'at most 80px high, with round corners');
+  assert.match(CSS, /\.cx-gallery-line \{\n  position: relative;\n  min-width: 0;\n  margin: 12px 0 0 7px;/, '12px under the row');
 });
 
 test("a skill is a folder under .codex/skills, .agents/skills or a plugin's, as Codex's page finds it; any other SKILL.md is a file read", () => {
