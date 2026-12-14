@@ -890,13 +890,16 @@ function create(host, opts = {}) {
     return !!q && (q.question || '') === target.question;
   };
 
+  /* Each registered source's watchPlans (attach, below), which follows its plan folder when the folder moves. */
+  const planWatches = new Map();
   /*
    * `touched` is the [sourceId, sessionId] of each plan file that changed, or null when the change could be anywhere.
    * The window's tick passes an empty list, because the session list has its own timer, and its refresh reads each plan
-   * through planOf.
+   * through planOf. Each pass first has every source's plan folder watched where the source keeps it now (attach, below).
    */
   const refreshPlans = (touched = null) => {
     if (closing) return;
+    for (const rewatch of [...planWatches.values()]) { try { rewatch(); } catch (e) { say('work plan watcher: ' + ((e && e.message) || e)); } }
     workplan.setTimeZone(readerZone());
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
@@ -1369,7 +1372,9 @@ function create(host, opts = {}) {
       const st = listState(entry);
       if (st.pending) st.askAgain = true; else st.askNext = true;
       const moved = planPathMoved(id);
-      if (moved) plansSoon(moved);
+      const rewatch = planWatches.get(entry);
+      if (rewatch && rewatch()) plansSoon(null);
+      else if (moved) plansSoon(moved);
       convSoon();
       pumpSoon();
     }));
@@ -1383,7 +1388,6 @@ function create(host, opts = {}) {
      * is suspended and polled until it appears, then resumed (baseWatcher.ts suspendWatchRequest). Watchers outside the
      * workspace are not guaranteed to fire at all, which is what the tick is for.
      */
-    const dir = sources.planDirOf(source);
     /*
      * A plan folder can also hold files its source rewrites every few seconds, such as a supervisor table, so only an
      * event for a plan file starts a pass: one planOf has already read, or the planPath of a conversation this window
@@ -1401,15 +1405,30 @@ function create(host, opts = {}) {
       const sessionId = path.basename(file, '.json');
       if (sources.usableId(sessionId) && shown(sessionId) && sameFile(sources.planFileOf(source, sessionId), file)) plansSoon([id, sessionId]);
     };
-    if (dir) {
+    /*
+     * The folder is the one planDir() gives now, and a source may move it later: Codex's moves when Agent Tower takes
+     * its work plan plugin over, after the source has registered. Each pass and each change of the source's
+     * conversations looks again, and a watcher on a folder the source no longer names is replaced. True when it moved.
+     */
+    let watched = null;
+    const watchPlans = () => {
+      const dir = sources.planDirOf(source);
+      if (watched && watched.dir === dir) return false;
+      if (watched && watched.watcher) { try { watched.watcher.dispose(); } catch (_) { /* already disposed */ } }
+      watched = { dir, watcher: null };
+      if (!dir) return true;
       try {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), '*.json'));
         watcher.onDidCreate(planEvent);
         watcher.onDidChange(planEvent);
         watcher.onDidDelete(planEvent);
-        hold(watcher);
+        watched.watcher = watcher;
       } catch (e) { say('work plan watcher not available: ' + ((e && e.message) || e)); }
-    }
+      return true;
+    };
+    watchPlans();
+    planWatches.set(entry, watchPlans);
+    hold({ dispose: () => { planWatches.delete(entry); if (watched && watched.watcher) { try { watched.watcher.dispose(); } catch (_) { /* already disposed */ } } } });
     changed({ added: id, entry });
     sessionList.attach(entry);
   };
