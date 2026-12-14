@@ -21,7 +21,7 @@ module.exports = async ({ eq, root }) => {
     state: () => ({ table: tableOf(manages), leads: {} }), now: () => NOW });
   const m = view.model(svc([]), { sourceId: 'codex', sessionId: 'S1' });
   eq(m.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.open, r.ago, r.dot])]), [['Codex', [
-    ['Alpha open', true, '', ''], ['Zeta open', true, '', 'working'],
+    ['Alpha open', true, '50m ago', ''], ['Zeta open', true, '1m ago', 'working'],
     ['Recent one', false, '5m ago', ''], ['Hours ago', false, '2h ago', ''], ['Old one', false, '3d ago', ''], ['No time', false, '', ''],
   ]]], 'the open ones first by title, then the ones no window shows, the most recent first, with how long ago');
   const ticked = view.model(svc(['codex:C1']), { sourceId: 'codex', sessionId: 'S1' });
@@ -35,4 +35,16 @@ module.exports = async ({ eq, root }) => {
   eq(picked, ['codex:S1', ['codex:A2', 'codex:A1']], 'Select all ticks the rows a window shows, not the others listed');
   eq(/Agent Tower lists no other conversation/.test(view.body(view.model({ ...svc([]), sessions: () => [list[0]] }, { sourceId: 'codex', sessionId: 'S1' }))), true,
     'with no other conversation it says so');
+
+  /* A managed conversation a window shows says what it is doing and when, and a reply not read yet puts the envelope
+     after its title, in the theme's form, as Claude Code Plus's panel does. */
+  const unread = list.map((c) => (c.key === 'codex:A2' ? { ...c, unseen: true } : c));
+  const both = view.model({ ...svc(['codex:A1', 'codex:A2']), sessions: () => unread }, { sourceId: 'codex', sessionId: 'S1' }, { envelope: '✉︎' });
+  const rows = Object.fromEntries(both.groups[0].rows.map((r) => [r.title, [r.state, r.unseen]]));
+  eq([rows['Zeta open'], rows['Alpha open'], rows['Recent one']], [['working', false], ['finished, not read yet', true], ['', false]],
+    'the state of each managed open one, and which has a reply not read yet');
+  const shown = view.body(both);
+  eq([/Alpha open<\/span> <span class="env" title="Reply not read yet"[^>]*>✉︎<\/span> <span class="dim">finished, not read yet · 50m ago<\/span>/.test(shown),
+    /Zeta open<\/span> <span class="dim">working · 1m ago<\/span>/.test(shown), /Hours ago<\/span> <span class="dim">not open · 2h ago<\/span>/.test(shown)],
+  [true, true, true], 'the row: title, envelope, then what it is doing and how long ago');
 };

@@ -86,6 +86,7 @@ function create(deps) {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
         title: (c && c.title) || (it && it.title) || had.title || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
         activity: it ? it.activity : had.activity || 'stopped', running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
+        unseen: it ? it.unseen === true : had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         plan, open: here || shownElsewhere || !!(it && it.here) || had.open === true, here: here || had.here === true,

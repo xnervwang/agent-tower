@@ -212,6 +212,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.svc.panel.setSwitch(SUP, 'all', true);
     await w.svc.pass();
     eq([table.read(w.dir)[SUP].all, table.read(w.dir)[SUP].manages.slice().sort()], [true, [M, N].sort()], 'All manages every conversation a window shows');
+    w.add(S(6), { title: 'Closed before', open: false, lastActiveAt: 1 });
+    await w.svc.pass();
+    eq(table.read(w.dir)[SUP].manages.includes(S(6)), false, 'and not one no window shows');
+    /* M was on the list before All was on; once no window shows it, it leaves after GONE_MS, and not before. */
+    w.add(M, { title: 'Fix the build', open: false });
+    clock += service.GONE_MS - 1000; await w.svc.pass();
+    const still = table.read(w.dir)[SUP].manages.includes(M);
+    clock += 2000; await w.svc.pass();
+    eq([still, table.read(w.dir)[SUP].manages], [true, [N]], 'a conversation that closed stays for a while, then leaves, though it was ticked before All was on');
   }
   /* ── A request the shared Python writes ── */
   {

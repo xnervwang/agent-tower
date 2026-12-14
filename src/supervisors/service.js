@@ -111,7 +111,9 @@ function create(deps) {
   const visible = () => sessions.filter((c) => c.open);
 
   /* Keeps the switches of the supervisors this place acts for: All manages every conversation a window shows, and New
-     conversations takes in each one that was not listed when it was turned on. */
+     conversations takes in each one that was not listed when it was turned on. Under All a conversation no window has
+     shown for GONE_MS leaves the list, whoever put it there before All was on; one not seen since this place started
+     has that long from the start, while the sources list theirs. */
   const syncSwitches = () => {
     const at = now();
     for (const [s, t] of Object.entries(table.read(dir))) {
@@ -120,7 +122,7 @@ function create(deps) {
         const skip = new Set(t.allSkip || []);
         const supervisors = table.read(dir);
         const open = visible().map((c) => c.key).filter((k) => k !== s && !supervisors[k] && !skip.has(k));
-        const kept = t.manages.filter((k) => t.ticked.includes(k) || open.includes(k) || at - (seenOpen.get(k) || 0) < GONE_MS);
+        const kept = t.manages.filter((k) => open.includes(k) || at - (seenOpen.get(k) || startedAt) < GONE_MS);
         const list = [...new Set(kept.concat(open))];
         if (list.length !== t.manages.length || list.some((k, i) => t.manages[i] !== k)) {
           table.setManaged(s, list, namesOf(list), { dir, paths: pathsOf(list), title: titleOf(s), ticked: t.ticked, now: at });

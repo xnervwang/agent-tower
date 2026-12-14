@@ -20,11 +20,12 @@ const keys = require('./keys');
 const leads = require('./leads');
 const table = require('./table');
 const titleMarks = require('../title-marks');
+const envelope = require('../envelope');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
 
-/* How long ago, for a row of a conversation no window shows: '' when its time is not known. */
+/* How long ago a row's conversation was active: '' when its time is not known. */
 function agoOf(ms, at) {
   if (!at) return '';
   const m = Math.floor(Math.max(0, ms) / 60000);
@@ -37,15 +38,21 @@ function agoOf(ms, at) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
+/* What a managed conversation a window shows is doing, as Claude Code Plus's Supervisor panel words it. */
+const STATE = { working: 'working', background: 'running background work', waiting: 'waiting for you' };
+const stateOf = (c) => STATE[c.activity] || (c.unseen ? 'finished, not read yet' : 'idle');
+const ENVELOPE_TEXT = 'Reply not read yet';
 
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
  *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
  *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago }] }], count, closed, full }
- * `ago` says how long ago a conversation no window shows was active ('5m ago'), '' for one a window shows.
+ * `ago` says how long ago it was active ('5m ago'); `unseen` whether it has a reply not read yet, which the row shows
+ * as `envelope` (the theme's form of it, opts.envelope); `state` what a ticked one a window shows is doing.
  */
-function model(svc, front) {
-  const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false };
+function model(svc, front, opts = {}) {
+  const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false,
+    envelope: opts.envelope || envelope.COLOUR };
   if (!svc || !front || !front.sourceId || !front.sessionId) return out;
   const key = keys.keyOf(front.sourceId, front.sessionId);
   if (!key) return out;
@@ -74,7 +81,8 @@ function model(svc, front) {
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
     const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
     const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: c.open ? DOT[c.activity] || '' : '', ticked, role, supervisor: !!t[c.key],
-      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: c.open ? '' : agoOf(nowMs - activeAt(c), activeAt(c)) };
+      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: agoOf(nowMs - activeAt(c), activeAt(c)),
+      unseen: c.unseen === true, state: ticked && c.open ? stateOf(c) : '' };
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(row);
@@ -111,9 +119,11 @@ function body(m) {
         ? `<span class="role" title="${esc(r.leadTitle ? `${r.leadTitle} leads it` : 'No supervisor leads it')}">Observer</span>` : '';
       const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
       const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
+      const env = r.unseen ? ` <span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
+      const said = [r.open ? r.state : 'not open', r.ago].filter(Boolean).join(' · ');
       lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
-        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
-        + `${r.open ? '' : ` <span class="dim">not open${r.ago ? ` · ${esc(r.ago)}` : ''}</span>`}</label>${take}${eye}</li>`);
+        + ` <span class="dot ${r.dot}"></span>${role} <span class="title">${esc(r.title)}</span>${env}${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
+        + `${said ? ` <span class="dim">${esc(said)}</span>` : ''}</label>${take}${eye}</li>`);
     }
     lines.push('</ul>');
   }
@@ -153,7 +163,7 @@ document.addEventListener('click', (e) => {
 /* deps: vscode, host, front() -> { sourceId, sessionId }, service() -> the supervisors service or null, say(line). */
 function create({ vscode, front, service, say = () => {} }) {
   let view = null, shown = null;
-  const m = () => model(service(), front());
+  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode) });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());
@@ -204,11 +214,12 @@ function create({ vscode, front, service, say = () => {} }) {
   };
   let reg = null;
   try { reg = vscode.window.registerWebviewViewProvider(VIEW, provider, { webviewOptions: { retainContextWhenHidden: false } }); } catch (e) { say(`supervisor panel: ${(e && e.message) || e}`); }
-  let tabs = null;
+  let tabs = null, theme = null;
   try { tabs = vscode.window.tabGroups.onDidChangeTabs(() => paint()); } catch (_) { tabs = null; }
+  try { theme = envelope.onEnvelopeChange(vscode, () => paint()); } catch (_) { theme = null; }
   return {
     paint, model: m, act,
-    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); view = null; },
+    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); if (theme) theme.dispose(); view = null; },
   };
 }
 
