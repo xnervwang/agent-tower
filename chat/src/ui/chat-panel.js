@@ -304,6 +304,17 @@ function answerFromDiff(uri, decision) {
   return true;
 }
 
+/* The commands that make the first to the eighth editor group the active one. */
+const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
+/* Makes the editor group that shows the diff whose right side is `right` the active one. */
+async function focusGroupOf(vscode, right) {
+  const groups = vscode.window && vscode.window.tabGroups ? vscode.window.tabGroups.all : [];
+  const key = right.toString();
+  const group = groups.find((g) => g.tabs.some((t) => t.input && t.input.modified && t.input.modified.toString() === key));
+  const command = group && group.viewColumn ? GROUP_FOCUS[group.viewColumn - 1] : '';
+  if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
+}
+
 function putDiffDoc(uri, text) {
   const key = uri.toString();
   diffDocs.delete(key);
@@ -683,6 +694,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
+    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
+       Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
+    if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
+      this.openDiff(String(ev.requestId), { focus: false }).catch(() => {});
+    }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
     if (this.onDidChangeState && key !== this.lastKey) {
@@ -1906,7 +1922,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(after, (err) => { this.showError(err); after(); });
   }
 
-  async openDiff(requestId) {
+  /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor
+     group in front. */
+  async openDiff(requestId, { focus = true } = {}) {
     const diff = this.state.diffs[requestId];
     if (!diff) return;
     const { Uri, commands } = this.vscode;
@@ -1921,7 +1939,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     /* Opens beside the conversation. */
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: true, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    await commands.executeCommand('vscode.diff', left, right, `${name} (proposed change)`, { preview: true, preserveFocus: !focus, ...(beside !== undefined ? { viewColumn: beside } : {}) });
+    /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
+       active group: the diff's group is made the active one. */
+    if (focus) await focusGroupOf(this.vscode, right);
   }
 
   postRecent() {
