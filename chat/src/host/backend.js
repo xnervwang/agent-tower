@@ -18,13 +18,17 @@
  *   deleteSession(id)            Promise
  *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
  *                                it (for OpenCode, known once it has started)
- *   forkBefore(id, messageId), canForkBefore(id)
+ *   forkBefore(id, messageId, o?), canForkBefore(id)
  *                                a copy of the history before one user message (OpenCode 2): Promise of { id, cwd, title }
  *   refreshModels()              Promise<ModelInfo[]> once OpenCode has started again, as after a provider sign-in; where
  *                                the module cannot load a new list, the one it already has
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id), canRewind(id)
+ *   rewindStage(id, messageId, o?), rewindCommit(id), rewindClear(id), canRewind(id)
  *                                rewinding to before a user message (OpenCode 2): stage restores the files and lists
- *                                them ({ messageId, tracked, files }), commit removes the messages, clear undoes stage
+ *                                them ({ messageId, tracked, files }), commit removes the messages, clear undoes stage;
+ *                                `o` is the engine's options ({ mode, scope, reapply } for Codex)
+ *   rewindCheck(id, messageId, o?), rewindModes(id)
+ *                                whether staging would put the files back ({ ok, why, files }), and what rewinding the
+ *                                conversation can take back (null from an engine that does not say), where the engine has them
  *   userMessages(id)             Promise of [{ id, text, at }], the user's messages as OpenCode stored them
  *   mcpList()                    Promise of the text `opencode mcp list` prints
  *   credentials()                optional: Promise of [{ id, name, credentials }] or null when OpenCode cannot list them
@@ -155,10 +159,13 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     forkSession: (id) => call('forkSession', id),
     canFork: (id) => { try { const b = made; return !!b && typeof b.canFork === 'function' && b.canFork(id) === true; } catch (_) { return false; } },
     canRewind: (id) => { try { const b = get(); return typeof b.canRewind === 'function' && b.canRewind(id) === true; } catch (_) { return false; } },
-    forkBefore: (id, messageId) => call('forkBefore', id, messageId),
+    forkBefore: (id, messageId, o) => call('forkBefore', id, messageId, ...(o ? [o] : [])),
     canForkBefore: (id) => { try { const b = get(); return typeof b.canForkBefore === 'function' && b.canForkBefore(id) === true; } catch (_) { return false; } },
     refreshModels: () => call(typeof get().refreshModels === 'function' ? 'refreshModels' : 'listModels').then((l) => (Array.isArray(l) ? l : [])),
-    rewindStage: (id, messageId) => call('rewindStage', id, messageId),
+    rewindStage: (id, messageId, o) => call('rewindStage', id, messageId, ...(o ? [o] : [])),
+    rewindCheck: (id, messageId, o) => call('rewindCheck', id, messageId, ...(o ? [o] : [])),
+    /* What rewinding `id` can take back, as its engine says it, or null when it does not say. */
+    rewindModes: (id) => { try { const b = get(); return typeof b.rewindModes === 'function' ? b.rewindModes(id) : null; } catch (_) { return null; } },
     rewindCommit: (id) => call('rewindCommit', id),
     rewindClear: (id) => call('rewindClear', id),
     userMessages: (id) => call('userMessages', id),

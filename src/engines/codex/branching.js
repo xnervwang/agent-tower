@@ -43,7 +43,8 @@
  *
  * A rewind that cannot put the files back is refused with an EngineError of code 'rewindFailed' whose message is the
  * title Codex's panel shows ("Undo requires a Git repository", "No changes reverted", ...), `detail` the text under it,
- * and `result` git's answer ({ status, appliedPaths, skippedPaths, conflictedPaths, output }) when git refused; the
+ * and `result` git's answer ({ status, appliedPaths, skippedPaths, conflictedPaths, output }, the paths relative to
+ * `root`, the work tree) when git refused; the
  * files are left as they were. Putting them back again (clear) is refused the same way, in the panel's words for
  * reapplying.
  */
@@ -124,12 +125,12 @@ function create(api) {
     if (plan.why) return { ...base, why: FILE_REASONS[plan.why] || plan.why };
     return { ...base, root, patches: plan.patches, files: plan.files };
   }
-  function refusal(action, why, result) {
+  function refusal(action, why, result, root = '') {
     const r = why === FILE_REASONS.notGitRepo ? { errorCode: 'not-git-repo', appliedPaths: [], skippedPaths: [], conflictedPaths: [] } : result;
     const w = patch.failureOf(action, r);
     const detail = why === FILE_REASONS.outsideRepo ? 'Some of the files it changed are outside the Git repository.'
       : why === FILE_REASONS.tooLarge ? 'Its changes are too large to undo.' : why === FILE_REASONS.unknownChange ? 'Codex reported a change it cannot undo.' : w.detail;
-    return Object.assign(new EngineError('rewindFailed', w.title), { detail, ...(result ? { result } : {}), ...(why ? { why } : {}) });
+    return Object.assign(new EngineError('rewindFailed', w.title), { detail, ...(result ? { result, root } : {}), ...(why ? { why } : {}) });
   }
   const modeOf = (o) => {
     const m = o && o.mode !== undefined ? String(o.mode) : 'conversation';
@@ -221,7 +222,7 @@ function create(api) {
         const order = again ? plan.patches : [...plan.patches].reverse();
         if (order.length) {
           const r = await patch.applyAll(plan.root, order, !again);
-          if (!r.ok) throw refusal(action, '', r.result);
+          if (!r.ok) throw refusal(action, '', r.result, plan.root);
           log(`rewind of ${id} ${again ? 'applied again' : 'put back'} ${plan.files.length} files from turn ${plan.turnId}${o.scope === 'turn' ? ' alone' : ' on'}`);
         }
         staged.set(id, { before: plan.turnId, mode, root: plan.root, patches: order, reapply: again });
@@ -243,7 +244,7 @@ function create(api) {
         if (!st) return;
         if (st.patches.length) {
           const r = await patch.applyAll(st.root, [...st.patches].reverse(), !!st.reapply);
-          if (!r.ok) throw refusal(st.reapply ? 'undo' : 'reapply', '', r.result);
+          if (!r.ok) throw refusal(st.reapply ? 'undo' : 'reapply', '', r.result, st.root);
           log(`rewind of ${id} cleared: its files ${st.reapply ? 'put back' : 'applied again'}`);
         }
         staged.delete(id);

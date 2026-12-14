@@ -2196,6 +2196,7 @@
       entry.filesWhole = !entry.filesWhole;
       if (entry.item) fillChanges(entry, entry.item);
     });
+    if (CX) CX.undoMount(entry);
   }
   function countsOf(added, removed) {
     return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
@@ -2224,6 +2225,7 @@
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !(change && entry.diffShown);
+    if (CX) CX.undoFill(entry, item, endedTurns.has(item.turn));
     placeChanges();
   }
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
@@ -3533,6 +3535,7 @@
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
+        if (CX) CX.undoEnded(item.turn);
         placeChanges();
         paintAchieved(entry, item);
         break;

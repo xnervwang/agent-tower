@@ -657,6 +657,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('codex-undo.js')}"></script>
 <script src="${media('codex-composer.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>

@@ -130,6 +130,7 @@ const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
 const { createCodexComposer } = require('./src/host/codex-composer');
+const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
@@ -827,7 +828,7 @@ function start(context, log, gate, channel, core) {
       /* Codex's Branch in new chat: the copy through a reply's turn, named as Codex's panel names it. */
       branch: typeof conv.forkThrough === 'function' ? (turnId) => branchThrough(entry.id, conv, turnId) : undefined,
       ideContext,
-      codexComposer: cxComposer || undefined,
+      codexComposer: cxComposer ? codexUndo.withUndo(cxComposer, codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log })) : undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
