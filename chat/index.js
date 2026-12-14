@@ -86,6 +86,7 @@ const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
+const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
@@ -526,9 +527,13 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
+  /* Its hooks are offered for trust only once a conversation started or opened here is Codex's, as OpenCode is offered
+     for download only once one is OpenCode's. */
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
-    channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
-  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
+    channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
+    wanted: () => codexUsed });
+  subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
+    codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
   /* A minute after the start, the plans of Codex conversations that no longer exist go (src/host/plan-sweep.js). */
   const codexAgent = engineAgents.AGENTS.find((a) => a.engine === 'codex');
@@ -1280,17 +1285,25 @@ function start(context, log, gate, channel, core) {
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
   /* The agent New Conversation starts: a Claude Code or Codex model in the model setting picks its agent; otherwise the
-     engine setting does. The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex
-     Conversation button while the New Conversation button beside it starts Codex as well. */
+     engine setting does, and at auto the agent src/host/new-engine.js picks from the programs found, looked for again
+     before each new conversation. The context key NEW_ENGINE has it, so that the editor title bar leaves out its New
+     Codex Conversation button while the New Conversation button beside it starts Codex as well. */
+  let autoEngine = newEnginePick.ORDER[0];
   function newEngine() {
     const model = named();
     const ofModel = model ? engineOfModel(model) : '';
-    return ofModel === 'claude' || ofModel === 'codex' ? ofModel : String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'opencode');
+    if (ofModel === 'claude' || ofModel === 'codex') return ofModel;
+    const set = String(vscode.workspace.getConfiguration(brand.prefix).get('engine') || 'auto');
+    return set === 'auto' ? autoEngine : set;
   }
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
+  const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
+    .then((id) => { if (id !== autoEngine) { autoEngine = id; noteNewEngine(); } return id; }, () => autoEngine);
   noteNewEngine();
+  lookAuto();
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
+    if (e.affectsConfiguration(`${brand.prefix}.claude.channels`) || e.affectsConfiguration(`${brand.prefix}.codex.channels`)) lookAuto();
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab' } = {}) {
@@ -1298,6 +1311,7 @@ function start(context, log, gate, channel, core) {
     const model = named();
     const ofModel = model ? engineOfModel(model) : '';
     /* A command that names its agent starts that one. */
+    if (!asked) await lookAuto();
     const engine = asked || newEngine();
     const opts = { engine };
     if (model && ofModel === engine) opts.model = model;

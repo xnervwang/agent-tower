@@ -9,7 +9,8 @@
  * (localOpener, below), so it works the same whether the conversations run in this window or in the host.
  *
  * A pass runs once in each window, at activation, and again from the Install command: the plugin is installed when
- * Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust, and config.json and the
+ * Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust (once `wanted()` says a
+ * Codex conversation was started or opened in the window, else when it first does), and config.json and the
  * reader's time zone written for the hooks. A change of the settings config.json follows writes it again. In Restricted
  * Mode nothing runs until the workspace is trusted. Once disposed, nothing more is asked of Codex or of the user: a pass
  * under way stops before its next step.
@@ -133,7 +134,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        <home>/.agent-tower
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  env = process.env, home } = {}) {
+  env = process.env, home, wanted = () => true } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log });
@@ -297,9 +298,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return running;
   }
 
-  /* The hooks waiting for trust, offered once in a window for each list of them. */
+  /* The hooks waiting for trust, offered once in a window for each list of them, and only once `wanted()` says the
+     window has started or opened a Codex conversation. */
   function offerTrust() {
-    if (disposed || !review.length || !writable()) return;
+    if (disposed || !review.length || !writable() || !wanted()) return;
     const sig = review.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n');
     if (sig === offered) return;
     offered = sig;
@@ -437,6 +439,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   return {
     start,
     sync,
+    /* Offers the hooks waiting for trust, as a pass does, now that `wanted()` may say yes. */
+    offerTrust,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,

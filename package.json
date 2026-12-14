@@ -1195,16 +1195,18 @@
         "agentTower.chat.engine": {
           "type": "string",
           "enum": [
+            "auto",
             "opencode",
             "claude",
             "codex"
           ],
           "enumDescriptions": [
+            "The first of Claude Code, Codex and OpenCode whose program is found on this machine, or OpenCode when none is.",
             "OpenCode, with the models of its connected providers.",
             "Claude Code: the claude program and its own harness.",
             "Codex: codex app-server and its own harness."
           ],
-          "default": "opencode",
+          "default": "auto",
           "markdownDescription": "The agent of new conversations when `#agentTower.chat.model#` does not name a Claude Code or Codex model. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation** start the agent they name, whatever this says."
         },
         "agentTower.chat.claude.channels": {

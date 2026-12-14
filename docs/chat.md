@@ -12,7 +12,7 @@ Agent Tower does not install Claude Code or Codex. If it cannot find `claude`, a
 
 ## Start a conversation
 
-Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation** in the Command Palette. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), **New Conversation** starts a conversation with that model's agent. Otherwise it uses the agent named in `agentTower.chat.engine`, which defaults to OpenCode.
+Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation** in the Command Palette. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), **New Conversation** starts a conversation with that model's agent. Otherwise it uses the agent named in `agentTower.chat.engine`. Its default, `auto`, is the first of Claude Code, Codex and OpenCode whose program is found on this machine, the order the Conversations sidebar's New bar uses, and OpenCode when none is.
 
 ## Open a conversation
 
@@ -134,7 +134,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `opencode` | The agent of new conversations, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model |
+| `agentTower.chat.engine` | `auto` | The agent of new conversations, `auto`, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model. `auto` is the first of Claude Code, Codex and OpenCode whose program is found |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, such as `claude/sonnet`, `codex/<model>` for Codex, and any other for OpenCode. A conversation you start with a different agent from the model's uses that agent's default model. Empty, a new OpenCode conversation asks you for a model at its first message, and Claude Code and Codex use their own default |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default model in its user settings instead |
