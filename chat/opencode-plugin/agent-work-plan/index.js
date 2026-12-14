@@ -243,7 +243,8 @@ async function stewardText(key) {
 /* OpenCode's harness prompt tells the model that a system-update block is from the harness, not from the user. */
 const wrap = (text) => `<system-update>\n${text}\n</system-update>`;
 
-/* The plan tools: Codex Plus's plan-mcp.py definitions, without `plan`, since a call names its own session. */
+/* The plan tools: the definitions of the Codex plugin's plan-mcp.py (chat/codex-plugin/agent-work-plan/hooks/), without
+   `plan`, since a call names its own session. */
 const STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked', 'done', 'dropped'];
 const WAITING_ON = ['user', 'build', 'someone', 'session', 'other'];
 const BRIEF_WIDTH = { summary: 400, doing: 80, progress: 100, next: 60 };

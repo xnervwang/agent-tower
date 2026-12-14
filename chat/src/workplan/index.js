@@ -32,7 +32,7 @@ const SIDE_SUFFIXES = Object.freeze(['.json', '.turn', '.nudged', '.settled', '.
    (src/host/model-file.js). */
 const OWN_SUFFIXES = Object.freeze(['.reply.json', '.steward.json', '.title.json', '.titling.json', '.model.json']);
 /* The plugin's records in stewards-told/: <session id>.json holds the lead supervisor it last named to the
-   conversation, as Claude Code Plus's steward.py keeps its own, and <session id>.supervisor.json the version of the
+   conversation, as steward.py (shared/plugin/claude/) keeps its own, and <session id>.supervisor.json the version of the
    supervisor skill a conversation that supervises was given. */
 const TOLD_DIR = 'stewards-told';
 const TOLD_SUFFIXES = Object.freeze(['.json', '.supervisor.json']);

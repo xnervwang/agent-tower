@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Claude Code Plus keeps the supervisors of a conversation open here. One of them, its lead, acts on it and gets its
+ * Agent Tower keeps the supervisors of a conversation open here. One of them, its lead, acts on it and gets its
  * handoffs; the others only observe it. Agent Tower marks the lead in stewardsOf() when it lists 'stewardLead'; an Agent
  * Tower without that feature keeps the lead first and names it with stewardOf(). OpenCode's plugin cannot ask Agent Tower,
  * so the lead of each conversation open in this window is kept beside its plan, and the handoffs that the plugin's
@@ -49,7 +49,7 @@ const STALE_MS = 10000;
 const ORPHAN_MS = 120000;
 const NO_TITLE = 'New conversation';
 
-/* The message the steward gets: Claude Code Plus's src/relay.js handoffText, naming this extension. Its steward takes a
+/* The message the steward gets: handoffText of Agent Tower's src/supervisors/relay.js, naming this extension. Its steward takes a
    message that starts "Handoff from " as not typed by the user. With `kind` 'user', the conversation tells the steward
    once about a plan row that waits on something only the user can do. */
 function handoffText(sessionId, title, text, kind = '') {

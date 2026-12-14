@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The "latest reply" file beside a conversation's plan, <plans>/<session id>.reply.json, rewritten when a turn ends: what
- * a steward in Claude Code Plus reads to tell what an OpenCode conversation said, as its steward-peek.py reads Claude
- * Code's transcript. Its limits are that script's:
+ * a supervisor's peek (shared/plugin/hooks/peeking.py) reads to tell what an OpenCode conversation said, as it reads
+ * Claude Code's transcript. Its limits are that script's:
  *
  *   { format: 1, at, lastUserAt, said: [{ text, at }], reply }
  *

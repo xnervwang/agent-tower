@@ -198,9 +198,9 @@ function initialState() {
 
 /* ---------- a supervisor's messages ---------- */
 
-/* { sourceId, sessionId, key, title, body } when the first line of `text` is the line Claude Code Plus puts before a
+/* { sourceId, sessionId, key, title, body } when the first line of `text` is the line Agent Tower puts before a
    message a supervisor sends for the user, `body` being the words after that line; else null. Conversations saved by
-   its older builds say "steward" instead, and a Claude Code supervisor's key is its bare session id. */
+   older builds say "steward" instead, and a Claude Code supervisor's key is its bare session id. */
 function supervisorOf(text) {
   const t = typeof text === 'string' ? text : String(text || '');
   const m = supervisorLine.senderOf(t);
