@@ -122,3 +122,25 @@ test('a turn\'s changes are a card of its files, their counts and View changes',
   const kept = P.focusHidden([{ id: 'i1', kind: 'other', otherKind: 'turn/diff/updated', files: [{ path: 'a' }], turn: 't' }, { id: 'i2', kind: 'tool', turn: 't' }]);
   assert.deepEqual([...kept], ['i2']);
 });
+
+test('once its turn has ended, a turn\'s change card goes after the turn\'s last reply; while it runs it stays put', () => {
+  const rows = [
+    { id: 'i1', kind: 'user', turn: 't1' },
+    { id: 'i2', kind: 'tool', turn: 't1' },
+    { id: 'i3', kind: 'other', turn: 't1' },
+    { id: 'i4', kind: 'tool', turn: 't1' },
+    { id: 'i5', kind: 'text', turn: 't1' },
+    { id: 'i6', kind: 'aside', turn: 't1' },
+    { id: 'i7', kind: 'figures', turn: 't1' },
+    { id: 'i8', kind: 'user', turn: 't2' },
+  ];
+  const card = { id: 'i3', turn: 't1' };
+  assert.equal(P.changesSpot(rows, card, new Set()), null, 'not while the turn runs');
+  assert.equal(P.changesSpot(rows, card, new Set(['t1'])), 'i5', 'after the reply');
+  const noReply = rows.filter((r) => r.kind !== 'text');
+  assert.equal(P.changesSpot(noReply, card, new Set(['t1'])), 'i4', 'after the last row of the turn when it has no reply');
+  assert.equal(P.changesSpot([{ id: 'i3', kind: 'other', turn: 't1' }], card, new Set(['t1'])), null, 'nothing to go after');
+  assert.match(PAGE, /placeFigures\(entry, item\);\n\s*endedTurns\.add\(item\.turn\);\n\s*placeChanges\(\);/, 'when the turn\'s figures come');
+  assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);\n\s*placeChanges\(\);/, 'and when the card is drawn after its turn ended, as on reopening');
+  assert.match(PAGE, /if \(host && host\.el && host\.el\.parentNode && host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/);
+});

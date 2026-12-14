@@ -784,6 +784,21 @@
     ];
   }
 
+  /* Where a turn's change card goes once the turn has ended, as Codex's own page closes a turn with it: after the turn's
+     last reply, else after its last row that is not the agent's own; null while the turn runs. `rows` is the log's
+     [{ id, kind, turn }] in order, `card` the card's { id, turn }, `ended` the turns whose figures have come. */
+  function changesSpot(rows, card, ended) {
+    if (!card || !ended || !ended.has(card.turn)) return null;
+    let text = null;
+    let last = null;
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r || r.turn !== card.turn || r.id === card.id || r.kind === 'figures') continue;
+      if (r.kind === 'text') text = r.id;
+      if (r.kind !== 'other' && r.kind !== 'aside') last = r.id;
+    }
+    return text || last;
+  }
+
   /* The end of the working line while calls run and their rows are out of view, as Claude Code Plus and Codex Plus
      write it: the call's name, how long it has run and since when (shell running for 6s (since 23:43:04)), or how many
      run, from the oldest. `runs` is [{ name, at }]; `dur` and `clock` write a span and a time of day. */
@@ -900,7 +915,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1997,6 +2012,20 @@
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
     entry.diffBox.hidden = !(change && entry.diffShown);
+    placeChanges();
+  }
+  /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
+     where Codex first sent it. */
+  const endedTurns = new Set();
+  function placeChanges() {
+    const cards = ordered.filter((e) => e.changes && e.item);
+    if (!cards.length) return;
+    const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
+    for (const c of cards) {
+      const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
+      const host = spot ? nodes.get(spot) : null;
+      if (host && host.el && host.el.parentNode && host.el.nextElementSibling !== c.el) host.el.after(c.el);
+    }
   }
 
   function createPlan(entry) {
@@ -3016,6 +3045,8 @@
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
+        endedTurns.add(item.turn);
+        placeChanges();
         break;
       }
       case 'other':
