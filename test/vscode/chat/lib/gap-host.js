@@ -8,7 +8,7 @@
  * terminal (a stand-in program records what it was given) and the models are listed again once it closes; Ctrl+Enter
  * sends when the setting asks for it; the mode pill's Edit automatically lets an edit through without a request and is
  * kept when the tab is reopened; Fork from here (OpenCode 2) opens the history before a message in a new tab; the file
- * open in the editor and the selection go along with a message unless removed (where the page takes files); Cmd+Esc
+ * the user was in last and its selection go along with a message unless removed (where the page takes files); Cmd+Esc
  * moves between an editor and the message box, Alt+K and Add to Conversation (the editor's and the Explorer's menus) put
  * @ references in it; Fix with Agent Tower in the quick fixes of a JSON error drafts a message after what the box
  * holds; on Linux a process carrying the conversation's OPENCODE_SESSION_ID shows as detached on the background pill and
@@ -266,27 +266,43 @@ async function run(ctx) {
   }
 
   // 11e. The file open in the editor and the selection go with a message unless removed (where the page takes files).
+  //      As in the Claude Code panel, they are those of the file editor the user was in last, so the user goes into the
+  //      file and back to the message box each time; a file only opened beside the chat, never in front, does not go.
   const takesFiles = await f.evaluate(() => /@ for files/.test(document.getElementById('input').placeholder));
   const codeword = path.join(folder, 'codeword.txt');
+  /* The text editor in front, '' while the focus is elsewhere, such as in the chat tab. */
+  const editorNow = () => call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : "";');
+  /* Opens `file` as openFile() does, with the focus going to it, then clicks back into the message box; resolves to
+     whether the file was in front and the focus is back in the chat. */
+  const visitFile = async (file, opts) => {
+    await openFile(file, { ...opts, keep: false });
+    const was = await until(async () => { const p = await editorNow(); return p && path.relative(p, file) === '' ? p : null; }, 10000);
+    await f.click('#input');
+    const back = await until(async () => ((await editorNow()) === '' ? true : null), 10000);
+    return { inFile: !!was, back: !!back };
+  };
   if (takesFiles) {
-    await openFile(codeword, { beside: true, keep: true });
+    const visit1 = await visitFile(codeword, { beside: true });
     /* What goes with the message is lit on the pill under the box; until codeword.txt has opened beside the chat, that
        is still the file shown before, so the check waits for it. */
     const pill = (kind) => f.evaluate((k) => { const c = document.querySelector(`#ctxPill.ctx-${k}.on`); return c && !c.hidden ? c.textContent : null; }, kind);
     const fileChip = await until(async () => { const t = await pill('file'); return t && /codeword\.txt/.test(t) ? t : null; }, 15000)
       || await f.evaluate(() => { const c = document.getElementById('ctxPill'); return c && !c.hidden ? `${c.className}: ${c.textContent}` : 'no pill'; });
     const notInBox = await f.evaluate(() => !document.querySelector('#attachments .att-chip'));
-    check(!!fileChip && /codeword\.txt/.test(fileChip) && notInBox, 'the file open in the editor is lit on the pill under the box as going with the message, and is not among the attachments', { fileChip, notInBox });
+    check(visit1.inFile && visit1.back && !!fileChip && /codeword\.txt/.test(fileChip) && notInBox,
+      'once the user has been in the file opened beside the chat and is back in the message box, it is lit on the pill under the box as going with the message, and is not among the attachments',
+      { ...visit1, fileChip, notInBox });
     await shot('host-04-open-file', { features: ['open file goes along'], part: '#workbench\\.parts\\.editor',
-      expect: 'The editor is split: codeword.txt on the right; in the chat on the left, in the row under the message box, a lit pill with a file icon, the name codeword.txt (in a chat this narrow cut short with an ellipsis, such as "codew…") and a small ×. Nothing about the file inside the box itself. The row of buttons stays on one line.' });
-    await openFile(codeword, { beside: false, keep: true, sel: [0, 4, 0, 13] });
+      expect: 'The editor is split: codeword.txt on the right, where the user was a moment ago; in the chat on the left, which has the focus again, in the row under the message box, a lit pill with a file icon, the name codeword.txt (in a chat this narrow cut short with an ellipsis, such as "codew…") and a small ×. Nothing about the file inside the box itself. The row of buttons stays on one line.' });
+    const visit2 = await visitFile(codeword, { beside: false, sel: [0, 4, 0, 13] });
     /* In the Claude Code panel's new look the pill counts the lines selected, its file and lines in the tooltip. */
     const selChip = await until(async () => {
       const t = await pill('selection');
       const tip = await f.evaluate(() => { const b = document.getElementById('addSelection'); return b ? b.title : ''; });
       return t && /^1 line selected/.test(t) && /codeword\.txt:1/.test(tip) ? { t, tip } : null;
     }, 15000);
-    check(!!selChip, 'a selection there takes the file\'s place, as "1 line selected"', selChip || await pill('selection'));
+    check(visit2.inFile && visit2.back && !!selChip, 'a selection the user made there takes the file\'s place once the user is back in the message box, as "1 line selected"',
+      { ...visit2, selChip: selChip || await pill('selection') });
     await f.click('#ctxDrop');
     const gone = await f.evaluate(() => { const c = document.getElementById('ctxPill'); return !c.classList.contains('on') && c.classList.contains('dropped'); });
     check(gone, 'the pill\'s × takes it out of this message, and the pill shows it struck through');
@@ -295,7 +311,7 @@ async function run(ctx) {
     const noChip = await f.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); return u ? u.querySelector('.user-att').textContent : 'none'; });
     const back = await until(() => f.evaluate(() => !!document.querySelector('#ctxPill.on') || null), 10000);
     check(!/codeword/.test(noChip) && !!back, 'that message was sent without the file, and the pill is lit again for the next one', { noChip, back: !!back });
-    await openFile(codeword, { beside: false, keep: true, sel: [0, 0, 0, 0] });
+    await visitFile(codeword, { beside: false, sel: [0, 0, 0, 0] });
     await until(() => f.evaluate(() => !!document.querySelector('#ctxPill.ctx-file.on') || null), 10000);
     if (real) {
       await f.fill('#input', 'What is the code word in the file attached to this message? Answer with the code word only and do not use any tool.');
