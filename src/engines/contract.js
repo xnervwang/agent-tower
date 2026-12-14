@@ -201,10 +201,37 @@
  *                              resetsAt }], reached, spendCapReached, why }: what Codex's /status shows; `section` heads
  *                              another limit's windows, `resetsAt` is epoch milliseconds (0 when Codex gave none), `why`
  *                              says why there are no limits
+ *     usageAndBilling(o | sessionId)   what Codex's Usage & billing settings show of the account: { channel, signIn:
+ *                              { kind: '' | 'chatgpt' | 'apiKey' | 'amazonBedrock' | 'gcp', email, plan, planName,
+ *                              workspace, required }, limits (as statusInfo's), reached, spendCapReached, usageAllowed,
+ *                              spendCap: { used, limit, unit: 'usd' | 'credits', remainingPercent, resetsAt, unlimited } |
+ *                              null, credits: { hasCredits, unlimited, balance } | null, resets: { available, credits:
+ *                              [{ id, title, description, resetType, status, grantedAt, expiresAt }] | null } | null,
+ *                              tokens: { today, lifetime, peakDaily, currentStreakDays, longestStreakDays, daily: [{ date,
+ *                              tokens }] } | null, links: [{ id: 'plans', label, url }] for a personal plan, why }; `why`
+ *                              says why there is no usage of a ChatGPT plan ('' when there is), and times are epoch
+ *                              milliseconds
+ *     useLimitReset({ sessionId?, channel?, creditId?, idempotencyKey? })   { outcome: 'reset' | 'nothingToReset' |
+ *                              'noCredit' | 'alreadyRedeemed' }: spends one of the account's usage resets (the one named,
+ *                              else the next); only once the user confirmed, and with the same idempotencyKey to retry
+ *                              that one attempt
+ *     serviceTiers(o)          { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier,
+ *                              profile }: the speeds Codex offers the model, `selected` the one in use (null for standard
+ *                              speed); `available` is false but for a ChatGPT or Amazon Bedrock sign-in
+ *     setServiceTier({ sessionId?, channel?, tier })   { filePath, status, tier, threads }: writes config.toml's
+ *                              service_tier (`tier` an id, or null for standard speed) and gives it to the channel's open
+ *                              conversations, listed in `threads`, for their next turns
+ *     persistentModels(o)      { models: [{ id, model, displayName, current }] }: the models that take the "persistent"
+ *                              effort (Codex's Persistent mode), `current` for the conversation's own
+ *     modelUpgrade({ sessionId?, channel?, model? })   null, or what a retiring model's banner says: { model, modelName,
+ *                              replacement: { id, model, displayName, defaultReasoningEffort, efforts }, retirementAt
+ *                              (epoch milliseconds) | null, hasRetired, upgradeCopy, modelLink, migrationMarkdown }; only
+ *                              when the replacement is a model the account can use
  *     onDidChangeCodexSettings(fn)   { dispose }; fn({ what, channel, ... }), `what` 'skills' (Codex says its skills
  *                              changed), 'mcpServers' (a server started or failed, with name, status, error, threadId,
- *                              or one was switched), or 'hooks', 'plugins', 'memories', 'instructions', 'account' after
- *                              one of the writes above
+ *                              or one was switched), 'serviceTier' (with `tier`, after setServiceTier, or with `threadId`
+ *                              and `tier` when another client changed a conversation's speed), or 'hooks', 'plugins',
+ *                              'memories', 'instructions', 'account' after one of the writes above
  *   A write that another layer of Codex's configuration overrides rejects, saying so.
  *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
@@ -408,6 +435,10 @@
  *                    conversation stays 'working' meanwhile. Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
  *                    conversation's waitingKind is then 'permission', and its waitingTool that name when there is one.
+ *                    Its `suggestion`, from Codex, marks a connector or plugin Codex suggests installing or turning on:
+ *                    { kind: 'connector' | 'plugin', action: 'install' | 'enable', id, name, reason, installUrl?,
+ *                    remotePluginId?, suggestionId? }, `installUrl` an https address where the user installs or
+ *                    connects it; accept says the user took the suggestion, decline that they did not.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -436,7 +467,8 @@
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
- *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string } } |
+ *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string },
+ *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
@@ -523,6 +555,9 @@
  *                    now; the compaction comes as its `compaction` events, and a failure to ask as a 'failed' one.
  *                    Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn and
  *                    compact in its place.
+ *   usePersistent    optional (Codex): Codex's Persistent mode. Promise of the model it put the conversation on, `model`
+ *                    when given, else the conversation's own when that takes the "persistent" effort, else the first
+ *                    listed model that does; the effort is then 'persistent'. Rejects when no such model is offered.
  *   policy           optional (Codex): answers at once with { approvalPolicy, sandbox }, the approval policy and sandbox
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
@@ -580,6 +615,7 @@
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   compact?(): Promise<void>,
+ *   usePersistent?(model?: string): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,
