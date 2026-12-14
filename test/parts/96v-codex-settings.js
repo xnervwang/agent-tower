@@ -9,13 +9,14 @@
  * changes Codex's settings page makes to them, AGENTS.md and the memories, config.toml, signing out and feedback, each
  * sent as Codex's page sends it; what /status shows (account.js statusInfo); the model provider named in the account rows
  * and the information box when it takes no OpenAI sign-in; a skill or plugin picked in the message box going with the
- * message; and Show Status saying how far the work plan plugin is taken over. The changes are read again from an engine
- * started afresh, as after a reload.
+ * message; Show Status saying how far the work plan plugin is taken over; and the skill list beside the plans written,
+ * as Codex Plus writes it, only once the conversation has had a turn, and judged again as that turn ends. The changes are
+ * read again from an engine started afresh, as after a reload.
  */
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, bad, tmp, root }) => {
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const settingsFake = path.join(root, 'test', 'fake-codex', 'settings.js');
@@ -314,6 +315,48 @@ module.exports = async ({ eq, bad, tmp, root }) => {
           ['Made-up model', ['Account: Made-up model']], `${pass}: the information box and Account & usage name the provider, not "Reading" or "Not needed"`);
       } finally { await engine.dispose(); }
     }
+  });
+
+  /* ── the skill list beside the plans: not before the first turn, and judged from Codex's own list as it ends ── */
+  await section('the skill list after the first turn', async () => {
+    const leftovers = path.join(root, 'test', 'fake-codex', 'leftovers.js');
+    const ath = tmp('codex-settings-skills-ath');
+    fs.writeFileSync(path.join(ath, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-tower', since: 1 } } }));
+    const codexHome = tmp('codex-settings-skills-home');
+    const md = path.join(tmp('codex-settings-skills'), 'deploy', 'SKILL.md');
+    fs.mkdirSync(path.dirname(md), { recursive: true });
+    fs.writeFileSync(md, '---\nname: deploy\ndescription: Deploys the site\n---\n');
+    const rollout = path.join(tmp('codex-settings-skills-rollout'), 'rollout.jsonl');
+    const env = { FAKE_CODEX_EXTRA: leftovers, FAKE_CODEX_LOG: log, CODEX_HOME: codexHome, FAKE_CODEX_SKILL_LIST: JSON.stringify([{ name: 'deploy', path: md, enabled: true, description: 'Deploys the site' }]),
+      FAKE_CODEX_ROLLOUT: rollout };
+    const make = () => createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: process.env, agentTowerHome: ath });
+    const fileOf = (id) => path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', `${id}.skills`);
+    const read = (id) => { try { return JSON.parse(fs.readFileSync(fileOf(id), 'utf8')); } catch (_) { return null; } };
+    /* Codex's list in the rollout, as Codex writes it at the turn's start. */
+    const catalog = JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ type: 'input_text',
+      text: `<skills_instructions>\n- deploy: Deploys the site (file: ${md})\n</skills_instructions>` }] } });
+    let id = '';
+    const engine = make();
+    try {
+      const conv = await engine.createSession('/w');
+      id = conv.id;
+      await engine._writeSkillList(id);
+      eq(fs.existsSync(fileOf(id)), false, 'before the first turn no list is written, so the first message gets no note of the search, as with Codex Plus');
+      fs.writeFileSync(rollout, `${catalog}\n`);
+      await conv.send('hi');
+      for (let i = 0; i < 300 && !(read(id) && /last gave the model/.test(read(id).why)); i++) await wait(10);
+      const got = read(id);
+      eq(got && [got.fits, got.why], [true, 'the list Codex last gave the model has all 1 skill(s) with whole descriptions'],
+        'as the first turn ends the list is written at once, judged from the list Codex gave the model');
+    } finally { await engine.dispose(); }
+    fs.rmSync(fileOf(id));
+    const again = make();
+    try {
+      const conv = await again.session(id, { cwd: '/w' });
+      await again._writeSkillList(conv.id);
+      const got = read(conv.id);
+      eq(got && got.fits, true, 'a conversation opened again, which has had turns, gets its list judged from Codex\'s own as it opens');
+    } finally { await again.dispose(); }
   });
 
   /* ── a write another layer overrides ── */
