@@ -180,6 +180,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       return can ? ['conversation'] : [];
     },
     rewindStage: (id, messageId, opts) => (opts ? routed(id, 'rewindStage', messageId, opts) : routed(id, 'rewindStage', messageId)),
+    rewindCheck: (id, messageId, opts) => (opts ? routed(id, 'rewindCheck', messageId, opts) : routed(id, 'rewindCheck', messageId)),
     /* Resolves what the engine's commit does: undefined, or the conversation it goes on in, which is then the same
        engine's. */
     rewindCommit: async (id) => {

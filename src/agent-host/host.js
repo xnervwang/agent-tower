@@ -129,7 +129,7 @@ const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 
 /* The backend calls a window may make through `call`. */
-const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear',
+const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
   'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
   'credentials', 'sessionStore']);
 /* The requests answered before the runners an earlier host left have stopped: none of them starts a program. */

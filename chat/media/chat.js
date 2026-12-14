@@ -22,13 +22,13 @@
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
- *               open }, undone { itemId, ok }; each carries the extension
+ *               open }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId, mode? }, forkFrom { itemId, code? }, undoTurn { itemId }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
+ *               { itemId, mode? }, forkFrom { itemId, code? }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -2439,13 +2439,7 @@
     words.append(entry.label, entry.counts);
     entry.viewBtn = el('button', 'changes-view secondary', 'View changes');
     entry.viewBtn.type = 'button';
-    /* Codex's panel's Undo, before View changes: the turn's changes go back at once (caps.codeRewind 'undo'). */
-    entry.undoBtn = el('button', 'changes-undo');
-    entry.undoBtn.type = 'button';
-    entry.undoBtn.append(el('span', null, 'Undo'), icon('discard'));
-    entry.undoBtn.title = 'Undo';
-    entry.undoBtn.hidden = true;
-    top.append(mark, words, entry.undoBtn, entry.viewBtn);
+    top.append(mark, words, entry.viewBtn);
     entry.files = el('div', 'changes-files');
     entry.moreBtn = el('button', 'changes-more');
     entry.moreBtn.type = 'button';
@@ -2463,28 +2457,7 @@
       entry.filesWhole = !entry.filesWhole;
       if (entry.item) fillChanges(entry, entry.item);
     });
-    entry.undoBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!entry.item || entry.undoing || entry.undone) return;
-      entry.undoing = true;
-      showUndo(entry);
-      api.postMessage({ type: 'undoTurn', itemId: entry.item.id });
-    });
-  }
-  /* Undo shows on a change card of a turn that has ended while the conversation is idle, until it has undone it. */
-  function showUndo(entry) {
-    if (!entry.undoBtn || !entry.item) return;
-    const idle = !!head && head.status === 'idle';
-    entry.undoBtn.hidden = !(caps.rewind && caps.codeRewind === 'undo' && !entry.undone && (entry.undoing || (idle && endedTurns.has(entry.item.turn))));
-    entry.undoBtn.disabled = !!entry.undoing;
-    entry.undoBtn.setAttribute('aria-busy', entry.undoing ? 'true' : 'false');
-  }
-  function undoneTurn(m) {
-    const entry = nodes.get(String(m.itemId || ''));
-    if (!entry || !entry.changes) return;
-    entry.undoing = false;
-    if (m.ok === true) entry.undone = true;
-    showUndo(entry);
+    if (CX) CX.undoMount(entry);
   }
   function countsOf(added, removed) {
     return [el('span', 'n-add', `+${added}`), document.createTextNode(' '), el('span', 'n-del', `-${removed}`)];
@@ -2512,6 +2485,7 @@
     put(entry.viewBtn, entry.diffShown ? 'Hide changes' : 'View changes');
     entry.viewBtn.setAttribute('aria-expanded', entry.diffShown ? 'true' : 'false');
     if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+    if (CX) CX.undoFill(entry, item);
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
@@ -2519,9 +2493,9 @@
      where Codex first sent it. */
   const endedTurns = new Set();
   function placeChanges() {
+    if (CX) CX.undoTurns(endedTurns);
     const cards = ordered.filter((e) => e.changes && e.item);
     if (!cards.length) return;
-    for (const c of cards) showUndo(c);
     const rows = ordered.map((e) => (e.item ? { id: e.item.id, kind: e.item.kind, turn: e.item.turn } : null));
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
@@ -4126,7 +4100,6 @@
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
-    for (const e of ordered) if (e.changes && e.item) showUndo(e);
     if (msgMenu && !msgMenu.hidden && !(caps.codeRewind === 'menu' && !!head && head.status === 'idle')) closeMsgMenu();
   }
 
@@ -7677,8 +7650,6 @@
       applyParent(m);
     } else if (m.type === 'editFailed') {
       editFailed(m);
-    } else if (m.type === 'undone') {
-      undoneTurn(m);
     } else if (m.type === 'editGoal') {
       openGoalEdit(m.objective);
     } else if (m.type === 'compose') {
@@ -7755,7 +7726,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' || m.codeRewind === 'undo' ? m.codeRewind : '',
+        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);

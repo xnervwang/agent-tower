@@ -729,7 +729,7 @@ function historyEvents(thread) {
         changesGiven = true;
         const turnId = String(turn.id || '');
         out.push(native.other('turn/diff/updated', items.diffTitleOf(changes.files), ms(item.completedAtMs) || ms(item.startedAtMs),
-          { id: `diff:${turnId}`, status: 'done', text: clip(changes.diff), detail: { files: changes.files } }));
+          { id: `diff:${turnId}`, turnId, status: 'done', text: clip(changes.diff), detail: { files: changes.files } }));
       }
       for (const [tid, p] of after.get(String(item.id || '')) || []) planEvents(tid, p);
     };

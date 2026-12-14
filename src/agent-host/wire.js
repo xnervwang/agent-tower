@@ -73,12 +73,17 @@ function write(socket, msg, limit = 0) {
 }
 
 /* An error as it crosses the line: its message and the fields the chat pages read (an EngineError's code, an
-   OpenCodeError's code and kind, notKept's engine and temporary). */
-const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side'];
+   OpenCodeError's code and kind, notKept's engine and temporary, a refused rewind's detail, why and root, and git's
+   answer to it, `result`, while it is small). */
+const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side', 'detail', 'why', 'root'];
+const RESULT_MAX = 20000;
 function errorOut(e) {
   const out = { message: String((e && e.message) || e || 'failed'), name: String((e && e.name) || 'Error') };
   for (const k of FIELDS) {
     if (e && e[k] !== undefined && (typeof e[k] === 'string' || typeof e[k] === 'number' || typeof e[k] === 'boolean')) out[k] = e[k];
+  }
+  if (e && e.result && typeof e.result === 'object') {
+    try { const s = JSON.stringify(e.result); if (s.length <= RESULT_MAX) out.result = JSON.parse(s); } catch (_) { /* left out */ }
   }
   return out;
 }
@@ -88,6 +93,7 @@ function errorIn(o) {
   const e = new Error(String((o && o.message) || 'failed'));
   if (o && typeof o.name === 'string') e.name = o.name;
   for (const k of FIELDS) if (o && o[k] !== undefined) e[k] = o[k];
+  if (o && o.result && typeof o.result === 'object') e.result = o.result;
   return e;
 }
 
