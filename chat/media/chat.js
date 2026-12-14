@@ -649,6 +649,40 @@
     return p ? drivePath(p) : null;
   }
 
+  /* The file a link in a reply points at, which the page opens in the editor as the Claude Code panel does: a file: or
+     vscode-remote: URI, or a path with no scheme (absolute, or relative to a workspace folder or the conversation's
+     folder), ending in :line, :line:column, #Lline or #LlineCcolumn, of which a range (:12-20, #L12-L20) keeps its first
+     line. { path, line, col } with 0 for none; null for a web address, any other scheme, a link to a place in the page
+     and a protocol-relative address. */
+  function linkFile(href) {
+    const h = String(href || '').trim();
+    if (!h || h.length > 2048 || h.startsWith('#') || h.startsWith('//')) return null;
+    const hash = h.indexOf('#');
+    const head = hash < 0 ? h : h.slice(0, hash);
+    const frag = hash < 0 ? '' : h.slice(hash + 1);
+    let p;
+    if (/^(file|vscode-remote):\/\//.test(head)) p = uriPath(head);
+    else {
+      /* A scheme has two letters or more, so C:\ and C:/ are paths, and is not followed by a line number, so
+         report.py:12 is one. */
+      if (/^[A-Za-z][A-Za-z0-9+.-]+:(?!\d)/.test(head)) return null;
+      try { p = decodeURIComponent(head.replace(/\?[\s\S]*$/, '')); } catch (_) { return null; }
+    }
+    if (!p || /[\0\r\n]/.test(p)) return null;
+    let line = 0;
+    let col = 0;
+    const at = /:(\d{1,7})(?::(\d{1,5}))?(?:-\d{1,7})?$/.exec(p);
+    if (at && at.index > 0 && !/^[A-Za-z]$/.test(p.slice(0, at.index))) {
+      line = Number(at[1]);
+      col = Number(at[2]) || 0;
+      p = p.slice(0, at.index);
+    }
+    const lm = /^L(\d{1,7})(?:C(\d{1,5}))?(?:-L?\d{1,7}(?:C\d{1,5})?)?$/.exec(frag);
+    if (lm) { line = Number(lm[1]); col = Number(lm[2]) || 0; }
+    if (!p || p.length > 1024) return null;
+    return { path: p, line, col };
+  }
+
   /* The paths a drop of VS Code's own files carries, once each. The list of URIs comes first, else the two JSON lists,
      whose items are URIs or { resource } with a URI or a remote path. */
   function dropPaths(get) {
@@ -774,7 +808,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -5078,7 +5112,10 @@
     const link = target.closest('a[href]');
     if (link) {
       e.preventDefault();
-      api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
+      /* A link to a file opens it in the editor, at its line; any other goes to the extension, which opens a web one. */
+      const to = link.classList.contains('image-link') ? null : P.linkFile(link.getAttribute('href'));
+      if (to) api.postMessage({ type: 'openFile', path: to.path, line: to.line, col: to.col });
+      else api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
     }
     const wrapCode = target.closest('button.wrap-code');
