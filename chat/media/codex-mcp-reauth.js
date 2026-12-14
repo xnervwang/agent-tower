@@ -85,15 +85,34 @@
         paintGo(prompts.get(name), name);
       }
     }
+    /* A note's time runs only while the pointer is off the toasts, as Codex's toasts wait while one is pointed at. */
+    let pointed = false;
+    const notes = new Set();
+    const tick = (n) => {
+      if (!n.t.isConnected) { notes.delete(n); return; }
+      if (pointed) { n.waiting = true; return; }
+      n.waiting = false;
+      n.t.remove();
+      notes.delete(n);
+    };
+    const follow = (s) => {
+      if (s.followed || typeof s.addEventListener !== 'function') return;
+      s.followed = true;
+      s.addEventListener('mouseenter', () => { pointed = true; });
+      s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.waiting) later(() => tick(n), NOTE_MS); });
+    };
     function note(text) {
       const t = el('div', 'cx-toast danger');
       t.setAttribute('role', 'alert');
       const mark = el('span', 'cx-toast-mark');
       mark.append(icon('info'));
-      const gone = () => t.remove();
-      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(gone));
-      ensure().prepend(t);
-      later(gone, NOTE_MS);
+      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => t.remove()));
+      const s = ensure();
+      follow(s);
+      s.prepend(t);
+      const n = { t, waiting: false };
+      notes.add(n);
+      later(() => tick(n), NOTE_MS);
     }
     return {
       onMessage(m) {

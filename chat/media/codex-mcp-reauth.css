@@ -32,7 +32,7 @@
   border: 1px solid transparent;
   border-radius: 12px;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 23px;
   box-shadow: 0 4px 12px var(--vscode-widget-shadow, transparent);
   /* Codex's toasts: a tint of the level's colour over the page, its edge the colour a little darker, the words the
      colour a lot lighter. */
@@ -48,9 +48,10 @@
   --cx-toast-base: var(--vscode-charts-red, #f14c4c);
   --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 25%, white);
   align-items: center;
+  line-height: 20px;
 }
 body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-toast-words: color-mix(in srgb, var(--cx-toast-base) 70%, black); }
-.cx-toast-mark { display: inline-flex; padding-top: 3px; }
+.cx-toast-mark { display: inline-flex; padding-top: 4px; }
 .cx-toast.danger .cx-toast-mark { padding-top: 0; }
 .cx-toast-mark .codicon { font-size: 14px; }
 .cx-toast-words { min-width: 0; }
@@ -61,7 +62,7 @@ body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-to
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
-  padding-top: 8px;
+  padding-top: 7px;
 }
 .cx-toast-action {
   display: inline-flex;
@@ -81,3 +82,6 @@ body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-to
 .cx-toast-action:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
 .cx-toast-action:disabled { opacity: 0.6; cursor: default; }
 .cx-toast-action .codicon { font-size: 12px; }
+/* On the sidebar's home page the marks are the page's own drawn icons, in the toast's colour. */
+.cx-toast .home-glyph { width: auto; padding-top: 0; color: inherit; }
+.cx-toast .home-glyph svg { width: 14px; height: 14px; }

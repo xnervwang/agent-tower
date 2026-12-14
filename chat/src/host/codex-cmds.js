@@ -55,6 +55,7 @@ const path = require('path');
 const brand = require('../brand');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
 const { serverForPage } = require('./codex-chrome');
+const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 
 /* The home page's MCP rows, as Codex's home page lists them: only the servers Codex's status list has (`listed`), by
    name, a server whose sign-in Codex does not know said to support none, as Codex's list says it. */
@@ -363,8 +364,19 @@ function createCodexCmds(deps) {
     if (m && m.type === 'homeStatus') return { type: 'homeStatus', ...(await homeStatus()) };
     if (m && m.type === 'homeInit') return homeInit(m);
     if (m && m.type === 'homeSignIn') return homeSignIn(m);
+    /* The prompt to reconnect an MCP server whose sign-in expired, as a conversation's page has it. */
+    if (m && m.type === 'homeMcpReauth') { homeReauth().ready(); return null; }
+    if (m && m.type === 'codexMcpReconnect') { homeReauth().onMessage(m); return null; }
     return null;
   }
+  let reauthPart = null;
+  const homeReauth = () => {
+    if (!reauthPart) {
+      reauthPart = createCodexMcpReauth({ conversation: { id: '' }, engine: codexEngine, post: (msg) => homeSays(msg), vscode, log });
+      subs.push({ dispose: () => reauthPart.dispose() });
+    }
+    return reauthPart;
+  };
   /*
    * The sign-in page of the home page (media/codex-signin.js), while Codex has no credentials and its provider takes an
    * OpenAI sign-in: Codex's own sign-in with ChatGPT or a device code, whose page opens in the browser, or with an API

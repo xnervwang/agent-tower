@@ -342,6 +342,22 @@
  *                              'memories', 'instructions', 'account' after one of the writes above
  *   A write that another layer of Codex's configuration overrides rejects, saying so.
  *
+ *   An MCP server that wants a new sign-in (src/engines/codex/mcp-reauth.js), while config.toml's desktop setting
+ *   mcp_startup_authentication is on, as Codex's page prompts for it; remote calls and a remote event, `o` as above:
+ *     mcpReauthPrompts({ ...o, list? })   [{ channel, server, threadId }]: the channel's servers waiting; `list` reads
+ *                              Codex's list of MCP servers too, as Codex's page does when it opens
+ *     mcpReconnect({ ...o, server })   { url }: the server's sign-in begun, `url` its page for the caller to open;
+ *                              refused in Codex's page's words when Codex cannot begin it
+ *     onDidChangeMcpReauth(fn) { dispose }; fn({ channel, done?, failed? }) each time a channel's servers waiting change,
+ *                              `done` and `failed` naming a server whose sign-in finished or did not
+ *   Signing Codex in from its page (src/engines/codex/sign-in.js), the same way:
+ *     signInState(o)           { needed, channel }: Codex has no credentials and its provider takes an OpenAI sign-in
+ *     signInStart({ ...o, how: 'chatgpt' | 'deviceCode' })   { loginId, url, userCode? }: Codex's own sign-in begun,
+ *                              `url` its page for the caller to open
+ *     signInCancel({ ...o, loginId })   whether Codex cancelled it
+ *     signInApiKey({ ...o, apiKey })    {} once Codex keeps the key (in its CODEX_HOME's auth.json)
+ *     onDidChangeSignIn(fn)    { dispose }; fn({ channel, loginId, success, error }) each time Codex says a sign-in ended
+ *
  * Each Conversation has an `engine` field with its engine's id. Among its options() are { id: 'channel', name:
  * 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when the model has
  * levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
@@ -450,7 +466,8 @@
  *   { kind: 'exited', message: string }
  * )} ProviderError
  * 'usageLimit' is a turn stopped at the account's usage limit: its message is the whole line the page shows, with no
- * label in front, and the page's notice of it carries `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
+ * label in front, and the page's notice of it is information (level 'info'), as Codex's page tells of it, carrying
+ * `errorKind: 'usageLimit'` (chat/src/ui/view-model.js).
  */
 
 /**

@@ -18,7 +18,7 @@
 .cx-signin[hidden] { display: none; }
 /* What the home page has under it is out of the way while it shows, as Codex's page has nothing else; the home page's
    note stays. */
-body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(script) { display: none !important; }
+body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(script) { display: none !important; }
 /* The colours of Codex's boxes over the side bar: the box a tint of the text colour, its edge a stronger one. */
 .cx-signin { --cx-signin-box: color-mix(in srgb, var(--vscode-foreground) 14%, var(--vscode-sideBar-background, var(--vscode-editor-background)));
   --cx-signin-edge: color-mix(in srgb, var(--vscode-foreground) 20%, var(--vscode-sideBar-background, var(--vscode-editor-background))); }

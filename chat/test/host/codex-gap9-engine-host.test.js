@@ -189,3 +189,22 @@ test('Reconnect starts the server\'s sign-in and opens its page, busy meanwhile;
   assert.equal(bad.opened.length, 0);
   r.part.dispose(); bad.part.dispose();
 });
+
+test('the sidebar\'s home page has the same prompt, through the home page\'s asks, for the default channel', async () => {
+  const e = signInEngine({ needed: false });
+  const asked = [];
+  e.mcpReauthPrompts = async (o) => { asked.push(['prompts', o]); return [{ channel: 'Codex', server: 'secure', threadId: '' }]; };
+  e.onDidChangeMcpReauth = new Emitter().event;
+  e.mcpReconnect = async (o) => { asked.push(['reconnect', o]); return { url: 'http://127.0.0.1:47311/authorize?x=1' }; };
+  const h = cmdsWith(e);
+  assert.equal(await h.c.homeAsk({ type: 'homeMcpReauth' }), null);
+  await settle();
+  assert.deepEqual([asked[0], h.told.pop()], [['prompts', { sessionId: '', list: true }], { type: 'codexMcpReauth', servers: ['secure'] }]);
+  await h.c.homeAsk({ type: 'codexMcpReconnect', server: 'secure' });
+  await settle();
+  assert.deepEqual([asked[1], h.opened], [['reconnect', { sessionId: '', server: 'secure' }], ['http://127.0.0.1:47311/authorize?x=1']]);
+  const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
+  assert.ok(html.includes('root.CodexMcpReauth = api') && html.includes('.cx-toast {'), 'the page embeds the prompt and its style');
+  assert.match(html, /if \(m\.type === 'homeCodex' && m\.on\) vscode\.postMessage\(\{ type: 'homeMcpReauth' \}\); else RA\.onMessage\(m\);/);
+  h.c.dispose();
+});

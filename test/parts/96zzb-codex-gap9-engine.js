@@ -68,8 +68,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const ended = (error) => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error }], vm.initialState(), 3)
     .items.filter((it) => it.kind === 'notice').map((it) => [it.level, it.text, it.errorKind || null]);
   eq([ended({ kind: 'usageLimit', message: "You've hit your usage limit. Try again later." }), ended({ kind: 'throttled', message: 'Slow down' })],
-    [[['error', "You've hit your usage limit. Try again later.", 'usageLimit']], [['error', 'Throttled: Slow down', null]]],
-    'the page\'s line of a turn stopped at the usage limit is the sentence alone, marked as the usage limit\'s; other limits keep their label');
+    [[['info', "You've hit your usage limit. Try again later.", 'usageLimit']], [['error', 'Throttled: Slow down', null]]],
+    'the page\'s line of a turn stopped at the usage limit is the sentence alone, information as on Codex\'s page and marked as the usage limit\'s; other limits keep their label');
 
   /* Against the stand-in: the line with no sign-in, and worded for a Plus account whose 5-hour window is used up. */
   const { createEngine } = require(path.join(dir, 'index.js'));

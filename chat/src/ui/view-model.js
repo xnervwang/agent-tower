@@ -816,7 +816,9 @@ function endTurn(s, ev, at) {
   for (const itemId of Object.values(s.pending)) s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   s = { ...s, pending: {} };
   if (ev.reason === 'error') {
-    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'error', text: errorText(ev.error), ...(ev.error && ev.error.kind === 'usageLimit' ? { errorKind: 'usageLimit' } : {}) }).s;
+    /* Codex's page tells of its usage limit as information, not as an error. */
+    const limit = !!ev.error && ev.error.kind === 'usageLimit';
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error), ...(limit ? { errorKind: 'usageLimit' } : {}) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;

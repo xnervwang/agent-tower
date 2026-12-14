@@ -208,11 +208,19 @@ test('each MCP server Codex lists as wanting a new sign-in has Codex\'s warning 
 });
 
 test('Codex\'s red notes show above the prompts for a while', () => {
-  const { part, toasts, later } = reauthWith();
+  const { part, toasts, later, doc } = reauthWith();
   part.onMessage({ type: 'codexMcpReauth', servers: ['tracker'] });
   part.onMessage({ type: 'codexMcpReauthNote', text: 'Authentication for MCP server “tracker” was not completed' });
   assert.deepEqual(toasts().map((t) => t[0]), ['danger', 'warning']);
-  assert.equal(later.pop()[1], 5000);
+  const [run, ms] = later.pop();
+  assert.equal(ms, 5000, 'Codex\'s toasts stay five seconds');
+  const stack = doc.body.find((n) => n.className === 'cx-toasts');
+  stack.fire('mouseenter');
+  run();
+  assert.deepEqual(toasts().map((t) => t[0]), ['danger', 'warning'], 'not while the pointer is on them');
+  stack.fire('mouseleave');
+  later.pop()[0]();
+  assert.deepEqual(toasts().map((t) => t[0]), ['warning'], 'and then for the time it had');
   assert.equal(part.onMessage({ type: 'codexSkills' }), false, 'other messages are the composer\'s');
 });
 
