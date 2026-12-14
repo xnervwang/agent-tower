@@ -64,13 +64,14 @@
  */
 const fs = require('fs');
 const { randomUUID } = require('crypto');
-const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, filesHead, mentionsOf } = require('./mapper');
+const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
+const { filesHead, mentionsOf } = require('./mapper');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
