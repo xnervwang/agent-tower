@@ -170,8 +170,16 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     })));
     return { told: done.length, failed: done.filter((x) => !x).length };
   };
-  const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '' } = {}) => {
-    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel, cwd || process.cwd()) });
+  /* What the program of conversation `id` says of its MCP servers: its mcp_status while it runs, none when it does not. */
+  const mcpStatusOf = (id) => {
+    const c = id ? conversations().find((x) => x.id === id) : null;
+    if (!c) return undefined;
+    const s = states.get(c);
+    return s && s.proto && !s.proto.closed ? () => s.proto.request('mcp_status', {}, { timeout: dialogs.ASK_MS }) : [];
+  };
+  const listOf = async ({ cwd = '', channel = '', available = false, dataSizeOf = '', conversation = '' } = {}) => {
+    const r = await dialogs.listPlugins({ cwd: cwd || process.cwd(), available: available === true, dataSizeOf: typeof dataSizeOf === 'string' ? dataSizeOf : '', launch: await launcher(channel, cwd || process.cwd()),
+      mcpStatus: mcpStatusOf(typeof conversation === 'string' ? conversation : '') });
     for (const p of r.installed) if (p.id === ops.WORK_PLAN) p.workPlan = true;
     return r;
   };
@@ -182,7 +190,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
     const channel = typeof opts.channel === 'string' ? opts.channel : '';
     await fn(await launcher(channel, cwd), cwd, opts);
     const reload = opts.reload === false ? null : await reloadAll();
-    return { ...(await listOf({ cwd, channel })), reload };
+    return { ...(await listOf({ cwd, channel, conversation: opts.conversation })), reload };
   };
 
   const feed = (c, msg) => {
