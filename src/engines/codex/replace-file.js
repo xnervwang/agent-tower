@@ -6,7 +6,7 @@
 /*
  * Putting a file written next to another in its place with rename, for a file other processes read while it is
  * replaced: a window's host record, the plugin's skill list, a kept supervisor choice, a wake-up's record, the
- * AGENTS.md of Codex's home that Codex's settings save.
+ * AGENTS.md of Codex's home that Codex's settings save, the context windows kept for each model (codex-windows.json).
  *
  * On Windows a rename onto a file fails with EPERM, EBUSY or EACCES while another process has that file open in a way
  * that does not let it be replaced, and programs that look at every new file (an antivirus, the search indexer) open

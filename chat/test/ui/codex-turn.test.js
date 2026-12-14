@@ -157,7 +157,7 @@ test('Implement this plan?, PLAN.md and Branch in new chat reach the conversatio
   panel.fromPage({ type: 'savePlan', text: '# Plan\n\n1. Do it' });
   await settle(60);
   assert.equal(fs.readFileSync(target, 'utf8'), '# Plan\n\n1. Do it');
-  assert.deepEqual([asked[0].defaultUri.fsPath, asked[0].filters], ['/w/app/PLAN.md', { Markdown: ['md'] }]);
+  assert.deepEqual([asked[0].defaultUri.fsPath, asked[0].filters], [path.join('/w/app', 'PLAN.md'), { Markdown: ['md'] }]);
   fs.rmSync(dir, { recursive: true, force: true });
 
   conv.fire({ type: 'turnStart', turnId: 'turn-7', at: 1 });

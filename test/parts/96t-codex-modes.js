@@ -80,6 +80,40 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('the kept context windows are renamed into place', async () => {
+    const storageDir = tmp('codex-modes-rename');
+    const file = path.join(storageDir, 'codex-windows.json');
+    const replaceFile = require(path.join(dir, 'replace-file.js'));
+    const real = replaceFile.renameSync;
+    const renames = [];
+    let refuse = false;
+    replaceFile.renameSync = (from, to, opts) => {
+      if (to === file) {
+        renames.push(from);
+        if (refuse) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+      }
+      return real(from, to, opts);
+    };
+    const beside = () => fs.readdirSync(storageDir).filter((f) => f.startsWith('codex-windows.json.'));
+    const run = async (window) => {
+      const engine = engineWith({ storageDir, settings: { contextWindow: { 'gpt-test': window } } });
+      try {
+        const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+        await conv.send('count');
+        conv.dispose();
+      } finally { await engine.dispose(); }
+    };
+    try {
+      await run(600000);
+      eq([renames, JSON.parse(fs.readFileSync(file, 'utf8')), beside()], [[`${file}.${process.pid}.tmp`], { 'gpt-test|600000': 570000 }, []],
+        'the windows are written beside the file and renamed onto it, so a window reading it never gets part of one');
+      refuse = true;
+      await run(700000);
+      eq([renames.length, JSON.parse(fs.readFileSync(file, 'utf8')), beside()], [2, { 'gpt-test|600000': 570000 }, []],
+        'a rename that fails leaves the file as it was and nothing beside it');
+    } finally { replaceFile.renameSync = real; }
+  });
+
   const turnIds = (evs) => evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId);
   const stateOf = (id) => (JSON.parse(fs.readFileSync(state, 'utf8'))[id] || {});
   const turnsOf = (id) => (stateOf(id).turns || []).map((x) => x.id);
