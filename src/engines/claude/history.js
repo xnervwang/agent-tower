@@ -45,8 +45,9 @@
  * page puts it in the turn that follows.
  *
  * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
- * of a declined or stopped call, a local command's output as a line in its command's turn, a message a hook blocked as a
- * turn of its own, and a compaction with its trigger and size, put after the /compact that asked for it.
+ * of a declined or stopped call, the lines an Edit changed numbered as in the file (`display.patch`), a local command's
+ * output as a line in its command's turn, a message a hook blocked as a turn of its own, and a compaction with its
+ * trigger, size and summary, put after the /compact that asked for it.
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
@@ -65,6 +66,7 @@ const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
+const { patchOf } = require('./edit-patch');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -683,6 +685,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const got = fetchedOf(ev.content, single ? r.toolUseResult : null, null);
           if (got !== null) ev.fetched = got;
         }
+        const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult);
+        if (patch) ev.display = { patch };
         out.push(ev);
         const c = callsOpen.get(id);
         if (c) {
@@ -796,6 +800,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 async function subagentEvents(file, priced) {
   const out = [];
   let lastAt = 0;
+  /* The tool of each of its calls, by the call's id, for the lines an Edit changed (patchOf()). */
+  const tools = new Map();
   for (const r of await subagentRecords(file)) {
     const at = timeOf(r) || lastAt;
     lastAt = at;
@@ -808,11 +814,18 @@ async function subagentEvents(file, priced) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
         else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
-        else if (b.type === 'tool_use') out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+        else if (b.type === 'tool_use') {
+          tools.set(String(b.id), String(b.name));
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });
+        }
       }
     } else if (r.type === 'user' && !r.isMeta) {
-      for (const b of content) {
-        if (b && b.type === 'tool_result') out.push({ type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at });
+      const results = content.filter((b) => b && b.type === 'tool_result');
+      for (const b of results) {
+        const ev = { type: 'toolResult', id: String(b.tool_use_id || ''), content: resultText(b.content), isError: b.is_error === true, at };
+        const patch = ev.isError || results.length !== 1 ? null : patchOf(tools.get(ev.id), r.toolUseResult);
+        if (patch) ev.display = { patch };
+        out.push(ev);
       }
     }
   }

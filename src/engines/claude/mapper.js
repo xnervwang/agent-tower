@@ -58,9 +58,12 @@
  * /rename's new title a `title` event too; one the program ran outside a message, such as the switch a set_model request
  * made, comes between turns and begins none. A message a UserPromptSubmit hook blocked, which the program does not keep,
  * is one of kind 'promptBlocked' with the message as it was sent; ExitPlanMode's plan follows its call as one of kind
- * 'plan'. A compaction says what started it and the context's tokens before and after it, and a tool's result says
- * what became of the call (`outcome`, resultOutcome()) when the user declined or stopped it, or accepted a plan or
- * kept the model planning; a WebFetch call's says whether it got the page (`fetched`, fetchedOf()).
+ * 'plan'. A compaction says what started it and the context's tokens before and after it, and carries the summary
+ * the program wrote, which follows its compact_boundary as a message nobody typed and is not shown as a message of its
+ * own (compactSummaryOf()). A tool's result says what became of the call (`outcome`, resultOutcome()) when the user
+ * declined or stopped it, or accepted a plan or kept the model planning; a WebFetch call's says whether it got the page
+ * (`fetched`, fetchedOf()); an Edit's gives the lines it changed, numbered as in the file (`display.patch`,
+ * edit-patch.js).
  *
  * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
  * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
@@ -70,6 +73,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
+const { patchOf } = require('./edit-patch');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -248,6 +252,19 @@ function compactionFields(meta) {
   if (pre > 0) out.preTokens = pre;
   if (post > 0) out.postTokens = post;
   return out;
+}
+
+/*
+ * The summary a compaction carries the conversation on with, from the message the program sends after its
+ * compact_boundary: a user message nobody typed (isSynthetic, or isCompactSummary as a transcript marks it) whose
+ * content is text only, as Claude Code's panel takes it. null for any other message.
+ */
+function compactSummaryOf(msg) {
+  if (!msg || msg.type !== 'user' || msg.parent_tool_use_id || msg.isReplay === true) return null;
+  if (msg.isSynthetic !== true && msg.isCompactSummary !== true) return null;
+  const c = msg.message ? msg.message.content : undefined;
+  if (Array.isArray(c) ? !c.length || c.some((b) => !b || b.type !== 'text') : typeof c !== 'string') return null;
+  return userText(c);
 }
 
 /*
@@ -470,6 +487,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const tasks = new Map();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
   const prompts = [];
+  /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
+     summary. null for none. */
+  let compacted = null;
   const streamed = new Set();
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
@@ -700,6 +720,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
         if (got !== null) ev.fetched = got;
       }
+      /* The lines an Edit changed, numbered as in the file, for its row. */
+      const patch = ev.isError ? null : patchOf(toolNames.get(id), meta);
+      if (patch) ev.display = { patch };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -852,7 +875,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running' });
     } else if (s === 'compact_boundary') {
-      out.push({ type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) });
+      /* It waits for its summary (feed()). */
+      compacted = { type: 'compaction', status: 'completed', id: msg.uuid || undefined, ...compactionFields(msg.compact_metadata) };
     } else if (s === 'api_retry') {
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
@@ -879,6 +903,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const out = [];
       if (!msg || typeof msg !== 'object') return out;
       const at = timeOf(msg, now);
+      /* A compaction that ended goes with the message after it: its summary, which shows nowhere else, or anything
+         else, which it goes before without one. */
+      if (compacted) {
+        const ev = compacted;
+        const summary = compactSummaryOf(msg);
+        compacted = null;
+        if (summary) ev.summary = summary;
+        out.push(ev);
+        if (summary !== null) return out;
+      }
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
@@ -908,6 +942,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];
+      if (compacted) { out.push(compacted); compacted = null; }
       take(work.ended(), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
       /* The notices it did not take up were never given to the model. */
