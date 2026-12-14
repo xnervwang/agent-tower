@@ -134,8 +134,9 @@ h1 {
 }
 .row-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .row-desc {
   font-size: 0.92em;
@@ -163,6 +164,7 @@ h1 {
   gap: 8px;
 }
 .tag {
+  white-space: nowrap;
   padding: 0 4px;
   border-radius: 4px;
   font-size: 0.85em;
