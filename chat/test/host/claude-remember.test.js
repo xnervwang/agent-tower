@@ -87,7 +87,7 @@ test('when the engine fails to take them, the failure is logged and the next cha
   s.r.dispose();
 });
 
-test('after dispose nothing is told and the list is no longer followed', async () => {
+test('after dispose nothing is told and changes of the list are not followed', async () => {
   const s = setup({ engine: 'now' });
   await settle();
   s.r.dispose();
