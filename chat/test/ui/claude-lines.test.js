@@ -60,6 +60,7 @@ test("the slash menu's plan and editor commands name the conversation's agent", 
 });
 
 test("a Claude Code conversation's program starts once its page is up, once; other agents' do not", async () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
   const make = (engine) => {
     const c = { engine, started: 0, on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
       attachments: () => ({ images: false, files: false, selection: false }), start: async () => { c.started++; } };
@@ -74,15 +75,14 @@ test("a Claude Code conversation's program starts once its page is up, once; oth
     chat.dispose();
   };
   const claude = make('claude');
-  await open(claude);
+  await open(withModelChoice(claude, { choose: async () => null }));
   assert.equal(claude.started, 1, 'started once, though the page came up twice');
   const codex = make('codex');
-  await open(codex);
-  assert.equal(codex.started, 0);
-  const { withModelChoice } = require('../../src/host/model-choice');
-  const inner = make('claude');
-  const facade = withModelChoice(inner, { choose: async () => null });
-  assert.equal(typeof facade.start, 'function', 'the model-choice facade passes start() on');
+  await open(withModelChoice(codex, { choose: async () => null }));
+  assert.equal(codex.started, 0, "another agent's start() is not this");
+  const bare = make('claude');
+  await open(bare);
+  assert.equal(bare.started, 0, 'only the facade names the program start: a conversation\'s own start() may mean something else');
 });
 
 test("a Claude Code question is Claude Code's card: above the message box while it waits, numbered, Submit answer", () => {

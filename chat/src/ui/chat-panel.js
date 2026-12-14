@@ -655,13 +655,14 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* A Claude Code conversation's program starts once its page is up, as Claude Code's panel starts it when it opens:
-     the program then says the mode it runs in, its slash commands and its model before the first message. Once per
-     panel; a page hidden since it was restored has not loaded and starts nothing. */
+     the program then says the mode it runs in, its slash commands and its model before the first message (the
+     conversation's startProgram(), src/host/model-choice.js). Once per panel; a page hidden since it was restored has
+     not loaded and starts nothing. */
   startProgram() {
     const c = this.conversation;
-    if (this.programStarted || c.engine !== 'claude' || typeof c.start !== 'function') return;
+    if (this.programStarted || typeof c.startProgram !== 'function') return;
     this.programStarted = true;
-    Promise.resolve().then(() => c.start()).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+    Promise.resolve().then(() => c.startProgram()).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
   }
 
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
