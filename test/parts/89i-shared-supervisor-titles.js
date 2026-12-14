@@ -22,6 +22,8 @@ const DAY = 24 * 3600 * 1000;
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here, so the supervisor title checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('titles-plugin'), 'hooks');
@@ -83,7 +85,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
-    return { code, out: out.trim(), err, asked };
+    return { code, out: lf(out).trim(), err: lf(err), asked };
   };
 
   /* Refused before any request is written. */
@@ -173,7 +175,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   {
-    const peek = (key) => (cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), key, data], { encoding: 'utf8', env }).stdout || '').split('\n')[0];
+    const peek = (key) => lf(cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), key, data], { encoding: 'utf8', env }).stdout || '').split('\n')[0];
     record(mPlan, 'user', Date.parse('2026-11-30T08:00:00Z'));
     const user = peek(M);
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
@@ -182,7 +184,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const ext = peek(M);
     const none = peek(M2);
     eq([user, /^title: "Fix the build", set by the supervisor "Release supervisor" \(.+\) at .*; not to be renamed again before .* unless the user asks\.$/.test(sup),
-      ext, none, (cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), O, data], { encoding: 'utf8', env }).stdout || '').split('\n')[1]],
+      ext, none, lf(cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), O, data], { encoding: 'utf8', env }).stdout || '').split('\n')[1]],
     ['title: "Fix the build", set by the user at 2026-11-30 08:00 UTC; suggest a change instead of renaming it.', true,
       'title: "Fix the build", set automatically by its agent or extension at 2026-11-30 08:00 UTC.',
       'title: "Port the parser"; who set it is not recorded.', `title: "Fix the build", set by the user at ${utc(oAt)}; suggest a change instead of renaming it.`],

@@ -20,6 +20,8 @@ const CXM = 'codex:Managed2', OCM = 'opencode-plus:ses_Managed03', OCM2 = 'openc
 
 module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here: the supervisor peek and list checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   /* `agent`'s plugin layout: its hooks folder and the path of its supervisor skill. */
@@ -43,7 +45,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' };
   const run = (agent, script, args, input = '') => {
     const r = cp.spawnSync(python, ['-B', path.join(of[agent].hooks, script), ...args], { input, encoding: 'utf8', env });
-    return { code: r.status, out: (r.stdout || '').replace(/\n$/, ''), err: r.stderr || '' };
+    return { code: r.status, out: lf(r.stdout || '').replace(/\n$/, ''), err: lf(r.stderr || '') };
   };
   const py = (agent, body, args = []) => {
     const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(of[agent].hooks)})\n${body}`, ...args],

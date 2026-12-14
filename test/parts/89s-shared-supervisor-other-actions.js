@@ -21,6 +21,8 @@ const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_Managed03', WATCHED = '
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here, so a supervisor\'s close, resume and archive of another agent\'s conversation were not checked'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('other-actions-plugin'), 'hooks');
@@ -77,7 +79,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
-    return { code, out: out.trim(), err, asked };
+    return { code, out: lf(out).trim(), err: lf(err), asked };
   };
 
   /* --close */
