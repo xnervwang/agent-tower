@@ -1428,7 +1428,8 @@ function createConversation(opts) {
 
   /*
    * What fills the context window, as Claude Code's own context usage box shows it (the program's get_context_usage),
-   * or null when the program is not running or does not answer:
+   * or null when the program does not answer. A conversation whose program is not running starts it first, as Claude
+   * Code's own panel does to ask; one another process has open is not started (start()) and answers null:
    *   { model, totalTokens, maxTokens, percentage, autoCompactAt, categories, memoryFiles, agents }
    * `categories` are [{ id, name, tokens, kind }] in the program's order, `kind` 'used', 'free' (the space left),
    * 'buffer' (kept free for compacting) or 'deferred' (tools loaded only when used, not counted), each with its name as
@@ -1438,6 +1439,12 @@ function createConversation(opts) {
    * the files itself instead of asking the model's token count, which is quicker and less exact.
    */
   conv.contextUsage = async (o) => {
+    if (disposed) return null;
+    if (!proto || proto.closed || proc === ending || starting) {
+      /* A start that waited for an earlier window's process says the conversation works meanwhile; one that failed leaves
+         an idle conversation idle. */
+      try { await conv.start(); } catch (_) { if (!current && conv.status === 'working') setStatus('idle'); return null; }
+    }
     if (!proto || proto.closed) return null;
     let u;
     try { u = await proto.request('get_context_usage', o && o.estimate === true ? { detail: 'summary' } : {}, { timeout: 30000 }); } catch (_) { return null; }

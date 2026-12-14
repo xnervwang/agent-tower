@@ -1186,7 +1186,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const est = await c.contextUsage({ estimate: true });
       const other = createEngine({ env, storageDir: tmp('claude-context-store'), channels: () => [channel('Fake')], log: () => {} });
       const fresh = await other.createSession(cwd, {});
-      eq([est && est.memoryFiles[0].tokens, await fresh.contextUsage()], [190, null], 'an estimate is asked for as such, and a conversation whose program is not running has none');
+      const wasRunning = fresh.running();
+      const started = await fresh.contextUsage();
+      eq([est && est.memoryFiles[0].tokens, wasRunning, started && started.totalTokens, fresh.running()], [190, false, 10000, true],
+        'an estimate is asked for as such, and a conversation whose program is not running starts it to answer, as Claude Code\'s own panel does');
       await other.dispose();
     }
 
