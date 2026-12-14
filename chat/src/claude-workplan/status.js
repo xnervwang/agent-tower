@@ -18,8 +18,10 @@
  *
  *   pluginState(config)        { registered, enabled, loaded, from, version, stagedBy, why, others, folders }
  *   pluginLine(config)         'Claude Code work plan plugin in <config>: ...'
- *   tokenLine(config, opts)    'Token mode in Claude Code conversations: ...'; opts.named puts the folder in the label
- *   lines(configs)             both lines for each folder, each folder once
+ *   tokenLine(config, opts)    'Token mode in Claude Code conversations: ...'; opts.named puts the folder in the label,
+ *                              and a boolean opts.detachedEndNotices, which the engine itself acts on
+ *                              (ctx.claudeSettings(), src/engines/claude/follow.js), is said after the plugin's features
+ *   lines(configs, opts)       both lines for each folder, each folder once; opts.detachedEndNotices as tokenLine's
  */
 const fs = require('fs');
 const path = require('path');
@@ -80,27 +82,28 @@ function pluginLine(config) {
   return `Claude Code work plan plugin in ${config}: ${what}`;
 }
 
-function tokenLine(config, { named = false } = {}) {
+function tokenLine(config, { named = false, detachedEndNotices } = {}) {
   const head = `Token mode in Claude Code conversations${named ? ` in ${config}` : ''}`;
   const all = FEATURES.map(([id]) => nameOf(id)).join(', ');
+  const notices = typeof detachedEndNotices === 'boolean' ? `${nameOf('detachedEndNotices')} ${detachedEndNotices ? 'on' : 'off'}` : '';
   const s = pluginState(config);
-  if (!s.loaded) return `${head}: Agent Tower's work plan plugin is not loaded there, so none of ${all} come from it`;
+  if (!s.loaded) return `${head}: Agent Tower's work plan plugin is not loaded there, so none of ${all} come from it${notices ? `; ${notices}` : ''}`;
   const file = path.join(cw.planDir(config), 'config.json');
   const given = readJson(file);
   const values = given && typeof given === 'object' ? given : {};
   const markers = Array.isArray(values.extensionMarkers) ? values.extensionMarkers.filter((m) => typeof m === 'string' && path.isAbsolute(m)) : [];
   if (markers.length && !markers.some((m) => fs.existsSync(m))) {
-    return `${head}: their work plan plugin is Agent Tower's, but ${file} names only editors' folders that are gone, so its hooks add none of ${all}`;
+    return `${head}: their work plan plugin is Agent Tower's, but ${file} names only editors' folders that are gone, so its hooks add none of ${all}${notices ? `; ${notices}` : ''}`;
   }
   const on = (key) => values[key] !== false;
-  const said = FEATURES.map(([id, key]) => `${nameOf(id)} ${on(key) && (key !== 'brief' || on('enabled')) ? 'on' : 'off'}`).join(', ');
+  const said = [...FEATURES.map(([id, key]) => `${nameOf(id)} ${on(key) && (key !== 'brief' || on('enabled')) ? 'on' : 'off'}`), ...(notices ? [notices] : [])].join(', ');
   return `${head}: their work plan plugin is Agent Tower's; ${said}${given ? '' : ` (no ${file} yet: the hooks' defaults)`}`;
 }
 
-function lines(configs) {
+function lines(configs, { detachedEndNotices } = {}) {
   const seen = [...new Set((Array.isArray(configs) ? configs : []).filter((c) => typeof c === 'string' && c).map((c) => path.resolve(c)))];
   const out = [];
-  for (const c of seen) out.push(pluginLine(c), tokenLine(c, { named: seen.length > 1 }));
+  for (const c of seen) out.push(pluginLine(c), tokenLine(c, { named: seen.length > 1, detachedEndNotices }));
   return out;
 }
 

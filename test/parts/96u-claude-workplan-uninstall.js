@@ -175,6 +175,12 @@ process.exit(3);
       'a config.json whose editors are all gone has the hooks add nothing');
     fs.unlinkSync(path.join(t.dir, 'config.json'));
     eq(/work plan on, time-zone note on, conversation brief on \(no .*config\.json yet: the hooks' defaults\)$/.test(status.tokenLine(t.config)), true, 'with no config.json the hooks\' defaults are on');
+    write(path.join(t.dir, 'config.json'), '{"enabled":true,"brief":true,"tellTimeZone":true}');
+    eq([status.tokenLine(t.config, { detachedEndNotices: true }), status.lines([t.config], { detachedEndNotices: false })[1]],
+      ['Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, notices when a detached command stops on',
+        'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, notices when a detached command stops off'],
+      'the notices the engine sends when a detached command stops are said after the plugin\'s features, when the engine gives whether they are on');
+    fs.unlinkSync(path.join(t.dir, 'config.json'));
 
     write(path.join(t.config, 'settings.json'), JSON.stringify({ enabledPlugins: { [cw.REF]: false, 'agent-work-plan@other': true } }));
     write(path.join(t.dir, cw.UNLOADED_MARKER), 'x');
@@ -182,6 +188,8 @@ process.exit(3);
       'one the token mode turned off says so, and another copy Claude Code loads is named');
     eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: Agent Tower\'s work plan plugin is not loaded there, so none of work plan, time-zone note, conversation brief come from it',
       'nothing comes from a plugin that is not loaded');
+    eq(/come from it; notices when a detached command stops on$/.test(status.tokenLine(t.config, { detachedEndNotices: true })), true,
+      'the engine\'s notices are said with a plugin that is not loaded, as they do not come from it');
     fs.unlinkSync(path.join(t.dir, cw.UNLOADED_MARKER));
     write(path.join(t.dir, cw.YIELDED_MARKER), 'x');
     eq(/: Agent Tower turned it off beside another copy Claude Code loads\)/.test(status.pluginLine(t.config)), true, 'one turned off beside another copy says so');
