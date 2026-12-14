@@ -967,6 +967,10 @@ button.cl-skill-state:hover:not(:disabled) {
   border-color: var(--at-hairline-strong);
   background: var(--at-fill);
 }
+/* A hook's page names each fact in a column as wide as its longest name, as the panel's does. */
+.cl-hooks-box .cl-rows {
+  grid-template-columns: auto 1fr;
+}
 /* Why a hook can only be read, with a lock before it, as the panel's hook page says it. */
 .cl-hook-readonly {
   display: flex;
