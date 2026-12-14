@@ -1,0 +1,113 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The settings that turn parts of the chat page off (agentTower.chat.timestamps, .turnFigures, .replyDuration,
+ * .conversationNavigation, .userMessageEdge, .infoButton, .lowContextOutline, .chimeButton): the panel names them to the
+ * page with the view, the page puts them on its body and chat.css hides each; the chimes follow agentTower.chat.chime;
+ * and the work plan's offer and quiet pattern go into every agent's plugin settings.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const P = require('../../media/chat.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+const planOffer = require('../../src/host/plan-offer');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
+const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton'];
+
+test('each part has a setting, on by default, and the extension tells every page again when one changes', () => {
+  for (const k of [...PARTS, 'chime']) {
+    const p = PROPS[`agentTower.chat.${k}`];
+    assert.deepEqual([p && p.type, p && p.default], ['boolean', true], k);
+  }
+  const listed = /const PAGE_PARTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(INDEX);
+  assert.ok(listed, 'chat/index.js lists them');
+  assert.deepEqual(listed[1].match(/'([A-Za-z]+)'/g).map((s) => s.slice(1, -1)), PARTS);
+  assert.match(INDEX, /else if \(PAGE_PARTS\.some\(\(k\) => e\.affectsConfiguration\(`\$\{brand\.prefix\}\.\$\{k\}`\)\)\) for \(const c of chats\) c\.postView\(\);/);
+});
+
+test('the panel names the parts turned off with the view, and drops what is not a name', async () => {
+  const posted = (partsOff) => {
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
+      listModels: async () => [], respond: () => {}, view: { focus: () => false, pin: () => true, ...(partsOff ? { partsOff } : {}) } });
+    try {
+      panel.fromPage({ type: 'ready' });
+      chat.postView();
+      return panel.posted.filter((m) => m.type === 'parts').map(({ now, ...m }) => m);
+    } finally { panel.dispose(); }
+  };
+  assert.deepEqual(posted(() => ['timestamps', 'chimeButton']), [{ type: 'parts', off: ['timestamps', 'chimeButton'] }, { type: 'parts', off: ['timestamps', 'chimeButton'] }]);
+  assert.deepEqual(posted(() => ['x y', 7, 'infoButton'])[0], { type: 'parts', off: ['infoButton'] });
+  assert.deepEqual(posted(() => { throw new Error('no settings'); })[0], { type: 'parts', off: [] });
+  assert.deepEqual(posted(null)[0], { type: 'parts', off: [] });
+});
+
+test('the page puts the names on its body, and chat.css hides each part they name', () => {
+  assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
+  for (const [name, selector] of [['timestamps', '.meta .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
+    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box']]) {
+    assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);
+  }
+});
+
+/* An element with just what figuresInto uses. */
+function fakeEl(doc) {
+  const el = {
+    ownerDocument: doc, children: [], className: '', cls: new Set(),
+    classList: { add: (c) => el.cls.add(c), remove: (c) => el.cls.delete(c) },
+    set textContent(t) { el.children = t ? [{ text: String(t) }] : []; },
+    get textContent() { return el.children.map((c) => c.text != null ? c.text : c.textContent).join(''); },
+    appendChild(c) { el.children.push(c); return c; },
+    append(...cs) { for (const c of cs) el.children.push(c); },
+  };
+  return el;
+}
+const doc = { createElement: () => fakeEl(doc), createTextNode: (t) => ({ text: t }) };
+
+test("a turn's duration is a part of its own at the front of the figures, so that replyDuration can hide it", () => {
+  const el = fakeEl(doc);
+  P.figuresInto(el, { text: '9s · ctx 4% · gpt-5.5 high', durationMs: 9000 });
+  assert.deepEqual([el.children[0].className, el.children[0].textContent, el.children[1].className, el.textContent, el.cls.has('only-dur')],
+    ['dur', '9s', 'dur-sep', '9s · ctx 4% · gpt-5.5 high', false]);
+  P.figuresInto(el, { text: '12s', durationMs: 12000 });
+  assert.deepEqual([el.children.length, el.cls.has('only-dur')], [1, true], 'the duration alone: the whole figures go with it');
+  P.figuresInto(el, { text: 'ctx 4% · gpt-5.5', durationMs: 400 });
+  assert.deepEqual([el.children.length, el.textContent, el.cls.has('only-dur')], [1, 'ctx 4% · gpt-5.5', false], 'no duration under a second: the text as it is');
+});
+
+test('the chimes follow agentTower.chat.chime where it is set, and the note button sets it', () => {
+  assert.match(INDEX, /const chimeSet = \(\) => \{[\s\S]{0,400}cfg\.inspect\('chime'\)/);
+  assert.match(INDEX, /on: \(\) => \{ const set = chimeSet\(\); return set !== undefined \? set : soundOn; \}/);
+  assert.match(INDEX, /update\('chime', soundOn, vscode\.ConfigurationTarget\.Global\)/);
+  assert.match(INDEX, /affectsConfiguration\(`\$\{brand\.prefix\}\.chime`\)\) for \(const c of chats\) c\.postSound\(\)/);
+});
+
+test("the work plan's offer and quiet pattern: their settings, and the values every agent's plugin is given", () => {
+  for (const [k, type, d] of [['workPlanOfferMinTurns', 'integer', 3], ['workPlanOfferMinToolCalls', 'integer', 25], ['workPlanQuietWhenReplyMatches', 'string', '']]) {
+    const p = PROPS[`agentTower.chat.${k}`];
+    assert.deepEqual([p && p.type, p && p.default], [type, d], k);
+  }
+  const config = {};
+  const vscode = { workspace: { getConfiguration: (section) => ({ get: (k, d) => (`${section}.${k}` in config ? config[`${section}.${k}`] : d) }) } };
+  assert.deepEqual(planOffer.offerValues(vscode), { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' });
+  Object.assign(config, { 'agentTower.chat.workPlanOfferMinTurns': 0, 'agentTower.chat.workPlanOfferMinToolCalls': 2.5, 'agentTower.chat.workPlanQuietWhenReplyMatches': 7 });
+  assert.deepEqual(planOffer.offerValues(vscode), { offerMinTurns: 0, offerMinToolCalls: 25, quietWhenReplyMatches: '' }, 'a value of the wrong type keeps the default');
+  assert.equal(planOffer.affectsOffer({ affectsConfiguration: (k) => k === 'agentTower.chat.workPlanQuietWhenReplyMatches' }), true);
+  for (const f of ['claude-work-plan.js', 'work-plan.js', 'codex-work-plan.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'host', f), 'utf8');
+    assert.ok(src.includes('...planOffer.offerValues(vscode)') && src.includes('planOffer.affectsOffer(e)'), `${f} writes them and rewrites them as they change`);
+  }
+});

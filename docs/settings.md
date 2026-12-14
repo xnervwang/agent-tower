@@ -44,6 +44,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanOfferMinTurns` | `3` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanOfferMinToolCalls` | `25` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.replyImages` | `true` | [Chat pages](chat.md#settings) |
@@ -52,6 +55,15 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.focusView` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tabBarButton` | `tab` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
+| `agentTower.chat.timestamps` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.turnFigures` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyDuration` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationNavigation` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.userMessageEdge` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
 | `agentTower.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
@@ -92,9 +104,10 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Agent Tower: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes | Cmd+Shift+Esc in a [chat tab](chat.md) (Windows+Shift+Esc on Windows, Super+Shift+Esc on Linux) | [Chat pages](chat.md#commands) |
 | **Agent Tower: New Conversation** | no | The button with the OpenCode mark in an editor's title bar | [Chat pages](chat.md#commands) |
+| **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes | | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes | | [Chat pages](chat.md#commands) |
-| **New Codex Conversation** | yes | | [Chat pages](chat.md#commands) |
+| **New Codex Conversation** | yes | The button with the Codex mark in an editor's title bar, once Codex's program has been found | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |

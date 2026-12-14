@@ -6,7 +6,8 @@
 /*
  * Opening a conversation through a source (src/views.js): a window takes another window's request to open a
  * conversation when its source's `shows` says the window shows it; when no window has the conversation, the message
- * that says so has an Open it here button if the source lists `openHere` in its features.
+ * conversation opens in this window if the source lists `openHere` in its features, and is said to be open nowhere
+ * only when it cannot.
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,15 +19,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const b = boot(root, tmp, { viewOptions });
     const revealed = [], here = [];
-    b.control.state.answers.push(['is not open in any VS Code window', 'Open it here']);
+    let opens = true;
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],
-      reveal: async (id) => { revealed.push(id); return false; }, openHere: async (id, row) => { here.push([id, row.title]); return true; } });
+      reveal: async (id) => { revealed.push(id); return false; }, openHere: async (id, row) => { here.push([id, row.title]); return opens; } });
     await wait(60);
     await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w' });
     for (let i = 0; i < 100 && !here.length; i++) await wait(20);
-    eq([revealed, b.control.state.said.filter((m) => /not open in any/.test(m.message)).map((m) => [m.message, m.buttons]), here],
-      [[S], [['"Galaxy" is not open in any VS Code window on this machine.', ['Open it here']]], [[S, 'Galaxy']]],
-      'when no window has the conversation, the message offers Open it here for a source with openHere, and choosing it opens the conversation in this window');
+    const nowhere = () => b.control.state.said.filter((m) => /not open in any/.test(m.message)).map((m) => [m.message, m.buttons]);
+    eq([revealed, nowhere(), here], [[S], [], [[S, 'Galaxy']]],
+      'when no window has the conversation, a source with openHere opens it in this window at once, with nothing to answer first');
+    opens = false;
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w' });
+    for (let i = 0; i < 100 && !nowhere().length; i++) await wait(20);
+    eq(nowhere(), [['"Galaxy" is not open in any VS Code window on this machine.', []]], 'and when it cannot open it here, that it is open nowhere is said');
     b.close();
   }
   {

@@ -20,6 +20,8 @@
  *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
  *   storageDir                 the extension's storage folder for the engine's files
  *   env                        the environment the extension runs in; a program gets it with the channel's on top
+ *   onDidChangeSettings(fn)    optional (Codex's): { dispose }; fn() after the user changes one of the engine's own
+ *                              settings (codexSettings()), so that an engine in the conversation host is configured again
  *
  * Engine:
  *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
@@ -41,11 +43,14 @@
  *                              also for Codex's panel there), 'terminal', 'desktop', 'exec' (a background run) or
  *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. Claude Code and
- *                              Codex give `elsewhere`; Codex's `running` is always false, since it cannot see another
- *                              process's turn. `status` 'waiting' with `waitingFor` comes from Claude Code for a
- *                              conversation it runs, and from Codex as Codex lists the conversation (`tool` '') or, for
- *                              one not open in this window, as the work plan plugin's mark says it waits for a
- *                              permission. Codex's rows also have (src/engines/codex/session-list.js and goals.js):
+ *                              Codex give `elsewhere`. Codex's `running` is always true for a `codex exec`, and for any
+ *                              other holder true while the latest turn of the conversation has not ended; the row's
+ *                              `status` is then 'working', or 'waiting' while it waits for an approval. `status`
+ *                              'waiting' with `waitingFor` comes from Claude Code for a conversation it runs, and from
+ *                              Codex as Codex lists the conversation (`tool` '') or, for one not open in this window, as
+ *                              the work plan plugin's mark says it waits for a permission, `tool` then the name Codex's
+ *                              hooks give the tool: Bash, write_stdin, request_permissions or mcp__<server>__<tool>.
+ *                              Codex's rows also have (src/engines/codex/session-list.js and goals.js):
  *                                kind       'user', 'subagent' (its title the nickname Codex gave it) or 'background'
  *                                           (`codex exec`, and the threads Codex starts on its own to review an
  *                                           approval request, compact or review)
@@ -57,12 +62,22 @@
  *                                unseen     true while Codex holds the conversation as marked unread
  *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
  *                                           for the first time waits a little for it
+ *                                hover      lines for the row's hover, at most 6 of at most 200 characters, each saying
+ *                                           what still runs for it: "A sub-agent is still running:", "A background
+ *                                           command is still running:", "A command it detached is still running:" or
+ *                                           "A codex exec it started is still running:", then its name or the first
+ *                                           line of its command
+ *                                leftRunning  { detached, codexExec }, for one not open in this window: how many
+ *                                           commands it detached and `codex exec` runs it started still run
  *                              opts, when given, is { folders }: the folders whose conversations the caller wants,
  *                              which an engine that lists only its newest conversations lists in full
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
  *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
  *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
- *                              it then.
+ *                              it then. Codex's fn({ sessionId }) comes at once (changes within 150 ms go as one) when
+ *                              Codex makes or removes the conversation's lock file, and when what one not open here left
+ *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
+ *                              change, which it looks at every few seconds.
  *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary? }, `model`
  *                              without the engine's prefix and `channel` a name from ctx.channels(). The program may
  *                              start only when the first message is sent. `temporary` true starts a temporary
@@ -118,6 +133,15 @@
  *                              plugin, then the lines of the engine's other parts. It starts nothing unless opts.start
  *                              is true, which starts the default channel's app-server first. Called as a method of the
  *                              engine.
+ *   protocolCheck()            optional (Codex): { checked, channels: [{ channel, version, checked }] }, `checked` the
+ *                              Codex version its protocol was checked against, and for each app-server started the
+ *                              version it reported ('' when it said none) and whether that is the checked one
+ *   contextWindowsKept(contextWindow?)   optional (Codex): Promise of [{ sessionId, title, model, window, next, reported }],
+ *                              the open conversations whose context window Codex loaded them with differs from the one
+ *                              the settings give now: `window` the model_context_window they were loaded with, `next` the
+ *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
+ *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
+ *                              window has it; without it the engine reads its own settings
  *   forkBefore(id, messageId)  optional, with canForkBefore(): a new conversation with the history before the typed
  *                              message `messageId` (a userMessage event's messageId); resolves to it, with id and cwd
  *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
@@ -173,8 +197,8 @@
  *
  *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
  *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the
- *   conversation's fields (title, status, waitingTool, waitingKind, lastUserAt, lastReplyAt, cwd, getModel(),
- *   options(), commands(), attachments()), read after each event. A permission request or a question stays open with
+ *   conversation's fields (title, status, waitingTool, waitingKind, turnRunning where it has one, lastUserAt,
+ *   lastReplyAt, cwd, getModel(), options(), commands(), attachments()), read after each event. A permission request or a question stays open with
  *   no window attached, without a time limit, until respondPermission() or respondQuestion() answers it; the first
  *   answer wins, and a later one gets false.
  *
@@ -253,7 +277,9 @@
  *     label: string, rules: string[], directories: string[], mode?: string,
  *     destination: string, where: string, file: string
  *   },
- *   choices?: Array<{ id: string, label: string, description?: string }>
+ *   choices?: Array<{ id: string, label: string, description?: string }>,
+ *   heading?: string,
+ *   title?: string
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -263,14 +289,19 @@
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
  * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and
  * a page may leave that choice out.
- * `cwd`, from Codex, is the folder of the command it asks about.
+ * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
+ * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
- * `id` is what respondPermission() takes in place of a decision, `label` the answer in words, `description` a line more,
- * such as that Codex keeps the rule in its own settings. A file change has four: accept, acceptForSession, decline
- * (Codex carries on) and cancel (the turn stops). A command has those Codex lists, when it lists them; else, when Codex
- * proposes a rule, the four with each rule between acceptForSession and decline, a rule being that later commands
- * starting the same way run without asking, or that a host is always allowed or blocked. Without `choices`, the three
- * decisions are all there is.
+ * `id` is what respondPermission() takes in place of a decision, `label` the answer in words, `description` a line more
+ * for its hover, such as that Codex keeps the rule in its own settings. A file change has four: accept,
+ * acceptForSession, decline (Codex carries on) and cancel (the turn stops). A command has those Codex lists, when it
+ * lists them, and else the same four, with each rule Codex proposes between acceptForSession and decline, a rule being
+ * that later commands starting the same way run without asking, or that a host is always allowed or blocked. A request
+ * for permissions (network access, folders to read or write) has three: allowOnce, allowSession and deny. Without
+ * `choices`, the three decisions are all there is.
+ * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
+ * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
+ * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -301,6 +332,13 @@
  *                    agent compacts, with `compactSource` 'limit' when config.toml's model_auto_compact_token_limit sets
  *                    it and 'window' when it is the share of the model's window Codex compacts at. After a compaction,
  *                    `contextUsed` is the compacted context.
+ *                    Codex's `contextWindowFrom` says where the window came from: { kind: 'setting' | 'config' |
+ *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
+ *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
+ *                    has none.
+ *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
+ *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
+ *                    the conversation waits with no turn running (Conversation.turnRunning false).
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -313,7 +351,10 @@
  *                    conversation that started it.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
- *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
+ *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
+ *                    each { const, title, description? }, in place of `enum`. A property named `<key>_custom` is the
+ *                    free answer of property `<key>` ("No, and tell Codex what to do differently" in Codex's): it is
+ *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
  *                    conversation stays 'working' meanwhile. Its `approval` marks one asking to approve an MCP tool's
@@ -333,7 +374,10 @@
  *                    earlier one replaces it, so an item that changes (`status` running, then done or failed) stays one
  *                    row. The page draws every kind it has no drawing of its own for as a plain row; agents list the
  *                    kinds worth a drawing of their own with the page's owners. Codex's engine sends them
- *                    (src/engines/codex/native.js).
+ *                    (src/engines/codex/native.js). Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
+ *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
+ *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
+ *                    comes for it.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string } |
@@ -348,8 +392,9 @@
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
- *     compactAt?: number, compactSource?: 'limit' | 'window' } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError } |
+ *     compactAt?: number, compactSource?: 'limit' | 'window',
+ *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string } } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question' } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -446,13 +491,20 @@
  *                    agents: [{ name, tokens }] }. `autoCompactAt` is the token count at which the agent compacts, 0
  *                    when it does not; 'deferred' categories are not loaded and not counted. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
+ *   turnRunning      optional (Codex): true while a turn runs or waits for an answer to one of its requests. With
+ *                    `status` 'waiting' and `waitingKind` 'question' it is false while the conversation waits only for
+ *                    the answer to questions its reply left (turnEnd.waitingFor), which needs no process kept for it.
+ *   parent, readOnly optional (Codex, among its remoteFields): parent() is { id, title } of the conversation that started
+ *                    this one when it is a subagent (`title` '' when not known), else null. readOnly() is '' when the
+ *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
+ *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
  *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question',
+ *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[] }): Promise<AgentEvent | null>,
@@ -481,6 +533,8 @@
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,
  *   clearGoal?(): Promise<boolean>,
+ *   parent?(): { id: string, title: string } | null,
+ *   readOnly?(): string,
  *   dispose(): void
  * }} Conversation
  */

@@ -10,6 +10,8 @@
  *   "ask"          asks for a permission and ends the turn once it is answered
  *   "stream <n>"   sends n text deltas 20 ms apart
  *   "pend"         ends with a `pending` event of one timer; "unpend" with an empty one
+ *   "askreply"     ends with an empty `pending` event, its reply leaving a question: the turn ends with waitingFor
+ *                  'question', and the conversation waits for the answer with turnRunning false
  *   "call <json>"  a toolCall event of { name, input } as the JSON gives them, as an agent reports a call it makes
  *   anything else  one reply naming the text
  *
@@ -46,7 +48,8 @@ function createFakeEngine({ reportsPending = true } = {}) {
       send(text) {
         const turnId = `t${++n}`;
         return (async () => {
-          c.status = 'working';
+          c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
+          if (c.turnRunning === false) c.turnRunning = true;
           emit({ type: 'turnStart', turnId, at: Date.now() });
           emit({ type: 'userMessage', text, at: Date.now() });
           if (!c.title) { c.title = text; rec.title = text; emit({ type: 'title', title: text }); }
@@ -65,6 +68,14 @@ function createFakeEngine({ reportsPending = true } = {}) {
             emit({ type: 'pending', items: [{ kind: 'timer', until: Date.now() + 3600000, label: 'wake up' }] });
           } else if (cmd === 'unpend') {
             emit({ type: 'pending', items: [] });
+          } else if (cmd === 'askreply') {
+            emit({ type: 'text', delta: 'Which database?' });
+            emit({ type: 'pending', items: [] });
+            c.status = 'waiting'; c.waitingTool = 'question'; c.waitingKind = 'question'; c.turnRunning = false;
+            c.lastReplyAt = Date.now();
+            const ended = { type: 'turnEnd', turnId, reason: 'endTurn', waitingFor: 'question', at: Date.now() };
+            emit(ended);
+            return ended;
           } else if (cmd.startsWith('call ')) {
             const call = JSON.parse(cmd.slice(5));
             emit({ type: 'toolCall', id: `call${n}`, name: call.name, input: call.input || {}, at: Date.now() });

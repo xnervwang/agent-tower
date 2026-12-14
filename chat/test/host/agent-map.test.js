@@ -112,7 +112,7 @@ test('a goal, a wake-up or a codex exec alone shows the map, each in a field of 
   const g = mapOf(snap({ title: 'Parser fix' }), null, { goal: goal() });
   assert.equal(g.shown, true);
   assert.deepEqual(g.goal, { key: 'goal', kind: 'goal', status: 'active', objective: 'Make the parser pass every test\nthen tidy up', tokensUsed: 12345,
-    tokenBudget: 50000, actions: ['pause', 'clear'] });
+    tokenBudget: 50000, timeUsedSeconds: 60, updatedAt: T0 + 1, actions: ['pause', 'clear'] });
   assert.deepEqual(Object.keys(g), ['type', 'shown', 'me', 'background', 'detached', 'runs', 'subagents', 'goal']);
   const w = mapOf(snap(), null, { wakeups: [wakeup()] });
   assert.deepEqual(w.wakeups, [{ key: `wakeup:${THREAD}`, kind: 'wakeup', id: THREAD, prompt: 'Check the build\nand report', everyMinutes: 10,
@@ -135,7 +135,7 @@ test('the goal: its budget is 0 without one, only the actions the buttons know a
   const done = mapOf(snap(), null, { goal: goal({ status: 'complete', actions: ['clear'] }) });
   assert.deepEqual([done.shown, done.goal.status, done.goal.actions], [true, 'complete', ['clear']]);
   const odd = mapOf(snap(), null, { goal: { status: 7, objective: null, tokensUsed: 'x', actions: 'pause' } }).goal;
-  assert.deepEqual(odd, { key: 'goal', kind: 'goal', status: '7', objective: '', tokensUsed: 0, tokenBudget: 0, actions: [] });
+  assert.deepEqual(odd, { key: 'goal', kind: 'goal', status: '7', objective: '', tokensUsed: 0, tokenBudget: 0, timeUsedSeconds: 0, updatedAt: 0, actions: [] });
   assert.equal(mapOf(snap(), null, { goal: goal({ objective: 'y'.repeat(20000) }) }).goal.objective.length, 10000);
   assert.equal(mapOf(snap(), null, { goal: 'active' }), NO_MAP, 'a goal is an object');
 });

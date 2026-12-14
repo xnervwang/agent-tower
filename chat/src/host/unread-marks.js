@@ -14,6 +14,7 @@
  *     has(id)                      whether its tab shows the envelope for the mark
  *     tabsChanged()                called when the tabs or the group in front change
  *     forget(id)                   its last tab closed
+ *     clear(id)                    the user marked it read elsewhere, as in the session list
  *     onDidChange(fn)              fn({ sessionId }) after a mark is set or cleared
  *
  *   chosen(arg, selected, of)      the conversations a command acts on: those of all the selected tabs when the
@@ -54,6 +55,7 @@ function createUnreadMarks({ front } = {}) {
       }
     },
     forget(id) { if (marks.delete(id)) fire(id); },
+    clear(id) { if (marks.delete(id)) fire(id); },
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     dispose() { marks.clear(); listeners.clear(); },
   };

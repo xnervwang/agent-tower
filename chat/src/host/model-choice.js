@@ -54,6 +54,7 @@ function withModelChoice(inner, deps) {
     get status() { return inner.status; },
     get waitingTool() { return inner.waitingTool; },
     get waitingKind() { return inner.waitingKind || ''; },
+    get turnRunning() { return inner.turnRunning; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
     /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of

@@ -305,3 +305,13 @@ test('plan members: planPath and planNotice from deps, and brief listed only whi
   assert.deepStrictEqual(broken.features, ['shows', 'shownIn', 'openHere']);
   assert.strictEqual(broken.planNotice(), null);
 });
+
+test("the list's read and unread marks of this source's conversations reach the window's tabs (seenInList), then the session source", async () => {
+  const told = [], noted = [];
+  const sessions = { noteSeen: async (ids, seen) => { noted.push([ids, seen]); }, listSessions: async () => [], sessionActions: [] };
+  const { source } = make(fakeManager(), { sessions, seenInList: (ids, seen) => told.push([ids, seen]), isOwn: (id) => id !== 'other_1' });
+  await source.noteSeen(['ses_a', 'other_1'], true);
+  await source.noteSeen(['ses_b'], false);
+  assert.deepStrictEqual(told, [[['ses_a'], true], [['ses_b'], false]]);
+  assert.deepStrictEqual(noted, [[['ses_a', 'other_1'], true], [['ses_b'], false]], 'the session source still gets them as before');
+});

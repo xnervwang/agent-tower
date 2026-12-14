@@ -265,5 +265,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await b.control.state.handlers['agentTower.answerQuestionOf']({ sourceId: 7 });
   eq(b.control.state.said.filter((m) => /That conversation's plan has no question/.test(m.message)).length, 1,
     'a conversation with no question says so, and a target with unusable ids does nothing');
+  /* A source whose plan folder moves after it registered, as Codex's does when Agent Tower takes its work plan plugin
+     over. */
+  {
+    const firstDir = tmp('moving-plans-first'), laterDir = tmp('moving-plans-later');
+    const M = 'cccccccc-0000-4000-8000-000000000003';
+    let dir = firstDir;
+    const listeners = new Set();
+    b.api.registerSource({ protocol: 1, id: 'moving', label: 'Moving', planPath: (id) => path.join(dir, id + '.json'), planDir: () => dir,
+      onDidChangeConversations: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+      listConversations: async () => [{ sessionId: M, title: 'Moves its plans', cwd: ws, state: 'idle', running: true }] });
+    await wait(120);
+    const heard = [];
+    const sub2 = b.api.onDidChangePlanSummary((e) => heard.push([e.sourceId, e.sessionId]));
+    const before = b.api.planSummary('moving', M);
+    dir = laterDir;
+    for (const fn of [...listeners]) fn();
+    await wait(60);
+    write(laterDir, M, { nodes: [row('Pick the rule', 'waiting', { waitingOn: 'user', question: 'Which rule?' })] });
+    const on = (d) => b.control.state.watchers.filter((w) => !w.disposed && w.pattern && w.pattern.base && w.pattern.base.fsPath === d);
+    for (const w of on(laterDir)) w.fire('change', b.vscode.Uri.file(path.join(laterDir, M + '.json')));
+    const moving = () => heard.filter(([sourceId]) => sourceId === 'moving');
+    await until(() => moving().length);
+    const s = b.api.planSummary('moving', M);
+    eq([before, on(firstDir).length, on(laterDir).length, moving(), s && s.questions], [null, 0, 1, [['moving', M]], 1],
+      'a source whose plan folder moves after it registered is watched in its new folder from its next change of conversations, and a plan written there fires at once');
+    sub2.dispose();
+  }
   b.close();
 };

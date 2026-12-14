@@ -100,7 +100,11 @@ function create() {
     const buttons = rest.filter((b) => typeof b === 'string');
     const m = typeof raw === 'string' ? /^\[([^\]]+)\] /.exec(raw) : null;
     const message = m ? raw.slice(m[0].length) : raw;
-    state.said.push({ kind, message, buttons, stamp: m ? m[1] : '' });
+    const entry = { kind, message, buttons, stamp: m ? m[1] : '' };
+    /* A dialog's options, kept out of the entry's own fields so that checks comparing whole entries are unchanged. */
+    const opts = rest.find((b) => b && typeof b === 'object' && !Array.isArray(b));
+    Object.defineProperty(entry, 'options', { value: opts || null, enumerable: false });
+    state.said.push(entry);
     for (const [match, pick] of state.answers) if (String(message).includes(match)) return pick;
     return undefined;
   };
