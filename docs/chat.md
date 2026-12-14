@@ -110,7 +110,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | A suggestion card | A connector or plugin Codex suggests, with why. Its button opens the page where you connect or install it; **Continue** tells Codex you did, **Not now** that you did not |
 | **Usage & billing** in Codex Settings | With a ChatGPT sign-in, what each limit has left and when it resets, the plan with **View plans**, the credits, the usage resets with **Use reset**, and Codex's token counts. The charts and histories of ChatGPT's website are not here |
 
-With `agentTower.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
+If `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to one of Agent Tower's own chat pages, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
 ## Choose how each program starts
 
