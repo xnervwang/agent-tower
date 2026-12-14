@@ -100,6 +100,8 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Archive Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page | [Chat pages](chat.md#commands) |
+| **Set Goal...** | yes, with a chat tab in front | `/goal <objective>` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Resume Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Clear Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |

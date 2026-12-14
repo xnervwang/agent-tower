@@ -279,13 +279,20 @@ def remind_how(path):
 # What Claude Code sets CLAUDE_CODE_ENTRYPOINT to, in its own environment and so in its hooks', when the conversation runs
 # in the VS Code panel. The terminal and `claude -p` set other values, and nothing there draws a reply's images.
 PANEL_ENTRYPOINT = "claude-vscode"
+# A chat page that starts the program itself (Agent Plus's Claude Code engine) cannot set the panel's entry point, which
+# also tells Claude Code what kind of run it is; it names the conversation it shows here instead. Only that conversation
+# counts: a `claude -p` the conversation runs from its Bash tool inherits the variable but has a session of its own.
+PANEL_SESSION_VAR = "AGENT_WORK_PLAN_PANEL_SESSION"
 # in_panel() can give a conversation a different answer later: one resumed in a terminal is no longer in the panel.
 PANEL_FIXED = False
 
 
 def in_panel(payload):
-    """Whether the conversation runs in Claude Code's VS Code panel."""
-    return os.environ.get("CLAUDE_CODE_ENTRYPOINT") == PANEL_ENTRYPOINT
+    """Whether the conversation runs in Claude Code's VS Code panel, or in a chat page that shows it."""
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == PANEL_ENTRYPOINT:
+        return True
+    shown = os.environ.get(PANEL_SESSION_VAR, "").strip()
+    return bool(shown) and shown == str(payload.get("session_id") or "").strip()
 
 
 def scratch_dir(payload):

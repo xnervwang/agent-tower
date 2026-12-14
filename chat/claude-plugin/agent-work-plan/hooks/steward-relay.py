@@ -165,6 +165,12 @@ for the user to approve a tool or answer a question. For --close, it closes the 
 that shows it. --resume applies only when no VS Code window shows the conversation, and Agent Plus opens it in a window
 whose session list includes it. A rename, close or resume request carries "source", the key's source id.
 
+While Claude Code Plus is not installed, Agent Plus keeps the supervisors' table (steward_table.supervisors_dir(), with
+its relay folder and window entries), and the VS Code window that shows the steward carries out every request through
+the conversations' sources, a Claude Code conversation's included. Each request this script writes then carries the
+caller, "command" as `via` and the call (stamped()), and that window has the steward's own extension confirm the call
+through Agent Plus's confirmRequest() instead of reading the steward's transcript.
+
 A plain message, --rename, --take, --drop, --all, --new, --take-lead, --hand-over and --model go through the shared
 functions in supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the
 checks above, write the request with the caller's key, "command" as `via` and the call as given, and wait for the
@@ -257,6 +263,25 @@ CWD = re.compile(r'"cwd":"((?:[^"\\]|\\.)*)"')
 
 
 windows = steward_table.open_windows
+SCRIPT = "steward-relay.py"
+
+
+def folders(given):
+    """(the folder of Claude Code's plans, the folder of the supervisors' table, its relay folder and window entries).
+    `given` is the plugin data directory named on the command line, "" when none was."""
+    plans = claude_data.followed(given) if given else steward_table.claude_plans()
+    return plans, steward_table.supervisors_dir(plans)
+
+
+def stamped(request, me, text, **fields):
+    """`request` with the caller, "command" as `via` and the call it came from, as supervising.py writes them: while
+    Agent Plus keeps the supervisors' table, it asks the caller's own extension, through confirmRequest() with the
+    request's action as the kind, whether the conversation ran this command (Agent Plus's docs/protocol.md, "Supervisor
+    request kinds"). `fields` are the ones that kind has, each always given."""
+    call = {"tool": SCRIPT, "text": text}
+    call.update(fields)
+    request.update({"caller": me, "via": "command", "call": call})
+    return request
 
 
 def window_lines(found):
@@ -449,7 +474,7 @@ def archive(args):
     if any(a in FLAGS + MODIFIERS + VALUED for a in rest):
         print(USAGE)
         return 2
-    data = claude_data.followed(rest.pop() if rest and os.path.isabs(rest[-1]) else A.FALLBACK)
+    data, sup = folders(rest.pop() if rest and os.path.isabs(rest[-1]) else "")
     names = rest or (read_input().split() if not sys.stdin.isatty() else [])
     ids = []
     for n in names:
@@ -472,7 +497,7 @@ def archive(args):
     if not SESSION_NAME.match(steward):
         print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
         return 1
-    table = stewards_table(data)
+    table = stewards_table(sup)
     refused = [(sid, not_lead(table, steward.lower(), sid)) for sid in ids]
     for sid, why in refused:
         if why:
@@ -481,12 +506,12 @@ def archive(args):
     ids = [sid for sid, why in refused if not why]
     if not ids:
         return 1
-    directory = os.path.join(data, RELAY_DIR)
+    directory = os.path.join(sup, RELAY_DIR)
     rid = str(uuid.uuid4())
-    request_file, result = write_request(directory, {
+    request_file, result = write_request(directory, stamped({
         "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": steward.lower(),
         "term": steward_table.term_of(table, ids[0]), "terms": {sid: steward_table.term_of(table, sid) for sid in ids},
-        "at": int(time.time() * 1000)})
+        "at": int(time.time() * 1000)}, steward.lower(), "", ids=" ".join(ids)))
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -516,7 +541,7 @@ def archive(args):
     try:
         os.remove(request_file)
         print("Not done: no VS Code window showing this supervisor conversation took the request."
-              + old_build(data, steward.lower()))
+              + old_build(sup, steward.lower()))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -555,7 +580,7 @@ def transfer(args):
     if any(a in FLAGS + MODIFIERS + VALUED for a in rest) or not rest:
         print(USAGE)
         return 2
-    data = claude_data.followed(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else A.FALLBACK)
+    data, sup = folders(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else "")
     target = steward_table.managed_id(rest[0])
     if not target or steward_table.is_other(target):
         print("Not done: %s is not a Claude Code session id; only a Claude Code conversation can be a supervisor." % rest[0])
@@ -590,7 +615,7 @@ def transfer(args):
     if len(keys) > TRANSFER_MAX:
         print("Not done: %d conversations were named; give at most %d at a time." % (len(keys), TRANSFER_MAX))
         return 1
-    table = stewards_table(data)
+    table = stewards_table(sup)
     if auto and target not in table:
         print("Not done: %s is not a supervisor." % target)
         return 1
@@ -611,7 +636,7 @@ def transfer(args):
     keys = [key for key, why in refused if not why]
     if not keys:
         return 1
-    directory = os.path.join(data, RELAY_DIR)
+    directory = os.path.join(sup, RELAY_DIR)
     request_file, result = write_request(directory, {
         "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "text": "", "steward": me,
         "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000),
@@ -650,7 +675,7 @@ def transfer(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
+        print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -672,7 +697,7 @@ def model(args):
             rest.append(a)
         i += 1
     # A model id is never an absolute path, so one last is the plugin data directory.
-    data = claude_data.followed(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else A.FALLBACK)
+    data = folders(rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else "")[0]
     if any(a in FLAGS + MODIFIERS + VALUED for a in rest) or len(rest) != 2:
         print(USAGE)
         return 2
@@ -705,7 +730,7 @@ def suggest_title(args):
         print(USAGE)
         return 2
     key = steward_table.managed_id(rest[0])
-    data = claude_data.followed(rest[1] if len(rest) == 2 else A.FALLBACK)
+    data, sup = folders(rest[1] if len(rest) == 2 else "")
     if not key:
         print("Not done: %s is neither a Claude Code session id nor a key." % rest[0])
         return 1
@@ -717,7 +742,7 @@ def suggest_title(args):
         print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
         return 1
     me = steward.lower()
-    table = stewards_table(data)
+    table = stewards_table(sup)
     if not steward_table.manages(table, me, key):
         print('Not done: %s is not on your list.' % ('"%s" (%s)' % (title(table, key), key) if title(table, key) != key else key))
         return 1
@@ -805,7 +830,7 @@ def main(argv):
             rest.append(a)
         i += 1
     if listing:
-        for line in window_lines(windows(claude_data.followed(rest[0] if rest else A.FALLBACK))):
+        for line in window_lines(windows(folders(rest[0] if rest else "")[1])):
             print(line)
         return 0
     handing = action == "--handoff"
@@ -852,11 +877,14 @@ def main(argv):
     if naming and not target:
         print("Not done: no conversation was named.")
         return 1
-    data = claude_data.followed(rest[1] if len(rest) > 1 else A.FALLBACK)
+    data, sup = folders(rest[1] if len(rest) > 1 else "")
+    # While Agent Plus keeps the table, its windows open and close a Claude Code conversation through the conversation's
+    # source, as they do another agent's, and confirm every request with the caller's own extension.
+    agent_plus = bool(claude_data.kept_by_agent_plus())
     if action in SHARED:
         return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
     target = target if opening else "" if handing else steward_table.managed_id(target)
-    table = stewards_table(data)
+    table = stewards_table(sup)
     cwd, found = "", []
     if not opening and not handing:
         refused = not_lead(table, me, target)
@@ -864,14 +892,14 @@ def main(argv):
             print("Not done: %s" % refused)
             return 1
     # Agent Plus finds the window that can open another agent's conversation.
-    if resuming and not other:
-        found = windows(data)
-        said, cwd = resume_check(data, target, table, found)
+    if resuming and not other and not agent_plus:
+        found = windows(sup)
+        said, cwd = resume_check(sup, target, table, found)
         if said:
             print("\n".join(said))
             return 1
     elif handing:
-        said, target = handoff_check(data, me, table)
+        said, target = handoff_check(sup, me, table)
         if said:
             print(said)
             return 1
@@ -882,17 +910,19 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if drafting:
         request["row"] = row
-    if other and action in ("--close", "--resume"):
+    if (other or agent_plus) and action in ("--close", "--resume"):
         request["source"] = steward_table.parse(target)[0]
     if confirmed:
         request["confirmed"] = True
     if temporary:
         request["temp"] = True
-    directory = os.path.join(data, RELAY_DIR)
+    stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": {"folder": target, "temp": temporary},
+                                  "--resume": {"to": target}, "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
+    directory = os.path.join(sup, RELAY_DIR)
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
     deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening
-                              else OTHER_WAIT_SECONDS if other else WAIT_SECONDS)
+                              else OTHER_WAIT_SECONDS if other or agent_plus else WAIT_SECONDS)
     while time.time() < deadline:
         if os.path.exists(result):
             try:
@@ -910,8 +940,8 @@ def main(argv):
             if resuming:
                 # `found` was read before the wait, so a window opened during it is looked for again.
                 named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
-                name = "" if other else named(found) or named(windows(data))
-                line, done = resume_said(r, name, text, other)
+                name = "" if other or agent_plus else named(found) or named(windows(sup))
+                line, done = resume_said(r, name, text, other or agent_plus)
                 print(line)
                 return 0 if done else 1
             if handing:
@@ -949,26 +979,29 @@ def main(argv):
             print("Not done: no VS Code window whose first folder is that folder took the request. Run --windows to see the "
                   "open ones.")
         elif other or drafting:
-            print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
+            print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
+        elif agent_plus:
+            print("Not done: no VS Code window showing this supervisor conversation took the request. Agent Plus carries "
+                  "out a supervisor's requests in the window that shows it.")
         elif resuming:
             print("Not done: no VS Code window whose first folder is its folder, %s, took the request. The open windows:" % cwd)
-            for line in window_lines(windows(data)):
+            for line in window_lines(windows(sup)):
                 print("  " + line)
         elif handing:
-            print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(data, target)
+            print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(sup, target)
                   + NOT_HANDED)
         else:
-            older = old_build(data, target)
+            older = old_build(sup, target)
             print("Not done: no VS Code window that shows that conversation took the request."
                   + (older or " If no window has it open, --resume opens it."))
     except OSError:
-        if resuming and other:
+        if resuming and (other or agent_plus):
             print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Plus is "
                   "opening the conversation; a long one can take a few minutes to load, and %s. Check later with "
                   "steward-peek.py %s whether it is open." % ("the message is sent once it has" if text else "nothing more is needed", target))
         elif resuming:
             taker = taken_by(directory, rid)
-            name = next((w.get("name") or "(untitled)" for w in windows(data) if str(w.get("pid")) == taker), "")
+            name = next((w.get("name") or "(untitled)" for w in windows(sup) if str(w.get("pid")) == taker), "")
             print('Still opening: %s took the request and is opening the conversation; a long one can take a few minutes '
                   "to load, and %s. Check later with --windows that a window shows it."
                   % ('the VS Code window "%s"' % name if name else "a VS Code window",

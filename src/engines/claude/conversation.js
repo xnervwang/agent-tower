@@ -48,7 +48,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
@@ -422,7 +422,7 @@ function createConversation(opts) {
       const so = await sessions.costSoFar(transcript());
       if (typeof so === 'number') mapper.state.costSoFar = so;
     }
-    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
+    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     stderr = '';
     started = l.command;
