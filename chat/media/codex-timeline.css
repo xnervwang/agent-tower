@@ -101,9 +101,9 @@ body.cx-tl #log .tool.cx-call:hover .tool-summary {
   }
 }
 
-/* The images a turn looked at are one gallery, as Codex's page shows them under "Viewed N images": side by side
-   under a line down their left, 4px apart, each at most 80px high with round corners, scrolling sideways when they do
-   not fit; a click on the row folds them. The other images' rows are put away, their images in the gallery. */
+/* The images a turn looked at are one gallery, as Codex's page shows them under "Viewed N images": 12px under it, side
+   by side under a line down their left, 4px apart, each at most 80px high with round corners, scrolling sideways when
+   they do not fit; a click on the row folds them. The other images' rows are put away, their images in the gallery. */
 body.cx-tl #log .tool.cx-gallery-more {
   display: none !important;
 }
@@ -133,7 +133,7 @@ body.cx-tl #log .tool.cx-gallery-more {
 .cx-gallery-line {
   position: relative;
   min-width: 0;
-  margin: 4px 0 0 7px;
+  margin: 12px 0 0 7px;
   padding-left: 16px;
 }
 .cx-gallery-line::before {

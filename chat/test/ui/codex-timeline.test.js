@@ -1150,6 +1150,7 @@ test("the images a turn looked at are one gallery after the group they came in, 
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-gallery-more \{\n  display: none !important;/);
   assert.match(CSS, /\.cx-gallery-strip \{\n  display: flex;\n  align-items: flex-start;\n  gap: 4px;/, '4px apart');
   assert.match(CSS, /max-height: 80px;\n  margin: 0;\n  border-radius: 12px;/, 'at most 80px high, with round corners');
+  assert.match(CSS, /\.cx-gallery-line \{\n  position: relative;\n  min-width: 0;\n  margin: 12px 0 0 7px;/, '12px under the row');
 });
 
 test("a skill is a folder under .codex/skills, .agents/skills or a plugin's, as Codex's page finds it; any other SKILL.md is a file read", () => {
