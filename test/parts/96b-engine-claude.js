@@ -219,8 +219,9 @@ function fakeProgram() {
       }
       return interruptedEnd();
     }
-    if (text === 'pause') {
-      await sleep(1500);
+    /* A turn that takes a while to answer; `pause long` gives a loaded machine more time to send the next message. */
+    if (text === 'pause' || text === 'pause long') {
+      await sleep(text === 'pause long' ? 4000 : 1500);
       streamText(msgId, 0, 'paused');
       call(msgId, 'end_turn');
       return result();
@@ -875,6 +876,12 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     eq([away, S.placeOf({ ...away, cwd: '' }).label], [{ pid: 999998, kind: 'interactive', entrypoint: 'cli', machine: true }, 'another machine sharing this home folder'],
       'a record of another machine sharing the home folder counts as open there, whether or not its pid runs here');
     fs.rmSync(path.join(sessionsDir, '999998.json'));
+    const P = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const parents = { 300: 200, 200: 100, 100: 1 };
+    const parent = (p) => parents[p] || 0;
+    eq([P.descendsFrom(300, [100], { parent }), P.descendsFrom(300, [400], { parent }), P.descendsFrom(300, [], { parent }), P.descendsFrom(process.pid, [process.ppid])],
+      [true, false, false, true], 'a process the engine started, or one it started in turn (a wrapper script\'s claude), is told by its parents');
+    eq(S.openElsewhere(A, { env, ownPids: [process.ppid] }), null, 'a conversation whose program is a child of a process the engine started is not open elsewhere');
     fs.writeFileSync(path.join(sessionsDir, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: A, procStart: '1234', kind: 'interactive', entrypoint: 'claude-vscode' }));
     eq([!!S.openElsewhere(A, { env, start: () => '1234' }), S.openElsewhere(A, { env, start: () => '98765' }), !!S.openElsewhere(A, { env, start: () => '' })], [true, null, true],
       'a live process whose start time is not the one its record names is a later process given the same pid, and the conversation is not open in it; where the start time cannot be read, the pid decides');
@@ -1346,16 +1353,17 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     {
       const n = events.length;
       const t0 = Date.now();
-      const p1 = c.send('pause');
+      const p1 = c.send('pause long');
       const p2 = c.send('later');
       const end1 = await withTimeout(p1, 20000, 'the turn that runs');
       const ended1 = Date.now();
       const end2 = await withTimeout(p2, 20000, 'the message that waited');
-      const got = records().filter((r) => r.received === 'later' && r.at >= t0).pop();
+      const gotAll = records().filter((r) => r.received === 'later' && r.at >= t0);
+      const got = gotAll[0];
       const evs = since(n);
       const named = evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ');
-      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named],
-        ['endTurn', 'endTurn', true, true, ['turnStart', 'user:pause', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true],
+      eq([end1.reason, end2.reason, end1.turnId !== end2.turnId, !!got && got.at < ended1, gotAll.length, shape(evs), evs.filter((e) => e.type === 'turnStart').map((e) => !!e.unsolicited), named],
+        ['endTurn', 'endTurn', true, true, 1, ['turnStart', 'user:pause long', 'turnEnd', 'turnStart', 'user:later', 'turnEnd'], [false, false], true],
         'a message sent while the model writes reaches the program before the turn ends; the program begins the next turn with it, and send() ends with that turn; each turn is named after the uuid of the message that began it');
     }
 
@@ -1389,6 +1397,65 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
   await wait(300);
   eq(c.running(), false, 'dispose() ends the engine\'s processes');
+
+  /* A copy made from before a message, and a rewind to before one, the conversation only */
+  {
+    const sid = '66666666-6666-4666-8666-666666666666';
+    const u = (n) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+    const proj = path.join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(proj, { recursive: true });
+    const file = path.join(proj, `${sid}.jsonl`);
+    const typed = (n, parent, text, t) => JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, uuid: u(n), parentUuid: parent ? u(parent) : null, timestamp: `2026-12-01T09:0${t}:00.000Z`, cwd, sessionId: sid });
+    const said = (n, parent, text, t) => JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text }] }, uuid: u(n), parentUuid: u(parent), timestamp: `2026-12-01T09:0${t}:05.000Z`, cwd, sessionId: sid });
+    const shown = async (c) => (await c.history()).filter((x) => x.type === 'userMessage').map((x) => x.text);
+    /* ONE, then TWO; a rewind to before TWO and FOUR sent after it: FOUR has TWO's parent, so TWO's branch is left. */
+    fs.writeFileSync(file, [typed(1, 0, 'ONE', 1), said(2, 1, 'one', 1), typed(3, 2, 'TWO', 2), said(4, 3, 'two', 2)].join('\n') + '\n');
+    const H = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
+    const branched = path.join(proj, 'branched.jsonl');
+    fs.writeFileSync(branched, [typed(1, 0, 'ONE', 1), said(2, 1, 'one', 1), typed(3, 2, 'TWO', 2), said(4, 3, 'two', 2), typed(5, 2, 'FOUR', 4), said(6, 5, 'four', 4)].join('\n') + '\n');
+    const texts = async (opts) => (await H.historyOf(branched, opts)).filter((x) => x.type === 'userMessage').map((x) => x.text);
+    eq([await texts(), await texts({ upTo: u(5) }), (await H.userMessagesOf(branched)).map((m) => m.text)], [['ONE', 'FOUR'], ['ONE'], ['ONE', 'FOUR']],
+      'a transcript a rewind branched replays the branch it went on with, and upTo ends the replay before that record');
+    const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
+    eq([L.argsFor({ session: { fork: sid, id: u(99), at: u(2) } }).slice(-7), L.argsFor({ session: { resume: sid, at: u(2) } }).slice(-4)],
+      [['--resume', sid, '--fork-session', '--session-id', u(99), '--resume-session-at', u(2)], ['--resume', sid, '--resume-session-at', u(2)]],
+      'a copy from before a message and a rewind go on from the record before it');
+    const e9 = createEngine({ env, storageDir: tmp('claude-rewind-store'), channels: () => [channel('Fake')] });
+    try {
+      eq([e9.canForkBefore(), e9.canRewind()], [true, true], 'the engine can copy from before a message and rewind');
+      const before = starts().length;
+      const copy = await e9.forkBefore(sid, u(3));
+      const copied = await shown(copy);
+      await withTimeout(copy.send('THREE'), 20000, 'the copy from before TWO');
+      const s = starts().slice(before).pop() || { args: [] };
+      const at = s.args.indexOf('--resume');
+      eq([copy.id !== sid, copied, s.args.slice(at, at + 7)], [true, ['ONE'], ['--resume', sid, '--fork-session', '--session-id', copy.id, '--resume-session-at', u(2)]],
+        'a copy from before a message shows the history before it and starts as a fork that goes on from the record before it');
+      const first = await e9.forkBefore(sid, u(1));
+      eq([first.id !== sid, await shown(first)], [true, []], 'a copy from before the first message is a new conversation');
+      const staged = await e9.rewindStage(sid, u(3));
+      eq(staged, { messageId: u(3), tracked: false, files: [], conversationOnly: true }, 'staging a rewind changes no file and lists none: the conversation only goes back');
+      await e9.rewindClear(sid);
+      const missing = await e9.rewindCommit(sid).then(() => 'committed', (e) => e.code);
+      await e9.rewindStage(sid, u(3));
+      await e9.rewindCommit(sid);
+      const c9 = await e9.session(sid);
+      const rewound = await shown(c9);
+      const again = createEngine({ env, storageDir: e9 && e9.storageDir, channels: () => [channel('Fake')] });
+      const n = starts().length;
+      await withTimeout(c9.send('FOUR'), 20000, 'the message after the rewind');
+      const r = starts().slice(n).pop() || { args: [] };
+      const ra = r.args.indexOf('--resume');
+      const kept = await shown(c9);
+      await again.dispose();
+      const firstRewind = await e9.rewindStage(sid, u(1)).then(() => 'staged', (e) => e.code);
+      eq([missing, rewound, r.args.slice(ra, ra + 4), firstRewind], ['badRequest', ['ONE'], ['--resume', sid, '--resume-session-at', u(2)], 'unsupported'],
+        'a cleared rewind commits nothing; a committed one ends the history before the message, and the next start goes on from the record before it; before the first message it is refused');
+      eq(kept.slice(0, 1), ['ONE'], 'after the message the history follows the transcript');
+    } finally {
+      await e9.dispose();
+    }
+  }
 
   /* Conversations on disk: renaming, copying, deleting and the user's messages */
   {

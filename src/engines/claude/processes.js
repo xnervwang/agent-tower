@@ -57,6 +57,30 @@ function argsOf(pid, { platform = process.platform, proc = '/proc', exec = ps } 
   return '';
 }
 
+/* The process's parent, or 0 where it cannot be read: from /proc on Linux, from ps on macOS; Windows gives none. */
+function parentOf(pid, { platform = process.platform, proc = '/proc', exec = ps } = {}) {
+  try {
+    if (platform === 'linux') {
+      const stat = fs.readFileSync(path.join(proc, String(pid), 'stat'), 'utf8');
+      return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) || 0;
+    }
+    if (platform === 'darwin') return Number(String(exec(['-o', 'ppid=', '-p', String(pid)])).trim()) || 0;
+  } catch (_) { /* gone, or not readable */ }
+  return 0;
+}
+
+/* Whether `pid` is one of `pids` or descends from one of them, looked up at most DEPTH parents up: the program a
+   launcher starts, such as a wrapper script's claude, is a child of the process the engine started. */
+function descendsFrom(pid, pids, { parent = parentOf, depth = 8 } = {}) {
+  if (!pids.length) return false;
+  let p = pid;
+  for (let i = 0; i <= depth && p > 1; i++) {
+    if (pids.includes(p)) return true;
+    p = parent(p);
+  }
+  return false;
+}
+
 /*
  * The process's start time, or '' where it cannot be read: on Linux in clock ticks since boot, from /proc, as Claude
  * Code's procStart is; on macOS in seconds since the epoch, from ps (in UTC and the C locale, so that every window
@@ -203,4 +227,4 @@ function createProcesses({ dir = '', host = process.pid, log = () => {}, alive =
   };
 }
 
-module.exports = { createProcesses, argsOf, startOf, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS };
+module.exports = { createProcesses, argsOf, startOf, parentOf, descendsFrom, sameStart, isAlive, FILE, SETTLE_MS, START_SLACK_S, FOREIGN_MS };

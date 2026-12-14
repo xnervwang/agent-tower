@@ -55,6 +55,13 @@
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work
+ *   forkBefore(id, messageId)  optional, with canForkBefore(): a new conversation with the history before the typed
+ *                              message `messageId` (a userMessage event's messageId); resolves to it, with id and cwd
+ *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
+ *                              conversation to before a typed message. Staging resolves { messageId, tracked, files }
+ *                              (the files it put back); commit removes the messages, clear undoes the staging. Claude
+ *                              Code's rewinds the conversation only: no file changes, `files` empty and
+ *                              `conversationOnly: true`
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
  *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
  *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.

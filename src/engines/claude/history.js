@@ -29,6 +29,10 @@
  * not answered yet) goes into that turn; otherwise it begins a turn the agent began on its own (`unsolicited`), whose
  * turnStart carries the same `origin`.
  *
+ * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
+ * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
+ * in between belong to the abandoned branch, which the replay leaves out (activeBranch).
+ *
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
@@ -320,12 +324,44 @@ async function subagentRecords(file) {
 }
 
 /*
+ * `records` (in file order) without the branches a rewind left: a typed message whose parent an earlier typed message
+ * has too was sent after a rewind to before that earlier one, so the records from the earlier one to it are dropped.
+ */
+function activeBranch(records) {
+  const out = [];
+  const typedAt = new Map();
+  for (const x of records) {
+    const r = x.r;
+    const p = r && typeof r.parentUuid === 'string' ? r.parentUuid : '';
+    if (p && r.isSidechain !== true && originOf(r) === 'typed' && startsTurn(r)) {
+      if (typedAt.has(p)) {
+        const at = typedAt.get(p);
+        out.length = at;
+        for (const [k, v] of [...typedAt]) if (v >= at) typedAt.delete(k);
+      }
+      typedAt.set(p, out.length);
+    }
+    out.push(x);
+  }
+  return out;
+}
+
+/* `records` up to the one with uuid `upTo`, which is left out with everything after it; all of them without one. */
+function upToRecord(records, upTo) {
+  if (!upTo) return records;
+  const i = records.findIndex((x) => x.r && x.r.uuid === upTo);
+  return i < 0 ? records : records.slice(0, i);
+}
+
+/*
  * The replay of `file`. opts:
  *   turns     how many of the last turns to give; without, the whole of a transcript up to WHOLE_MAX bytes, else TURNS
  *   before    a byte offset from an earlierHistory event: the turns before it
  *   windows   { [model]: context window } reported by turns run here, by baseModel()
+ *   upTo      the uuid of a record: the replay stops before it (a copy made from before that message, or a rewind to
+ *             before it that no message has followed yet)
  */
-async function historyOf(file, { turns, before, windows = null } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '' } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -352,7 +388,7 @@ async function historyOf(file, { turns, before, windows = null } = {}) {
     });
     if (!cost) cost = await lastCostBefore(fh, firstAt > 0 ? firstAt : end);
     const named = before === undefined ? custom || (await tailTitle(fh, size)) || ai : '';
-    const records = back.reverse();
+    const records = upToRecord(activeBranch(back.reverse()), upTo);
     return await replay(file, records, { firstAt, cost, title: named, windows, carry: before === undefined });
   } catch (_) {
     return [];
@@ -539,21 +575,40 @@ async function subagentEvents(file, priced) {
   return out;
 }
 
-/* The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript. */
-async function userMessagesOf(file) {
-  const out = [];
+/*
+ * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
+ * those of the branches a rewind left (activeBranch); `upTo` as historyOf()'s.
+ */
+async function userMessagesOf(file, { upTo = '' } = {}) {
+  const typed = [];
   try {
     await eachLine(file, (line) => {
       if (line.indexOf('"type":"user"') < 0 || line.indexOf('"type":"tool_result"') >= 0) return;
       const r = parse(line.toString('utf8'));
       if (originOf(r) !== 'typed' || !startsTurn(r)) return;
-      out.push({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: timeOf(r) });
+      typed.push({ r });
     });
   } catch (_) { /* gone */ }
+  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;
 }
 
-module.exports = { historyOf, userMessagesOf, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+/* The record of `file` whose uuid is `uuid`, read through the whole transcript; null when it has none. */
+async function recordOf(file, uuid) {
+  let found = null;
+  const key = `"uuid":"${String(uuid || '')}"`;
+  if (!uuid) return null;
+  try {
+    await eachLine(file, (line) => {
+      if (found || line.indexOf(key) < 0) return;
+      const r = parse(line.toString('utf8'));
+      if (r && r.uuid === uuid) found = r;
+    });
+  } catch (_) { /* gone */ }
+  return found;
+}
+
+module.exports = { historyOf, userMessagesOf, recordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

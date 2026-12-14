@@ -62,6 +62,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([rows.map((r) => r.label), /^pid \d+$/.test((rows[1] || {}).value || '')], [['Program', 'Process', 'Transcripts', 'On disk'], true],
       "the rows of its information box come from the engine in the host, with the pid of its program in its runner");
     eq(c.title, 'hello', 'until Claude Code names it, the conversation is named by its first message, in the window too');
+    eq([w1.canForkBefore(c.id), w1.canRewind(c.id)], [true, true], 'the host tells the window that a Claude Code conversation can be copied from before a message and rewound');
     const renamed = await w1.renameSession(c.id, 'Renamed in the host').then(() => '', (e) => e.message);
     eq(renamed, '', 'it can be renamed while its program runs: the engine knows that program as its own');
     const view = w1.engine('claude');
