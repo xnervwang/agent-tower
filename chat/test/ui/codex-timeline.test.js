@@ -238,3 +238,20 @@ test('on a Codex page a waiting request takes the message box\'s place, and its 
   assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action: 'decline', values: \{\} \}\);/, 'Skip answers with nothing');
   assert.match(SRC, /if \(entry\.cxDeny && !entry\.cxDeny\.hidden\) \{ e\.preventDefault\(\); entry\.cxDeny\.click\(\); return; \}/, 'Esc denies');
 });
+
+test("a plan's Open shows it in an editor tab, and Implement this plan? offers Codex's page's three answers", async () => {
+  const H = require('../../src/host/codex-timeline');
+  const opened = [];
+  const fake = { workspace: { openTextDocument: async (o) => ({ ...o, uri: 'untitled:1' }) }, window: { showTextDocument: async (doc, o) => { opened.push([doc.language, doc.content, o.preview]); } } };
+  assert.equal(await H.openPlan(fake, '# Dry-run\n1. Add a flag'), true);
+  assert.deepEqual(opened, [['markdown', '# Dry-run\n1. Add a flag', true]]);
+  assert.equal(await H.openPlan(fake, '  '), false, 'an empty plan opens nothing');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /case 'openPlan':\n {8}codexTimeline\.openPlan\(this\.vscode, msg\.text\)\.catch\(\(err\) => this\.showError\(err\)\);/);
+  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' },
+    "the words of Codex's page, which names ChatGPT in the box");
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /yes\.addEventListener\('click', \(\) => yesOld\.click\(\)\);/, 'Yes answers through the question\'s own Yes');
+  assert.match(SRC, /noOld\.click\(\);\n {8}const input = document\.getElementById\('input'\);/, 'the words go as the next message once the plan is declined');
+  assert.match(CSS, /body\.cx-tl #implementAsk > \.implement-q,\nbody\.cx-tl #implementAsk > \.implement-yes,\nbody\.cx-tl #implementAsk > \.implement-no \{\n  display: none;/);
+});

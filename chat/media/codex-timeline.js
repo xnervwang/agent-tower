@@ -383,6 +383,9 @@
   /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
   const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
 
+  /* The words of Implement this plan?, as Codex's page writes them. */
+  const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' });
+
   /* ---------- the page part ---------- */
 
   /*
@@ -598,6 +601,82 @@
       }, true);
     }
 
+    /* ---- a proposed plan's card and Implement this plan? ---- */
+
+    /* Open on a plan's card, as Codex's page has it beside its download and copy: the plan in an editor tab. */
+    function paintPlan(entry) {
+      if (!entry || !entry.plan || !entry.copyBtn || entry.cxOpen) return;
+      entry.cxOpen = el('button', 'plan-act cx-plan-open');
+      entry.cxOpen.type = 'button';
+      entry.cxOpen.append(el('span', null, 'Open'), icon('link-external'));
+      tip(entry.cxOpen, 'Open the plan in an editor tab');
+      entry.cxOpen.addEventListener('click', (e) => { e.stopPropagation(); if (deps.api) deps.api.postMessage({ type: 'openPlan', text: (entry.item && entry.item.text) || '' }); });
+      (entry.foldBtn || entry.copyBtn).before(entry.cxOpen);
+      for (const b of [entry.saveBtn, entry.copyBtn, entry.foldBtn]) if (b) tip(b, b.getAttribute('title') || '');
+    }
+    /* Once its turn has ended, a proposed plan goes after the turn's reply, and after the turn's change card when that
+       follows the reply, as Codex's page puts it. */
+    function placePlan(entry, entries, answersOf) {
+      const it = entry.item;
+      if (!it || it.turn == null || !answersOf.ended.has(it.turn)) return;
+      const host = answersOf.last.get(it.turn);
+      if (!host || !host.el || !host.el.parentNode) return;
+      let after = host.el;
+      if (after.nextElementSibling && after.nextElementSibling.classList.contains('changes-card')) after = after.nextElementSibling;
+      if (after.nextElementSibling !== entry.el && after !== entry.el) after.after(entry.el);
+    }
+    /* Implement this plan? as Codex's page asks it: Yes, implement this plan; a box to tell Codex what to do instead,
+       whose words go as the next message; and Skip. Each answers through the question's own Yes and No. */
+    const IMPLEMENT_YES = IMPLEMENT_WORDS.yes;
+    const IMPLEMENT_NO = IMPLEMENT_WORDS.no;
+    function buildImplement() {
+      const box = typeof document !== 'undefined' ? document.getElementById('implementAsk') : null;
+      if (!box || box.querySelector('.cx-impl')) return;
+      const yesOld = box.querySelector('.implement-yes');
+      const noOld = box.querySelector('.implement-no');
+      if (!yesOld || !noOld) return;
+      const wrap = el('div', 'cx-impl');
+      const head = el('div', 'cx-impl-head');
+      const close = el('button', 'cx-impl-close');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Dismiss');
+      close.append(icon('close'));
+      head.append(el('span', 'cx-impl-q', 'Implement this plan?'), close);
+      const yes = el('button', 'cx-impl-yes');
+      yes.type = 'button';
+      yes.append(el('span', 'cx-impl-mark'), el('span', 'cx-impl-label', IMPLEMENT_YES), icon('arrow-right'));
+      const no = el('div', 'cx-impl-no');
+      const words = el('input', 'cx-impl-words');
+      words.type = 'text';
+      words.placeholder = IMPLEMENT_NO;
+      words.setAttribute('aria-label', IMPLEMENT_NO);
+      const skipBtn = el('button', 'cx-impl-skip secondary', 'Skip');
+      skipBtn.type = 'button';
+      no.append(icon('edit'), words, skipBtn);
+      wrap.append(head, yes, no);
+      box.append(wrap);
+      yes.addEventListener('click', () => yesOld.click());
+      const dismiss = () => { words.value = ''; noOld.click(); };
+      close.addEventListener('click', dismiss);
+      skipBtn.addEventListener('click', dismiss);
+      words.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(); return; }
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+        e.preventDefault();
+        const text = words.value.trim();
+        if (!text) return;
+        words.value = '';
+        noOld.click();
+        const input = document.getElementById('input');
+        const form = document.getElementById('composer');
+        if (!input || !form) return;
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      });
+    }
+    buildImplement();
+
     /* ---- tips drawn over the page, in place of the browser's own ---- */
 
     let tipBox = null;
@@ -770,6 +849,12 @@
         if (anchor.previousElementSibling !== r.el) anchor.before(r.el);
       }
 
+      const ended = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
+      const replies = answers(items);
+      const last = new Map();
+      for (const e of entries) if (e.item.kind === 'text' && replies.has(e.item.id)) last.set(e.item.turn, e);
+      for (const e of entries) if (e.plan) { paintPlan(e); placePlan(e, entries, { ended, last }); }
+
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
@@ -792,5 +877,5 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, create };
+    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, create };
 }));

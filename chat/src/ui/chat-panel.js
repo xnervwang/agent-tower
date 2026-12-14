@@ -231,6 +231,7 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -1557,6 +1558,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
+        break;
+      case 'openPlan':
+        codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       case 'saveImage':
         this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
