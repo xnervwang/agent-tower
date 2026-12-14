@@ -5,8 +5,10 @@
 'use strict';
 /*
  * What the Claude Code source of the chat pages (chat/src/host/engine-source.js) hands on from the Claude Code engine:
- * what deleting a conversation removes, for the delete confirmation. Against stand-ins for VS Code, Agent Tower, the
- * engine module and the session manager.
+ * what deleting a conversation removes, for the delete confirmation, and how many processes have a conversation open,
+ * through the backend's normalisation (chat/src/host/backend.js normInfo) to the session list's row
+ * (src/session-list.js sessionOf). Against stand-ins for VS Code, Agent Tower, the engine module and the session
+ * manager.
  */
 const path = require('path');
 
@@ -16,11 +18,12 @@ const CX = '01a20000-0000-7000-8000-0000000d0001';
 
 module.exports = async ({ eq, root, tmp }) => {
   const { registerAll } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
-  const { createBackend } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+  const { createBackend, normInfo } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
+  const { sessionOf } = require(path.join(root, 'src', 'session-list.js'));
 
   const rows = [
-    { id: CC, title: 'Parser', cwd: '/w', createdAt: 1, lastActiveAt: 900, status: 'idle' },
-    { id: CC2, title: 'Docs', cwd: '/w', createdAt: 1, lastActiveAt: 800, status: 'idle' },
+    { id: CC, title: 'Parser', cwd: '/w', createdAt: 1, lastActiveAt: 900, status: 'idle', processes: 2 },
+    { id: CC2, title: 'Docs', cwd: '/w', createdAt: 1, lastActiveAt: 800, status: 'idle', processes: 1 },
     { id: CX, title: 'Codex', cwd: '/w', createdAt: 1, lastActiveAt: 700, status: 'idle', kind: 'user' },
   ];
   const engines = { [CC]: 'claude', [CC2]: 'claude', [CX]: 'codex' };
@@ -72,5 +75,15 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([await cc.describeDeletion([CC]), logged.some((l) => /what deleting removes: the transcript folder cannot be read/.test(l))], [[], true],
     'when the engine fails, the confirmation goes without its line and the failure is logged');
   fails = null;
+
+  /* ── how many processes have it open ── */
+  eq([normInfo({ id: CC, processes: 3 }).processes, ...[1, 0, -2, 2.5, '2', null].map((processes) => 'processes' in normInfo({ id: CC, processes }))],
+    [3, false, false, false, false, false, false], 'the backend keeps a count of more than one process, and drops one of one or of another shape');
+  const listed = (await cc.listSessions({ folders: ['/w'] })).sessions;
+  const row = (id) => listed.find((s) => s.sessionId === id) || {};
+  eq([row(CC).processes, 'processes' in row(CC2)], [2, false], 'a Claude Code row open in two processes says so; one open in one says nothing');
+  eq(sessionOf(row(CC)).processes, 2, 'and the session list takes the count, which it draws as "2 processes" with its hover');
+  const { toSession } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+  eq(toSession(normInfo({ id: CC, processes: 250 }), null).processes, 99, 'a count is at most 99');
   all.dispose();
 };

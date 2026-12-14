@@ -254,6 +254,8 @@ function toSession(row, here, { goal = null, fork = false } = {}) {
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true }));
   }
+  /* More than one process with it open, which the list draws as a warning. */
+  if (Number.isInteger(row.processes) && row.processes > 1) out.processes = Math.min(row.processes, 99);
   const lastUser = Math.max(Number(row.lastUserAt) || 0, (here && Number(here.lastUserAt)) || 0);
   const lastReply = Math.max(Number(row.lastReplyAt) || 0, (here && Number(here.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
