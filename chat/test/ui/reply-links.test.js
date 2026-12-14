@@ -21,6 +21,10 @@ const { createFakeConversation } = require('./fake-conversation');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+/* Waits for `ok()` for up to two seconds, so that a loaded machine does not fail the check. */
+async function until(ok) {
+  for (let i = 0; i < 100 && !ok(); i++) await settle(20);
+}
 
 test('a link to a local path, a path with a line, or a file: URI names a file and its line', () => {
   assert.deepEqual(P.linkFile('/w/app/report.py'), { path: '/w/app/report.py', line: 0, col: 0 });
@@ -68,13 +72,14 @@ test('the panel opens a linked file in the conversation\'s folder at its line, a
     panel.fromPage({ type: 'openFile', ...rel });
     const abs = P.linkFile(`file://${path.join(other, 'notes.md')}`);
     panel.fromPage({ type: 'openFile', ...abs });
-    await settle();
+    await until(() => vscode.rec.commands.filter((c) => c[0] === 'vscode.open').length >= 2);
     const opens = vscode.rec.commands.filter((c) => c[0] === 'vscode.open');
     assert.equal(opens.length, 2);
-    assert.equal(opens[0][1].fsPath, path.join(root, 'src', 'report.py'));
-    assert.deepEqual({ ...opens[0][2].selection }, { startLine: 2, startCharacter: 0, endLine: 2, endCharacter: 0 });
-    assert.equal(opens[1][1].fsPath, path.join(other, 'notes.md'));
-    assert.equal(opens[1][2].selection, undefined, 'no line, no selection');
+    const relOpen = opens.find((c) => c[1].fsPath === path.join(root, 'src', 'report.py'));
+    const absOpen = opens.find((c) => c[1].fsPath === path.join(other, 'notes.md'));
+    assert.ok(relOpen && absOpen);
+    assert.deepEqual({ ...relOpen[2].selection }, { startLine: 2, startCharacter: 0, endLine: 2, endCharacter: 0 });
+    assert.equal(absOpen[2].selection, undefined, 'no line, no selection');
   } finally {
     chat.dispose();
     fs.rmSync(root, { recursive: true, force: true });

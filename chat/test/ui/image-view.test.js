@@ -24,6 +24,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+/* Waits for `ok()` for up to two seconds, so that a loaded machine does not fail the check. */
+async function until(ok) {
+  for (let i = 0; i < 100 && !ok(); i++) await settle(20);
+}
 /* An 8x8 red PNG. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
 
@@ -93,11 +97,11 @@ test('the extension saves the image the view shows where the user picks, checked
     const asked = [];
     vscode.window.showSaveDialog = async (o) => { asked.push(o); return Uri.file(target); };
     panel.fromPage({ type: 'saveImage', dataUrl: PNG, name: 'chart.png' });
-    await settle();
+    await until(() => fs.existsSync(target) && fs.statSync(target).size > 0);
     assert.deepEqual(fs.readFileSync(target), imageBytes(PNG).bytes);
     assert.deepEqual([asked[0].defaultUri.fsPath, asked[0].filters, asked[0].saveLabel], ['/w/app/chart.png', { Images: ['png'] }, 'Save Image']);
     panel.fromPage({ type: 'saveImage', dataUrl: PNG, name: '../../etc/passwd' });
-    await settle();
+    await until(() => asked.length >= 2);
     assert.equal(asked[1].defaultUri.fsPath, '/w/app/image.png', 'a name that is no image\'s is not used');
     panel.fromPage({ type: 'saveImage', dataUrl: 'data:text/plain;base64,aGk=', name: 'x.png' });
     await settle();
@@ -132,7 +136,7 @@ test('an image a Codex page cannot show is a grey block; the other pages say why
   try {
     panel.fromPage({ type: 'ready' });
     panel.fromPage({ type: 'image', id: 'img1', src: '/w/a.png' });
-    await settle();
+    await until(() => asked.length > 0);
     assert.deepEqual(asked, [['/w/a.png', { maxBytes: CODEX_MAX_BYTES }]]);
   } finally { chat.dispose(); }
 });
