@@ -165,6 +165,7 @@ For example, this entry in `agentTower.chat.claude.channels` runs Claude Code on
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the chat page to its end when you send a message. Off, the page stays where you are reading |
+| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words the working line starts with, one for each turn. `append` adds yours to the built-in "Working", `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's user settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |

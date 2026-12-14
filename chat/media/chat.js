@@ -818,6 +818,15 @@
     const what = list.length > 1 ? `${list.length} tools` : String(list[0].name || 'tool');
     return `${what} running for ${dur(Math.max(0, now - from))} (since ${clock(from)})`;
   }
+  /* The word the working line starts with in the turn that started at `at`: one of `verbs`
+     (agentTower.chat.spinnerVerbs), the same all through the turn, or "Working" when there are none. */
+  function workingVerb(verbs, at) {
+    const list = (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w);
+    if (!list.length) return 'Working';
+    let h = 0;
+    for (const c of String(Number(at) || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return list[h % list.length];
+  }
   /* What the working line says in Focus view of the latest call still running, `run` ({ name, summary, at }): its name
      and what it does, then how long it has run and since when, as Claude Code Plus writes a call it cannot show. */
   function focusDoing(run, now, dur, clock) {
@@ -1005,7 +1014,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, workingVerb, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1211,6 +1220,8 @@
   let sideFrame = 0;
   /* Focus view and the pinned prompt, as the extension's settings have them; `toggle` shows the Focus button. */
   let view = { focus: false, pin: true, toggle: false };
+  /* The words of the working line (verbs). */
+  let verbs = [];
   /* How many lines a folded message shows ('fold' { lines }). */
   let foldAt = P.foldLines(null);
 
@@ -5204,7 +5215,8 @@
       /* The tool in front and the calls still running go in a part of their own, which agentTower.chat.turnFigures hides
          with the turn's figures, as Codex Plus hides them. */
       const tail = `${doing}${clockWords ? ` · ${clockWords}` : ''}`;
-      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `Working · ${seconds(hostNow() - head.turnStartedAt)}` : 'Working'),
+      const word = P.workingVerb(verbs, head.turnStartedAt);
+      statusEl.replaceChildren(document.createTextNode(head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word),
         ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
@@ -6720,6 +6732,9 @@
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
       renderSide();
+      renderStatus();
+    } else if (m.type === 'verbs') {
+      verbs = (Array.isArray(m.verbs) ? m.verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
       renderStatus();
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */

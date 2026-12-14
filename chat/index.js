@@ -593,11 +593,17 @@ function start(context, log, gate, channel, core) {
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
+    /* The words of the working line for a conversation of `engine` (agentTower.chat.spinnerVerbs). */
+    workingVerbs: (engine) => {
+      const verbs = require('./src/host/working-verbs');
+      return verbs.verbsFor({ setting: vscode.workspace.getConfiguration(brand.prefix).get('spinnerVerbs'), engine,
+        claudeSetting: () => verbs.claudeSetting(require('./src/claude-workplan').configDir(process.env)) });
+    },
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
-    else if (PAGE_PARTS.some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    else if ([...PAGE_PARTS, 'spinnerVerbs'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);

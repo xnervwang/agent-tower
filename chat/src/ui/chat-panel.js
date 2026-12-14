@@ -1236,6 +1236,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     let off = [];
     try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }
     this.post({ type: 'parts', off: (Array.isArray(off) ? off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)) });
+    /* The words the working line starts with (view.workingVerbs(engine), chat/src/host/working-verbs.js). */
+    if (this.view && typeof this.view.workingVerbs === 'function') {
+      let verbs = [];
+      try { verbs = this.view.workingVerbs(this.conversation && this.conversation.engine); } catch (_) { verbs = []; }
+      this.post({ type: 'verbs', verbs: (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100) });
+    }
   }
 
   /* Folders a relative path in a reply is resolved against: the workspace folders and the conversation's own folder. */

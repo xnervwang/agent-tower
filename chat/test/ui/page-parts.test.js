@@ -36,7 +36,7 @@ test('each part has a setting, on by default, and the extension tells every page
   const listed = /const PAGE_PARTS = Object\.freeze\(\[([^\]]*)\]\)/.exec(INDEX);
   assert.ok(listed, 'chat/index.js lists them');
   assert.deepEqual(listed[1].match(/'([A-Za-z]+)'/g).map((s) => s.slice(1, -1)), PARTS);
-  assert.match(INDEX, /else if \(PAGE_PARTS\.some\(\(k\) => e\.affectsConfiguration\(`\$\{brand\.prefix\}\.\$\{k\}`\)\)\) for \(const c of chats\) c\.postView\(\);/);
+  assert.match(INDEX, /else if \(\[\.\.\.PAGE_PARTS, 'spinnerVerbs'\]\.some\(\(k\) => e\.affectsConfiguration\(`\$\{brand\.prefix\}\.\$\{k\}`\)\)\) for \(const c of chats\) c\.postView\(\);/);
 });
 
 test('the panel names the parts turned off with the view, and drops what is not a name', async () => {
@@ -58,6 +58,27 @@ test('the panel names the parts turned off with the view, and drops what is not 
 
 test('scrollToBottomOnSend off leaves the log where it is when a message is sent', () => {
   assert.match(PAGE, /if \(!\(document\.body\.dataset\.off \|\| ''\)\.split\(' '\)\.includes\('scrollToBottomOnSend'\)\) stick = true;\n  \}\n\n  input\.addEventListener\('keydown'/);
+});
+
+test('the panel sends the working line\'s words of its conversation\'s agent, and the page picks one for each turn', async () => {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const asked = [];
+  const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });
+  const cp = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation,
+    listModels: async () => [], respond: () => {}, view: { focus: () => false, pin: () => true, workingVerbs: (engine) => { asked.push(engine); return ['Pondering', '', 7, 'Brewing']; } } });
+  panel.fromPage({ type: 'ready' });
+  cp.postView();
+  const sent = panel.posted.filter((m) => m.type === 'verbs').map(({ now, ...m }) => m).pop();
+  assert.deepEqual([asked.every((e) => e === 'claude'), sent], [true, { type: 'verbs', verbs: ['Pondering', 'Brewing'] }]);
+  const list = ['Working', 'Pondering', 'Brewing'];
+  const at = 1797230000000;
+  assert.equal(P.workingVerb(list, at), P.workingVerb(list, at), 'the same word all through a turn');
+  assert.ok(list.includes(P.workingVerb(list, at)));
+  assert.deepEqual(new Set(Array.from({ length: 30 }, (_, i) => P.workingVerb(list, at + i * 7919))), new Set(list), 'turns that start at other times get the other words');
+  assert.deepEqual([P.workingVerb([], at), P.workingVerb(null, at), P.workingVerb(['Only'], 0)], ['Working', 'Working', 'Only']);
+  assert.match(PAGE, /const word = P\.workingVerb\(verbs, head\.turnStartedAt\);/);
+  panel.dispose();
 });
 
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
