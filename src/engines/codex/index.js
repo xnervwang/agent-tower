@@ -751,6 +751,10 @@ function createEngine(ctx = {}) {
         await s.request('thread/delete', { threadId: id });
       } catch (e) {
         if (NO_RECORD.test(String((e && e.message) || ''))) {
+          /* Codex answers so for one it never wrote down; one whose file it still names on disk was not deleted. */
+          const r = await s.request('thread/read', { threadId: id, includeTurns: false }).catch(() => null);
+          const file = r && r.thread && r.thread.path;
+          if (file && fs.existsSync(String(file))) throw e;
           log(`deleting ${id}: Codex has no record of it${unsent.get(id) ? ', as it was never sent a message' : ''}, so there is nothing of it to delete`);
         } else {
           if (!isHeldError(e)) throw e;

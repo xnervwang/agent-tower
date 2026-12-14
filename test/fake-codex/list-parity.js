@@ -16,6 +16,10 @@
  *   archiveFails  thread/archive fails
  *   unkept        ids Codex has no record of, as one started and sent no message once its app-server has stopped:
  *                 thread/read answers "thread not loaded" and thread/delete "no rollout found", as Codex 0.177.4 does
+ *   rolloutDir    a folder: thread/read of a thread thread/start made names its file there, as Codex names the file a
+ *                 conversation it started is written to with its first turn; a check writes the file or not
+ *   strayDelete   ids thread/delete answers "no rollout found" for although thread/read names their file (`path` of
+ *                 the thread), on disk
  *
  * As Codex 0.177 does, thread/list gives a sub-agent or such a run only when asked for the descendants of its ancestor
  * (ancestorThreadId), the archived ones when asked for those; asked by source kind, it gives none of them. Its other
@@ -25,6 +29,7 @@
  * waiting on one; "stdin" and "grant" ask for an approval of input to a running command and for more permissions.
  */
 const fs = require('fs');
+const path = require('path');
 
 const file = process.env.FAKE_CODEX_LP || '';
 const load = () => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -83,6 +88,18 @@ function handle(method, p, fake) {
       fake.reply(method === 'thread/archive' ? {} : { thread: strip(t) });
       return true;
     }
+    case 'thread/read': {
+      const started = fake.threads.get(p.threadId);
+      const t = find(p.threadId) || started;
+      const file = (t && t.path) || (started && d.rolloutDir ? path.join(d.rolloutDir, `rollout-${p.threadId}.jsonl`) : '');
+      if (!file) return false;
+      fake.reply({ thread: { ...strip(t), path: file } });
+      return true;
+    }
+    case 'thread/delete':
+      if (!(d.strayDelete || []).includes(p.threadId)) return false;
+      fake.fail(`no rollout found for thread id ${p.threadId}`);
+      return true;
     case 'thread/backgroundTerminals/list':
       fake.reply({ data: (d.terminals || {})[p.threadId] || [], nextCursor: null });
       return true;

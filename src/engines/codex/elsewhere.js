@@ -308,8 +308,10 @@ function create(api) {
             let size = -1;
             if (file) { try { size = fs.statSync(file).size; } catch (_) { size = -1; } }
             if (size >= 0) bytes += size;
-            /* Codex has it in memory only, as one its app-server started and was sent no message. */
-            else if (x === id && r) kept = false;
+            /* Codex has it in memory only, as one its app-server started and was sent no message: it names the file it
+               will write with the first turn, which is not there yet. A conversation it names no file for is taken as
+               kept, its size unknown. */
+            else if (x === id && file) kept = false;
           }
           let what = !kept ? 'nothing of Codex\'s: it was never sent a message, so Codex keeps no record of it'
             : subs.length ? `Codex's record of it and of its ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : 'Codex\'s record of it';

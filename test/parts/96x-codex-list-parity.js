@@ -198,14 +198,51 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('a conversation Codex never kept', async () => {
+      const NOTHING = 'nothing of Codex\'s: it was never sent a message, so Codex keeps no record of it';
+      const plans = path.join(top, 'plans');
+      const rollouts = path.join(top, 'rollouts');
+      fs.mkdirSync(plans, { recursive: true });
+      fs.mkdirSync(rollouts, { recursive: true });
       const U = id(20);
       const d = load();
       d.unkept = [U];
+      d.rolloutDir = rollouts;
       save(d);
-      const said = await engine.describeDeletion([U], {});
+      fs.writeFileSync(path.join(plans, `${U}.json`), '{}');
+      const said = await engine.describeDeletion([U], { planDir: plans });
       const deleted = await engine.deleteSession(U).then(() => 'deleted', (e) => String(e && e.message));
-      eq([said.map((x) => x.what), deleted], [['nothing of Codex\'s: it was never sent a message, so Codex keeps no record of it'], 'deleted'],
-        'Delete... says Codex keeps nothing of a conversation it never wrote down, and deleting it is done, with nothing to delete');
+      eq([said.map((x) => x.what), deleted], [[`${NOTHING}; and its work plan`], 'deleted'],
+        'Delete... says Codex keeps nothing of a conversation it never wrote down once its app-server has gone (thread not loaded), with the work plan it does remove, and deleting it is done, with nothing to delete');
+
+      /* One this window started and sent nothing, its app-server still running: Codex names a file that is not there. */
+      const fresh = await engine.createSession(proj);
+      fs.writeFileSync(path.join(plans, `${fresh.id}.json`), '{}');
+      const before = await engine.describeDeletion([fresh.id], { planDir: plans });
+      const kept = await engine.createSession(proj);
+      fs.writeFileSync(path.join(rollouts, `rollout-${kept.id}.jsonl`), '0123456789\n');
+      const written = await engine.describeDeletion([kept.id], { planDir: plans });
+      fresh.dispose();
+      const asked = sent('thread/delete').length;
+      const gone = await engine.deleteSession(fresh.id).then(() => 'deleted', (e) => String(e && e.message));
+      eq([before.map((x) => x.what), written.map((x) => x.what), gone, sent('thread/delete').slice(asked).map((q) => q.threadId)],
+        [[`${NOTHING}; and its work plan`], ['Codex\'s record of it (11\u00a0B)'], 'deleted', [fresh.id]],
+        'one started here and sent no message, whose file Codex names but has not written, is said to have nothing of Codex\'s, and is deleted after it is closed; one whose file is there has its record and size');
+      kept.dispose();
+      /* One Codex names no file for is taken as kept, its size unknown. */
+      const unnamed = await engine.describeDeletion([P], {});
+      eq(unnamed.map((x) => x.what), ['Codex\'s record of it and of its 3 sub-agent conversations (0\u00a0B)'],
+        'one Codex names no file for is not said to have nothing of Codex\'s');
+
+      /* Codex says it has no record of one whose file it still names on disk: that is not taken as deleted. */
+      const S = id(21);
+      const file = path.join(rollouts, `rollout-${S}.jsonl`);
+      fs.writeFileSync(file, '{}\n');
+      const d2 = load();
+      d2.threads.push(t(S, { name: 'Still on disk', archived: true, path: file }));
+      d2.strayDelete = [S];
+      save(d2);
+      const refused = await engine.deleteSession(S).then(() => 'deleted', (e) => String(e && e.message));
+      eq(/^no rollout found/.test(refused), true, 'a delete Codex answers with no rollout found, for a conversation whose file it still names on disk, fails with Codex\'s words');
     });
 
     let conv = null;
