@@ -7,8 +7,9 @@
  * Words not sent survive the extension host starting again while the window stays (src/host/kept-drafts.js): VS Code
  * keeps the chat tab's page, the new host cannot answer it, so the window opens the tab again with a new page that has
  * no saved state, and the drafts the old host kept in memory are gone. The window records each page's draft in the
- * workspace state, which outlives the host, and a new page of the conversation whose box is empty once it has loaded
- * gets it back. A page that keeps nothing when it closes takes its draft out of the record.
+ * global state, which outlives the host and the window's first folder being added, and a new page of the conversation
+ * whose box is empty once it has loaded gets it back. A page that keeps nothing when it closes takes its draft out of
+ * the record.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,11 +19,13 @@ const { keepClosedDraft, createDraftRecord, followDrafts, KEY } = require('../..
 
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
-/* A workspace state: what one extension host writes, the next one reads. */
+/* A global state: what one extension host writes, the next one reads. */
 function memento() {
   const data = new Map();
-  return { data, get: (k, d) => (data.has(k) ? JSON.parse(data.get(k)) : d), update: async (k, v) => { if (v === undefined) data.delete(k); else data.set(k, JSON.stringify(v)); } };
+  return { data, keys: () => [...data.keys()], get: (k, d) => (data.has(k) ? JSON.parse(data.get(k)) : d),
+    update: async (k, v) => { if (v === undefined) data.delete(k); else data.set(k, JSON.stringify(v)); } };
 }
+const kept = (memo) => [...memo.data.keys()].filter((k) => k.startsWith(KEY)).map((k) => k.slice(KEY.length)).sort();
 /* A chat page of conversation `id`: its webview's messages go to fromPage(); `box` is what its message box holds. */
 function chatPage(id, { box = '', inSidebar = false } = {}) {
   const listeners = [];
@@ -50,13 +53,16 @@ test('the record keeps the draft each conversation last saved, takes out a blank
   assert.equal(createDraftRecord({ memo }).get('b'), 'words of b', 'another extension host reads what this one wrote');
   r.set('a', '   ');
   assert.equal(r.get('a'), '', 'a blank box takes its draft out');
-  r.set('c', 'c'); r.set('d', 'd'); r.set('e', 'e');
-  assert.deepEqual(Object.keys(memo.get(KEY)).sort(), ['c', 'd', 'e'], 'only the ones saved last are kept');
+  r.set('c', 'c'); r.set('d', 'd');
+  memo.data.set('another.extension.key', JSON.stringify(1));
+  r.set('e', 'e');
+  assert.deepEqual(kept(memo), ['c', 'd', 'e'], 'only the ones saved last are kept, each under a key of its own');
+  assert.equal(memo.data.has('another.extension.key'), true, 'the other keys of the state are left alone');
   r.set('c', ''); r.set('d', ''); r.set('e', '');
-  assert.equal(memo.data.has(KEY), false, 'nothing left, nothing written');
-  assert.equal(createDraftRecord({ memo: null }).get('a'), '', 'without a workspace state nothing is kept');
-  memo.data.set(KEY, JSON.stringify(['not', 'a', 'record']));
-  assert.equal(createDraftRecord({ memo }).get('0'), '', 'a value that is not a record is ignored');
+  assert.deepEqual(kept(memo), [], 'nothing left, nothing written');
+  assert.equal(createDraftRecord({ memo: null }).get('a'), '', 'without a global state nothing is kept');
+  memo.data.set(`${KEY}x`, JSON.stringify(['not', 'a', 'record']));
+  assert.equal(createDraftRecord({ memo }).get('x'), '', 'a value that is not a record is ignored');
 });
 
 test("what a page saves goes into the record; after the host restarts, the tab's new page gets it back", async () => {
@@ -135,8 +141,8 @@ test("after a restart an OpenCode tab's box gets back what it held when the host
   assert.deepEqual(fresh.composed, [{ draft: 'not sent yet' }], 'the restart leaves its box as it was, as for Codex');
 });
 
-test('the window follows each page with the record in its workspace state, and hands the closing page what it kept', () => {
-  assert.match(INDEX, /const draftRecord = createDraftRecord\(\{ memo: context\.workspaceState \}\);/);
+test('the window follows each page with the record in the global state, and hands the closing page what it kept', () => {
+  assert.match(INDEX, /const draftRecord = createDraftRecord\(\{ memo: context\.globalState \}\);/);
   assert.match(INDEX, /chats\.add\(chat\);\n\s+const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);/);
   const at = INDEX.indexOf('panel.onDidDispose(() => { off();');
   const dispose = INDEX.slice(at, at + 400);

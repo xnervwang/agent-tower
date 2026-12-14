@@ -1011,7 +1011,7 @@ function start(context, log, gate, channel, core) {
 
   const drafts = new Map();
   /* The drafts of this window's pages, which outlive the extension host (src/host/kept-drafts.js). */
-  const draftRecord = createDraftRecord({ memo: context.workspaceState });
+  const draftRecord = createDraftRecord({ memo: context.globalState });
 
   /*
    * Agent Tower's prefill: brings conversation `id` to the front in this window, opening its tab as openSession() does.

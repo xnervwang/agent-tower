@@ -23,13 +23,17 @@
  * first folder added, a remote connection that drops): VS Code then keeps each chat tab's page but the new host cannot
  * answer it, so the tab is closed and opened again (src/host/orphan-tabs.js), and the new page has no saved state of its
  * own, while `drafts` went with the old host. Codex's own page keeps what its box held then. So the window also writes
- * the draft each page of a conversation last saved into its workspace state, which outlives the extension host
- * (createDraftRecord), and a page of a conversation no other page here shows, whose box is empty once it has loaded,
- * gets that draft (followDrafts). A page whose box keeps nothing when it closes, a tab of Claude Code or OpenCode or an
- * empty box, takes its draft out of the record, so the record only holds what an earlier extension host would have kept
- * or what was in a box when that host stopped: for every agent the restart then only leaves the box as it was.
+ * the draft each page of a conversation last saved into the extension's global state, which outlives the extension
+ * host (createDraftRecord), and a page of a conversation no other page here shows, whose box is empty once it has
+ * loaded, gets that draft (followDrafts). Not the workspace state: adding the first folder to a window with none makes
+ * it another workspace, with a workspace state of its own, as its extension host starts again; a conversation's id
+ * names it alone, and one window at a time has it open. A page whose box keeps nothing when it closes, a tab of Claude
+ * Code or OpenCode or an empty box, takes its draft out of the record, so the record only holds what an earlier
+ * extension host would have kept or what was in a box when that host stopped: for every agent the restart then only
+ * leaves the box as it was.
  */
-const KEY = 'agentTower.chat.keptDrafts';
+/* Each conversation's draft is a key of its own, so that windows writing at the same time do not undo each other. */
+const KEY = 'agentTower.chat.keptDraft:';
 /* The conversations the record holds a draft for at most, the ones saved last, and the longest draft it holds. */
 const MAX_KEPT = 50;
 const MAX_TEXT = 200000;
@@ -49,45 +53,46 @@ function keepClosedDraft({ chat, chats, drafts, engine }) {
 }
 
 /*
- * The drafts of this window's conversations in `memo`, the workspace state: { [conversation id]: { text, at } }.
- * get(id) is the draft or ''; set(id, text) records it, a blank text taking it out. Only the MAX_KEPT saved last are
- * kept.
+ * The drafts of the conversations in `memo`, the global state, a key `${KEY}<conversation id>` each holding
+ * { text, at }. get(id) is the draft or ''; set(id, text) records it, a blank text taking it out. Only the MAX_KEPT saved
+ * last are kept.
  */
 function createDraftRecord({ memo, max = MAX_KEPT, now = Date.now } = {}) {
   const usable = !!memo && typeof memo.get === 'function' && typeof memo.update === 'function';
-  const read = () => {
+  const read = (k) => {
     let v = null;
-    try { v = usable ? memo.get(KEY) : null; } catch (_) { v = null; }
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    try { v = usable ? memo.get(k) : null; } catch (_) { v = null; }
+    return v && typeof v === 'object' && !Array.isArray(v) && typeof v.text === 'string' ? v : null;
   };
-  const write = (all) => {
-    if (!usable) return;
-    try { Promise.resolve(memo.update(KEY, Object.keys(all).length ? all : undefined)).catch(() => {}); } catch (_) { /* not kept */ }
+  const write = (k, v) => {
+    try { Promise.resolve(memo.update(k, v)).catch(() => {}); } catch (_) { /* not kept */ }
+  };
+  /* Drops the drafts saved first beyond `max`. */
+  const trim = () => {
+    let keys = [];
+    try { keys = typeof memo.keys === 'function' ? memo.keys().filter((k) => typeof k === 'string' && k.startsWith(KEY)) : []; } catch (_) { keys = []; }
+    if (keys.length <= max) return;
+    const at = (k) => Number((read(k) || {}).at) || 0;
+    keys.sort((a, b) => at(a) - at(b));
+    for (const k of keys.slice(0, keys.length - max)) write(k, undefined);
   };
   return {
     get(id) {
-      const e = read()[String(id || '')];
-      return e && typeof e.text === 'string' ? e.text : '';
+      const e = id ? read(KEY + String(id)) : null;
+      return e ? e.text : '';
     },
     set(id, text) {
-      const k = String(id || '');
-      if (!k) return;
-      const all = { ...read() };
+      if (!usable || !id) return;
+      const k = KEY + String(id);
+      const was = read(k);
       if (typeof text !== 'string' || !text.trim()) {
-        if (!Object.prototype.hasOwnProperty.call(all, k)) return;
-        delete all[k];
-        write(all);
+        if (was) write(k, undefined);
         return;
       }
       const t = text.slice(0, MAX_TEXT);
-      if (all[k] && all[k].text === t) return;
-      all[k] = { text: t, at: now() };
-      const ids = Object.keys(all);
-      if (ids.length > max) {
-        ids.sort((a, b) => (Number(all[a] && all[a].at) || 0) - (Number(all[b] && all[b].at) || 0));
-        for (const old of ids.slice(0, ids.length - max)) delete all[old];
-      }
-      write(all);
+      if (was && was.text === t) return;
+      write(k, { text: t, at: now() });
+      if (!was) trim();
     },
   };
 }
