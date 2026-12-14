@@ -934,8 +934,20 @@
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
+      /* Escape closes the popup from the slider too, as from anywhere in Codex's: the model button opens and closes it,
+         and takes the focus back. */
+      const escape = (k) => {
+        if (k.key !== 'Escape' || k.isComposing) return false;
+        const m = $('model');
+        if (!m || m.hidden) return false;
+        k.preventDefault();
+        k.stopPropagation();
+        m.click();
+        return true;
+      };
       /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
       track.addEventListener('keydown', (k) => {
+        if (escape(k)) return;
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
         if (apart.on && k.key === 'ArrowRight') return;
@@ -960,6 +972,7 @@
         b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
         b.setAttribute('aria-label', effortName('persistent'));
         b.innerHTML = PERSISTENT_MARK;
+        b.addEventListener('keydown', escape);
         /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
         b.addEventListener('click', (c) => {
           c.stopPropagation();

@@ -192,6 +192,9 @@ test('a stop that is neither Ultra nor Persistent: Codex\'s white knob on its 24
   const track = rule(CSS, '.cx-effort-track');
   assert.match(track, /height: 24px;\s*margin: 0;\s*border-radius: 12px;\s*background: color-mix\(in srgb, var\(--vscode-foreground\) 10%, transparent\);\s*box-shadow: inset 0 0 0 0\.5px color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\);/);
   assert.match(rule(CSS, '.cx-effort-track:focus, .cx-effort-track:focus-visible'), /outline: none;/, 'no ring of its own, as Codex\'s');
+  assert.match(own, /const escape = \(k\) => \{\n\s+if \(k\.key !== 'Escape' \|\| k\.isComposing\) return false;\n\s+const m = \$\('model'\);\n\s+if \(!m \|\| m\.hidden\) return false;[\s\S]*?m\.click\(\);/, 'Escape on the slider closes the popup through the model button, as from anywhere in Codex\'s');
+  assert.match(own, /track\.addEventListener\('keydown', \(k\) => \{\n\s+if \(escape\(k\)\) return;/);
+  assert.match(own, /b\.addEventListener\('keydown', escape\);/, 'and on Persistent\'s button');
   assert.match(rule(CSS, '.cx-effort-fill'), /left: 0;[\s\S]*border-radius: 12px;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop'), /width: 4px;\s*height: 4px;[\s\S]*background: color-mix\(in srgb, var\(--vscode-descriptionForeground\) 50%, transparent\);\s*opacity: 1;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop.filled'), /background: rgb\(255 255 255 \/ 0\.3\);/);
