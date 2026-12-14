@@ -425,6 +425,12 @@ function createConversation(opts) {
       } else input.push({ type: 'mention', name: f.name || String(f.path).split(/[\\/]/).pop(), path: f.path });
     }
     input.unshift({ type: 'text', text: parts.join(''), text_elements: [] });
+    /* A skill or a plugin picked in the message box, as Codex's page sends them: { kind: 'skill', name, path } of a
+       skill (settings.js skillList) and { kind: 'plugin', name, path: 'plugin://<id>' } of a plugin (pluginList). */
+    for (const m of Array.isArray(extra) ? [] : (extra.mentions || [])) {
+      if (!m || typeof m.name !== 'string' || !m.name || typeof m.path !== 'string' || !m.path) continue;
+      input.push({ type: m.kind === 'skill' ? 'skill' : 'mention', name: m.name, path: m.path });
+    }
     for (const img of images) {
       if (img && img.data && img.mediaType) input.push({ type: 'image', url: `data:${img.mediaType};base64,${img.data}` });
     }

@@ -10,10 +10,11 @@
  * conversation in front.
  *
  * Each channel runs its own app-server, which may use another CODEX_HOME and so another account, so each channel's
- * account is read apart: account/read, account/rateLimits/read and account/usage/read on its app-server, when
- * accountInfo() asks for a channel that was never read or was read RELOAD_MS ago or more. accountInfo() answers at once
- * from the last reading, and onDidChangeAccountInfo's listeners are called once a reading or a notification changes
- * what it would answer. The part is the channel's of the conversation in front, or the default channel's without one.
+ * account is read apart: account/read, account/rateLimits/read, account/usage/read and config/read (for the model
+ * provider) on its app-server, when accountInfo() asks for a channel that was never read or was read RELOAD_MS ago or
+ * more. A provider that takes no OpenAI sign-in is named as Codex Plus names it: config.toml's name for it, and its
+ * region when it has one. accountInfo() answers at once from the last reading, and onDidChangeAccountInfo's listeners
+ * are called once a reading or a notification changes what it would answer. The part is the channel's of the conversation in front, or the default channel's without one.
  *
  * Between readings, account/rateLimits/updated is merged into the last reading; one that leaves out a window the
  * reading had, account/updated, account/login/completed and a finished account/gatewayOAuth/changed have the account
@@ -22,6 +23,9 @@
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
+ *
+ * statusInfo(sessionId) is what Codex's /status shows (statusOf()): the conversation and its subagents, the context
+ * left, and each rate-limit window with the share left and when it resets, read anew when the reading is old.
  *
  * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
  * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
@@ -34,6 +38,8 @@
 const RELOAD_MS = 60e3;
 /* The least time between a reading and the next one a notification asks for. */
 const DIRTY_MS = 10e3;
+/* How long the information box waits for a channel's first reading before it shows what there is. */
+const SETTLE_MS = 3000;
 /* The conversations whose token usage is kept: those of this window's app-servers, the newest last. */
 const USAGE_KEEP = 200;
 const SIGN_IN = Object.freeze({ label: 'Sign in', command: 'agentTower.chat.signIn', arguments: [] });
@@ -90,12 +96,32 @@ const exact = (n) => Math.round(n).toLocaleString('en-US');
 const resetMs = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : 0);
 const percent = (v) => Math.max(0, Math.min(100, Math.round(v)));
 
+/* Providers named as Codex Plus names them when config.toml gives no name of its own. */
+const PROVIDER_NAMES = { 'amazon-bedrock': 'Amazon Bedrock', openai: 'OpenAI (ChatGPT sign-in or an API key)', oss: 'a local open-source model',
+  ollama: 'Ollama', lmstudio: 'LM Studio' };
+
+/* { id, name, region } of the model provider in config/read's `config` (the profile's when one is named, as Codex
+   resolves it); null without a config. Codex's own default is openai. */
+function providerOf(config) {
+  if (!config || typeof config !== 'object') return null;
+  const id = typeof config.model_provider === 'string' && config.model_provider ? config.model_provider : 'openai';
+  const all = config.model_providers && typeof config.model_providers === 'object' ? config.model_providers : {};
+  const own = all[id] && typeof all[id] === 'object' ? all[id] : {};
+  const aws = own.aws && typeof own.aws === 'object' ? own.aws : {};
+  const region = typeof aws.region === 'string' && aws.region ? aws.region : typeof own.region === 'string' ? own.region : '';
+  return { id, name: typeof own.name === 'string' && own.name ? own.name : PROVIDER_NAMES[id] || id, region };
+}
+const providerLine = (p) => (p ? `${p.name}${p.region ? ` · ${p.region}` : ''}` : '');
+
 /* `channel` is named when there is more than one, so that Sign In opens that channel's program without asking which. */
 function signInRows(st, links, channel = '') {
   if (!st.read) return [st.failed ? { label: 'Codex', value: 'Not available', tooltip: String(st.failed).slice(0, 300) } : { label: 'Sign-in', value: 'Reading' }];
   const a = st.account;
   if (!a) {
-    if (!st.requiresOpenaiAuth) return [{ label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
+    if (!st.requiresOpenaiAuth) {
+      return [st.provider ? { label: 'Account', value: providerLine(st.provider), tooltip: `The model provider in config.toml (${st.provider.id}), which takes no OpenAI sign-in` }
+        : { label: 'Sign-in', value: 'Not needed', tooltip: 'Codex\'s model provider takes no OpenAI sign-in' }];
+    }
     links.push({ ...SIGN_IN, arguments: ['codex', ...(channel ? [channel] : [])] });
     return [{ label: 'Sign-in', value: 'Not signed in' }];
   }
@@ -106,7 +132,9 @@ function signInRows(st, links, channel = '') {
     if (a.workspaceName) rows.push({ label: 'Workspace', value: String(a.workspaceName) });
     return rows;
   }
-  return [{ label: 'Sign-in', value: ACCOUNT_KINDS[a.type] || 'Signed in' }];
+  const kind = ACCOUNT_KINDS[a.type] || 'Signed in';
+  const region = st.provider && st.provider.region && a.type !== 'apiKey' ? ` · ${st.provider.region}` : '';
+  return [{ label: 'Sign-in', value: `${kind}${region}` }];
 }
 
 function barsOf(st) {
@@ -198,6 +226,55 @@ function viewOf({ state, channel = '', conv = null, usage = null, today = '' } =
   return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: links.slice(0, 3), ...(conversation ? { conversation } : {}) };
 }
 
+/* What a rate-limit window is called in Codex's /status: "5 hour limit", "Weekly limit", else "<length> usage limit". */
+function limitLabel(mins) {
+  const m = Number(mins);
+  if (mins === null || mins === undefined || !Number.isFinite(m) || m <= 0) return 'Rate limit';
+  if (Math.abs(m - 300) <= Math.max(1, 300 * 0.05)) return '5 hour limit';
+  if (Math.abs(m - 10080) <= 1) return 'Weekly limit';
+  const [n, unit] = m % 1440 === 0 ? [m / 1440, 'day'] : m % 60 === 0 ? [m / 60, 'hour'] : [m, 'minute'];
+  return `${new Intl.NumberFormat('en-US', { style: 'unit', unit }).format(n)} usage limit`;
+}
+
+/*
+ * What Codex's /status shows, from one channel's reading `state` (viewOf()): { sessionId, threadIds, channel, context,
+ * limits, reached, spendCapReached, why }. `threadIds` are the conversation's subagents, `context` { used, window,
+ * percentLeft } as of its last call or null, and `limits` each window of each limit, the main one first:
+ * { limitId, limitName, section, windowMins, label, usedPercent, remainingPercent, resetsAt }, `section` the heading
+ * Codex puts over another limit's windows ("<name> limit:") and resetsAt in epoch milliseconds, 0 when Codex gives none.
+ * `why` says why there are no limits ('' when there are).
+ */
+function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '' } = {}) {
+  const st = state || {};
+  const limits = [];
+  const add = (w, limitId, limitName) => {
+    if (!hasWindow(w)) return;
+    const used = percent(w.usedPercent);
+    const mins = num(w.windowDurationMins);
+    limits.push({ limitId, limitName: limitName || null, section: limitName ? `${String(limitName).replace(/_/g, '-')} limit:` : '',
+      windowMins: Number.isFinite(mins) && mins > 0 ? mins : null, label: limitLabel(w.windowDurationMins), usedPercent: used, remainingPercent: 100 - used,
+      resetsAt: resetMs(w.resetsAt) });
+  };
+  const main = st.limits || {};
+  const mainId = main.limitId || 'codex';
+  add(main.primary, mainId, null);
+  add(main.secondary, mainId, null);
+  for (const [lid, snap] of Object.entries(st.byId || {})) {
+    if (lid === mainId || !snap) continue;
+    add(snap.primary, lid, snap.limitName || lid);
+    add(snap.secondary, lid, snap.limitName || lid);
+  }
+  let context = null;
+  const used = num(usage && usage.last && usage.last.inputTokens);
+  if (usage && usage.window > 0 && Number.isFinite(used)) context = { used, window: usage.window, percentLeft: Math.max(0, 100 - Math.round(used / usage.window * 100)) };
+  const a = st.account;
+  const why = limits.length ? ''
+    : !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')
+      : !a || a.type !== 'chatgpt' ? 'Codex reads rate limits only for a ChatGPT sign-in' : 'Codex reported no rate limits';
+  return { sessionId, threadIds: (Array.isArray(threadIds) ? threadIds : []).filter((t) => t && t !== sessionId), channel, context, limits,
+    reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: main.spendControlReached === true, why };
+}
+
 function create(api) {
   const ctx = api.ctx || {};
   const now = typeof ctx.now === 'function' ? ctx.now : Date.now;
@@ -212,7 +289,7 @@ function create(api) {
   const sayOnce = (key, text) => { if (said.get(key) !== text) { said.set(key, text); log(text); } };
 
   const stateOf = (name) => {
-    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, loadedAt: 0, loading: null, dirty: false });
+    if (!states.has(name)) states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, limits: null, byId: null, allowed: null, usage: null, provider: null, loadedAt: 0, loading: null, dirty: false });
     return states.get(name);
   };
   const channelNames = () => {
@@ -263,7 +340,8 @@ function create(api) {
       }
       const one = (method, params) => s.request(method, params).then((result) => ({ result }), (error) => ({ error }));
       /* The reset credits' details are not shown, and their lookup is a request of its own. */
-      const [a, l, u] = await Promise.all([one('account/read', {}), one('account/rateLimits/read', { excludeResetCreditDetails: true }), one('account/usage/read', {})]);
+      const [a, l, u, c] = await Promise.all([one('account/read', {}), one('account/rateLimits/read', { excludeResetCreditDetails: true }), one('account/usage/read', {}),
+        one('config/read', { includeLayers: false })]);
       st.loadedAt = now();
       if (a.result) {
         st.account = a.result.account || null;
@@ -281,6 +359,8 @@ function create(api) {
       if (l.error) sayOnce(`${name}:limits`, `channel ${name}: account/rateLimits/read: ${l.error.message}`);
       st.usage = u.result || null;
       if (u.error) sayOnce(`${name}:usage`, `channel ${name}: account/usage/read: ${u.error.message}`);
+      /* The provider is kept from the last reading that had it. */
+      if (c.result) st.provider = providerOf(c.result.config);
     })().catch((e) => log(`channel ${name}: ${e.message}`)).finally(() => {
       st.loading = null;
       fire();
@@ -359,6 +439,34 @@ function create(api) {
         asked = { id, key: JSON.stringify(part) };
         return part;
       },
+      /*
+       * For /status: a Promise of what Codex's own /status shows for conversation `sessionId` (statusOf()), read anew
+       * when the last reading is DIRTY_MS old or a notification made it old.
+       */
+      async statusInfo(sessionId = '') {
+        const id = typeof sessionId === 'string' ? sessionId : '';
+        const name = channelOf(id);
+        const st = stateOf(name);
+        if (st.loading) await st.loading;
+        else if (!st.loadedAt || st.dirty || now() - st.loadedAt >= DIRTY_MS) await load(name);
+        const c = convOf(id);
+        let threadIds = [];
+        if (c && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
+        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '' });
+      },
+      /* The part once the channel has been read at least once, for the information box, which should not say Reading;
+         it waits SETTLE_MS at most. */
+      async _accountSettled(sessionId = '') {
+        const id = typeof sessionId === 'string' ? sessionId : '';
+        const st = stateOf(channelOf(id));
+        const reading = st.loading || (!st.read && !st.failed ? load(channelOf(id)) : null);
+        if (reading) {
+          let timer = null;
+          await Promise.race([reading, new Promise((r) => { timer = setTimeout(r, Number.isFinite(ctx.accountSettleMs) ? ctx.accountSettleMs : SETTLE_MS); })]);
+          clearTimeout(timer);
+        }
+        return partOf(id);
+      },
       onDidChangeAccountInfo(fn) {
         if (typeof fn !== 'function') return { dispose() {} };
         listeners.add(fn);
@@ -370,4 +478,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, viewOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS };
+module.exports = { create, viewOf, statusOf, limitLabel, providerOf, windowName, planName, mergeLimits, RELOAD_MS, DIRTY_MS };

@@ -13,7 +13,9 @@
  *                         A channel with no app-server running says what it would start, with which CODEX_HOME
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
  *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, and whether that copy
- *                         is the one Agent Tower ships
+ *                         is the one Agent Tower ships; then how far Agent Tower has taken the plugin over from Codex
+ *                         Plus: the switch record's codex part, and the conversations whose plans in Codex Plus's plan
+ *                         folders are still to be copied
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
@@ -25,6 +27,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const switchRecord = require('../../switch-record');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -166,6 +169,27 @@ function pluginLine(home) {
   return `Codex work plan plugin in ${home}: ${what}`;
 }
 
+/* The takeover line for CODEX_HOME `home`, with the switch record in `agentTowerHome` (<home>/.agent-tower when not
+   given). */
+function takeoverLine(home, agentTowerHome) {
+  const names = require('./plugin-names');
+  const state = switchRecord.read(names.PART, { home: agentTowerHome || undefined });
+  let what;
+  if (state === 'legacy') what = 'not taken over: Codex Plus keeps the plugin (the switch record\'s codex part is legacy), so Agent Tower installs nothing into Codex';
+  else if (state === 'migrating') what = 'being taken over from Codex Plus (the switch record\'s codex part is migrating)';
+  else if (state === 'agent-tower') what = 'taken over: Agent Tower keeps the plugin (the switch record\'s codex part is agent-tower)';
+  else what = `the switch record's codex part is ${JSON.stringify(state)}, which a newer Agent Tower wrote; this one leaves the plugin as it is`;
+  if (state !== 'legacy') {
+    let pending = 0;
+    try {
+      const plans = require('./plugin-plans');
+      pending = plans.pendingIn(names.planDir(home), plans.legacySources(home, agentTowerHome || undefined)).length;
+    } catch (_) { pending = 0; }
+    what += pending ? `; the plans of ${pending} conversation${pending === 1 ? '' : 's'} in Codex Plus's plan folders are still to be copied` : '; no plans of Codex Plus\'s are left to copy';
+  }
+  return `Codex work plan plugin takeover in ${home}: ${what}`;
+}
+
 /* `p`, or a rejection once `ms` have gone by without it settling. */
 function within(p, ms) {
   let timer;
@@ -252,7 +276,7 @@ function create(api) {
         for (const [, home] of homes.sort((a, b) => a[0] - b[0])) {
           if (seen.has(home)) continue;
           seen.add(home);
-          lines.push(pluginLine(home));
+          lines.push(pluginLine(home), takeoverLine(home, ctx.agentTowerHome));
         }
 
         const parts = api.features.filter((f) => f && f !== self && typeof f.status === 'function');
@@ -266,4 +290,4 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, shown, PLUGIN_ID };
+module.exports = { create, pluginLoadState, cachedVersions, versionOf, pluginLine, takeoverLine, shown, PLUGIN_ID };
