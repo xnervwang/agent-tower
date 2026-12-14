@@ -380,6 +380,8 @@ function rows(f, { withCost = true } = {}) {
  *   transcriptOf(conv)     optional: the conversation's transcript path, or ''; by default looked for in its channel's
  *                          Claude Code folder (sessions.transcriptOf)
  *   extraRows(sessionId)   optional: more rows for the conversation's figures, after these
+ *   onReport(conv, session)   optional: hears each get_usage answer's `session` (its cost, times and model_usage) as it
+ *                          comes, whether or not it is the conversation in front
  *   home, platform, managed, now   for checks
  *
  * The engine calls track(conv) for each Conversation it makes, and again each time it hands out one it made before
@@ -425,8 +427,10 @@ function createAccount(deps = {}) {
     let p;
     try { p = Promise.resolve(e.conv.usage()); } catch (_) { return; }
     p.then((r) => {
+      const session = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
+      if (session && typeof deps.onReport === 'function') safe(() => deps.onReport(e.conv, session), null);
       if (n !== e.asked || entries.get(e.conv.id) !== e) return;
-      const f = figuresOfUsage(r && typeof r === 'object' && r.session ? r.session : null);
+      const f = figuresOfUsage(session);
       if (!f) return;
       const before = JSON.stringify(e.live ? { ...e.live, at: 0 } : null);
       e.live = { ...f, at: now() };
