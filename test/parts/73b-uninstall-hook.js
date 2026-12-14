@@ -96,7 +96,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'a plugin Codex no longer holds is left alone without starting Codex');
 
     /* Claude Code, through stand-ins for src/claude-workplan and for finding its program. */
-    const claudeStand = (registered, answer) => {
+    const STAMP = '2026-01-02T03-04-05-678Z';
+    const claudeStand = (answer) => {
       const calls = [];
       const lines = [];
       return {
@@ -104,11 +105,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
         opts: {
           log: (l) => lines.push(l),
           plugin: { installedVersions: () => [] },
+          stamp: STAMP,
           findClaude: () => { calls.push(['find']); return '/bin/claude-here'; },
           claudePlan: {
-            REF: 'agent-work-plan@agent-tower',
-            listed: (config, ref) => { calls.push(['listed', config, ref]); return registered; },
-            unregister: async (o) => { calls.push(['unregister', o.claude, o.config, o.home]); return answer; },
+            removeSync: (o) => {
+              calls.push(['removeSync', o.claude, o.config, o.home, o.stamp]);
+              if (answer instanceof Error) throw answer;
+              return answer;
+            },
           },
         },
       };
@@ -116,23 +120,35 @@ module.exports = async ({ eq, note, tmp, root }) => {
     {
       const u = setUp('uninstall-claude');
       const config = path.join(u.home, '.claude');
-      const s = claudeStand(true, { ok: true, said: 'taken out', kept: '/backup/plans-x/claude' });
-      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
-      eq([said, s.calls, s.lines], [{ codex: 'not installed', claude: 'removed' },
-        [['listed', config, 'agent-work-plan@agent-tower'], ['find'], ['unregister', '/bin/claude-here', config, u.agentTowerHome]],
-        [`removed the work plan plugin from ${config}; its plans were copied to /backup/plans-x/claude`]],
-      'the last copy takes the plugin out of the Claude Code folder of the home it runs with, through the claude program found, and says where the plans went');
+      const said = `agent-work-plan@agent-tower was taken out of ${config}; its plans were copied to /backup/plans-x/claude`;
+      const s = claudeStand({ outcome: 'removed', kept: '/backup/plans-x/claude', said });
+      const r = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
+      eq([r, s.calls, s.lines], [{ codex: 'not installed', claude: 'removed' },
+        [['find'], ['removeSync', '/bin/claude-here', config, u.agentTowerHome, STAMP]], [`Claude Code: ${said}`]],
+      'the last copy takes the plugin out of the Claude Code folder of the home it runs with, through the claude program found, and logs where the plans went');
+
       const other = setUp('uninstall-claude-dir');
       const dir = path.join(other.home, 'elsewhere-claude');
-      const t = claudeStand(true, { ok: false, said: 'the plans could not be copied, so the plugin was left registered: no space', kept: '' });
-      const failed = await run({ extensionPath: other.ext, env: { ...other.env, CLAUDE_CONFIG_DIR: dir }, home: other.home, agentTowerHome: other.agentTowerHome, ...t.opts });
-      eq([failed, t.calls[0][1], t.lines], [{ codex: 'not installed', claude: 'failed' }, dir,
-        [`the work plan plugin was not removed from ${dir}: the plans could not be copied, so the plugin was left registered: no space`]],
-      'with CLAUDE_CONFIG_DIR set it is that folder, and a removal that did not happen is said, not thrown');
-      const gone = claudeStand(false, { ok: true, said: '', kept: '' });
-      const left = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...gone.opts });
-      eq([left, gone.calls.map((c) => c[0])], [{ codex: 'not installed', claude: 'not installed' }, ['listed']],
-        'a plugin Claude Code does not list is left alone, without looking for its program');
+      const t = claudeStand({ outcome: 'copy failed', kept: '', said: 'the plans could not be copied (no space)' });
+      const failed = await run({ extensionPath: other.ext, env: { ...other.env, CLAUDE_CONFIG_DIR: dir }, home: other.home, ...t.opts });
+      eq([failed, t.calls[1].slice(2, 4), t.lines], [{ codex: 'not installed', claude: 'copy failed' }, [dir, path.join(other.home, '.agent-tower')],
+        ['Claude Code: the plans could not be copied (no space)']],
+      'with CLAUDE_CONFIG_DIR set it is that folder, ~/.agent-tower is the default backup home, and a removal that did not happen is logged, not thrown');
+
+      const results = [];
+      for (const outcome of ['removed', 'not registered', 'no claude program', 'not writable', 'copy failed', 'failed']) {
+        const c = claudeStand({ outcome, kept: '', said: outcome });
+        const got = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...c.opts });
+        results.push([outcome, got.claude, c.lines.length]);
+      }
+      eq(results, [['removed', 'removed', 1], ['not registered', 'not installed', 0], ['no claude program', 'no claude program', 1],
+        ['not writable', 'not writable', 1], ['copy failed', 'copy failed', 1], ['failed', 'failed', 1]],
+      'each outcome of the removal gives the hook\'s answer for Claude Code, and only a plugin Claude Code does not list goes unlogged');
+
+      const thrown = claudeStand(new Error('settings.json is not JSON'));
+      const broke = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...thrown.opts });
+      eq([broke, thrown.lines], [{ codex: 'not installed', claude: 'failed' }, [`Claude Code: the work plan plugin was not removed from ${config}: settings.json is not JSON`]],
+        'a removal that throws is logged as failed, not thrown');
     }
 
     /* Through the window's own opener, with the codex on PATH a stand-in app-server: the plugin installed as the
@@ -160,41 +176,80 @@ module.exports = async ({ eq, note, tmp, root }) => {
         [true, 'removed', false, true, true], 'with the codex on PATH, the hook removes the plugin the window installed and copies its plans first');
     }
 
-    /* Through src/claude-workplan, with the claude on PATH a stand-in that keeps Claude Code's record of its plugins: the
-       plugin registered as the window registers it, then taken out by the hook, its plan copied first. */
+    /* Through src/claude-workplan, with the claude on PATH a stand-in that keeps Claude Code's records of its plugins and
+       marketplaces: the plugin registered as the window registers it, with one plan, then the hook run. */
     if (process.platform === 'win32') note('the removal through a claude on PATH is checked where a shell script can stand in for claude');
     else {
-      const u = setUp('uninstall-through-claude');
       const cw = require(path.join(root, 'chat', 'src', 'claude-workplan', 'index.js'));
-      const config = path.join(u.home, '.claude');
-      const bin = path.join(u.home, 'bin');
-      fs.mkdirSync(bin);
-      const calls = path.join(bin, 'calls.log');
-      fs.writeFileSync(path.join(bin, 'claude.js'), `const fs = require('fs'), path = require('path');
-const args = process.argv.slice(2), plugins = ${JSON.stringify(path.join(config, 'plugins', 'installed_plugins.json'))};
+      const registered = async (name) => {
+        const u = setUp(name);
+        const config = path.join(u.home, '.claude');
+        const bin = path.join(u.home, 'bin');
+        fs.mkdirSync(bin);
+        const calls = path.join(bin, 'calls.log');
+        fs.writeFileSync(path.join(bin, 'claude.js'), `const fs = require('fs'), path = require('path');
+const args = process.argv.slice(2), dir = ${JSON.stringify(path.join(config, 'plugins'))};
 fs.appendFileSync(${JSON.stringify(calls)}, args.join(' ') + '\\n');
-const rd = () => { try { return JSON.parse(fs.readFileSync(plugins, 'utf8')); } catch (_) { return { plugins: {} }; } };
-const wr = (v) => { fs.mkdirSync(path.dirname(plugins), { recursive: true }); fs.writeFileSync(plugins, JSON.stringify(v)); };
-if (args[1] === 'install') { const r = rd(); r.plugins[args[2]] = []; wr(r); }
-if (args[1] === 'uninstall') { const r = rd(); delete r.plugins[args[2]]; wr(r); fs.rmSync(${JSON.stringify(cw.planDir(config))}, { recursive: true, force: true }); }
+const rd = (f, empty) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (_) { return empty; } };
+const wr = (f, v) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, f), JSON.stringify(v)); };
+if (args[0] === 'plugin' && args[1] === 'install') { const r = rd('installed_plugins.json', { plugins: {} }); r.plugins[args[2]] = []; wr('installed_plugins.json', r); }
+if (args[0] === 'plugin' && args[1] === 'uninstall') {
+  const r = rd('installed_plugins.json', { plugins: {} }); delete r.plugins[args[2]]; wr('installed_plugins.json', r);
+  fs.rmSync(${JSON.stringify(cw.planDir(config))}, { recursive: true, force: true });
+}
+if (args[1] === 'marketplace' && args[2] === 'add') { const m = rd('known_marketplaces.json', {}); m[${JSON.stringify(cw.MARKETPLACE)}] = { source: args[3] }; wr('known_marketplaces.json', m); }
+if (args[1] === 'marketplace' && args[2] === 'remove') { const m = rd('known_marketplaces.json', {}); delete m[args[3]]; wr('known_marketplaces.json', m); }
 process.exit(0);
 `);
-      fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(bin, 'claude.js'))} "$@"\n`, { mode: 0o755 });
-      const env = { ...u.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-      await cw.register({ claude: path.join(bin, 'claude'), env, config, home: u.agentTowerHome, python: null });
-      const plan = path.join(cw.planDir(config), '0b6a1c52-1111-4c7e-9d3a-0000000000a1.json');
-      fs.mkdirSync(path.dirname(plan), { recursive: true });
-      fs.writeFileSync(plan, '{"nodes":[{"title":"kept"}]}');
-      const registered = cw.listed(config, cw.REF);
-      const lines = [];
-      const said = await run({ extensionPath: u.ext, env, home: u.home, agentTowerHome: u.agentTowerHome, log: (l) => lines.push(l) });
-      const root2 = path.join(u.agentTowerHome, 'backup');
-      const backups = (() => { try { return fs.readdirSync(root2); } catch (_) { return []; } })();
-      const copied = backups.length === 1 && fs.readFileSync(path.join(root2, backups[0], 'claude', path.basename(plan)), 'utf8') === '{"nodes":[{"title":"kept"}]}';
-      const ran = fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean);
-      eq([registered, said.claude, cw.listed(config, cw.REF), copied, ran.slice(-2), /its plans were copied to /.test(lines.join('\n'))],
-        [true, 'removed', false, true, [`plugin uninstall ${cw.REF}`, `plugin marketplace remove ${cw.MARKETPLACE}`], true],
-        'with the claude on PATH, the hook takes out the plugin the window registered and copies its plans first');
+        fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(bin, 'claude.js'))} "$@"\n`, { mode: 0o755 });
+        const env = { ...u.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+        await cw.register({ claude: path.join(bin, 'claude'), env, config, home: u.agentTowerHome, python: null });
+        const plan = path.join(cw.planDir(config), '0b6a1c52-1111-4c7e-9d3a-0000000000a1.json');
+        fs.mkdirSync(path.dirname(plan), { recursive: true });
+        fs.writeFileSync(plan, '{"nodes":[{"title":"kept"}]}');
+        const ran = () => fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean);
+        return { u, config, env, plan, ran, before: [cw.listed(config, cw.REF), cw.marketKnown(config), fs.existsSync(cw.marketDir(u.agentTowerHome))] };
+      };
+      const STAMP = '2026-01-02T03-04-05-678Z';
+
+      {
+        const r = await registered('uninstall-through-claude');
+        const lines = [];
+        const said = await run({ extensionPath: r.u.ext, env: r.env, home: r.u.home, agentTowerHome: r.u.agentTowerHome, stamp: STAMP, log: (l) => lines.push(l) });
+        const kept = path.join(r.u.agentTowerHome, 'backup', `plans-${STAMP}`, 'claude', path.basename(r.plan));
+        const copied = fs.existsSync(kept) && fs.readFileSync(kept, 'utf8') === '{"nodes":[{"title":"kept"}]}';
+        eq([r.before, said.claude, cw.listed(r.config, cw.REF), cw.marketKnown(r.config), fs.existsSync(r.plan), copied, fs.existsSync(cw.marketDir(r.u.agentTowerHome)),
+          r.ran().slice(-2), lines.length === 1 && lines[0].startsWith('Claude Code: ') && lines[0].includes(`its plans were copied to ${path.dirname(kept)}`)],
+        [[true, true, true], 'removed', false, false, false, true, false, [`plugin uninstall ${cw.REF}`, `plugin marketplace remove ${cw.MARKETPLACE}`], true],
+        'with the claude on PATH, the hook copies the plans, takes the plugin and its marketplace out of Claude Code, and deletes the marketplace folder');
+      }
+
+      {
+        const r = await registered('uninstall-claude-no-program');
+        const lines = [];
+        const n = r.ran().length;
+        const said = await run({ extensionPath: r.u.ext, env: r.env, home: r.u.home, agentTowerHome: r.u.agentTowerHome, stamp: STAMP, findClaude: () => '', log: (l) => lines.push(l) });
+        eq([said.claude, cw.listed(r.config, cw.REF), fs.existsSync(r.plan), fs.existsSync(cw.marketDir(r.u.agentTowerHome)), r.ran().length - n, lines.length],
+          ['no claude program', true, true, false, 0, 1],
+          'with no claude program found, the registration and the plans stay, and the marketplace folder is deleted so that Claude Code does not load the plugin');
+      }
+
+      if (typeof process.getuid === 'function' && process.getuid() === 0) note('a Claude Code folder the hook cannot write is checked by a user other than root');
+      else {
+        const r = await registered('uninstall-claude-read-only');
+        const plugins = path.join(r.config, 'plugins');
+        const lines = [];
+        const n = r.ran().length;
+        fs.chmodSync(plugins, 0o555);
+        let said;
+        try {
+          said = await run({ extensionPath: r.u.ext, env: r.env, home: r.u.home, agentTowerHome: r.u.agentTowerHome, stamp: STAMP, log: (l) => lines.push(l) });
+        } finally { fs.chmodSync(plugins, 0o755); }
+        eq([said.claude, cw.listed(r.config, cw.REF), fs.existsSync(r.plan), fs.existsSync(cw.marketDir(r.u.agentTowerHome)), r.ran().length - n,
+          fs.existsSync(path.join(r.u.agentTowerHome, 'backup')), lines.length === 1 && lines[0].includes(plugins)],
+        ['not writable', true, true, false, 0, false, true],
+        'a Claude Code folder the removal cannot write is left as it is, with nothing run and nothing copied, and the marketplace folder is deleted');
+      }
     }
   } finally {
     if (outer !== undefined) process.env.VSCODE_EXTENSIONS = outer;

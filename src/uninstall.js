@@ -9,19 +9,22 @@
  *
  * Cleanup starts only when no editor on this machine holds a copy of Agent Tower (chat/src/shared/installed-copies.js).
  * For each agent, copy the work plan plugin's plans before removing the plugin. If the copy fails, leave that agent
- * untouched. The backup directory and removal function for each agent are:
+ * registered. The backup directory and removal function for each agent are:
  *   Codex        ~/.agent-tower/backup/plans-<time>/codex/    src/engines/codex/plugin.js uninstall
- *   Claude Code  ~/.agent-tower/backup/plans-<time>/claude/   chat/src/claude-workplan unregister
+ *   Claude Code  ~/.agent-tower/backup/plans-<time>/claude/   chat/src/claude-workplan removeSync
  *
  * If the plugin is absent from the agent's folder, skip that agent without starting its program. If no program
- * is available to remove the plugin, leave it in place. Each step is safe to run again.
+ * is available to remove the plugin, leave it registered. Claude Code loads the plugin from ~/.agent-tower/marketplace/
+ * claude/, which is deleted whenever the plugin is left registered there, so that no Claude Code loads it any more.
+ * Each step is safe to run again.
  *
  * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:
  * codex or claude on PATH, or the program in that agent's VS Code extension. CODEX_HOME and CLAUDE_CONFIG_DIR
  * come from this process's environment.
  *
  *   run()   Resolves to { codex, claude }. Each value is 'removed', 'failed', or the reason the plugin was
- *           left alone: 'no manifest', 'other copies', or 'not installed'.
+ *           left alone: 'no manifest', 'other copies', or 'not installed'; for Claude Code also 'no claude
+ *           program', 'not writable' (a file of its folder the removal writes) or 'copy failed' (the plans).
  */
 const os = require('os');
 const path = require('path');
@@ -29,7 +32,8 @@ const path = require('path');
 async function run({ extensionPath = path.resolve(__dirname, '..'), env = process.env, home = os.homedir(), agentTowerHome,
   log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plugin = require('./engines/codex/plugin'),
   names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
-  claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }) } = {}) {
+  claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }),
+  stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   let id = '';
   try {
     const m = require(path.join(extensionPath, 'package.json'));
@@ -50,22 +54,22 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
       return 'failed';
     }
   };
-  const fromClaude = async () => {
+  /* removeSync() runs no program for a plugin Claude Code does not list, and deletes its marketplace folder. */
+  const CLAUDE_RESULT = { removed: 'removed', 'not registered': 'not installed', failed: 'failed' };
+  const fromClaude = () => {
     const config = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
-    if (!claudePlan.listed(config, claudePlan.REF)) return 'not installed';
     try {
       let claude = '';
       try { claude = String(findClaude() || ''); } catch (_) { claude = ''; }
-      const r = await claudePlan.unregister({ claude, env, config, home: agentTowerHome });
-      if (!r.ok) { log(`the work plan plugin was not removed from ${config}: ${r.said}`); return 'failed'; }
-      log(`removed the work plan plugin from ${config}${r.kept ? `; its plans were copied to ${r.kept}` : ''}`);
-      return 'removed';
+      const r = claudePlan.removeSync({ claude, env, config, home: agentTowerHome || path.join(home, '.agent-tower'), stamp });
+      if (r.outcome !== 'not registered') log(`Claude Code: ${r.said}`);
+      return CLAUDE_RESULT[r.outcome] || r.outcome;
     } catch (e) {
-      log(`the work plan plugin was not removed from ${config}: ${(e && e.message) || e}`);
+      log(`Claude Code: the work plan plugin was not removed from ${config}: ${(e && e.message) || e}`);
       return 'failed';
     }
   };
-  return { codex: await fromCodex(), claude: await fromClaude() };
+  return { codex: await fromCodex(), claude: fromClaude() };
 }
 
 if (require.main === module) run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
