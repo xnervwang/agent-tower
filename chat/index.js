@@ -65,8 +65,10 @@ const { chatColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
+const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
+const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings } = require('./src/host/left-running-notices');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -85,6 +87,7 @@ const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
+const { takePlusSettings } = require('./src/host/plus-settings');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
@@ -162,7 +165,7 @@ const NEW_ENGINE = `${brand.prefix}.newEngine`;
 /* Settings of agentTower.chat that each turn a part of the chat page off; the page is told their names (chat-panel.js
    postView). */
 const PAGE_PARTS = Object.freeze(['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton',
-  'lowContextOutline', 'chimeButton', 'contextMeter']);
+  'lowContextOutline', 'chimeButton', 'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter']);
 /* The window entry's pageAt is rounded down to this. */
 const PAGE_AT_STEP_MS = 30000;
 /* The newest conversations a reply can link to on OpenCode 2, as many as listSessions() gives by default. */
@@ -269,7 +272,9 @@ function start(context, log, gate, channel, core) {
   };
   /* Each engine's EngineContext (src/engines/contract.js). */
   const engineContext = (id, label) => {
-    const ch = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
+    const own = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
+    /* Claude Code's channels start with the variables set for it in its official extension (src/host/official-env.js). */
+    const ch = id === 'claude' ? overOfficialEnv(vscode, own) : own;
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
       storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
   };
@@ -288,7 +293,7 @@ function start(context, log, gate, channel, core) {
       log,
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
-        claude: engineContext('claude', 'Claude Code'),
+        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
         codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
@@ -523,6 +528,8 @@ function start(context, log, gate, channel, core) {
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
+  /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
+  takePlusSettings({ vscode, state: context.globalState, log }).catch(() => {});
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
@@ -2155,6 +2162,8 @@ function start(context, log, gate, channel, core) {
            own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
+        /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
+        brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

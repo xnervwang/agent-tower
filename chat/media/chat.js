@@ -997,28 +997,56 @@
     return true;
   }
 
+  /* The name the model button gives model `id` when the model list has none for it: a Claude model by its family and
+     version, as the Claude Code panel names it (global.anthropic.claude-opus-5-5[1m] is Opus 5.5), else the id without
+     the agent's prefix. */
+  function modelLabel(id) {
+    const s = String(id || '').replace(/^(claude|codex)\//, '');
+    const cap = (w) => w[0].toUpperCase() + w.slice(1).toLowerCase();
+    let m = /claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(?![\d.])/i.exec(s);
+    if (m) return `${cap(m[1])} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+    m = /claude-(\d+)(?:-(\d{1,2}))?-(opus|sonnet|haiku)/i.exec(s);
+    if (m) return `${cap(m[3])} ${m[1]}${m[2] ? `.${m[2]}` : ''}`;
+    return s;
+  }
+
+  /* The setting that turns each of a turn's figures after its duration off: the share of the context, the cost, and
+     the model with its effort (view-model figuresText writes them in that order). */
+  const FIGURE_PARTS = Object.freeze([[/^ctx /, 'contextShare'], [/^cost /, 'cost']]);
+  const figurePart = (s) => { const f = FIGURE_PARTS.find(([re]) => re.test(s)); return f ? f[1] : 'modelName'; };
+
   /* A turn's figures (view-model figuresText) into `el`: the duration, when the text begins with it, in a span of its
-     own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. */
-  function figuresInto(el, item) {
+     own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. Each other
+     figure is a span of its own, and those whose setting `off` names are left out, so that no separator is left over. */
+  function figuresInto(el, item, off = []) {
     const text = String((item && item.text) || '');
     el.textContent = '';
     el.classList.remove('only-dur');
     const m = item && item.durationMs >= 1000 ? /^([^\u00b7]+?)( \u00b7 |$)/.exec(text) : null;
-    if (!m) { el.textContent = text; return; }
     const doc = el.ownerDocument;
-    const dur = doc.createElement('span');
-    dur.className = 'dur';
-    dur.textContent = m[1];
-    el.appendChild(dur);
-    const rest = text.slice(m[0].length);
-    if (!rest) { el.classList.add('only-dur'); return; }
-    const sep = doc.createElement('span');
-    sep.className = 'dur-sep';
-    sep.textContent = m[2];
-    el.append(sep, doc.createTextNode(rest));
+    const rest = m ? text.slice(m[0].length) : text;
+    const parts = rest ? rest.split(' \u00b7 ').filter((p) => !off.includes(figurePart(p))) : [];
+    if (m) {
+      const dur = doc.createElement('span');
+      dur.className = 'dur';
+      dur.textContent = m[1];
+      el.appendChild(dur);
+      if (!parts.length) { el.classList.add('only-dur'); return; }
+      const sep = doc.createElement('span');
+      sep.className = 'dur-sep';
+      sep.textContent = ' \u00b7 ';
+      el.appendChild(sep);
+    }
+    parts.forEach((p, i) => {
+      if (i) el.appendChild(doc.createTextNode(' \u00b7 '));
+      const s = doc.createElement('span');
+      s.className = `fig ${figurePart(p)}`;
+      s.textContent = p;
+      el.appendChild(s);
+    });
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel };
 }));
 
 (function () {
@@ -1051,8 +1079,9 @@
   const md = typeof window.markdownit === 'function'
     ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: codeHtml })
     : null;
-  /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out. */
-  if (md) md.validateLink = (url) => !/^\s*(javascript|vbscript):/i.test(url) && (!/^\s*data:/i.test(url) || /^\s*data:image\/(gif|png|jpeg|webp);/i.test(url));
+  /* markdown-it drops file: addresses; an image link may name a local file by one. Scripts stay out; an SVG drawn as an
+     image runs none. */
+  if (md) md.validateLink = (url) => !/^\s*(javascript|vbscript):/i.test(url) && (!/^\s*data:/i.test(url) || /^\s*data:image\/(gif|png|jpeg|webp|svg\+xml)[;,]/i.test(url));
   /* An image is drawn without a src the page's policy would refuse: one at a web address is a link named by its words
      or its address, and a local one keeps its address in data-src until the extension has read it (placeImages). A
      data: image is drawn as it is. */
@@ -1131,6 +1160,8 @@
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
+  /* The parts of the page a setting turns off, as the last 'parts' message named them. */
+  const partsOff = () => String(document.body.dataset.off || '').split(' ').filter(Boolean);
   /* The entries of `nodes` in the log's order, for walking it from the end. */
   const ordered = [];
   /* For each turn, the latest row that is neither the user's message nor the figures; the figures are drawn on it. */
@@ -2927,7 +2958,7 @@
      ended with something else. */
   function figuresHost(item) {
     const last = turnLast.get(item.turn);
-    return last && last.item && last.item.kind === 'text' && last.meta ? last : null;
+    return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   function placeFigures(entry, item) {
     const host = figuresHost(item);
@@ -2942,6 +2973,8 @@
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
     }
+    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included. */
+    entry.row.classList.toggle('quiet', item.quiet === true);
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -3225,6 +3258,8 @@
         break;
       case 'text':
       case 'reasoning':
+        /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
+        if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (item.text !== entry.text) {
           entry.text = item.text;
@@ -3440,7 +3475,7 @@
       case 'compaction': {
         entry.el.className = `compaction status-${item.status}`;
         entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
-          : item.status === 'completed' ? 'Conversation compacted'
+          : item.status === 'completed' ? `Conversation compacted${item.detail ? ` \u00b7 ${item.detail}` : ''}`
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
         if (item.summary && item.summary !== entry.text) {
@@ -3450,7 +3485,7 @@
         break;
       }
       case 'figures': {
-        P.figuresInto(entry.el, item);
+        P.figuresInto(entry.el, item, partsOff());
         const parts = [];
         if (item.turnCostUsd != null) parts.push(`This turn: $${item.turnCostUsd.toFixed(item.turnCostUsd < 0.01 ? 3 : 2)}`);
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
@@ -3976,6 +4011,7 @@
     const toggle = () => {
       if (focusOpen.has(turn)) focusOpen.delete(turn); else focusOpen.add(turn);
       renderSide();
+      paintFocus();
     };
     r.el.addEventListener('click', toggle);
     r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -4064,14 +4100,25 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
+  /* With Focus view on and tool calls opened from its lines, the button's arrows point away, as with Focus view off, and
+     a click folds those calls again with Focus view staying on, as Claude Code Plus's button does. */
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
     focusBtn.hidden = !view.toggle;
+    const opened = view.focus && focusOpen.size > 0;
     focusBtn.setAttribute('aria-pressed', view.focus ? 'true' : 'false');
-    focusBtn.title = view.focus ? 'Focus view is on: it shows only your messages and the last reply of each turn. Click to show everything (Ctrl+Alt+F).'
-      : 'Focus view: show only your messages and the last reply of each turn (Ctrl+Alt+F)';
+    focusBtn.classList.toggle('opened', opened);
+    focusBtn.title = opened ? 'Focus view is on, with tool calls you opened. Click to fold them again.'
+      : view.focus ? 'Focus view is on: it shows only your messages and the last reply of each turn. Click to show everything (Ctrl+Alt+F).'
+        : 'Focus view: show only your messages and the last reply of each turn (Ctrl+Alt+F)';
   }
   focusBtn.addEventListener('click', () => {
+    if (view.focus && focusOpen.size) {
+      focusOpen.clear();
+      renderSide();
+      paintFocus();
+      return;
+    }
     view = { ...view, focus: !view.focus };
     paintFocus();
     renderSide();
@@ -4574,7 +4621,7 @@
   /* ---------- chimes ---------- */
 
   function chimeFor(h) {
-    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true };
+    const now = { status: h.status, pending: h.pending || 0, waitingFor: h.waitingFor, byMessage: h.byMessage === true, quietEnd: h.quietEnd === true };
     const was = heard;
     heard = now;
     const kind = C.chimeKind(was, now);
@@ -5276,7 +5323,7 @@
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current);
-    const name = loading ? 'Loading models…' : current ? (known && known.name) || current.replace(/^(claude|codex)\//, '') : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const name = loading ? 'Loading models…' : current ? (known && known.name) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
@@ -5290,7 +5337,10 @@
     const e = effortNow();
     effortBox.hidden = !e;
     if (!e) { effortBox.replaceChildren(); return; }
-    const label = el('span', 'model-effort-label');
+    /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
+    const label = el('button', 'model-effort-label');
+    label.type = 'button';
+    label.title = 'Click for the next effort level';
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     const steps = el('div', 'model-effort-steps');
     steps.append(...e.values.map((v) => {
@@ -5304,8 +5354,13 @@
     effortBox.replaceChildren(label, steps);
   }
   effortBox.addEventListener('click', (e) => {
-    const b = e.target.closest('button.effort-step');
     const now = effortNow();
+    if (e.target.closest('.model-effort-label')) {
+      const next = now ? C.nextEffort(now) : '';
+      if (next) api.postMessage({ type: 'setOption', id: 'effort', value: next });
+      return;
+    }
+    const b = e.target.closest('button.effort-step');
     if (!b || !now || b.dataset.effort === now.value) return;
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
@@ -6801,6 +6856,9 @@
     } else if (m.type === 'parts') {
       /* chat.css hides each part named here (body[data-off]). */
       document.body.dataset.off = (Array.isArray(m.off) ? m.off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)).join(' ');
+      /* The figures are written again without those turned off; with the subagent filter off every row shows. */
+      for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
+      if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

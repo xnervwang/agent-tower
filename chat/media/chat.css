@@ -2977,6 +2977,13 @@ button.pill:hover, .pill:hover {
 }
 .model-effort-label {
   flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 .model-effort-now {
   color: var(--muted);
@@ -4057,6 +4064,12 @@ body:not(.focus-view) .focus-line {
 #focusBtn[aria-pressed="true"] .fold-in {
   display: block;
 }
+#focusBtn[aria-pressed="true"].opened .fold-in {
+  display: none;
+}
+#focusBtn[aria-pressed="true"].opened .fold-out {
+  display: block;
+}
 /* Lined up with your messages in the log, whose left padding is 20px and right 35px beside the scrollbar. */
 #pinned {
   position: absolute;
@@ -4704,6 +4717,12 @@ body[data-off~="timestamps"] #pinned > .time,
 body[data-off~="timestamps"] .elapsed {
   display: none;
 }
+/* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */
+.msg.reply.quiet,
+.figures-row.quiet {
+  display: none;
+}
+
 /* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
 body[data-off~="turnFigures"] .figures,
 body[data-off~="turnFigures"] .figures-row,
@@ -4714,6 +4733,12 @@ body[data-off~="replyDuration"] .figures.only-dur {
 }
 /* agentTower.chat.conversationNavigation, agentTower.chat.infoButton, agentTower.chat.chimeButton and
    agentTower.chat.contextMeter: chat.js shows and hides these with `hidden`, which this outranks. */
+body[data-off~="contextShare"] .figures .fig.contextShare,
+body[data-off~="cost"] .figures .fig.cost,
+body[data-off~="modelName"] .figures .fig.modelName,
+body[data-off~="subAgentTags"] .from-sub,
+body[data-off~="focusViewButton"] #focusBtn,
+body[data-off~="viewFilter"] #subBtn,
 body[data-off~="conversationNavigation"] #rail,
 body[data-off~="conversationNavigation"] #outline,
 body[data-off~="infoButton"] #infoBtn,

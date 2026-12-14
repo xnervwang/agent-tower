@@ -13,11 +13,13 @@
  * Messages from another conversation, and the notices and hand-offs a supervisor gets (src/notices.js), are not the
  * user's: each leaves lastUserAt alone, and a turn that had such a message and none from the user ends with
  * lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or with Claude Code's
- * message that a background task ended, counts as the user's. A message that comes before its turnStart, as Codex
- * sends it, counts in that turn.
+ * message that a background task ended, counts as the user's; one a scheduled prompt or another session's message
+ * started (a synthetic message with that `origin`) does not. A message that comes before its turnStart, as Codex
+ * sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]], with no tool call)
+ * leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
 const { EventEmitter } = require('events');
-const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
+const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -27,6 +29,9 @@ const num = (v) => {
   const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+
+/* The longest reply text a turn's quiet check keeps; a longer one is not quiet. */
+const QUIET_MAX = 64;
 
 /* Same shape as vscode.Event, so the module needs no vscode. */
 function emitter() {
@@ -174,11 +179,14 @@ function createSessionManager(deps) {
     switch (ev.type) {
       case 'turnStart':
         endWaitAfterTurn(e);
-        e.state = 'working'; e.lastActiveAt = at;
+        e.state = 'working'; e.lastActiveAt = at; e.reply = ''; e.loud = false;
         if (e.early) e.early = false; else { e.turnUser = false; e.turnPeer = false; }
         break;
       case 'userMessage': {
-        if (ev.synthetic === true) return;
+        if (ev.synthetic === true) {
+          if (ev.origin === 'scheduled' || ev.origin === 'peer') e.turnPeer = true;
+          return;
+        }
         endWaitAfterTurn(e);
         /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
         if (e.state === 'stopped' && !e.early) { e.early = true; e.turnUser = false; e.turnPeer = false; }
@@ -221,7 +229,7 @@ function createSessionManager(deps) {
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
         e.lastTurnByUser = !(e.turnPeer && !e.turnUser);
-        if (ev.reason !== 'aborted') { e.lastReplyAt = at; e.unseen = !looking(e.id); }
+        if (ev.reason !== 'aborted' && !(e.reply && !e.loud && isQuietReply(e.reply))) { e.lastReplyAt = at; e.unseen = !looking(e.id); }
         break;
       case 'title':
         if (typeof ev.title === 'string' && ev.title.trim()) e.title = ev.title.trim(); break;
@@ -252,6 +260,11 @@ function createSessionManager(deps) {
         return;
       default:
         e.lastActiveAt = now();
+        /* The turn's reply, for the quiet check at its end. */
+        if (ev.type === 'text') {
+          e.reply = `${e.reply || ''}${typeof ev.delta === 'string' ? ev.delta : ''}`;
+          if (e.reply.length > QUIET_MAX) { e.reply = ''; e.loud = true; }
+        } else if (ev.type === 'toolCall') e.loud = true;
         return;
     }
     fire(e.id);
@@ -273,7 +286,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, turnUser: false, turnPeer: false, early: false,
+        lastTurnByUser: true, turnUser: false, turnPeer: false, early: false, reply: '', loud: false,
         afterTurn: false,
         unsub: () => {},
       };

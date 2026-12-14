@@ -27,14 +27,18 @@
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
- *                  Codex's CODEX_HOME), as planDirFor() picks it
+ *                  Codex's CODEX_HOME), as planDirFor() picks it; 'brief' is listed while deps.brief(engine) says the
+ *                  plugin keeps one, so that a row of the Conversations view shows where the conversation stands
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
- *                  answer to a form is refused
+ *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
+ *                  as it takes what the user types in its box meanwhile, as Claude Code Plus types it in
  *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
  *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
  *                  box unsent when the conversation runs tools without asking, or when that is not known yet
- *                  (runsUnasked() of the engine's conversation)
+ *                  (runsUnasked() of the engine's conversation). For a Claude Code conversation, Claude Code's own
+ *                  crossSessionInbound setting decides first, as for SendMessage (src/host/peer-inbound.js): 'refuse'
+ *                  refuses the message, 'hold' puts it in the box, 'accept' sends it
  *   supervise      'supervise', when deps.supervise is given: the supervisor request kinds, confirmed from the
  *                  conversation's steward-relay.py commands or supervise_* calls (src/host/supervise.js)
  *   prefill        'prefill', when deps.prefill is given: a supervisor's suggested answer put in the message box
@@ -80,18 +84,24 @@
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
  *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
+ *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
- * For the checks also: env, home, exists(path).
+ * For the checks also: env, home, exists(path), inbound({ config, cwd }) in place of peer-inbound.js.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
+const { crossSessionInbound } = require('./peer-inbound');
+const supervisorLine = require('../shared/supervisor-line');
+const { isNotice } = require('../notices');
 const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
+/* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
+const REFUSED = 'its user set Claude Code\'s "crossSessionInbound" to "refuse", so it takes no messages from other conversations';
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
@@ -363,6 +373,7 @@ function createEngineSource(agent, deps) {
   };
 
   const open = () => deps.manager.list().filter((s) => mine(s.sessionId));
+  const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
   /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
@@ -396,14 +407,28 @@ function createEngineSource(agent, deps) {
     } catch (_) { return true; }
   };
 
-  async function deliver(sessionId, text) {
+  /* Claude Code's crossSessionInbound for a Claude Code conversation (deps.inbound for the checks), '' otherwise. */
+  const inboundOf = (sessionId) => {
+    if (agent.engine !== 'claude') return '';
+    try {
+      const s = snapshotOf(sessionId);
+      return (deps.inbound || crossSessionInbound)({ config: agent.home(env, home), cwd: s && s.cwd ? s.cwd : '' }) || '';
+    } catch (_) { return ''; }
+  };
+
+  /* `answer`: the user's own answer from the Answer view (deliverAnswer), not a message, a supervisor's word or a notice. */
+  async function deliver(sessionId, text, { answer = false } = {}) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
-    const busy = busyReason(snapshotOf(sessionId), agent.engine);
-    if (busy) return { outcome: 'notReceived', reason: busy };
+    const message = !!messages && isMessage(String(text));
+    const inbound = message ? inboundOf(sessionId) : '';
+    if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
+    const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
+    const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
+    if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
-    if (messages && isMessage(String(text)) && runsUnasked(sessionId)) {
+    if (message && (inbound === 'hold' || (inbound !== 'accept' && runsUnasked(sessionId)))) {
       if (typeof messages.draft !== 'function') return { outcome: 'notReceived', reason: 'this window cannot put the message in its message box' };
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
@@ -547,7 +572,7 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
@@ -607,7 +632,7 @@ function createEngineSource(agent, deps) {
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId)),
-    deliverAnswer: (sessionId, text) => deliver(sessionId, text),
+    deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),
   };

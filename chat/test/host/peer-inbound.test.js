@@ -1,0 +1,125 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Claude Code's crossSessionInbound for the messages other conversations send a Claude Code conversation through
+ * Agent Tower (src/host/peer-inbound.js, engine-source.js deliver()): where it is read, and what 'refuse', 'hold' and
+ * 'accept' do to a message.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { crossSessionInbound, settingsFiles } = require('../../src/host/peer-inbound');
+const { registerAll } = require('../../src/host/engine-source');
+const supervisorLine = require('../../src/shared/supervisor-line');
+
+const CC = 'c1a0d000-1111-4222-8333-444455556666';
+const CX = '01a20000-0000-7000-8000-00000000c0d1';
+
+function folders() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'peer-inbound-'));
+  const config = path.join(root, 'config');
+  const cwd = path.join(root, 'project');
+  fs.mkdirSync(config, { recursive: true });
+  fs.mkdirSync(path.join(cwd, '.claude'), { recursive: true });
+  return { root, config, cwd };
+}
+const write = (file, v) => fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v));
+
+test('the managed settings win over the project\'s local settings, those over the project\'s, those over the user\'s', () => {
+  const { config, cwd } = folders();
+  const files = settingsFiles({ config, cwd, platform: 'linux', list: () => ['b.json', 'a.json', 'notes.txt'] });
+  assert.deepEqual(files, ['/etc/claude-code/managed-settings.d/b.json', '/etc/claude-code/managed-settings.d/a.json',
+    '/etc/claude-code/managed-settings.json', path.join(cwd, '.claude', 'settings.local.json'), path.join(cwd, '.claude', 'settings.json'),
+    path.join(config, 'settings.json')]);
+  assert.equal(settingsFiles({ platform: 'darwin', list: () => [] })[0], '/Library/Application Support/ClaudeCode/managed-settings.json');
+  assert.equal(settingsFiles({ platform: 'win32', list: () => [] })[0], 'C:\\Program Files\\ClaudeCode\\managed-settings.json');
+  const none = () => [];
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), '', 'unset');
+  write(path.join(config, 'settings.json'), { crossSessionInbound: 'hold' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'the user\'s settings');
+  write(path.join(cwd, '.claude', 'settings.json'), { crossSessionInbound: 'refuse' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'the project\'s win');
+  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'accept' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'accept', 'the local ones win over those');
+  write(path.join(cwd, '.claude', 'settings.local.json'), { crossSessionInbound: 'sometimes' });
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'refuse', 'a value that is none of the three is passed over');
+  write(path.join(cwd, '.claude', 'settings.json'), '{ not json');
+  assert.equal(crossSessionInbound({ config, cwd, list: none }), 'hold', 'and so is a file that does not parse');
+  const managed = { '/etc/claude-code/managed-settings.json': { crossSessionInbound: 'refuse' } };
+  assert.equal(crossSessionInbound({ config, cwd, platform: 'linux', list: none, read: (f) => managed[f] || null }), 'refuse', 'the managed settings');
+});
+
+function source({ inbound, unasked = false, activity = 'idle' }) {
+  const registered = [];
+  const drafted = [];
+  const sent = [];
+  const snaps = new Map([[CC, { sessionId: CC, title: 'Night desk', cwd: '/w/app', activity }]]);
+  const asked = [];
+  const one = registerAll({
+    vscode: { Uri: { file: (fsPath) => ({ fsPath }) }, extensions: { getExtension: () => undefined }, workspace: { isTrusted: true },
+      window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } },
+    core: { registerSource: (s) => { registered.push(s); return { accepted: true, registration: { dispose() {} } }; } },
+    backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: (id) => (id === CC ? 'claude' : id === CX ? 'codex' : '') },
+    manager: { has: (id) => snaps.has(id), snapshot: (id) => ({ ...snaps.get(id) }), list: () => [...snaps.values()], panelOf: () => null,
+      send: (id, text) => sent.push([id, text]), onDidChange: () => ({ dispose() {} }),
+      get: () => ({ conversation: { runsUnasked: () => unasked } }) },
+    open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false,
+    log: () => {}, env: { CLAUDE_CONFIG_DIR: '/cfg' }, home: '/h',
+    messages: { madeRequest: async () => true, draft: async (id, text) => { drafted.push([id, text]); return { outcome: 'drafted' }; } },
+    inbound: (where) => { asked.push(where); return inbound; },
+  });
+  return { cc: registered.find((s) => s.id === 'claude-code'), cx: registered.find((s) => s.id === 'codex'), drafted, sent, asked, snaps, dispose: () => one.dispose() };
+}
+const MESSAGE = `Message from "Release checks" (codex:${CX}), not from the user:\nRun the tests.`;
+
+test('refuse: a Claude Code conversation takes no message from another conversation, and the sender is told why', async () => {
+  const t = source({ inbound: 'refuse', activity: 'waiting' });
+  const r = await t.cc.deliverAnswer(CC, MESSAGE);
+  assert.equal(r.outcome, 'notReceived');
+  assert.match(r.reason, /"crossSessionInbound" to "refuse"/);
+  assert.deepEqual([t.drafted, t.sent, t.asked], [[], [], [{ config: '/cfg', cwd: '/w/app' }]], 'read for its folder, in Claude Code\'s configuration folder');
+  t.snaps.set(CC, { ...t.snaps.get(CC), activity: 'idle' });
+  assert.deepEqual(await t.cc.deliverAnswer(CC, 'Yes, weekly.'), { outcome: 'submitted' }, 'the user\'s own answer still goes in');
+  t.dispose();
+});
+
+test('hold: the message waits in the box unsent even where the conversation asks before running tools', async () => {
+  const t = source({ inbound: 'hold', unasked: false });
+  assert.deepEqual([await t.cc.deliverAnswer(CC, MESSAGE), t.drafted.length, t.sent.length], [{ outcome: 'drafted' }, 1, 0]);
+  t.dispose();
+});
+
+test('accept: the message goes in even where the conversation runs tools unasked; unset keeps that rule', async () => {
+  const accepted = source({ inbound: 'accept', unasked: true });
+  assert.deepEqual([await accepted.cc.deliverAnswer(CC, MESSAGE), accepted.drafted.length, accepted.sent], [{ outcome: 'submitted' }, 0, [[CC, MESSAGE]]]);
+  accepted.dispose();
+  const unset = source({ inbound: '', unasked: true });
+  assert.deepEqual([await unset.cc.deliverAnswer(CC, MESSAGE), unset.drafted.length], [{ outcome: 'drafted' }, 1], 'unset: held where tools run unasked');
+  unset.dispose();
+  const asks = source({ inbound: '', unasked: false });
+  assert.deepEqual(await asks.cc.deliverAnswer(CC, MESSAGE), { outcome: 'submitted' }, 'unset: sent where it asks first');
+  asks.dispose();
+});
+
+test('the setting is Claude Code\'s: a Codex conversation is not asked about it', async () => {
+  const t = source({ inbound: 'refuse' });
+  await t.cx.deliverAnswer(CX, MESSAGE);
+  assert.deepEqual(t.asked, []);
+  t.dispose();
+});
+
+test('a Claude Code conversation waiting for an approval takes the user\'s own answer, and still no other conversation\'s message', async () => {
+  const t = source({ inbound: '', activity: 'waiting' });
+  t.snaps.set(CC, { ...t.snaps.get(CC), waitingFor: { kind: 'permission', tool: 'Write' } });
+  assert.deepEqual([await t.cc.deliverAnswer(CC, 'Yes, weekly.'), t.sent], [{ outcome: 'submitted' }, [[CC, 'Yes, weekly.']]]);
+  const r = await t.cc.deliverAnswer(CC, MESSAGE);
+  assert.deepEqual([r.outcome, r.reason], ['notReceived', 'it is waiting in its window for the user to approve Write']);
+  const supervised = await t.cc.deliverAnswer(CC, `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nCarry on.`);
+  assert.equal(supervised.outcome, 'notReceived', 'nor a supervisor\'s word');
+  t.dispose();
+});

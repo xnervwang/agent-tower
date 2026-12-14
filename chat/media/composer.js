@@ -250,12 +250,29 @@
 
   /* The chime for a change from head `was` to `now` ({ status, pending, waitingFor }): 'permission' or 'question' for a
      new request, 'done' for a turn going idle. Null otherwise, and for the first head after a reset. */
-  /* A turn started only by another conversation's message ends without a chime (`byMessage`), as Agent Tower sends no
-     notice for its reply; a request in it still chimes, since it waits for the user. */
+  /* A turn started only by another conversation's message or a scheduled prompt ends without a chime (`byMessage`), as
+     Agent Tower sends no notice for its reply, and so does one that answered with quiet replies only (`quietEnd`); a
+     request in either still chimes, since it waits for the user. */
   function chimeKind(was, now) {
     if (!was || !now) return null;
     if ((now.pending || 0) > (was.pending || 0)) return now.waitingFor === 'question' ? 'question' : 'permission';
-    return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true ? 'done' : null;
+    return was.status !== 'idle' && now.status === 'idle' && now.byMessage !== true && now.quietEnd !== true ? 'done' : null;
+  }
+
+  /* The effort after the current one of `e` ({ values, value } of the 'effort' option), round to the lowest; the
+     program's own level ('') counts as the level its name gives in brackets, such as Default (Medium). '' when there is
+     no other level. */
+  function nextEffort(e) {
+    const levels = (e && Array.isArray(e.values) ? e.values : []).filter((v) => v && v.value);
+    if (!levels.length) return '';
+    let at = levels.findIndex((v) => v.value === e.value);
+    if (at < 0) {
+      const own = (e.values.find((v) => v && v.value === '') || {}).name || '';
+      const m = /\(([^)]+)\)/.exec(own);
+      at = m ? levels.findIndex((v) => v.value === m[1].toLowerCase()) : -1;
+    }
+    const next = levels[(at + 1) % levels.length].value;
+    return next === e.value ? '' : next;
   }
 
   /* The ring is outlined once 15% of the window or less is left. */
@@ -562,6 +579,6 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary,
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort,
     mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox };
 }));

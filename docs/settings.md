@@ -49,6 +49,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.reviewDelivery` | `inline` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.claude.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | [Chat pages](chat.md#settings) |
@@ -69,6 +70,12 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.contextMeter` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextShare` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.cost` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.modelName` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.subAgentTags` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.focusViewButton` | `true` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.viewFilter` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |

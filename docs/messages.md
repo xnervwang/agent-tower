@@ -28,6 +28,10 @@ The receiving agent's extension can leave a message in the conversation's input 
 
 The conversation then waits for you, and the notification reads `"<title>" has a message from another conversation for you to review.` The sender is told that the message waits in the input box until you decide whether to send it.
 
+For Claude Code, Agent Tower uses `crossSessionInbound`, Claude Code's setting for `SendMessage`. `"hold"` always holds messages, even with tool prompts; `"refuse"` rejects all cross-conversation messages, telling senders why nothing was sent; `"accept"` sends even without prompts. If unset, the rule above applies.
+
+Precedence matches Claude Code: managed settings first, then the project's `.claude/settings.local.json`, then `.claude/settings.json`, then the user's `settings.json` in Claude Code's configuration folder.
+
 ## Limit messages in a row
 
 Two conversations can send each other up to 5 messages in a row by default. You can set the limit with `agentTower.messages.maxInARow`. Agent Tower refuses the next message after the pair reaches the limit, and the count starts again when you write in either conversation.

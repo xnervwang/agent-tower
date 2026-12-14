@@ -26,7 +26,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
 const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton',
-  'contextMeter'];
+  'contextMeter', 'contextShare', 'cost', 'modelName', 'subAgentTags', 'focusViewButton', 'viewFilter'];
 
 test('each part has a setting, on by default, and the extension tells every page again when one changes', () => {
   for (const k of [...PARTS, 'chime']) {
@@ -59,7 +59,9 @@ test('the panel names the parts turned off with the view, and drops what is not 
 test('the page puts the names on its body, and chat.css hides each part they name', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'parts'\) \{[\s\S]{0,200}document\.body\.dataset\.off = /);
   for (const [name, selector] of [['timestamps', '.meta .time'], ['timestamps', '.reasoning > summary > .time'], ['turnFigures', '.figures'], ['replyDuration', '.figures .dur'], ['conversationNavigation', '#rail'],
-    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring']]) {
+    ['infoButton', '#infoBtn'], ['chimeButton', '#sound'], ['lowContextOutline', '.ring.low'], ['userMessageEdge', '.msg.user .user-box'], ['contextMeter', '#ring'],
+    ['contextShare', '.figures .fig.contextShare'], ['cost', '.figures .fig.cost'], ['modelName', '.figures .fig.modelName'], ['subAgentTags', '.from-sub'],
+    ['focusViewButton', '#focusBtn'], ['viewFilter', '#subBtn']]) {
     assert.ok(CSS.includes(`body[data-off~="${name}"] ${selector}`), `${name} hides ${selector}`);
   }
 });
@@ -86,7 +88,28 @@ test("a turn's duration is a part of its own at the front of the figures, so tha
   P.figuresInto(el, { text: '12s', durationMs: 12000 });
   assert.deepEqual([el.children.length, el.cls.has('only-dur')], [1, true], 'the duration alone: the whole figures go with it');
   P.figuresInto(el, { text: 'ctx 4% · gpt-5.5', durationMs: 400 });
-  assert.deepEqual([el.children.length, el.textContent, el.cls.has('only-dur')], [1, 'ctx 4% · gpt-5.5', false], 'no duration under a second: the text as it is');
+  assert.deepEqual([el.children[0].className, el.textContent, el.cls.has('only-dur')], ['fig contextShare', 'ctx 4% · gpt-5.5', false], 'no duration under a second: the text as it is');
+});
+
+test('each figure after the duration is a part of its own, and one whose setting is off is left out with its separator', () => {
+  const el = fakeEl(doc);
+  const item = { text: '9s · ctx 4% · cost $0.19 · claude-opus-5-5 medium', durationMs: 9000 };
+  P.figuresInto(el, item);
+  assert.deepEqual(el.children.filter((c) => c.className).map((c) => [c.className, c.textContent]),
+    [['dur', '9s'], ['dur-sep', ' · '], ['fig contextShare', 'ctx 4%'], ['fig cost', 'cost $0.19'], ['fig modelName', 'claude-opus-5-5 medium']]);
+  P.figuresInto(el, item, ['cost']);
+  assert.equal(el.textContent, '9s · ctx 4% · claude-opus-5-5 medium');
+  P.figuresInto(el, item, ['contextShare', 'modelName']);
+  assert.equal(el.textContent, '9s · cost $0.19');
+  P.figuresInto(el, item, ['contextShare', 'cost', 'modelName']);
+  assert.deepEqual([el.textContent, el.cls.has('only-dur')], ['9s', true], 'the duration alone is left, and goes with replyDuration');
+  P.figuresInto(el, { text: 'ctx 4% · gpt-5.5', durationMs: 400 }, ['contextShare']);
+  assert.equal(el.textContent, 'gpt-5.5', 'no separator in front of the first figure shown');
+  assert.deepEqual(['ctx 1%', 'cost $1', 'gpt-5.5 high', 'opus-5-5'].map(P.figurePart), ['contextShare', 'cost', 'modelName', 'modelName']);
+  assert.match(PAGE, /P\.figuresInto\(entry\.el, item, partsOff\(\)\);/, 'a turn\'s figures are drawn without the parts turned off');
+  assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'figures' && e\.el\) P\.figuresInto\(e\.el, e\.item, partsOff\(\)\);/,
+    'and drawn again when the settings change');
+  assert.match(PAGE, /if \(partsOff\(\)\.includes\('viewFilter'\) && subView !== 'all'\) \{ setSubView\('all'\);/, 'with the filter off every row shows');
 });
 
 test('the chimes follow agentTower.chat.chime where it is set, and the note button sets it', () => {

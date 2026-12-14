@@ -1435,6 +1435,12 @@
           "scope": "application",
           "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.claude.detachedEndNotices": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell a Claude Code conversation open in this window, in a turn of its own, when a `claude --bg` session it started ends or waits for an answer, or when a command it left running detached (with `nohup` or `setsid`) is no longer running, which is found on Linux only. Used only while `#agentTower.tokenMode#` is Custom."
+        },
         "agentTower.chat.workPlan": {
           "type": "boolean",
           "default": true,
@@ -1537,6 +1543,42 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
+        },
+        "agentTower.chat.contextShare": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The share of the context window in a turn's figures (`agentTower.chat.turnFigures`), such as `ctx 5%`. Changes take effect at once."
+        },
+        "agentTower.chat.cost": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
+        },
+        "agentTower.chat.modelName": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The model and effort in a turn's figures (`agentTower.chat.turnFigures`). Changes take effect at once."
+        },
+        "agentTower.chat.subAgentTags": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The name of the subagent a row of the conversation came from, beside the row. Changes take effect at once."
+        },
+        "agentTower.chat.focusViewButton": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The Focus view button in the message box's toolbar (`agentTower.chat.focusView`). Off hides the button; Ctrl+Alt+F and Toggle Focus View still work. Changes take effect at once."
+        },
+        "agentTower.chat.viewFilter": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The subagent filter in the message box's toolbar, which shows the conversation's own rows or one subagent's. Off hides it and shows every row. Changes take effect at once."
         },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
