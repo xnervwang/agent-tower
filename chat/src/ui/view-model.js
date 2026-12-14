@@ -1322,6 +1322,13 @@ function onOther(s, ev, at) {
   }
   const files = otherKind === TURN_DIFF ? turnFiles(ev.detail) : null;
   if (files) patch.files = files;
+  /* The model the model box switched to between turns (Claude Code's /model run on its own, outside a turn), which
+     Claude Code's panel draws as a line across the log naming the model (`switchedTo`); a /model typed in a message
+     stays its turn's line. */
+  const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+  if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
+    patch.switchedTo = oneLine(run.args.trim(), 200);
+  }
   const id = typeof ev.id === 'string' ? ev.id : '';
   const known = id ? s.others[id] : '';
   if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };

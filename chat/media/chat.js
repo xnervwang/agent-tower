@@ -2270,6 +2270,15 @@
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
     if (style === 'cwd') { createCwd(entry); return; }
+    /* The model the model box switched to between turns: the model's name between two wavy lines, as Claude Code's
+       panel draws it. */
+    if (style === 'switch') {
+      entry.line = style;
+      entry.el = el('div', 'day-line model-switch');
+      entry.lineLabel = el('span', 'day-label');
+      entry.el.append(el('span', 'day-wave'), entry.lineLabel, el('span', 'day-wave'));
+      return;
+    }
     /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
        hook blocked, a warning line with the hook under it. */
     if (style === 'line' || style === 'blocked') {
@@ -2324,6 +2333,13 @@
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
+    if (entry.line === 'switch') {
+      const id = String(item.switchedTo || '');
+      const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
+      put(entry.lineLabel, `Switched to ${(known && known.name) || P.modelLabel(id)}`);
+      entry.el.title = String(item.title || '');
+      return;
+    }
     if (entry.line === 'line') {
       put(entry.el, String(item.text || item.title || ''));
       entry.el.classList.toggle('failed', item.state === 'error');

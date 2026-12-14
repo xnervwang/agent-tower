@@ -37,6 +37,22 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
 });
 
+test('a model the model box switched to between turns is a line across the log naming it; a /model typed in a turn stays a line', () => {
+  const vm = require('../../src/ui/view-model');
+  const set = (id) => ({ type: 'other', kind: 'localCommand', id: `local:${id}`, title: 'Set model to us.anthropic.claude-sonnet-4-6',
+    text: 'Set model to `us.anthropic.claude-sonnet-4-6`', detail: { command: 'model', args: 'us.anthropic.claude-sonnet-4-6' }, status: 'done', at: 5 });
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2 }, set('a')], vm.initialState(), 5);
+  const between = s.items.find((it) => it.kind === 'other');
+  assert.equal(between.switchedTo, 'us.anthropic.claude-sonnet-4-6');
+  assert.equal(O.otherStyle(between), 'switch');
+  s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, set('b')], vm.initialState(), 5);
+  const typed = s.items.find((it) => it.kind === 'other');
+  assert.equal(typed.switchedTo, undefined);
+  assert.equal(O.otherStyle(typed), 'line');
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'day-line model-switch'\);\n\s*entry\.lineLabel = el\('span', 'day-label'\);\n\s*entry\.el\.append\(el\('span', 'day-wave'\), entry\.lineLabel, el\('span', 'day-wave'\)\);/);
+  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{\(known && known\.name\) \|\| P\.modelLabel\(id\)\}`\);/);
+});
+
 test('the message a hook blocked goes back into the message box, once the page is up', async () => {
   const listeners = new Set();
   const conversation = { engine: 'claude', on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
