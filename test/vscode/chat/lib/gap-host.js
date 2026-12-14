@@ -17,7 +17,7 @@
  * model without it, and stays when OpenCode starts again, in the page and in what OpenCode records; and with no chat tab
  * open, Cmd+Esc starts a conversation.
  *
- * Keys are pressed on Linux and macOS; on Windows, where the Windows key belongs to the system, the commands are run instead.
+ * Keys are pressed on Linux and macOS; on Windows the commands are run instead.
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,6 +47,8 @@ function bluePng(size = 32) {
 }
 const MAC = process.platform === 'darwin';
 const WINDOWS = process.platform === 'win32';
+/* The key of Focus the Message Box and Back to the Editor: Cmd+Esc on macOS, Ctrl+Esc on Linux. */
+const FOCUS_KEY = process.platform === 'darwin' ? 'Meta+Escape' : 'Control+Escape';
 const MOD = MAC ? 'Meta' : 'Control';
 
 async function run(ctx) {
@@ -297,7 +299,7 @@ async function run(ctx) {
     else await page.keyboard.press(key);
   };
   await sleep(500);
-  await viaUi('agentTower.chat.focusInput', () => press('Meta+Escape', 'agentTower.chat.focusInput'));
+  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput'));
   /* The chat page whose message box has the focus, among all those on screen. */
   const focusedBox = async () => {
     for (const fr of page.frames()) {
@@ -312,11 +314,11 @@ async function run(ctx) {
   /* VS Code takes a moment to note that the text editor lost the focus; pressed before it has, the key focuses the box
      again. So if the first press did not take, the key is pressed once more; a person does not press twice that fast. */
   await sleep(400);
-  await viaUi('agentTower.chat.blurInput', () => press('Meta+Escape', 'agentTower.chat.blurInput'));
+  await viaUi('agentTower.chat.blurInput', () => press(FOCUS_KEY, 'agentTower.chat.blurInput'));
   let backInEditor = await until(isBack, 5000);
   if (!backInEditor) {
     note('the first key press to go back came before VS Code noted the box had the focus; pressed again');
-    await viaUi('agentTower.chat.blurInput', () => press('Meta+Escape', 'agentTower.chat.blurInput'));
+    await viaUi('agentTower.chat.blurInput', () => press(FOCUS_KEY, 'agentTower.chat.blurInput'));
     backInEditor = await until(isBack, 15000);
   }
   check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : 'Meta+Esc again'} goes back to the editor`, backInEditor || await inFront());
@@ -556,7 +558,7 @@ async function run(ctx) {
   await until(async () => ((await chatUris()).length === 0 ? true : null), 15000);
   await openFile(notes, { beside: false, keep: false });
   await sleep(500);
-  await viaUi('agentTower.chat.focusInput', () => press('Meta+Escape', 'agentTower.chat.focusInput'));
+  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput'));
   const started = await until(async () => ((await chatUris()).length === 1 && await focusedBox() ? true : null), 30000);
   const where = started ? undefined : await page.evaluate(() => { const a = document.activeElement; return { window: document.hasFocus(), active: a ? `${a.tagName}.${String(a.className).slice(0, 80)}` : null }; }).catch(() => null);
   check(!!started, 'with no chat tab open, it starts a conversation and focuses its message box', where);

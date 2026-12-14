@@ -368,9 +368,13 @@ test('package.json: the commands, menus, keys and settings of the message box an
   assert.equal(cmd('agentTower.chat.connectProvider').title, 'Connect a Model Provider');
   for (const id of ['focusInput', 'blurInput', 'insertAtMention', 'addToConversation', 'fixWithOpenCode']) assert.ok(cmd(`agentTower.chat.${id}`), id);
   const keys = (id) => c.keybindings.filter((k) => k.command === id);
-  /* The Claude Code extension's keys: Cmd+Esc on every system (the Windows or Super key outside macOS), and Alt+K. */
-  assert.deepEqual(keys('agentTower.chat.focusInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
-  assert.deepEqual(keys('agentTower.chat.blurInput').map((k) => [k.key, k.mac]), [['cmd+escape', 'cmd+escape']]);
+  /* The Claude Code extension's keys: Cmd+Esc on macOS, Ctrl+Esc on Linux and Alt+Y on Windows, and Alt+K. */
+  assert.deepEqual(keys('agentTower.chat.focusInput').map((k) => [k.key, k.mac, k.linux, k.win]), [['cmd+escape', 'cmd+escape', 'ctrl+escape', 'alt+y']]);
+  assert.deepEqual(keys('agentTower.chat.blurInput').map((k) => [k.key, k.mac, k.linux, k.win]), [['cmd+escape', 'cmd+escape', 'ctrl+escape', 'alt+y']]);
+  /* In a chat tab the new conversation is one with the agent of the tab in front, as Claude Code's panel opens one of its own. */
+  const fresh = keys('agentTower.chat.newConversationFromPage').filter((k) => k.key === 'cmd+shift+escape');
+  assert.deepEqual(fresh.map((k) => [k.key, k.mac, k.linux, k.win, k.args]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', { where: 'tab' }]]);
+  assert.match(fresh[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat'/);
   assert.deepEqual(keys('agentTower.chat.insertAtMention').map((k) => [k.key, k.mac]), [['alt+k', 'alt+k']]);
   assert.match(keys('agentTower.chat.focusInput')[0].when, /editorTextFocus && !agentTower.chat\.otherChatLast/);
   assert.match(keys('agentTower.chat.blurInput')[0].when, /^isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat\.chat' && !editorTextFocus/);
