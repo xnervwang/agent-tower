@@ -58,6 +58,8 @@
  *                           channels() and program(), for the notice)
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
  *                           onDidChange
+ *   onDidChangeHost(fn)     optional: { dispose }; fn() when the conversation host's conversations change
+ *                           (src/host/host-states.js watchHost), for one that runs with no page of it here
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
  *                           opened. Without it, the rows offer no Fork Conversation
@@ -780,6 +782,9 @@ function createEngineSource(agent, deps) {
   if (deps.backend && typeof deps.backend.onDidChangeSessions === 'function') {
     subs.push(deps.backend.onDidChangeSessions((e) => { if (!e || !e.sessionId || mine(e.sessionId)) sessionsChanged.fire(); }));
   }
+  /* A turn that ends, or a window that lets go, in the conversation host: the engine itself tells no window that does not
+     have the conversation open. */
+  if (typeof deps.onDidChangeHost === 'function') subs.push(deps.onDidChangeHost(() => sessionsChanged.fire()));
   if (deps.manager && typeof deps.manager.onDidChange === 'function') {
     subs.push(deps.manager.onDidChange((e) => {
       if (e && e.sessionId && !mine(e.sessionId)) return;

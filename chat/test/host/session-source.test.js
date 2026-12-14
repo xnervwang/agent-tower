@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -35,6 +35,7 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
   const source = createSessionSource({
     index, elsewhere, manager, git, noted, steward, onPoll, platform, ours: () => false, holder: (id) => { calls.push(['holder', id]); return holders[id] || null; }, otherWindows: async () => far,
     ...(locked ? { locked: () => locked.current } : {}),
+    ...(hosted ? { hosted } : {}),
     /* chatTabs: { ids, stuck }, the conversations with a chat tab here and those whose tab VS Code does not close. */
     ...(chatTabs ? { tabbed: (id) => chatTabs.ids.has(id),
       closeTabs: async (id) => { calls.push(['closeTabs', id]); if (chatTabs.stuck && chatTabs.stuck.has(id)) return false; chatTabs.ids.delete(id); return true; } } : {}),
@@ -200,6 +201,33 @@ test('dots: a turn, a prompt and background work here; a turn in another window;
   assert.deepEqual([by.ses_far.activity, by.ses_far.waitingFor], ['waiting', { kind: 'question' }]);
   assert.deepEqual([by.ses_tui.activity, by.ses_tui.running, by.ses_tui.elsewhere[0].kind], ['working', true, 'terminal']);
   assert.deepEqual([by.ses_idle.activity, by.ses_idle.running, by.ses_idle.elsewhere.length], ['stopped', false, 1], 'open there, not running');
+});
+
+test('dots: a conversation no window shows takes its state from the conversation host; a window\'s state comes first', async () => {
+  const records = [rec('ses_run'), rec('ses_ask'), rec('ses_bg'), rec('ses_done'), rec('ses_here'), rec('ses_far'), rec('ses_none')];
+  const { source } = setup({
+    records,
+    here: { ses_here: { activity: 'stopped' } },
+    far: [{ sessionId: 'ses_far', activity: 'stopped' }],
+    hosted: async () => [{ id: 'ses_run', state: 'working' }, { id: 'ses_ask', state: 'waiting', waitingFor: { kind: 'permission', tool: 'bash' } },
+      { id: 'ses_bg', state: 'background' }, { id: 'ses_done', state: 'stopped' }, { id: 'ses_here', state: 'working' }, { id: 'ses_far', state: 'working' }],
+  });
+  const by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((s) => [s.sessionId, s]));
+  assert.deepEqual([by.ses_run.activity, by.ses_run.running], ['working', true]);
+  assert.deepEqual([by.ses_ask.activity, by.ses_ask.waitingFor], ['waiting', { kind: 'permission', tool: 'bash' }]);
+  assert.equal(by.ses_bg.activity, 'background');
+  assert.deepEqual([by.ses_done.activity, by.ses_done.running], ['stopped', false]);
+  assert.equal(by.ses_here.activity, 'stopped', 'this window has it open and knows better');
+  assert.equal(by.ses_far.activity, 'stopped', 'so does the window that reports it');
+  assert.equal(by.ses_none.activity, 'stopped');
+});
+
+test('a host reading that fails or answers nothing leaves the rows as they are', async () => {
+  for (const hosted of [async () => { throw new Error('no host'); }, async () => null, async () => [null, { id: 3 }, { id: 'ses_a', state: 'odd' }]]) {
+    const { source } = setup({ records: [rec('ses_a')], hosted });
+    const [row] = (await source.listSessions({ folders: ['/w/p'] })).sessions;
+    assert.deepEqual([row.activity, row.running], ['stopped', false]);
+  }
 });
 
 test('the scan and the database are watched once the list reads rows, and a change in what runs elsewhere is announced', async () => {

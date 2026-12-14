@@ -29,7 +29,7 @@ function fakeConversation() {
   };
 }
 
-function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true } = {}) {
+function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true, goesOn } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sm-'));
   const locks = createLocks({ dir, pid, alive });
   const made = [];
@@ -42,6 +42,7 @@ function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, wi
     isLooking: () => looking,
     keepInterrupted: (id) => interrupted.push(id),
     keepUnsent: (id, items) => unsent.push([id, items]),
+    goesOn,
     now: () => 5000,
   });
   const changes = [];
@@ -251,6 +252,38 @@ test('the last panel closing stops a running turn, lets the conversation go and 
   assert.ok(!fs.existsSync(locks.file(A)));
   made[0].fire({ type: 'turnStart', at: 1 });
   assert.strictEqual(manager.snapshot(A), null, 'events after closing change nothing');
+});
+
+test('where the conversation goes on without a page, the last panel closing lets it go here and leaves its turn running', async () => {
+  const asked = [];
+  const { manager, made, locks, interrupted } = setup({ goesOn: (id) => { asked.push(id); return true; } });
+  await manager.open(A);
+  made[0].fire({ type: 'turnStart', at: 1 });
+  const p1 = {}, p2 = {};
+  manager.attach(A, p1);
+  manager.attach(A, p2);
+  manager.detach(A, p2);
+  assert.deepStrictEqual(asked, [], 'a panel left keeps the conversation here without asking');
+  manager.detach(A, p1);
+  assert.deepStrictEqual(asked, [A]);
+  assert.strictEqual(manager.has(A), false, 'this window lets go of it');
+  assert.strictEqual(made[0].aborted, 0, 'the running turn is not stopped');
+  assert.strictEqual(made[0].disposed, 1);
+  assert.ok(!fs.existsSync(locks.file(A)), 'its lock is freed, so that it can open again');
+  assert.deepStrictEqual(interrupted, [], 'nothing is recorded as interrupted');
+});
+
+test('a goesOn that answers false or throws keeps the stop on closing the last panel', async () => {
+  for (const goesOn of [() => false, () => { throw new Error('gone'); }, () => 'yes']) {
+    const { manager, made } = setup({ goesOn });
+    await manager.open(A);
+    made[0].fire({ type: 'turnStart', at: 1 });
+    const p = {};
+    manager.attach(A, p);
+    manager.detach(A, p);
+    assert.strictEqual(made[0].aborted, 1);
+    assert.strictEqual(manager.has(A), false);
+  }
 });
 
 test('closing a stopped conversation aborts nothing', async () => {

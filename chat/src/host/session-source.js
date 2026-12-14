@@ -88,6 +88,9 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   locked()         optional: the ids that have a lock file (locks.js), or null; with it the rows ask holder() only for
  *                    those
  *   otherWindows()   optional: Promise of the conversations the other windows on this machine report
+ *   hosted()         optional: Promise of the conversations the conversation host runs, [{ id, state, waitingFor }]
+ *                    (src/agent-host/host.js `conversations`), or null; a row that neither this window nor another
+ *                    one shows takes its state from there, as one whose tab or window closed during a turn
  *   open(id, where)  Promise<boolean>: opens it here, `where` 'tab' or 'sidebar' (src/host/chat-sidebar.js)
  *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
  *                    id
@@ -242,6 +245,24 @@ function createSessionSource(deps) {
     try { return new Map(((await deps.otherWindows()) || []).filter((c) => c && c.sessionId).map((c) => [c.sessionId, c])); } catch (_) { return new Map(); }
   }
 
+  /* The host's conversations that run a turn, wait for an answer or run background work, by id, in the shape of a
+     window's report: { activity, waitingFor }. */
+  async function hostRuns() {
+    const out = new Map();
+    if (typeof deps.hosted !== 'function') return out;
+    let list = null;
+    try { list = await deps.hosted(); } catch (_) { list = null; }
+    for (const c of Array.isArray(list) ? list : []) {
+      if (!c || typeof c.id !== 'string' || !['working', 'waiting', 'background'].includes(c.state)) continue;
+      const r = { activity: c.state };
+      if (c.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') {
+        r.waitingFor = c.waitingFor.kind === 'question' ? { kind: 'question' } : { kind: 'permission', ...(typeof c.waitingFor.tool === 'string' && c.waitingFor.tool ? { tool: c.waitingFor.tool.slice(0, 80) } : {}) };
+      }
+      out.set(c.id, r);
+    }
+    return out;
+  }
+
   /* The record of the conversation in front, and today's statistics, read for accountOf(). The record comes from the
      last reading of the list; the statistics are read on a new day, or, after OpenCode's database has changed, at
      most once a minute, as session-index.js holding() allows. */
@@ -338,7 +359,7 @@ function createSessionSource(deps) {
     return best ? best.name : '';
   }
 
-  function rowOf(r, known, far, trees, branches, locked) {
+  function rowOf(r, known, far, trees, branches, locked, hosted) {
     const here = deps.manager.has(r.id) ? deps.manager.snapshot(r.id) : null;
     const away = far.get(r.id);
     const places = deps.elsewhere.placesOf(r, reading, known);
@@ -359,7 +380,7 @@ function createSessionSource(deps) {
     if (branch) row.branch = branch.slice(0, 200);
     const tree = treeOf(r.cwd, trees);
     if (tree) row.worktree = tree.slice(0, 100);
-    const state = here || away;
+    const state = here || away || (hosted && hosted.get(r.id));
     if (state && ['working', 'waiting', 'background'].includes(state.activity)) {
       row.activity = state.activity;
       row.running = true;
@@ -399,6 +420,7 @@ function createSessionSource(deps) {
     if (typeof deps.noted === 'function') { try { deps.noted(records); } catch (e) { log(`noting OpenCode's records failed: ${e.message}`); } }
     const known = deps.elsewhere.noteRuns(records, reading);
     const far = await others();
+    const hosted = await hostRuns();
     const branches = new Map();
     if (deps.git) {
       for (const cwd of new Set(records.map((r) => r.cwd).filter(Boolean))) branches.set(cwd, await deps.git.branchOf(cwd).catch(() => ''));
@@ -408,7 +430,7 @@ function createSessionSource(deps) {
     else if (typeof deps.index.stamp === 'function') dbStamp = await deps.index.stamp().catch(() => dbStamp);
     let locked = null;
     try { locked = typeof deps.locked === 'function' ? deps.locked() : null; } catch (_) { locked = null; }
-    return records.map((r) => rowOf(r, known, far, trees, branches, locked));
+    return records.map((r) => rowOf(r, known, far, trees, branches, locked, hosted));
   }
 
   /* Why a conversation cannot be opened here or deleted now, or '' when nothing stops it. */
@@ -481,7 +503,8 @@ function createSessionSource(deps) {
       }
       /* Agent Tower's closeConversation() sends this only for a conversation that is not working, running background
          work or waiting for an answer, or once its caller has confirmed. Closing the last tab releases the conversation
-         in this window and stops a running turn; OpenCode keeps the conversation. */
+         in this window; a running turn goes on in the conversation host and is stopped without one (session-manager.js
+         detach). OpenCode keeps the conversation. */
       case 'close': {
         if (!canClose()) return { sessionId: id, outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' };
         if (!deps.tabbed(id)) return { sessionId: id, outcome: 'refused', reason: 'Not closed: it is not shown in this window.' };

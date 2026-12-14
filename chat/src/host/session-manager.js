@@ -108,6 +108,9 @@ const failureOf = (err) => {
  *                                 disposeAll
  *   unseen(id)                    optional: whether the conversation had a reply nobody had looked at when this window
  *                                 last had it open, which it opens with
+ *   goesOn(id)                    optional: whether the conversation goes on with no page of it in this window, as
+ *                                 one in the conversation host does. Its last page closing then lets go of it here and
+ *                                 leaves a running turn running; without it, that turn is stopped
  *   now(), log(line)              optional
  */
 function createSessionManager(deps) {
@@ -336,12 +339,17 @@ function createSessionManager(deps) {
     list: () => [...entries.values()].map(snapshot),
     snapshot: (id) => (entries.has(id) ? snapshot(entries.get(id)) : null),
     attach(id, panel) { const e = entries.get(id); if (e) e.panels.add(panel); },
-    /* The last panel to go closes the conversation here and aborts a running turn: users close the tab to stop one. */
+    /* The last panel to go closes the conversation here. A tab is only a view of a conversation that goes on without
+       it (deps.goesOn), so its running turn goes on too; otherwise closing the conversation here would end it, and the
+       turn is stopped. */
     detach(id, panel) {
       const e = entries.get(id);
       if (!e) return;
       e.panels.delete(panel);
-      if (!e.panels.size) close(id, { abort: true });
+      if (e.panels.size) return;
+      let goesOn = false;
+      try { goesOn = typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { goesOn = false; }
+      close(id, { abort: !goesOn });
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
