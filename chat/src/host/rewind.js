@@ -75,18 +75,19 @@ const CHOICES = Object.freeze([
 ]);
 const FORKED = 'The later messages stay in an archived copy.';
 const REMOVED = 'This message and the later ones will be removed.';
-/* On the conversation's first message the Claude Code panel goes on in a new conversation beside this one. */
+/* On the conversation's first message, or while the conversation holds work (a turn, or what its background pill
+   counts), the Claude Code panel goes on in a new conversation beside this one, which it leaves as it is. */
 const FIRST = 'The session will be forked.';
-function choiceText(mode, forks, first = false) {
+function choiceText(mode, forks, beside = false) {
   if (mode === 'code') return 'The conversation will be unchanged.';
-  const lead = forks ? (first ? FIRST : FORKED) : REMOVED;
+  const lead = forks ? (beside ? FIRST : FORKED) : REMOVED;
   return mode === 'conversation' ? `${lead} The code will be unchanged.` : lead;
 }
 /* The choices of `modes` (rewindModes()), in Claude Code's order: { mode, label, description }. `first` is whether
-   the message is the conversation's first. */
-function choicesOf(modes, { forks = false, first = false } = {}) {
+   the message is the conversation's first, `held` whether the conversation holds work. */
+function choicesOf(modes, { forks = false, first = false, held = false } = {}) {
   const want = new Set(Array.isArray(modes) ? modes : []);
-  return CHOICES.filter((c) => want.has(c.mode)).map((c) => ({ ...c, description: choiceText(c.mode, forks, first) }));
+  return CHOICES.filter((c) => want.has(c.mode)).map((c) => ({ ...c, description: choiceText(c.mode, forks, first || held) }));
 }
 const touchesCode = (mode) => mode === 'both' || mode === 'code';
 
@@ -130,12 +131,12 @@ function putsBack(staged) {
  * files back, or null when it failed with `error` (the engine's words) or there was none to stage. The choices are
  * those of the staging's `modes` when it gives them; otherwise the ones that put files back are left out when it
  * failed or found no file to put back. The program's reason for having no copy of the files (`staged.error`) is said.
- * `subject` is the message rewound to.
+ * `subject` is the message rewound to; `first` and `held` as choicesOf takes them.
  */
-function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subject = '', first = false } = {}) {
+function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subject = '', first = false, held = false } = {}) {
   const codeOk = putsBack(staged);
   const can = staged && Array.isArray(staged.modes) ? new Set(staged.modes) : null;
-  const choices = choicesOf(modes, { forks: !!(staged && staged.forks), first }).filter((c) => (can ? can.has(c.mode) : !touchesCode(c.mode) || codeOk));
+  const choices = choicesOf(modes, { forks: !!(staged && staged.forks), first, held }).filter((c) => (can ? can.has(c.mode) : !touchesCode(c.mode) || codeOk));
   const lines = [];
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   for (const c of choices) lines.push(`${c.label}: ${c.description}`);
@@ -179,17 +180,19 @@ function codeConfirmation(staged, { fork = false, cwd = '', subject = '' } = {})
  *
  * choicePage: the choice of what goes back. The choices are a list, Code and conversation picked first (else
  * Conversation only); a choice that leaves the code says nothing of the files. With the conversation alone to take back,
- * no list but the one sentence of the Claude Code panel, how it goes on (a new conversation from the first message, this
- * one otherwise), and the program's words on the code, if any, in a grey box.
+ * no list but the one sentence of the Claude Code panel, how it goes on (a new conversation from the first message, a
+ * fork of this one while it holds work, `held`, this one otherwise), and the program's words on the code, if any, in a
+ * grey box.
  */
 const ONLY_CONVERSATION = 'This rewinds only the conversation, not your files. It continues in';
-function choicePage({ modes, staged = null, error = '', cwd = '', first = false } = {}) {
-  const ask = choiceConfirmation({ modes, staged, error, cwd, first });
+function choicePage({ modes, staged = null, error = '', cwd = '', first = false, held = false } = {}) {
+  const ask = choiceConfirmation({ modes, staged, error, cwd, first, held });
   const why = error || (staged && typeof staged.error === 'string' ? staged.error : '');
   const note = why ? { kind: 'said', text: why } : null;
   const forks = !!(staged && staged.forks);
   if (ask.buttons.length === 1 && ask.buttons[0].mode === 'conversation' && forks) {
-    return { title: 'Rewind', detail: `${ONLY_CONVERSATION} ${first ? 'a new session.' : `this session. ${FORKED}`}`, note, choices: [], buttons: [{ label: 'Rewind' }], only: 'conversation' };
+    const goesOn = first ? 'a new session.' : held ? 'a fork of this session.' : `this session. ${FORKED}`;
+    return { title: 'Rewind', detail: `${ONLY_CONVERSATION} ${goesOn}`, note, choices: [], buttons: [{ label: 'Rewind' }], only: 'conversation' };
   }
   const picked = (ask.buttons.find((b) => b.mode === 'both') || ask.buttons.find((b) => b.mode === 'conversation') || ask.buttons[0] || {}).mode;
   const choices = ask.buttons.map((b) => ({ label: b.label, description: b.description, code: touchesCode(b.mode), picked: b.mode === picked }));

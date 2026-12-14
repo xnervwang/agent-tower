@@ -162,6 +162,8 @@ const pageRebuild = require('./page-rebuild');
 const { historyFor, withEarlier } = require('../host/history');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
+/* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
+const pageLogic = require('../../media/composer.js');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
@@ -1069,8 +1071,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.postMap();
   }
 
-  postMap() {
-    if (!this.ready || this.disposed) return;
+  /* The agent map of the conversation, which the page's background pill counts (src/host/agent-map.js). */
+  buildMap() {
     let snap;
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
@@ -1080,8 +1082,22 @@ ${hl}<script src="${media('kit.js')}"></script>
     const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
     const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
-    const built = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
+    return agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+  }
+
+  /* Whether the conversation holds work a rewind in place would leave behind: its turn, or the work its background
+     pill counts (media/composer.js holdsWork). */
+  holdsWork() {
+    if (this.disposed) return false;
+    let map;
+    try { map = this.buildMap(); } catch (_) { map = null; }
+    return pageLogic.holdsWork(map, vm.head(this.state));
+  }
+
+  postMap() {
+    if (!this.ready || this.disposed) return;
+    const built = this.buildMap();
     /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
     const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
     const key = JSON.stringify(map);

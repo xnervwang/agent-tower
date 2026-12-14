@@ -4518,7 +4518,9 @@
      then Rewind code to here, Fork session and rewind code, and Rewind session to here, which takes the conversation
      back to before the message with nothing to confirm, the message back in the box and the files as they are. The
      forks need an agent that forks from a message; the session's rewind a message before this one, as there is
-     nothing to go back to before the first. Placed and closed as the Copy menu is. */
+     nothing to go back to before the first, and, in the new look, a conversation that holds no work (C.holdsWork: its
+     turn, or what the background pill counts), as a rewind in place would leave that behind. Placed and closed as the
+     Copy menu is. */
   let msgMenu = null;
   function msgMenuRows(entry) {
     const modes = caps.rewindModes || [];
@@ -4528,7 +4530,7 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && modes.includes('conversation') && !first) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
     /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
     if (caps.rewind && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
