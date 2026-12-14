@@ -79,4 +79,6 @@ module.exports = [
   require('./approvals'),
   /* The tool a listed conversation open here waits for an approval of. */
   require('./waiting-tool'),
+  /* config.toml read again by the app-servers, so that their conversations run the hooks trusted elsewhere. */
+  require('./config-reload'),
 ];

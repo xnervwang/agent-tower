@@ -583,7 +583,9 @@ function start(context, log, gate, channel, core) {
      for download only once one is OpenCode's. */
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
-    wanted: () => codexUsed });
+    wanted: () => codexUsed,
+    /* The conversations already open then run the hooks from their next turn (src/host/codex-config-reload.js). */
+    onTrusted: require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }) });
   codexReady.wait = () => codexPlan.beforeConversation();
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
