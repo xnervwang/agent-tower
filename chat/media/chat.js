@@ -783,8 +783,9 @@
   /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
      the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
      knows the folder of. */
-  function copyMenuRows(hasFolder) {
+  function copyMenuRows(hasFolder, hasHooks) {
     return [
+      ...(hasHooks ? [{ id: 'hooks', label: 'Hook stats', title: 'The hook runs of this turn: how many ran, were blocked or failed, and what each said', icon: 'pulse' }] : []),
       { id: 'reply-md', label: 'Copy as Markdown', title: 'Copy this reply as the Markdown the agent wrote' },
       { id: 'reply-text', label: 'Copy as plain text', title: 'Copy this reply as it reads, without its Markdown' },
       { id: 'conv-md', label: 'Copy conversation as Markdown', title: 'Copy your messages and the replies of the whole conversation as Markdown' },
@@ -1192,12 +1193,13 @@
   const selections = [];
   let picked = [];
   let attSeq = 0;
-  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus', items, index, token, loading? }. */
+  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp,
-    images: () => caps.images, attachImages: () => attachFile.click(),
+    images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
+    openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
   let fileSeq = 0;
@@ -1974,11 +1976,14 @@
      its text and its detail. Raw reasoning is drawn folded, as Thinking is. */
   function createOther(entry, item) {
     if (A.isAsk(item) && A.asksOf(item).length) { createAsk(entry, item); return; }
+    /* Codex's own rows around approvals (codex-composer.js). */
+    if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
     if (style === 'forked') { createForked(entry); return; }
+    if (style === 'cwd') { createCwd(entry); return; }
     if (item.otherKind === 'reasoning') {
       entry.el = el('details', 'reasoning other-raw tl');
       const summary = el('summary');
@@ -2015,10 +2020,12 @@
   }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
+    if (entry.cxOwn) { CX.fillOther(entry, item); return; }
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
     if (entry.forked) { fillForked(entry, item); return; }
+    if (entry.cwd) { fillCwd(entry, item); return; }
     stampIn(entry.time, item, item.doneAt && item.doneAt !== item.at ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
     if (entry.raw) {
       put(entry.label, item.title || 'Raw reasoning');
@@ -2064,6 +2071,33 @@
      until Expand plan; the card watches its size to know. */
   const planWatch = new ResizeObserver((list) => { for (const r of list) { const e = planOf.get(r.target); if (e) paintPlanSize(e); } });
   const planOf = new WeakMap();
+  /* The notice of a conversation whose working folder is gone: a line with its title and what Codex does now, in the
+     notice colour, or the warning colour when it could not move on; a click on a folder copies it. */
+  function createCwd(entry) {
+    entry.cwd = true;
+    entry.el = el('div', 'cwd-notice');
+    entry.label = el('span', 'cwd-title');
+    entry.body = el('span', 'cwd-text');
+    entry.el.append(icon('folder'), entry.label, entry.body);
+  }
+  function fillCwd(entry, item) {
+    const n = O.cwdNotice(item);
+    entry.el.className = `cwd-notice${n.warn ? ' cwd-warning' : ''}`;
+    put(entry.label, n.title);
+    entry.body.replaceChildren(...n.parts.map((p) => {
+      if (!p.path) return document.createTextNode(p.text);
+      const b = el('button', 'cwd-path', p.path);
+      b.type = 'button';
+      b.title = `Copy ${p.path}`;
+      b.addEventListener('click', () => {
+        api.postMessage({ type: 'copy', text: p.path });
+        b.classList.add('copied');
+        setTimeout(() => b.classList.remove('copied'), 1200);
+      });
+      return b;
+    }));
+  }
+
   /* The line a forked conversation starts with: Continued from chat and the other conversation's title, a link to it. */
   function createForked(entry) {
     entry.forked = true;
@@ -2304,6 +2338,110 @@
     placeholder();
     if (goalMode) input.focus();
   }
+  /* The hook runs a turn ended with (its figures item's hookRuns), [] for a turn without them. */
+  function turnHookRuns(turn) {
+    if (turn == null) return [];
+    const fig = ordered.find((e) => e.item && e.item.kind === 'figures' && e.item.turn === turn);
+    return fig && Array.isArray(fig.item.hookRuns) ? fig.item.hookRuns : [];
+  }
+  /* The warnings the latest turn's hooks gave (O.hookWarnings), above the message box as on Codex's own page, once that
+     turn has ended and until another starts: each on its line, with the turn's Hook stats and Dismiss hook warning,
+     which hides them for that turn. */
+  let hookBanner = null;
+  const hookDismissed = new Set();
+  function paintHookWarning() {
+    /* A message of yours that no turn has taken yet starts the next one. */
+    let latest = null;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const it = ordered[i].item;
+      if (!it) continue;
+      if (it.kind === 'user' && it.turn == null) break;
+      if (it.turn != null) { latest = it.turn; break; }
+    }
+    const ended = latest != null && ordered.some((e) => e.item && e.item.kind === 'figures' && e.item.turn === latest);
+    const turn = ended && !hookDismissed.has(latest) ? latest : null;
+    const runs = turn != null ? turnHookRuns(turn) : [];
+    const warnings = O.hookWarnings(runs);
+    const st = warnings.length ? O.hookStats(runs) : null;
+    if (!st) { if (hookBanner) hookBanner.hidden = true; return; }
+    if (!hookBanner) {
+      hookBanner = el('div', 'hook-banner');
+      hookBanner.setAttribute('role', 'status');
+      const stats = el('button', 'chip-act hook-stats-btn');
+      stats.type = 'button';
+      stats.title = 'Hook stats';
+      stats.setAttribute('aria-label', 'Hook stats');
+      stats.append(icon('pulse'));
+      stats.addEventListener('click', () => openHookStats(turnHookRuns(hookBanner.dataset.turn)));
+      const dismiss = el('button', 'chip-act hook-dismiss');
+      dismiss.type = 'button';
+      dismiss.title = 'Dismiss hook warning';
+      dismiss.setAttribute('aria-label', 'Dismiss hook warning');
+      dismiss.append(icon('close'));
+      dismiss.addEventListener('click', () => { if (hookBanner.dataset.turn) hookDismissed.add(hookBanner.dataset.turn); hookBanner.hidden = true; });
+      const acts = el('div', 'hook-acts');
+      acts.append(stats, dismiss);
+      hookBanner.append(icon('warning'), el('div', 'hook-text'), acts);
+      $('queued').before(hookBanner);
+    }
+    hookBanner.dataset.turn = turn;
+    hookBanner.querySelector('.hook-text').replaceChildren(...warnings.map((w) => el('p', 'hook-line', w)));
+    hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
+    hookBanner.hidden = false;
+  }
+  /* Hook stats of a turn (O.hookStats): Runs, Blocked and Failed, then its Run history, each run opening to what it
+     said. Esc, Close or a click outside the box closes it. */
+  let hookBox = null;
+  function openHookStats(runs) {
+    const st = O.hookStats(runs);
+    if (!st) return;
+    if (!hookBox) {
+      const cover = el('div', 'goal-edit-cover hook-cover');
+      const box = el('div', 'goal-edit hook-box');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Hook stats');
+      const close = el('button', 'secondary hook-close', 'Close');
+      close.type = 'button';
+      const counts = el('div', 'hook-counts');
+      const list = el('ul', 'hook-list');
+      const row = el('div', 'edit-actions');
+      row.append(close);
+      box.append(el('div', 'goal-edit-title', 'Hook stats'), counts, el('div', 'hook-history', 'Run history'), list, row);
+      cover.append(box);
+      document.body.append(cover);
+      const shut = () => { cover.hidden = true; input.focus(); };
+      close.addEventListener('click', shut);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
+      window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
+      hookBox = { cover, counts, list, close };
+    }
+    hookBox.counts.replaceChildren(...[['Runs', st.runs], ['Blocked', st.blocked], ['Failed', st.failed]].map(([k, v]) => {
+      const c = el('div', 'hook-count');
+      c.append(el('span', 'hook-count-k', k), el('span', 'hook-count-n', String(v)));
+      return c;
+    }));
+    hookBox.list.replaceChildren(...st.rows.map((r) => {
+      const li = el('li');
+      const d = el('details', `hook-run hook-${r.state}`);
+      const sum = el('summary');
+      sum.append(el('span', 'hook-status', r.status), el('span', 'hook-event', r.eventName), el('span', 'hook-source', r.source));
+      const body = el('div', 'hook-said');
+      if (r.statusMessage) body.append(el('p', 'hook-message', r.statusMessage));
+      for (const o of r.said) {
+        const part = el('div', 'hook-out');
+        part.append(el('span', 'hook-kind', o.kind), el('p', `hook-out-text${o.error ? ' hook-error' : ''}`, o.text));
+        body.append(part);
+      }
+      if (r.silent) body.append(el('p', 'hook-message', r.silent));
+      d.append(sum, body);
+      li.append(d);
+      return li;
+    }));
+    hookBox.cover.hidden = false;
+    hookBox.close.focus();
+  }
+
   /* Edit goal, as Codex's own page has it: a box over the page with the objective in a text box, Cancel and Save, which
      sets it as the goal and makes it active. Esc or a click outside the box cancels. */
   let goalEdit = null;
@@ -2350,11 +2488,17 @@
     goalEdit.area.focus();
     goalEdit.area.setSelectionRange(goalEdit.area.value.length, goalEdit.area.value.length);
   }
-  /* A message of yours that set the goal (/goal <objective>) says so under it, as on Codex's own page. */
+  /* The objective of a goal you set (a userMessage with `goal`, view-model) says so under it with Codex's goal mark, as
+     on Codex's own page. */
   function paintSentGoal(entry, item) {
-    const on = AGENT === 'Codex' && T.sentAsGoal(item.text);
+    const on = AGENT === 'Codex' && item.goal === true;
     if (!on) { if (entry.goalMark) { entry.goalMark.remove(); entry.goalMark = null; } return; }
-    if (!entry.goalMark) { entry.goalMark = el('div', 'sent-goal', T.GOAL_SENT); entry.box.after(entry.goalMark); }
+    if (!entry.goalMark) {
+      if (window.ChatGoalBar) window.ChatGoalBar.ensureStyle(document);
+      entry.goalMark = el('div', 'sent-goal');
+      entry.goalMark.append(icon('target'), el('span', null, T.GOAL_SENT));
+      entry.box.after(entry.goalMark);
+    }
   }
   /* A request for a code review is marked Review mode, as on Codex's own page. */
   function paintReview(entry, item) {
@@ -2798,6 +2942,23 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
+     figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
+     figures row when the turn has no reply. */
+  function paintAchieved(entry, item) {
+    const GBar = window.ChatGoalBar;
+    const on = AGENT === 'Codex' && item.goalAchieved != null && !!GBar;
+    if (!on) { if (entry.achieved) { entry.achieved.remove(); entry.achieved = null; } return; }
+    if (!entry.achieved) {
+      GBar.ensureStyle(document);
+      entry.achieved = el('span', 'goal-achieved');
+      entry.achieved.append(el('span', 'goal-achieved-rule'), icon('pass'), el('span', 'goal-achieved-text'));
+    }
+    entry.achieved.lastChild.textContent = GBar.achievedText(item.goalAchieved);
+    const host = figuresHost(item);
+    const row = host && host.acts ? host.acts : entry.row;
+    if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
+  }
 
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
      reply is listed with your messages; the page's saved state keeps the bookmarks. */
@@ -2814,7 +2975,7 @@
     if (!host.acts) {
       host.acts = el('div', 'reply-acts');
       host.copyBtn = actButton('reply-copy', 'copy', 'Copy the reply');
-      host.moreBtn = actButton('reply-more', 'ellipsis', 'More ways to copy');
+      host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
       host.moreBtn.setAttribute('aria-haspopup', 'menu');
       host.moreBtn.setAttribute('aria-expanded', 'false');
       host.markBtn = actButton('reply-mark', 'bookmark', 'Bookmark the reply');
@@ -2842,13 +3003,14 @@
     }
     copyMenu.host = host;
     copyMenu.btn = btn;
-    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true).map((r) => {
+    const hooked = !!O.hookStats(turnHookRuns(host.item && host.item.turn));
+    copyMenu.replaceChildren(...P.copyMenuRows(caps.cwd === true, hooked).map((r) => {
       const row = el('button', 'menu-item');
       row.type = 'button';
       row.setAttribute('role', 'menuitem');
       row.dataset.copy = r.id;
       row.title = r.title;
-      row.append(icon('copy'), el('span', 'menu-name', r.label));
+      row.append(icon(r.icon || 'copy'), el('span', 'menu-name', r.label));
       return row;
     }));
     copyMenu.hidden = false;
@@ -2872,6 +3034,7 @@
   function copyFrom(host, what) {
     const item = host.item || {};
     if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
+    if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
       : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
     api.postMessage({ type: 'copy', text });
@@ -3126,9 +3289,12 @@
         entry.endLine.firstChild.hidden = footer !== 'Success';
         put(entry.endWords, footer);
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
-        const made = O.generatedImage(item.name, item.state, result) || viewed;
-        if (made !== (entry.made || '')) {
+        const made = O.generatedImage(item.name, item.state, result, item.display) || viewed;
+        /* An image Codex could not make says why in its place, as Codex's own page does. */
+        const failed = made ? '' : O.imageFailure(item.name, item.state, result);
+        if (made !== (entry.made || '') || failed !== (entry.madeFailed || '')) {
           entry.made = made;
+          entry.madeFailed = failed;
           entry.madeBox.replaceChildren();
           if (made) {
             const img = el('img');
@@ -3136,10 +3302,10 @@
             img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
-          }
+          } else if (failed) entry.madeBox.append(el('div', 'image-failed', failed));
         }
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
-        entry.madeBox.hidden = !made;
+        entry.madeBox.hidden = !made && !failed;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
@@ -3290,6 +3456,7 @@
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
+        paintAchieved(entry, item);
         break;
       }
       case 'other':
@@ -3766,6 +3933,7 @@
       focusMarked = view.focus;
     }
     markLines();
+    if (CX) CX.paintTimeline();
     schedulePin();
   }
   /* Focus view's line for each turn whose calls it hides (P.focusLines), by turn: in front of the first row it hides,
@@ -4654,10 +4822,14 @@
     top.append(el('h3', 'map-title', 'Agent map'), shut);
     const body = el('div', 'map-body');
     const subs = listOf(m.subagents);
-    const work = [...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec)];
+    /* On a Codex page the commands Codex still runs after their turn are its Background processes, as on Codex's
+       overview panel, each card with Stop all background terminals (codex-composer.js). */
+    const terminals = CX ? listOf(m.background).filter((e) => e.kind === 'command') : [];
+    const work = [...listOf(m.detached), ...listOf(m.background).filter((e) => !terminals.includes(e)), ...listOf(m.runs), ...listOf(m.codexExec)];
     const wakes = listOf(m.wakeups);
     body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));
     if (subs.length) body.append(mapSection('map-agents', 'Subagents', subs.length, SUBS_NOTE, subs.map(subItem)));
+    if (terminals.length) body.append(mapSection('map-terminals', 'Background processes', terminals.length, CX.TERMINALS_NOTE, terminals.map((e) => CX.withStopAll(workItem(e), e.key))));
     if (work.length) body.append(mapSection('map-work', 'Work left running', work.length, WORK_NOTE, work.map(workItem)));
     if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
     if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
@@ -4960,6 +5132,8 @@
      that the message box can take it back. */
   function answer(entry, decision) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
+    /* A Codex server's Action required card opens its page first (codex-composer.js). */
+    if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
@@ -5022,6 +5196,7 @@
 
   function renderStatus() {
     if (view.focus) tickFocusLines();
+    if (CX) CX.tickTimeline();
     if (!head || head.status === 'idle') {
       /* Questions the agent left in its reply wait for the next message once the turn is over. */
       const asked = !!head && head.asking > 0;
@@ -5652,7 +5827,7 @@
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) rows.push(...CX.rows(menu));
+    if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
@@ -5740,7 +5915,7 @@
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
-    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) {
+    if (CX && CX.owns(menu.kind)) {
       const put = CX.accept(menu, it, input.value);
       closeMenu();
       if (put) {
@@ -6367,6 +6542,7 @@
       resetting = true;
       try { for (const item of m.items || []) upsert(item); } finally { resetting = false; }
       drawnOnce = true;
+      paintHookWarning();
       if (m.head) applyHead(m.head);
       noteAsks();
       const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -6385,6 +6561,8 @@
       if (m.head) applyHead(m.head);
       if (wasAtBottom) scheduleEnd();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
+      /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
+      if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
     } else if (m.type === 'earlier') {
       earlierAsk = { busy: false, error: m.ok === false ? String(m.error || 'unknown') : '' };
@@ -6500,6 +6678,8 @@
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
       if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);
+      /* So do a call's image and the images its row looked at, which a replay may have drawn before the caps came. */
+      if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.madeBox && e.item && e.made) { e.made = null; fill(e, e.item); }
       paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);

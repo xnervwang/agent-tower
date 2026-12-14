@@ -18,7 +18,8 @@ const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, s
 
 test('a long word, a turn\'s figures and the placeholder do not make the narrow page scroll sideways', () => {
   assert.match(rule('.md'), /overflow-wrap: break-word;/);
-  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.tl > \.meta\.with-figures \.figures \{\n\s*white-space: normal;/);
+  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.tl > \.meta\.with-figures \.figures,\n\s*\.figures-row \.figures \{\n\s*white-space: normal;\n\s*overflow-wrap: anywhere;/,
+    'under the last reply, and on their own row after a turn that ended with a call or a stop');
   assert.match(CSS, /\n#input \{\n\s*overflow-x: hidden;\n\}/);
 });
 

@@ -297,3 +297,170 @@
   padding: 3px 14px;
   font-weight: 400;
 }
+
+/* Codex's suggestion of Approve for me, as its panel draws it: the question with its shield, why, then Keep manual
+   approvals and Approve for me at the right; once chosen, what was chosen. */
+.cx-nudge {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.cx-nudge > .meta {
+  display: none;
+}
+.cx-nudge-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.cx-nudge-text {
+  margin: 8px 0;
+}
+.cx-nudge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cx-nudge-actions button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.cx-nudge.settled .cx-nudge-text {
+  color: var(--muted);
+}
+
+/* The banner of a turn Codex stopped for a safety reason, over the message box as Codex's panel draws it: an icon,
+   the title and its words with their links, and its buttons at the right. Its row in the log folds away meanwhile. */
+.cx-stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-stop > .codicon {
+  flex: none;
+  color: var(--muted);
+}
+.cx-stop-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cx-stop-title {
+  font-weight: 600;
+}
+.cx-stop-desc {
+  color: var(--muted);
+}
+.cx-stop a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-stop-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.cx-stop-acts button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.cx-in-banner {
+  display: none;
+}
+
+/* /approve's list: Codex's words above it, then each denied action over why it was denied. */
+.cx-menu-note {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.menu-item.approve {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.menu-item.approve .menu-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+.menu-item.approve .menu-desc {
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Worked for: the line a turn's rows of automatic review fold into, as Codex's panel draws it: the time, a chevron,
+   and how many actions it denied at the right; a click opens and folds it. It sits on the reply's line without a dot. */
+.cx-worked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cx-worked::before {
+  display: none;
+}
+.cx-worked:hover {
+  color: var(--vscode-foreground);
+}
+.cx-worked:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.cx-worked .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  content: '\eab6';
+}
+.cx-worked.open .chev::before {
+  content: '\eab4';
+}
+.cx-worked-denied {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.cx-worked-denied[hidden] {
+  display: none;
+}
+.cx-review-out {
+  display: none;
+}
+body.focus-view .cx-worked {
+  display: none;
+}
+
+/* Stop all background terminals on a card of the agent map's Background processes: shown while the pointer is over
+   the card or the focus in it, as on Codex's overview panel, and while it spins. */
+.map-item .cx-stop-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  opacity: 0;
+}
+.map-item:hover .cx-stop-all, .map-item:focus-within .cx-stop-all, .map-item .cx-stop-all.busy {
+  opacity: 1;
+}

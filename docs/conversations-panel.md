@@ -79,7 +79,7 @@ You can send answers only to [windows on this machine](known-limits.md).
 
 ## A supervisor's suggested answer
 
-A [supervisor conversation](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) can fill the box with a suggested answer. You decide whether to send it.
+A [supervisor conversation](supervisor.md) can fill the box with a suggested answer. You decide whether to send it.
 
 Until you change the suggestion, `Suggested by supervisor "<title>".` appears above the box. A newer suggestion can replace one you haven't touched. It won't replace text you type or fill a box you empty.
 

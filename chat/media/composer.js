@@ -398,7 +398,8 @@
                       the whole window
        model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
        bar            what fills the window by category, free space left out: { label, width (% of the window), color }
-       rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free }
+       rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free };
+                      both of the window the agent's account names, when it names one
        memory         the instruction files the agent read, largest first, at most MEMORY_ROWS: { path, full, tokens },
                       `path` with a home folder written ~
        agents         the custom agents the agent describes to the model, largest first, at most MEMORY_ROWS:
@@ -425,8 +426,11 @@
       : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
     const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
     const colored = cats.filter((c) => c.free !== true);
-    const bar = colored.map((c, i) => ({ label: c.label, width: window ? Math.min(100, (c.tokens / window) * 100) : 0, color: i }));
-    const rows = cats.slice().sort((a, b) => b.tokens - a.tokens).map((c) => ({ label: c.label, tokens: k(c.tokens), pct: window ? share(c.tokens, window) : '',
+    /* The categories add up to the window the agent counts them in, which may be less than the model's: Claude Code
+       counts them in the window it compacts within. Their shares are of that window. */
+    const of = num(d.window) || window;
+    const bar = colored.map((c, i) => ({ label: c.label, width: of ? Math.min(100, (c.tokens / of) * 100) : 0, color: i }));
+    const rows = cats.slice().sort((a, b) => b.tokens - a.tokens).map((c) => ({ label: c.label, tokens: k(c.tokens), pct: of ? share(c.tokens, of) : '',
       color: c.free === true ? -1 : colored.indexOf(c), free: c.free === true }));
     const files = (Array.isArray(d.memoryFiles) ? d.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path && num(f.tokens));
     const memory = files.slice().sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((f) => ({ path: homeShort(f.path), full: f.path, tokens: k(f.tokens) }));

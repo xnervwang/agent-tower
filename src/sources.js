@@ -304,6 +304,8 @@ function conversation(raw) {
     lastUserAt: moment(get(raw, 'lastUserAt')),
     lastTurnByUser: get(raw, 'lastTurnByUser') !== false,
     hasPlan: hasPlan === true,
+    /* Closing its page ends none of its work (docs/protocol.md, Conversations); kept only when true. */
+    ...(get(raw, 'outlivesPage') === true ? { outlivesPage: true } : {}),
   };
 }
 

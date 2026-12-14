@@ -93,7 +93,7 @@ test('an image Codex looked at shows small under its row', () => {
   assert.equal(O.viewedImage('Codex', 'shell', { path: '/w/a.png' }), '');
   assert.equal(O.viewedImage('OpenCode', 'read', { path: '/w/a.png' }), '', 'only Codex says a read is a look at an image');
   assert.match(PAGE, /const viewed = O\.viewedImage\(AGENT, item\.name, item\.file\);\n\s*const named = O\.callHead\(item\) \|\| \(viewed \? \{ name: 'Viewed', summary: item\.summary \} : null\);/, 'its row says Viewed');
-  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\) \|\| viewed;/);
+  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result, item\.display\) \|\| viewed;/);
   assert.match(PAGE, /entry\.madeBox\.classList\.toggle\('viewed', !!viewed && made === viewed\);/);
   assert.match(CSS, /\.md\.tool-image\.viewed img\.reply-image \{[^}]*max-width: min\(100%, 160px\);[^}]*max-height: 120px;/);
 });

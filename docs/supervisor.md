@@ -44,9 +44,9 @@ For a change to the supervisor's own list, a model change or a rename you asked 
 
 ## Supervisors in the background
 
-`agentTower.chat.runInBackground` is on by default. Only OpenCode conversations run in the background process. Claude Code and Codex run in the VS Code window. With the setting on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages. Even with all windows closed, a supervisor woken by a timer can pass messages to conversations it leads. It gets notices whether or not a window shows it.
+`agentTower.chat.runInBackground` is on by default. With the setting on, Agent Tower's background process runs OpenCode, Claude Code and Codex conversations from Agent Tower's own chat pages. If the setting is on and every conversation on this machine belongs to one of Agent Tower's own chat pages, the background process handles supervisors' requests, sends notices and passes messages. Even with all windows closed, a supervisor woken by a timer can pass messages to conversations it leads. It gets notices whether or not a window shows it.
 
-A VS Code window asks the background process to take over. It checks when its conversation list changes and every 30 seconds. It asks for control back if you turn the setting off or another agent's conversation appears. Only one side handles requests at a time. If the background process stops, windows take over. Windows keep the Supervisor panel and pass your ticks and switches to the background process.
+A VS Code window asks the background process to take over. It checks when its conversation list changes and every 30 seconds. It asks for control back if you turn the setting off or a conversation from another extension appears. Only one side handles requests at a time. If the background process stops, windows take over. Windows keep the Supervisor panel and pass your ticks and switches to the background process.
 
 A supervisor can start a conversation in the background process in any folder on this machine. A connected window closes tabs, shows resumed or new conversations whose folder is its first folder, and marks new conversations as temporary. Without one, plan row drafts and archives are not carried out. If the recipient awaits approval or an answer, the message is not delivered and the supervisor is told why.
 

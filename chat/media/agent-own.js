@@ -88,7 +88,74 @@
   /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn. */
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
     : item && item.otherKind === 'forkedFrom' ? 'forked'
+      : item && item.otherKind === 'cwdMissing' ? 'cwd'
       : STYLES[String((item && item.otherKind) || '')] || 'row');
+
+  /* Hook stats of one turn, as Codex's own page has them: how many of the turn's hook runs finished, how many a hook
+     blocked and how many failed, and each run in order, with its status, event and source, the status message it was
+     set up with and what it said (Message for a warning, Feedback, Error, Stop reason; the context it gave the model is
+     left out), or why it said nothing when it did not complete. `runs` is a figures item's hookRuns; null without any. */
+  const HOOK_STATES = Object.freeze({ completed: 'Completed', blocked: 'Blocked', failed: 'Failed', stopped: 'Stopped' });
+  const HOOK_EVENTS = Object.freeze({ preModelRequest: 'PreModelRequest', postModelRequest: 'PostModelRequest', preToolUse: 'PreToolUse',
+    permissionRequest: 'PermissionRequest', postToolUse: 'PostToolUse', preCompact: 'PreCompact', postCompact: 'PostCompact',
+    sessionStart: 'SessionStart', sessionEnd: 'SessionEnd', userPromptSubmit: 'UserPromptSubmit', subagentStart: 'SubagentStart',
+    subagentStop: 'SubagentStop', stop: 'Stop', interrupt: 'Interrupt' });
+  const HOOK_SOURCES = Object.freeze({ plugin: 'Plugin', user: 'User', system: 'Admin', mdm: 'Admin', cloudRequirements: 'Admin',
+    cloudManagedConfig: 'Admin', legacyManagedConfigFile: 'Admin', legacyManagedConfigMdm: 'Admin', project: 'Project', sessionFlags: 'Session' });
+  const HOOK_OUTPUT = Object.freeze({ warning: 'Message', feedback: 'Feedback', error: 'Error', stop: 'Stop reason' });
+  const HOOK_SILENT = Object.freeze({ blocked: 'The hook did not provide a reason', failed: 'The hook did not provide error details' });
+  const hookEvent = (name) => { const s = String(name || ''); return HOOK_EVENTS[s] || (s ? s[0].toUpperCase() + s.slice(1) : 'Hook'); };
+  function hookStats(runs) {
+    const done = (Array.isArray(runs) ? runs : []).filter((r) => r && typeof r === 'object' && r.status !== 'running');
+    if (!done.length) return null;
+    const rows = done.map((r) => {
+      const said = (Array.isArray(r.entries) ? r.entries : []).filter((e) => e && HOOK_OUTPUT[e.kind] && typeof e.text === 'string')
+        .map((e) => ({ kind: HOOK_OUTPUT[e.kind], text: e.text, error: e.kind === 'error' }));
+      const state = HOOK_STATES[r.status] ? r.status : 'completed';
+      return {
+        status: HOOK_STATES[state], state, eventName: hookEvent(r.eventName), source: HOOK_SOURCES[r.source] || 'Unknown',
+        statusMessage: typeof r.statusMessage === 'string' && r.statusMessage.trim() ? r.statusMessage.trim() : '',
+        said, silent: !said.length && state !== 'completed' ? HOOK_SILENT[state] || 'The hook did not provide a stop reason' : '',
+      };
+    });
+    return { runs: rows.length, blocked: rows.filter((r) => r.state === 'blocked').length, failed: rows.filter((r) => r.state === 'failed').length, rows };
+  }
+  /* The warnings a turn's hooks gave, which Codex's own page shows above the message box once the turn has ended: each
+     different one once, as the hook wrote it; [] when none warned. */
+  function hookWarnings(runs) {
+    const out = [];
+    for (const r of Array.isArray(runs) ? runs : []) {
+      if (!r || r.status === 'running') continue;
+      for (const e of Array.isArray(r.entries) ? r.entries : []) {
+        const text = e && e.kind === 'warning' && typeof e.text === 'string' ? e.text.trim() : '';
+        if (text && !out.includes(text)) out.push(text);
+      }
+    }
+    return out;
+  }
+
+  /* The notice of a Codex conversation whose working folder is gone (cwdMissing): its title, whether it is a warning
+     (Codex could not move on to another folder), and its text in parts, the folders as `path` parts the page lets you
+     copy. The detail's JSON is not shown. */
+  function cwdNotice(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    let d = null;
+    try { d = typeof it.detail === 'string' && it.detail ? JSON.parse(it.detail) : it.detail; } catch (_) { d = null; }
+    const paths = [d && d.from, d && d.to].filter((p) => typeof p === 'string' && p && p.length <= 1024);
+    const text = String(it.text || '');
+    const parts = [];
+    let rest = text;
+    while (rest) {
+      let at = -1;
+      let hit = '';
+      for (const p of paths) { const i = rest.indexOf(p); if (i >= 0 && (at < 0 || i < at || (i === at && p.length > hit.length))) { at = i; hit = p; } }
+      if (at < 0) { parts.push({ text: rest }); break; }
+      if (at > 0) parts.push({ text: rest.slice(0, at) });
+      parts.push({ path: hit });
+      rest = rest.slice(at + hit.length);
+    }
+    return { title: line(it.title) || 'Working folder changed', warn: it.state === 'error', parts };
+  }
 
   /* The line at the start of a conversation forked from another, as Codex's own page draws it: Continued from chat,
      with the other conversation's title, which a click opens (`sessionId`, its id, '' when the event names none). */
@@ -211,11 +278,23 @@
   /* The image a call made, by the path its result gives first: Codex's image generation saves the image and names its
      path ('' for any other call, one still running or failed, or a result that names no image file). */
   const IMAGE_FILE = /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp)$/i;
-  function generatedImage(name, state, result) {
+  function generatedImage(name, state, result, display) {
     if (String(name || '') !== 'imageGeneration' || state !== 'done') return '';
+    /* The image as Codex gives it (toolResult.display.image): its inline data, or the file it saved. */
+    const shown = display && typeof display === 'object' && display.image && typeof display.image === 'object' ? display.image : null;
+    if (shown && typeof shown.url === 'string' && /^data:image\/(?:png|jpeg|gif|webp)[;,]/i.test(shown.url)) return shown.url;
+    if (shown && typeof shown.path === 'string' && IMAGE_FILE.test(shown.path)) return shown.path;
     const first = String(result || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
     return IMAGE_FILE.test(first) ? first : '';
   }
+  /* Why an image Codex was to make is not there, as the engine words it after the file it was to be saved to, the
+     words of Codex's own page (src/engines/codex/items.js imageFailureOf), or '' for any other call. */
+  function imageFailure(name, state, result) {
+    if (String(name || '') !== 'imageGeneration' || state !== 'error') return '';
+    const lines = String(result || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length > 1 && IMAGE_FILE.test(lines[0])) lines.shift();
+    return lines[0] || 'Image generation failed';
+  }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES };
 }));

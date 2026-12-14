@@ -57,7 +57,7 @@ The view remembers its conversation for the workspace and reopens it when you sh
 
 ## Conversations in the background
 
-`agentTower.chat.runInBackground` is on by default and runs OpenCode and Claude Code conversations in Agent Tower's own background process instead of in the VS Code window. On Windows, Claude Code conversations still run in the window. When a chat page first needs OpenCode, Agent Tower starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
+`agentTower.chat.runInBackground` is on by default and runs OpenCode, Claude Code and Codex conversations in Agent Tower's own background process instead of in the VS Code window. When a chat page first needs OpenCode, Agent Tower starts its own background process on the window's extension host machine (the remote machine over Remote-SSH). Your windows share one OpenCode process per machine, including after a reload.
 
 If you reload the window, quit VS Code, or lose the Remote-SSH connection, a turn continues and permission requests and questions stay open until answered. A restored tab or a conversation you reopen from a list shows what happened while you were away. You can answer pending requests there. Closing a tab leaves its turn running too: the Conversations sidebar shows it working until it ends, then marks it unread.
 
@@ -73,7 +73,7 @@ If the process stops unexpectedly, the next window that needs it starts another.
 
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
-Claude Code and Codex conversations run in the VS Code window. If you turn the setting off, select **Reload Window** in the notification to apply the change. OpenCode then runs in the window too, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
+If you turn the setting off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
 
 ## What a Codex conversation shows
 
@@ -81,19 +81,28 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 
 | What you see | What it is |
 | --- | --- |
-| A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review of …` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
+| A row named after what Codex did, such as `Code review`, `Pre tool use hook blocked`, `Auto-review approved` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
 | `Proposed plan`, `Codex asks` | The plan Codex proposes in plan mode, and the questions in a reply. Both start open; answer a question in your next message |
 | `Changed <n> files` with its counts | What the whole turn changed. Click it to see the diff, file by file |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
 | `Hook feedback: …` | What a hook told Codex to carry on with. Click it to read the whole text |
+| A warning-coloured banner above the message box | What the hooks of the last turn warned about. It goes when you dismiss it or when the next turn starts. Its pulse button opens **Hook stats** |
+| **Hook stats** | A turn's hook runs: how many ran, were blocked or failed, and each run with its event, where the hook is set up and what it said. Open it from the banner, or from **…** under the turn's reply |
+| An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
+| `Working folder changed`, `Working folder missing` | The folder the conversation worked in is gone. Codex either goes on in this window's folder, or, when the window has no folder, waits for you to open one. Click a folder to copy it |
 | `Agent Tower notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended |
 | `Scheduled wake-up` on a message | The message came from the wake-up the conversation set, not from you |
 | A permission request with more answers than three | Codex's own answers, in its order. `Yes, and don't ask again for commands that start with …` adds a rule to Codex's settings. Keys 1 to 9 pick an answer |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
-| The context ring | The share of the window in use is written beside it. Hover over it for the window, where Codex compacts, and this conversation's tokens; click it to keep that box open, with **Compact now** in it. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
-| The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started |
+| The context ring | The share of the window in use is written beside it. Hover over it for the window and where its size comes from (the `agentTower.chat.codex.contextWindow` setting, `model_context_window` in a config.toml, or Codex's default), where Codex compacts, and this conversation's tokens; click it to keep that box open, with **Compact now** in it. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
+| The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started. Under **Background processes** are the commands Codex still runs after their turn: on a card, **Stop all background terminals** stops every one of them, and **Stop** stops that one |
+| No stop button with only background commands left | The stop button and Esc stop a turn. Commands Codex left running go on until you stop them in the Agent map |
+| `Worked for …` | The rows of automatic review in a turn, folded once the turn is over. It says how many actions were denied. Click it to show the rows |
+| `/approve` | While automatic review has denied an action in this conversation: pick one to let Codex try it once more, still through automatic review. Nothing runs by itself |
+| `Want fewer approval prompts?` | After your third approval by hand. **Approve for me** switches the conversation to that mode; **Keep manual approvals** hides the suggestion in every conversation |
+| `Action required` | An MCP server asks you to open a page. **Open link** opens it in your browser, https pages only, and becomes **Continue**, which tells Codex you are done; **Not now** declines |
 | The goal bar above the message box | The conversation's goal: `Pursuing goal`, `Paused goal`, `Goal stalled`, `Goal limited` or `Goal achieved`, its objective, and the time spent on it, or while a goal with a token budget runs, the tokens used of it. Its buttons clear, pause or resume the goal, and edit it, which asks for the objective with the current one filled in |
 | `$` in the message box | A list of the skills Codex has on, each with where it comes from: Built-in, From a plugin, Project or Local file. A skill you pick is written as `$<name>` and goes with the message |
 | **Plugins** in the **+** menu | The plugins Codex loads. Picking one writes `@<name>` and mentions the plugin in the message |
@@ -103,10 +112,12 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | `/fast`, `/ultrafast`, **Speed** in the model list | With a ChatGPT or Amazon Bedrock sign-in, the speeds Codex offers the model. Picking one writes it to Codex's config.toml, and the open conversations use it from their next turn; picking it again goes back to standard speed |
 | `/persistent` | Persistent mode, while Codex offers a model with the Persistent effort: the conversation moves to such a model, on that effort |
 | A banner over the message box | The conversation's model is retiring. **Switch now** moves the conversation to the model Codex names in its place |
+| `This content can’t be shown` over the message box | Codex stopped the turn for a cybersecurity request. **Give feedback** opens `/feedback`, **Learn more** OpenAI's page about it |
+| `Chat ended as a precaution` in place of the message box | Codex ended the conversation as a precaution. **Start new chat** opens a new Codex conversation |
 | A suggestion card | A connector or plugin Codex suggests, with why. Its button opens the page where you connect or install it; **Continue** tells Codex you did, **Not now** that you did not |
 | **Usage & billing** in Codex Settings | With a ChatGPT sign-in, what each limit has left and when it resets, the plan with **View plans**, the credits, the usage resets with **Use reset**, and Codex's token counts. The charts and histories of ChatGPT's website are not here |
 
-With `agentTower.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
+If `agentTower.chat.runInBackground` is on and every conversation on this machine belongs to one of Agent Tower's own chat pages, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
 ## Choose how each program starts
 
@@ -135,6 +146,8 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.engine` | `opencode` | The agent of new conversations, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, such as `claude/sonnet`, `codex/<model>` for Codex, and any other for OpenCode. A conversation you start with a different agent from the model's uses that agent's default model. Empty, a new OpenCode conversation asks you for a model at its first message, and Claude Code and Codex use their own default |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
+| `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default model in its user settings instead |
+| `agentTower.chat.rememberEffortPerConversation` | `true` | Keeps an effort you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default effort in its user settings instead, except Max, which Claude Code does not keep |
 | `agentTower.chat.codex.channels` | `[{"name": "Codex"}]` | The ways to start Codex: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model listed, as `1.05M`, `512K` or a number, which Codex uses instead of its default. For OpenAI's GPT-5.5 to GPT-6.2 models the value is the published window, up to 1.05M, less up to 128K of output |
 | `agentTower.chat.codex.skillsListBudget` | `0` | The tokens Codex may spend on its list of skills each turn, up to 10,000. 0 leaves Codex's own setting |
@@ -147,7 +160,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning |
-| `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) sends for you, show before the rest folds behind **Show more** |
+| `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more** |
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
 | `agentTower.chat.focusView` | `false` | Shows only your messages, the last reply of each turn and one line for each turn's hidden tool calls. The **Focus** button under the message box and Ctrl+Alt+F turn it on and off |
 | `agentTower.chat.userMessageColor` | empty | Colours the words of your own messages: a CSS colour such as `#4fc1ff`, or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's text colour |
@@ -169,7 +182,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. A turn that a scheduled prompt or another conversation's message started, or that answered with only a quiet reply (a dash or `[[quiet]]`, which the page hides), finishes without one. The note button in the toolbar sets it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the toolbar that turns the chimes on and off |
 | `agentTower.chat.loadRestoredTabs` | `false` | After a reload, loads the conversations of the chat tabs behind the one in front too, instead of each one when you click its tab. Tabs with a message not yet sent or a reply you have not read are loaded either way, so that the reply keeps its envelope |
-| `agentTower.chat.runInBackground` | `true` | Runs OpenCode and Claude Code conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
+| `agentTower.chat.runInBackground` | `true` | Runs OpenCode, Claude Code and Codex conversations in a background process, so that they go on when the window reloads or closes: [Conversations in the background](#conversations-in-the-background) |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL, and tells the agent how to give one. Off, an image shows as its text and path |
@@ -212,8 +225,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Install the Work Plan Plugin into Codex** | Installs Agent Tower's work plan plugin into Codex |
 | **Stop Loading the Work Plan Plugin in Codex** | Has Codex stop loading that plugin, which stays installed |
 | **Trust the Work Plan Hooks in Codex** | Trusts the plugin's hooks after showing which ones |
-| **Install the Work Plan Plugin into Claude Code** | Registers Agent Tower's work plan plugin in Claude Code again and has Claude Code load it, in the conversations it starts from then on |
-| **Stop Loading the Work Plan Plugin in Claude Code** | Has Claude Code stop loading that plugin, after asking; the plans stay as they are |
+| **Install the Work Plan Plugin into Claude Code** | Installs Agent Tower's work plan plugin into Claude Code, or has Claude Code load it again |
+| **Stop Loading the Work Plan Plugin in Claude Code** | Has Claude Code stop loading that plugin, after asking; the plans stay |
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |

@@ -31,8 +31,6 @@
   /* Codex's own page's words for its goal mode, which the next message sets as the conversation's goal. */
   const GOAL_PLACEHOLDER = 'Describe your goal, define measurable outcomes for best results';
   const GOAL_SENT = 'Sent as goal';
-  /* Whether a message of yours set the goal: it begins /goal and its objective. */
-  const sentAsGoal = (text) => /^\/goal\s+\S/.test(String(text || ''));
 
   /* The two ways /review runs, as Codex's own page lists them under it; the second opens the list of branches. */
   const REVIEW_ROWS = Object.freeze([
@@ -120,5 +118,5 @@
   }
 
   return { PLAN_OPTION, PLAN_PLACEHOLDER, IMPLEMENT_QUESTION, IDE_LABEL, BRANCH_TITLE, planOption, planOn, planToggleValue, planToggle,
-    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS, GOAL_PLACEHOLDER, GOAL_SENT, sentAsGoal };
+    implementTarget, ideToggle, branchTurns, QUEUE_WORDS, reverseKey, REVIEW_ROWS, GOAL_PLACEHOLDER, GOAL_SENT };
 }));

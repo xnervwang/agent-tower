@@ -108,7 +108,9 @@
  *                              (to 'active') Promise of the Goal after the change; clearGoal Promise of whether there
  *                              was one to clear. A change to a conversation another process has open rejects with an
  *                              `elsewhere` error; a Codex without goals, or a status or token budget Codex does not
- *                              take, with 'unsupported'.
+ *                              take, with 'unsupported', as does resumeGoal (or setGoal to 'active') on a goal that
+ *                              spent its token budget, which Codex keeps stopped. setGoal with an objective that leaves
+ *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`.
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
@@ -356,7 +358,8 @@
  *   },
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   heading?: string,
- *   title?: string
+ *   title?: string,
+ *   url?: string
  * }} PermissionRequest
  * `other` is any permission outside the four, such as fetching a web page or starting a subagent: `summary` names it and
  * `detail` carries its input.
@@ -379,6 +382,8 @@
  * `heading` and `title`, from Codex, are what its own panel shows: `heading` the card's top line (Terminal, Internet
  * access, Edit files, Permissions), `title` the question the card asks, which a page shows in place of its own "Allow
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
+ * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
+ * in the browser before it answers with the choice that opens it.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -387,7 +392,8 @@
  * Events the agent core emits for one conversation; the UI draws from these and nothing else.
  *
  *   turnStart        `modelId` is `provider/model`. `unsolicited: true` marks a turn the agent began itself, with no
- *                    userMessage, after a subagent or a background command it waited for finished. `effort` is the
+ *                    userMessage, after a subagent or a background command it waited for finished, or (Codex) to keep
+ *                    working toward the conversation's goal, each such turn one of its own. `effort` is the
  *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
  *                    a turn that has to start the program comes once the program has said both, or after a short
  *                    wait without them.
@@ -395,7 +401,15 @@
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
  *                    marks a hook's prompt that keeps the agent going, such as a Stop hook's, so that the page can show
- *                    it folded.
+ *                    it folded. Codex also sends, live, a message another client sent into the conversation, in the
+ *                    shape of a replayed one.
+ *                    `goal: true` (Codex) marks the objective of a goal the user set with words of its own,
+ *                    sent when the goal is set and before the turn Codex starts toward it, which Codex's page marks
+ *                    "Sent as goal"; Codex does not record it, so a replay has no such message.
+ *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
+ *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
+ *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
+ *                    names. Only while the conversation is open here.
  *   text, reasoning  a replayed one may carry the `at` of its message. A Codex text carries `phase` when Codex classes
  *                    the message: 'commentary' for its narration between tool calls, 'partial_answer' or 'final_answer'
  *                    for its answer; live and replayed.
@@ -413,9 +427,16 @@
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none.
+ *   toolResult       `display` is what the page draws of the result beyond its text. Codex's image generation gives
+ *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
+ *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
- *                    the conversation waits with no turn running (Conversation.turnRunning false).
+ *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd
+ *                    carries `hookRuns`, the hook runs that finished in the turn in order: [{ id, eventName, source,
+ *                    status: 'completed' | 'blocked' | 'failed' | 'stopped', statusMessage (null without one), entries:
+ *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
+ *                    has none, as Codex keeps no hook runs.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -434,7 +455,7 @@
  *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile. Its `approval` marks one asking to approve an MCP tool's
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
  *                    conversation's waitingKind is then 'permission', and its waitingTool that name when there is one.
  *                    Its `suggestion`, from Codex, marks a connector or plugin Codex suggests installing or turning on:
@@ -458,25 +479,29 @@
  *                    (src/engines/codex/native.js). Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
- *                    comes for it.
+ *                    comes for it. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
+ *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
+ *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
+ *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
- *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string } |
+ *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
+ *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
- *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: object, at: number } |
+ *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string },
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
- *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
+ *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
  *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string } } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question' } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[] } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -500,13 +525,21 @@
  * A conversation's goal (Codex's): an objective the agent works toward on its own, starting turns by itself while the
  * goal is active and the conversation is open and idle, until the model marks it complete or blocked, or the token
  * budget or the account's usage limit is reached. `tokenBudget` is null without a budget; `createdAt` and `updatedAt`
- * are epoch milliseconds. `actions` is what the user can do to it now: 'pause' while it is active, 'resume' when the
- * user paused it or the agent stopped it, and 'clear' always.
+ * are epoch milliseconds. `actions` is what the user can do to it now: 'pause' while it is active, 'resume' while it is
+ * paused, blocked or at the usage limit ('paused', 'blocked', 'usageLimited'; one that spent its token budget the agent
+ * keeps stopped, so it offers no Resume), and 'clear' always.
  * @typedef {{
  *   status: 'active' | 'paused' | 'blocked' | 'usageLimited' | 'budgetLimited' | 'complete',
  *   objective: string, tokensUsed: number, tokenBudget: number | null, timeUsedSeconds: number,
  *   createdAt: number, updatedAt: number, actions: Array<'pause' | 'resume' | 'clear'>
  * }} Goal
+ */
+
+/**
+ * A goal the model marked complete (Codex's), as its conversation keeps it: the objective, the tokens and time Codex
+ * counted for it, `at` (epoch milliseconds) when it was marked, and `turnId`, the turn it was marked in ('' when Codex
+ * did not name one; the page then takes the turn that ran at `at`, or the last that began before then).
+ * @typedef {{ objective: string, tokensUsed: number, tokenBudget: number | null, timeUsedSeconds: number, at: number, turnId: string }} Achievement
  */
 
 /**
@@ -547,6 +580,8 @@
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
+ *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
+ *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.
  *   info             optional: Promise of [{ label, value }], rows for the conversation's information box beyond the
  *                    session, folder and program the chat page shows itself: the program's process, where it keeps the
@@ -564,10 +599,13 @@
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
  *                    reported nothing.
- *   goal, readGoal, onGoal, pauseGoal, resumeGoal, clearGoal   optional (Codex): goal() answers at once with the
- *                    conversation's Goal as last known (null before the first read, or without one), readGoal() is a
- *                    Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function that
- *                    stops it; the other three are the engine's calls of the same names for this conversation.
+ *   goal, readGoal, onGoal, setGoal, pauseGoal, resumeGoal, clearGoal   optional (Codex): goal() answers at once with
+ *                    the conversation's Goal as last known (null before the first read, or without one), readGoal() is
+ *                    a Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function
+ *                    that stops it; the other four are the engine's calls of the same names for this conversation.
+ *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
+ *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
+ *                    conversation host it is a call, a Promise of the same.
  *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
@@ -596,6 +634,12 @@
  *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
+ *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
+ *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
+ *                    /approve does: the model may retry it once, still through automatic review, and nothing runs by
+ *                    itself. Promise of true, after an `other` row of kind autoReviewApproval; rejects for a review it
+ *                    does not know.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
@@ -603,7 +647,7 @@
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
  *     mentions?: Array<{ kind: 'skill' | 'plugin', name: string, path: string }> }): Promise<AgentEvent | null>,
- *   abort(): void,
+ *   abort(): void | Promise<void>,
  *   setModel(model: ModelInfo | string): Promise<void>,
  *   getModel(): string,
  *   options(): ConfigOption[],
@@ -621,12 +665,16 @@
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
+ *   deniedReviews?(): Array<{ reviewId: string, action: string, rationale: string, riskLevel: string, at: number }>,
+ *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,
  *   onGoal?(fn: (goal: Goal | null) => void): () => void,
+ *   setGoal?(wish: { objective?: string, status?: string, tokenBudget?: number | null }): Promise<Goal | null>,
+ *   achievedGoal?(): Achievement | null | Promise<Achievement | null>,
  *   pauseGoal?(): Promise<Goal | null>,
  *   resumeGoal?(): Promise<Goal | null>,
  *   clearGoal?(): Promise<boolean>,

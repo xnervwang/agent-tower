@@ -4,82 +4,70 @@
 
 'use strict';
 /*
- * The uninstall hook (package.json "vscode:uninstall"). VS Code runs it with plain Node when it deletes this
- * extension's folder, which in remote development is the next start of the remote server; there is no VS Code API here.
+ * VS Code runs the package.json "vscode:uninstall" hook with plain Node when it deletes this extension's folder.
+ * In remote development, deletion happens at the next start of the remote server. The hook has no VS Code API.
  *
- * Once no editor on this machine holds a copy of Agent Tower (chat/src/shared/installed-copies.js), it removes Agent
- * Tower's work plan plugin from Codex (src/engines/codex/plugin.js uninstall): the plugin's plans are copied to
- * ~/.agent-tower/backup/plans-<time>/codex/ first, and nothing is removed when they cannot be.
+ * Cleanup starts only when no editor on this machine holds a copy of Agent Tower (chat/src/shared/installed-copies.js).
+ * For each agent, copy the work plan plugin's plans before removing the plugin. If the copy fails, leave that agent
+ * untouched. The backup directory and removal function for each agent are:
+ *   Codex        ~/.agent-tower/backup/plans-<time>/codex/    src/engines/codex/plugin.js uninstall
+ *   Claude Code  ~/.agent-tower/backup/plans-<time>/claude/   chat/src/claude-workplan unregister
  *
- * A plugin already gone from Codex's folder is left alone without starting Codex, and so is one no codex program is
- * left to remove. The settings cannot be read here, so Codex is the one a channel naming no program starts (codex on
- * PATH, or the one in Codex's VS Code extension) with CODEX_HOME as this process has it. Each step is safe to run again.
+ * If the plugin is absent from the agent's folder, skip that agent without starting its program. If no program
+ * is available to remove the plugin, leave it in place. Each step is safe to run again.
  *
- * run() resolves to what it did: 'removed', 'failed', or why it left the plugin alone ('no manifest', 'other copies',
- * 'not installed').
+ * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:
+ * codex or claude on PATH, or the program in that agent's VS Code extension. CODEX_HOME and CLAUDE_CONFIG_DIR
+ * come from this process's environment.
  *
- * runClaude() does the same for Claude Code (chat/src/claude-workplan unregister()): from the last copy, and only while
- * Claude Code lists agent-work-plan@agent-tower, it copies the plans to ~/.agent-tower/backup/plans-<time>/claude/ and
- * has the claude program on PATH, or one Claude Code installed, take the plugin out, in the configuration folder
- * CLAUDE_CONFIG_DIR names or ~/.claude. It resolves the same way.
+ *   run()   Resolves to { codex, claude }. Each value is 'removed', 'failed', or the reason the plugin was
+ *           left alone: 'no manifest', 'other copies', or 'not installed'.
  */
 const os = require('os');
 const path = require('path');
 
 async function run({ extensionPath = path.resolve(__dirname, '..'), env = process.env, home = os.homedir(), agentTowerHome,
   log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plugin = require('./engines/codex/plugin'),
-  names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener } = {}) {
+  names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
+  claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }) } = {}) {
   let id = '';
   try {
     const m = require(path.join(extensionPath, 'package.json'));
     id = m && m.publisher && m.name ? `${m.publisher}.${m.name}` : '';
   } catch (_) { /* no manifest */ }
-  if (!id) return 'no manifest';
-  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return 'other copies';
-  const codexHome = names.codexHomeIn(env, home);
-  if (!plugin.installedVersions(codexHome).length) return 'not installed';
-  try {
-    const { kept } = await opener({ env, home: agentTowerHome })((engine) => engine.uninstallPlugin());
-    log(`removed the work plan plugin from ${codexHome}${kept ? `; its plans were copied to ${kept}` : ''}`);
-    return 'removed';
-  } catch (e) {
-    log(`the work plan plugin was not removed from ${codexHome}: ${(e && e.message) || e}`);
-    return 'failed';
-  }
+  if (!id) return { codex: 'no manifest', claude: 'no manifest' };
+  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies' };
+
+  const fromCodex = async () => {
+    const codexHome = names.codexHomeIn(env, home);
+    if (!plugin.installedVersions(codexHome).length) return 'not installed';
+    try {
+      const { kept } = await opener({ env, home: agentTowerHome })((engine) => engine.uninstallPlugin());
+      log(`removed the work plan plugin from ${codexHome}${kept ? `; its plans were copied to ${kept}` : ''}`);
+      return 'removed';
+    } catch (e) {
+      log(`the work plan plugin was not removed from ${codexHome}: ${(e && e.message) || e}`);
+      return 'failed';
+    }
+  };
+  const fromClaude = async () => {
+    const config = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+    if (!claudePlan.listed(config, claudePlan.REF)) return 'not installed';
+    try {
+      let claude = '';
+      try { claude = String(findClaude() || ''); } catch (_) { claude = ''; }
+      const r = await claudePlan.unregister({ claude, env, config, home: agentTowerHome });
+      if (!r.ok) { log(`the work plan plugin was not removed from ${config}: ${r.said}`); return 'failed'; }
+      log(`removed the work plan plugin from ${config}${r.kept ? `; its plans were copied to ${r.kept}` : ''}`);
+      return 'removed';
+    } catch (e) {
+      log(`the work plan plugin was not removed from ${config}: ${(e && e.message) || e}`);
+      return 'failed';
+    }
+  };
+  return { codex: await fromCodex(), claude: await fromClaude() };
 }
 
-/* The copy being uninstalled is the last one on the machine (copies.plan), or '' when it cannot tell which it is. */
-function lastCopy(extensionPath, copies, home) {
-  let id = '';
-  try {
-    const m = require(path.join(extensionPath, 'package.json'));
-    id = m && m.publisher && m.name ? `${m.publisher}.${m.name}` : '';
-  } catch (_) { /* no manifest */ }
-  if (!id) return 'no manifest';
-  return copies.plan(path.dirname(extensionPath), id, { home }).lastCopy ? '' : 'other copies';
-}
+if (require.main === module) run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
 
-async function runClaude({ extensionPath = path.resolve(__dirname, '..'), env = process.env, home = os.homedir(), agentTowerHome,
-  log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plan = require('../chat/src/claude-workplan'),
-  findProgram = require('./engines/claude/launch').findProgram } = {}) {
-  const why = lastCopy(extensionPath, copies, home);
-  if (why) return why;
-  const config = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
-  if (!plan.listed(config, plan.REF)) return 'not installed';
-  try {
-    const r = await plan.unregister({ claude: findProgram({ env, home }), env, config, home: agentTowerHome || path.join(home, '.agent-tower') });
-    if (!r.ok) { log(`the work plan plugin was not removed from Claude Code: ${r.said}`); return 'failed'; }
-    log(`removed the work plan plugin from Claude Code in ${config}${r.kept ? `; its plans were copied to ${r.kept}` : ''}`);
-    return 'removed';
-  } catch (e) {
-    log(`the work plan plugin was not removed from Claude Code: ${(e && e.message) || e}`);
-    return 'failed';
-  }
-}
-
-if (require.main === module) {
-  run().catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`))
-    .then(() => runClaude()).catch((e) => console.log(`the uninstall hook stopped: ${(e && e.message) || e}`));
-}
-
-module.exports = { run, runClaude };
+module.exports = { run };

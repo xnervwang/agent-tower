@@ -45,9 +45,10 @@
     const model = h.model ? h.model.short || h.model.name || h.model.id || '' : '';
     const who = [model, typeof effort === 'string' ? effort : ''].filter(Boolean).join(' ');
     const figures = `${kfmt(used)} / ${kfmt(window)} tokens (${share}%)`;
-    const lines = [who ? `${who} · ${figures}` : figures, '',
-      row('Context window', window), row('In context', used, window), row('Free', Math.max(0, window - used), window),
-      row('Auto-compact at', at, window)];
+    const lines = [who ? `${who} · ${figures}` : figures, '', row('Context window', window)];
+    const from = windowNote(h.windowFrom, model);
+    if (from) lines.push(from);
+    lines.push(row('In context', used, window), row('Free', Math.max(0, window - used), window), row('Auto-compact at', at, window));
     const source = SOURCES[h.compactSource] || '';
     lines.push([used < at ? `${kfmt(at - used)} to go` : 'reached', source].filter(Boolean).join(' · '));
     const t = h.totals;
@@ -57,6 +58,18 @@
     }
     if (typeof plan === 'string' && plan.trim()) lines.push('', `Work plan: ${plan.trim()}`);
     return lines;
+  }
+
+  /* Where the window comes from, under its row, as Codex Plus writes it: Codex reports 95% of the window it works with,
+     which the contextWindow setting asked for, config.toml's model_context_window gave, or Codex has for the model. */
+  function windowNote(f, model) {
+    if (!f || typeof f !== 'object') return '';
+    const of = num(f.value) ? `95% of ${kfmt(num(f.value))} · ` : '';
+    const forModel = model ? ` for ${model}` : '';
+    if (f.kind === 'setting') return `${of}agentTower.chat.codex.contextWindow${forModel}${num(f.asked) ? `, ${kfmt(num(f.asked))}` : ''}`;
+    if (f.kind === 'config') return `${of}model_context_window in ${f.file ? f.file : 'config.toml'}`;
+    if (f.kind === 'default') return `${of}Codex's default${forModel}`;
+    return '';
   }
 
   /* How far before the compaction point, as a share of the window, the ring is outlined: Codex compacts at about 94.7% of
@@ -79,5 +92,5 @@
     return status === 'idle' ? 'Click to compact this conversation now.' : 'Once the turn ends, a click here compacts this conversation.';
   }
 
-  return { meterLines, lowBeforeCompact, compactHint, SOURCES, LOW_BEFORE };
+  return { meterLines, lowBeforeCompact, compactHint, SOURCES, LOW_BEFORE, windowNote };
 }));

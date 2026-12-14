@@ -60,6 +60,8 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const hostFired = [];
   /* The conversation the sidebar shows while it is on the screen, and the listeners of its changes. */
   let sideFront = '';
+  /* Whether the conversations go on with no page of them here, as in the conversation host. */
+  let outliving = false;
   const sideFired = [];
   const manager = {
     has: (id) => snaps.has(id),
@@ -83,6 +85,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     home: tmp('engine-source-home'),
     onDidChangeHost: (fn) => { hostFired.push(fn); return { dispose() {} }; },
     sidebarFront: () => sideFront,
+    goesOn: () => outliving,
     onDidChangeSidebar: (fn) => { sideFired.push(fn); return { dispose() {} }; },
   };
 
@@ -136,6 +139,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([await cc.deliver(CC, 'Later'), await cc.close(CC, {}), closed], [{ outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash', waiting: true },
       { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
     'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
+    outliving = true;
+    eq([(cc.conversations().find((c) => c.sessionId === CC) || {}).outlivesPage, await cc.close(CC, {}), closed],
+      [true, { outcome: 'submitted', reason: '' }, [CC]], 'where it goes on without its tab, its tab is closed while it waits, and its conversation says it outlives its page');
+    outliving = false;
+    closed.length = 0;
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'question' } });
     eq(await cc.deliver(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question', waiting: true },
       'while it waits for an answer to its question a message is not sent either, in Claude Code Plus\'s words');

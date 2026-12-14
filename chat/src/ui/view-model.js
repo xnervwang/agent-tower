@@ -88,7 +88,8 @@
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
  * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
- * `origin` 'task-notification'), not a user item, and leaves whose turn it is as it was. A message the engine marks
+ * `origin` 'task-notification'), or an aside that opens to the result when a subagent's notice has one (`<result>`),
+ * not a user item, and leaves whose turn it is as it was. A message the engine marks
  * `synthetic` with an `origin` is drawn as the Claude Code panel draws it (originMessage): a background task's end as
  * that line, a subagent's report as an aside that opens to the report, a scheduled prompt as a user item with `wakeup`
  * and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
@@ -195,6 +196,7 @@ function initialState() {
     contextDetail: null,
     others: {},
     meter: null,
+    achieved: null,
   };
 }
 
@@ -228,14 +230,19 @@ function crossSessionOf(text) {
   return { sourceId: 'claude-code', sessionId: '', title: attrOf(m[1], 'from-name').replace(/\s+/g, ' ').trim().slice(0, 200), body: m[2] };
 }
 
-/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status } of it. */
+/* Claude Code tells the model of a background task that ended in a message of its own: { summary, status, result } of
+   it, `result` being what a subagent answered ('' for none). */
 const TASK_NOTICE = /^\s*<task-notification>([\s\S]*?)(?:<\/task-notification>|$)/;
 function taskNoticeOf(text) {
   const m = TASK_NOTICE.exec(typeof text === 'string' ? text : '');
   if (!m) return null;
   const tag = (name) => { const t = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1]); return t ? t[1].replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
-  return { summary: tag('summary'), status: tag('status') };
+  const result = /<result>([\s\S]*?)<\/result>/.exec(m[1]);
+  return { summary: tag('summary'), status: tag('status'), result: result ? clip(result[1].trim()) : '' };
 }
+/* The row of a task's end: an aside that opens to what the subagent answered when the notice has it, as the Claude Code
+   panel's row of a subagent's end opens to its result, else an info line. */
+const taskRow = (task, line) => (task && task.result ? { kind: 'aside', label: line, text: task.result } : { kind: 'notice', level: 'info', text: line, unsolicited: true });
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
@@ -307,9 +314,11 @@ function meterOf(prev, ev) {
   const compactAt = n(ev.compactAt) ? ev.compactAt : null;
   const reasoning = n(ev.reasoning);
   const t = ev.totals && typeof ev.totals === 'object' ? ev.totals : null;
-  if (compactAt == null && reasoning == null && !t) return prev;
+  const from = windowFromOf(ev.contextWindowFrom);
+  if (compactAt == null && reasoning == null && !t && !from) return prev;
   const was = prev || {};
   return {
+    windowFrom: from || was.windowFrom || null,
     compactAt: compactAt != null ? compactAt : was.compactAt || null,
     compactSource: compactAt != null ? (ev.compactSource === 'limit' || ev.compactSource === 'window' ? ev.compactSource : '') : was.compactSource || '',
     reasoning: reasoning != null ? reasoning : was.reasoning != null ? was.reasoning : null,
@@ -317,6 +326,14 @@ function meterOf(prev, ev) {
       reasoning: count(t.reasoning), total: count(t.total) } : was.totals || null,
     lastCall: { input: count(ev.input), cacheRead: count(ev.cacheRead), cacheWrite: count(ev.cacheWrite), output: count(ev.output) },
   };
+}
+
+/* Where the window a usage event reports comes from (Codex's contextWindowFrom): { kind: 'setting' | 'config' |
+   'default', value, asked?, file? }, or null. */
+function windowFromOf(f) {
+  if (!f || typeof f !== 'object' || !['setting', 'config', 'default'].includes(f.kind)) return null;
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+  return { kind: f.kind, value: n(f.value), ...(n(f.asked) ? { asked: n(f.asked) } : {}), ...(typeof f.file === 'string' && f.file ? { file: f.file.slice(0, 1024) } : {}) };
 }
 
 const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -717,8 +734,32 @@ function endTurn(s, ev, at) {
   };
   figures.text = figuresText(figures);
   if (quietTurn(s, turn.id)) figures.quiet = true;
+  const hookRuns = hookRunsOf(ev.hookRuns);
+  if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
-  return settle({ ...s, turn: null, retry: null, lastAt: at });
+  return markAchieved(settle({ ...s, turn: null, retry: null, lastAt: at }));
+}
+
+/*
+ * A Codex goal achieved (a `goal` event's `achieved`, src/engines/contract.js Achievement): the figures of the turn it
+ * names carry `goalAchieved`, the seconds Codex counted for the goal, for the page's "Goal achieved in <time>" under
+ * that turn's reply, as Codex's panel writes it. With no turn named, the turn running when it was marked, else the last
+ * that began before then and ended, as Codex's panel picks it. Only the goal achieved last is shown.
+ */
+function noteAchieved(s, a, at) {
+  if (!a || typeof a !== 'object') return s;
+  const when = Number(a.at) > 0 ? Number(a.at) : at;
+  const named = typeof a.turnId === 'string' && a.turnId ? a.turnId.slice(0, 200) : '';
+  const turnId = named || (s.turn && s.turn.startedAt <= when ? s.turn.id : '');
+  return markAchieved({ ...s, achieved: { turnId, at: when, seconds: Math.max(0, Math.round(Number(a.timeUsedSeconds) || 0)) } });
+}
+function markAchieved(s) {
+  const a = s.achieved;
+  if (!a) return s;
+  const target = lastItem(s, (it) => it.kind === 'figures' && (a.turnId ? it.turn === a.turnId : it.at - (it.durationMs || 0) <= a.at));
+  for (const it of s.items.filter((x) => x.kind === 'figures' && x.goalAchieved != null && x !== target)) s = replace(s, it.id, { goalAchieved: null });
+  if (target && target.goalAchieved !== a.seconds) s = replace(s, target.id, { goalAchieved: a.seconds });
+  return s;
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
@@ -1131,8 +1172,27 @@ function addAside(s, aside, at) {
 
 const OTHER_STATES = { running: 'running', done: 'done', failed: 'error' };
 
+/* The hook runs a turn ended with (Codex's turnEnd.hookRuns): [{ id, eventName, source, status, statusMessage, entries:
+   [{ kind, text }], durationMs }], at most HOOK_RUNS, each text at most HOOK_TEXT characters. */
+const HOOK_RUNS = 200;
+const HOOK_TEXT = 4000;
+function hookRunsOf(list) {
+  const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+  return (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object').slice(0, HOOK_RUNS).map((r) => ({
+    id: str(r.id, 200), eventName: str(r.eventName, 100), source: str(r.source, 1024),
+    status: ['completed', 'blocked', 'failed', 'stopped'].includes(r.status) ? r.status : 'completed',
+    statusMessage: typeof r.statusMessage === 'string' ? r.statusMessage.slice(0, HOOK_TEXT) : null,
+    entries: (Array.isArray(r.entries) ? r.entries : []).filter((e) => e && typeof e.text === 'string').slice(0, 20)
+      .map((e) => ({ kind: ['warning', 'stop', 'feedback', 'context', 'error'].includes(e.kind) ? e.kind : 'context', text: e.text.slice(0, HOOK_TEXT) })),
+    durationMs: typeof r.durationMs === 'number' && isFinite(r.durationMs) && r.durationMs >= 0 ? r.durationMs : 0,
+  }));
+}
+
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
+  /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
+     warning above the message box and in Hook stats. */
+  if (otherKind === 'hook/completed') return s;
   const title = oneLine(ev.title || otherKind || 'Event', 300);
   if (!title) return s;
   const state = OTHER_STATES[ev.status] || 'done';
@@ -1170,24 +1230,28 @@ function peerSender(text, from, fromSession) {
  * it: a message from another conversation as a user item with its sender; a scheduled prompt as a user item with
  * `wakeup` and `fired`, what fired it, whose turn is not the user's unless the user also wrote in it; a subagent's
  * report as an aside, its label naming the subagent and its text the report; a background task's end as an info line.
- * The turn's own line saying the agent began it (`own`) gives way to what follows it when that is the latest item: the
- * task's line takes its words, and it is hidden before anything else, so the turn shows one row for what began it. A
- * second message of the same origin in the turn adds a row of its own.
+ * The turn's own line saying the agent began it (`own`) gives way to what follows it when that is the latest item and
+ * has its origin, or any origin when the line names none: the task's line takes its words, origin and time, and the line
+ * is hidden before anything else, so the turn shows one row for what began it. A second message in the turn adds a row
+ * of its own.
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];
-  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && last.origin === ev.origin ? last : null;
+  /* The turn's own line gives way to a message of its origin, and the line that names none to a message of any. */
+  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && (!last.origin || last.origin === ev.origin) ? last : null;
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    if (own) return { ...replace(s, own.id, { text: line, own: false }), lastAt: at };
-    return placed(append({ ...s, lastAt: at }, { kind: 'notice', turn, at, level: 'info', text: line, unsolicited: true, origin: ev.origin }), keptBy);
+    const row = taskRow(task, line);
+    if (own && row.kind === 'notice') return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
+    if (own) s = replace(s, own.id, { hidden: true, own: false });
+    return placed(append({ ...s, lastAt: at }, { ...row, turn, at, origin: ev.origin }), keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
@@ -1228,7 +1292,7 @@ function reduce(s, ev, now) {
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
           const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin, own: true } : {}) }).s;
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
         }
       }
       return s;
@@ -1246,7 +1310,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true, origin: 'task-notification' });
+        const r = append({ ...s, queued, lastAt: at }, { ...taskRow(task, taskNoticeText(task)), turn: s.turn ? s.turn.id : null, at, origin: 'task-notification' });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
       const woke = WAKEUP_LINE.exec(text);
@@ -1259,6 +1323,8 @@ function reduce(s, ev, now) {
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
       /* Codex's request for a code review (/review), which its page marks. */
       if (ev.review === true) item.review = true;
+      /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
+      if (ev.goal === true) item.goal = true;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
@@ -1495,6 +1561,9 @@ function reduce(s, ev, now) {
     case 'title':
       return { ...s, title: String(ev.title || '') };
 
+    case 'goal':
+      return noteAchieved(s, ev.achieved, at);
+
     /* The transcript holds turns before the first one replayed; `before` is where they end, for history({ before }). */
     case 'earlierHistory':
       if (s.items.length || !Number.isInteger(ev.before) || ev.before < 0) return s;
@@ -1674,6 +1743,7 @@ function head(s) {
     contextDetail: s.contextDetail || null,
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
+    windowFrom: s.meter ? s.meter.windowFrom || null : null,
     reasoning: s.meter ? s.meter.reasoning : null,
     totals: s.meter ? s.meter.totals : null,
     lastCall: s.meter ? s.meter.lastCall : null,
