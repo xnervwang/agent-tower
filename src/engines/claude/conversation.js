@@ -23,7 +23,9 @@
  * its own (uuid), which the program's replay and its transcript keep; a replay of several messages that waited carries
  * the id of the last, and each message still shows as it was sent. send() resolves when the turn that took the message
  * ends. A message the program had not taken when it exited is sent again to the next process, unless the conversation
- * was let go (dispose()).
+ * was let go (dispose()). The file open in the editor, or the lines selected in it, that a message takes by itself (a
+ * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
+ * the one sent last, and not with a slash command (contentOf()).
  *
  * abort() asks the program to stop the turn; one still running after STOP_WAIT_MS is ended here and the process
  * stopped. A permission prompt (can_use_tool) becomes a `permission` event and AskUserQuestion's prompt a `question`
@@ -34,7 +36,8 @@
  * Once started, and after the model or the effort changes, the program is asked which model and effort it applies
  * (get_settings): a turn names them in its turnStart when none was chosen here, and the effort option's Default says
  * the level. A turn that has to start the program therefore begins once the program has answered, or after
- * ANNOUNCE_WAIT_MS, whichever comes first. runInBackground() moves a call running in the foreground to the background,
+ * ANNOUNCE_WAIT_MS, whichever comes first. While no program runs, the effort option shows the level a program of the
+ * conversation last applied to the model. runInBackground() moves a call running in the foreground to the background,
  * contextUsage() says what fills the context window, and stopBackground() stops what the conversation left running
  * (stop.js).
  *
@@ -179,10 +182,32 @@ const modelName = (m) => {
   return id.startsWith(`${PROVIDER}/`) ? id.slice(PROVIDER.length + 1) : id;
 };
 
-/* The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. */
+/* What Claude Code's own panel tells the model of the editor, after what it says the user opened or selected. */
+const IDE_TAIL = 'This may or may not be related to the current task.';
+
+/*
+ * The block Claude Code's own panel sends for the editor's file `f` that goes with a message by itself (`opened`): the
+ * file open in the editor, or with `text` the lines selected in it.
+ */
+function ideBlockOf(f) {
+  if (typeof f.text === 'string') {
+    const lines = f.startLine ? `the lines ${f.startLine} to ${f.endLine || f.startLine} ` : '';
+    return { type: 'text', text: `<ide_selection>The user selected ${lines}from ${f.path}:\n${f.text}\n\n${IDE_TAIL}</ide_selection>` };
+  }
+  return { type: 'text', text: `<ide_opened_file>The user opened the file ${f.path} in the IDE. ${IDE_TAIL}</ide_opened_file>` };
+}
+
+/*
+ * The content blocks of a message: its text, its images, and a line for each file, which the program reads itself. A
+ * file marked `opened` is the editor's, which went with the message without the user adding it (the file open in the
+ * editor, or with `text` the lines selected there): as in Claude Code's own panel it is a block of its own before the
+ * text, which says only where it is, and the program does not read it.
+ */
 function contentOf(text, extra) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
-  const files = Array.isArray(ex.files) ? ex.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
+  const all = Array.isArray(ex.files) ? ex.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
+  const opened = all.filter((f) => f.opened === true);
+  const files = all.filter((f) => f.opened !== true);
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
   for (const f of files) {
@@ -191,11 +216,15 @@ function contentOf(text, extra) {
       parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
     } else parts.push(`\n\n@${f.path}`);
   }
-  const blocks = [{ type: 'text', text: parts.join('') },
+  const blocks = [...opened.map(ideBlockOf), { type: 'text', text: parts.join('') },
     ...images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }))];
+  const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
+    ...opened.map((f) => (typeof f.text === 'string'
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
+      : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...images.map((i, n) => ({ kind: 'image', name: i.name || `image ${n + 1}` })),
-    ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: f.name || f.path.split(/[\\/]/).pop(), path: f.path })),
+    ...files.map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: nameOf(f), path: f.path })),
   ];
   return { blocks, attachments };
 }
@@ -382,6 +411,11 @@ function createConversation(opts) {
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
+  /* The effort a program of the conversation last said it applies to each model, by channel and model (the same with
+     its context window named or not): what the effort option shows while no program runs, such as after a program
+     exited or once the model changed while none ran. */
+  const appliedEfforts = new Map();
+  const effortKey = () => `${pick(channelsOf(), channel).name}\n${modelName(conv.getModel()).replace(/\[[^\]]*\]$/, '')}`;
   /* The switches chosen here: Ultracode for this conversation (null: as the program has it), thinking off. */
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
@@ -610,6 +644,7 @@ function createConversation(opts) {
       const e = r && r.effective && typeof r.effective.model === 'string' ? r.effective.model : '';
       appliedName = e && applied.model && e.replace(/\[[^\]]*\]$/, '') === applied.model ? e : applied.model;
       if (!model && applied.model) mapper.state.model = applied.model;
+      if (applied.effort) appliedEfforts.set(effortKey(), applied.effort);
       if (!appliedTold && (applied.model || applied.effort) && typeof opts.onApplied === 'function') {
         appliedTold = true;
         try { opts.onApplied({ model: appliedName, effort: applied.effort }); } catch (_) { /* the engine's own */ }
@@ -688,7 +723,7 @@ function createConversation(opts) {
     const left = [...inbox.values()].filter((e) => !e.taken);
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
-    for (const e of left) { if (disposed) e.finish(null); else deliver(e); }
+    for (const e of left) { if (disposed) { ideLost(e); e.finish(null); } else deliver(e); }
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -811,7 +846,7 @@ function createConversation(opts) {
             if (e && msg.state === 'queued' && !e.taken && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
             if (e && msg.state !== 'queued') unqueue(e.uuid);
             /* A message taken back (takeBack) is not run: its send() resolves with nothing. */
-            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
+            if (e && msg.state === 'cancelled' && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
             if (e && msg.state === 'started') {
               take(e);
               /* A slash command shows as it starts: the program gives the output of one it runs itself before it
@@ -945,6 +980,7 @@ function createConversation(opts) {
       }
       try { await conv.start(); } catch (err) {
         if (c.announce) c.announce();
+        ideLost(e);
         /* The message stays on the page above what went wrong, as it was sent. */
         if (current === c && !e.shown) emit(shownMessage(e));
         mapper.startTurn('');
@@ -967,10 +1003,39 @@ function createConversation(opts) {
     queue = queue.then(run, run).then(() => {}, () => {});
   };
 
+  /*
+   * The editor's file a message takes by itself (`opened`, contentOf()) goes with it only when it differs from the one
+   * the conversation sent last, or while the message that last took it waits in the program's queue, where it can
+   * still be taken back, as Claude Code's own panel sends it; a slash command takes none. `extra` without the one that
+   * does not go, and the key of the one that does (null for none).
+   */
+  let ideSent = '';
+  /* The message that last took the editor's file. */
+  let ideCarrier = null;
+  const withIde = (text, extra) => {
+    const ex = Array.isArray(extra) ? { images: extra } : extra || {};
+    const files = Array.isArray(ex.files) ? ex.files : [];
+    const opened = files.filter((f) => f && f.opened === true && typeof f.path === 'string' && f.path);
+    if (!opened.length) return { extra: ex, ide: null };
+    const f = opened[0];
+    const rest = files.filter((x) => !opened.includes(x));
+    const key = JSON.stringify([f.path, f.startLine || 0, f.endLine || 0, typeof f.text === 'string' ? f.text : null]);
+    const waits = !!ideCarrier && !ideCarrier.taken && queuedIds.has(ideCarrier.uuid);
+    if (/^\s*\//.test(String(text || '')) || (key === ideSent && !waits)) return { extra: { ...ex, files: rest }, ide: null };
+    ideSent = key;
+    return { extra: { ...ex, files: [f, ...rest] }, ide: key };
+  };
+  /* The message that last took the editor's file did not reach the program, or was taken back: the next message takes
+     it again. */
+  const ideLost = (e) => { if (e && e === ideCarrier) { ideSent = ''; ideCarrier = null; } };
+
   conv.send = (text, extra) => new Promise((finish) => {
-    const { blocks, attachments } = contentOf(text, extra);
-    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !(extra && ((extra.images && extra.images.length) || (extra.files && extra.files.length)))) modelCommand = true;
-    deliver({ uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false });
+    const { extra: ex, ide } = withIde(text, extra);
+    const { blocks, attachments } = contentOf(text, ex);
+    if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
+    const e = { uuid: crypto.randomUUID(), blocks, text: userText(blocks), attachments, finish, taken: false, shown: false };
+    if (ide) ideCarrier = e;
+    deliver(e);
   });
 
   /*
@@ -992,7 +1057,7 @@ function createConversation(opts) {
     let r;
     try { r = await proto.request('cancel_async_message', { message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { return false; }
     if (!r || r.cancelled !== true) return false;
-    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); e.finish(null); }
+    if (inbox.get(e.uuid) === e && !e.taken) { inbox.delete(e.uuid); ideLost(e); e.finish(null); }
     unqueue(e.uuid);
     return true;
   };
@@ -1058,9 +1123,10 @@ function createConversation(opts) {
     if (!now_ || now_.supportsEffort !== false) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
       /* As Claude Code's own panel offers them: the levels, the one chosen here or else the one the program applies
-         from its settings lit. Until the program has said which it applies, with none chosen, the effort is Auto, a
-         value of its own that goes once the program says. Choosing '' still clears a level chosen here. */
-      const value = effort || applied.effort || '';
+         from its settings lit; while no program runs, the one a program last applied to the model. Until a program has
+         said which it applies, with none chosen, the effort is Auto, a value of its own that goes once the program says.
+         Choosing '' still clears a level chosen here. */
+      const value = effort || applied.effort || (proto && !proto.closed ? '' : appliedEfforts.get(effortKey()) || '');
       const values = levels.map((e) => ({ value: e, name: EFFORT_NAMES[e] }));
       if (value && !levels.includes(value)) values.push({ value, name: EFFORT_NAMES[value] || value });
       out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });

@@ -55,11 +55,16 @@
  *
  * What the program tells the user rather than the model comes as `other` events: the output of a command it ran itself
  * (/model, /rename, /cost), which it sends as a reply of its own making, is a line of kind 'localCommand', and a
- * /rename's new title a `title` event too; a message a UserPromptSubmit hook blocked, which the program does not keep,
+ * /rename's new title a `title` event too; one the program ran outside a message, such as the switch a set_model request
+ * made, comes between turns and begins none. A message a UserPromptSubmit hook blocked, which the program does not keep,
  * is one of kind 'promptBlocked' with the message as it was sent; ExitPlanMode's plan follows its call as one of kind
  * 'plan'. A compaction says what started it and the context's tokens before and after it, and a tool's result says
  * what became of the call (`outcome`, resultOutcome()) when the user declined or stopped it, or accepted a plan or
- * kept the model planning.
+ * kept the model planning; a WebFetch call's says whether it got the page (`fetched`, fetchedOf()).
+ *
+ * The blocks of the editor's own that Claude Code's panel puts before the user's words (the file open in the editor,
+ * the lines selected in it) are not the user's: userText() leaves them out, and ideContextOf() gives them as the
+ * attachments a page draws.
  */
 const fs = require('fs');
 const os = require('os');
@@ -106,10 +111,56 @@ function resultText(content) {
   return m ? m[1] : text;
 }
 
+/* A text block of the editor's own that Claude Code's panel puts before what the user typed: the file open in the
+   editor (<ide_opened_file>) or the lines selected in it (<ide_selection>). */
+const IDE_BLOCK = /^\s*<(ide_opened_file|ide_selection)>[\s\S]*<\/\1>\s*$/;
+const OPENED_BLOCK = /^\s*<ide_opened_file>The user opened (?:the )?file ([\s\S]+?) in (?:the )?(?:IDE|editor)\b[\s\S]*<\/ide_opened_file>\s*$/;
+const SELECTED_BLOCK = /^\s*<ide_selection>The user selected (?:the lines (\d+) to (\d+) )?from ([^\n]+?):\n[\s\S]*<\/ide_selection>\s*$/;
+
+/* What the user wrote in a message: its text blocks, without those of the editor's own (IDE_BLOCK). */
 function userText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
-  return content.filter((p) => p && p.type === 'text').map((p) => String(p.text || '')).join('\n');
+  return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
+}
+
+/*
+ * The editor's own blocks of a message (IDE_BLOCK) as the attachments a page draws for them: { kind 'file', name, path,
+ * opened: true } for the file open in the editor, { kind 'selection', name, path, startLine, endLine, opened: true } for
+ * selected lines (no lines when the block names none). [] for a message without such a block.
+ */
+function ideContextOf(content) {
+  const out = [];
+  for (const p of Array.isArray(content) ? content : []) {
+    const t = p && p.type === 'text' ? String(p.text || '') : '';
+    const o = OPENED_BLOCK.exec(t);
+    const s = o ? null : SELECTED_BLOCK.exec(t);
+    const file = o ? o[1].trim() : s ? s[3].trim() : '';
+    if (!file) continue;
+    const name = file.split(/[\\/]/).pop() || file;
+    if (o) out.push({ kind: 'file', name, path: file, opened: true });
+    else out.push({ kind: 'selection', name, path: file, ...(s[1] ? { startLine: Number(s[1]), endLine: Number(s[2]) } : {}), opened: true });
+  }
+  return out;
+}
+
+/* How WebFetch's result begins when it brought nothing back from the address, as Claude Code's panel tells it. */
+const NOT_FETCHED = /^(REDIRECT DETECTED|The server returned HTTP |Not fetched: |Artifact [\da-f-]{36}: |https?:\/\/\S+ (was not fetched|is a (shared )?claude\.ai ))/;
+
+/*
+ * Whether a WebFetch call that did not fail got the page, as Claude Code's panel says Fetched or Not fetched: by the HTTP
+ * status in the program's account of the call (`meta`, tool_use_result), unless a 2xx answer may have been rewritten
+ * (mayBeRewritten, or a plugin's rewrite in `resultMeta`, tool_result_meta); else by how the result `text` begins. null
+ * for an empty result, of which the panel says nothing.
+ */
+function fetchedOf(text, meta, resultMeta) {
+  const t = String(text || '');
+  if (!t) return null;
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const ok = typeof m.code === 'number' && m.code >= 200 && m.code < 300;
+  const rewritten = ok && (m.mayBeRewritten === true || [resultMeta].flat().some((x) => !!x && typeof x === 'object' && !!x.rewritten_by_plugin));
+  if (typeof m.code === 'number' && !rewritten) return ok;
+  return !NOT_FETCHED.test(t);
 }
 
 /*
@@ -559,7 +610,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         lastText.delete(msg.parent_tool_use_id || '');
         const input = b.input && typeof b.input === 'object' ? b.input : {};
         work.call(b.id, b.name, input);
-        if (!msg.parent_tool_use_id) { toolNames.set(String(b.id), String(b.name)); if (toolNames.size > 500) toolNames.delete(toolNames.keys().next().value); }
+        toolNames.set(String(b.id), String(b.name));
+        if (toolNames.size > 500) toolNames.delete(toolNames.keys().next().value);
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
@@ -580,9 +632,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* A local command's output, and a model change the program carried out for the chat page as if /model had been
          typed, are not messages of the user's (history.js leaves them out of a replay too). */
       if (msg.noCommandRan === true) return;
+      /* One that comes while no turn runs is of a command the program was asked to run outside a message, such as the
+         model a set_model request switched to: a line of its own, after which no result comes to end a turn. */
       if (LOCAL_OUTPUT.test(text)) {
-        const ev = /^\s*<local-command-caveat>/.test(text) || /^Compacted\b/.test(localText(text)) ? null : localCommandOf(text, { id: msg.uuid, at });
-        if (ev) { begin(out, at, true); out.push(ev); }
+        const run = msg.local_command_run && typeof msg.local_command_run === 'object' ? msg.local_command_run : {};
+        const ev = /^\s*<local-command-caveat>/.test(text) || /^Compacted\b/.test(localText(text)) ? null
+          : localCommandOf(text, { command: run.command, args: run.args, id: msg.uuid, at });
+        if (ev) out.push(ev);
         return;
       }
       /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
@@ -610,6 +666,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (!msg.parent_tool_use_id) {
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '' });
         if (how) Object.assign(ev, how);
+      }
+      /* Whether a WebFetch call got the page (fetchedOf()), which its row says. */
+      if (toolNames.get(id) === 'WebFetch' && !ev.isError) {
+        const got = fetchedOf(ev.content, results.length === 1 ? msg.tool_use_result : null, msg.tool_result_meta);
+        if (got !== null) ev.fetched = got;
       }
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
@@ -832,4 +893,4 @@ function commandsOf(list) {
 }
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, compactionFields };
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, compactionFields, ideContextOf, fetchedOf };
