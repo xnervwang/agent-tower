@@ -13,8 +13,10 @@ state of each; for a managed conversation, name its lead, the one steward that a
 Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
 output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
 "opencode:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them to
-add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir())
-and the directory given is that agent's own, where its plans and their compaction marks are. The words that name what a
+add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir()),
+or from Agent Plus's supervisors folder while Agent Plus keeps the table, and the directory given is that agent's own,
+where its plans and their compaction marks are. A Claude Code conversation's plan is where the table recorded it, else
+in the folder of Claude Code's plans (steward_table.claude_plans()). The words that name what a
 supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's
 conversation. With --list it gives the whole list whatever the last turn saw and records nothing.
 
@@ -70,7 +72,7 @@ def nothing_to_say(argv):
     given = argv[1] if len(argv) > 1 else ""
     if "--key" in argv or not given or "$" in given or not os.path.isabs(given):
         return False
-    return not os.path.exists(os.path.join(claude_data.followed(given), "stewards.json"))
+    return not os.path.exists(os.path.join(claude_data.supervisors(given), "stewards.json"))
 
 
 if __name__ == "__main__" and nothing_to_say(sys.argv):
@@ -322,8 +324,9 @@ def model_words(rec):
     return model_name(rec["label"], rec["model"])[:TITLE_CHARS] + (" " + effort if effort else "")
 
 
-def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None):
-    """`models`, when given, gets each conversation's [model, effort, words]."""
+def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None, claude=None):
+    """`models`, when given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's
+    plans, `directory` when not given."""
     lines = []
     running = background(directory)
     paths = paths or {}
@@ -331,7 +334,7 @@ def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), mode
     for m in ids:
         name = str(names.get(m) or m)[:TITLE_CHARS]
         other = steward_table.is_other(m)
-        plan = paths.get(m) if other else os.path.join(directory, m + ".json")
+        plan = paths.get(m) or ("" if other else os.path.join(claude or directory, m + ".json"))
         doing, questions = plan_summary(plan) if plan else ([], 0)
         rec = read_model(plan) if plan else None
         parts = ([roles[m][1]] if m in roles else []) + [now.get(m, STOPPED)]
@@ -408,7 +411,7 @@ def summary_of(directory, key):
     return " ".join(summary.split())[:MAX_SUMMARY] if isinstance(summary, str) else ""
 
 
-def route_note(table, sid, ids, roles, names, directory, routed):
+def route_note(table, sid, ids, roles, names, directory, routed, claude=None):
     """turn_text records the keys this returns, so each conversation is named once."""
     fresh = [m for m in steward_table.by_new(table, sid) if m in ids and roles.get(m, ("",))[0] == "lead" and m not in routed]
     if not fresh:
@@ -425,7 +428,7 @@ def route_note(table, sid, ids, roles, names, directory, routed):
     for s in others:
         where = folder_of(s)
         text += '\n- "%s" (%s%s): %s' % (str(table[s].get("title") or s)[:TITLE_CHARS], s, ", in " + where if where else "",
-                                          summary_of(directory, s) or NO_SUMMARY)
+                                          summary_of(claude or directory, s) or NO_SUMMARY)
     return text, fresh
 
 
@@ -492,11 +495,11 @@ def block(ids, names, now, seen, lines, roles=None, was=None, table=None, elsewh
     return text
 
 
-def compacted_mark(directory, sid, table, own=None):
+def compacted_mark(directory, sid, table, own=None, claude=None):
     """When conversation `sid` was last compacted, from the mark resume-work-plan.py leaves beside its plan; "" when
     there is none."""
     if not steward_table.is_other(sid):
-        plan = os.path.join(directory, sid + ".json")
+        plan = os.path.join(claude or directory, sid + ".json")
     elif own and steward_table.parse(sid)[0] == A.SOURCE_ID:
         plan = os.path.join(own, steward_table.parse(sid)[1] + ".json")
     else:
@@ -511,11 +514,14 @@ def compacted_mark(directory, sid, table, own=None):
 
 
 def turn_text(sid, directory, own=None, record=True):
-    """`directory` holds the supervisors' table."""
+    """`directory` holds the supervisors' table, `own` is this agent's plan directory."""
     table = steward_table.read(directory)
     elsewhere = steward_table.is_other(sid)
     ids, names, paths = managed_by(table, sid)
-    compacted = compacted_mark(directory, sid, table, own)
+    # Claude Code's plans are beside the table in Claude Code Plus's folder, and elsewhere while Agent Plus keeps the table.
+    claude = own if own and A.SOURCE_ID == steward_table.CLAUDE else \
+        steward_table.claude_plans() if claude_data.kept_by_agent_plus() else directory
+    compacted = compacted_mark(directory, sid, table, own, claude)
     if not ids:
         return managed_note(directory, sid, table, compacted, record)
     now = states()
@@ -540,7 +546,7 @@ def turn_text(sid, directory, own=None, record=True):
     roles = roles_of(table, sid, ids)
     joined = set(steward_table.by_new(table, sid))
     models = {}
-    lines = lines_of(ids, names, now, directory, paths, roles, joined, models)
+    lines = lines_of(ids, names, now, directory, paths, roles, joined, models, claude)
     # A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
     seen_models = {m: v for m, v in steward_table.keyed(last.get("models")).items()
                    if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v)}
@@ -559,7 +565,7 @@ def turn_text(sid, directory, own=None, record=True):
     if not record:
         return text
     routed = set(listed(last.get("routed")))
-    route, fresh = route_note(table, sid, ids, roles, names, directory, routed)
+    route, fresh = route_note(table, sid, ids, roles, names, directory, routed, claude)
     if route:
         text += "\n" + route
     kept = {"states": {m: now.get(m, STOPPED) for m in ids}, "digest": digest, "compacted": compacted, "skill": version,
@@ -605,7 +611,8 @@ def main(argv=None):
     sid = str(payload.get("session_id") or "").lower()
     if not SESSION_NAME.match(sid):
         return 0
-    text = turn_text(sid, data_dir())
+    plans = data_dir()
+    text = turn_text(sid, steward_table.supervisors_dir(plans), plans)
     if text:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": payload.get("hook_event_name", "UserPromptSubmit"), "additionalContext": text}}))
