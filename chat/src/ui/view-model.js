@@ -1747,7 +1747,9 @@ function compactionFacts(ev) {
   if (ev.trigger === 'manual' || ev.trigger === 'auto') out.trigger = ev.trigger;
   if (n(ev.preTokens)) out.preTokens = n(ev.preTokens);
   if (n(ev.postTokens)) out.postTokens = n(ev.postTokens);
-  const detail = [out.trigger || '', out.preTokens ? `from ${fmtTokens(out.preTokens)} tokens` : ''].filter(Boolean).join(' · ');
+  /* The size in whole thousands, as Claude Code's panel writes it: "from 61k tokens". */
+  const k = out.preTokens ? Math.round(out.preTokens / 1000) : 0;
+  const detail = [out.trigger || '', k > 0 ? `from ${k}k tokens` : ''].filter(Boolean).join(' · ');
   if (detail) out.detail = detail;
   return out;
 }

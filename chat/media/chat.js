@@ -2149,6 +2149,13 @@
     }
   }
 
+  /* A finished compaction's line: in a Claude Code conversation as Claude Code's panel words it, "Compacted · manual ·
+     from 61k tokens", the dots kept with the words before them; "Conversation compacted" with the same words elsewhere. */
+  function compactedWords(detail) {
+    if (AGENT !== 'Claude Code') return `Conversation compacted${detail ? ` \u00b7 ${detail}` : ''}`;
+    return `Compacted${detail ? ` \u00b7 ${detail}` : ''}`.replace(/ \u00b7/g, '\u00a0\u00b7');
+  }
+
   /* The words an image a call made is described by: the prompt it was made from, as the row's line has it. */
   const summarizedPrompt = (item) => String((item && item.summary) || 'Generated image').slice(0, 300);
 
@@ -3673,7 +3680,7 @@
       case 'compaction': {
         entry.el.className = `compaction status-${item.status}`;
         entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
-          : item.status === 'completed' ? `Conversation compacted${item.detail ? ` \u00b7 ${item.detail}` : ''}`
+          : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
         if (item.summary && item.summary !== entry.text) {
