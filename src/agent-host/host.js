@@ -33,7 +33,7 @@
  * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
  * runs only this conversation has no process of its own left (conversation processId(), when the engine has one), and
  * no window has attached for idleConversationMs. With no runner and no window for idleHostMs the host exits; stop()
- * closes everything at once.
+ * closes everything at once, after stopping each turn that runs and waiting a few seconds for it to end.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -127,6 +127,8 @@ const OPS_KEPT = 100;
 const MAX_ENDED_WORK = 20;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
+/* How long a host that stops waits for the turns it stopped to end before it lets their conversations go. */
+const STOP_TURNS_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -1131,6 +1133,12 @@ function createHost(deps) {
           try { await e.suspend(); suspended.add(x.id); } catch (err) { log(`${x.id} could not leave its programs running: ${(err && err.message) || err}`); }
         }
       }
+      /* A turn that runs is stopped first and its end waited for, for at most STOP_TURNS_MS together: an engine stops
+         what the turn runs (OpenCode a shell command) only while its program is there to be told. */
+      const running = [...records.values()].filter((rec) => !suspended.has(rec.engine) && !turnOver(rec.conv));
+      for (const rec of running) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
+      const until = now() + STOP_TURNS_MS;
+      while (running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv)) && now() < until) await new Promise((r) => setTimeout(r, 50));
       for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine) });
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
       if (backend && suspended.size) {
