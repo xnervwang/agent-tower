@@ -164,7 +164,7 @@ const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
-const { PlanPreview } = require('../host/plan-preview');
+const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
 const MAX_NOTE_WORDS = 2000;
@@ -1161,7 +1161,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       if (this.disposed || !this.openPlanRequest(requestId)) return;
       if (!this.planPreview) {
         this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
-          onMessage: (m) => { if (m.type === 'planNote' || m.type === 'openLink') this.onMessage(m); } });
+          onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
       }
       this.planPreview.show(requestId, plan, this.planNotes.get(requestId) || []);
     }, 0);

@@ -11,8 +11,9 @@
  * tab after each change. Answered with an allow, the tab closes; answered otherwise, it stays with its comments off and
  * its banner gone, the room it took kept; the conversation's next plan request takes the tab over.
  *
- * The page is media/plan-preview.js. Messages in: plan { text, enabled, inPlace, notes }, notes { notes }. Messages
- * out: ready, planNote { selectedText, comment, start, end }, openLink { href }.
+ * The page is media/plan-preview.js, with Find in plan. Messages in: plan { text, enabled, inPlace, notes }, notes
+ * { notes }. Messages out: ready, planNote { selectedText, comment, start, end }, openFile { path, line, col }, which
+ * the chat page's handler opens as it opens the page's links to files, and openLink { href }.
  */
 
 const crypto = require('crypto');
@@ -22,6 +23,8 @@ const path = require('path');
 const VIEW_TYPE = 'agentTower.chat.planPreview';
 const DEFAULT_TITLE = 'Claude’s Plan';
 const TITLE_MAX = 30;
+/* What the page sends that its conversation's page answers. */
+const FROM_PAGE = Object.freeze(['planNote', 'openFile', 'openLink']);
 
 /* The plan's title as the Claude Code panel names the tab: the plan's first line that has words, when it is a heading
    of one # of at most 200 characters, else DEFAULT_TITLE. */
@@ -49,7 +52,7 @@ function cut(text, max = TITLE_MAX) {
 class PlanPreview {
   /*
    * `vscode`; `extensionUri`, the chat page's folder; `mdDir`, `hlDir` and `iconDir`, markdown-it's, highlight.js's
-   * and the icon font's (ChatPanel's); `onMessage` (msg) => void, for the page's planNote and openLink.
+   * and the icon font's (ChatPanel's); `onMessage` (msg) => void, for the page's planNote, openFile and openLink.
    */
   constructor({ vscode, extensionUri, mdDir, hlDir, iconDir, onMessage }) {
     this.vscode = vscode;
@@ -83,7 +86,7 @@ class PlanPreview {
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg.type !== 'string') return;
       if (msg.type === 'ready') { this.ready = true; if (this.state) this.post(this.state); return; }
-      if (msg.type === 'planNote' || msg.type === 'openLink') this.onMessage({ ...msg, requestId: this.requestId });
+      if (FROM_PAGE.includes(msg.type)) this.onMessage({ ...msg, requestId: this.requestId });
     });
     panel.onDidDispose(() => { if (this.panel === panel) { this.panel = null; this.ready = false; } });
   }
@@ -135,6 +138,14 @@ ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet
 <link rel="stylesheet" href="${media('plan-preview.css')}">
 </head>
 <body class="plan-preview">
+<div id="find" role="search" hidden>
+<i class="codicon codicon-search" aria-hidden="true"></i>
+<input type="text" placeholder="Find in plan" aria-label="Find in plan" spellcheck="false">
+<span class="find-count" role="status"></span>
+<button type="button" title="Previous match" aria-label="Previous match" aria-disabled="true"><i class="codicon codicon-arrow-up" aria-hidden="true"></i></button>
+<button type="button" title="Next match" aria-label="Next match" aria-disabled="true"><i class="codicon codicon-arrow-down" aria-hidden="true"></i></button>
+<button type="button" title="Close" aria-label="Close"><i class="codicon codicon-close" aria-hidden="true"></i></button>
+</div>
 <div id="banner"><strong>Ready for review</strong><div class="banner-hint">Select text to add comments on the plan</div></div>
 <div id="holder"><div id="content" class="md plan-md"></div></div>
 ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
@@ -146,4 +157,4 @@ ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></scri
   }
 }
 
-module.exports = { PlanPreview, titleOf, cut, VIEW_TYPE, DEFAULT_TITLE, TITLE_MAX };
+module.exports = { PlanPreview, titleOf, cut, VIEW_TYPE, DEFAULT_TITLE, TITLE_MAX, FROM_PAGE };

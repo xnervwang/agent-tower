@@ -130,7 +130,55 @@ test("the plan's tab draws the plan with the chat page's markdown and takes comm
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(CHAT, /if \(typeof document === 'object' && document && !document\.getElementById\('log'\)\) return;/, 'chat.js gives the tab ChatPage alone');
   assert.match(PAGE, /content\.innerHTML = P\.markdownHtml\(md, C\.driveSlashes\(plan\), false\);/);
-  assert.match(PAGE, /const box = PN\.attach\(content, holder, \{[\s\S]*?button: 'Add Comment',\n\s*placeholder: 'Add your feedback\.',\n\s*add: 'Add Comment',\n\s*multiline: true,/);
+  assert.match(PAGE, /const box = PN\.attach\(content, holder, \{[\s\S]*?button: 'Add comment',\n\s*placeholder: 'Add your feedback\.',\n\s*add: 'Add comment',\n\s*multiline: true,/, "the new look's words");
   assert.match(PAGE, /banner\.classList\.toggle\('kept', !enabled && m\.inPlace === true\);/, 'comments off in place: the banner keeps its room');
   assert.match(PAGE, /PN\.lightAll\(window, PN\.paintMarks\(\[content\], notes\)\);/);
+  assert.match(PAGE, /md\.linkify\.set\(\{ fuzzyLink: false \}\);/, "a file's name is not taken for a web address");
+});
+
+test('Find in plan: the box over the plan, its keys, its count, and the matches lit, the current one most', () => {
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
+  const { PlanPreview } = require('../../src/host/plan-preview');
+  const html = PlanPreview.prototype.html.call({ vscode: { Uri: { joinPath: (...a) => ({ path: a.map((x) => x.path || x).join('/') }) } }, extensionUri: { path: '/x' }, dirs: {} },
+    { cspSource: 'https://w', asWebviewUri: (u) => u.path });
+  assert.match(html, /<div id="find" role="search" hidden>\n<i class="codicon codicon-search" aria-hidden="true"><\/i>\n<input type="text" placeholder="Find in plan" aria-label="Find in plan" spellcheck="false">\n<span class="find-count" role="status"><\/span>/);
+  assert.match(html, /title="Previous match"[\s\S]*title="Next match"[\s\S]*title="Close"/, 'then the arrows and Close');
+  assert.match(PAGE, /const main = \(mac \? e\.metaKey && !e\.ctrlKey : e\.ctrlKey && !e\.metaKey\) && !e\.shiftKey && !e\.altKey;/, 'Ctrl+F, or Cmd+F on a Mac');
+  assert.match(PAGE, /if \(main && letter === 'f'\) openFind\(\);/);
+  assert.match(PAGE, /else if \(bare && \(e\.key === 'Enter' \|\| e\.key === 'F3'\) && e\.target === field\) go\(at \+ \(e\.shiftKey \? -1 : 1\)\);/, 'Enter or F3, Shift for the one before');
+  assert.match(PAGE, /e\.key === 'Escape' && !bar\.hidden && !e\.target\.closest\('\.plan-note-form'\)/, "Esc closes it, but not from a comment's box");
+  assert.match(PAGE, /kAt = main && letter === 'k' && !chord \? e\.timeStamp : -Infinity;\n\s*if \(chord\) return;/, "the key after Ctrl+K is VS Code's");
+  assert.match(PAGE, /count\.textContent = !field\.value\.trim\(\) \? '' : found\.length \? `\$\{at \+ 1\} of \$\{found\.length\}\$\{found\.length === FIND_MOST \? '\+' : ''\}` : 'No results';/);
+  assert.match(PAGE, /acceptNode: \(n\) => \(n\.parentElement && n\.parentElement\.closest\(PN\.ADDED\) \? NodeFilter\.FILTER_REJECT/, "the comments' numbers are not searched");
+  assert.match(PAGE, /lights\.set\('plan-found-now', now\);/);
+  assert.match(CSS, /::highlight\(plan-found\) \{\n\s*background-color: var\(--vscode-editor-findMatchHighlightBackground\);/);
+  assert.match(CSS, /::highlight\(plan-found-now\) \{\n\s*background-color: var\(--vscode-button-background\);\n\s*color: var\(--vscode-button-foreground\);/);
+  assert.match(CSS, /#find:has\(> input:focus\) \{\n\s*border-color: var\(--vscode-focusBorder\);/);
+});
+
+test("a link to a file in the plan's tab opens the file at its line, through the chat page's own way of opening one", async () => {
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
+  assert.match(PAGE, /const file = P\.linkFile\(href\);\n\s*if \(file\) api\.postMessage\(\{ type: 'openFile', path: file\.path, line: file\.line, col: file\.col \}\);/);
+  const { vscode, tabs, chat } = setupPreview();
+  await settle();
+  vscode.Range = class { constructor(...a) { this.at = a; } };
+  let resolved = null;
+  chat.resolveFile = async (ref) => { resolved = ref; return `/work/${ref}`; };
+  chat.dispatch({ type: 'turnStart', turnId: 't1', at: 1000 });
+  chat.dispatch(asked('r1'));
+  await settle();
+  tabs[0].fromPage({ type: 'openFile', path: 'src/report.js', line: 12, col: 0 });
+  await settle();
+  assert.equal(resolved, 'src/report.js', 'the path as the chat page finds a file');
+  const opened = vscode.rec.commands.find((c) => c[0] === 'vscode.open');
+  assert.ok(opened, 'opened in the editor');
+  assert.deepEqual([opened[1].path, opened[2].selection.at], ['/work/src/report.js', [11, 0, 11, 0]], 'at its line');
+  /* What else the tab might send is not the conversation page's to answer. */
+  const before = vscode.rec.commands.length;
+  tabs[0].fromPage({ type: 'send', text: 'from the tab' });
+  tabs[0].fromPage({ type: 'abort' });
+  await settle();
+  assert.equal(vscode.rec.commands.length, before);
+  chat.dispose();
 });

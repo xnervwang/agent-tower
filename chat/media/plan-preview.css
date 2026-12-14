@@ -58,3 +58,93 @@ body.plan-preview {
 body.vscode-high-contrast #banner {
   border-color: var(--vscode-contrastBorder);
 }
+/* Find in plan (media/plan-preview.js), floated as the Claude Code panel's new look floats it: a box at the top right
+   over the plan, its field without a frame of its own and the box's edge lit while the field has the focus, the icon
+   and the count quiet, the arrows dimmed while nothing matches; the matches lit, the current one as a button. */
+#find {
+  position: fixed;
+  top: 8px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: min(320px, 100vw - 28px);
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 12px;
+  background: var(--at-raised);
+  color: var(--at-ink-strong);
+  box-shadow: var(--at-float-shadow);
+  font-size: var(--small);
+  user-select: none;
+}
+#find:has(> input:focus) {
+  border-color: var(--vscode-focusBorder);
+}
+#find input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border: none;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  user-select: text;
+}
+#find > .codicon,
+#find input::placeholder,
+#find .find-count {
+  color: var(--at-ink-quiet);
+}
+#find .find-count {
+  padding: 0 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#find .find-count:empty {
+  padding: 0;
+}
+#find button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border-radius: 6px;
+  background: none;
+  color: var(--at-ink-read);
+  cursor: pointer;
+}
+#find button:hover:not([aria-disabled="true"]) {
+  background: var(--at-fill-hover);
+}
+#find button[aria-disabled="true"] {
+  color: var(--vscode-disabledForeground);
+  cursor: default;
+}
+/* A narrow tab keeps the field: the count is still read out, the icon goes. */
+@media (max-width: 300px) {
+  #find .find-count { width: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  #find > .codicon { display: none; }
+}
+::highlight(plan-found) {
+  background-color: var(--vscode-editor-findMatchHighlightBackground);
+}
+::highlight(plan-found-now) {
+  background-color: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+body.vscode-high-contrast #find:has(> input:focus) {
+  outline: 1px solid var(--vscode-contrastActiveBorder);
+  outline-offset: -1px;
+}
+/* High contrast themes have no such backgrounds: an underline for a match, the text's colours swapped for the current. */
+body.vscode-high-contrast ::highlight(plan-found) {
+  background-color: transparent;
+  text-decoration: underline 2px var(--vscode-contrastActiveBorder);
+}
+body.vscode-high-contrast ::highlight(plan-found-now) {
+  background-color: var(--vscode-editor-foreground);
+  color: var(--vscode-editor-background);
+}
