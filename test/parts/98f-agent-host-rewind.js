@@ -40,7 +40,7 @@ module.exports = async ({ eq, bad, tmp }) => {
     const base = tmp(`host-rewind-${label}`);
     const d = dirs(base);
     const runners = createRunners({ d, node: process.execPath, log: () => {} });
-    const host = createHost({ d, version: 't', log: () => {}, runners, descendants: async () => 0, idleConversationMs: 600000, idleHostMs: 60000,
+    const host = createHost({ d, version: 't', log: () => {}, runners, idleConversationMs: 600000, idleHostMs: 60000,
       makeBackend: () => createRouter({ engines: { claude: {} }, loadEngine: () => ({ createEngine: () => engineOf('claude', calls, own) }) }) });
     await host.listen();
     const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, hostEngines: ['claude'], engines: { claude: { channels: () => [], storageDir: base } } });

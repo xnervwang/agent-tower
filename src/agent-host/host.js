@@ -29,12 +29,14 @@
  * A host that hands over (handoff.js) or restarts leaves its programs running: each engine that can suspend() writes
  * its checkpoint and lets go of its runners, the journals stay, and the next host takes them on.
  *
- * Conversations are not closed by default. One is closed (its object disposed, so the engine lets go of it) only when
- * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
- * runs only this conversation has no process of its own left (conversation processId(), when the engine has one), and
- * no window has attached for idleConversationMs. With no runner and no window for idleHostMs the host exits; stop()
- * stops each turn that runs and the commands each conversation left running in the background, waits a few seconds
- * for them to end, and then closes everything at once.
+ * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
+ * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
+ * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
+ * runs only that conversation. The host uses the `pending` list alone to check for work: Claude Code starts MCP
+ * servers on stdio at startup, and counting them would keep the conversation open forever because their input closes
+ * only when Claude Code ends. With no runner and no window for idleHostMs the host exits; stop() stops each turn that
+ * runs and the commands each conversation left running in the background, waits a few seconds for them to end, and
+ * then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -100,7 +102,6 @@
  * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
  * beyond the calls below is in module-api.js.
  */
-const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
@@ -170,27 +171,6 @@ function pendingItems(ev) {
   });
 }
 
-/* How many processes descend from `pid` (Linux and macOS, from ps); null where that cannot be told. */
-function descendants(pid) {
-  if (process.platform === 'win32' || !(pid > 0)) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    childProcess.execFile('ps', ['-A', '-o', 'pid=,ppid='], { timeout: 10000, maxBuffer: 16 * 1024 * 1024 }, (err, out) => {
-      if (err) { resolve(null); return; }
-      const kids = new Map();
-      for (const line of String(out).split('\n')) {
-        const m = /^\s*(\d+)\s+(\d+)\s*$/.exec(line);
-        if (!m) continue;
-        if (!kids.has(Number(m[2]))) kids.set(Number(m[2]), []);
-        kids.get(Number(m[2])).push(Number(m[1]));
-      }
-      let n = 0;
-      const walk = (p, depth) => { if (depth > 64) return; for (const k of kids.get(p) || []) { n += 1; walk(k, depth + 1); } };
-      walk(pid, 0);
-      resolve(n);
-    });
-  });
-}
-
 /*
  * deps:
  *   d                      dirs.js dirs()
@@ -206,7 +186,7 @@ function descendants(pid) {
  *   modules                optional: [(api) => ({ dispose }?)]
  *   runsUnasked(engine)    optional: whether that engine's conversations run tools without asking, or null
  *   actionMs               optional: how long a window has to answer a windowAction
- *   version, log, now, descendants(pid)   descendants is a test seam
+ *   version, log, now
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
  *   installed              when VS Code installed that build, 0 when it did not (build-order.js)
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
@@ -220,7 +200,6 @@ function createHost(deps) {
   const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
   const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
   const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
-  const countDescendants = deps.descendants || descendants;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
   const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
@@ -373,25 +352,16 @@ function createHost(deps) {
     handoff.review();
   }
 
-  /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached and the
-     processes its program left. */
+  /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
   function mayClose(rec) {
     return !rec.clients.size && reportsPending(rec) && Array.isArray(rec.pending) && !rec.pending.length && turnOver(rec.conv);
   }
   function review(rec) {
     const may = records.get(rec.key) === rec && mayClose(rec);
     if (may && !rec.idleTimer) {
-      rec.idleTimer = setTimeout(async () => {
+      rec.idleTimer = setTimeout(() => {
         rec.idleTimer = null;
         if (!mayClose(rec)) return;
-        let pid = 0;
-        try { pid = typeof rec.conv.processId === 'function' ? Number(rec.conv.processId()) || 0 : 0; } catch (_) { pid = 0; }
-        const left = pid ? await countDescendants(pid) : 0;
-        if (left !== 0 || !mayClose(rec)) {
-          if (left !== 0) log(`keeping ${rec.key}: its program has ${left === null ? 'processes that could not be counted' : `${left} process(es)`} of its own`);
-          review(rec);
-          return;
-        }
         log(`closing ${rec.key}: nothing pending and not shown for ${Math.round(idleConversationMs / 60000)} min`);
         closeRecord(rec);
       }, idleConversationMs);
@@ -1227,4 +1197,4 @@ function createHost(deps) {
   };
 }
 
-module.exports = { createHost, HostError, CALLS, PENDING_KINDS, IDLE_CONVERSATION_MS, IDLE_HOST_MS, keyOf, descendants };
+module.exports = { createHost, HostError, CALLS, PENDING_KINDS, IDLE_CONVERSATION_MS, IDLE_HOST_MS, keyOf };

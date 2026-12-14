@@ -24,7 +24,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const base = tmp('host-waiting');
   const d = dirs(base);
   const fake = createFakeEngine();
-  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: () => {}, idleConversationMs: 60000, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
     onExit: () => {} });
   const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } } });

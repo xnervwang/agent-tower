@@ -35,7 +35,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const d = dirs(base);
   const logs = [];
   const runners = createRunners({ d, node: process.execPath, log: (l) => logs.push(l) });
-  const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, idleConversationMs: 300, idleHostMs: 60000,
     makeBackend: () => createRouter({ engines: { claude: { channels: () => [chan], env, storageDir: tmp('host-claude-store'), spawn: runners.spawn, log: () => {} } } }) });
   eq(await host.listen(), { listening: true }, 'the host listens');
   const window = () => remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [chan], storageDir: base } } });
@@ -154,7 +154,7 @@ child.on('exit', (code) => process.exit(code === null ? 1 : code));
     const base2 = tmp('host-claude-wrapped');
     const d2 = dirs(base2);
     const runners2 = createRunners({ d: d2, node: process.execPath, log: () => {} });
-    const host2 = createHost({ d: d2, version: 't', log: () => {}, runners: runners2, descendants: async () => 1, idleConversationMs: 600000, idleHostMs: 60000,
+    const host2 = createHost({ d: d2, version: 't', log: () => {}, runners: runners2, idleConversationMs: 600000, idleHostMs: 60000,
       makeBackend: () => createRouter({ engines: { claude: { channels: () => [wrapped], env: env2, storageDir: tmp('host-claude-wrapped-store'), spawn: runners2.spawn, log: () => {} } } }) });
     await host2.listen();
     const w = remote.createBackend({ dirs: d2, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [wrapped], storageDir: base2 } } });

@@ -415,7 +415,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     const d = dirs(base);
     const logs = [];
     const runners = createRunners({ d, node: process.execPath, log: (l) => logs.push(l) });
-    const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+    const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, idleConversationMs: 300, idleHostMs: 60000,
       makeBackend: () => createRouter({ engines: { claude: { channels: () => [hchan], env: henv, storageDir: tmp('writes-host-store'), spawn: runners.spawn, log: () => {} } } }) });
     await host.listen();
     const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [hchan], storageDir: base } } });

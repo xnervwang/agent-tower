@@ -30,7 +30,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const hostLog = [];
   const runners = createRunners({ d, node: process.execPath, log: (l) => hostLog.push(l) });
   const contexts = createContexts({ log: (l) => hostLog.push(l), spawn: runners.spawn, d });
-  const host = createHost({ d, version: 't', log: (l) => hostLog.push(l), runners, descendants: async () => 0, idleConversationMs: 60000, idleHostMs: 60000,
+  const host = createHost({ d, version: 't', log: (l) => hostLog.push(l), runners, idleConversationMs: 60000, idleHostMs: 60000,
     makeBackend: () => createBackend({ engines: contexts.contexts(), log: (l) => hostLog.push(l) }), onConfigure: (p) => { contexts.update(p); }, onExit: () => {} });
   eq(await host.listen(), { listening: true }, 'a host with the Codex engine listens');
   const settings = { contextWindow: { 'gpt-test': 123456 }, skillsListBudget: 0, disabledSkills: [] };

@@ -62,7 +62,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const logs = [];
   const hosts = [];
   const makeHost = (over = {}) => {
-    const h = createHost({ d, version: 't', log: (l) => logs.push(l), descendants: async () => 0, idleConversationMs: 600000, idleHostMs: 600000,
+    const h = createHost({ d, version: 't', log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
       onExit: () => { h.exited = true; }, ...over });
     hosts.push(h);
@@ -229,7 +229,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     fs1.engine.listSessions = async (...a) => { asked += 1; if (held) await held.promise; return listAll(...a); };
     const made = [];
     const host = () => {
-      const h = createHost({ d: sd, version: 't', log: () => {}, descendants: async () => 0,
+      const h = createHost({ d: sd, version: 't', log: () => {},
         makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fs1.engine }) }),
         onExit: () => { h.exited = true; } });
       made.push(h);
@@ -275,7 +275,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const changed = new Set();
     fa.engine.accountInfo = (sessionId) => ({ rows: [{ label: 'Plan', value: plan }], ...(sessionId ? { conversation: { title: sessionId, rows: [] } } : {}) });
     fa.engine.onDidChangeAccountInfo = (fn) => { changed.add(fn); return { dispose: () => changed.delete(fn) }; };
-    const h = createHost({ d: ad, version: 't', log: () => {}, descendants: async () => 0,
+    const h = createHost({ d: ad, version: 't', log: () => {},
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fa.engine }) }) });
     await h.listen();
     const { createBackend: chatBackend } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
@@ -308,7 +308,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     let ctxOf = null;
     const create = fe.engine.createSession;
     fe.engine.createSession = async (...a) => { const c = await create(...a); seen.push(['create', c.id, ctxOf.env.AP_MARK]); const send = c.send; c.send = (t) => { seen.push(['send', c.id, ctxOf.env.AP_MARK]); return send(t); }; return c; };
-    const h = createHost({ d: ed, version: 't', log: () => {}, descendants: async () => 0,
+    const h = createHost({ d: ed, version: 't', log: () => {},
       onConfigure: (p) => contexts.update(p), currentEnv: () => contexts.lastEnv(), withEnv: (env, fn) => contexts.withEnv(env, fn),
       makeBackend: () => createRouter({ engines: contexts.contexts(), loadEngine: () => ({ createEngine: (ctx) => { ctxOf = ctx; return fe.engine; } }) }) });
     const engines = { opencode: { channels: () => [], storageDir: eb } };
@@ -372,7 +372,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const f2 = createFakeEngine();
     const create = f2.engine.createSession;
     f2.engine.createSession = async (...a) => { goneAtCreate = gone(pid); return create(...a); };
-    const h = createHost({ d: rd, version: 't', log: () => {}, descendants: async () => 0, runners: createRunners({ d: rd }),
+    const h = createHost({ d: rd, version: 't', log: () => {}, runners: createRunners({ d: rd }),
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => f2.engine }) }) });
     await h.listen();
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: () => {}, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: rb } } });
