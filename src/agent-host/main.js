@@ -50,6 +50,14 @@ function logTo(file) {
   };
 }
 
+/* The first folder of `p` under `dir`, or '' when `p` is not under it. Both are compared with their links resolved:
+   Node runs this script from its real path, while `dir` may be reached through a link, a home folder that is one. */
+function folderUnder(dir, p) {
+  const real = (x) => { try { return fs.realpathSync(x); } catch (_) { return path.resolve(x); } };
+  const rel = path.relative(real(dir), real(p));
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : '';
+}
+
 /* Removes the folders under `dir` other than `keep` whose names match `pattern`. */
 function prune(dir, keep, pattern, log) {
   let names = [];
@@ -77,8 +85,8 @@ function main(argv = process.argv.slice(2)) {
   const { createHost } = require('./host');
   const { createRunners } = require('./runners');
   /* The build this host runs (handoff.js): the hash its copy's folder is named after. */
-  const own = path.relative(d.host, path.resolve(__dirname, '..', '..')).split(path.sep)[0];
-  const copy = own && !own.startsWith('..') ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
+  const own = folderUnder(d.host, path.resolve(__dirname, '..', '..'));
+  const copy = own ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
   const runners = createRunners({ d, node: process.execPath, nodeEnv: process.env.ELECTRON_RUN_AS_NODE ? { ELECTRON_RUN_AS_NODE: '1' } : {}, log });
   const contexts = createContexts({ log, spawn: runners.spawn, d });
   const host = createHost({
@@ -112,8 +120,7 @@ function main(argv = process.argv.slice(2)) {
       process.exit(0);
     }
     if (copy) prune(d.host, own, /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
-    const runtime = path.relative(d.runtime, process.execPath).split(path.sep)[0];
-    prune(d.runtime, runtime && !runtime.startsWith('..') ? runtime : '', /^[0-9a-f]{16}$/, log);
+    prune(d.runtime, folderUnder(d.runtime, process.execPath), /^[0-9a-f]{16}$/, log);
   }, (e) => {
     log(`could not listen on ${d.socket}: ${(e && e.stack) || e}`);
     process.exit(1);
@@ -123,4 +130,4 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { main, logTo };
+module.exports = { main, logTo, folderUnder };

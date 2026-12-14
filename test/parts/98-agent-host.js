@@ -238,8 +238,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   if (process.platform === 'win32') note('the detached start runs on Linux and macOS here; the window test covers Windows');
   else {
     const { install, COPIED } = H('install.js');
-    const hb = tmp('apart');
+    /* The home is reached through a link, as a home folder that is one: Node runs main.js from its real path. */
+    const hbReal = tmp('apart');
+    const hb = `${hbReal}-link`;
+    fs.symlinkSync(hbReal, hb);
     const hd = dirs(hb);
+    {
+      const { folderUnder } = H('main.js');
+      fs.mkdirSync(path.join(hbReal, 'host', '9.9.9-0123456789ab', 'src'), { recursive: true });
+      eq([folderUnder(hd.host, path.join(hbReal, 'host', '9.9.9-0123456789ab', 'src')), folderUnder(path.join(hbReal, 'host'), path.join(hb, 'host', '9.9.9-0123456789ab')),
+        folderUnder(hd.host, hbReal), folderUnder(hd.host, hd.host)], ['9.9.9-0123456789ab', '9.9.9-0123456789ab', '', ''],
+      'main.js finds its own copy under the host folder with the links of either path resolved, and nothing outside it');
+      fs.rmSync(path.join(hbReal, 'host'), { recursive: true, force: true });
+    }
     const { dir, main } = install({ hostDir: hd.host, version: '9.9.9' });
     eq(fs.existsSync(main) && path.basename(dir).startsWith('9.9.9-'), true, 'install.js copies the scripts into host/<version>-<hash>');
     eq(install({ hostDir: hd.host, version: '9.9.9' }).dir, dir, 'and a second install finds the same copy');
@@ -247,7 +258,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       require(${JSON.stringify(path.join(dir, 'src', 'agent-host', 'main.js'))});
       require(${JSON.stringify(path.join(dir, 'src', 'engines', 'index.js'))}).createBackend({ engines: { opencode: {}, claude: { channels: () => [] }, codex: { channels: () => [] } } });
       require(${JSON.stringify(path.join(dir, 'src', 'agent-host', 'remote.js'))});
-      const outside = Object.keys(require.cache).filter((f) => !f.startsWith(${JSON.stringify(dir)}));
+      const outside = Object.keys(require.cache).filter((f) => !f.startsWith(${JSON.stringify(fs.realpathSync(dir))}));
       process.stdout.write(JSON.stringify(outside));`], { encoding: 'utf8', env: { ...process.env, AGENT_TOWER_CHAT_TEST_BACKEND: '' } });
     eq([loaded.status, loaded.stdout], [0, '[]'], `the copy loads the host and all three engines from itself alone (${COPIED.length} paths copied)${loaded.stderr ? `: ${loaded.stderr.slice(0, 300)}` : ''}`);
 
@@ -271,6 +282,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq(said.join(''), 'from the host apart', "the host outlives the process that started it and runs the chat's fake backend from its copy");
       const st = JSON.parse(fs.readFileSync(path.join(hd.instances, fs.readdirSync(hd.instances)[0], 'state.json'), 'utf8'));
       eq(st.pid, hostPid, "state.json names the host's process");
+      const cl = H('client.js').createClient({ d: hd, version: '9.9.9', connectMs: 5000 });
+      const hello = await cl.ensure();
+      cl.close();
+      eq(hello.build, path.basename(dir).slice(-12), 'the host started through a link to its home knows the build of its copy, so a newer window can take it over');
     } catch (e) {
       bad(`the host started apart did not answer: ${(e && e.message) || e}; its log: ${(() => { try { return fs.readFileSync(path.join(hd.run, 'host.log'), 'utf8').slice(-800); } catch (_) { return 'none'; } })()}`);
     }
