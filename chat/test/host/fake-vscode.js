@@ -216,6 +216,8 @@ function create() {
       if (groups[0].activeTab) groups[0].activeTab.isActive = true;
       tabsChanged.fire({ opened: [], closed: [], changed: [] });
     },
+    /* Says the tabs changed, after a check changed `groups` itself. */
+    tabsChanged() { tabsChanged.fire({ opened: [], closed: [], changed: [] }); },
     /* Takes these tabs out of the group, as if the user closed them. */
     closeTabs(list) {
       const gone = groups[0].tabs.filter((t) => list.includes(t));

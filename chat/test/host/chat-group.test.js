@@ -5,7 +5,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chatColumn, placeChat } = require('../../src/host/chat-group');
+const { chatColumn, placeChat, lockChatGroup } = require('../../src/host/chat-group');
 
 const chat = { kind: 'chat' };
 const file = { kind: 'file' };
@@ -53,4 +53,45 @@ test('openSessionsInActiveGroup: a conversation picked in a list goes into the a
   assert.deepEqual(placeChat(w, isChat, { lock: false, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: false, inActiveGroup: true }), { viewColumn: 1, lock: true });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: 1, lock: true });
+});
+
+/* A window whose tabs can change after the fact, firing onDidChangeTabs, and which records the commands run. */
+function liveWindow(...groups) {
+  const w = windowWith(...groups);
+  const listeners = new Set();
+  w.window.tabGroups.onDidChangeTabs = (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; };
+  Object.defineProperty(w.window.tabGroups, 'activeTabGroup', { get: () => w.window.tabGroups.all.find((g) => g.isActive) || w.window.tabGroups.all[0] });
+  w.ran = [];
+  w.commands = { executeCommand: async (c) => { w.ran.push(c); } };
+  w.change = (fn) => { fn(w.window.tabGroups.all); for (const l of [...listeners]) l({}); };
+  w.listening = () => listeners.size;
+  return w;
+}
+const mine = { kind: 'chat', mine: true };
+const isMine = (t) => t.mine === true;
+const LOCK = 'workbench.action.lockEditorGroup';
+
+test('lockChatGroup locks the active group when it already shows the new tab among chat tabs alone', async () => {
+  const w = liveWindow([1, [file]], [2, [chat, mine], true]);
+  assert.equal(await lockChatGroup(w, isChat, isMine, { ms: 1000 }), true);
+  assert.deepEqual(w.ran, [LOCK]);
+});
+
+test('lockChatGroup waits for the window\'s tabs to show the new tab in the active group, then locks it', async () => {
+  const w = liveWindow([1, [file]], [2, [file], true]);
+  const locking = lockChatGroup(w, isChat, isMine, { ms: 3000 });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(w.ran, [], 'nothing is locked while the active group is still the one with the file');
+  w.change((all) => { for (const g of all) g.isActive = false; all.push({ viewColumn: 3, tabs: [mine], isActive: true }); });
+  assert.equal(await locking, true);
+  assert.deepEqual(w.ran, [LOCK]);
+  assert.equal(w.listening(), 0, 'and it stops listening');
+});
+
+test('lockChatGroup leaves a group holding other tabs unlocked, and gives up when the tab does not show', async () => {
+  const w = liveWindow([1, [file, mine], true]);
+  assert.equal(await lockChatGroup(w, isChat, isMine, { ms: 1000 }), false);
+  const never = liveWindow([1, [file], true]);
+  assert.equal(await lockChatGroup(never, isChat, isMine, { ms: 200 }), false);
+  assert.deepEqual([w.ran, never.ran, never.listening()], [[], [], 0]);
 });
