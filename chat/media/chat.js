@@ -1358,7 +1358,7 @@
   /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
      'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`.
      They are this conversation's own, which the sidebar's one saved state keeps apart from the others' (view-state.js). */
-  const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '') : (api.getState() || {});
+  const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '', AGENT) : (api.getState() || {});
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
@@ -4579,7 +4579,7 @@
 
   function keep(patch) {
     const st = api.getState() || {};
-    api.setState(window.ViewState ? window.ViewState.put(st, document.body.dataset.conversation || '', patch) : { ...st, ...patch });
+    api.setState(window.ViewState ? window.ViewState.put(st, document.body.dataset.conversation || '', patch, AGENT) : { ...st, ...patch });
   }
   /* Whether rows carry Focus view's focus-out mark. */
   let focusMarked = false;
