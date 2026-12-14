@@ -253,3 +253,16 @@ test('a changes tab\'s title keeps the first 24 characters of the conversation\'
   assert.equal(X.changesTitle(''), 'Session changes');
   assert.equal(X.skippedLine([{ path: '/a/x.png', state: 'binary' }, { path: '/b', state: 'tooLarge' }]), 'Couldn’t compare x.png and 1 more file.');
 });
+
+test('the window\'s conversation, behind the model choice, still has the engine\'s fields and calls', () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const c = claudeConversation();
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  for (const n of ['sessionChanges', 'readSessionChanges', 'sessionChangeText', 'promptCache', 'statusInfo', 'sandboxInfo', 'skillsInfo', 'autoMode', 'answerAutoDefault', 'respondDialog']) {
+    assert.equal(typeof f[n], 'function', n);
+  }
+  assert.deepEqual(f.sessionChanges(), c.sessionChanges());
+  const extras = X.createClaudeExtras({ vscode: createFakeVscode(), conversation: f, post() {} });
+  assert.ok(extras, 'the page gets them');
+  extras.dispose();
+});
