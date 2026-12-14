@@ -53,6 +53,7 @@ const SWITCHES = Object.freeze([
   { key: 'agentTower.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.codex.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.codex.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.claude.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */

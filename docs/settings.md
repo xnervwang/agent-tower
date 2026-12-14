@@ -45,6 +45,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.codex.reviewDelivery` | `inline` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.claude.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | [Chat pages](chat.md#settings) |

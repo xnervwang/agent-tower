@@ -12,10 +12,11 @@ const fake = require('../fake-vscode');
 const { CLAUDE } = require('../boot');
 
 const MODES = ['interface', 'essential', 'all', 'custom'];
-/* The feature settings, all of them Agent Tower's own chat pages': a time-zone setting for each agent, and wake-ups and
-   detached-command notices for Codex conversations. */
+/* The feature settings, all of them Agent Tower's own chat pages': a time-zone setting for each agent, wake-ups and
+   detached-command notices for Codex conversations, and detached-command notices for Claude Code conversations. */
 const CHAT_KEYS = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
-  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices'];
+  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
+  'agentTower.chat.claude.detachedEndNotices'];
 
 /* A stand-in VS Code holding only settings, for the pure functions. */
 function settings(config = {}) {
@@ -89,26 +90,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       essential: [true, true, false, false, false],
       all: [true, true, true, true, true],
     };
-    /* The chat pages have the five features, with a time-zone setting for each of the three agents. */
-    const chatWant = (w) => [w[0], w[1], w[1], w[1], w[2], w[3], w[4]];
+    /* The chat pages have the five features, with a time-zone setting for each of the three agents and a
+       detached-command notices setting for Codex and for Claude Code. */
+    const chatWant = (w) => [w[0], w[1], w[1], w[1], w[2], w[3], w[4], w[4]];
     for (const mode of ['interface', 'essential', 'all']) {
       const { vscode } = settings({ 'agentTower.tokenMode': mode, ...Object.fromEntries(CHAT_KEYS.map((k) => [k, mode === 'all' ? false : true])) });
-      eq(CHAT_KEYS.map((k) => tm.effective(vscode, k)), chatWant(want[mode]), `${mode}: the chat pages' seven run as the table says, whatever their own settings are`);
+      eq(CHAT_KEYS.map((k) => tm.effective(vscode, k)), chatWant(want[mode]), `${mode}: the chat pages' eight run as the table says, whatever their own settings are`);
     }
     const custom = { 'agentTower.chat.workPlan': false, 'agentTower.chat.tellCodexYourTimeZone': true, 'agentTower.chat.codex.wakeUps': false,
       'agentTower.chat.conversationBrief': false };
     const { vscode, control } = settings({ 'agentTower.tokenMode': 'custom', ...custom });
-    eq(CHAT_KEYS.map((k) => tm.effective(vscode, k)), [false, true, true, true, false, false, true], 'custom: each feature follows its own setting, one not set being on');
+    eq(CHAT_KEYS.map((k) => tm.effective(vscode, k)), [false, true, true, true, false, false, true, true], 'custom: each feature follows its own setting, one not set being on');
     const nulls = settings({ 'agentTower.tokenMode': 'custom', 'agentTower.chat.workPlan': null, 'agentTower.chat.conversationBrief': null }).vscode;
     eq([tm.effective(nulls, 'agentTower.chat.workPlan'), tm.effective(nulls, 'agentTower.chat.conversationBrief')], [true, true],
       'custom: a setting stored as null, which only a hand edit or another extension writes, is read as its default');
     for (const mode of ['interface', 'essential', 'all', 'custom']) control.state.config['agentTower.tokenMode'] = mode;
     eq([CHAT_KEYS.map((k) => tm.effective(vscode, k)), Object.fromEntries(Object.keys(custom).map((k) => [k, control.state.config[k]]))],
-      [[false, true, true, true, false, false, true], custom], 'switching to the other modes and back to Custom finds every setting as it was');
+      [[false, true, true, true, false, false, true, true], custom], 'switching to the other modes and back to Custom finds every setting as it was');
     eq([tm.modeNow(settings().vscode), tm.modeNow(settings({ 'agentTower.tokenMode': 'max' }).vscode)], ['all', 'all'],
       'nothing set is All features, and so is a value no mode has');
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
-    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'the settings an earlier install is checked for are the seven of the chat pages');
+    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'the settings an earlier install is checked for are the eight of the chat pages');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');
     const chatSwitches = tm.SWITCHES.filter((s) => s.extension === 'xnervwang.agent-tower');
     eq([...new Set(chatSwitches.map((s) => s.feature))], tm.FEATURES.map((f) => f.id), 'the chat pages have a setting for every feature');
@@ -196,7 +198,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(20);
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
       [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', `@id:${CHAT_KEYS.join(',')}`]]],
-      'Custom from the notice opens the Settings editor on the seven feature settings of the chat pages');
+      'Custom from the notice opens the Settings editor on the eight feature settings of the chat pages');
     custom.close();
     const b = host({});
     await wait(20);
@@ -379,6 +381,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const CHAT_QUERY = `@id:${CHAT_KEYS.join(',')}`;
   const CHAT_ON = 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)';
   const IN_CODEX = 'Token mode in Codex conversations: ';
+  const IN_CLAUDE = 'Token mode in Claude Code conversations: ';
   {
     const a = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     let placeholder = '';
@@ -389,7 +392,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'with the chat pages and nothing that uses this extension, a first install asks for a mode, naming Agent Tower');
     eq(placeholder, 'What Agent Tower may add to the agent\'s context', 'the list it opens says Agent Tower adds to the context');
     eq(a.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [['workbench.action.openSettings', CHAT_QUERY]],
-      'and Custom opens the Settings editor on the seven settings of the chat pages alone');
+      'and Custom opens the Settings editor on the eight settings of the chat pages alone');
     a.close();
     const both = host({ extensions: [CLAUDE()] });
     await wait(20);
@@ -427,8 +430,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();
     eq(lines2.filter((l) => l.startsWith('Token mode')), [`Token mode: All features (agentTower.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}`,
+      `${IN_CLAUDE}their work plan plugin is Agent Tower's; work plan on, time-zone note on, conversation brief on, notices when a detached command stops on`,
       `${IN_CODEX}their work plan plugin is Agent Tower's; work plan on, time-zone note on, conversation brief on, wake-ups on, notices when a detached command stops on`],
-    'Show Status says it too, on a line of its own for Codex conversations');
+    'Show Status says it too, on a line of its own for Claude Code conversations and one for Codex conversations');
     a.close();
   }
   /* Show Status's line for Codex conversations. */

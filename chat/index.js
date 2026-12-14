@@ -67,6 +67,7 @@ const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
+const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings } = require('./src/host/left-running-notices');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -283,7 +284,7 @@ function start(context, log, gate, channel, core) {
       log,
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
-        claude: engineContext('claude', 'Claude Code'),
+        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
         codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),

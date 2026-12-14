@@ -1343,6 +1343,12 @@
           "scope": "application",
           "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.claude.detachedEndNotices": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell a Claude Code conversation open in this window, in a turn of its own, when a `claude --bg` session it started ends or waits for an answer, or when a command it left running detached (with `nohup` or `setsid`) is no longer running, which is found on Linux only. Used only while `#agentTower.tokenMode#` is Custom."
+        },
         "agentTower.chat.workPlan": {
           "type": "boolean",
           "default": true,
