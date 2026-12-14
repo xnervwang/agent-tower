@@ -5,15 +5,18 @@
 'use strict';
 /*
  * A turn the agent began on its own says what began it (turnStart `origin`), and the message the program gave the model
- * for it (a synthetic userMessage with the same `origin`) is drawn as what it is: one line for a background task that
- * ended, a subagent's report or a scheduled prompt, and another conversation's message as a message from it.
+ * for it (a synthetic userMessage with the same `origin`) is drawn as the Claude Code panel draws it: a line for a
+ * background task that ended, an aside that opens to a subagent's report, a wake-up box for a scheduled prompt, and
+ * another conversation's message as a message from it. What follows the turn's own line takes its place.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model');
+const messageLine = require('../../src/shared/message-line');
 
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
-const NOTICE = '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command "Start the long job" completed (exit code 0)</summary>\n</task-notification>\nRead the output file.';
+const notice = (id, summary) => `<task-notification>\n<task-id>${id}</task-id>\n<status>completed</status>\n<summary>${summary}</summary>\n</task-notification>`;
+const NOTICE = `${notice('b1', 'Background command "Start the long job" completed (exit code 0)')}\nRead the output file.`;
 
 function run(engine, events) {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
@@ -21,9 +24,11 @@ function run(engine, events) {
   for (const ev of events) { t += 1000; s = vm.reduce(s, ev, t); }
   return s;
 }
-const lines = (s) => s.items.filter((i) => i.kind === 'notice').map((i) => i.text);
+/* The rows the page shows: hidden ones are left out. */
+const shown = (s) => s.items.filter((i) => i.hidden !== true);
+const lines = (s) => shown(s).filter((i) => i.kind === 'notice').map((i) => i.text);
 
-test('a turn begun for a background task that ended shows that task in one line', () => {
+test('a turn begun for a background task that ended shows that task in one line, in place of the turn\'s own', () => {
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'task-notification' },
     { type: 'userMessage', text: NOTICE, at: T0, synthetic: true, origin: 'task-notification' },
@@ -32,59 +37,101 @@ test('a turn begun for a background task that ended shows that task in one line'
   ]);
   assert.deepEqual(lines(s), ['Background command "Start the long job" completed (exit code 0)']);
   assert.equal(s.items.filter((i) => i.kind === 'user').length, 0, 'it is not drawn as the user\'s message');
-  assert.equal(s.items[0].unsolicited, true);
+  assert.deepEqual([s.items[0].unsolicited, s.items[0].origin, s.items[0].own], [true, 'task-notification', false]);
+});
+
+test('two tasks that ended in one turn are two lines', () => {
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'task-notification' },
+    { type: 'userMessage', text: notice('a1', 'Agent "Count to three" finished'), at: T0, synthetic: true, origin: 'task-notification' },
+    { type: 'userMessage', text: notice('b1', 'Background command "Sleep twenty" completed (exit code 0)'), at: T0, synthetic: true, origin: 'task-notification' },
+    { type: 'text', delta: 'Both ended.' },
+  ]);
+  assert.deepEqual(lines(s), ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)']);
+  assert.ok(lines(s).every((l) => !/started this turn on its own/.test(l)), 'the turn\'s own line gave way to the first');
+});
+
+test('a task\'s end told in a message nobody marked still carries its origin, for the page\'s time', () => {
+  const s = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: NOTICE, at: T0 }]);
+  const line = s.items.find((i) => i.kind === 'notice');
+  assert.deepEqual([line.text, line.origin, line.own], ['Background command "Start the long job" completed (exit code 0)', 'task-notification', undefined]);
 });
 
 test('the turn\'s own line names the origin while no message has come, and the agent by its name', () => {
   const s = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'subagent-report' }]);
   assert.deepEqual(lines(s), ['Claude Code started this turn on its own: a subagent handed back its report.']);
+  assert.equal(s.items[0].own, true);
   const t = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'scheduled' }]);
   assert.deepEqual(lines(t), ['Claude Code started this turn on its own, for a scheduled prompt.']);
   const plain = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true }]);
   assert.deepEqual(lines(plain), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.']);
   const oc = run('opencode', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true }]);
   assert.deepEqual(lines(oc), ['OpenCode started this turn on its own, for a background subagent or command.']);
+  assert.deepEqual([oc.items[0].origin, oc.items[0].own], [undefined, undefined], 'a line with no origin is not one the page dates');
   const other = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'something-else' }]);
   assert.deepEqual(lines(other), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.'], 'an origin it does not know is the plain line');
 });
 
-test('a subagent\'s report names the subagent; a report inside a turn still at work adds its line there', () => {
+test('a subagent\'s report is an aside named by the subagent that opens to the report, in place of the turn\'s own line', () => {
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'subagent-report' },
-    { type: 'userMessage', text: 'Here is what I found…', at: T0, synthetic: true, origin: 'subagent-report', from: 'Review the retry code' },
+    { type: 'userMessage', text: 'three\n\nThat is all.', at: T0, synthetic: true, origin: 'subagent-report', from: 'Count to three' },
   ]);
-  assert.deepEqual(lines(s), ['Subagent "Review the retry code" handed back its report.']);
+  assert.deepEqual(lines(s), []);
+  const aside = shown(s).find((i) => i.kind === 'aside');
+  assert.deepEqual([aside.label, aside.text, aside.origin, aside.turn], ['Report from “Count to three”', 'three\n\nThat is all.', 'subagent-report', 'r1']);
+  assert.equal(s.items[0].hidden, true, 'the turn\'s own line is hidden, not removed');
   const inTurn = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0 },
     { type: 'userMessage', text: 'Look at the retries', at: T0 },
     { type: 'userMessage', text: 'Report', at: T0, synthetic: true, origin: 'subagent-report' },
   ]);
-  assert.deepEqual(lines(inTurn), ['A subagent handed back its report.']);
-  assert.equal(inTurn.items.filter((i) => i.kind === 'user').length, 1, 'only the typed message is the user\'s');
+  assert.deepEqual(shown(inTurn).map((i) => [i.kind, i.label || i.text]), [['user', 'Look at the retries'], ['aside', 'Report from a subagent']]);
+  assert.equal(vm.head(inTurn).byMessage, false, 'the user\'s turn stays the user\'s');
 });
 
-test('a scheduled prompt shows what set it and its words', () => {
+test('a scheduled prompt is a wake-up box with its words and what fired it, in the panel\'s words', () => {
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'scheduled' },
-    { type: 'userMessage', text: 'Check the build again.', at: T0, synthetic: true, origin: 'scheduled', wakeup: 'cron' },
+    { type: 'userMessage', text: 'Check the build again.', at: T0, synthetic: true, origin: 'scheduled', wakeup: 'schedule_wakeup' },
+    { type: 'text', delta: 'Built.' },
   ]);
-  assert.deepEqual(lines(s), ['A scheduled task fired: Check the build again.']);
-  const own = run('claude', [
+  assert.deepEqual(lines(s), []);
+  const box = shown(s).find((i) => i.kind === 'user');
+  assert.deepEqual([box.text, box.wakeup, box.fired, box.turn], ['Check the build again.', true, 'Scheduled task started', 'r1']);
+  assert.equal(vm.head(s).byMessage, false, 'its turn chimes, as Claude Code\'s own turns do');
+  const fired = (wakeup) => shown(run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'scheduled' },
-    { type: 'userMessage', text: '', at: T0, synthetic: true, origin: 'scheduled', wakeup: 'schedule_wakeup' },
-  ]);
-  assert.deepEqual(lines(own), ['A wake-up the agent set fired.']);
+    { type: 'userMessage', text: 'x', at: T0, synthetic: true, origin: 'scheduled', ...(wakeup ? { wakeup } : {}) },
+  ])).find((i) => i.kind === 'user').fired;
+  assert.deepEqual([fired('loop_wakeup'), fired('cron'), fired('')], ['Loop woke up', 'Scheduled task started', 'Scheduled prompt started']);
 });
 
-test('another conversation\'s message is drawn as a message from it, after the turn\'s own line', () => {
+test('another conversation\'s message is a message from it, in place of the turn\'s own line', () => {
   const s = run('claude', [
     { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'peer' },
     { type: 'userMessage', text: 'Can you take the tests?', at: T0, synthetic: true, origin: 'peer', from: 'Release desk', messageId: 'm1' },
   ]);
-  assert.deepEqual(lines(s), ['Claude Code started this turn on its own, for a message from another conversation.']);
+  assert.deepEqual(lines(s), []);
   const msg = s.items.find((i) => i.kind === 'user');
   assert.deepEqual([msg.text, msg.sender, msg.messageId], ['Can you take the tests?', { sourceId: 'claude-code', sessionId: '', title: 'Release desk' }, 'm1']);
   assert.equal(vm.head(s).byMessage, true, 'the turn is a message\'s, not the user\'s');
+});
+
+test('the sending session the engine names makes the sender one the page can open', () => {
+  const SID = '0a0b0c0d-1111-4222-8333-444455556666';
+  const envelope = 'Another Claude session sent a message:\n<cross-session-message from="uds:/peer.sock" from-name="helper-a4">\nPlease reply PONG.\n</cross-session-message>';
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'peer' },
+    { type: 'userMessage', text: envelope, at: T0, synthetic: true, origin: 'peer', from: 'helper-a4', fromSession: SID },
+  ]);
+  const msg = s.items.find((i) => i.kind === 'user');
+  assert.deepEqual([msg.text, msg.sender], ['Please reply PONG.', { sourceId: 'claude-code', sessionId: SID, title: 'helper-a4', nameOnly: true }]);
+  const CODEX = '11111111-2222-4333-8444-555555555555';
+  const line = messageLine.compose({ title: 'Release desk', sourceId: 'codex', sessionId: CODEX, text: 'Ship it.' });
+  const t = run('claude', [{ type: 'userMessage', text: line, at: T0, synthetic: true, origin: 'peer', from: 'x', fromSession: SID }]);
+  const sent = t.items.find((i) => i.kind === 'user');
+  assert.deepEqual([sent.text, sent.sender], ['Ship it.', { sourceId: 'codex', sessionId: CODEX, title: 'Release desk' }], 'an Agent Tower line names its own conversation');
 });
 
 test('a synthetic message without an origin is still left out', () => {

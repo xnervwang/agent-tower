@@ -1623,6 +1623,14 @@ body.vscode-high-contrast .exit-code {
   color: var(--muted);
   font-style: italic;
 }
+/* The time in front of a notice that says what began a turn or what ended in the background (chat.js fillNotice). */
+.notice > .time, .notice > .elapsed {
+  margin-right: 8px;
+  font-style: normal;
+}
+.notice > .time:has(+ .elapsed) {
+  margin-right: 0;
+}
 .notice.level-error {
   padding: 4px 10px;
   color: var(--vscode-errorForeground);
@@ -4395,6 +4403,29 @@ details.reasoning.aside .aside-text {
 details.reasoning.aside > summary .label {
   overflow-wrap: anywhere;
 }
+/* A Claude Code scheduled prompt (chat.js paintFired): its time on a line of its own above the prompt, a clock in front
+   and what fired it after, then the badge. */
+.msg.user.fired .meta {
+  float: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 1px 0 4px;
+  line-height: 19.5px;
+}
+.msg.user.fired .meta .wake-clock {
+  margin-right: -4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.wake-fired {
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+}
+.msg.user.fired .meta .wake-badge {
+  margin-left: 0;
+}
 /* The badge on a message a scheduled wake-up sent. */
 .wake-badge {
   display: inline-block;
@@ -4527,6 +4558,7 @@ body.read-only #welcome {
 /* agentTower.chat.timestamps: the times, those of the rows that fold (thinking, a notice) among them, and each row's
    delay after the message. */
 body[data-off~="timestamps"] .meta .time,
+body[data-off~="timestamps"] .notice > .time,
 body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
 body[data-off~="timestamps"] .elapsed {

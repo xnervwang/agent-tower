@@ -37,12 +37,14 @@
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
  * types of src/engines/contract.js do not list:
- *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }] }
+ *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], memoryFiles?: [{ path, tokens }],
+ *     agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
- * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left) and
- * `memoryFiles` the instruction files it read, with their sizes in tokens. Claude Code gives all of these in its answer
- * to the get_context_usage control request. Each event replaces the one before, and head().contextDetail carries it
- * ({ used, window, autoCompactAt, categories, memoryFiles }, zeros and empty lists for what it left out), or null. A
+ * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left),
+ * `memoryFiles` the instruction files it read and `agents` the custom agents it describes to the model, with their sizes
+ * in tokens. Claude Code gives all of these in its answer to the get_context_usage control request, which the panel
+ * asks for when the box over the context ring opens. Each event replaces the one before, and head().contextDetail carries it
+ * ({ used, window, autoCompactAt, categories, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
@@ -75,17 +77,20 @@
  * title }`, with the words after the line as `text`. A message another Claude Code session sent with Claude Code's own
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
  * name the envelope gives as `title` and an empty `sessionId`, since the envelope names no conversation that could be
- * opened; `text` is what the envelope holds. head().byMessage is true while the latest turn has such a
+ * opened; `text` is what the envelope holds. When the Claude engine names the sending session (`fromSession`), that is
+ * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends. A turn the agent started by itself (after background work, or a scheduled prompt) is
  * nobody's message, so it ends with a chime for every agent. A message that comes before its turnStart, as Codex sends
  * it, belongs to the turn that starts next, and a turn it starts gets no line saying the agent started it.
  *
  * Claude Code tells the model of a background task that ended in a message that starts <task-notification>; it becomes
- * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself),
- * not a user item, and leaves whose turn it is as it was. A replayed message the engine marks `synthetic` with an
- * `origin` is drawn the same way (originMessage): a subagent's report and a scheduled prompt as a line, another
- * conversation's message as a message from it; the line takes the place of the turn's own line when it follows it.
+ * an info notice with the task's summary (`unsolicited: true`, like the line on a turn the agent started by itself, and
+ * `origin` 'task-notification'), not a user item, and leaves whose turn it is as it was. A message the engine marks
+ * `synthetic` with an `origin` is drawn as the Claude Code panel draws it (originMessage): a background task's end as
+ * that line, a subagent's report as an aside that opens to the report, a scheduled prompt as a user item with `wakeup`
+ * and what fired it, and another conversation's message as a message from it. Whichever follows the turn's own line
+ * takes its place. The page puts the time in front of a notice that has an `origin`.
  *
  * The replay of a long transcript holds only its latest turns and begins with { type: 'earlierHistory', before }: the
  * state keeps it as `earlier` ({ before }), and head().earlier is true while it has one, for the page's Load earlier
@@ -97,7 +102,8 @@
  * agent about work the conversation left running (NOTICE_HEAD). Neither is the user's, so neither changes whose turn it
  * is or leaves the queue. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
  * prompt as its text, and the turn it starts is not the user's: it ends without a chime, as one another conversation
- * started does, unless the user also wrote in it.
+ * started does, unless the user also wrote in it. Claude Code's scheduled prompt is a user item with `wakeup: true` too,
+ * and `fired`, the panel's words for what fired it; its turn chimes, as Claude Code's own turns do.
  *
  * An `other` event, something of the agent's own that no event type carries, is an `other` item: `otherKind` is the
  * agent's name for it, `title` its line, `text` and `detail` (as JSON) what opening it shows, and `state` 'running',
@@ -144,8 +150,11 @@ const ORIGIN_NOTES = Object.freeze({
 });
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
-/* What a scheduled prompt's `wakeup` names: one the agent set for itself, or a scheduled task. */
-const WAKEUPS = Object.freeze({ schedule_wakeup: 'A wake-up the agent set fired', loop_wakeup: 'A loop the agent runs came round', cron: 'A scheduled task fired' });
+/* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
+   set ('loop_wakeup'), or a task a CronCreate call scheduled ('schedule_wakeup', and 'cron' in a replay that names the
+   task but not what fired it). */
+const WAKEUPS = Object.freeze({ loop_wakeup: 'Loop woke up', schedule_wakeup: 'Scheduled task started', cron: 'Scheduled task started' });
+const WAKEUP_ANY = 'Scheduled prompt started';
 /* The agents that drop the messages queued behind a turn the user stops. OpenCode does; Claude Code keeps those it was
    sent and runs them after the stop; Codex keeps them in its own queue, paused until the user resumes it, and gives
    each one's userMessage when its turn starts. */
@@ -337,12 +346,15 @@ function contextDetailOf(ev) {
   const memoryFiles = (Array.isArray(ev.memoryFiles) ? ev.memoryFiles : [])
     .filter((f) => f && typeof f.path === 'string' && f.path && n(f.tokens)).slice(0, CONTEXT_ROWS)
     .map((f) => ({ path: f.path, tokens: n(f.tokens) }));
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles };
-  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length ? d : null;
+  const agents = (Array.isArray(ev.agents) ? ev.agents : [])
+    .filter((a) => a && typeof a.name === 'string' && a.name.trim() && n(a.tokens)).slice(0, CONTEXT_ROWS)
+    .map((a) => ({ name: oneLine(a.name, 80), tokens: n(a.tokens) }));
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, memoryFiles, agents };
+  return d.used || d.window || d.autoCompactAt || categories.length || memoryFiles.length || agents.length ? d : null;
 }
 /* What still holds of the agent's account once the context changed under it: the point where it compacts. */
 function keptDetail(d) {
-  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [] } : null;
+  return d && d.autoCompactAt ? { used: 0, window: 0, autoCompactAt: d.autoCompactAt, categories: [], memoryFiles: [], agents: [] } : null;
 }
 
 function contextPct(used, window) {
@@ -1127,41 +1139,57 @@ function onOther(s, ev, at) {
   return { ...s, lastAt: at };
 }
 
+/* The sender of another conversation's message that the program gave the model: the conversation an Agent Tower line
+   or Claude Code's envelope names, with the session `fromSession` names when the envelope names none. A sender known
+   only by the name Claude Code gave it carries `nameOnly`, and the page shows the title the conversation list has for
+   its session instead. */
+function peerSender(text, from, fromSession) {
+  const peer = senderOf(text);
+  if (peer && peer.sessionId) return { sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title || from }, body: peer.body };
+  const sender = { sourceId: 'claude-code', sessionId: fromSession, title: (peer && peer.title) || from };
+  if (fromSession) sender.nameOnly = true;
+  return { sender, body: peer ? peer.body : text };
+}
+
 /*
- * A userMessage the program marked `synthetic` with an `origin` (src/contracts.js). A message from another conversation
- * is a user item with its sender, as one with an envelope is; the others are an info line that leaves whose turn it is
- * as it was. The line takes the place of the turn's own line saying the agent began it, when that line is the latest
- * item, so the turn shows one line for what began it.
+ * A userMessage the program marked `synthetic` with an `origin` (src/contracts.js), drawn as the Claude Code panel draws
+ * it: a message from another conversation as a user item with its sender; a scheduled prompt as a user item with
+ * `wakeup` and `fired`, what fired it, which leaves whose turn it is as it was; a subagent's report as an aside, its
+ * label naming the subagent and its text the report; a background task's end as an info line. The turn's own line
+ * saying the agent began it (`own`) gives way to what follows it when that is the latest item: the task's line takes
+ * its words, and it is hidden before anything else, so the turn shows one row for what began it. A second message of
+ * the same origin in the turn adds a row of its own.
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-  if (ev.origin === 'peer') {
-    const peer = senderOf(text) || { sourceId: 'claude-code', sessionId: '', title: from, body: text };
-    const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: peer.body,
-      sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title || from } };
-    if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
-    const r = append({ ...s, lastAt: at }, item);
-    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
-    return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
-  }
-  let line;
+  const turn = s.turn ? s.turn.id : null;
+  const last = s.items[s.items.length - 1];
+  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && last.origin === ev.origin ? last : null;
+  /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
+  const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
+  const keptBy = s.loose ? s.loose.by : '';
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
-    line = task ? taskNoticeText(task) : 'A background task ended.';
-  } else if (ev.origin === 'subagent-report') {
-    line = from ? `Subagent "${from}" handed back its report.` : 'A subagent handed back its report.';
-  } else {
-    const said = text.replace(/\s+/g, ' ').trim();
-    const what = WAKEUPS[ev.wakeup] || 'A scheduled prompt came';
-    line = said ? `${what}: ${said.length > 200 ? `${said.slice(0, 199)}…` : said}` : `${what}.`;
+    const line = task ? taskNoticeText(task) : 'A background task ended.';
+    if (own) return { ...replace(s, own.id, { text: line, own: false }), lastAt: at };
+    return placed(append({ ...s, lastAt: at }, { kind: 'notice', turn, at, level: 'info', text: line, unsolicited: true, origin: ev.origin }), keptBy);
   }
-  const last = s.items[s.items.length - 1];
-  if (s.turn && last && last.kind === 'notice' && last.unsolicited === true && last.turn === s.turn.id && last.origin === ev.origin) {
-    return { ...replace(s, last.id, { text: line }), lastAt: at };
+  if (own) s = replace(s, own.id, { hidden: true, own: false });
+  if (ev.origin === 'subagent-report') {
+    const label = from ? `Report from “${from}”` : 'Report from a subagent';
+    return placed(append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin }), keptBy);
   }
-  const r = append({ ...s, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: line, unsolicited: true, origin: ev.origin });
-  return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
+  const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
+  if (ev.origin === 'scheduled') {
+    const item = { kind: 'user', turn, at, text, wakeup: true, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY, ...messageId };
+    return placed(append({ ...s, lastAt: at }, item), keptBy);
+  }
+  const fromSession = typeof ev.fromSession === 'string' ? ev.fromSession.trim() : '';
+  const peer = peerSender(text, from, fromSession);
+  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: peer.body, sender: peer.sender, ...messageId });
+  if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+  return placed(r, keptBy === 'user' ? 'user' : 'message');
 }
 
 /* ---------- the reducer ---------- */
@@ -1181,10 +1209,10 @@ function reduce(s, ev, now) {
         const loose = s.loose;
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
-           before it. */
+           before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
           const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin } : {}) }).s;
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin, own: true } : {}) }).s;
         }
       }
       return s;
@@ -1202,7 +1230,7 @@ function reduce(s, ev, now) {
       if (task) {
         /* The end of a background task, which Claude Code tells the model as a message: a line, and no change to whose
            turn it is. */
-        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true });
+        const r = append({ ...s, queued, lastAt: at }, { kind: 'notice', turn: s.turn ? s.turn.id : null, at, level: 'info', text: taskNoticeText(task), unsolicited: true, origin: 'task-notification' });
         return s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose ? s.loose.by : '' } };
       }
       const woke = WAKEUP_LINE.exec(text);

@@ -255,6 +255,25 @@ function publishDiffs() {
   if (!diffKeyVscode) return;
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
 }
+/* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
+   instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
+const CONTEXT_FRESH_MS = 20000;
+
+/* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
+   the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
+   memory files and the custom agents. null for no answer. */
+function contextEventOf(u) {
+  if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return {
+    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt,
+    categories: list(u.categories).filter((c) => c && c.kind !== 'deferred')
+      .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
+    memoryFiles: list(u.memoryFiles).filter((f) => f && typeof f.path === 'string').map((f) => ({ path: f.path, tokens: f.tokens })),
+    agents: list(u.agents).filter((a) => a && typeof a.name === 'string').map((a) => ({ name: a.name, tokens: a.tokens })),
+  };
+}
+
 function forgetDiffs(panel, requestId) {
   let gone = false;
   const closed = [];
@@ -1092,8 +1111,25 @@ ${hl}<script src="${media('kit.js')}"></script>
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
-      reviewBranches: this.conversation.engine === 'codex' });
+      reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function' });
     this.postIdeContext();
+  }
+
+  /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
+     at a time, and none while the last answer is for the context's present size and under CONTEXT_FRESH_MS old: the
+     agent counts it all again for each, so the page asks only when the box over the context ring opens. */
+  askContextUsage() {
+    if (typeof this.conversation.contextUsage !== 'function' || this.contextAsking) return;
+    const size = this.state.contextUsed || 0;
+    const last = this.contextAnswered;
+    if (last && last.size === size && this.now() - last.at < CONTEXT_FRESH_MS) return;
+    this.contextAsking = true;
+    Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
+      this.contextAsking = false;
+      this.contextAnswered = { size, at: this.now() };
+      const ev = contextEventOf(u);
+      if (ev && !this.disposed) this.dispatch(ev);
+    }, () => { this.contextAsking = false; });
   }
 
   /* Whether the page draws a reply's images: it can read them, and agentTower.chat.replyImages is on. */
@@ -1487,6 +1523,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         Promise.resolve().then(() => this.info()).then(
           (rows) => this.post({ type: 'info', rows: this.titled((Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) }))) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
+        break;
+      /* What fills the context window, for the box over the context ring when it opens. */
+      case 'contextUsage':
+        this.askContextUsage();
         break;
       /* The work plan's line of the information box, for the box over the context ring. */
       case 'meterInfo':
@@ -1949,4 +1989,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, answerFromDiff, ownColor, reviewBranches, branchesIn };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, ownColor, reviewBranches, branchesIn, contextEventOf };

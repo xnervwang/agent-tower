@@ -180,11 +180,11 @@ test("a context event puts the agent's account of its context in the head, and a
   s = vm.reduce(s, CONTEXT, 2);
   assert.deepEqual(vm.head(s).contextDetail, {
     used: 41200, window: 400000, autoCompactAt: 367000,
-    categories: CONTEXT.categories, memoryFiles: CONTEXT.memoryFiles,
+    categories: CONTEXT.categories, memoryFiles: CONTEXT.memoryFiles, agents: [],
   });
   s = vm.reduce(s, { type: 'context', autoCompactAt: 160000.4, categories: [{ label: 'Messages', tokens: 10 }, { label: '', tokens: 5 }, { label: 'Zero', tokens: 0 }, null, { label: 'Neg', tokens: -3 }],
     memoryFiles: [{ path: 'CLAUDE.md', tokens: 'x' }, { path: '/a/AGENTS.md', tokens: 7 }] }, 3);
-  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 160000, categories: [{ label: 'Messages', tokens: 10 }], memoryFiles: [{ path: '/a/AGENTS.md', tokens: 7 }] },
+  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 160000, categories: [{ label: 'Messages', tokens: 10 }], memoryFiles: [{ path: '/a/AGENTS.md', tokens: 7 }], agents: [] },
     'counts that are not positive numbers and rows without a name are left out');
   assert.equal(vm.head(vm.reduce(s, { type: 'context' }, 4)).contextDetail, null, 'an empty account says nothing');
 });
@@ -194,7 +194,7 @@ test('a completed compaction leaves only the point where the agent compacts, and
   s = vm.reduce(s, { type: 'compaction', status: 'running' }, 2);
   assert.equal(vm.head(s).contextDetail.categories.length, 6, 'while it runs the account stands');
   s = vm.reduce(s, { type: 'compaction', status: 'completed', summary: 'x' }, 3);
-  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 367000, categories: [], memoryFiles: [] });
+  assert.deepEqual(vm.head(s).contextDetail, { used: 0, window: 0, autoCompactAt: 367000, categories: [], memoryFiles: [], agents: [] });
   s = vm.reduceAll([CONTEXT, { type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } }], s, 4);
   assert.equal(vm.head(s).contextDetail.categories.length, 6, 'the same model again changes nothing');
   s = vm.reduce(s, { type: 'ui.model', model: { id: 'claude/claude-sonnet-5', name: 'claude-sonnet-5', contextWindow: 200000 } }, 5);

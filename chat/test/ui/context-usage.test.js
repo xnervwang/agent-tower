@@ -1,0 +1,120 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The breakdown of the context window in the box over the context ring, as the Claude Code panel shows it on hovering
+ * its meter: the page asks for it when the box opens, the panel asks the conversation (contextUsage) at most once for
+ * each size of the context in use and while its last answer is fresh, and gives the view its answer as a `context`
+ * event; the box lists the categories, the memory files and the custom agents.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model');
+const C = require('../../media/composer.js');
+const kit = require('../../media/kit.js');
+const { ChatPanel, contextEventOf, CONTEXT_FRESH_MS } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+async function until(ok, what) {
+  const end = Date.now() + 5000;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`gave up waiting for ${what}`);
+    await settle(5);
+  }
+}
+
+/* contextUsage()'s answer, shaped as the Claude engine gives it. */
+const USAGE = {
+  model: 'claude-opus-5-5', totalTokens: 41200, maxTokens: 400000, percentage: 10, autoCompactAt: 367000,
+  categories: [{ id: 'system_prompt', name: 'System prompt', tokens: 2382, kind: 'used' }, { id: 'deferred', name: 'System tools (deferred)', tokens: 11850, kind: 'deferred' },
+    { id: 'messages', name: 'Messages', tokens: 3989, kind: 'used' }, { id: 'buffer', name: 'Autocompact buffer', tokens: 33000, kind: 'buffer' },
+    { id: 'free', name: 'Free space', tokens: 348266, kind: 'free' }],
+  memoryFiles: [{ path: '/w/CLAUDE.md', type: 'Project', tokens: 190 }],
+  agents: [{ name: 'reviewer', tokens: 120 }, { name: 'tester', tokens: 340 }],
+};
+
+function setup(contextUsage) {
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  if (contextUsage) conversation.contextUsage = contextUsage;
+  let t = 1000;
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, now: () => t });
+  panel.fromPage({ type: 'ready' });
+  return { panel, chat, tick: (ms) => { t += ms; } };
+}
+
+test('the answer becomes a context event: categories by name, the space left marked free, those not loaded left out, and the agents', () => {
+  assert.deepEqual(contextEventOf(USAGE), {
+    type: 'context', used: 41200, window: 400000, autoCompactAt: 367000,
+    categories: [{ label: 'System prompt', tokens: 2382 }, { label: 'Messages', tokens: 3989 }, { label: 'Autocompact buffer', tokens: 33000 }, { label: 'Free space', tokens: 348266, free: true }],
+    memoryFiles: [{ path: '/w/CLAUDE.md', tokens: 190 }],
+    agents: [{ name: 'reviewer', tokens: 120 }, { name: 'tester', tokens: 340 }],
+  });
+  assert.equal(contextEventOf(null), null);
+  assert.equal(contextEventOf({ totalTokens: 3 }), null, 'an answer without categories is none');
+});
+
+test('the view keeps the custom agents, and the box lists them largest first as Claude Code Plus does', () => {
+  const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } }, contextEventOf(USAGE)], vm.initialState(), 1);
+  const d = vm.head(s).contextDetail;
+  assert.deepEqual(d.agents, [{ name: 'reviewer', tokens: 120 }, { name: 'tester', tokens: 340 }]);
+  const box = C.contextBox({ ...vm.head(s), status: 'idle' }, { kfmt: kit.kfmt, pct: kit.pct });
+  assert.deepEqual(box.agents, [{ name: 'tester', tokens: '340' }, { name: 'reviewer', tokens: '120' }]);
+  assert.deepEqual(C.contextBox({ status: 'idle' }, {}).agents, [], 'none without an account');
+  const bad = vm.head(vm.reduce(vm.initialState(), { type: 'context', agents: [{ name: '', tokens: 3 }, { name: 'x', tokens: 0 }, null, { name: 'y', tokens: 4 }] }, 1)).contextDetail;
+  assert.deepEqual(bad.agents, [{ name: 'y', tokens: 4 }], 'nameless agents and counts that are not positive are left out');
+});
+
+test('the panel asks the conversation when the page asks, once for each size of the context while its answer is fresh', async () => {
+  const asked = [];
+  const { panel, chat, tick } = setup(async (o) => { asked.push(o); return USAGE; });
+  try {
+    const caps = panel.posted.filter((m) => m.type === 'caps').pop();
+    assert.equal(caps.contextUsage, true, 'the page is told it can ask');
+    panel.fromPage({ type: 'contextUsage' });
+    panel.fromPage({ type: 'contextUsage' });
+    await until(() => vm.head(chat.state).contextDetail, 'the breakdown');
+    assert.deepEqual(asked, [{ estimate: true }], 'one request at a time, for the quick count');
+    assert.deepEqual(vm.head(chat.state).contextDetail.categories.map((c) => c.label), ['System prompt', 'Messages', 'Autocompact buffer', 'Free space']);
+    panel.fromPage({ type: 'contextUsage' });
+    await settle();
+    assert.equal(asked.length, 1, 'the same size of the context, a fresh answer: not again');
+    chat.dispatch({ type: 'usage', input: 5, output: 5, contextUsed: 52000 });
+    panel.fromPage({ type: 'contextUsage' });
+    await until(() => asked.length === 2, 'a second request');
+    await settle();
+    tick(CONTEXT_FRESH_MS);
+    panel.fromPage({ type: 'contextUsage' });
+    await until(() => asked.length === 3, 'a third request');
+  } finally { panel.dispose(); }
+});
+
+test('a conversation with no answer gives the view nothing, and one without contextUsage is not asked', async () => {
+  const { panel, chat } = setup(async () => null);
+  try {
+    panel.fromPage({ type: 'contextUsage' });
+    await settle(40);
+    assert.equal(vm.head(chat.state).contextDetail, null);
+  } finally { panel.dispose(); }
+  const none = setup(null);
+  try {
+    assert.equal(none.panel.posted.filter((m) => m.type === 'caps').pop().contextUsage, false);
+    none.panel.fromPage({ type: 'contextUsage' });
+    await settle(20);
+    assert.equal(vm.head(none.chat.state).contextDetail, null);
+  } finally { none.panel.dispose(); }
+});
+
+test('the page asks when the box opens, and the box has a Custom agents section with /agents when the agent offers it', () => {
+  assert.match(PAGE, /askMeterInfo\(\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(caps\.contextUsage\) api\.postMessage\(\{ type: 'contextUsage' \}\);/);
+  assert.match(PAGE, /contextUsage: m\.contextUsage === true/);
+  assert.match(PAGE, /sec\.append\(el\('span', 'ctx-section-name', 'Custom agents'\)\);\n\s*if \(agentHas\('agents'\)\) sec\.append\(el\('span', 'ctx-hint', '\/agents'\)\);/);
+});
