@@ -132,8 +132,10 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   async function followMode() {
     const other = plan.copiesLoaded(config);
     const r = await plan.follow({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), others: other, claude: program(), env, config });
+    const mode = tokenMode.labelOf(tokenMode.modeNow(vscode));
     if (r === 'yielded') log(`Claude Code work plan: Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it`);
-    else if (r !== 'left') log(`Claude Code work plan: the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${r}`);
+    else if (r === 'loaded') log(`Claude Code work plan: loaded again, as neither the token mode (${mode}) nor another copy keeps it off`);
+    else if (r !== 'left') log(`Claude Code work plan: the token mode is ${mode}: ${r}`);
     return r;
   }
 
