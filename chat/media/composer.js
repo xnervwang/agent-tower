@@ -393,11 +393,13 @@
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   };
   /* The map the pill is drawn from: the host's, or, while the turn runs commands (`inTurn`) and the host has none
-     because nothing else runs or is set, one with only the conversation's own row (its dot `dot`), so that the pill
-     shows them. The map lists no row for them. */
-  function pillMap(map, inTurn = 0, dot = 'working') {
+     because nothing else runs or is set, one with only the conversation's own row, named and dotted from the page's
+     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them. */
+  function pillMap(map, inTurn = 0, head = null) {
     if ((map && map.shown === true) || !(inTurn > 0)) return map;
-    return { type: 'agentMap', shown: true, me: { title: '', dot: dot === 'waiting' ? 'waiting' : 'working' }, background: [], detached: [], runs: [], subagents: [] };
+    const h = head && typeof head === 'object' ? head : {};
+    return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot: h.status === 'waiting' ? 'waiting' : 'working' },
+      background: [], detached: [], runs: [], subagents: [] };
   }
 
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while

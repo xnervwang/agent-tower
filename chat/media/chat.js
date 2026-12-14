@@ -5993,7 +5993,7 @@
     return rest || v.goal ? v : null;
   }
   function drawMap() {
-    const m = C.pillMap(shownMap(agentMap), inTurn, head && head.status);
+    const m = C.pillMap(shownMap(agentMap), inTurn, head);
     bgEl.hidden = !m;
     /* The details of a subagent the map no longer lists give way to the list. */
     if (mapDetail && !(m && listOf(m.subagents).some((s) => s.key === mapDetail))) mapDetail = '';

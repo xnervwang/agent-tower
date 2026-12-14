@@ -64,7 +64,9 @@ test('the pill shows for the turn\'s commands when the host\'s map has nothing, 
   assert.deepEqual([only.background, only.detached, only.runs, only.subagents], [[], [], [], []], 'the map lists no row for them');
   assert.equal(C.mapSummary(only, 'Codex', 1), '1 terminal');
   assert.equal(C.mapDot(only, 1), 'working');
-  assert.equal(C.mapDot(C.pillMap(null, 1, 'waiting'), 1), 'waiting', 'red while the conversation waits for the user');
+  assert.equal(C.mapDot(C.pillMap(null, 1, { status: 'waiting' }), 1), 'waiting', 'red while the conversation waits for the user');
+  assert.deepEqual(C.pillMap(null, 1, { title: 'Run the tests', status: 'working' }).me, { title: 'Run the tests', dot: 'working' },
+    'its own row is named as the conversation is');
   assert.equal(C.pillMap(null, 0), null, 'no pill without them');
   const host = map({ background: [{}] });
   assert.equal(C.pillMap(host, 2), host, 'the host\'s map when it has one');
@@ -77,7 +79,7 @@ test('the pill shows for the turn\'s commands when the host\'s map has nothing, 
 
 test('the page counts the turn\'s commands from its head and draws the pill with them', () => {
   assert.match(PAGE, /if \(C\.inTurnOf\(h\) !== inTurn\) \{ inTurn = C\.inTurnOf\(h\); drawMap\(\); \}/, 'each head that changes the count draws the pill again');
-  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head && head\.status\);/);
+  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);/);
   assert.match(PAGE, /C\.mapDot\(m, inTurn\)/);
   assert.match(PAGE, /C\.mapSummary\(m, AGENT, inTurn\)/);
 });
