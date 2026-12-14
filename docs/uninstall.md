@@ -23,7 +23,7 @@ Uninstall Agent Tower in the **Extensions** view.
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | `~/.agent-tower-chat/` | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower/` | The background conversation process: copies of its scripts and of Node, its log, and while it runs its socket and state. Stop the process first with **Stop Background Conversations** |
-| `~/.agent-tower/marketplace/` | The files of Agent Tower's work plan plugins that Claude Code and Codex install from |
+| `~/.agent-tower/marketplace/` | The files Agent Tower stages for its work plan plugins in Claude Code and Codex |
 | `~/.agent-work-plan/supervisors/` | Once Agent Tower keeps the [supervisors](supervisor.md): who manages whom, their requests in flight and what each supervisor was told |
 | `~/.agent-tower/migrate/supervisors/` | The copy of Claude Code Plus's supervisors that Agent Tower keeps until it takes them over |
 | `~/.agent-tower/backup/plans-<time>/codex/` | The plans of Agent Tower's work plan plugin for Codex, copied there when the plugin is removed from Codex as the last copy of Agent Tower on the machine is uninstalled |
@@ -33,9 +33,7 @@ Uninstall Agent Tower in the **Extensions** view.
 
 VS Code removes Agent Tower's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-Uninstalling Agent Tower leaves its work plan plugin, `agent-work-plan@agent-tower`, in Claude Code. The plugin stores its plans in `~/.claude/plugins/data/agent-work-plan-agent-tower/`. If `CLAUDE_CONFIG_DIR` is set, the plans are in `plugins/data/agent-work-plan-agent-tower/` under the folder it names.
-
-To keep the plans, copy the plugin's data folder first. To remove the plugin, run `claude plugin uninstall agent-work-plan@agent-tower`, then `claude plugin marketplace remove agent-tower`. The first command deletes the plugin's data folder and its plans. An extension that uses Agent Tower keeps its own work plans. See that extension's handbook to remove them.
+An extension that uses Agent Tower keeps its own work plans. See that extension's handbook to remove them.
 
 When you uninstall Agent Tower, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
 
