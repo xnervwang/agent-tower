@@ -33,7 +33,8 @@
  * all four hold: its engine reports `pending` (reportsPending), the latest `pending` it sent is empty, the program that
  * runs only this conversation has no process of its own left (conversation processId(), when the engine has one), and
  * no window has attached for idleConversationMs. With no runner and no window for idleHostMs the host exits; stop()
- * stops each turn that runs, waits a few seconds for it to end, and then closes everything at once.
+ * stops each turn that runs and the commands each conversation left running in the background, waits a few seconds
+ * for them to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -127,8 +128,12 @@ const OPS_KEPT = 100;
 const MAX_ENDED_WORK = 20;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
-/* How long a host stopped by stop() waits for the turns it stopped to end before it closes. */
+/* How long a host stopped by stop() waits for the turns and the background commands it stopped to end before it
+   closes. */
 const STOP_TURNS_MS = 5000;
+/* The kinds of `background` event that are conversations of their own (a `claude --bg` session, a `claude -p` worker),
+   which stopping the host leaves running. */
+const OWN_SESSIONS = new Set(['session', 'worker']);
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -1114,14 +1119,31 @@ function createHost(deps) {
     if (h && h.instanceId === instanceId) removeAside(d.lock);
   }
 
-  /* Stops the turns that run and waits for them to end, for at most STOP_TURNS_MS together, before stop() closes the
-     host: an engine stops what a turn runs (OpenCode a shell command) only while its program is there to be told. The
-     host goes on answering meanwhile, so that no window takes it for gone and starts another. */
+  /* Stops the turns that run, and the commands each conversation left running in the background, and waits for both,
+     for at most STOP_TURNS_MS together, before stop() closes the host: an engine stops what a turn runs (OpenCode a
+     shell command) only while its program is there to be told, and a command left in the background outlives the turn
+     and the program. The host goes on answering meanwhile, so that no window takes it for gone and starts another. */
   async function stopTurns() {
-    const running = [...records.values()].filter((rec) => !turnOver(rec.conv));
+    const all = [...records.values()];
+    const running = all.filter((rec) => !turnOver(rec.conv));
     for (const rec of running) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
+    let commandsDone = false;
+    Promise.all(all.map((rec) => stopLeftOf(rec).catch((e) => log(`stopping what ${rec.key} left running: ${(e && e.message) || e}`))))
+      .then(() => { commandsDone = true; });
     const until = now() + STOP_TURNS_MS;
-    while (!closing && running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv)) && now() < until) await new Promise((r) => setTimeout(r, 50));
+    while (!closing && (!commandsDone || running.some((rec) => records.get(rec.key) === rec && !turnOver(rec.conv))) && now() < until) await new Promise((r) => setTimeout(r, 50));
+  }
+  /* The commands `rec`'s conversation left running: all at once where its engine's conversation can
+     (stopAllBackground(): OpenCode's, Codex's), else each command, monitor and detached command its events reported
+     still running (stopBackground(), Claude Code's). A `claude --bg` session or a `claude -p` worker it started is a
+     conversation of its own and goes on. */
+  async function stopLeftOf(rec) {
+    const c = rec.conv;
+    const said = (r) => { if (r && r.ok === false && r.said) log(`${rec.key}: ${r.said}`); };
+    if (typeof c.stopAllBackground === 'function') { said(await c.stopAllBackground()); return; }
+    if (typeof c.stopBackground !== 'function') return;
+    const ids = [...rec.work.entries()].filter(([k, ev]) => k.startsWith('command:') && ev && ev.status === 'running' && !OWN_SESSIONS.has(ev.kind)).map(([, ev]) => String(ev.id));
+    await Promise.all(ids.map((id) => Promise.resolve().then(() => c.stopBackground(id)).then(said, (e) => log(`stopping ${id} of ${rec.key}: ${(e && e.message) || e}`))));
   }
 
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit. */

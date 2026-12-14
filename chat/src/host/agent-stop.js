@@ -16,6 +16,9 @@
  * `startMs` is when OpenCode reported it, not when its process started, so its pid is checked only for the
  * conversation's id. The extension host, its parent and the processes in `protect` (the OpenCode process) are never
  * signalled. Linux only: other systems have no /proc to check any of this in.
+ *
+ * stopSession() stops every process of a conversation at once, by the same variable, for its stopAllBackground() when
+ * the conversation host's background conversations are stopped.
  */
 const fs = require('fs');
 const path = require('path');
@@ -106,6 +109,45 @@ async function stopProcess(opts = {}) {
 }
 
 /*
+ * Stops every process that carries conversation `sessionId`'s OPENCODE_SESSION_ID: each command its shell tool runs,
+ * one started in the background or moved there, one it detached, and what they started. Each gets SIGTERM, and any
+ * still there `graceMs` later SIGKILL. The extension host, its parent and the processes in `protect` are never
+ * signalled, nor is a process whose environment cannot be read. Returns { ok, signalled, killed, said }, with ok true
+ * when nothing of the conversation was left to stop. Linux only, as ownedTree() is; elsewhere it stops nothing and
+ * `said` says so. `kill` and `wait` as stopProcess's.
+ */
+async function stopSession(opts = {}) {
+  const proc = opts.proc || '/proc';
+  const kill = typeof opts.kill === 'function' ? opts.kill : (p, sig) => process.kill(p, sig);
+  const wait = typeof opts.wait === 'function' ? opts.wait : (ms) => new Promise((r) => setTimeout(r, ms));
+  const graceMs = Number.isFinite(opts.graceMs) ? Math.max(0, opts.graceMs) : GRACE_MS;
+  const sessionId = String(opts.sessionId || '');
+  if (!sessionId) return { ok: false, signalled: [], killed: [], said: NOT_OURS };
+  if (!opts.proc && process.platform !== 'linux') return { ok: false, signalled: [], killed: [], said: 'Its commands can be found only on Linux.' };
+  const want = `OPENCODE_SESSION_ID=${sessionId}`;
+  const guarded = new Set([process.pid, process.ppid, ...(Array.isArray(opts.protect) ? opts.protect : [])].map(Number).filter((p) => p > 0));
+  let names = [];
+  try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { names = []; }
+  const found = [];
+  for (const n of names) {
+    const pid = Number(n);
+    if (pid <= 1 || guarded.has(pid)) continue;
+    const st = statOf(proc, n);
+    if (st && st.state !== 'Z' && carries(proc, pid, want)) found.push({ pid, start: st.start });
+  }
+  const there = (t) => { const s = statOf(proc, String(t.pid)); return !!s && s.state !== 'Z' && s.start === t.start; };
+  const signalled = [];
+  for (const t of found) { try { kill(t.pid, 'SIGTERM'); signalled.push(t.pid); } catch (_) { /* it ended meanwhile */ } }
+  for (let waited = 0; waited < graceMs && found.some(there); waited += POLL_MS) await wait(POLL_MS);
+  const killed = [];
+  for (const t of found) {
+    if (!there(t)) continue;
+    try { kill(t.pid, 'SIGKILL'); killed.push(t.pid); } catch (_) { /* it ended meanwhile */ }
+  }
+  return { ok: true, signalled, killed, said: '' };
+}
+
+/*
  * Stops `entry`, one of conversation `sessionId`'s agent map entries, the way its kind allows (agent-map.js stopOf),
  * with stopProcess()'s result. An entry that cannot be stopped from here is refused, whatever its `stop` says.
  */
@@ -119,4 +161,4 @@ function stopEntry(entry, { sessionId = '', signals = true, ...rest } = {}) {
   return stopProcess({ ...rest, sessionId, pid: e.pid, startMs: e.kind === 'command' ? 0 : e.startMs });
 }
 
-module.exports = { stopEntry, stopProcess, ownedTree, GRACE_MS };
+module.exports = { stopEntry, stopProcess, stopSession, ownedTree, GRACE_MS };

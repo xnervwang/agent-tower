@@ -822,8 +822,10 @@
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
  *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
- *   stopAllBackground optional (Codex, among its remoteCalls): stops every command the conversation left running at once,
- *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
+ *   stopAllBackground optional (Codex, among its remoteCalls; OpenCode): stops every command the conversation left
+ *                    running at once, as Codex's panel's "Stop all background terminals" does; the conversation host
+ *                    calls it when its background conversations are stopped. Promise of { ok, said }, as
+ *                    stopBackground's.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic

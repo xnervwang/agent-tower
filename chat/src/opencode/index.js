@@ -60,6 +60,7 @@ const mapper = require('./mapper');
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { notTyped } = require('../notices');
+const { stopSession } = require('../host/agent-stop');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -1175,6 +1176,16 @@ function createOpenCode(opts = {}) {
       unsent() {
         const first = h.running && !h.running.sent && !h.running.aborted ? [{ text: h.running.text, extra: h.running.extra, running: true }] : [];
         return [...first, ...queue.map((item) => ({ text: item.text, extra: item.extra }))];
+      },
+      /* Stops every command the conversation's shell started that still runs, one started with background true or
+         moved to the background, and one it detached, by the OPENCODE_SESSION_ID each carries
+         (src/host/agent-stop.js stopSession): OpenCode's own stop ends a turn and leaves them running. Then the
+         background events of those that ended follow. Promise of { ok, said } (src/engines/contract.js). */
+      async stopAllBackground() {
+        const own = proc && proc.child && proc.child.pid ? [proc.child.pid] : [];
+        const r = await stopSession({ sessionId: id, protect: own });
+        checkBackground();
+        return { ok: r.ok, said: r.said };
       },
       /* Stops the running turn and drops the messages queued behind it. */
       abort() {
