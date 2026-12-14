@@ -317,3 +317,43 @@ test('2.x: a second window loading a parent replays the turn OpenCode started as
   assert.match(h.filter((e) => e.type === 'text').map((e) => e.delta).join(''), /seed\.txt contains: seed/);
   assert.deepEqual(s.options().map((o) => [o.id, o.value]), [['mode', 'build'], ['effort', 'default']]);
 });
+
+/* A script on the recorded start of v2-subagent.jsonl: the prompt starts a subagent, and session/close on the
+   subagent's session interrupts it, as 2.4.1 answers it. `caps` replaces the session capabilities initialize gives. */
+function stopScript(caps) {
+  const [init, created, set] = require('./fake-agent').loadScript('v2-subagent.jsonl');
+  const status = (s) => ({ notify: 'opencode/session/child_update', params: { rootSessionId: PARENT, childSessionId: CHILD, parentSessionId: PARENT, depth: 1, title: 'oc sleeper', type: 'status', status: s } });
+  const initialize = caps ? { ...init, reply: { ...init.reply, agentCapabilities: { ...init.reply.agentCapabilities, sessionCapabilities: caps } } } : init;
+  return [initialize, created, set,
+    { on: 'session/prompt', send: [status('created'), status('running')], reply: { stopReason: 'end_turn' } },
+    { on: 'session/close', send: [status('interrupted')], reply: {} }];
+}
+
+test('2.x: one subagent is stopped on its own with session/close on its session, as OpenCode stops it', async (t) => {
+  const { oc, agents } = setup(t, stopScript(null), V2);
+  const s = await oc.createSession(CWD, { model: GROK });
+  const subs = [];
+  s.on((ev) => { if (ev.type === 'subagent' && !ev.event) subs.push(ev.status); });
+  await s.send('Start one subagent');
+  await until(() => subs.includes('running'));
+  assert.deepEqual([s.stopsSubagents(), s.remoteCalls.includes('stopSubagent'), s.remoteFields.includes('stopsSubagents')], [true, true, true],
+    'OpenCode offers session/close, and a window reaches both through the conversation host');
+  const r = await s.stopSubagent(CHILD);
+  assert.deepEqual(r, { ok: true, said: '' });
+  assert.deepEqual(agents[0].received.filter((m) => m.method === 'session/close').map((m) => m.params), [{ sessionId: CHILD }]);
+  assert.equal(subs[subs.length - 1], 'stopped', 'it counts as stopped once OpenCode says it was interrupted');
+  assert.deepEqual(await s.stopSubagent(CHILD), { ok: false, said: 'It has already ended.' });
+  assert.deepEqual(agents[0].received.filter((m) => m.method === 'session/cancel'), [], 'the turn is not stopped for it');
+});
+
+test('2.x: without session/close OpenCode cannot stop one subagent, and none is asked to', async (t) => {
+  const { oc, agents } = setup(t, stopScript({ list: {}, fork: {} }), V2);
+  const s = await oc.createSession(CWD, { model: GROK });
+  const subs = [];
+  s.on((ev) => { if (ev.type === 'subagent' && !ev.event) subs.push(ev.status); });
+  await s.send('Start one subagent');
+  await until(() => subs.includes('running'));
+  assert.equal(s.stopsSubagents(), false);
+  assert.deepEqual(await s.stopSubagent(CHILD), { ok: false, said: 'This OpenCode cannot stop one subagent on its own.' });
+  assert.deepEqual(agents[0].received.filter((m) => m.method === 'session/close'), []);
+});

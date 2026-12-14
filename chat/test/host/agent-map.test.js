@@ -177,6 +177,34 @@ test('a conversation with stopBackground stops its background commands and subag
     [['command:0:bash_3', 'engine'], ['detached:777:', 'signal'], ['subagent:0:agent_9', 'engine']]);
 });
 
+test('an OpenCode conversation that stops one subagent itself has its subagents stopped through it, and its commands by signal', async () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
+  const path = require('path');
+  const open = (stops) => {
+    const asked = [];
+    const conv = { id: 'ses_parent', engine: 'opencode', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, options: () => [],
+      attachments: () => ({ images: true, files: true, selection: true }), dispose() {}, stopsSubagents: () => stops };
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(path.join(__dirname, '..', '..')), conversation: conv, listModels: async () => [], respond() {},
+      snapshot: () => snap({ background: [{ kind: 'command', id: 'call_1', title: 'sleep 60', pid: 4242, since: T0 }, { kind: 'subagent', id: 'ses_child', title: 'oc sleeper', since: T0 }] }),
+      stop: (work) => { asked.push([work.kind, work.id, work.stop]); return { ok: true, said: '' }; }, signals: true });
+    return { panel, chat, asked };
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  for (const [stops, want] of [[true, [['command:4242:call_1', 'signal'], ['subagent:0:ses_child', 'engine']]], [false, [['command:4242:call_1', 'signal'], ['subagent:0:ses_child', '']]]]) {
+    const { panel, chat, asked } = open(stops);
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    const m = panel.posted.filter((x) => x.type === 'agentMap').pop();
+    assert.deepEqual([...m.background, ...m.subagents].map((e) => [e.key, e.stop]), want, stops ? 'it stops subagents' : 'it cannot');
+    panel.fromPage({ type: 'stopWork', key: 'subagent:0:ses_child' });
+    await settle();
+    assert.deepEqual(asked, stops ? [['subagent', 'ses_child', 'engine']] : [], 'Stop on the subagent goes to the conversation by its session id');
+    chat.dispose();
+  }
+});
+
 test('find() looks up a codex exec, a wake-up and the goal too', () => {
   const m = mapOf(snap(), { codexExec: [{ pid: 920, command: 'codex exec x', startedAt: T0 }] }, { engine: true, goal: goal(), wakeups: [wakeup()] });
   assert.equal(find(m, 'codexExec:920:').pid, 920);

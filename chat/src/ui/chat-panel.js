@@ -1013,7 +1013,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => this.mapExtra(name, fallback);
-    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const conv = this.conversation;
+    /* An OpenCode conversation that stops one subagent itself (stopsSubagents()) has its subagents stopped through it. */
+    const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
+    const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
