@@ -5,7 +5,8 @@
 'use strict';
 /*
  * A conversation in Codex's archive, which Agent Tower's list shows among its archived ones: opening or renaming it
- * takes it out of Codex's archive first, as Codex requires, and anything else Codex refuses is passed on.
+ * takes it out of Codex's archive first, as Codex requires, a rename puts it back once named, and anything else Codex
+ * refuses is passed on.
  */
 const fs = require('fs');
 const path = require('path');
@@ -27,7 +28,8 @@ module.exports = async ({ eq, tmp, root }) => {
     conv.dispose();
     await engine.renameSession(two, 'Kept name');
     const named = asked().filter((m) => m.endsWith(two));
-    eq(named, ['thread/name/set ' + two, 'thread/unarchive ' + two, 'thread/name/set ' + two], 'renaming one takes it out of the archive and renames it');
+    eq(named, ['thread/name/set ' + two, 'thread/unarchive ' + two, 'thread/name/set ' + two, 'thread/archive ' + two],
+      'renaming one takes it out of the archive, renames it and puts it back');
     let refused = null;
     try { await engine.session('01a2aaaa-0000-7000-8000-0000000000a3', { cwd: '/w', }); } catch (e) { refused = e; }
     eq([refused, asked().some((m) => m === 'thread/unarchive 01a2aaaa-0000-7000-8000-0000000000a3')], [null, false],

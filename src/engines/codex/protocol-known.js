@@ -182,7 +182,7 @@ const TURN_STATUSES = Object.freeze({
  */
 const QUESTION_TOOLS = Object.freeze({
   request_user_input: { via: 'item/tool/requestUserInput', handled: 'its questions arrive as that server request' },
-  request_permissions: { via: 'item/permissions/requestApproval', handled: 'it asks through that server request' },
+  request_permissions: { via: 'item/permissions/requestApproval', in: 'conversation.js', handled: 'it asks through that server request, and its permission event is named after this tool, as Codex\'s hooks name it' },
   /* By the messages next to its handler in the codex program, it asks through an elicitation. */
   request_plugin_install: { via: 'mcpServer/elicitation/request', handled: 'it asks through an elicitation, which arrives as that server request' },
   request_user_input_async: { todo: 'its questions come on an agentMessage item with delivery "async" and questions, which mapper.js draws as text alone: their choices are not offered, and the conversation is not shown waiting for an answer' },

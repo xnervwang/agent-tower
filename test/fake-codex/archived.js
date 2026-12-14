@@ -6,12 +6,17 @@
 /*
  * Conversations in Codex's archive, for the checks of opening and renaming one: FAKE_CODEX_ARCHIVED names them,
  * separated by commas. Until thread/unarchive takes one out, thread/resume and thread/name/set answer for it as Codex
- * 0.177.4 does; after that the fake's own handling answers.
+ * 0.177.4 does; after that the fake's own handling answers, and thread/archive puts one back.
  */
 const archived = new Set((process.env.FAKE_CODEX_ARCHIVED || '').split(',').filter(Boolean));
 
 function handle(method, params, fake) {
   const id = String((params && params.threadId) || '');
+  if (method === 'thread/archive') {
+    archived.add(id);
+    fake.reply({});
+    return true;
+  }
   if (method === 'thread/unarchive') {
     if (!archived.has(id)) return false;
     archived.delete(id);

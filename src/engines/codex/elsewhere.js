@@ -21,19 +21,29 @@
  *   held(id, holder)   called by the engine when it does not open `id` because another process holds it. The id is
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
- *                      then every 15, for at most 8 hours. Only a holder that was named can be followed: one in this
- *                      machine's lock list, or, without a lock list (off Linux), one a host record names, released
+ *                      then every 15, for at most 8 hours, and at once when Codex removes or makes its lock file.
+ *                      Only a holder that was named can be followed: one in this machine's lock list, or, without a
+ *                      lock list (off Linux), one a host record names, released
  *                      once that window has let it go for the minute Codex keeps the lock. A holder no lock list here
  *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
  *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
  *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
- *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. While the list has
- *                      been read in the last 10 minutes, the holders of its conversations are read again every 15
- *                      seconds and onDidChangeSessions gets { sessionId } for each whose place changed.
+ *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. `running` is
+ *                      whether a turn runs there: always for `codex exec`, which holds a conversation only while it runs
+ *                      one; for another holder, whether the conversation's newest turn has no end yet, as Codex reads
+ *                      it from the rollout the holder writes (it reports the conversation itself as notLoaded). While
+ *                      a turn runs there the row's status is 'working', unless it is 'waiting' for an approval asked
+ *                      there (waiting-marks.js). While the list has been read in the last 10 minutes, the holders of
+ *                      its conversations and whether their turns run are read again every 15 seconds, and
+ *                      onDidChangeSessions gets { sessionId } for each that changed; and a lock Codex takes or lets go
+ *                      of (it makes the conversation's file in thread-writer-locks/ when it takes the lock and removes
+ *                      it when it lets go) is told at once, so that a row whose conversation another process has just
+ *                      opened is marked before it is clicked.
  *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
- *                      for the confirmation: Codex's record of it and of its sub-agents, with their size on disk, its
- *                      work plan and wake-up in `planDir` when the caller, which removes those, gives it, and a word
- *                      when it or a sub-agent is open elsewhere and so cannot be deleted now.
+ *                      for the confirmation: Codex's record of it and of its sub-agents, with their size on disk, or
+ *                      that Codex has none (one sent no message, which Codex never writes down), its work plan and
+ *                      wake-up in `planDir` when the caller, which removes those, gives it, and a word when it or a
+ *                      sub-agent is open elsewhere and so cannot be deleted now.
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload).
@@ -52,6 +62,14 @@ const WATCH_FOR_MS = 8 * 3600 * 1000;
 const SNAPSHOT_MS = 1000;
 const LIST_SCAN_MS = 15000;
 const LIST_IDLE_MS = 10 * 60 * 1000;
+/* The lock files that change within this time are told together. */
+const LOCK_SETTLE_MS = 150;
+/* How long after the lock folder could not be watched (not made yet, in a new CODEX_HOME) it is tried again. */
+const WATCH_RETRY_MS = 10000;
+/* What thread/read answers for a conversation Codex has no record of: one of its own app-server's, or of another. */
+const NOT_KEPT = /no rollout found|thread not loaded/i;
+/* The states Codex gives the newest turn of a conversation another process runs while that turn has not ended. */
+const UNENDED = Object.freeze(['inProgress', 'interrupted']);
 
 /* A no-break space before the unit: VS Code's confirmation wraps its detail at spaces. */
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes}\u00a0B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 102.4) / 10}\u00a0KB` : `${Math.round(bytes / 104857.6) / 10}\u00a0MB`);
@@ -144,23 +162,47 @@ function create(api) {
     snap = { at: Date.now(), files, text, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
     return snap;
   }
-  const placeNow = (id, sn) => {
+  /* The holder of `id` that keeps it open, or null. */
+  const holderNow = (id, sn) => {
     if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return null;
     const h = H.holderOfThread(id, sn.opts);
-    return h && !h.leaving ? h.place : null;
+    return h && !h.leaving && h.place ? h : null;
   };
+  /* Whether the newest turn of `id` has not ended, kept by Codex's updatedAt of the conversation: id → { updatedAt,
+     running }. `fresh` reads it again whatever was kept. */
+  const turns = new Map();
+  async function turnRuns(id, updatedAt, fresh = false) {
+    const k = turns.get(id);
+    if (k && !fresh && k.updatedAt === updatedAt) return k.running;
+    let runs = false;
+    try {
+      const s = await api.server();
+      const r = await s.request('thread/turns/list', { threadId: id, limit: 1, itemsView: 'notLoaded' });
+      const t = r && Array.isArray(r.data) ? r.data[0] : null;
+      runs = !!t && !t.completedAt && UNENDED.includes(t.status);
+    } catch (_) { runs = false; }
+    turns.set(id, { updatedAt: k && fresh ? k.updatedAt : updatedAt, running: runs });
+    return runs;
+  }
+  /* What the list shows of `id` elsewhere now, as one string to compare: '' when nothing else keeps it open. */
+  async function stateNow(id, sn) {
+    if (api.open.has(id)) return '';
+    const h = holderNow(id, sn);
+    if (!h) return '';
+    return `${h.place.label}|${h.kind === 'exec' ? true : await turnRuns(id, undefined, true)}`;
+  }
   const listed = new Map();
   let listedAt = 0;
   let scanTimer = null;
   const scanAgain = () => {
     if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
-    scanTimer = setTimeout(() => {
+    scanTimer = setTimeout(async () => {
       scanTimer = null;
       snap = null;
       const sn = snapshot();
-      for (const [id, was] of listed) {
-        const p = placeNow(id, sn);
-        const now = p ? p.label : '';
+      for (const [id, was] of [...listed]) {
+        const now = await stateNow(id, sn).catch(() => was);
+        if (stopped) return;
         if (now === was) continue;
         listed.set(id, now);
         api.fireSessions({ sessionId: id });
@@ -169,6 +211,45 @@ function create(api) {
     }, Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
     if (scanTimer.unref) scanTimer.unref();
   };
+
+  /* ── Codex's lock folder: a lock taken or let go of is told at once ── */
+  let lockWatch = null;
+  let watchTriedAt = 0;
+  const changedLocks = new Set();
+  let lockTimer = null;
+  const lockDir = () => path.join(optsFor(null).codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), H.LOCK_DIR);
+  function onLockFile(name) {
+    snap = null;
+    const m = /^(.+)\.lock$/i.exec(String(name || ''));
+    if (stopped || !m || !THREAD_ID.test(m[1])) return;
+    const id = m[1].toLowerCase();
+    /* A conversation a tab waits for: looked at now rather than at the next watch. */
+    if ([...watched.keys()].some((w) => w.toLowerCase() === id)) {
+      if (watchTimer) { clearTimeout(watchTimer); watchTimer = null; }
+      watchTick().catch((e) => log(`watching held conversations: ${e.message}`)).then(watchAgain);
+    }
+    if (Date.now() - listedAt > LIST_IDLE_MS) return;
+    if (api.open.has(id)) return;
+    changedLocks.add(id);
+    if (lockTimer) return;
+    lockTimer = setTimeout(() => {
+      lockTimer = null;
+      const ids = [...changedLocks];
+      changedLocks.clear();
+      for (const x of ids) api.fireSessions({ sessionId: x });
+    }, LOCK_SETTLE_MS);
+    if (lockTimer.unref) lockTimer.unref();
+  }
+  const unwatchLocks = () => { const w = lockWatch; lockWatch = null; if (w) { try { w.close(); } catch (_) { /* closed */ } } };
+  function watchLocks() {
+    if (lockWatch || stopped || Date.now() - watchTriedAt < WATCH_RETRY_MS) return;
+    watchTriedAt = Date.now();
+    try {
+      lockWatch = fs.watch(lockDir(), (ev, name) => onLockFile(name));
+      lockWatch.on('error', () => { unwatchLocks(); watchTriedAt = 0; });
+      if (lockWatch.unref) lockWatch.unref();
+    } catch (_) { lockWatch = null; }
+  }
 
   return {
     conversation(conv) {
@@ -190,16 +271,25 @@ function create(api) {
     held(id, holder) {
       if (!THREAD_ID.test(String(id || '')) || stopped) return;
       if (!watched.has(id)) watched.set(id, { since: Date.now(), known: !!holder });
+      watchLocks();
       watchAgain();
     },
     sessionInfo(info, t) {
       listedAt = Date.now();
+      watchLocks();
       const id = String((t && t.id) || '');
       if (!THREAD_ID.test(id)) return {};
-      const p = api.open.has(id) ? null : placeNow(id, snapshot());
-      listed.set(id, p ? p.label : '');
-      scanAgain();
-      return p ? { elsewhere: [p] } : {};
+      const h = api.open.has(id) ? null : holderNow(id, snapshot());
+      if (!h) { listed.set(id, ''); scanAgain(); return {}; }
+      const place = { ...h.place };
+      /* Read once the listing's other parts have answered: a row waiting for an approval asked there stays waiting. */
+      const fields = (runs) => {
+        place.running = runs;
+        listed.set(id, `${place.label}|${runs}`);
+        scanAgain();
+        return { elsewhere: [place], ...(runs && info.status !== 'waiting' ? { status: 'working' } : {}) };
+      };
+      return h.kind === 'exec' ? fields(true) : turnRuns(id, t && t.updatedAt).then(fields);
     },
     engine: {
       async describeDeletion(ids, { planDir = '' } = {}) {
@@ -208,17 +298,28 @@ function create(api) {
         for (const id of (Array.isArray(ids) ? ids : []).map(String).filter((x) => THREAD_ID.test(x))) {
           const subs = await api.subAgentsOf(s, id);
           let bytes = 0;
+          let kept = true;
           for (const x of [id, ...subs]) {
-            const r = await s.request('thread/read', { threadId: x, includeTurns: false }).catch(() => null);
+            const r = await s.request('thread/read', { threadId: x, includeTurns: false }).catch((e) => {
+              if (x === id && NOT_KEPT.test(String((e && e.message) || ''))) kept = false;
+              return null;
+            });
             const file = r && r.thread && r.thread.path;
-            if (file) { try { bytes += fs.statSync(file).size; } catch (_) { /* not on disk */ } }
+            let size = -1;
+            if (file) { try { size = fs.statSync(file).size; } catch (_) { size = -1; } }
+            if (size >= 0) bytes += size;
+            /* Codex has it in memory only, as one its app-server started and was sent no message: it names the file it
+               will write with the first turn, which is not there yet. A conversation it names no file for is taken as
+               kept, its size unknown. */
+            else if (x === id && file) kept = false;
           }
-          let what = subs.length ? `Codex's record of it and of its ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : 'Codex\'s record of it';
+          let what = !kept ? 'nothing of Codex\'s: it was never sent a message, so Codex keeps no record of it'
+            : subs.length ? `Codex's record of it and of its ${subs.length} sub-agent conversation${subs.length === 1 ? '' : 's'}` : 'Codex\'s record of it';
           const side = [];
           if (planDir && fs.existsSync(path.join(planDir, `${id}.json`))) side.push('its work plan');
           if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('its wake-up');
-          if (side.length) what += `, ${side.join(', ')}`;
-          what += ` (${sizeText(bytes)})`;
+          if (side.length) what += `${kept ? ',' : '; and'} ${side.join(', ')}`;
+          if (kept) what += ` (${sizeText(bytes)})`;
           for (const x of [id, ...subs]) {
             const h = H.holderOfThread(x, optsFor(s));
             if (!h) continue;
@@ -238,6 +339,9 @@ function create(api) {
       writeRecord();
       if (watchTimer) clearTimeout(watchTimer);
       if (scanTimer) clearTimeout(scanTimer);
+      if (lockTimer) clearTimeout(lockTimer);
+      lockTimer = null;
+      unwatchLocks();
       if (keptTimer) clearTimeout(keptTimer);
       watchTimer = scanTimer = keptTimer = null;
       watched.clear();

@@ -65,4 +65,8 @@ module.exports = [
   /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
      config.toml, signing out and feedback. */
   require('./settings'),
+  /* Whether each channel's Codex is the build the engine's protocol was checked against. */
+  require('./protocol-check'),
+  /* What another Codex process changes in Codex's files, for the session list to read again. */
+  require('./outside-changes'),
 ];

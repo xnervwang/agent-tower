@@ -16,19 +16,33 @@
  *   codexExec  a `codex exec`.
  *
  * A command Codex itself still runs after its turn is a child of the app-server, and the conversation has it from
- * Codex (backgroundWork() in src/engines/codex/conversation.js), so it is not listed here.
+ * Codex (backgroundWork() in src/engines/codex/conversation.js), so it is not listed here. Codex does not say which
+ * process runs such a command (thread/backgroundTerminals/list gives no osPid), so commandProcesses() finds the
+ * processes under this window's app-servers that Codex started for a conversation, for the conversation to name each
+ * command's process.
  *
- * /proc is read when a turn that ran a command ends, when the page asks (detached()), and every RECHECK_MS while some
- * open conversation has detached work; one reading serves every open conversation for KEEP_MS, and each process's
- * environment is read once while it keeps its start time and name. A reading goes through every process on the
- * machine, tens of milliseconds where thousands run, so it runs in a worker thread (this file, started with
- * WORKER_MARK), and in the extension host only where no worker can start. A process whose environment cannot be read
- * (another user's) is skipped. Other systems have no such list.
+ * /proc is read when a turn that ran a command ends, when the page asks (detached()), every RECHECK_MS while some
+ * open conversation has detached work, and when the session list is read and the last reading is older than ROW_MS.
+ * A reading covers every conversation on the machine, and the windows share it: each writes the one it made to
+ * <storage folder>/left-running/<machine>/reading.json (machines that share a home folder share the storage folder,
+ * and a pid means something only on its own machine), and a window that would read /proc takes that file instead while
+ * it is younger than SHARE_MS, unless it needs the processes as they are now (a turn that ran a command ended, a
+ * stop). One reading serves every open conversation for KEEP_MS, and each process's environment is read once while it
+ * keeps its start time and name. A reading goes through every process on the machine, tens of milliseconds where
+ * thousands run, so it runs in a worker thread (this file, started with WORKER_MARK), and in the extension host only
+ * where no worker can start. A process whose environment cannot be read (another user's) is skipped. Other systems
+ * have no such list.
  *
  * When a reading no longer finds a detached command that an earlier one listed, and notices are on
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), the conversation is told with a turn of its
  * own (sendNotice()) once it is idle, at most once every BATCH_MS; ends that come meanwhile wait for the next. This
  * extension did not start the process, so its exit code cannot be known.
+ *
+ * A listed row of a conversation open here gets `hover`, a line for each thing it left running: what it is
+ * (HOVER_WORDS), then the command or the sub-agent's name: the commands Codex still runs after their turn, the
+ * ones that left Codex, the `codex exec`s and the sub-agents still running, at most HOVER_MAX lines. A row of a
+ * conversation not open here gets, from the last reading, the lines of what left Codex and its `codex exec`s, and
+ * `leftRunning`, { detached, codexExec }, how many of each still run.
  *
  * stopDetached() signals one of them and the processes under it that carry the conversation's id: SIGTERM, and SIGKILL
  * to any still there GRACE_MS later. Its start time must still be the one the reading found, so a pid the system has
@@ -52,12 +66,29 @@ const CMD_MAX = 1000;
 const TICKS = 100;
 const KEEP_MS = 2000;
 const RECHECK_MS = 12000;
+/* How long another window's reading stands for this one's, and how old the reading the session list's rows take may
+   be before /proc is read again for them. */
+const SHARE_MS = 10000;
+const ROW_MS = 60000;
+const SHARE_DIR = 'left-running';
+/* A reading's file is read again at most this often for the rows of one listing. */
+const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
 const GRACE_MS = 3000;
 const POLL_MS = 100;
 /* The reading and the check before a stop compute a start time the same way; the slack covers only rounding. */
 const START_SLACK_MS = 1000;
 const MAX_TREE = 200;
+/* What a row's hover says of each thing its conversation left running, before its command or name. */
+const HOVER_WORDS = Object.freeze({
+  subagent: 'A sub-agent is still running',
+  command: 'A background command is still running',
+  detached: 'A command it detached is still running',
+  codexExec: 'A codex exec it started is still running',
+});
+/* The protocol's limits for a row's hover (docs/protocol.md Session.hover). */
+const HOVER_MAX = 6;
+const HOVER_LINE_MAX = 200;
 
 const readText = (file) => { try { return fs.readFileSync(file, 'latin1'); } catch (_) { return null; } };
 
@@ -116,7 +147,8 @@ function isCodexExec(argv) {
 }
 
 /*
- * One reading of `proc` for the conversations whose ids (lower case) are in `want`: a Map from each id that has any
+ * One reading of `proc` for the conversations whose ids (lower case) are in `want`, or for every conversation when
+ * `want` is null: a Map from each id that has any
  * to { detached, codexExec }, each a list of { pid, start, startedAt, command }, oldest first, at most MAX_LISTED.
  * `environs` maps a pid to { start, comm, id } from earlier readings. Returns null when /proc cannot be read.
  */
@@ -158,7 +190,7 @@ function scanThreads({ proc = '/proc', want, environs = null }) {
     const agent = AGENTS.has(st.comm);
     if (agent && st.comm !== 'codex') continue;
     const id = threadOf(pid);
-    if (!THREAD_ID.test(id) || !want.has(id)) continue;
+    if (!THREAD_ID.test(id) || (want && !want.has(id))) continue;
     const argv = argvOf(proc, pid);
     if (agent) { if (isCodexExec(argv)) execs.push([pid, id, argv]); continue; }
     if (!STARTERS.has(path.basename(argv[0] || ''))) {
@@ -249,6 +281,51 @@ function ownedTree({ proc = '/proc', pid, threadId, startedAt = 0, protect = [] 
   return out;
 }
 
+/*
+ * The processes Codex runs for thread `threadId` under the app-servers `roots` (their pids): each child of a codex
+ * process of those trees that carries the thread's CODEX_THREAD_ID, as [{ pid, start, startedAt, argv }], oldest first.
+ * The trees are walked through codex processes and what starts them (a launcher), not into the commands. [] where /proc
+ * cannot be read.
+ */
+function commandProcesses({ proc = '/proc', roots = [], threadId }) {
+  const id = String(threadId || '').toLowerCase();
+  const tops = [...new Set((Array.isArray(roots) ? roots : []).map((p) => Math.floor(Number(p))).filter((p) => p > 1))];
+  if (!THREAD_ID.test(id) || !tops.length) return [];
+  let names;
+  try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return []; }
+  const all = new Map();
+  const kids = new Map();
+  for (const n of names) {
+    const st = statOf(proc, n);
+    if (!st) continue;
+    all.set(Number(n), st);
+    if (!kids.has(st.ppid)) kids.set(st.ppid, []);
+    kids.get(st.ppid).push(Number(n));
+  }
+  const boot = bootMs(proc);
+  const out = [];
+  const queue = tops.filter((p) => all.has(p));
+  const seen = new Set(queue);
+  while (queue.length && seen.size < MAX_TREE * 10) {
+    const p = queue.shift();
+    const fromCodex = all.get(p).comm === 'codex';
+    for (const k of kids.get(p) || []) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const st = all.get(k);
+      if (st.state === 'Z' || st.state === 'X') continue;
+      if (fromCodex && st.comm !== 'codex') {
+        if (envValue(readText(path.join(proc, String(k), 'environ')), THREAD_KEY).toLowerCase() === id) {
+          out.push({ pid: k, start: st.start, startedAt: startMsOf(st, boot), argv: argvOf(proc, k) });
+        }
+        continue;
+      }
+      queue.push(k);
+    }
+  }
+  return out.sort((a, b) => a.startedAt - b.startedAt || a.pid - b.pid);
+}
+
 const NOT_OURS = 'It has already ended, or it is no longer a process of this conversation.';
 
 /* Stops ownedTree()'s processes: { ok, signalled, killed, said }, `said` a sentence for the user when nothing was
@@ -313,7 +390,7 @@ function createReader(proc, log) {
       return new Promise((resolve) => {
         const n = ++seq;
         waiting.set(n, (found) => resolve(found === undefined ? here(want) : found));
-        worker.postMessage({ seq: n, proc, want: [...want] });
+        worker.postMessage({ seq: n, proc, want: want ? [...want] : null });
       });
     },
     dispose() {
@@ -328,7 +405,8 @@ function createReader(proc, log) {
 
 /*
  * ctx (src/engines/codex/index.js) may also give, for the checks: proc (the /proc folder), now(), timers
- * ({ setInterval, clearInterval }), kill(pid, signal) and wait(ms) for stopDetached().
+ * ({ setInterval, clearInterval }), kill(pid, signal) and wait(ms) for stopDetached(), and leftRowMs (in place of
+ * ROW_MS).
  */
 function create(api) {
   const ctx = api.ctx || {};
@@ -343,6 +421,8 @@ function create(api) {
      toldAt, key (of the last list told), ran (a command ran in its running turn) }. */
   const state = new Map();
   const listeners = new Set();
+  /* The sub-agents each open conversation has running: id → Map(childId → title). */
+  const children = new Map();
   let last = null;
   let reading = null;
   let timer = null;
@@ -359,27 +439,80 @@ function create(api) {
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
   const convOf = (id) => { for (const [k, c] of api.open) if (String(k).toLowerCase() === id) return c; return null; };
 
-  /* Reads /proc for every open conversation, unless a reading younger than KEEP_MS, or one under way, covers them; then
-     notes what each has and what ended. Resolves with whether /proc could be read. */
+  /* ── the reading the windows of this machine share ── */
+  const shareDir = ctx.storageDir ? require('./holders').recordFolder(path.join(ctx.storageDir, SHARE_DIR)) : '';
+  const shareFile = shareDir ? path.join(shareDir, 'reading.json') : '';
+  let shared = { checkedAt: 0, reading: null };
+  /* The reading in the shared file, { at, found }, or null; the file is read at most every SHARED_READ_MS. */
+  function readShared() {
+    if (!shareFile) return null;
+    if (now() - shared.checkedAt < SHARED_READ_MS) return shared.reading;
+    let reading = null;
+    try {
+      const d = JSON.parse(fs.readFileSync(shareFile, 'utf8'));
+      if (d && Number(d.at) > 0 && Array.isArray(d.found)) reading = { at: Number(d.at), found: new Map(d.found) };
+    } catch (_) { reading = null; }
+    shared = { checkedAt: now(), reading };
+    return reading;
+  }
+  function writeShared(r) {
+    if (!shareFile) return;
+    try {
+      fs.mkdirSync(shareDir, { recursive: true });
+      const tmp = `${shareFile}.${process.pid}`;
+      fs.writeFileSync(tmp, JSON.stringify({ at: r.at, found: [...r.found] }));
+      fs.renameSync(tmp, shareFile);
+      shared = { checkedAt: now(), reading: r };
+    } catch (e) { api.log(`left running: the shared reading could not be written: ${e.message}`); }
+  }
+  /* The newest reading at hand, this window's or the shared one, or null. */
+  const latest = () => {
+    const sh = readShared();
+    return sh && (!last || sh.at > last.at) ? sh : last;
+  };
+  /* What `r` found for each open conversation, and the timer for what still runs. */
+  function apply(r) {
+    const open = openIds();
+    for (const id of open) take(id, r.found.get(id) || { detached: [], codexExec: [] });
+    sync();
+  }
+  /* Reads /proc for every conversation on the machine, one reading at a time, and shares it. */
+  function readNow() {
+    if (reading) return reading;
+    const before = latest();
+    reading = reader.read(null).then((found) => {
+      reading = null;
+      if (!found || disposed) return null;
+      last = { at: now(), found };
+      writeShared(last);
+      apply(last);
+      if (rowsKey(before) !== rowsKey(last) && typeof api.fireSessions === 'function') api.fireSessions({});
+      return last;
+    }, () => { reading = null; return null; });
+    return reading;
+  }
+  /* The pids of the work a reading found for the conversations not open here, as one string to compare. */
+  const rowsKey = (r) => {
+    if (!r) return '';
+    const open = openIds();
+    return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, b.detached.map((e) => e.pid), b.codexExec.map((e) => e.pid)]));
+  };
+
+  /* Notes what each open conversation has and what ended: from this window's reading younger than KEEP_MS, or the
+     shared one younger than SHARE_MS, else from /proc read now; `fresh` reads it now whatever there is. Resolves with
+     whether /proc could be read. */
   function scan({ fresh = false } = {}) {
     if (!can || disposed) return Promise.resolve(false);
     const want = openIds();
     for (const id of [...state.keys()]) if (!want.has(id)) state.delete(id);
+    for (const id of [...children.keys()]) if (!want.has(id)) children.delete(id);
     if (!want.size) { sync(); return Promise.resolve(false); }
-    const covers = (w) => [...want].every((id) => w.has(id));
-    if (!fresh && last && now() - last.at < KEEP_MS && covers(last.want)) return Promise.resolve(true);
-    if (reading && covers(reading.want)) return reading.promise;
-    const promise = reader.read(want).then((found) => {
-      if (reading && reading.promise === promise) reading = null;
-      if (!found || disposed) return false;
-      last = { at: now(), want };
-      const open = openIds();
-      for (const id of want) if (open.has(id)) take(id, found.get(id) || { detached: [], codexExec: [] });
-      sync();
-      return true;
-    });
-    reading = { want, promise };
-    return promise;
+    if (!fresh) {
+      if (last && now() - last.at < KEEP_MS) return Promise.resolve(true);
+      const sh = readShared();
+      if (sh && now() - sh.at < SHARE_MS) { apply(sh); return Promise.resolve(true); }
+    }
+    return readNow().then((r) => !!r);
   }
 
   function take(id, found) {
@@ -393,7 +526,8 @@ function create(api) {
     for (const [k, e] of live) if (!s.seen.has(k)) s.seen.set(k, e);
     s.found = found;
     const key = JSON.stringify([found.detached, found.codexExec].map((l) => l.map((e) => `${e.pid}:${e.start}`)));
-    if (key !== s.key) { s.key = key; fire(id); }
+    /* The session list too, whose row's hover names them. */
+    if (key !== s.key) { s.key = key; fire(id); if (typeof api.fireSessions === 'function') api.fireSessions({ sessionId: id }); }
     if (s.ends.length) setImmediate(() => tell(id));
   }
 
@@ -437,6 +571,12 @@ function create(api) {
     conversation(conv) {
       const id = String(conv.id).toLowerCase();
       conv.on((ev) => {
+        if (ev.type === 'subagent' && ev.childId) {
+          if (!children.has(id)) children.set(id, new Map());
+          const kids = children.get(id);
+          if (ev.status === 'running') kids.set(String(ev.childId), String(ev.title || kids.get(String(ev.childId)) || ''));
+          else kids.delete(String(ev.childId));
+        }
         if (ev.type === 'turnStart') stateOf(id).ran = false;
         else if (ev.type === 'toolCall' && ev.name === 'shell') stateOf(id).ran = true;
         else if (ev.type === 'turnEnd') {
@@ -468,16 +608,39 @@ function create(api) {
       const l = listed(String(id).toLowerCase());
       return [...l.detached, ...l.codexExec].map((e) => ({ kind: 'command', label: String(e.command || '').split('\n')[0].slice(0, 80) || 'a command' }));
     },
+    /* The hover of a listed row: what its conversation left running, each as one line; for one not open here, what the
+       last reading found, and how many of each with `leftRunning`. */
+    sessionInfo(info) {
+      const key = String((info && info.id) || '').toLowerCase();
+      const conv = key ? convOf(key) : null;
+      const line = (kind, what) => `${HOVER_WORDS[kind]}: ${String(what || '').split('\n')[0]}`.slice(0, HOVER_LINE_MAX);
+      if (!conv) {
+        if (!can || !key) return {};
+        const r = latest();
+        if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
+        const b = r && r.found.get(key);
+        if (!b || (!b.detached.length && !b.codexExec.length)) return {};
+        const rows = [...b.detached.map((e) => line('detached', e.command)), ...b.codexExec.map((e) => line('codexExec', e.command))];
+        return { hover: rows.slice(0, HOVER_MAX), leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length } };
+      }
+      const lines = [];
+      for (const title of (children.get(key) || new Map()).values()) lines.push(line('subagent', title || 'unnamed'));
+      for (const b of typeof conv.backgroundWork === 'function' ? conv.backgroundWork() : []) lines.push(line('command', b.command));
+      const l = listed(key);
+      for (const e of l.detached) lines.push(line('detached', e.command));
+      for (const e of l.codexExec) lines.push(line('codexExec', e.command));
+      return lines.length ? { hover: lines.slice(0, HOVER_MAX) } : {};
+    },
     /* Show Status: what this window's Codex conversations left running, the detached commands as the last reading
        found them (scanLeftRunning() reads again). */
     status() {
       const rows = [];
       const work = [];
       for (const c of api.open.values()) {
-        for (const b of typeof c.backgroundWork === 'function' ? c.backgroundWork() : []) work.push({ c, command: b.command, at: b.startedMs });
+        for (const b of typeof c.backgroundWork === 'function' ? c.backgroundWork() : []) work.push({ c, command: b.command, at: b.startedMs, pid: b.pid || 0 });
       }
       rows.push(`Commands Codex still runs after their turn: ${work.length ? work.sort((a, b) => a.at - b.at)
-        .map((w) => `${w.command.slice(0, 60)} (since ${timeOf(w.at)} UTC, in ${w.c.title || w.c.id})`).join('; ') : 'none'}`);
+        .map((w) => `${w.command.slice(0, 60)} (${w.pid ? `pid ${w.pid}, ` : ''}since ${timeOf(w.at)} UTC, in ${w.c.title || w.c.id})`).join('; ') : 'none'}`);
       if (!can) { rows.push('Commands that left Codex: not looked for on this system (it has no /proc)'); return rows; }
       const away = [];
       for (const [id, s] of state) {
@@ -486,6 +649,12 @@ function create(api) {
       }
       rows.push(`Commands that left Codex: ${away.length ? away.sort((a, b) => a.e.startedAt - b.e.startedAt)
         .map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, since ${x.e.startedAt ? `${timeOf(x.e.startedAt)} UTC` : 'an unknown time'}, in ${(x.c && x.c.title) || x.id})`).join('; ') : 'none'}`);
+      const r = latest();
+      const open = openIds();
+      const others = r ? [...r.found].filter(([id]) => !open.has(id)).flatMap(([id, b]) => b.detached.concat(b.codexExec).map((e) => ({ id, e }))) : [];
+      rows.push(`Commands that left Codex in conversations not open here: ${!r ? 'not read yet'
+        : `${others.length ? others.sort((a, b) => a.e.startedAt - b.e.startedAt).slice(0, 10).map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, in ${x.id})`).join('; ') : 'none'}`
+          + ` (the reading this machine's windows share, of ${timeOf(r.at)} UTC)`}`);
       return rows;
     },
     dispose() {
@@ -495,6 +664,7 @@ function create(api) {
       timer = null;
       listeners.clear();
       state.clear();
+      children.clear();
     },
   };
 }
@@ -505,9 +675,9 @@ if (!isMainThread && workerData && workerData.mark === WORKER_MARK) {
   const environs = new Map();
   parentPort.on('message', (m) => {
     let found = null;
-    try { found = scanThreads({ proc: m.proc, want: new Set(m.want), environs }); } catch (_) { found = null; }
+    try { found = scanThreads({ proc: m.proc, want: Array.isArray(m.want) ? new Set(m.want) : null, environs }); } catch (_) { found = null; }
     parentPort.postMessage({ seq: m.seq, found: found ? [...found] : null });
   });
 }
 
-module.exports = { create, scanThreads, ownedTree, stopProcess, noticeText, isCodexExec, envValue, RECHECK_MS, BATCH_MS, KEEP_MS, GRACE_MS };
+module.exports = { create, scanThreads, commandProcesses, HOVER_WORDS, ownedTree, stopProcess, noticeText, isCodexExec, envValue, RECHECK_MS, BATCH_MS, KEEP_MS, GRACE_MS };

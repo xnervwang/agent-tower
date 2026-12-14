@@ -221,6 +221,17 @@ function extraOf(input) {
   return { images, files };
 }
 
+/* The process of `procs` (commandProcesses() of src/engines/codex/background.js) that runs `script`, a command Codex left
+   running, or 0: the oldest not `taken` whose command line is the script or ends with it, as Codex runs one under a shell
+   (`/bin/bash -c <script>`) or its sandbox. */
+function pidOfCommand(script, procs, taken) {
+  const want = String(script || '');
+  if (!want) return 0;
+  const p = (Array.isArray(procs) ? procs : []).find((x) => x && !taken.has(x.pid) && Array.isArray(x.argv)
+    && (x.argv[x.argv.length - 1] === want || x.argv.join(' ') === want));
+  return p ? p.pid : 0;
+}
+
 /* The script of a command line Codex wraps in a shell, `/bin/bash -lc '<script>'`, as Codex's own list of background
    terminals shows it; any other command line as it is. */
 function scriptOf(command) {
@@ -286,7 +297,8 @@ function markAsks(events) {
  * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) (the approval mode for the next new
  * conversation); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
- * usage event's contextWindowFrom, or null: page-info.js).
+ * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
+ * [{ pid, argv }], which name the process of each command it left running).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -513,11 +525,21 @@ function createConversation(opts) {
       left.delete(itemId);
       emit(backgroundEvent(c, 'done'));
     }
+    /* The processes Codex runs for this conversation, read once for the commands it names no process for. */
+    let procs = null;
+    const taken = new Set([...left.values()].map((c) => c.pid).filter(Boolean));
     for (const [itemId, t] of listed) {
       if (commands.has(itemId) || gone.has(itemId)) continue;
       const known = left.get(itemId);
-      const c = { id: itemId, title: String(t.command || (known && known.title) || ''), processId: String(t.processId || (known && known.processId) || ''),
-        cwd: String(t.cwd || (known && known.cwd) || ''), startedMs: known ? known.startedMs : now(), pid: posMs(t.osPid) || (known ? known.pid : 0) };
+      const title = String(t.command || (known && known.title) || '');
+      let pid = posMs(t.osPid) || (known ? known.pid : 0);
+      if (!pid && typeof opts.commandProcesses === 'function') {
+        if (!procs) { try { procs = opts.commandProcesses() || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); } }
+        pid = pidOfCommand(title, procs, taken);
+      }
+      if (pid) taken.add(pid);
+      const c = { id: itemId, title, processId: String(t.processId || (known && known.processId) || ''),
+        cwd: String(t.cwd || (known && known.cwd) || ''), startedMs: known ? known.startedMs : now(), pid };
       if (known && known.title === c.title && known.pid === c.pid && known.processId === c.processId) continue;
       left.set(itemId, c);
       emit(backgroundEvent(c, 'running'));
@@ -1050,17 +1072,20 @@ function createConversation(opts) {
         const network = !legacy && p.networkApprovalContext;
         /* The choices Codex offers, its rules among them; respondPermission() takes their ids. */
         const choices = legacy ? null : commandChoicesOf(p);
+        /* Named as Codex's PermissionRequest hook names the same action, for the waiting notice, its chime and a
+           supervisor. */
+        const tool = !legacy && p.kind === 'writeStdin' ? 'write_stdin' : 'Bash';
         /* A host not on the network allowlist, named as Codex's panel names it: with its scheme for a web address. */
         const host = network ? String(network.host || '') : '';
         const destination = network && (network.protocol === 'http' || network.protocol === 'https') ? `${network.protocol}://${host}` : host;
         const request = network
-          ? { kind: 'other', tool: 'shell', summary: `Connect to ${destination}`, detail: `${host} isn't on the current network allowlist`,
+          ? { kind: 'other', tool, summary: `Connect to ${destination}`, detail: `${host} isn't on the current network allowlist`,
             ...permissionWords('network', { destination }, from) }
-          : { kind: 'command', tool: 'shell', summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}),
+          : { kind: 'command', tool, summary: command || 'Run a command', command, ...(p.reason ? { detail: String(p.reason) } : {}),
             ...permissionWords('command', { reason: legacy ? '' : p.reason }, from) };
         if (!legacy && p.cwd) request.cwd = String(p.cwd);
         if (choices) request.choices = choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) }));
-        add({ kind: 'permission', tool: 'shell', choices, answerFor: (d) => {
+        add({ kind: 'permission', tool, choices, answerFor: (d) => {
           const choice = choices && choices.find((c) => c.id === d);
           if (choice) return { decision: choice.answer };
           return legacy ? { decision: d === 'cancel' ? 'abort' : LEGACY_DECISION[d] || LEGACY_DENIED } : { decision: d === 'cancel' ? 'cancel' : DECISION[d] || 'decline' };
@@ -1098,9 +1123,9 @@ function createConversation(opts) {
         /* Nothing to grant: Codex's panel answers such a request at once with nothing, rather than ask about it. */
         if (!actions.length) { resolve({ permissions: {}, scope: 'turn' }); return; }
         const sentence = actions.join(', ');
-        const request = { kind: 'other', tool: 'permissions', summary: sentence[0].toUpperCase() + sentence.slice(1), ...(p.reason ? { detail: String(p.reason) } : {}),
+        const request = { kind: 'other', tool: 'request_permissions', summary: sentence[0].toUpperCase() + sentence.slice(1), ...(p.reason ? { detail: String(p.reason) } : {}),
           ...permissionWords('permissions', { actions }, from), choices: PERMISSION_CHOICES.map((c) => ({ id: c.id, label: c.label })) };
-        add({ kind: 'permission', tool: 'permissions', choices: PERMISSION_CHOICES, answerFor: (d) => (d === 'allowOnce' || d === 'allowSession' ? { permissions: granted, scope: d === 'allowSession' ? 'session' : 'turn' } : { permissions: {}, scope: 'turn' }) },
+        add({ kind: 'permission', tool: 'request_permissions', choices: PERMISSION_CHOICES, answerFor: (d) => (d === 'allowOnce' || d === 'allowSession' ? { permissions: granted, scope: d === 'allowSession' ? 'session' : 'turn' } : { permissions: {}, scope: 'turn' }) },
           { type: 'permission', requestId: key, request, ...(p.itemId ? { toolId: String(p.itemId) } : {}) });
         return;
       }
@@ -1451,5 +1476,5 @@ function createConversation(opts) {
   };
 }
 
-module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, markNotices, markAsks, NOTICE_HEAD, isUpgrade, editedInput,
-  clientTimeText, TIME_CONTEXT_KEY };
+module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, pidOfCommand, markNotices, markAsks, NOTICE_HEAD,
+  isUpgrade, editedInput, clientTimeText, TIME_CONTEXT_KEY };
