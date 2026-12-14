@@ -188,8 +188,11 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const end = await conv.send('hello');
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
     const kinds = events.map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
-    eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'turnEnd'],
-      'the page gets each event of the turn in order, and streamed text is not repeated when its item completes');
+    eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'other', 'turnEnd'],
+      'the page gets each event of the turn in order, streamed text is not repeated when its item completes, and the change Codex gave no turn diff for is the turn\'s change row before its end');
+    const changed = events.find((e) => e.type === 'other');
+    eq(changed && [changed.kind, changed.title, changed.detail.files], ['turn/diff/updated', 'Changed a.txt (+1 -1)', [{ path: 'a.txt', kind: 'update', added: 1, removed: 1 }]],
+      'that row names the file the turn changed, relative to the folder');
     const usage = events.find((e) => e.type === 'usage');
     eq([usage.input, usage.cacheRead, usage.contextUsed, usage.contextWindow], [120, 100, 120, 400000], 'usage gives the last call\'s input as the context in use and the model\'s context window');
     eq([conv.status, conv.lastUserAt > 0, conv.lastReplyAt > 0], ['idle', true, true], 'after the turn the conversation is idle');

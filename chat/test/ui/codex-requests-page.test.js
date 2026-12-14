@@ -93,7 +93,7 @@ test('a sub-agent\'s tab whose conversation takes no messages says why in its ba
     await settle();
     assert.equal(sent.length, 0);
   } finally { chat.dispose(); }
-  assert.match(PAGE, /form\.title = m\.child === true \? String\(m\.text \|\| ''\) : /);
+  assert.match(PAGE, /form\.title = m\.child === true \|\| failed \? String\(m\.text \|\| ''\) : /);
   assert.match(PAGE, /if \(childNote\) input\.placeholder = childNote;/);
 });
 

@@ -52,7 +52,8 @@ test('the page opens /review\'s two ways and sends /review or /review <branch> a
 });
 
 test('without a folder, Codex\'s words in place of a new conversation', () => {
-  assert.match(INDEX, /showErrorMessage\('Unable to send message', \{ modal: true, detail: 'Please open a folder or workspace to continue' \}, 'OK'\)/);
+  assert.match(INDEX, /showErrorMessage\('Unable to send message', \{ modal: true, detail: 'Please open a folder or workspace to continue' \}, NO_FOLDER_OK\)/);
+  assert.deepEqual(require('../../src/host/new-folder').NO_FOLDER_OK, { title: 'OK', isCloseAffordance: true }, 'its one button, OK, as Codex\'s own dialog has');
   assert.match(INDEX, /e\.noFolder === true \|\| \/Please open a folder or workspace to continue\//);
 });
 
