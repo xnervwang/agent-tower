@@ -45,6 +45,15 @@
     return m && m.index > 0 ? m.index : title.length;
   }
 
+  /* A grey disc with the first letter or digit of a source's name, as a data URI, for a source that gives no logo: an
+     empty image would show as a broken one. */
+  function letterLogo(label) {
+    const ch = (/[A-Za-z0-9]/.exec(String(label || '')) || ['?'])[0].toUpperCase();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#808080"/>'
+      + `<text x="8" y="11.5" font-family="sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">${ch}</text></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
   /* The building blocks a row is made of, for a page that has none of its own: el(tag, cls, text), icon(name, cls),
      button(cls, title, ...kids) and setText(e, text), as the session list page has them. */
   function kit(doc) {
@@ -205,5 +214,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, forkEnd, kit, createRowPainter };
+  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, forkEnd, letterLogo, kit, createRowPainter };
 }));
