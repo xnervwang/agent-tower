@@ -50,4 +50,7 @@ module.exports = [
   require('./branching'),
   /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
   require('./items'),
+  /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
+     config.toml, signing out and feedback. */
+  require('./settings'),
 ];
