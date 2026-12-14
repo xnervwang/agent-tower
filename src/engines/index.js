@@ -201,13 +201,6 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     canFork: (id) => cap(id, 'canFork', 'forkSession'),
     canForkBefore: (id) => cap(id, 'canForkBefore', 'forkBefore'),
     canRewind: (id) => cap(id, 'canRewind', 'rewindStage'),
-    /* What rewinding the conversation can take back ('both', 'code', 'conversation'), [] when it cannot be rewound, and
-       null from an engine that does not say, which the page reads from canRewind() as it did. */
-    rewindModes: (id) => {
-      const e = loaded.get(id ? owner.get(id) || fallback : fallback);
-      if (!e || !cap(id, 'canRewind', 'rewindStage')) return [];
-      return typeof e.rewindModes === 'function' ? e.rewindModes(id) : null;
-    },
     isChild: (id) => {
       const e = loaded.get(owner.get(id) || fallback);
       return !!e && typeof e.isChild === 'function' && e.isChild(id) === true;

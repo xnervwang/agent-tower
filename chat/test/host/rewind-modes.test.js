@@ -162,7 +162,7 @@ function panelSetup(extra = {}, engine = 'claude') {
 }
 const capsOf = (panel) => panel.posted.filter((m) => m.type === 'caps').pop();
 
-test('the panel offers code rewinds once the engine has \'code\': in a message\'s menu for Claude Code, as Undo on a change card for Codex', async () => {
+test('the panel offers code rewinds once the engine has \'code\' in a message\'s menu for Claude Code, and not in Codex\'s, whose panel has Undo on a change card instead', async () => {
   const asked = [];
   const forks = [];
   const { panel, chat, conversation } = panelSetup({ rewind: (target, how) => { asked.push([target.ordinal, how]); return true; }, forkFrom: (target) => { forks.push(target); } });
@@ -193,7 +193,7 @@ test('the panel offers code rewinds once the engine has \'code\': in a message\'
   cx.panel.fromPage({ type: 'ready' });
   await settle();
   cx.chat.setRewindModes(['conversation', 'code']);
-  assert.equal(capsOf(cx.panel).codeRewind, 'undo');
+  assert.equal(capsOf(cx.panel).codeRewind, '', "Codex's Undo is the change card's own (codex-undo.js)");
   cx.chat.dispose();
   const none = panelSetup({}, 'claude');
   none.panel.fromPage({ type: 'ready' });
@@ -201,36 +201,4 @@ test('the panel offers code rewinds once the engine has \'code\': in a message\'
   none.chat.setRewindModes(['code']);
   assert.deepEqual([capsOf(none.panel).rewindModes, capsOf(none.panel).codeRewind], [[], ''], 'no rewinder, no offers');
   none.chat.dispose();
-});
-
-test('Undo on a change card rewinds the code of its turn, named by its user message, and tells the page; not while a turn runs', async () => {
-  const asked = [];
-  let answer = true;
-  const { panel, chat, conversation, vscode } = panelSetup({ rewind: (target, how) => { asked.push([target, how]); if (answer instanceof Error) throw answer; return answer; } }, 'codex');
-  panel.fromPage({ type: 'ready' });
-  await settle();
-  chat.setRewindModes(['conversation', 'code']);
-  conversation.emit({ type: 'turnStart', turnId: 'turn-a', at: 10 });
-  conversation.emit({ type: 'userMessage', text: 'edit it', at: 10, messageId: 'u-a' });
-  conversation.emit({ type: 'other', kind: 'turn/diff/updated', id: 'diff-a', title: 'Changes', detail: { files: [{ path: '/w/a.js', added: 1, removed: 0 }] }, at: 11 });
-  conversation.emit({ type: 'turnEnd', turnId: 'turn-a', reason: 'endTurn', at: 20 });
-  const card = chat.state.items.find((i) => i.kind === 'other');
-  assert.ok(card && card.turn, 'the change card belongs to its turn');
-  panel.fromPage({ type: 'undoTurn', itemId: card.id });
-  await settle(10);
-  assert.deepEqual(asked.map(([t, how]) => [t.messageId, t.text, how]), [['u-a', 'edit it', { mode: 'code', turnId: card.turn, undo: true }]]);
-  const undone = () => { const m = panel.posted.filter((x) => x.type === 'undone').pop(); return m && { itemId: m.itemId, ok: m.ok }; };
-  assert.deepEqual(undone(), { itemId: card.id, ok: true });
-  answer = new Error('Undo requires a Git repository. This action only works when running in a Git repository.');
-  panel.fromPage({ type: 'undoTurn', itemId: card.id });
-  await settle(10);
-  assert.deepEqual(undone(), { itemId: card.id, ok: false });
-  assert.match(vscode.rec.errors.pop(), /Undo requires a Git repository/);
-  panel.fromPage({ type: 'undoTurn', itemId: 'i999' });
-  conversation.emit({ type: 'turnStart', turnId: 'turn-b', at: 30 });
-  panel.fromPage({ type: 'undoTurn', itemId: card.id });
-  await settle(10);
-  assert.equal(asked.length, 2, 'no rewind for an unknown card, nor while a turn runs');
-  assert.match(vscode.rec.errors.pop(), /before undoing its changes/);
-  chat.dispose();
 });

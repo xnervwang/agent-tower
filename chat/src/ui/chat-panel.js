@@ -1222,9 +1222,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
-      /* Where putting back the code alone is offered: Codex's panel has it as Undo on a turn's change card, Claude
-         Code's as Rewind code to here in a message's menu. */
-      codeRewind: this.rewind && this.rewindModes.includes('code') ? (this.conversation.engine === 'codex' ? 'undo' : 'menu') : '',
+      /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
+         panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
+      codeRewind: this.rewind && this.rewindModes.includes('code') && this.conversation.engine !== 'codex' ? 'menu' : '',
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
@@ -1240,23 +1240,6 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (next.join() === this.rewindModes.join()) return;
     this.rewindModes = next;
     if (this.ready) this.postCaps();
-  }
-
-  /* The user message a turn's change card answers: the one of its turn, else the last before the card. */
-  turnMessage(itemId) {
-    const at = this.state.items.findIndex((it) => it.id === itemId);
-    if (at < 0) return null;
-    const card = this.state.items[at];
-    let found = null;
-    let ordinal = -1;
-    for (let i = 0; i < this.state.items.length; i++) {
-      const it = this.state.items[i];
-      if (it.kind !== 'user') continue;
-      ordinal += 1;
-      if (i < at && !it.synthetic) found = { item: it, ordinal };
-      if (card.turn && it.turn === card.turn && !it.synthetic) return { item: it, ordinal, card };
-    }
-    return found ? { ...found, card } : null;
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
@@ -1704,19 +1687,6 @@ ${hl}<script src="${media('kit.js')}"></script>
         const how = msg.mode === 'code' && this.rewindModes.includes('code') ? { mode: 'code' } : undefined;
         Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
-        break;
-      }
-      /* Undo on a turn's change card, as Codex's panel has it: that turn's changes go back, the conversation stays.
-         The page hears 'undone' { itemId, ok }. */
-      case 'undoTurn': {
-        const itemId = String(msg.itemId || '');
-        const done = (ok) => this.post({ type: 'undone', itemId, ok });
-        const found = this.rewind && this.rewindModes.includes('code') ? this.turnMessage(itemId) : null;
-        if (!found) { done(false); break; }
-        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before undoing its changes.')); done(false); break; }
-        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal },
-          { mode: 'code', turnId: String(found.card.turn || ''), undo: true }))
-          .then((ok) => done(ok === true), (err) => { this.showError(err); done(false); });
         break;
       }
       case 'info':

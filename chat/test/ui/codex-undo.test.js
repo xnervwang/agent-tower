@@ -107,9 +107,10 @@ test('rewindCheck and the rewind\'s options reach the engine through the convers
   assert.match(read(REPO, 'src', 'agent-host', 'host.js'), /const CALLS = Object\.freeze\(\[[^\]]*'rewindStage', 'rewindCheck', 'rewindCommit'/);
   assert.match(read(REPO, 'src', 'agent-host', 'remote.js'), /const CALLS = \[[^\]]*'rewindStage', 'rewindCheck', 'rewindCommit'/);
   const b = read(ROOT, 'src', 'host', 'backend.js');
-  assert.match(b, /rewindStage: \(id, messageId, o\) => call\('rewindStage', id, messageId, \.\.\.\(o \? \[o\] : \[\]\)\)/);
-  assert.match(b, /rewindCheck: \(id, messageId, o\) => call\('rewindCheck', id, messageId, \.\.\.\(o \? \[o\] : \[\]\)\)/);
-  assert.match(b, /forkBefore: \(id, messageId, o\) => call\('forkBefore', id, messageId, \.\.\.\(o \? \[o\] : \[\]\)\)/);
+  assert.match(b, /rewindStage: \(id, messageId, opts\) => \(opts \? call\('rewindStage', id, messageId, opts\) : call\('rewindStage', id, messageId\)\)/);
+  assert.match(b, /rewindCheck: \(id, messageId, opts\) => \(opts \? call\('rewindCheck', id, messageId, opts\) : call\('rewindCheck', id, messageId\)\)/);
+  const r = read(REPO, 'src', 'engines', 'index.js');
+  assert.match(r, /rewindCheck: \(id, messageId, opts\) => \(opts \? routed\(id, 'rewindCheck', messageId, opts\) : routed\(id, 'rewindCheck', messageId\)\)/);
 });
 
 test('the page takes the Undo up on the change card, and the host for a Codex conversation', () => {
