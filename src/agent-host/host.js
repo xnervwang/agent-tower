@@ -104,6 +104,7 @@ const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
+const { KINDS: WAIT_KINDS } = require('../wait-reason');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -249,9 +250,11 @@ function createHost(deps) {
   /* No turn runs: the conversation is idle, or it waits only for the answer to a question its reply left
      (turnRunning false, as Codex's has it). */
   const turnOver = (conv) => conv.status === 'idle' || conv.turnRunning === false;
-  /* What a waiting conversation waits for; `afterTurn` marks the wait for a question its reply left. */
+  /* What a waiting conversation waits for, as the engine names it (src/wait-reason.js KINDS; a permission otherwise);
+     `afterTurn` marks the wait for a question its reply left. */
+  const kindOf = (conv) => (WAIT_KINDS.includes(conv.waitingKind) ? conv.waitingKind : '');
   const waitingOf = (conv) => {
-    const w = { kind: conv.waitingKind === 'question' ? 'question' : 'permission', tool: String(conv.waitingTool || '') };
+    const w = { kind: kindOf(conv) || 'permission', tool: String(conv.waitingTool || '') };
     if (conv.turnRunning === false) w.afterTurn = true;
     return w;
   };
@@ -263,7 +266,7 @@ function createHost(deps) {
       title: String(c.title || ''),
       status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
       waitingTool: String(c.waitingTool || ''),
-      waitingKind: c.waitingKind === 'question' || c.waitingKind === 'permission' ? c.waitingKind : '',
+      waitingKind: kindOf(c),
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
       lastActiveAt: Number(c.lastActiveAt) || 0,

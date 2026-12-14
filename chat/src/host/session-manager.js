@@ -21,6 +21,7 @@
 const { EventEmitter } = require('events');
 const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
+const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 
@@ -74,7 +75,8 @@ function stateOfInfo(info) {
 const kindOfInfo = (info) => {
   if (!info || stateOfInfo(info) !== 'waiting') return '';
   const w = info.waitingFor;
-  return (w && w.kind === 'question') || info.waitingKind === 'question' ? 'question' : 'permission';
+  if (w && WAIT_KINDS.includes(w.kind)) return w.kind;
+  return WAIT_KINDS.includes(info.waitingKind) ? info.waitingKind : 'permission';
 };
 const toolOfInfo = (info) => {
   if (!info) return '';
@@ -148,7 +150,10 @@ function createSessionManager(deps) {
     };
     /* `afterTurn`: the turn is over and the conversation waits for the answer to a question its reply left, which needs
        no turn running and no process kept for it. */
-    if (e.state === 'waiting') out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' }) : { kind: 'permission', tool: e.waitingTool || '' };
+    if (e.state === 'waiting') {
+      out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
+        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : { kind: 'permission', tool: e.waitingTool || '' };
+    }
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
     else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
@@ -206,9 +211,12 @@ function createSessionManager(deps) {
         }
         break;
       }
-      case 'permission':
-        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind: 'permission' });
-        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = 'permission'; break;
+      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review. */
+      case 'permission': {
+        const kind = ev.request && typeof ev.request.plan === 'string' ? 'plan' : 'permission';
+        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind });
+        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = kind; break;
+      }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
          that asks to approve a tool's call (`approval`) waits as a permission request for that tool. */
       case 'question': {
