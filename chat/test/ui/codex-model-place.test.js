@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Where the model button stands in the message box's toolbar: on a Codex page at the right end before the send button,
- * where Codex's composer has it; on the other agents' pages after the context ring in the left group
- * (src/ui/chat-panel.js).
+ * Where the context ring, the model button and IDE context stand in the message box's toolbar: on a Codex page at the
+ * right end before the send button, in that order, where Codex's composer has them; on the other agents' pages in the
+ * left group (src/ui/chat-panel.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,22 +25,25 @@ function toolbar(engine) {
   try {
     const tools = /<div id="tools">([\s\S]*?)\n {6}<\/div>\n {4}<\/form>/.exec(panel.webview.html)[1];
     const at = (part) => tools.indexOf(part);
-    return { tools, ring: at('<button id="ring"'), model: at('<span class="pill model-pill">'), spacer: at('<span class="spacer">'), channel: at('channel-pick'), send: at('<span class="send-group">'),
-      count: tools.split('id="model"').length - 1 };
+    const count = (part) => tools.split(part).length - 1;
+    return { tools, ring: at('<button id="ring"'), model: at('<span class="pill model-pill">'), ide: at('<button id="ideCtx"'), spacer: at('<span class="spacer">'),
+      channel: at('channel-pick'), send: at('<span class="send-group">'), counts: [count('id="ring"'), count('id="model"'), count('id="ideCtx"')] };
   } finally { chat.dispose(); }
 }
 
-test("on a Codex page the model button stands at the toolbar's right end, before the send button, as on Codex's composer", () => {
+test("on a Codex page the context ring, the model button and IDE context stand at the toolbar's right end, before the send button, as on Codex's composer", () => {
   const t = toolbar('codex');
-  assert.equal(t.count, 1, 'once');
-  assert.ok(t.model > t.spacer && t.model > t.channel, 'right of the gap');
-  assert.ok(t.tools.slice(t.model).match(/^<span class="pill model-pill">[\s\S]*?<\/select><\/span><span class="send-group">/), 'right before the send button');
+  assert.deepEqual(t.counts, [1, 1, 1], 'each once');
+  assert.ok(t.ring > t.spacer && t.ring > t.channel, 'right of the gap');
+  assert.ok(t.ring < t.model && t.model < t.ide && t.ide < t.send, 'in that order, then the send button');
+  assert.match(t.tools.slice(t.ring), /^<button id="ring"[^>]*>[\s\S]*?<\/button><span class="pill model-pill">[\s\S]*?<\/select><\/span><button id="ideCtx"[\s\S]*?<\/button><span class="send-group">/,
+    'side by side');
 });
 
-test("on Claude Code's and OpenCode's pages it stays after the context ring, in the left group", () => {
+test("on Claude Code's and OpenCode's pages they stay in the left group", () => {
   for (const engine of ['claude', 'opencode']) {
     const t = toolbar(engine);
-    assert.equal(t.count, 1, engine);
-    assert.ok(t.model > t.ring && t.model < t.spacer, engine);
+    assert.deepEqual(t.counts, [1, 1, 1], engine);
+    assert.ok(t.ring < t.model && t.model < t.ide && t.ide < t.spacer, engine);
   }
 });
