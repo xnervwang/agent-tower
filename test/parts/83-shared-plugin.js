@@ -137,6 +137,27 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
     `with ${agent}'s plan_agent.py the image note is said in the panel and names the conversation's own folder`);
   }
 
+  /* A Claude Code conversation a chat page starts is in the panel when the page names it in AGENT_WORK_PLAN_PANEL_SESSION:
+     that conversation only, not a `claude -p` it runs, which inherits the variable. */
+  {
+    const probe = `
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import plan_agent as A
+os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+out = [A.in_panel({"session_id": "s-1"})]
+os.environ["AGENT_WORK_PLAN_PANEL_SESSION"] = "s-1"
+out += [A.in_panel({"session_id": "s-1"}), A.in_panel({"session_id": "s-2"}), A.in_panel({})]
+os.environ.pop("AGENT_WORK_PLAN_PANEL_SESSION")
+os.environ["CLAUDE_CODE_ENTRYPOINT"] = "claude-vscode"
+out.append(A.in_panel({"session_id": "s-2"}))
+print(json.dumps(out))
+`;
+    const r = run(['-c', probe, hooksOf.claude], '', {});
+    eq(r.status === 0 ? JSON.parse(r.stdout) : r.stderr.slice(-300), [false, true, false, false, true],
+      "Claude Code's in_panel() takes the conversation a chat page names, and only that one, as well as the VS Code panel's");
+  }
+
   /* OpenCode's folder: <OPENCODE_AGENT_PLUS_HOME, else ~/.opencode-agent-plus>/scratch/<session id>, and none for an id of another
      shape, such as one with ../ in it. */
   {

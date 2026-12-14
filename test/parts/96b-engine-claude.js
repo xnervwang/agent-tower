@@ -57,7 +57,7 @@ function fakeProgram() {
   if (process.env.FAKE_CLAUDE_LOG) {
     const env = {};
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'FAKE_CHANNEL', 'CLAUDE_CONFIG_DIR']) env[k] = process.env[k] === undefined ? null : process.env[k];
-    fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd(), at: Date.now() }) + '\n');
+    fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, args, env, cwd: process.cwd(), at: Date.now(), panel: process.env.AGENT_WORK_PLAN_PANEL_SESSION || null }) + '\n');
   }
 
   /* How long a `fg` turn's command runs when nothing moves it to the background. */
@@ -1431,6 +1431,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const at = s.args.indexOf('--resume');
       eq([copy.id !== sid, copied, s.args.slice(at, at + 7)], [true, ['ONE'], ['--resume', sid, '--fork-session', '--session-id', copy.id, '--resume-session-at', u(2)]],
         'a copy from before a message shows the history before it and starts as a fork that goes on from the record before it');
+      eq(s.panel, copy.id, "the program is told, for the work plan plugin's hooks, which conversation the chat page shows: the copy's own id");
       const first = await e9.forkBefore(sid, u(1));
       eq([first.id !== sid, await shown(first)], [true, []], 'a copy from before the first message is a new conversation');
       const staged = await e9.rewindStage(sid, u(3));
