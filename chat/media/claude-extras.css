@@ -824,6 +824,23 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--at-ink-read);
   overflow-wrap: anywhere;
 }
+/* A marketplace's Refresh and Remove, side by side; while it is refreshed its Refresh icon turns, as the panel's does,
+   unless motion is to be reduced. */
+.cl-market-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.cl-plugin[aria-busy="true"] .cl-market-refresh > .codicon {
+  color: var(--vscode-progressBar-background);
+  animation: spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-plugin[aria-busy="true"] .cl-market-refresh > .codicon {
+    animation: none;
+  }
+}
 
 /* The mark before a box's title, as the panel puts it there. */
 .cl-caution {

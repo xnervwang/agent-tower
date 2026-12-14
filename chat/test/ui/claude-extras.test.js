@@ -1292,7 +1292,7 @@ test('a marketplace is added from the Marketplaces tab and removed after the pan
   const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'r');
   assert.equal(byClass(row, 'cl-market-source').textContent, 'GitHub: owner/repo');
   assert.equal(byClass(row, 'cl-source-link').href, 'https://github.com/owner/repo');
-  const rm = byClass(p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'm'), 'cl-icon-btn');
+  const rm = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === 'm').querySelectorAll('.cl-icon-btn').find((b) => b.getAttribute('aria-label') === 'Remove marketplace m');
   rm.fire('click');
   assert.equal(p.ops().slice(-1)[0].kind, 'pluginList', 'the installed plugins are read first');
   p.answer({ ok: true, data });
@@ -1315,8 +1315,69 @@ test('the marketplace Agent Tower\'s work plan plugin comes from has no Remove, 
   assert.deepEqual(X.pluginTabs(data).marketplaces.map((m) => [m.id, m.keeps]), [['agent-tower', true], ['m', false]]);
   const p = openWith('plugins', data);
   byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
-  const removes = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === id).querySelectorAll('.cl-icon-btn').length;
+  const removes = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === id).querySelectorAll('.cl-icon-btn').filter((b) => /^Remove marketplace /.test(b.getAttribute('aria-label') || '')).length;
   assert.deepEqual([removes('agent-tower'), removes('m')], [0, 1]);
   const lost = X.pluginTabs({ installed: [{ ...plan, errors: ['x'], errorDetails: [{ type: 'marketplace-not-found', marketplace: 'agent-tower', registrationHidden: 'source' }] }] }).installed[0];
   assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => b.label), ['Add marketplace again', 'Disable', 'Uninstall', 'Copy error']);
+});
+
+/* ---------- refreshing a marketplace ---------- */
+
+const REFRESH_DATA = { installed: [{ id: 'agent-work-plan@agent-tower', name: 'agent-work-plan', marketplace: 'agent-tower', scope: 'user', enabled: true, workPlan: true }],
+  marketplaces: [{ name: 'agent-tower', source: 'directory', path: '/t' }, { name: 'm', source: 'directory', path: '/m' }], available: [] };
+const marketRow = (p, id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === id);
+const refreshOf = (p, id) => byClass(marketRow(p, id), 'cl-market-refresh');
+const marketsTab = (p) => byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+
+test('each marketplace has Refresh before Remove, as the panel has it; a click asks the engine to refresh it and the row is busy meanwhile', () => {
+  const p = openWith('plugins', REFRESH_DATA);
+  marketsTab(p);
+  assert.deepEqual(marketRow(p, 'm').querySelectorAll('.cl-icon-btn').map((b) => [b.title, b.getAttribute('aria-label')]),
+    [['Refresh marketplace', 'Refresh marketplace m'], ['Remove marketplace', 'Remove marketplace m']]);
+  assert.ok(refreshOf(p, 'agent-tower'), 'the work plan plugin\'s marketplace can be refreshed, though not removed');
+  assert.ok(refreshOf(p, 'm').querySelector('.codicon-refresh'));
+  refreshOf(p, 'm').fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'marketRefresh', name: 'm' });
+  assert.deepEqual([marketRow(p, 'm').getAttribute('aria-busy'), refreshOf(p, 'm').getAttribute('aria-label')], ['true', 'Refreshing marketplace m']);
+  assert.equal(marketRow(p, 'agent-tower').getAttribute('aria-busy'), null, 'only the row being refreshed');
+  refreshOf(p, 'm').fire('click');
+  assert.equal(p.ops().filter((o) => o.kind === 'marketRefresh').length, 1, 'a second click while it is refreshed asks nothing more');
+});
+
+test('a refreshed marketplace\'s answer is taken as the other plugin changes\' are: the list it read back, the reload, then the plugins listed again', async () => {
+  const p = openWith('plugins', REFRESH_DATA);
+  marketsTab(p);
+  refreshOf(p, 'm').fire('click');
+  const again = () => p.posted.filter((m) => m.type === 'claudeDialog' && m.kind === 'plugins' && m.again).length;
+  const before = again();
+  p.answer({ ok: true, data: { ...REFRESH_DATA, marketplaces: [...REFRESH_DATA.marketplaces, { name: 'n', source: 'directory', path: '/n' }], reload: { told: 1, failed: 0 } } });
+  await settle();
+  assert.equal(again(), before + 1, 'the plugins are listed again');
+  assert.ok(marketRow(p, 'n'), 'with what the engine read back');
+  assert.deepEqual([marketRow(p, 'm').getAttribute('aria-busy'), refreshOf(p, 'm').getAttribute('aria-label')], [null, 'Refresh marketplace m'], 'the button is back');
+  /* A session that could not load the plugins again says so, as after any other change. */
+  refreshOf(p, 'm').fire('click');
+  p.answer({ ok: true, data: { ...REFRESH_DATA, reload: { told: 1, failed: 1 } } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Reload plugins');
+});
+
+test('a refresh that fails says why in the engine\'s words, lists the plugins again, and gives the button back', async () => {
+  const p = openWith('plugins', REFRESH_DATA);
+  marketsTab(p);
+  refreshOf(p, 'm').fire('click');
+  p.answer({ ok: false, error: { message: 'This marketplace is no longer added. The list was out of date.\nMarketplace \'m\' not found', code: 'not_configured' } });
+  await settle();
+  assert.deepEqual([byClass(p.box(), 'cl-subtitle').textContent, byClass(p.box(), 'cl-submessage').textContent], ['This marketplace is no longer added.', 'The list was out of date.']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((b) => b.textContent), ['Refresh list', 'Copy error', 'Close']);
+  assert.equal(p.ops().slice(-1)[0].kind, 'pluginList', 'the plugins are listed again');
+  assert.deepEqual([marketRow(p, 'm').getAttribute('aria-busy'), refreshOf(p, 'm').getAttribute('aria-label')], [null, 'Refresh marketplace m']);
+  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'copy').map((m) => m.text), ['This marketplace is no longer added. The list was out of date.\nMarketplace \'m\' not found']);
+  p.box().querySelectorAll('.cl-subbutton').find((b) => b.textContent === 'Close').fire('click');
+  refreshOf(p, 'm').fire('click');
+  p.answer({ ok: false, error: { message: 'This marketplace can\'t be refreshed here. Your organization provides it.\nmanaged', code: 'managed' } });
+  await settle();
+  assert.deepEqual([byClass(p.box(), 'cl-subtitle').textContent, byClass(p.box(), 'cl-submessage').textContent], ['This marketplace can\'t be refreshed here.', 'Your organization provides it.']);
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((b) => b.textContent), ['Copy error', 'Close']);
 });

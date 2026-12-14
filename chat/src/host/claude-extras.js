@@ -21,10 +21,10 @@
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list;
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
  *     a plugin installed for a scope, uninstalled with or without its data, turned on or off, listed with the size of one
- *     plugin's data, a marketplace added or removed, the programs told to load their plugins again, and this
+ *     plugin's data, a marketplace added, removed or refreshed, the programs told to load their plugins again, and this
  *     conversation's program restarted (the engine's installPlugin, uninstallPlugin, setPluginEnabled, listPlugins,
- *     addMarketplace, removeMarketplace, reloadPlugins and the conversation's restartProgram); a sandbox setting
- *     (setSandboxSetting) and a skill's state (setSkillState); a hook added, changed or removed (editHook), a permission
+ *     addMarketplace, removeMarketplace, refreshMarketplace, reloadPlugins and the conversation's restartProgram); a
+ *     sandbox setting (setSandboxSetting) and a skill's state (setSkillState); a hook added, changed or removed (editHook), a permission
  *     rule added or removed (addPermissionRules, removePermissionRule), a memory switch (setMemorySetting), a memory read,
  *     written or deleted (readMemoryFile, writeMemoryFile, deleteMemoryFile), a memory or a CLAUDE.md shown in the
  *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
@@ -285,6 +285,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'pluginReload': return need('reloadPlugins').reloadPlugins();
       case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...where });
       case 'marketRemove': return need('removeMarketplace').removeMarketplace({ name: str(m.name, 200), ...where });
+      case 'marketRefresh': return need('refreshMarketplace').refreshMarketplace({ name: str(m.name, 200), ...where });
       case 'mcpStatus': {
         /* The servers alone (mcpStatus), which does not start the program; an engine without it gives them with Status. */
         const r = has('mcpStatus') ? await conv.mcpStatus() : (own('statusInfo'), await conv.statusInfo());
@@ -341,7 +342,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       default: throw Object.assign(new Error('Not a change this dialog makes.'), { code: 'invalid' });
     }
   }
-  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'mcpStatus',
+  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen']);
   /* A row of the Memory dialog as the page sends it back: a copy of its plain fields. */

@@ -484,6 +484,31 @@ test('a hook edit\'s refusal opens only a settings file, the servers are read wi
   s.extras.dispose();
 });
 
+test('a marketplace is refreshed through the engine, its answer and its refusal handed to the page as they came', async () => {
+  const s = setup();
+  const calls = [];
+  const answer = { installed: [], marketplaces: [{ name: 'm' }], reload: { told: 1, failed: 0 } };
+  s.engine.refreshMarketplace = async (o) => {
+    calls.push(o);
+    if (o.name === 'gone') throw Object.assign(new Error('This marketplace is no longer added. The list was out of date.\nnot found'), { code: 'not_configured' });
+    return answer;
+  };
+  s.chat.onMessage({ type: 'claudeOp', seq: 1, kind: 'marketRefresh', name: 'm' });
+  s.chat.onMessage({ type: 'claudeOp', seq: 2, kind: 'marketRefresh', name: 'gone' });
+  await settle();
+  const done = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
+  assert.deepEqual(done[0], { type: 'claudeOpDone', seq: 1, kind: 'marketRefresh', ok: true, data: answer });
+  assert.deepEqual([done[1].ok, done[1].error.code, done[1].error.message], [false, 'not_configured', 'This marketplace is no longer added. The list was out of date.\nnot found']);
+  const where = { cwd: '/w', channel: 'Work', conversation: s.conversation.id };
+  assert.deepEqual(calls, [{ name: 'm', ...where }, { name: 'gone', ...where }]);
+  delete s.engine.refreshMarketplace;
+  s.chat.onMessage({ type: 'claudeOp', seq: 3, kind: 'marketRefresh', name: 'm' });
+  await settle();
+  const late = s.posted('claudeOpDone').find((m) => m.seq === 3);
+  assert.deepEqual([late.ok, late.error.code], [false, 'unavailable'], 'an engine without the call says so');
+  s.extras.dispose();
+});
+
 test('the window\'s conversation, behind the model choice, has the settings dialogs\' calls and the servers\' own read', () => {
   const { withModelChoice } = require('../../src/host/model-choice');
   const c = createFakeConversation();
