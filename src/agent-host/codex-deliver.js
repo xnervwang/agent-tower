@@ -24,8 +24,9 @@
  *                       conversation says whether Codex keeps a thread of it (`hasThread` true or false, its
  *                       hasThread()), that decides. Otherwise it has no title (`named` false; not known counts as named),
  *                       no message or reply time, and `kept()` says nothing of Codex keeping it (a message among its
- *                       events, or Codex listing it): a title alone cannot tell, since one whose first message was only
- *                       an image has none; false for another engine's
+ *                       events, or Codex listing it): a title alone cannot tell, since Codex gives one whose first
+ *                       message was only a file it mentions, with no words, no preview and no name, and a sub-agent
+ *                       none either; false for another engine's
  *   unstartedRecord(rec) the same for a conversation the host has open, from its record (host.js), whose events, its
  *                       history first, take the place of the title
  *

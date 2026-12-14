@@ -7,8 +7,8 @@
  * A window's Codex source tells a Codex conversation that has had no message yet (and so takes none from another
  * conversation, src/agent-host/codex-deliver.js unstarted) by whether Codex keeps a thread of it, as the conversation
  * says itself (hasThread()), as a new tab of Codex's own extension is told by having no thread: not by its title, which
- * one whose first message was only an image does not have, nor by Codex listing it, which Codex does not for one in a
- * folder that is not one of the window's. Against the stand-in app-server of test/fake-codex-app-server.js and the
+ * one whose first message was only a file it mentions, with no words, does not have (Codex gives it no preview), nor by
+ * Codex listing it, which Codex does not for one in a folder that is not one of the window's. Against the stand-in app-server of test/fake-codex-app-server.js and the
  * window's Codex source (chat/src/host/engine-source.js).
  */
 const path = require('path');
@@ -65,8 +65,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const vscode = { Uri: { file: (fsPath) => ({ fsPath }) }, extensions: { getExtension: () => undefined }, workspace: { isTrusted: true },
       window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } };
     const sent = [];
-    /* Opened from Codex's records in a folder that is not one of the window's: its first message was only an image, so
-       Codex gives it no preview and the window no title, and no message went to it here. */
+    /* Opened from Codex's records in a folder that is not one of the window's: its first message was only a file it
+       mentions, with no words, so Codex gives it no preview and the window no title, and no message went to it here. */
     const snap = { sessionId: X, title: 'New conversation', named: false, cwd: '/elsewhere', activity: 'stopped', lastUserAt: 0, lastReplyAt: 0 };
     let thread = true;
     const conv = { runsUnasked: () => false, hasThread: () => thread };
