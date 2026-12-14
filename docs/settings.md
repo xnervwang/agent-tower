@@ -143,6 +143,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Codex Settings** | yes | `/settings` in a Codex conversation; **Settings** in Codex's part of Account & usage in the session list | [Chat pages](chat.md#commands) |
 | **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
 | **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
+| **Cycle Codex Speed** | yes | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in an editor | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in a chat tab | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |

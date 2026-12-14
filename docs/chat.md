@@ -100,6 +100,11 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | `/status` | The conversation's ID, the context left and the account's rate limits with their reset times, as Codex's `/status` shows them. Rate limits are only there with a ChatGPT sign-in |
 | `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. **Submit** asks once more, then sends the report and this conversation to OpenAI. **Save locally…** keeps the same report in a ZIP file and sends nothing |
 | `/settings`, `/mcp` | Open Codex Settings, and list Codex's MCP servers in an output channel |
+| `/fast`, `/ultrafast`, **Speed** in the model list | With a ChatGPT or Amazon Bedrock sign-in, the speeds Codex offers the model. Picking one writes it to Codex's config.toml, and the open conversations use it from their next turn; picking it again goes back to standard speed |
+| `/persistent` | Persistent mode, while Codex offers a model with the Persistent effort: the conversation moves to such a model, on that effort |
+| A banner over the message box | The conversation's model is retiring. **Switch now** moves the conversation to the model Codex names in its place |
+| A suggestion card | A connector or plugin Codex suggests, with why. Its button opens the page where you connect or install it; **Continue** tells Codex you did, **Not now** that you did not |
+| **Usage & billing** in Codex Settings | With a ChatGPT sign-in, what each limit has left and when it resets, the plan with **View plans**, the credits, the usage resets with **Use reset**, and Codex's token counts. The charts and histories of ChatGPT's website are not here |
 
 With `agentTower.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
@@ -202,9 +207,10 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |
-| **Codex Settings** | Opens Codex's own settings in a tab: config.toml, Codex instructions (AGENTS.md) and memories, MCP servers, hooks and plugins. A change is written to Codex's own configuration, so it also holds in Codex's panel and terminal |
+| **Codex Settings** | Opens Codex's own settings in a tab: config.toml, Codex instructions (AGENTS.md) and memories, MCP servers, hooks, plugins and, with a ChatGPT sign-in, Usage & billing. A change is written to Codex's own configuration, so it also holds in Codex's panel and terminal |
 | **Open Codex config.toml** | Opens Codex's config.toml in the editor, creating it empty when it does not exist |
 | **Log Out of Codex** | Signs Codex out of its account after asking **Log out?** |
+| **Cycle Codex Speed** | Switches Codex to its next speed: Standard, then each speed the model offers, such as Fast and Ultrafast, then Standard again. Only with a ChatGPT or Amazon Bedrock sign-in |
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
