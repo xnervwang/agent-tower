@@ -113,8 +113,11 @@ async function open({ exe, profile, env, playwright, log, size = '1600x1000', tr
 
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame
    with `selector` may be one the user cannot see. When the editor area shows more than one such page, as chat tabs in
-   two editor groups do, the one in the active group is taken; otherwise the first one on screen. */
-async function frameWith(page, selector, ms = 30000) {
+   two editor groups do, the one in the active group is taken; otherwise the first one on screen. With `conversation`,
+   only the chat page of that conversation (its body's data-conversation) counts: after a reload the pages of two
+   groups load in no set order, and the first one on screen may be the other group's while the one wanted still loads. */
+async function frameWith(page, selector, ms = 30000, conversation = '') {
+  const own = conversation ? `body[data-conversation=${JSON.stringify(String(conversation))}]` : '';
   const placed = async (f) => {
     let top = f;
     while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
@@ -130,6 +133,7 @@ async function frameWith(page, selector, ms = 30000) {
     for (const f of page.frames()) {
       try {
         if (!(await f.$(selector))) continue;
+        if (own && !(await f.$(own))) continue;
         const p = await placed(f);
         if (p.shown) found.push({ f, box: p.box });
       } catch (_) { /* detached */ }

@@ -63,7 +63,9 @@ async function run(t) {
   const pageOf = async (id) => {
     await until(async () => ((await chatUris()) || []).includes(`agenttowerchat-session:/${id}`) || null, 30000);
     await front(`agenttowerchat-session:/${id}`);
-    return frameWith(page, '#input', 30000);
+    /* The page of `id` itself: an earlier step's chat tab may be in front of the other editor group, and its page may
+       load before this one after a reload. */
+    return frameWith(page, '#input', 30000, id);
   };
   const held = async (id) => {
     const list = (await askHost('conversations', { d }).catch(() => null)) || [];
@@ -89,12 +91,12 @@ async function run(t) {
   check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, after a reload the chat pages use the conversation host');
 
   // H2. A conversation stops at a permission request, and the window reloads.
+  const known = (await chatUris()) || [];
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  await sleep(1500);
-  let f = await frameWith(page, '#input', 30000);
-  const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
-  check(!!id, 'a new conversation opens in a chat tab', id);
-  if (!id) { await setting('agentTower.chat.runInBackground', false); await reloaded(); return; }
+  const id = await until(async () => { const x = await inFront(); return x && !known.includes(`agenttowerchat-session:/${x}`) ? x : null; }, 15000) || '';
+  let f = id ? await frameWith(page, '#input', 30000, id) : null;
+  check(!!id && !!f, 'a new conversation opens in a chat tab', id);
+  if (!id || !f) { await setting('agentTower.chat.runInBackground', false); await reloaded(); return; }
   await f.fill('#input', FIRST);
   await f.press('#input', 'Enter');
   check(!!await until(() => f.$('button[data-decision="allowOnce"]'), 30000), 'its turn stops at a permission request');
