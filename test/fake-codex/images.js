@@ -10,7 +10,8 @@
  *   { threads: { <id>: [turn] }, noTurnsList?: true }
  *
  *   turn/start          a message with an image starts a turn that reports the message as Codex 0.177 does, live
- *                       (item/started, then item/completed, with the input as it was sent and each image's detail),
+ *                       (item/started, then item/completed, with the input as it was sent, each image's detail and the
+ *                       request's clientUserMessageId as its clientId),
  *                       and replies; the turn is kept in the file
  *   thread/turns/list   the thread's turns, oldest first; with noTurnsList, the error of an app-server that has none
  *   thread/read         with includeTurns, the thread with its turns
@@ -44,7 +45,7 @@ function handle(method, params, fake) {
     const input = Array.isArray(params.input) ? params.input : [];
     if (!input.some((c) => c && (c.type === 'image' || c.type === 'localImage'))) return false;
     const turnId = `turn-${fake.uuid()}`;
-    const user = { type: 'userMessage', id: `u-${turnId}`, clientId: null, content: input.map(echoed) };
+    const user = { type: 'userMessage', id: `u-${turnId}`, clientId: params.clientUserMessageId || null, content: input.map(echoed) };
     const reply = { type: 'agentMessage', id: `m-${turnId}`, text: 'Seen.', phase: 'final_answer' };
     fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     setImmediate(() => {
