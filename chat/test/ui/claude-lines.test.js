@@ -123,3 +123,15 @@ test("a Claude Code conversation's modes are Claude Code's four, each with its l
   assert.deepEqual(C.claudeModes([{ value: 'other', name: 'Other mode' }], 'other'), [{ value: 'other', name: 'Other mode' }], 'a mode it does not know keeps its name');
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
+
+test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography", () => {
+  const vm = require('../../src/ui/view-model');
+  const run = (engine, modelId) => {
+    const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
+      { type: 'usage', input: 10, output: 5, contextUsed: 15, contextWindow: 1000, costUsd: 0.1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 14000 }], vm.initialState(), 14000);
+    return s.items.find((it) => it.kind === 'figures').text;
+  };
+  assert.equal(run('claude', 'claude/claude-opus-5-5'), '13s · ctx 2% · cost $0.100 · opus-5-5 medium');
+  assert.equal(run('claude', 'claude/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.100 · sonnet-5-5 medium');
+  assert.equal(run('opencode', 'amazon-bedrock/global.anthropic.claude-sonnet-5-5'), '13s · ctx 2% · cost $0.10 · claude-sonnet-5-5 (Global) medium', 'other agents keep theirs');
+});

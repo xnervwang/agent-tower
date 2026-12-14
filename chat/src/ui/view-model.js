@@ -386,12 +386,17 @@ function contextPct(used, window) {
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. */
-function figuresText(f) {
+/* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
+   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
+   geography after it, "opus-5-5 medium". */
+function figuresText(f, engine) {
+  const cc = engine === 'claude';
   const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
-  if (f.costUsd != null) parts.push(`cost ${fmtCost(f.costUsd)}`);
-  if (f.model) parts.push(f.effort ? `${f.model} ${f.effort}` : f.model);
+  if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
+  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  if (model) parts.push(f.effort ? `${model} ${f.effort}` : model);
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -741,7 +746,7 @@ function endTurn(s, ev, at) {
     effort: turn.effort || '',
     reason: ev.reason || 'endTurn',
   };
-  figures.text = figuresText(figures);
+  figures.text = figuresText(figures, s.engine);
   if (quietTurn(s, turn.id)) figures.quiet = true;
   const hookRuns = hookRunsOf(ev.hookRuns);
   if (hookRuns.length) figures.hookRuns = hookRuns;
