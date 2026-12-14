@@ -102,6 +102,11 @@
  * full that applies another (get_settings) has run into the same before its first turn says so. While no program
  * runs, the replay goes by the transcript's record of the refusal (history.js restrictionOf).
  *
+ * What the program tells the user rather than the model (an informational message, mapper.js `notice`) goes to the log;
+ * the line of one Claude Code's panel shows goes to the chat page too, once the conversation shows anything (the panel's
+ * few shown anytime, at once). The program says it refused the model as it starts on the turn's message, before it
+ * replays that message: the line follows the message, as the panel shows it after the message it sent.
+ *
  * As a turn run here ends, the figures under its reply go to `figures` (keepFigure()): the uuid of the turn's last reply,
  * the context and window its usage reports, what the turn cost, and the conversation's cost so far, which is what the
  * transcript had when the program started and what each turn here cost since, as a page adds them up. The history is
@@ -620,8 +625,17 @@ function createConversation(opts) {
     if (s.title !== conv.title) emit({ type: 'title', title: s.title });
   };
 
+  /* The lines the program gave as it started on the turn's message before that message showed, which follow it. */
+  let linesAfter = [];
+  const lineUp = () => { const held = linesAfter; linesAfter = []; for (const l of held) emit(l); };
+  /* Whether the conversation shows anything yet: a turn, a message on its way, or the transcript it was opened with. */
+  const showsAnything = () => shownTurns.size > 0 || !!current || inbox.size > 0 || (existing && opts.unsent !== true);
+  const messageToShow = () => !!current && [...inbox.values()].some((e) => e.turn === current && !e.shown);
+
   const emit = (ev) => {
     if (!ev) return;
+    /* A turn that ends before its message showed still shows the lines that waited for it. */
+    if (ev.type === 'turnEnd' && linesAfter.length) lineUp();
     /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
     if (ev.type === 'turnStart') { if (!replaying) markModel(ev); unwindowed = null; }
     if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = withMillionMark(ev.model, modelName(pickNow()));
@@ -630,8 +644,14 @@ function createConversation(opts) {
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
-    /* The program's warnings (`notice`, mapper.js) go to the log, not to the chat page. */
-    if (ev.type === 'notice') { try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ } return; }
+    /* What the program tells the user (`notice`, mapper.js) goes to the log, and its line, when it has one, to the page. */
+    if (ev.type === 'notice') {
+      try { if (ctx.log) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }
+      if (!ev.line || !(ev.anytime || showsAnything())) return;
+      if (ev.onStart && messageToShow()) linesAfter.push(ev.line);
+      else emit(ev.line);
+      return;
+    }
     if (ev.type === 'userMessage' && !ev.synthetic) conv.lastUserAt = ev.at || now();
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
@@ -658,6 +678,7 @@ function createConversation(opts) {
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
     for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
+    if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
   };
 

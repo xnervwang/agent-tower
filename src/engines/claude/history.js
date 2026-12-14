@@ -46,7 +46,10 @@
  *
  * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
  * of a declined or stopped call, a local command's output as a line in its command's turn, a message a hook blocked as a
- * turn of its own, and a compaction with its trigger and size, put after the /compact that asked for it.
+ * turn of its own, and a compaction with its trigger and size, put after the /compact that asked for it. The line of an
+ * informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while the
+ * program ran: the refusal of a model the program started on a message with, which the transcript has before that
+ * message, follows the message, and the refusal of a switch made once a turn was over comes after that turn.
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
@@ -64,7 +67,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -162,7 +165,8 @@ const bareName = (m) => String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '')
  * The model the program ran on in place of `pick`, the model the conversation runs on, as transcript `file` last
  * recorded it: the effective model of its newest modelRestriction record (the program writes one where the
  * organization's settings refused the model it was started with or switched to), when that record refused `pick`
- * and no reply after it was asked of `pick` itself (its requestedModel); '' otherwise. The last RESTRICTION_SCAN_MAX
+ * and no reply after it was asked of `pick` itself (its requestedModel); '' otherwise. A refused switch to another
+ * model left the program on the model it ran on, so the records before it are looked at. The last RESTRICTION_SCAN_MAX
  * bytes are read.
  */
 async function restrictionOf(file, pick) {
@@ -187,6 +191,7 @@ async function restrictionOf(file, pick) {
       const m = r && r.modelRestriction;
       if (!m || typeof m.effectiveModel !== 'string' || !m.effectiveModel) return true;
       if (bareName(m.requestedModel) === want) found = m.effectiveModel;
+      else if (m.at === 'switch') return true;
       return false;
     });
     return found;
@@ -499,6 +504,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* Messages nobody typed that came once the turn before them was over, waiting for the model's answer to begin a
      turn: [{ ev, at, offset, origin }]. */
   let held = [];
+  /* The lines of informational records the program wrote as it started on a message, waiting for that message. */
+  let waiting = [];
+  const lineUp = () => { for (const l of waiting) out.push(l); waiting = []; };
   /* The Claude Code folder the transcript is in (<folder>/projects/<project>/<session>.jsonl). */
   const dir = path.dirname(path.dirname(path.dirname(file)));
   /* A subagent's title by its agent id, from the metadata beside its transcript. */
@@ -609,8 +617,18 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           release();
           start(at, offset, '');
           out.push(ev);
+          lineUp();
           lastAt = at;
           end('endTurn', at);
+        } else {
+          const line = noticeLine(r, { at });
+          const when = line ? restrictionAt(r) : '';
+          if (when === 'start') waiting.push(line);
+          else if (line) {
+            flushCompaction();
+            if (when === 'switch' && open && answered && !working) end('endTurn', lastAt);
+            out.push(line);
+          }
         }
       }
       continue;
@@ -657,6 +675,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const ide = ideContextOf(contentOf(r));
       if (ide.length || images.length) ev.attachments = [...ide, ...images];
       out.push(ev);
+      lineUp();
       if (compacted) { out.push(compacted); compaction = null; }
       continue;
     }
@@ -681,7 +700,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       start(last.at, last.offset, last.origin);
       for (const h of held) out.push(h.ev);
       held = [];
-    } else if (!open) start(at, offset, '', true);
+      lineUp();
+    } else if (!open) { start(at, offset, '', true); lineUp(); }
     if (r.type === 'assistant') {
       const m = r.message || {};
       const model = typeof m.model === 'string' ? m.model : '';
@@ -744,6 +764,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
   }
   flushCompaction();
+  lineUp();
   end();
   release();
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id });
