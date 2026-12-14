@@ -27,7 +27,8 @@ conversation, whose session id keeps its case (src/steward-keys.js, the same pat
 another agent's conversation too: a key of "stewards", the lead, "was", "pending.to" and "tell.from" of a lead entry,
 and the steward of a ticket may each be either form. A version 4 table, which names only Claude Code stewards, reads as
 it always did. "paths" gives the plan file of each other agent's conversation, as the panel recorded it when the
-conversation was ticked; these hooks cannot ask Agent Plus where it is.
+conversation was ticked; these hooks cannot ask Agent Plus where it is. A table Agent Plus writes, while Claude Code Plus
+is not installed, has a path for each Claude Code conversation too (plan_path()).
 
 A Windows file name cannot hold a colon, so a file kept for a conversation or a steward is named by file_name(key): a
 bare id as it is, and any other key with its colon made "__". A source id has no underscore, so the first "__" is
@@ -35,7 +36,8 @@ where the two parts meet; no key is ever read back from a file name.
 
 These modules are copied into every agent's plugin (Codex Plus and OpenCode Agent Plus call the supervisor functions
 too), so a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and
-the table is read from Claude Code Plus's data directory (claude_data_dir()) wherever the caller runs.
+the table is read from the same folder (claude_data_dir(), supervisors_dir()) wherever the caller runs: Claude Code
+Plus's data directory, or Agent Plus's supervisors folder while Claude Code Plus is not installed.
 """
 import json
 import os
@@ -70,9 +72,35 @@ TICKET_SECONDS = 30 * 60
 
 
 def claude_data_dir():
-    """Claude Code Plus's plugin data directory, where stewards.json and the relay folder are. Every agent's scripts
-    find it with claude_data.folder() on every call, since the folder can move while a script runs."""
-    return claude_data.folder()
+    """The folder of stewards.json and the relay folder: Claude Code Plus's plugin data directory, or Agent Plus's
+    supervisors folder while Agent Plus keeps the table (claude_data.supervisors()). Every agent's scripts find it on
+    every call, since the folder can move while a script runs."""
+    return claude_data.supervisors()
+
+
+def supervisors_dir(data=None):
+    """claude_data.supervisors(data): the folder of the table, given `data`, the plugin data folder a Claude Code
+    script was given."""
+    return claude_data.supervisors(data)
+
+
+def claude_plans(data=None):
+    """claude_data.claude_plans(data): the folder of Claude Code's plans."""
+    return claude_data.claude_plans(data)
+
+
+def plan_path(table, key, plans):
+    """The plan file of conversation `key`: where the table recorded it, else for a Claude Code conversation its plan in
+    `plans`, the folder of Claude Code's plans; "" for another agent's conversation the table has no path for. Agent
+    Plus records the path of every conversation it puts on a list; Claude Code Plus records one only for other agents'
+    conversations, whose plans it cannot find otherwise."""
+    k = managed_id(key)
+    if not k:
+        return ""
+    found = next((t["paths"][k] for t in (table or {}).values() if t.get("paths", {}).get(k)), "")
+    if found or is_other(k):
+        return found
+    return os.path.join(plans, k + ".json")
 
 
 def parse(key):
@@ -133,8 +161,7 @@ def label_of(key):
 
 def plan_file_ok(key, path):
     p = parse(key)
-    return bool(p) and p[0] != CLAUDE and isinstance(path, str) and os.path.isabs(path) \
-        and os.path.basename(path) == p[1] + ".json"
+    return bool(p) and isinstance(path, str) and os.path.isabs(path) and os.path.basename(path) == p[1] + ".json"
 
 
 def _ids(value, not_):
@@ -402,7 +429,7 @@ def open_windows(directory):
 
 def shown(found, sid):
     """True when a window in `found` shows `sid`."""
-    return any(sid in [str(s).lower() for s in listed(w.get("sessions"))] for w in found)
+    return any(str(sid).lower() in [str(s).lower() for s in listed(w.get("sessions"))] for w in found)
 
 
 def on_list(table, steward, key):

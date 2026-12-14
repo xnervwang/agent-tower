@@ -94,27 +94,29 @@ const rawReasoningEvent = (item, at) => {
   return text ? other('reasoning', 'Raw reasoning', at, { id: `reasoning:${item.id}`, status: 'done', text: clip(text) }) : null;
 };
 
-/* The files a unified diff touches and its added and removed lines. */
+/* The files a git diff touches, each as { path, kind: 'add' | 'delete' | 'update', added, removed }: the shape a
+   replay gives from the turn's file changes (src/engines/codex/items.js turnChangesOf). */
 function diffFiles(diff) {
   const files = [];
   let cur = null;
+  let inHunk = false;
   for (const line of String(diff || '').split('\n')) {
     const head = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
-    if (head) { cur = { path: head[2], added: 0, removed: 0 }; files.push(cur); continue; }
-    if (!cur || line.startsWith('+++ ') || line.startsWith('--- ')) continue;
+    if (head) { cur = { path: head[2], kind: 'update', added: 0, removed: 0 }; files.push(cur); inHunk = false; continue; }
+    if (!cur) continue;
+    if (line.startsWith('@@')) { inHunk = true; continue; }
+    if (!inHunk) {
+      if (line.startsWith('new file mode')) cur.kind = 'add';
+      else if (line.startsWith('deleted file mode')) cur.kind = 'delete';
+      continue;
+    }
     if (line.startsWith('+')) cur.added++;
     else if (line.startsWith('-')) cur.removed++;
   }
   return files;
 }
 
-function diffTitle(files) {
-  if (!files.length) return 'No changes in this turn';
-  const add = files.reduce((n, f) => n + f.added, 0);
-  const del = files.reduce((n, f) => n + f.removed, 0);
-  const what = files.length === 1 ? files[0].path.split('/').pop() : `${files.length} files`;
-  return `Changed ${what} (+${add} -${del})`;
-}
+const { diffTitleOf: diffTitle } = require('./items');
 
 const HOOK_STATUS = { completed: 'done', stopped: 'done', failed: 'failed', blocked: 'failed', running: 'running' };
 /* Output a hook gives on every turn: context it adds for the model, and a Stop hook's feedback, which Codex also
@@ -156,7 +158,12 @@ function createTracker() {
   const warned = new Set();
   const diffs = new Map();
 
-  function item(it, phase, at) {
+  /* A review's one row, its text the prompt Codex wrote for it. */
+  const reviewRow = (kind, r, at, status) => other(kind, r.hint ? `Code review: ${r.hint}` : 'Code review', at,
+    { id: r.id, status, text: r.prompt ? clip(r.prompt) : undefined });
+
+  /* `more.prompt` is the review's prompt when a replay knows it before the review's start. */
+  function item(it, phase, at, more = {}) {
     if (!it || typeof it !== 'object' || !it.id) return [];
     switch (it.type) {
       case 'plan':
@@ -166,15 +173,15 @@ function createTracker() {
       case 'enteredReviewMode': {
         const id = `review:${it.id}`;
         if (review && review.id === id) return [];
-        review = { id, hint: lineOf(it.review) };
-        return [other('enteredReviewMode', review.hint ? `Code review: ${review.hint}` : 'Code review', at, { id, status: 'running' })];
+        review = { id, hint: lineOf(it.review), prompt: more && typeof more.prompt === 'string' ? more.prompt.trim() : '' };
+        return [reviewRow('enteredReviewMode', review, at, 'running')];
       }
       case 'exitedReviewMode': {
         if (exited.has(String(it.id))) return [];
         exited.add(String(it.id));
-        const r = review || { id: `review:${it.id}`, hint: '' };
+        const r = review || { id: `review:${it.id}`, hint: '', prompt: '' };
         review = null;
-        return [other('exitedReviewMode', r.hint ? `Code review: ${r.hint}` : 'Code review', at, { id: r.id, status: 'done' })];
+        return [reviewRow('exitedReviewMode', r, at, 'done')];
       }
       case 'functionCallOutput': {
         const name = [it.namespace, it.name].filter(Boolean).join('_') || 'tool';
@@ -186,6 +193,16 @@ function createTracker() {
       default:
         return [unknownItem(it, phase, at)];
     }
+  }
+
+  /* The prompt Codex wrote for the review under way, which comes live as the user's message of the review's own turn,
+     after the review's start: that row again, with the prompt as its text. Codex's own page shows the prompt as the
+     user's message of the review. */
+  function reviewPrompt(text, at) {
+    const t = String(text || '').trim();
+    if (!review || review.prompt || !t) return [];
+    review.prompt = t;
+    return [reviewRow('enteredReviewMode', review, at, 'running')];
   }
 
   /* An agent message's questions for the user, answered by writing the next message. */
@@ -271,7 +288,7 @@ function createTracker() {
     }
   }
 
-  return { item, questions, notice, rawReasoning: rawReasoningEvent };
+  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent };
 }
 
 /*

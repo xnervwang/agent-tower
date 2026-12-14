@@ -33,7 +33,6 @@ import time
 
 from plan_common import (OPEN_STATES, STEWARD_NOTICES, TITLE_EVERY, children, listed, model_choice, model_name, open_tail,
                          read_model, read_title, utc_minute)
-import claude_data
 from messaging import is_message
 from proc_alive import alive
 import agent_states
@@ -316,22 +315,23 @@ def other_lines(key, directory, said):
 
 def peek(caller, key, said=False, data=None):
     """The text a supervisor gets about conversation `key` (another agent's key or a Claude Code session id). `data` is
-    Claude Code Plus's plugin data directory, steward_table.claude_data_dir() by default, where stewards.json and Claude
-    Code's plans are. `caller` is the key of the conversation asking, "" when it is not known; what is shown does not
-    depend on it."""
+    the plugin data directory a Claude Code script was given. The table is read from steward_table.supervisors_dir(data)
+    and a Claude Code conversation's plan is where the table recorded it, else in steward_table.claude_plans(data).
+    `caller` is the key of the conversation asking, "" when it is not known; what is shown does not depend on it."""
     k = steward_table.managed_id(key) if isinstance(key, str) else ""
     if not k:
         return 'Not done: %s is neither a Claude Code session id nor a key "<source id>:<session id>".' % (
             key if isinstance(key, str) and key else repr(key))
-    directory = claude_data.followed(data) if data else steward_table.claude_data_dir()
+    directory = steward_table.supervisors_dir(data)
     if steward_table.is_other(k):
         return "\n".join(other_lines(k, directory, said))
     records = records_of(k)
     path = transcript(k, [cwd for _, _, cwd in records])
     if said:
         return "\n".join(said_lines(user_said(path) if path else []))
-    plan = os.path.join(directory, k + ".json")
-    lines = [title_line(plan, steward_table.read(directory), k), "state: " + state_of(k, records)] + model_lines(plan) + ["plan:"]
+    table = steward_table.read(directory)
+    plan = steward_table.plan_path(table, k, steward_table.claude_plans(data))
+    lines = [title_line(plan, table, k), "state: " + state_of(k, records)] + model_lines(plan) + ["plan:"]
     lines += ["  " + line for line in plan_lines(plan)]
     lines += ["latest reply:", (latest_reply(path) if path else "") or "(none found)"]
     return "\n".join(lines)

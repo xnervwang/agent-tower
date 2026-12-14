@@ -9,7 +9,12 @@
  * its turns with thread/turns/list. So the thread comes from thread/read without its turns, and the turns, oldest first
  * and with every item, from thread/turns/list; an app-server that has no thread/turns/list, or that fails to page one
  * conversation's turns, is read the old way.
+ *
+ * The MCP servers' names that a replay's calls carry are read when a conversation opens (src/engines/codex/items.js); a
+ * reading still under way on the app-server is waited for, a few seconds at most, so that the replay names them as the
+ * live calls do.
  */
+const { waitMcpNames } = require('./items');
 
 /* Turns read in one page, and pages read at most: a conversation longer than that is replayed from its start. */
 const TURNS_PAGE = 100;
@@ -20,7 +25,13 @@ const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(St
 const oldServers = new WeakSet();
 
 /* The answer of thread/read with includeTurns for `id` on app-server `s`, as { thread } with its turns. */
-async function readWhole(s, id, { pages = TURN_PAGES } = {}) {
+async function readWhole(s, id, opts = {}) {
+  const r = await readTurns(s, id, opts);
+  await waitMcpNames(s);
+  return r;
+}
+
+async function readTurns(s, id, { pages = TURN_PAGES } = {}) {
   if (!oldServers.has(s)) {
     try {
       const turns = [];

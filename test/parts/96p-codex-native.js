@@ -56,10 +56,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('item/completed', { threadId: 'th', turnId: 'inner', item: { type: 'exitedReviewMode', id: 'x1', review: '- [P1] add subtracts' } });
     m.handle('item/completed', { threadId: 'th', turnId: 'inner', item: { type: 'agentMessage', id: 'r1', text: '- [P1] add subtracts' } });
     m.handle('turn/completed', { threadId: 'th', turn: { id: 'outer', status: 'completed' } });
-    eq(got.map((e) => (e.type === 'other' ? [e.kind, e.id, e.status, e.title] : [e.type, e.unsolicited === true])),
-      [['enteredReviewMode', 'review:e1', 'running', 'Code review: current changes'], ['turnStart', false], ['exitedReviewMode', 'review:e1', 'done', 'Code review: current changes'],
-        ['text', false], ['turnEnd', false]],
-      'a review is one row, running from its start to its end, though Codex gives the two different ids; its findings are the reply');
+    eq(got.map((e) => (e.type === 'other' ? [e.kind, e.id, e.status, e.title, e.text || ''] : [e.type, e.unsolicited === true])),
+      [['enteredReviewMode', 'review:e1', 'running', 'Code review: current changes', ''], ['turnStart', false],
+        ['enteredReviewMode', 'review:e1', 'running', 'Code review: current changes', 'Review the current code changes'],
+        ['exitedReviewMode', 'review:e1', 'done', 'Code review: current changes', 'Review the current code changes'], ['text', false], ['turnEnd', false]],
+      'a review is one row, running from its start to its end, though Codex gives the two different ids, with the prompt Codex wrote for it as its text once that comes; its findings are the reply');
   });
 
   await section('reasoning', async () => {
@@ -86,7 +87,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('turn/diff/updated', { threadId: 'th', turnId: 't1', diff: `${diff}diff --git a/b.js b/b.js\n--- a/b.js\n+++ b/b.js\n@@ -1 +1 @@\n-x\n+y\n` });
     eq(others(got), [['turn/diff/updated', 'diff:t1', 'done', 'Changed note.txt (+1 -0)'], ['turn/diff/updated', 'diff:t1', 'done', 'Changed 2 files (+2 -1)']],
       'the turn\'s diff is one row that follows it, and the same diff again adds nothing');
-    eq((got.filter((e) => e.type === 'other').pop() || {}).detail, { files: [{ path: 'note.txt', added: 1, removed: 0 }, { path: 'b.js', added: 1, removed: 1 }] }, 'with each file\'s lines added and removed');
+    eq((got.filter((e) => e.type === 'other').pop() || {}).detail, { files: [{ path: 'note.txt', kind: 'add', added: 1, removed: 0 }, { path: 'b.js', kind: 'update', added: 1, removed: 1 }] }, 'with each file\'s kind and lines added and removed');
 
     got.length = 0;
     const run = (over) => ({ id: 'run-1', eventName: 'userPromptSubmit', status: 'completed', entries: [], sourcePath: '/h/hooks.json', ...over });

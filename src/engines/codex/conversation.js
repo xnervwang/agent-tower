@@ -380,7 +380,7 @@ function createConversation(opts) {
     const key = String(item.id || '');
     if (method !== 'item/completed') return;
     const r = toolResultOf(item);
-    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: posMs(p.completedAtMs) || now() });
+    if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at: posMs(p.completedAtMs) || now(), ...(r.display ? { display: r.display } : {}) });
     noteGone(key);
     const c = left.get(key);
     if (c) { left.delete(key); emit(backgroundEvent(c, 'done')); }

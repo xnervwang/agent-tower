@@ -48,4 +48,6 @@ module.exports = [
   require('./waiting-marks'),
   /* Forking from a turn or before a message, and rewinding to before a message. */
   require('./branching'),
+  /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
+  require('./items'),
 ];
