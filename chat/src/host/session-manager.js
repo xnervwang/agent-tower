@@ -26,6 +26,7 @@ const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
    left-running.js); every other kind (a shell command, a Monitor) is a background command, 'command'. */
 const OWN_KINDS = new Set(['detached', 'worker', 'session']);
+const SHELL_KINDS = new Set(['shell', 'command']);
 /* How many ended claude --bg sessions and background subagents with a report a conversation keeps for its map. */
 const MAX_ENDED = 20;
 /* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
@@ -114,6 +115,9 @@ const failureOf = (err) => {
 function detailsOf(kind, ev) {
   if (kind === 'detached') return { command: text(ev.command), ...(text(ev.byWorker, 200) ? { byWorker: text(ev.byWorker, 200) } : {}) };
   if (kind === 'worker') return { command: text(ev.command), sessionId: text(ev.sessionId, 200), state: text(ev.state, 40) };
+  /* A background task other than a shell command (Claude Code's Monitor or workflow) keeps its kind, which the agent
+     map names. */
+  if (kind === 'command') return text(ev.kind, 40) && !SHELL_KINDS.has(ev.kind) ? { taskKind: text(ev.kind, 40) } : {};
   if (kind !== 'session') return {};
   const out = { state: text(ev.state, 40) };
   for (const k of ['detail', 'needs']) if (text(ev[k])) out[k] = text(ev[k]);
@@ -342,8 +346,12 @@ function createSessionManager(deps) {
           const title = String(ev.title || '') || (was ? was.title : '');
           /* One that ended and is started again (Claude Code's, once its own command ends) runs again. */
           const back = e.ended.delete(key);
-          if (was && was.title === title && !back) return;
-          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
+          /* Its tokens so far, where the engine counts them, and the file of its own transcript, where it names one. */
+          const tokens = num(ev.tokens) || (was ? num(was.tokens) : 0);
+          const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
+          if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript) return;
+          e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at, ...(tokens ? { tokens } : {}),
+            ...(transcript ? { transcript } : {}) });
         } else {
           e.over.delete(key);
           e.over.add(key);
@@ -353,10 +361,13 @@ function createSessionManager(deps) {
           /* A background subagent that handed back its report (Claude Code's) stays in the map, where its card shows
              the report. */
           const report = text(ev.summary, MAX_TEXT).trim();
+          /* Its tokens: the end's own count, else the last one it ran with; its transcript as it was named. */
+          const counted = num(ev.tokens) || (was ? num(was.tokens) : 0);
+          const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
           if (report) {
             keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
               since: was ? was.since : at, status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
-              ...(num(ev.tokens) ? { tokens: num(ev.tokens) } : {}) });
+              ...(counted ? { tokens: counted } : {}), ...(transcript ? { transcript } : {}) });
             break;
           }
           if (!had) return;

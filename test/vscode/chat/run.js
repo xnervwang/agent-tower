@@ -1375,9 +1375,9 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /\b\d+s\b/.test(subCard.text) && !/started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
               && /cannot stop one subagent on its own/.test(subCard.why),
-              'while it ran, the agent map\'s card for the subagent showed its start time and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
+              'while it ran, the agent map\'s card for the subagent showed how long it had run, as the Claude Code panel\'s does, and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
             if (!real) kinds = gapCi.fakeParents(p.agentHome);
             else try { kinds = JSON.parse(fs.readFileSync(path.join(p.agentHome, 'opencode-sessions.json'), 'utf8')).parents || {}; } catch (_) { /* none */ }
@@ -1954,8 +1954,17 @@ async function main() {
             // 3j. A selection in an editor: the page offers it, and it goes with the message.
             const gapBeforeSplit = await logGap();
             const colours = path.join(p.folder, 'colours.txt');
+            /* Opened beside the chat without the focus, the editor was never active, so, as in the Claude Code panel,
+               neither its file nor its selection goes with a message; once the user is in it, both do. */
+            await call('const aside = await vscode.window.showTextDocument(vscode.Uri.file(arg), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }); aside.selection = new vscode.Selection(1, 0, 1, 33); return true;', colours);
+            await sleep(2000);
+            const pillAside = await chat.evaluate(() => { const c = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
+              const said = (x) => (x && !x.hidden ? `${x.textContent} ${x.title}` : '');
+              return { pill: said(c), button: said(b) }; });
+            check(!/colours/.test(pillAside.pill) && !/colours/.test(pillAside.button),
+              'an editor opened beside the chat without the focus gives the message neither its file nor its selection', pillAside);
             await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(${JSON.stringify(colours)}));
-              const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
+              const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false });
               ed.selection = new vscode.Selection(1, 0, 1, 33); return true;`);
             /* The button may name the file before the selection's lines reach the page. In the Claude Code panel's new look
                it counts the lines ("1 line selected"), its file and lines in its tooltip. */

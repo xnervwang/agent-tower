@@ -19,7 +19,8 @@
  * pictures are taken in English and Chinese, in the dark and the light theme. The turns these messages start are not
  * the user's, and lastUserAt stays at the user's own last message. With agentTower.chat.opencode.askPermissions off,
  * tools run without asking, so the next message only goes into the message box. One that comes during a turn waits in
- * the queue under its sender's name, and scrolled past, a message's copy pinned over the log has its sender's bar.
+ * the queue under its sender's name, and scrolled past, a message's copy pinned over the log has its sender's bar. A
+ * message of two lines shows its first line alone until its › opens the rest.
  */
 const fs = require('fs');
 const path = require('path');
@@ -290,6 +291,21 @@ async function run(t) {
   const longTurn = await until(async () => { const x = await look(yf); return x.rows.length >= 7 && x.status === 'idle'
     && (await yf.evaluate(() => document.getElementById('log').textContent.includes('Step 40 of the plan'))) ? x : null; }, 30000);
   check(!!longAsk && longAsk.outcome === 'submitted' && !!longTurn, "Release work's next message is submitted, and the long demo turn answers it", { longAsk, rows: longTurn && longTurn.rows.length });
+  /* Folded, as it comes, it shows its first line alone, as Claude Code Plus folds it; › opens the second line and
+     closes it again. */
+  const foldNow = (open) => yf.evaluate((click) => {
+    const m = [...document.querySelectorAll('#log .msg.user.peer')][6];
+    if (!m) return null;
+    if (click) m.querySelector('button.peer-toggle').click();
+    const text = m.querySelector('.peer-text'), rest = m.querySelector('.peer-rest');
+    return { shut: m.classList.contains('peer-shut'), shown: text ? text.innerText : '', restShown: !!rest && rest.getClientRects().length > 0 };
+  }, open);
+  const folded = await foldNow(false);
+  const unfolded = await foldNow(true);
+  const refolded = await foldNow(true);
+  check(!!folded && folded.shut && folded.shown.trim() === 'The release notes have a plan.' && !folded.restShown
+    && !!unfolded && !unfolded.shut && unfolded.restShown && /Demo: page-long/.test(unfolded.shown) && !!refolded && refolded.shut && !refolded.restShown,
+    "Release work's two-line message folds to its first line alone, and › opens its second line and closes it again", { folded, unfolded, refolded });
   const past = await yf.evaluate(() => {
     const log = document.getElementById('log');
     const box = [...log.querySelectorAll('.msg.user.peer .user-box')][6];

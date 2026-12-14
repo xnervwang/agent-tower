@@ -9,7 +9,8 @@
  * supervisor's compass and comes once the turn is over. The page draws it with a purple bar and tint, the time first,
  * then a badge naming the supervisor and a link that opens its conversation, and the supervisor's own sentences a shade
  * lighter. The badge's words follow VS Code's display language unless the setting names one. The light theme is checked
- * too, then a high contrast theme, where the text keeps the theme's own colour, and a narrow log, where the badge is
+ * too, then a high contrast theme, where the text keeps the theme's own colour and the supervisor's sentences their
+ * purple fill, and a narrow log, where the badge is
  * only the compass and the supervisor's name. The supervisor here is another of this extension's conversations, so
  * that its link can be followed in this window.
  */
@@ -237,12 +238,13 @@ async function run(t) {
   const hc = await until(async () => { const l = await look(chat); return l.contrast && !l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!hc && hc.own.every((o) => o.tint === hc.pageBg && o.bar === hc.focus),
     "in a high contrast theme the user's own messages have the theme's focus colour for their bar and no fill", hc && { own: hc.own.map((o) => [o.bar, o.tint]), page: hc.pageBg, focus: hc.focus });
-  check(!!hc && hc.sups.every((s) => s.bar === 'rgb(192, 132, 252)' && s.badgeFg === hc.fg) && hc.sups[2].ownFg === hc.fg,
-    "in a high contrast theme the bar stays purple and the badge and the supervisor's sentence take the theme's own text colour", hc && { fg: hc.fg, sups: hc.sups.map((s) => [s.bar, s.badgeFg, s.ownFg]) });
-  check(!!hc && hc.sups.some((s) => s.own.length) && hc.sups.every((s) => !s.own.length || s.ownPad === '0px 0px'),
-    "in a high contrast theme, where it has no fill, the supervisor's sentence has no padding at its left and right", hc && hc.sups.map((s) => [s.own.length, s.ownPad]));
+  check(!!hc && hc.sups.every((s) => s.bar === 'rgb(192, 132, 252)' && s.badgeFg === hc.fg),
+    "in a high contrast theme the bar stays purple and the badge takes the theme's own text colour", hc && { fg: hc.fg, sups: hc.sups.map((s) => [s.bar, s.badgeFg]) });
+  /* Claude Code Plus highlights them there with a purple fill and pale purple words, as in a dark theme. */
+  check(!!hc && hc.sups.some((s) => s.own.length) && hc.sups.every((s) => !s.own.length || (s.ownTint === 'rgba(192, 132, 252, 0.24)' && s.ownFg === 'rgb(233, 213, 255)' && s.ownPad === '4px 4px')),
+    "in a high contrast theme the supervisor's sentence has a purple fill and pale purple words, padded as in the other themes", hc && hc.sups.map((s) => [s.own.length, s.ownTint, s.ownFg, s.ownPad]));
   await picture('sm4b-supervisor-high-contrast', { features: ['supervisor message', 'high contrast theme'],
-    expect: 'The high contrast theme on black: the supervisor\'s messages keep their purple bar and the badge its purple outline, with no tinted fill; the badge and every line are in the theme\'s own bright text colour, the link in the theme\'s link colour, and the sentence ending "（主管的安排）" is marked by a dashed purple line under it, with no extra space around it. Everything reads clearly.' });
+    expect: 'The high contrast theme on black: the supervisor\'s messages keep their purple bar and the badge its purple outline, with no tinted fill on the message; the badge and the other lines are in the theme\'s own bright text colour, the link in the theme\'s link colour, and the sentence ending "（主管的安排）" sits on a purple patch in pale purple, with no dashed line under it. Everything reads clearly.' });
   await theme(DARK);
   await sleep(1000);
 

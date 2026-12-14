@@ -428,18 +428,21 @@ body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.v
   --sup-badge-fg: #5b21b6;
   --sup-link: #6d28d9;
 }
-/* High contrast themes keep the theme's own text colour on the page's background; the bar, the outlines and the
-   dashed line under the supervisor's sentences carry the purple. */
+/* High contrast themes keep the theme's own text colour on the page's background; the bar and the outlines carry the
+   purple, and the supervisor's sentences a purple fill, as Claude Code Plus highlights them there. A high contrast
+   light theme takes the fill and words of a light one. */
 body.vscode-high-contrast .msg.user.supervisor, body.vscode-high-contrast .chip.chip-sup, body.vscode-high-contrast #pinned.supervisor {
   --sup-bg: var(--page-bg);
-  --sup-own-bg: transparent;
-  --sup-own-fg: var(--vscode-foreground);
+  --sup-own-bg: rgba(192, 132, 252, .24);
+  --sup-own-fg: #e9d5ff;
   --sup-badge-bg: transparent;
   --sup-badge-fg: var(--vscode-foreground);
   --sup-link: var(--vscode-textLink-foreground, var(--vscode-foreground));
 }
 body.vscode-high-contrast-light .msg.user.supervisor, body.vscode-high-contrast-light .chip.chip-sup, body.vscode-high-contrast-light #pinned.supervisor {
   --sup: #6d28d9;
+  --sup-own-bg: rgba(124, 58, 237, .13);
+  --sup-own-fg: #4c1d95;
 }
 .msg.user.supervisor .user-box, #pinned.supervisor {
   background: var(--sup-bg);
@@ -544,12 +547,6 @@ body.vscode-high-contrast .sup-badge:hover {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-/* Without a fill there is nothing to pad, and the padding would set the sentences off from the lines around them. */
-body.vscode-high-contrast .msg.user.supervisor .sup-own {
-  padding: 0;
-  text-decoration: underline dashed var(--sup);
-  text-underline-offset: 3px;
-}
 
 /* A message from another conversation. chat.js sets data-peer-color to the sender's title colour, and peer-sup when
    the sender supervises this conversation. */
@@ -614,6 +611,9 @@ body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contr
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.msg.user.peer.peer-shut .peer-rest {
+  display: none;
 }
 button.peer-toggle {
   flex: none;

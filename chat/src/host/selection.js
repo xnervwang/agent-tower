@@ -6,10 +6,13 @@
 /*
  * What the editor offers the chat page: the lines selected in a file, and the file open in the editor, which a message
  * takes along (agentTower.chat.attachSelection, attachOpenFile) or the page's selection button adds. The chat tab is
- * an editor itself, so no text editor is active while the user is in it; the selection used is the last non-empty one
- * in a file editor that is still visible, and the file is the one in the file editor that was active last, if it is
- * still visible.
- * VS Code's listeners are added only while a chat panel listens.
+ * an editor itself, so no text editor is active while the user is in it. As the Claude Code panel takes them, the file
+ * is the one in the file editor that was active last, while it is still visible, and the selection is that editor's:
+ * an editor that only appeared beside the chat tab, never active, is not it, and once it is hidden nothing goes.
+ * lastEditor() is looser, for Codex's IDE context, the file search and the way back from the chat tab: the file editor
+ * active last or one that has just appeared, else another one still visible.
+ * VS Code's listeners are added only while a chat panel listens, but for the one that follows the active editor, which
+ * is there from the start so that the editor the user was in before the first chat tab opened counts.
  */
 const path = require('path');
 
@@ -18,7 +21,6 @@ const SETTLE_MS = 150;
 
 function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTLE_MS }) {
   const listeners = new Set();
-  let last = null;
   let lastFile = null;
   let hooks = [];
   let timer = null;
@@ -26,6 +28,13 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
   const isFile = (ed) => !!ed && !!ed.document && !!ed.document.uri && ed.document.uri.scheme === 'file';
   const usable = (ed) => isFile(ed) && ed.selection && !ed.selection.isEmpty;
   const visible = (ed) => (vscode.window.visibleTextEditors || []).includes(ed);
+  /* The file editor active last: what goes with a message is its file and selection, while it is visible. */
+  const win = vscode.window || {};
+  let front = isFile(win.activeTextEditor) ? win.activeTextEditor : null;
+  let watch = typeof win.onDidChangeActiveTextEditor === 'function'
+    ? win.onDidChangeActiveTextEditor((ed) => { if (isFile(ed) && ed !== front) { front = ed; if (listeners.size) fire(); } }) : null;
+  const inFront = () => (front && visible(front) ? front : null);
+  const selected = () => { const ed = inFront(); return ed && usable(ed) ? ed : null; };
   function fire() {
     if (timer) return;
     timer = setTimeout(() => {
@@ -35,27 +44,23 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
     if (typeof timer.unref === 'function') timer.unref();
   }
   function note(ed) {
-    if (usable(ed)) last = ed;
-    else if (ed === last) last = null;
     if (isFile(ed) && ed === vscode.window.activeTextEditor) lastFile = ed;
     fire();
   }
   function hook() {
     const w = vscode.window;
     if (hooks.length || typeof w.onDidChangeTextEditorSelection !== 'function') return;
-    last = (w.visibleTextEditors || []).find(usable) || null;
     lastFile = isFile(w.activeTextEditor) ? w.activeTextEditor : (w.visibleTextEditors || []).find(isFile) || null;
     hooks = [w.onDidChangeTextEditorSelection((e) => note(e.textEditor))];
     if (typeof w.onDidChangeVisibleTextEditors === 'function') {
-      /* A file editor that has just appeared, for example one opened beside the chat tab, also counts as the one in
-         front. */
+      /* For lastEditor(), a file editor that has just appeared, for example one opened beside the chat tab, also counts
+         as the one in front. */
       let shown = new Set(w.visibleTextEditors || []);
       hooks.push(w.onDidChangeVisibleTextEditors(() => {
         const now = w.visibleTextEditors || [];
-        let moved = false;
+        let moved = !!front && shown.has(front) !== now.includes(front);
         const fresh = now.filter((ed) => isFile(ed) && !shown.has(ed));
         shown = new Set(now);
-        if (last && !visible(last)) { last = null; moved = true; }
         if (fresh.length) { lastFile = fresh[fresh.length - 1]; moved = true; }
         else if (lastFile && !visible(lastFile)) { lastFile = now.find(isFile) || null; moved = true; }
         if (moved) fire();
@@ -69,7 +74,6 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
   function unhook() {
     for (const d of hooks) { try { d.dispose(); } catch (_) { /* gone */ } }
     hooks = [];
-    last = null;
     lastFile = null;
     if (timer) clearTimeout(timer);
     timer = null;
@@ -84,14 +88,14 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
 
   return {
     describe() {
-      const ed = last && visible(last) && usable(last) ? last : null;
+      const ed = selected();
       if (!ed) return null;
       const { startLine, endLine } = lines(ed.selection);
       return { label: `${path.basename(ed.document.uri.fsPath)}:${startLine}${endLine > startLine ? `-${endLine}` : ''}` };
     },
     /* What the button sends: a contracts.js FileRef with the selected text, plus the label. */
     current() {
-      const ed = last && visible(last) && usable(last) ? last : null;
+      const ed = selected();
       if (!ed) return null;
       const { startLine, endLine } = lines(ed.selection);
       let text = ed.document.getText(ed.selection);
@@ -104,7 +108,7 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
      * label } (the selection also { startLine, endLine }). `key` tells one apart from the next.
      */
     context() {
-      const ed = last && visible(last) && usable(last) ? last : null;
+      const ed = selected();
       let selection = null;
       if (ed) {
         const { startLine, endLine } = lines(ed.selection);
@@ -112,7 +116,7 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
         selection = { path: ed.document.uri.fsPath, name, startLine, endLine, label: `${name}:${startLine}${endLine > startLine ? `-${endLine}` : ''}`,
           key: `${ed.document.uri.fsPath}:${startLine}-${endLine}` };
       }
-      const fe = lastFile && visible(lastFile) && isFile(lastFile) ? lastFile : null;
+      const fe = inFront();
       const file = fe ? { path: fe.document.uri.fsPath, name: path.basename(fe.document.uri.fsPath), label: path.basename(fe.document.uri.fsPath), key: fe.document.uri.fsPath } : null;
       return { selection, file };
     },
@@ -122,7 +126,11 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
       hook();
       return { dispose: () => { listeners.delete(fn); if (!listeners.size) unhook(); } };
     },
-    dispose() { listeners.clear(); unhook(); },
+    dispose() {
+      listeners.clear();
+      unhook();
+      if (watch) { try { watch.dispose(); } catch (_) { /* gone */ } watch = null; }
+    },
   };
 }
 

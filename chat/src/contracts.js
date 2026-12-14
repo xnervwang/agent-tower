@@ -149,7 +149,8 @@
  *   text, reasoning  a replayed one may carry the `at` of its message.
  *   permission       `toolId` names the call that asked.
  *   usage            when the agent reports `contextWindow`, the share in use can be shown before the model list knows
- *                    the window.
+ *                    the window. `model`, where the agent gives it, is the model the call came from, which the reply's
+ *                    figures name in place of the one picked.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -157,14 +158,17 @@
  *                    or 'failed' / 'cancelled'.
  *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
- *                    event of its own. `permission.subagent` and `toolCall.subagent` name the subagent
+ *                    event of its own; `tokens`, where the agent counts them, the tokens it has used so far, which
+ *                    the agent map shows on its card, and `transcript`, the absolute path of the subagent's own
+ *                    transcript, which its details open. `permission.subagent` and `toolCall.subagent` name the subagent
  *                    a request came from.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
- *                    'running' until the process exits, then 'done'.
+ *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
+ *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, wakeup?: string,
@@ -178,15 +182,17 @@
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
- *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number } |
+ *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
+ *     model?: string } |
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
- *   { type: 'background', id: string, kind: 'shell', title: string, status: 'running' | 'done', pid?: number, at: number }
+ *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent,
+ *     tokens?: number, transcript?: string } |
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number }
  * )} AgentEvent
  */
 
