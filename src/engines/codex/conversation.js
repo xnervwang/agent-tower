@@ -1001,7 +1001,8 @@ function createConversation(opts) {
   }
 
   /* The conversation's name from its first message, as Codex's own page names a conversation its first message starts
-     (first-title.js), given before that message's turn so that the list never shows it under another title. */
+     (first-title.js), asked for before that message's turn, without waiting for Codex's answer, so that the list never
+     shows it under another title and the message does not wait on the name. */
   let firstNamed = false;
   async function nameFromFirst(input, extra) {
     firstNamed = true;
@@ -1011,9 +1012,9 @@ function createConversation(opts) {
     if (!name) return;
     const request = async (method, params, o) => (await live()).request(method, params, o);
     if (!(await firstTitle.nameFirst(request, id, name, { log }))) return;
+    /* Codex says it renamed the thread (thread/name/updated), which gives the page the title. */
     thread.name = name;
-    /* At once, as Codex's page titles it, rather than when Codex says it renamed the thread. */
-    if (title !== name) { title = name; emit({ type: 'title', title: name }); }
+    title = name;
   }
 
   async function send(text, extra = {}) {
@@ -1041,7 +1042,7 @@ function createConversation(opts) {
     }
     if (!turnId) modelChangeRow();
     give();
-    if (!turnId && !persisted && !firstNamed && !String(thread.name || '').trim()) await nameFromFirst(input, extra);
+    if (!turnId && !persisted && !firstNamed && !String(thread.name || '').trim()) nameFromFirst(input, extra).catch((e) => log(`naming conversation ${id}: ${e.message}`));
     if (turnId) {
       try {
         const end = waitTurnEnd();

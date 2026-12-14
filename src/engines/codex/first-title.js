@@ -13,9 +13,9 @@
  *
  * Codex's page then asks a model of its own for a shorter title and keeps that one when the model gives it; when it
  * gives none, as with a model that is not one of OpenAI's, the name above is the one Codex keeps. This asks no model,
- * and gives the name above before the message's turn starts, so that the conversation's list shows the name from the
- * moment the conversation is in it (Codex starts it here when its tab opens, not with its first message, as its page
- * does).
+ * and asks for the name above before the message's turn starts, so that the conversation's list shows the name from
+ * the moment the conversation is in it (Codex starts it here when its tab opens, not with its first message, as its
+ * page does).
  *
  *   titleOf(text, excerpts)        the name, '' for none
  *   nameFirst(request, id, name)   asks Codex to keep `name`; resolves whether it did
