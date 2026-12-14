@@ -520,7 +520,11 @@ function createConversation(opts) {
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
     mapper.startTurn('');
     const aborting = current && current.aborting;
-    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: errorOf({ result: message }) }) });
+    /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
+       signing in. */
+    const said = errorOf({ result: message });
+    const error = said.kind === 'unavailable' ? { kind: 'exited', message } : said;
+    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
   /*
