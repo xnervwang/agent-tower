@@ -60,7 +60,7 @@ test('a message names the images and files that went with it', () => {
   const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, { kind: 'bogus' }, null] }]);
   assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
-    [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt' }, { kind: 'bogus', name: 'bogus' }]);
+    [{ kind: 'image', name: 'shot.png' }, { kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, { kind: 'bogus', name: 'bogus' }]);
 });
 
 test('compacting shows as one divider: in progress, then done with its summary; a failure says so', () => {

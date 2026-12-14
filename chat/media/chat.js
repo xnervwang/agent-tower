@@ -748,6 +748,26 @@
     return img.naturalWidth > img.clientWidth + 1 || img.naturalHeight > img.clientHeight + 1;
   }
 
+  /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
+     file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
+     opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
+     the first line of a selection. */
+  const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
+  function attachmentCard(a) {
+    const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
+    const raw = String((a && a.name) || '');
+    const p = a && typeof a.path === 'string' ? a.path : '';
+    let name = raw;
+    let lines = '';
+    const m = kind === 'selection' ? /^(.*?):(\d{1,7}(?:-\d{1,7})?)$/.exec(raw) : null;
+    if (m) { name = m[1]; lines = m[2]; }
+    if (kind === 'image' && (!name || name === 'image')) name = 'Image';
+    const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
+    const label = [ext ? ext[1].toUpperCase() : '', lines].filter(Boolean).join(' · ');
+    const thumb = kind === 'image' && /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp|svg)$/i.test(p) ? p : '';
+    return { kind, name, label, icon: ATT_ICONS[kind] || 'file', path: kind === 'image' ? '' : p, thumb, line: lines ? Number(lines.split('-')[0]) : 0 };
+  }
+
   /* The zoom of an image's larger view one step in (dir > 0) or out from `scale`, 1 being the image's own size, among
      ZOOMS, as Codex's own page steps it with its - and + buttons. */
   const ZOOMS = Object.freeze([0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]);
@@ -833,7 +853,7 @@
     };
   }
 
-  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, attachmentCard, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -2643,7 +2663,10 @@
           entry.el.classList.remove('peer-sup');
           delete entry.el.dataset.peerColor;
         }
-        entry.att.replaceChildren(...(item.attachments || []).map((a) => el('span', `att att-${a.kind}`, a.kind === 'image' ? 'Image' : a.kind === 'selection' ? `Selection ${a.name}` : a.name)));
+        if (entry.attKey !== JSON.stringify([item.attachments || [], caps.replyImages])) {
+          entry.attKey = JSON.stringify([item.attachments || [], caps.replyImages]);
+          entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
+        }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
         if (!resetting) paintFold(entry);
@@ -2953,6 +2976,7 @@
     imageWaiting.delete(id);
     imageCache.set(src, { state: 'error', reason: IMAGE_LATE });
     for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
+    for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
   }
   /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
      images turned off. */
@@ -2987,6 +3011,41 @@
       drawImage(img, src);
     }
   }
+  /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
+     large on a click, a file or selection opens in the editor. */
+  function attachmentEl(a) {
+    const c = P.attachmentCard(a);
+    const card = el('span', `att-card att-${c.kind}`);
+    card.title = c.path || c.thumb || c.name;
+    if (c.path) { card.dataset.path = c.path; if (c.line) card.dataset.line = String(c.line); card.classList.add('opens'); }
+    if (c.thumb && caps.replyImages) {
+      const img = el('img', 'att-img');
+      img.alt = c.name;
+      img.dataset.src = c.thumb;
+      card.append(img);
+      askImage(c.thumb);
+      drawAttImage(img);
+    } else card.append(icon(c.icon));
+    card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
+    return card;
+  }
+  function drawAttImage(img) {
+    const got = imageCache.get(img.dataset.src);
+    const ok = !!got && got.state === 'ok';
+    img.hidden = !ok;
+    if (ok) img.src = got.url; else img.removeAttribute('src');
+    img.parentElement && img.parentElement.classList.toggle('zoomable', ok);
+  }
+  /* Asks the extension for a local image once, as a reply's image is asked for. */
+  function askImage(src) {
+    if (imageCache.has(src)) return;
+    const id = `img${++imageSeq}`;
+    imageCache.set(src, { state: 'loading' });
+    imageWaiting.set(id, src);
+    api.postMessage({ type: 'image', id, src });
+    setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
+  }
+
   /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
      keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
      closes it, as in Claude Code Plus, and the focus goes back to where it was. As on Codex's own page it also has, each
@@ -5291,6 +5350,12 @@
       api.postMessage({ type: 'openSupervisor', sourceId: from.dataset.source || '', sessionId: from.dataset.session, title: from.dataset.title || '' });
       return;
     }
+    const att = target.closest('.att-card');
+    if (att) {
+      const pic = att.querySelector('img.att-img');
+      if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
+      if (att.dataset.path) { api.postMessage({ type: 'openFile', path: att.dataset.path, line: Number(att.dataset.line) || 0, col: 0 }); return; }
+    }
     const changed = target.closest('button.changes-file');
     if (changed && changed.dataset.path) {
       api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
@@ -5716,6 +5781,7 @@
         : { state: 'error', reason: typeof m.reason === 'string' && m.reason ? m.reason : 'The image could not be read.' });
       const wasAtBottom = stick;
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
+      for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
     } else if (m.type === 'draft') {
       if (!input.value.trim() && typeof m.text === 'string') {

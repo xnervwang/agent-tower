@@ -702,9 +702,12 @@ function leftRunning(s, id, status, at) {
   return s;
 }
 
+/* What went with a message, with the file's path when the agent gives it, so that its card can open the file or show
+   the image. */
 function attachmentsOf(list) {
   return (Array.isArray(list) ? list : []).filter((a) => a && typeof a.kind === 'string')
-    .map((a) => ({ kind: a.kind, name: String(a.name || a.kind) }));
+    .map((a) => ({ kind: a.kind, name: String(a.name || a.kind),
+      ...(typeof a.path === 'string' && a.path && a.path.length <= 1024 && !/[\0\n]/.test(a.path) ? { path: a.path } : {}) }));
 }
 
 function subagentOf(ev) {

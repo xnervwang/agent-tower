@@ -2017,12 +2017,50 @@ body.one-subagent .sub-out {
   gap: 4px;
   margin-top: 6px;
 }
-.att {
+/* What went with a message, a card each (chat.js attachmentEl), as Codex's own page draws them: an icon or the picture
+   small, the name, then its type and lines in grey. */
+.att-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
   font-size: var(--small);
-  padding: 0 8px;
   line-height: 18px;
-  border-radius: 9px;
-  background: var(--pill);
+  border: 0.5px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--vscode-editor-background);
+}
+.att-card.opens, .att-card.zoomable {
+  cursor: pointer;
+}
+.att-card.opens:hover, .att-card.zoomable:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.att-card .codicon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.att-img {
+  display: block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.att-img[hidden] {
+  display: none;
+}
+.att-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.att-type {
+  flex: 0 0 auto;
+  color: var(--muted);
 }
 button.rewind {
   position: absolute;
