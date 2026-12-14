@@ -779,7 +779,13 @@ function createEngine(ctx = {}) {
       if (typeof o.effort === 'boolean') remember.effort = o.effort;
       return { ...remember };
     },
-    forkSession: async (id) => copyOf(id),
+    /* A copy of the whole conversation (copyOf), refused while a turn runs or waits in it, as Claude Code's panel refuses
+       /fork then. */
+    forkSession: async (id) => {
+      const c = open.get(id);
+      if (c && (c.status === 'working' || c.status === 'waiting')) throw new EngineError('busy', 'Claude is still working. Fork the session once it has finished.');
+      return copyOf(id);
+    },
     canForkBefore: () => true,
     /*
      * A copy of `id` made from before its typed message `messageId` (Claude Code's Fork session from here): the copy has

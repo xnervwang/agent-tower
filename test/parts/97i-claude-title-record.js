@@ -7,18 +7,19 @@
  * The record beside a Claude Code conversation's plan of who gave it its title (chat/src/host/title-record.js), kept up
  * to date from the Claude Code engine's list (chat/src/host/claude-titles.js) by where each row's title came from: the
  * name Claude Code gives a new conversation is the extension's, a rename is the user's, a record just written by a
- * rename here is left alone, a user's record is not replaced by a name Claude Code gives, and rows without a source,
- * sub-agents and older conversations with no record get none.
+ * rename here is left alone, a user's record is not replaced by a name Claude Code gives, an older conversation with no
+ * record gets one by where its title came from, and rows without a source and sub-agents get none.
  */
 const path = require('path');
 
 const NEW = 'c1a0d000-1111-4222-8333-4444555500a1';
 const OLD = 'c1a0d000-1111-4222-8333-4444555500a2';
 const KEPT = 'c1a0d000-1111-4222-8333-4444555500a3';
+const RENAMED = 'c1a0d000-1111-4222-8333-4444555500a5';
 
 module.exports = async ({ eq, root, tmp }) => {
   const { createTitleRecords, PLACEHOLDER } = require(path.join(root, 'chat', 'src', 'host', 'title-record.js'));
-  const { noteClaudeTitles, NAMED_WITHIN_MS, SETTLE_MS } = require(path.join(root, 'chat', 'src', 'host', 'claude-titles.js'));
+  const { noteClaudeTitles, SETTLE_MS } = require(path.join(root, 'chat', 'src', 'host', 'claude-titles.js'));
   const dir = tmp('claude-titles');
   let now = 1_000_000_000_000;
   const records = createTitleRecords({ dir: () => dir, now: () => now });
@@ -42,8 +43,9 @@ module.exports = async ({ eq, root, tmp }) => {
   noteClaudeTitles(records, [row(KEPT, 'Renamed here again', 'custom')], { now: now + 1000 });
   eq(records.read(KEPT).title, 'Renamed here', 'a record a rename here wrote a moment ago is left alone while the list catches up');
 
-  const old = t0 - NAMED_WITHIN_MS - 60e3;
-  const n = noteClaudeTitles(records, [row(OLD, 'An old one', 'ai', { createdAt: old }), row(NEW, 'Totals test plan', 'custom'), { id: 'x', title: 'No source', createdAt: now }, row('c1a0d000-1111-4222-8333-4444555500a4', 'A subagent', 'ai', { parentId: NEW })], { now });
-  eq([n, records.read(OLD), records.read('c1a0d000-1111-4222-8333-4444555500a4')], [0, null, null], 'an older conversation with no record, a row without a source and a sub-agent get none');
+  const old = t0 - 30 * 24 * 3600e3;
+  const n = noteClaudeTitles(records, [row(OLD, 'An old one', 'ai', { createdAt: old }), row(RENAMED, 'Renamed long ago', 'custom', { createdAt: old }), row(NEW, 'Totals test plan', 'custom'), { id: 'x', title: 'No source', createdAt: now }, row('c1a0d000-1111-4222-8333-4444555500a4', 'A subagent', 'ai', { parentId: NEW })], { now });
+  eq([n, records.read(OLD).by, records.read(RENAMED).by], [2, 'extension', 'user'], 'an older conversation with no record gets one: the extension\'s for a name Claude Code gave, the user\'s for a rename');
+  eq([records.read('x'), records.read('c1a0d000-1111-4222-8333-4444555500a4')], [null, null], 'a row without a source and a sub-agent get none');
   eq(PLACEHOLDER.length > 0, true, 'the placeholder is the one title-record.js writes');
 };
