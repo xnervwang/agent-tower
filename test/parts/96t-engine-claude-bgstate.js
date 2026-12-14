@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The Claude Code engine's turn and status while a subagent it runs in the background goes on after the turn that
- * started it (src/engines/claude/conversation.js), and whether Claude Code trusts a conversation's folder and marking it
- * trusted (trust.js, index.js). The subagent's messages come after its turn's result, as Claude Code 2.1.346 sends them,
+ * started it (src/engines/claude/conversation.js), what its running program writes meanwhile not counting as another
+ * process's turns (catchUp), and whether Claude Code trusts a conversation's folder and marking it trusted (trust.js,
+ * index.js). The subagent's messages come after its turn's result, as Claude Code 2.1.346 sends them,
  * from a stand-in program that plays a script; the trust checks use Claude Code folders and project folders of the
  * check's own, with made-up ids.
  */
@@ -56,6 +57,7 @@ function scriptProgram() {
 module.exports = async ({ eq, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const { createConversation } = require(path.join(C, 'conversation.js'));
+  const S = require(path.join(C, 'sessions.js'));
   const T = require(path.join(C, 'trust.js'));
   const { createEngine } = require(path.join(C, 'index.js'));
   const until = async (f, ms = 15000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await wait(step); } };
@@ -77,7 +79,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     convs.push(c);
     const seen = [];
     c.on((ev) => seen.push({ ev, status: c.status }));
-    return { c, seen };
+    return { c, seen, config, cwd };
   };
 
   /* What Claude Code 2.1.346 sends for an Agent call run in the background: the turn's result comes once the call has
@@ -155,6 +157,28 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       await done;
       eq([statuses, seen.filter((x) => x.ev.type === 'turnStart').length], [['waiting', 'idle'], 2],
         'a permission the subagent asks after its turn makes the conversation wait, and once answered it is idle again, not at work');
+    }
+
+    /* ---------- what the running program writes for its background work is not another process's ---------- */
+    {
+      const { c, seen, config, cwd } = scripted('catchup', launch);
+      const pdir = path.join(config, 'projects', S.projectName(cwd));
+      fs.mkdirSync(pdir, { recursive: true });
+      const file = path.join(pdir, `${c.id}.jsonl`);
+      const rec = (o) => `${JSON.stringify({ parentUuid: null, isSidechain: false, cwd, sessionId: c.id, version: '2.1.346', entrypoint: 'sdk-cli', timestamp: new Date().toISOString(), ...o })}\n`;
+      fs.writeFileSync(file, rec({ type: 'user', uuid: '00000000-1111-4111-8111-000000000001', message: { role: 'user', content: 'Start it in the background.' }, origin: { kind: 'human' } }));
+      await c.send('Start it in the background.');
+      await until(() => seen.some((x) => x.ev.type === 'turnEnd'));
+      fs.appendFileSync(file, rec({ type: 'user', uuid: '00000000-1111-4111-8111-000000000002', isMeta: true, message: { role: 'user', content: '<system-reminder>tools</system-reminder>' } })
+        + rec({ type: 'user', uuid: '00000000-1111-4111-8111-000000000003', promptSource: 'system', origin: { kind: 'task-notification', producer: 'session-task' },
+          message: { role: 'user', content: '<task-notification><task-id>task_fake_1</task-id><status>completed</status></task-notification>' } }));
+      eq([await c.catchUp(), c.running(), c.status], [0, true, 'idle'],
+        'the notice the program keeps of a task that ended, with no turn, is not another process\'s: its program keeps running');
+      fs.appendFileSync(file, rec({ type: 'user', uuid: '00000000-1111-4111-8111-000000000004', message: { role: 'user', content: 'from a terminal' }, origin: { kind: 'human' } })
+        + rec({ type: 'assistant', uuid: '00000000-1111-4111-8111-000000000005', parentUuid: '00000000-1111-4111-8111-000000000004',
+          message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'TERMINAL' }], stop_reason: 'end_turn' } }));
+      await c.catchUp();
+      eq(await until(() => !c.running(), 8000), true, 'a turn another process added still stops the program, which does not know it');
     }
 
     /* ---------- whether Claude Code trusts a folder ---------- */

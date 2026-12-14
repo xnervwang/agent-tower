@@ -102,7 +102,7 @@ const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionProgr
 const { createProtocol } = require('./protocol');
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
-const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER, PLAN_TOOL } = require('./mapper');
+const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -1207,8 +1207,9 @@ function createConversation(opts) {
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
-  /* The uuids of the conversation's messages in the bytes of `file` from `from` on: another process wrote them. */
-  function messagesAfter(file, from) {
+  /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote; with
+     `ownWork`, without those the conversation's running program writes for its background work (catchUp()). */
+  function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
     try {
@@ -1221,7 +1222,9 @@ function createConversation(opts) {
         if (!l || l[0] !== '{' || (!l.includes('"type":"user"') && !l.includes('"type":"assistant"'))) continue;
         let r;
         try { r = JSON.parse(l); } catch (_) { continue; }
-        if (r && (r.type === 'user' || r.type === 'assistant') && r.isSidechain !== true && !r.isMeta) out.add(String(r.uuid || ''));
+        if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
+        if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
+        out.add(String(r.uuid || ''));
       }
       return out;
     } catch (_) { return out; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
@@ -1229,7 +1232,9 @@ function createConversation(opts) {
   /*
    * Gives the turns another process added to the transcript since this conversation last saw it, once none has the
    * conversation open: while this one runs no turn, and has seen the transcript once. The program, if it runs, is
-   * stopped first, as it does not know them. Resolves to the number of turns given.
+   * stopped first, as it does not know them. Resolves to the number of turns given. What the conversation's own program
+   * writes for its background work while no turn runs is not another process's: the notice of a task that ended, which
+   * it may keep without a turn, a subagent's report, another conversation's message, a scheduled prompt that fired.
    */
   let catching = null;
   conv.catchUp = () => {
@@ -1239,7 +1244,7 @@ function createConversation(opts) {
       const file = ownTranscript();
       const size = file ? sizeOf(file) : -1;
       if (size <= known) { if (size >= 0) known = size; return 0; }
-      const added = messagesAfter(file, known);
+      const added = messagesAfter(file, known, { ownWork: !!proc && proc !== ending });
       if (!added.size) { known = size; return 0; }
       if (elsewhere(id)) return 0;
       if (proc && proc !== ending) conv.stop();
