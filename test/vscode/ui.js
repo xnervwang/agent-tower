@@ -170,7 +170,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
      OpenCode source's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
-     'codex' while Claude Code Plus and Codex Plus are not installed. With the chat pages' test handle (run.js sets
+     'codex'. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
   const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'

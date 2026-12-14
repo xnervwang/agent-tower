@@ -1979,8 +1979,7 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(unwatched);
   /* set_title requests from conversations open here (src/host/retitle.js). */
-  /* One for each agent, reading that agent's plan folder: Claude Code's and Codex's while these pages keep that
-     agent's source (its Plus extension takes the requests otherwise). */
+  /* One for each agent, reading that agent's plan folder. */
   const ofEngine = (engine) => () => manager.ids().filter((id) => (backend.engineOf(id) || 'opencode') === engine);
   const retitleWatchers = { opencode: createRetitles({
     dir: () => workplan.planDir(),
@@ -1992,7 +1991,6 @@ function start(context, log, gate, channel, core) {
     log,
   }) };
   for (const a of engineAgents.AGENTS) {
-    if (vscode.extensions.getExtension(a.extension)) continue;
     retitleWatchers[a.engine] = createRetitles({ engine: a.engine, dir: () => engineAgents.planDirFor(a), ids: ofEngine(a.engine),
       rename: (id, title) => renameConversation(id, title), records: titleRecords, strip: (title) => plainTitle(title), log });
   }
@@ -2011,22 +2009,21 @@ function start(context, log, gate, channel, core) {
      is offered when the conversations or the tabs change and every half minute; the publisher writes it when it has
      changed, and otherwise once a minute. */
   /* This window's entry in each agent's plan folder, listing the conversations of that agent shown here: OpenCode's
-     always; Claude Code's and Codex's while these pages keep that agent's source (its Plus extension writes its own
-     entry, under the same name, otherwise) and its home folder exists. A switch that moves an agent's plan folder moves
+     always; Claude Code's and Codex's while its home folder exists. A switch that moves an agent's plan folder moves
      the entry with it. */
   const entryOf = (engine) => () => ({ name: vscode.workspace.name || '',
     pageAt: pageHeardAt ? pageHeardAt - (pageHeardAt % PAGE_AT_STEP_MS) : undefined,
     folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
     sessions: manager.ids().filter((id) => manager.panelOf(id) && (backend.engineOf(id) || 'opencode') === engine) });
   const entryPlaces = [{ engine: 'opencode', dir: () => workplan.planDir() },
-    ...engineAgents.AGENTS.map((a) => ({ engine: a.engine, dir: () => engineAgents.planDirFor(a), extension: a.extension,
+    ...engineAgents.AGENTS.map((a) => ({ engine: a.engine, dir: () => engineAgents.planDirFor(a),
       home: () => a.home(process.env, require('os').homedir()) }))];
   const publishers = new Map();
   const writeEntry = () => {
     for (const place of entryPlaces) {
       let dir = '';
       try {
-        const kept = !place.extension || (!vscode.extensions.getExtension(place.extension) && fs.existsSync(place.home()));
+        const kept = !place.home || fs.existsSync(place.home());
         dir = kept ? place.dir() : '';
       } catch (_) { dir = ''; }
       const was = publishers.get(place.engine);
@@ -2066,9 +2063,9 @@ function start(context, log, gate, channel, core) {
     }
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_TOWER, r.accepted);
   }).catch((e) => log(`Agent Tower registration failed: ${(e && e.message) || e}`));
-  /* Registers these pages' Claude Code and Codex conversations with Agent Tower, for each agent whose own extension is
-     not installed. The window tests give the two ids up while stand-ins of Claude Code Plus and Codex Plus register
-     them, and take them back after (engineSources in the tests' handle). */
+  /* Registers these pages' Claude Code and Codex conversations with Agent Tower. The window tests give the two ids up
+     while stand-ins of Claude Code Plus and Codex Plus register them, and take them back after (engineSources in the
+     tests' handle). */
   let engineSources = null;
   const startEngineSources = () => {
     if (!core || engineSources) return !!engineSources;
@@ -2087,7 +2084,6 @@ function start(context, log, gate, channel, core) {
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
-        installed: (extensionId) => !!vscode.extensions.getExtension(extensionId),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
@@ -2123,12 +2119,9 @@ function start(context, log, gate, channel, core) {
   };
   startEngineSources();
   subs.push({ dispose: stopEngineSources });
-  /* While these pages register the Claude Code source themselves, the Claude Code conversations the session list keeps
-     are kept from Claude Code's transcript cleanup too, as Claude Code Plus does for its own source
+  /* The Claude Code conversations the session list keeps are kept from Claude Code's transcript cleanup too
      (src/host/claude-keep.js). */
-  let claudePlusInstalled = false;
-  try { claudePlusInstalled = !!vscode.extensions.getExtension('xnervwang.claude-code-plus'); } catch (_) { claudePlusInstalled = false; }
-  if (core && !claudePlusInstalled) {
+  if (core) {
     subs.push(require('./src/host/claude-keep').createClaudeKeep({ core, engine: () => backend.engine('claude'),
       folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
       listSessions: async (folders) => ((await backend.listSessions({ folders })) || []).filter((r) => r && r.engine === 'claude'),

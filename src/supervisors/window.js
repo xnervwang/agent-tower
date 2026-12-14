@@ -238,8 +238,7 @@ function create(deps) {
   };
   /* ── What the conversation host asks of this window ── */
   const notHere = (reason) => ({ outcome: 'notHere', reason });
-  const pagesOf = (sourceId) => { try { return api() && typeof api().chatPages === 'function' ? api().chatPages(sourceId) : null; } catch (_) { return null; } };
-  const shownHere = (sourceId, sessionId) => { const p = pagesOf(sourceId); try { return !!p && p.shows(sessionId) === true; } catch (_) { return false; } };
+  const shownHere = (sourceId, sessionId) => { try { return deps.showsHere(sourceId, sessionId) === true; } catch (_) { return false; } };
   const firstIs = (folder) => { const first = folders()[0]; return !!first && !!folder && foldCase(realPath(first)) === foldCase(realPath(folder)); };
   const windowActions = {
     close: async ({ sourceId, sessionId }) => {
@@ -248,7 +247,9 @@ function create(deps) {
     },
     reveal: async ({ sourceId, sessionId }) => {
       if (!shownHere(sourceId, sessionId)) return notHere('this window does not show it');
-      return (await pagesOf(sourceId).reveal(sessionId)) ? { outcome: 'shown', reason: '' } : notHere('it could not be brought to the front');
+      const source = host.registry.get(sourceId);
+      const shown = source ? await Promise.resolve(sources.call(source, 'reveal', [sessionId], false)).catch(() => false) : false;
+      return shown === true ? { outcome: 'shown', reason: '' } : notHere('it could not be brought to the front');
     },
     openHere: async ({ sourceId, sessionId, folder }) => {
       if (!firstIs(folder)) return notHere('another folder is this window\'s first');

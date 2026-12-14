@@ -128,9 +128,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(h.mods.running(), false, 'a window that knows of no conversation yet does not ask the host to take over');
     const asked = [];
     const delivered = [];
+    const revealed = [];
     const conv = (sessionId, title) => ({ sessionId, title, cwd: base, lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' });
     b.api.registerSource({ protocol: 1, id: sid, label: 'OpenCode', extensionId: 'xnervwang.agent-tower', features: ['supervise', 'messages', 'shows'],
       listConversations: async () => [conv(S, 'Supervisor'), conv(C, 'Worker')], shows: () => true, canDeliver: () => true,
+      reveal: async (sessionId) => { revealed.push(sessionId); return true; },
       messaging: { generic: true, channels: [] },
       deliverAnswer: async (sessionId, text) => { delivered.push([sessionId, text]); return { outcome: 'submitted' }; },
       madeRequest: (...a) => { asked.push(a); return true; } });
@@ -160,6 +162,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => fs.existsSync(path.join(shared, 'messages', `${m1}.result.json`)));
     const mr1 = JSON.parse(fs.readFileSync(path.join(shared, 'messages', `${m1}.result.json`), 'utf8'));
     eq([mr1.outcome, asked.filter((a) => a[1] === 'send').length, delivered.length], ['submitted', 0, 0], 'and a message between conversations as well');
+    const wd = await h.api.windowAction('deliver', { sourceId: sid, sessionId: C, text: 'Into its box.' }, {});
+    const wr = await h.api.windowAction('reveal', { sourceId: sid, sessionId: C }, {});
+    eq([wd.outcome, wr.outcome, delivered, revealed], ['submitted', 'shown', [[C, 'Into its box.']], [C]],
+      'what only a window can do, the host asks of the window whose registered source shows the conversation');
+    delivered.length = 0;
 
     b.control.state.config['agentTower.chat.runInBackground'] = false;
     await sup.step();

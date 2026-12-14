@@ -182,7 +182,7 @@ The settings for archiving and deleting are in [Archive and delete conversations
 
 - The list is in English in every display language, except the supervisors line of a row's details, which follows VS Code's display language in Simplified or Traditional Chinese.
 - The `Started` and `Last active` times in a row's details are in the time zone of the machine the extension runs on; in a remote window, the remote machine's.
-- Agent Tower's chat pages list their conversations (OpenCode's, and Claude Code's and Codex's when their Plus extensions are not installed) only once the workspace is trusted. Until then the list has no rows for those agents.
+- Agent Tower's chat pages list their conversations (OpenCode's, Claude Code's and Codex's) only once the workspace is trusted. Until then the list has no rows for those agents.
 - The agent's extension determines whether you can start a conversation in the sidebar, rename it, delete it or make it temporary. It also determines whether you see account and usage information or agent-specific items in the row menu.
 - The list's records are kept in `~/.agent-work-plan/session-list/` on the machine the extension runs on, so windows connected to another machine keep their own.
 

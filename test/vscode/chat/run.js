@@ -396,9 +396,8 @@ async function main() {
     return true;
   };
   /* Runs `body`, the steps whose stand-ins of Claude Code Plus's and Codex Plus's sources register as claude-code and
-     codex, with those ids free: the chat's own sources for its Claude Code and Codex conversations hold them while
-     neither extension is installed (chat/src/host/engine-source.js), and give them up for these steps and take them
-     back after. */
+     codex, with those ids free: the chat's own sources for its Claude Code and Codex conversations hold them
+     (chat/src/host/engine-source.js), and give them up for these steps and take them back after. */
   const withStandIns = async (body) => {
     await ext('return api.test.engineSources.dispose();');
     try { return await body(); } finally { await ext('return api.test.engineSources.start();').catch(() => {}); }

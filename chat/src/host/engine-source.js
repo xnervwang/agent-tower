@@ -5,9 +5,7 @@
 'use strict';
 /*
  * Agent Tower sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
- * as 'claude-code' and 'codex' while that agent's own extension (Claude Code Plus, Codex Plus) is not installed: that
- * extension registers a source under the same id, Agent Tower refuses a second one, and it knows its conversations
- * better.
+ * as 'claude-code' and 'codex'.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
@@ -46,13 +44,6 @@
  *   logo           the mark in the agent's official extension while that is installed, else the one Agent Tower draws
  *                  for the agent (images/marks/ through src/host/logo.js), which is not the agent's own
  *
- * When that agent's own extension is installed, its source is the one registered, and these pages offer it their part
- * instead (the core's offerChatPages(), chatPages() for that extension): the conversations shown in a chat tab of this
- * window, a message sent into one as the user's, bringing its tab to the front, and closing it. A message to a conversation waiting for an
- * approval or an answer is not sent, and says so with `waiting`; a tab whose conversation is working, waiting or running
- * background work is closed only when confirmed, and its refusal says which with `busy`, unless the conversation goes on
- * without it (deps.goesOn): then closing it ends nothing, and its conversations say so with `outlivesPage`.
- *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
@@ -82,7 +73,6 @@
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() may have changed
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
- *   installed(extensionId)
  *   mark(engine)            optional: { light, dark } Uris of the mark Agent Tower draws for the agent (src/host/logo.js)
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   supervise               optional: { madeRequest(sessionId, kind, text, details) }
@@ -105,10 +95,10 @@ const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', planDir: 'agent-work-plan-agent-tower',
+  { engine: 'claude', id: 'claude-code', label: 'Claude Code', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
-  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', planDir: 'agent-work-plan-agent-tower',
+  { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
@@ -410,7 +400,7 @@ function createEngineSource(agent, deps) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const busy = busyReason(snapshotOf(sessionId), agent.engine);
-    if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
+    if (busy) return { outcome: 'notReceived', reason: busy };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
     if (messages && isMessage(String(text)) && runsUnasked(sessionId)) {
@@ -554,19 +544,6 @@ function createEngineSource(agent, deps) {
     return { results };
   }
 
-  /* Closes the chat tab of a conversation shown here; one that is working, waiting or running background work only when
-     `confirmed`, unless it goes on without its tab. */
-  async function closeTab(sessionId, { confirmed = false } = {}) {
-    if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
-    if (!source.shows(sessionId)) return { outcome: 'notReceived', reason: 'no chat tab in this window shows the conversation' };
-    const s = snapshotOf(sessionId) || {};
-    const busy = s.activity === 'background' ? 'running background work' : s.activity === 'waiting' ? 'waiting for an answer' : s.activity === 'working' ? 'working' : '';
-    if (busy && !confirmed && !outlives(sessionId)) return { outcome: 'refused', reason: `it is ${busy}`, busy };
-    if (typeof deps.closeTabs !== 'function') return { outcome: 'notReceived', reason: 'this window cannot close a chat tab' };
-    try { await deps.closeTabs(sessionId); } catch (e) { return { outcome: 'uncertain', reason: 'closing the tab failed: ' + String((e && e.message) || e).slice(0, 200) }; }
-    return { outcome: 'submitted', reason: '' };
-  }
-
   const source = {
     protocol: PROTOCOL,
     get features() {
@@ -630,7 +607,7 @@ function createEngineSource(agent, deps) {
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId)),
-    deliverAnswer: (sessionId, text) => deliver(sessionId, text).then(({ waiting, ...r }) => r),
+    deliverAnswer: (sessionId, text) => deliver(sessionId, text),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),
   };
@@ -833,41 +810,8 @@ function createEngineSource(agent, deps) {
   } catch (_) { /* no tab events: the core still asks isFocused() */ }
   if (typeof deps.onDidChangeSidebar === 'function') subs.push(deps.onDidChangeSidebar(refocus));
 
-  /* What the core hands the agent's own extension when that extension keeps the source (chatPages()). The core also
-     asks sessionForTab() about a tab no registered source claims, so that a chat tab of this engine's conversation is
-     the conversation in front under that extension's source, whose plan the Work plan view then shows. It answers ''
-     for a chat tab whose conversation's engine is not known yet, so the core asks again with the next tab change. */
-  const chatPages = {
-    sessionForTab: (tab) => {
-      const id = tabSession(tab);
-      if (!id) return null;
-      if (mine(id)) return id;
-      let known = '';
-      try { known = String(deps.backend.engineOf(id) || ''); } catch (_) { known = ''; }
-      return known ? null : '';
-    },
-    sessions: () => open().map((s) => s.sessionId).filter((id) => source.shows(id)),
-    shows: (sessionId) => trusted() && source.shows(sessionId),
-    reveal: (sessionId) => source.reveal(sessionId),
-    deliver: (sessionId, text) => deliver(sessionId, text),
-    close: (sessionId, opts) => closeTab(sessionId, opts || {}),
-    onDidChange: conversationsChanged.event,
-    /* The rest is read by the core, which joins these conversations to the source the extension registered. */
-    isFocused: (sessionId) => source.isFocused(sessionId),
-    shownIn: (sessionId) => source.shownIn(sessionId),
-    canDeliver: (sessionId) => source.canDeliver(sessionId),
-    conversations: () => open().filter((s) => source.shows(s.sessionId)).map(conversationOf),
-    sessionRows: (args) => {
-      const folders = args && Array.isArray(args.folders) ? args.folders : [];
-      return open().filter((s) => source.shows(s.sessionId) && (!folders.length || folders.some((f) => within(s.cwd, f))))
-        .map((s) => toSession({ id: s.sessionId, title: s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s));
-    },
-    onDidFocus: focused.event,
-  };
-
   return {
     source,
-    chatPages,
     refocus,
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
@@ -876,7 +820,7 @@ function createEngineSource(agent, deps) {
   };
 }
 
-/* Registers a source for each agent whose own extension is not installed. Never throws. */
+/* Registers a source for each agent. Never throws. */
 function registerAll(deps) {
   const made = [];
   const log = (line) => { try { if (deps && deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -884,17 +828,6 @@ function registerAll(deps) {
   if (!core || typeof core.registerSource !== 'function') return { dispose() {} };
   for (const agent of AGENTS) {
     try {
-      if (deps.installed && deps.installed(agent.extension)) {
-        if (typeof core.offerChatPages !== 'function') { log(`${agent.label} source: left to ${agent.extension}`); continue; }
-        const s = createEngineSource(agent, deps);
-        let offered = null;
-        try { offered = core.offerChatPages(agent.id, s.chatPages); } catch (e) { log(`${agent.label} chat tabs could not be offered: ${(e && e.message) || e}`); }
-        if (offered) {
-          log(`${agent.label} source: left to ${agent.extension}, which is offered the conversations of its chat tabs`);
-          made.push({ s, registration: offered });
-        } else s.dispose();
-        continue;
-      }
       const s = createEngineSource(agent, deps);
       let r;
       try { r = core.registerSource(s.source); } catch (e) { r = { accepted: false, code: 'failed', reason: String((e && e.message) || e) }; }

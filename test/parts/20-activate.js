@@ -69,17 +69,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const b = boot(root, tmp, { views: false });
     const api = b.api;
     eq([api.family, api.protocol, api.accepts, api.features, api.version, Object.isFrozen(api)],
-      ['agent-tower', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage', 'messages', 'supervise', 'confirmRequest', 'stewardManaged', 'sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel', 'chatPages'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
-    {
-      const offer = api.offerChatPages('claude-code', { sessions: () => ['S1'], shows: (id) => id === 'S1', reveal: async (id) => id === 'S1',
-        deliver: async () => ({ outcome: 'submitted', reason: '' }), close: async () => ({ outcome: 'refused', reason: 'it is working', busy: 'working' }) });
-      const part = api.chatPages('claude-code');
-      eq([api.chatPages('codex'), part.sessions(), part.shows('S1'), part.shows('S2'), await part.reveal('S1'), await part.deliver('S1', 'hi'), await part.close('S1', {}), Object.isFrozen(part)],
-        [null, ['S1'], true, false, true, { outcome: 'submitted', reason: '' }, { outcome: 'refused', reason: 'it is working', busy: 'working' }, true],
-        'chatPages() hands an extension the part the chat pages offered under its source id: the conversations their tabs show, a message into one, closing its tab');
-      offer.dispose();
-      eq(api.chatPages('claude-code'), null, 'and nothing once the pages take the offer back');
-    }
+      ['agent-tower', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage', 'messages', 'supervise', 'confirmRequest', 'stewardManaged', 'sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation', 'setModel'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
     const noViews = await api.deliver({ sourceId: 'codex', sessionId: 'S', text: 'hi' });
     eq([typeof api.deliver, typeof api.planPathOf, noViews.outcome, Object.isFrozen(noViews)], ['function', 'function', 'notReceived', true],
       'deliver() and planPathOf() are on it; with no views built, deliver() resolves to a frozen notReceived');

@@ -79,7 +79,6 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     isChatTab: (tab) => !!tab && tab.kind === 'chat',
     sessionOfUri: (uri) => (uri && uri.id) || '',
     folders: () => ['/w'],
-    installed: () => false,
     log: () => {},
     env: {},
     home: tmp('engine-source-home'),
@@ -91,13 +90,13 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
 
   /* ── which sources register ── */
   {
-    const one = registerAll({ ...deps, installed: (x) => x === 'xnervwang.codex-plus' });
-    eq(registered.map((s) => s.id), ['claude-code'], 'with Codex Plus installed only the Claude Code source registers, so that the id stays Codex Plus\'s');
-    one.dispose();
+    const plus = ['xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
+    for (const id of plus) installedExt.set(id, tmp(id));
+    const both = registerAll(deps);
+    eq(registered.map((s) => s.id), ['claude-code', 'codex'], 'with Claude Code Plus and Codex Plus installed, both sources register all the same');
+    both.dispose();
+    for (const id of plus) installedExt.delete(id);
     eq(registered.length, 0, 'disposing takes the sources away again');
-    const none = registerAll({ ...deps, installed: () => true });
-    eq(registered.length, 0, 'with Claude Code Plus and Codex Plus both installed neither registers');
-    none.dispose();
     eq(registerAll({ ...deps, core: null }) && registered.length, 0, 'without Agent Tower nothing registers and nothing throws');
   }
 
@@ -120,43 +119,31 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     bare.dispose();
   }
 
-  /* ── with the agent's own extension installed, its chat tabs are offered to it ── */
+  /* ── a Claude Code conversation in a chat tab here, through its source ── */
   {
-    const offered = new Map();
-    const offering = { ...core, offerChatPages: (id, part) => { offered.set(id, part); return { dispose: () => offered.delete(id) }; } };
     const closed = [];
-    const one = registerAll({ ...deps, core: offering, installed: (x) => x === 'xnervwang.claude-code-plus', closeTabs: async (id) => { closed.push(id); } });
-    const cc = offered.get('claude-code');
-    eq([registered.map((s) => s.id), !!cc, offered.has('codex')], [['codex'], true, false],
-      'with Claude Code Plus installed the Claude Code source does not register, and its chat tabs are offered to Claude Code Plus');
+    const one = registerAll({ ...deps, closeTabs: async (id) => { closed.push(id); } });
+    const cc = registered.find((x) => x.id === 'claude-code');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'working' });
     const revealed = [];
     panels.set(CC, { viewColumn: 1, reveal: (col) => revealed.push(col) });
     calls.length = 0;
-    eq([cc.sessions(), cc.shows(CC), cc.shows(CX), await cc.deliver(CC, 'From the supervisor'), calls], [[CC], true, false, { outcome: 'submitted' }, [['send', CC, 'From the supervisor']]],
-      'it names the conversation its chat tab shows, and a message to it goes in as the user\'s while it works');
+    eq([cc.shows(CC), cc.shows(CX), await cc.deliverAnswer(CC, 'From the supervisor'), calls], [true, false, { outcome: 'submitted' }, [['send', CC, 'From the supervisor']]],
+      'it shows the conversation of its chat tab, and a message to it goes in as the user\'s while it works');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
-    eq([await cc.deliver(CC, 'Later'), await cc.close(CC, {}), closed], [{ outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash', waiting: true },
-      { outcome: 'refused', reason: 'it is waiting for an answer', busy: 'waiting for an answer' }, []],
-    'while it waits for an approval a message is not sent and says it waits, and its tab is not closed');
-    outliving = true;
-    eq([(cc.conversations().find((c) => c.sessionId === CC) || {}).outlivesPage, await cc.close(CC, {}), closed],
-      [true, { outcome: 'submitted', reason: '' }, [CC]], 'where it goes on without its tab, its tab is closed while it waits, and its conversation says it outlives its page');
-    outliving = false;
-    closed.length = 0;
+    eq(await cc.deliverAnswer(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash' },
+      'while it waits for an approval a message is not sent, and says what it waits for');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'question' } });
-    eq(await cc.deliver(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question', waiting: true },
-      'while it waits for an answer to its question a message is not sent either, in Claude Code Plus\'s words');
-    snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
+    eq(await cc.deliverAnswer(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question' },
+      'nor while it waits for an answer to its question');
+    outliving = true;
+    eq(((await cc.listConversations()).find((c) => c.sessionId === CC) || {}).outlivesPage, true, 'where it goes on without its tab, its conversation says it outlives its page');
+    outliving = false;
     eq([await cc.reveal(CC), revealed], [true, [1]], 'its tab is brought to the front');
-    /* What the core joins to Claude Code Plus's source (src/chat-pages.js). */
     vscode.window.tabGroups.activeTabGroup.activeTab = chatTab(CC);
-    eq([cc.sessionForTab(chatTab(CC)), cc.sessionForTab(chatTab(CX)), cc.sessionForTab(chatTab('3f2b6c1e-0000-4000-8000-0000000000ee')), cc.sessionForTab({ kind: 'file' })],
-      [CC, null, '', null], 'it claims a chat tab of its own conversation, not another engine\'s, and answers \'\' while a tab\'s engine is not known yet');
+    eq([cc.sessionForTab(chatTab(CC)), cc.sessionForTab(chatTab(CX)), cc.sessionForTab({ kind: 'file' })], [CC, null, null],
+      'it claims a chat tab of its own conversation, not another engine\'s');
     eq([cc.isFocused(CC), cc.shownIn(CC), cc.canDeliver(CC)], [true, 'tab', true], 'its chat tab in front is its conversation in front');
-    eq(cc.conversations().map((c) => [c.sessionId, c.activity]), [[CC, 'waiting']], 'it lists the conversation its chat tab shows, in the protocol\'s shape');
-    eq([cc.sessionRows({ folders: ['/w'] }).map((r) => [r.sessionId, r.running]), cc.sessionRows({ folders: ['/elsewhere'] })], [[[CC, true]], []],
-      'and gives its session-list row, within the folders asked about');
     const fronts = [];
     vscode.window.tabGroups.activeTabGroup.activeTab = null;
     for (const fn of tabListeners) fn();
@@ -166,9 +153,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fronts, [CC], 'a change of the conversation with its chat tab in front reports it in front');
     sub.dispose();
     vscode.window.tabGroups.activeTabGroup.activeTab = null;
-    eq([await cc.close(CC, { confirmed: true }), closed], [{ outcome: 'submitted', reason: '' }, [CC]], 'confirmed, the tab is closed');
+    eq([(await cc.runSessionAction('close', [CC], {})).results[0].outcome, closed], ['done', [CC]], 'close closes its chat tab');
     one.dispose();
-    eq([offered.size, registered.length], [0, 0], 'disposing takes the offer and the source back');
+    eq(registered.length, 0, 'disposing takes the sources back');
     snaps.delete(CC);
     panels.delete(CC);
   }
