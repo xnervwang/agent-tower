@@ -189,8 +189,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(heard.map((e) => [e.what, e.name || '', e.status || '']), [['mcpServers', 'broken', 'failed'], ['skills', '', '']],
         'an MCP server\'s start and a change of the skills are heard as they come');
       const withConv = await engine.mcpServers({ sessionId: conv.id });
-      eq([sent('mcpServerStatus/list').slice(-2).map((p) => p.threadId), withConv.servers.map((s) => [s.name, s.status, s.startup && s.startup.status])],
-        [[conv.id, conv.id], [['echo', 'connected', undefined], ['gone', null, undefined], ['work_plan', 'connected', undefined], ['broken', 'failed', 'failed']]],
+      /* The last of them is the settings' own: the conversation, sent no message yet, has its tools' titles read with no
+         thread as it opens, as Codex's page does for a new tab (src/engines/codex/unstarted.js). */
+      eq([sent('mcpServerStatus/list').slice(-1).map((p) => p.threadId), withConv.servers.map((s) => [s.name, s.status, s.startup && s.startup.status])],
+        [[conv.id], [['echo', 'connected', undefined], ['gone', null, undefined], ['work_plan', 'connected', undefined], ['broken', 'failed', 'failed']]],
         'for an open conversation the state is the one it runs with, with the last start Codex reported');
 
       heard.length = 0;

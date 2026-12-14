@@ -33,6 +33,7 @@
 const { scriptOf } = require('./conversation');
 const { sessionInfoOf, agentNameOf } = require('./mapper');
 const { DESCENDANT_SOURCES } = require('./session-list');
+const { notLoaded } = require('./unstarted');
 
 const PREFIX = 'subagent:';
 /* Descendants of a conversation followed at most, commands of each conversation kept at most, and how many ends are
@@ -112,7 +113,8 @@ function create(api) {
       }
     } catch (e) {
       if (unknownMethod(e)) noTerminals.add(s);
-      else api.log(`codex thread/backgroundTerminals/list of sub-agent ${thread}: ${e.message}`);
+      /* A descendant the app-server has not loaded runs nothing there (unstarted.js). */
+      else if (!notLoaded(e)) api.log(`codex thread/backgroundTerminals/list of sub-agent ${thread}: ${e.message}`);
       return;
     }
     if (!live(r)) return;
