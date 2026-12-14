@@ -725,6 +725,20 @@
     })).sort((a, b) => (ordered ? 0 : a.label.localeCompare(b.label)));
   }
 
+  /* The listed model that is the conversation's model `current`: the one of its id, else the one only a context mark
+     after the id tells apart (Claude Code names global.anthropic.claude-opus-5-5[1m] the model it lists by that id,
+     and runs it as global.anthropic.claude-opus-5-5), when one alone does; '' when the list has none, which the
+     menu then shows under In use. */
+  function listedCurrent(list, current) {
+    const ids = (Array.isArray(list) ? list : []).map((m) => (m && typeof m.id === 'string' ? m.id : '')).filter(Boolean);
+    const cur = String(current || '');
+    if (!cur) return '';
+    if (ids.includes(cur)) return cur;
+    const bare = (id) => id.replace(/\[[^\]]*\]$/, '');
+    const same = ids.filter((id) => bare(id) === bare(cur));
+    return same.length === 1 ? same[0] : '';
+  }
+
   function filterModelFamilies(groups, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return groups;
@@ -736,5 +750,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent };
 }));

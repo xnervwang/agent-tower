@@ -6469,7 +6469,9 @@
   }
 
   function renderModelMenu() {
-    const current = modelSel.dataset.current || '';
+    const given = modelSel.dataset.current || '';
+    /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
+    const current = C.listedCurrent(models.list, given) || given;
     const query = modelFilter.value.trim();
     const actions = [];
     if (caps.connect) actions.push(modelRow('model-action', 'Connect a provider…', '', { action: 'connect' }, false));
@@ -6523,7 +6525,7 @@
     closeMenu();
     closeModeMenu(false);
     modelFilter.value = '';
-    const current = modelSel.dataset.current || '';
+    const current = C.listedCurrent(models.list, modelSel.dataset.current || '') || modelSel.dataset.current || '';
     if (current) modelOpen.add(C.modelVariant(current).base);
     modelMenu.hidden = false;
     if (!CH) {

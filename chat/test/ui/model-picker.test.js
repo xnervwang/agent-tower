@@ -73,3 +73,14 @@ test("a Claude Code page lists its models in the order the program gives, with n
   assert.match(PAGE, /if \(AGENT !== 'Claude Code'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/);
   assert.match(INDEX, /connectProvider: \(conv\.engine \|\| 'opencode'\) === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);
 });
+
+test('the listed model a conversation runs is the one of its id, else the one only a context mark tells apart; In use only when none is', () => {
+  const list = [{ id: 'claude/us.anthropic.claude-sonnet-4-6' }, { id: 'claude/us.anthropic.claude-sonnet-4-6[1m]' }, { id: 'claude/global.anthropic.claude-opus-5-5[1m]' }];
+  assert.equal(C.listedCurrent(list, 'claude/global.anthropic.claude-opus-5-5'), 'claude/global.anthropic.claude-opus-5-5[1m]', 'Claude Code runs the [1m] model it lists under the bare id');
+  assert.equal(C.listedCurrent(list, 'claude/us.anthropic.claude-sonnet-4-6'), 'claude/us.anthropic.claude-sonnet-4-6', 'its own id first');
+  assert.equal(C.listedCurrent([{ id: 'a/x[1m]' }, { id: 'a/x[2m]' }], 'a/x'), '', 'two it could be: neither');
+  assert.equal(C.listedCurrent(list, 'claude/other'), '', 'none: In use');
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const current = C\.listedCurrent\(models\.list, given\) \|\| given;/);
+  assert.match(PAGE, /if \(current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/);
+});
