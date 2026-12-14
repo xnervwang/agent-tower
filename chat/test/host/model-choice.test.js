@@ -143,6 +143,14 @@ test("a Codex conversation's agent map reaches its goal, its detached commands a
     ['undefined', 'undefined', 'undefined', 'undefined', 'undefined', 'undefined'], 'absent where the engine has none');
 });
 
+test("an OpenCode conversation's stopping one subagent reaches the agent map through the facade", async () => {
+  const c = Object.assign(inner(), { stopsSubagents: () => true, stopSubagent: async (id) => ({ ok: id === 'ses_child', said: '' }) });
+  const f = withModelChoice(c, { needsChoice: false });
+  assert.deepStrictEqual([f.stopsSubagents(), (await f.stopSubagent('ses_child')).ok], [true, true]);
+  const g = withModelChoice(inner(), { needsChoice: false });
+  assert.deepStrictEqual([typeof g.stopsSubagents, typeof g.stopSubagent], ['undefined', 'undefined'], 'absent where the engine has none');
+});
+
 test("a Codex conversation's queue, Edit message, goal changes, and a sub-agent's parent and read-only words reach the page through the facade", async () => {
   const names = ['queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage', 'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly'];
   const c = Object.assign(inner(), Object.fromEntries(names.map((n) => [n, (...a) => [n, ...a]])));
