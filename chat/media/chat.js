@@ -438,7 +438,7 @@
     const asked = text(r.title).trim();
     const headed = text(r.heading).trim();
     const again = (d) => !!asked && d.trim() === asked;
-    return { label: headed || 'Allow', tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
+    return { label: headed || 'Allow', headed: !!headed, tool: asked || `${text(r.tool) || 'this'}?`, summary: '', what: command || summary, mono: !!command,
       desc: command ? described || (detail !== command && !again(detail) ? detail : '') : '', detail: !command && detail !== summary && !again(detail) ? detail : '' };
   }
   /* The reason Claude Code gives for asking about any command it has no rule for. Its panel leaves that out and shows
@@ -2901,7 +2901,7 @@
         const from = el('span', 'from-sub');
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
-        entry.heading.replaceChildren(el('span', 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;

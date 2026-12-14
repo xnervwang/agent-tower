@@ -34,6 +34,8 @@ test('a card is headed by the request\'s heading and asks its title, and a detai
   const cmd = { kind: 'command', tool: 'shell', command: 'git push', heading: 'Terminal', title: 'Pushing needs the network', detail: 'Pushing needs the network' };
   const lines = P.requestLines(cmd, false);
   assert.deepEqual([lines.label, lines.tool, lines.what, lines.desc], ['Terminal', 'Pushing needs the network', 'git push', '']);
+  assert.equal(lines.headed, true);
+  assert.match(PAGE, /el\('span', lines\.headed \? 'perm-label perm-heading' : 'perm-label', lines\.label\)/, 'the heading is quiet, the question stands out');
   assert.equal(P.requestReason({ ...cmd, description: 'Push the branch' }), '', 'nor under the description');
   const edit = { kind: 'edit', tool: 'apply_patch', summary: 'src/a.py', heading: 'Edit files', title: 'Allow Codex to edit these files?', detail: 'Allow Codex to edit these files?' };
   const e = P.requestLines(edit, false);

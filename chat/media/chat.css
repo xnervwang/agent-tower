@@ -4238,6 +4238,11 @@ details.reasoning.aside > summary .label {
    theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
    empty page's invitation to ask is left out. */
 /* A sub-agent's tab: a line above the log with a back arrow to the conversation that started it (chat.js applyParent). */
+/* A request's own heading (Codex's Terminal, Edit files) is the card's quiet first word; its question follows. */
+.perm-heading {
+  font-weight: normal;
+  color: var(--muted);
+}
 .parent-bar {
   flex: none;
   display: flex;
