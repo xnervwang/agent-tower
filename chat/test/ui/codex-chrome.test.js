@@ -198,3 +198,13 @@ test('Files and folders sends an image picked back as an image, and the rest as 
   assert.deepEqual(posts[0].paths, [txt, dir]);
   assert.deepEqual(posts[0].images, [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }]);
 });
+
+test("a Codex page's slash menu names the rows Codex's own panel names by their title, IDE context among them; the rest keep their /command", () => {
+  const X = require('../../media/codex-chrome.js');
+  assert.deepEqual(['ide', 'fork', 'compact', 'feedback', 'goal', 'init', 'mcp', 'plan', 'status', 'new', 'history'].map((name) => X.slashTitle({ name })),
+    ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', '', '']);
+  assert.equal(X.slashTitle({ name: 'toString' }), '', 'only its own names');
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /const title = CH \? CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), el\('span', 'menu-desc', it\.description \|\| ''\)\);/,
+    'only on a Codex page, whose chrome is CH');
+});

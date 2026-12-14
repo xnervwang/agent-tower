@@ -7141,7 +7141,9 @@
         row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
       } else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
+        /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
+        const title = CH ? CH.slashTitle(it) : '';
+        row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
         if (CH) CH.slashRow(it, row);
       } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
