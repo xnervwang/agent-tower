@@ -13,7 +13,11 @@
  * Codex keeps goals in a database of their own, which any app-server reads whether or not it has the conversation
  * loaded, and changes for a conversation no other process holds. A change to one another process holds Codex refuses
  * ("already has an active writer"); it is refused here first, with an `elsewhere` error, as renaming is. Each change
- * goes with origin: user, which Codex asks for before it starts or stops that work for the user.
+ * goes with origin: user, which Codex asks for before it starts or stops that work for the user; the one change the
+ * engine makes on its own, pausing the active goal of a sub-agent a stop of its parent interrupted (subagentStopped),
+ * goes with origin: automatic, as Codex's panel sends it. It pauses only a goal the engine already knows to be active
+ * (read here, or told by Codex's notifications), as Codex's panel pauses the goal of a sub-agent whose conversation it
+ * holds and only interrupts the turn of one it does not.
  *
  * The engine gets:
  *   goalOf(id)                Promise of the conversation's Goal, read anew, or null when it has none
@@ -228,13 +232,15 @@ function create(api) {
     return conv ? conv._server : api.server();
   };
 
-  /* Sends a goal change for `id`; `done` names it for a refusal ("paused"). */
-  async function change(id, method, params, done) {
-    const s = await serverFor(id);
+  /* Sends a goal change for `id`; `done` names it for a refusal ("paused"). `origin` is 'user' for the user's own
+     change, 'automatic' for one the engine makes on its own; `via` the app-server to send it to, when it is not
+     serverFor(id)'s. */
+  async function change(id, method, params, done, { origin = 'user', via = null } = {}) {
+    const s = via || await serverFor(id);
     if (noGoals.has(s)) throw unsupported();
     const where = api.holderOf(id, s);
     if (where) throw new EngineError('elsewhere', `Not ${done}: it is open in ${where}. Change its goal there.`);
-    const body = { threadId: id, ...params, origin: 'user' };
+    const body = { threadId: id, ...params, origin };
     try {
       return await s.request(method, body);
     } catch (e) {
@@ -266,7 +272,7 @@ function create(api) {
       (e) => log(`clearing the achieved goal of ${id}: ${messageOf(e)}`));
   }
 
-  async function setGoal(id, wish = {}, done = 'changed') {
+  async function setGoal(id, wish = {}, done = 'changed', how = {}) {
     const params = {};
     if (wish.objective !== undefined) params.objective = String(wish.objective);
     if (wish.status !== undefined) {
@@ -277,7 +283,7 @@ function create(api) {
       if (wish.tokenBudget !== null && !(Number.isInteger(wish.tokenBudget) && wish.tokenBudget > 0)) throw new EngineError('unsupported', 'A goal\'s token budget is a whole number of tokens above 0, or null for none');
       params.tokenBudget = wish.tokenBudget;
     }
-    const r = await change(String(id), 'thread/goal/set', params, done);
+    const r = await change(String(id), 'thread/goal/set', params, done, how);
     const goal = goalFrom(r && r.goal);
     noteAndTell(String(id), goal);
     const conv = params.objective !== undefined && params.objective.trim() && goal && goal.status === 'active' ? api.open.get(String(id)) : null;
@@ -350,6 +356,16 @@ function create(api) {
       const e = known.get(String(conv.id));
       if (!e || !e.goal || e.goal.status !== 'active') return;
       await setGoal(String(conv.id), { status: 'paused' }, 'paused').catch((err) => log(`pausing the goal of ${conv.id} before the stop: ${messageOf(err)}`));
+    },
+    /* A stop of `conv` interrupted its sub-agent `child`: the sub-agent's active goal is paused after, as Codex's panel
+       pauses it once it has interrupted a sub-agent at any depth, as an automatic change. A goal not known here is
+       read first. */
+    async subagentStopped(conv, child) {
+      const id = String(child || '');
+      if (!id || id === String(conv.id)) return;
+      const e = known.get(id);
+      if (!e || !e.goal || e.goal.status !== 'active') return;
+      await setGoal(id, { status: 'paused' }, 'paused', { origin: 'automatic', via: conv._server }).catch((err) => log(`pausing the goal of sub-agent ${id} after the stop: ${messageOf(err)}`));
     },
     onNotification(method, p) {
       const id = String((p && p.threadId) || '');

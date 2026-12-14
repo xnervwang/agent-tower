@@ -180,8 +180,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(end && end.reason, 'error', 'and the turn still ends with its error');
       evs.length = 0;
       await conv.send('rerouted');
-      eq(evs.filter((e) => e.type === 'other').map((e) => [e.kind, e.title]), [['model/rerouted', 'Your request was routed to GPT-safe.'], ['warning', 'Another warning.']],
-        'the warning Codex sends with a rerouted request is not shown again beside the row that says it, and other warnings still are');
+      eq(evs.filter((e) => e.type === 'other').map((e) => [e.kind, e.title]), [['model/rerouted', 'Your request was routed to GPT-safe.']],
+        'the warning Codex sends with a rerouted request is not shown again beside the row that says it, nor any other warning, as on Codex\'s page');
       conv.dispose();
     });
 
