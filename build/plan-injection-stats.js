@@ -63,14 +63,12 @@ const PREFIX = "This conversation's work plan";
 const PERSISTED = '<persisted-output>';
 const STALE_MS = 2 * 60 * 60 * 1000;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/* Claude Code Plus's plan folder in a plugins/data folder, by the rule and the names of shared/plugin/hooks/claude_data.py. */
+/* The work plan plugin's plan folder in a plugins/data folder, by the name in shared/plugin/hooks/claude_data.py. */
 const CLAUDE_RULE = fs.readFileSync(path.join(__dirname, '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
 const claudeName = (constant) => CLAUDE_RULE.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
-const claudePlans = (data) => {
-  const moved = path.join(data, claudeName('NAME'));
-  return fs.existsSync(path.join(moved, claudeName('MARK'))) ? moved : path.join(data, claudeName('EARLIER_NAME'));
-};
-const PLAN_FILE = /agent-work-plan-(?:[a-z-]+-extras|claude-code-plus)[\\/]+[0-9a-f][0-9a-f-]{7,}\.json\b/;
+const claudePlans = (data) => path.join(data, claudeName('NAME'));
+/* A plan file in that folder, or under one of the names older transcripts still give it. */
+const PLAN_FILE = /agent-work-plan-(?:agent-tower|[a-z-]+-extras|claude-code-plus)[\\/]+[0-9a-f][0-9a-f-]{7,}\.json\b/;
 /* A row command's `set ROW` or `add STATE`, also when the command line is kept in a variable (`$R set 3 done`). */
 const ROW_WRITE = /(?:^|[\s;&|("'])(?:set\s+\d+(?:\.\d+)*|add\s+(?:discussing|todo|doing|waiting|parked|done|dropped))\b/;
 const ROW_TOOLS = ['set_row', 'add_row'];
