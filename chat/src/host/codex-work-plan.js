@@ -38,6 +38,7 @@ const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
 const codexSettings = require('./codex-settings');
+const codexStrays = require('./codex-strays');
 const { DOWNLOAD, RETRY } = require('./work-plan');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
@@ -258,6 +259,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { st = await e.pluginStatus({ python }); } catch (err) { problems.install = notInstalled('Reading what Codex holds of the plugin', msgOf(err)); return; }
     if (disposed) return;
     if (st && st.home) codexHome = st.home;
+    if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say });
     const loadedHere = st && st.load === 'loaded';
     if (st && Array.isArray(st.others) && st.others.length) { holdBack(st.others, loadedHere); return; }
     others = [];
