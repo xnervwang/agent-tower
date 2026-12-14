@@ -330,7 +330,8 @@
      the call itself: Searching the web for <query>, Editing files, the MCP tool's words (what it says it is doing, else
      its title or name, as the call's row says them), and a command that reads, searches or lists files in the present
      tense (Reading report.py, Searching for total, Listing files in src folder), named by the last thing it does. ''
-     for a call whose row heads its group itself (a command). */
+     for a call whose row heads its group itself (a command), and for any other tool, whose group's line says what its
+     row says (activityGroups' `ownWords`). */
   function runningLabel(item) {
     const it = item && typeof item === 'object' ? item : {};
     const role = groupRole(it);
@@ -347,14 +348,17 @@
   }
   /*
    * The groups of calls next to each other, as Codex's page draws them: [{ key, turn, before, ids, calls, label,
-   * running, single }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of the
-   * calls it counts. A group of one call that has ended is left out, its row standing by itself, as Codex's page draws
-   * it once its line is no longer live, live or reopened alike, a call to an MCP server too; only a file change that
-   * touches more than one file stays a group ("Edited files"). A call still running is a group of one (`single`), its
-   * line the call's own words (runningLabel), except a command, whose own row heads its group there and so stands as
-   * it is.
+   * running, single, ownWords }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of
+   * the calls it counts. A group of one call that has ended is left out, its row standing by itself, as Codex's page
+   * draws it once its line is no longer live, live or reopened alike, a call to an MCP server too; only a file change
+   * that touches more than one file stays a group ("Edited files"). A call still running is a group of one (`single`),
+   * its line the call's own words (runningLabel), except a command, whose own row heads its group there and so stands as
+   * it is. A call of any other tool running alone (`ownWords`) is headed by the words its row says, as Codex's page
+   * heads it with the words it gives the call's row; the page reads them from the row (rowWords). A look at an image, a
+   * sub-agent's call and an image made end a group (groupRole), so each stands by itself while it runs too, as Codex's
+   * page draws them.
    */
-  const RUNNING_ALONE = new Set(['mcp', 'web', 'edit', 'explore']);
+  const RUNNING_ALONE = new Set(['mcp', 'web', 'edit', 'explore', 'tool']);
   function activityGroups(items) {
     const out = [];
     let cur = null;
@@ -367,7 +371,8 @@
       const alone = calls.length === 1 && !single && !(role === 'edit' && patchFiles(calls[0]).size > 1);
       if (calls.length && !alone) {
         out.push({ key: `g:${calls[0].id}`, turn: cur.turn, before: cur.rows[0].id, ids: cur.rows.map((r) => r.id), calls: calls.map((c) => c.id),
-          label: single ? runningLabel(calls[0]) : groupLabel(calls), running: calls.some((c) => c.state === 'running'), single });
+          label: single ? runningLabel(calls[0]) : groupLabel(calls), running: calls.some((c) => c.state === 'running'), single,
+          ownWords: single && role === 'tool' });
       }
       cur = null;
     };
@@ -1163,6 +1168,9 @@
     function drop(map, keep) {
       for (const [k, r] of map) if (!keep.has(k)) { r.el.remove(); map.delete(k); }
     }
+    /* The words a call's row says as chat.js drew it: its name, what follows it, and the folder it shows in grey. */
+    const rowWords = (entry) => (!entry ? '' : [entry.name, entry.summary, entry.dir && !entry.dir.hidden ? entry.dir : null]
+      .map((n) => (n ? String(n.textContent || '').trim() : '')).filter(Boolean).join(' '));
 
     /* Draws the Worked for lines, the groups' lines and the MCP calls' lines, the lines between messages far apart in
        time, and the time under each turn's reply; hides what a closed line holds. */
@@ -1209,7 +1217,7 @@
         /* A call running alone starts folded, its line saying what it does, as on Codex's page. */
         r.open = groupOpen.has(g.key) ? groupOpen.get(g.key) : g.running && !g.single;
         r.el.className = `cx-group-line${r.open ? ' open' : ''}`;
-        put(r.label, g.label);
+        put(r.label, g.ownWords ? rowWords(first) : g.label);
         r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
         r.el.dataset.tip = r.open ? 'Fold these calls' : 'Show these calls';
         if (closedWork(inWork.get(g.before))) out.work.add(`line:${g.key}`);
