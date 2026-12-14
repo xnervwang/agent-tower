@@ -1809,7 +1809,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "The information button in the message box's toolbar, which opens the conversation's context, cost and files. Changes take effect at once."
+          "markdownDescription": "The information button in the message box's toolbar, which opens the conversation's context, cost and files. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
@@ -1910,7 +1910,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "The note button in the message box's toolbar that turns the chimes (`agentTower.chat.chime`) on and off. Off hides the button and leaves the chimes as they are. Changes take effect at once."
+          "markdownDescription": "The note button in the message box's toolbar that turns the chimes (`agentTower.chat.chime`) on and off. Off hides the button and leaves the chimes as they are. When new conversations start with Codex, turning this setting off also hides the note button on Codex's home page in the empty chat sidebar. Changes take effect at once."
         },
         "agentTower.chat.workPlanOfferMinTurns": {
           "type": "integer",
