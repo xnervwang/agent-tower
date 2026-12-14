@@ -305,9 +305,11 @@ function meterOf(prev, ev) {
   const compactAt = n(ev.compactAt) ? ev.compactAt : null;
   const reasoning = n(ev.reasoning);
   const t = ev.totals && typeof ev.totals === 'object' ? ev.totals : null;
-  if (compactAt == null && reasoning == null && !t) return prev;
+  const from = windowFromOf(ev.contextWindowFrom);
+  if (compactAt == null && reasoning == null && !t && !from) return prev;
   const was = prev || {};
   return {
+    windowFrom: from || was.windowFrom || null,
     compactAt: compactAt != null ? compactAt : was.compactAt || null,
     compactSource: compactAt != null ? (ev.compactSource === 'limit' || ev.compactSource === 'window' ? ev.compactSource : '') : was.compactSource || '',
     reasoning: reasoning != null ? reasoning : was.reasoning != null ? was.reasoning : null,
@@ -315,6 +317,14 @@ function meterOf(prev, ev) {
       reasoning: count(t.reasoning), total: count(t.total) } : was.totals || null,
     lastCall: { input: count(ev.input), cacheRead: count(ev.cacheRead), cacheWrite: count(ev.cacheWrite), output: count(ev.output) },
   };
+}
+
+/* Where the window a usage event reports comes from (Codex's contextWindowFrom): { kind: 'setting' | 'config' |
+   'default', value, asked?, file? }, or null. */
+function windowFromOf(f) {
+  if (!f || typeof f !== 'object' || !['setting', 'config', 'default'].includes(f.kind)) return null;
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+  return { kind: f.kind, value: n(f.value), ...(n(f.asked) ? { asked: n(f.asked) } : {}), ...(typeof f.file === 'string' && f.file ? { file: f.file.slice(0, 1024) } : {}) };
 }
 
 const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -703,6 +713,8 @@ function endTurn(s, ev, at) {
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures);
+  const hookRuns = hookRunsOf(ev.hookRuns);
+  if (hookRuns.length) figures.hookRuns = hookRuns;
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
   return settle({ ...s, turn: null, retry: null, lastAt: at });
 }
@@ -1117,8 +1129,27 @@ function addAside(s, aside, at) {
 
 const OTHER_STATES = { running: 'running', done: 'done', failed: 'error' };
 
+/* The hook runs a turn ended with (Codex's turnEnd.hookRuns): [{ id, eventName, source, status, statusMessage, entries:
+   [{ kind, text }], durationMs }], at most HOOK_RUNS, each text at most HOOK_TEXT characters. */
+const HOOK_RUNS = 200;
+const HOOK_TEXT = 4000;
+function hookRunsOf(list) {
+  const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+  return (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object').slice(0, HOOK_RUNS).map((r) => ({
+    id: str(r.id, 200), eventName: str(r.eventName, 100), source: str(r.source, 1024),
+    status: ['completed', 'blocked', 'failed', 'stopped'].includes(r.status) ? r.status : 'completed',
+    statusMessage: typeof r.statusMessage === 'string' ? r.statusMessage.slice(0, HOOK_TEXT) : null,
+    entries: (Array.isArray(r.entries) ? r.entries : []).filter((e) => e && typeof e.text === 'string').slice(0, 20)
+      .map((e) => ({ kind: ['warning', 'stop', 'feedback', 'context', 'error'].includes(e.kind) ? e.kind : 'context', text: e.text.slice(0, HOOK_TEXT) })),
+    durationMs: typeof r.durationMs === 'number' && isFinite(r.durationMs) && r.durationMs >= 0 ? r.durationMs : 0,
+  }));
+}
+
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
+  /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
+     warning above the message box and in Hook stats. */
+  if (otherKind === 'hook/completed') return s;
   const title = oneLine(ev.title || otherKind || 'Event', 300);
   if (!title) return s;
   const state = OTHER_STATES[ev.status] || 'done';
@@ -1652,6 +1683,7 @@ function head(s) {
     contextDetail: s.contextDetail || null,
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
+    windowFrom: s.meter ? s.meter.windowFrom || null : null,
     reasoning: s.meter ? s.meter.reasoning : null,
     totals: s.meter ? s.meter.totals : null,
     lastCall: s.meter ? s.meter.lastCall : null,

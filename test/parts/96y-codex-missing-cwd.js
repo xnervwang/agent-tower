@@ -84,6 +84,32 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('the list gives the folder a conversation went on in', async () => {
+    const { cur, from } = places('cwd-list');
+    const { engine, sent } = engineOf('cwd-list-engine', { [ID(7)]: from }, { FAKE_CODEX_LIST_RECORDED: '1' });
+    try {
+      const row = async () => (await engine.listSessions()).find((r) => r.id === ID(7)) || {};
+      eq((await row()).cwd, from, 'before it is opened, Codex\'s list has the folder it was recorded in');
+      const conv = await engine.session(ID(7), { folders: [cur] });
+      eq((await row()).cwd, cur, 'once it goes on in the window\'s folder, its row says so, though Codex\'s list still has the old one');
+      conv.dispose();
+      eq((await row()).cwd, cur, 'and after it is closed, read from Codex\'s thread/read');
+      const reads = sent('thread/read', ID(7)).length;
+      eq((await row()).cwd, cur);
+      eq(sent('thread/read', ID(7)).length, reads, 'read once, not on every listing');
+    } finally { await engine.dispose(); }
+    /* The window opened again: Codex lists the old folder and reads the new one. */
+    const again = engineOf('cwd-list-again', { [ID(7)]: cur }, { FAKE_CODEX_LIST_RECORDED: JSON.stringify({ [ID(7)]: from }) });
+    try {
+      eq(((await again.engine.listSessions()).find((r) => r.id === ID(7)) || {}).cwd, cur, 'a window opened later lists it in the folder it went on in');
+    } finally { await again.engine.dispose(); }
+    const kept = engineOf('cwd-list-kept', { [ID(7)]: cur }, { FAKE_CODEX_LIST_RECORDED: JSON.stringify({ [ID(7)]: cur }) });
+    try {
+      await kept.engine.listSessions();
+      eq(kept.sent('thread/read', ID(7)).length, 0, 'one whose listed folder is there is not read');
+    } finally { await kept.engine.dispose(); }
+  });
+
   await section('opened in a Codex that lacks thread/settings/update', async () => {
     const { cur, from } = places('cwd-old');
     const { engine, sent } = engineOf('cwd-old-engine', { [ID(2)]: from }, { FAKE_CODEX_NO_CWD_SETTINGS: '1' });

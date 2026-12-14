@@ -36,7 +36,8 @@ const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
-const { createMissingCwd } = require('./missing-cwd');
+const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
+const { realPath } = require('../../folders');
 const FEATURES = require('./features');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
@@ -499,6 +500,10 @@ function createEngine(ctx = {}) {
   const noteFork = (id, model) => { if (!id) return; madeForks.add(String(id)); noteModel(id, model); };
   /* The conversations whose working folder is gone (missing-cwd.js). */
   const missing = createMissingCwd({ log, home: ctx.home || os.homedir() });
+  /* Codex's thread/list keeps the folder a conversation was recorded in after it goes on in another (missing-cwd.js),
+     while thread/read gives the one it is in: the list reads that of a conversation whose listed folder is gone, kept
+     here by id with the folder listed, { from, cwd } ('' when Codex gave none or the read failed), until it moves again. */
+  const folderNow = new Map();
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
@@ -689,6 +694,22 @@ function createEngine(ctx = {}) {
       const later = [];
       const listed = rows.map(({ info, thread: t }) => {
         noteModel(info.id, t && t.model);
+        /* One whose listed folder is gone may have gone on in another: its folder now, from the open conversation or
+           Codex's thread/read. */
+        const from = info.cwd;
+        if (folderGone(from)) {
+          const live = open.get(info.id);
+          const known = folderNow.get(String(info.id));
+          if (live && live.cwd) info.cwd = realPath(live.cwd);
+          else if (known && known.from === from) { if (known.cwd) info.cwd = known.cwd; }
+          else {
+            later.push(s.request('thread/read', { threadId: info.id, includeTurns: false }).then((r) => {
+              const cwd = r && r.thread && typeof r.thread.cwd === 'string' && r.thread.cwd ? realPath(r.thread.cwd) : '';
+              folderNow.set(String(info.id), { from, cwd });
+              if (cwd) info.cwd = cwd;
+            }, (e) => { folderNow.set(String(info.id), { from, cwd: '' }); log(`the folder of ${info.id}: ${e.message}`); }));
+          }
+        }
         for (const more of each('sessionInfo', info, t)) {
           if (more && typeof more.then === 'function') later.push(Promise.resolve(more).then((m) => Object.assign(info, m || {}), (e) => log(`sessionInfo: ${e.message}`)));
           else Object.assign(info, more || {});
@@ -776,9 +797,12 @@ function createEngine(ctx = {}) {
       opening.delete(id);
       /* Its name from Codex's session index when Codex's database row has none (src/engines/codex/items.js). */
       const thread = named(r.thread, codexHomeOf(s));
+      const recorded = thread ? thread.cwd : '';
       await missing.opened(s, id, thread, { folders: opts.folders, codexHome: codexHomeOf(s) });
+      if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
       missing.attach(conv);
+      conv.on((ev) => { if (ev && ev.type === 'other' && ev.kind === 'cwdMissing' && ev.detail && ev.detail.to) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); } });
       return conv;
     },
     async runningElsewhere(id) {

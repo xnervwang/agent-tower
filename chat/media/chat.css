@@ -2144,6 +2144,12 @@ button.rewind .codicon {
   border-radius: 6px;
   cursor: zoom-in;
 }
+/* An image Codex could not make: its words in its place. */
+.tool-image .image-failed {
+  margin: 4px 0;
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
 /* Until it loads, its box (.image-loading) stands in its place. */
 .md img.reply-image[hidden] {
   display: none;
@@ -2606,6 +2612,103 @@ body.vscode-light .rail-btn {
 /* agentTower.chat.turnFigures off hides the tool in front and the calls still running from the working line too. */
 body[data-off~="turnFigures"] .tool-clock {
   display: none;
+}
+/* The warnings the latest turn's hooks gave (chat.js paintHookWarning), and a turn's Hook stats. */
+.hook-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 4px 4px 4px 8px;
+  font-size: var(--small);
+  border-radius: 6px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border: 1px solid var(--vscode-inputValidation-warningBorder, transparent);
+}
+.hook-banner[hidden] {
+  display: none;
+}
+.hook-banner > .codicon {
+  margin-top: 2px;
+  color: var(--vscode-editorWarning-foreground);
+}
+.hook-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+}
+.hook-line {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hook-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.hook-stats-btn.hook-bad {
+  color: var(--vscode-editorWarning-foreground);
+}
+.hook-counts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+}
+.hook-count {
+  display: contents;
+}
+.hook-count-k, .hook-history, .hook-source, .hook-kind, .hook-message {
+  color: var(--muted);
+}
+.hook-count-n {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.hook-history {
+  margin-top: 12px;
+}
+.hook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 50vh;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.hook-run summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.hook-run.hook-blocked .hook-status, .hook-run.hook-failed .hook-status, .hook-out-text.hook-error {
+  color: var(--vscode-editorWarning-foreground);
+}
+.hook-said {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hook-out {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hook-out-text, .hook-message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 .goal-chip {
   display: inline-flex;
@@ -4122,6 +4225,40 @@ body.outline-open .user-actions {
   gap: 8px;
 }
 /* The line a forked conversation starts with links the conversation it came from. */
+/* A Codex conversation's working folder that is gone (chat.js createCwd). */
+.cwd-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 8px 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--vscode-textBlockQuote-background, var(--pill));
+}
+.cwd-notice > .codicon {
+  align-self: center;
+}
+.cwd-notice.cwd-warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cwd-title {
+  font-weight: 600;
+}
+.cwd-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button.cwd-path {
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.cwd-path:hover, button.cwd-path.copied {
+  background: var(--pill);
+}
 .forked-link {
   margin-left: 8px;
   color: var(--vscode-textLink-foreground);

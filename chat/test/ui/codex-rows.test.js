@@ -156,7 +156,7 @@ test('an image Codex generated shows under its row, by the path its result gives
   assert.equal(O.generatedImage('read', 'done', '/w/chart.png'), '', 'only an image the call made');
   assert.match(PAGE, /entry\.madeBox = el\('div', 'md tool-image'\);/);
   assert.match(PAGE, /entry\.el\.append\(meta, entry\.head, entry\.madeBox, entry\.bodyBox\);/, 'outside the body, so it shows while the row is closed');
-  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result\) \|\| viewed;/);
+  assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result, item\.display\) \|\| viewed;/);
   assert.match(PAGE, /entry\.madeBox\.append\(img\);\n\s+placeImages\(entry\.madeBox\);/, 'loaded as a reply image is');
 });
 

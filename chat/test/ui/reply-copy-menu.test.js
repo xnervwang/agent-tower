@@ -43,10 +43,10 @@ test('the conversation as Markdown: your messages and the replies under who wrot
 test('the menu offers the reply as Markdown or plain text, the conversation, and the folder only when there is one', () => {
   assert.deepEqual(P.copyMenuRows(true).map((r) => r.id), ['reply-md', 'reply-text', 'conv-md', 'cwd']);
   assert.deepEqual(P.copyMenuRows(false).map((r) => r.label), ['Copy as Markdown', 'Copy as plain text', 'Copy conversation as Markdown']);
-  assert.match(PAGE, /host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More ways to copy'\);/);
+  assert.match(PAGE, /host\.moreBtn = actButton\('reply-more', 'ellipsis', 'More actions'\);/);
   assert.match(PAGE, /host\.acts\.append\(host\.copyBtn, host\.moreBtn, host\.markBtn\);/);
   assert.match(PAGE, /if \(act\.classList\.contains\('reply-more'\)\) \{\n\s*if \(copyMenu && !copyMenu\.hidden && copyMenu\.btn === act\) closeCopyMenu\(\);\n\s*else openCopyMenu\(entry, act\);/);
-  assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true\)/);
+  assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
   assert.match(PAGE, /if \(what === 'cwd'\) \{ api\.postMessage\(\{ type: 'copyCwd' \}\); return; \}/);
   assert.match(PAGE, /what === 'reply-text' \? \(\(host\.body && host\.body\.innerText\) \|\| item\.text \|\| ''\)\.trim\(\)/);
   assert.match(PAGE, /: what === 'conv-md' \? P\.conversationMarkdown\(ordered\.map\(\(e\) => e\.item\), AGENT\) : item\.text \|\| '';/);
