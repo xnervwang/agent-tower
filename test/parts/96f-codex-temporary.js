@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -17,6 +18,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const { HOST_ENV } = require(path.join(dir, 'holders.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'temporary.js');
+  /* This window's extension host, the processes holding a conversation's lock, and the other window's extension host:
+     made up, so that none is this process, its app-servers or anything else that runs here (test/lib/fake-pids.js). */
+  const HERE = fakePid(4000), HOLDER = fakePid(4242), KID_HOLDER = fakePid(4343), OTHER_HOST = fakePid(4100);
 
   const codexHome = tmp('codex-temp-home');
   const proc = tmp('codex-temp-proc');
@@ -37,7 +41,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   };
   const engineWith = (env = {}) => createEngine({
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra, CODEX_HOME: codexHome, ...env } }],
-    env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, proc, version: '9.9.9',
+    env: { ...process.env, CODEX_HOME: codexHome }, storageDir: store, proc, hostPid: HERE, version: '9.9.9',
   });
   /* The work plan plugin's folder for conversation `id` in folder `cwd`, with a file in it. */
   const scratchOf = (cwd, id) => {
@@ -151,19 +155,19 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const id = '01a2c0de-0000-7000-8000-0000000000b0', kid = '01a2c0de-0000-7000-8000-0000000000b1';
     const engine = engineWith({ FAKE_CODEX_FAMILY: `${id}:${kid}` });
     try {
-      fs.writeFileSync(path.join(proc, 'locks'), `${lockLine(1, 4242, id)}\n`);
+      fs.writeFileSync(path.join(proc, 'locks'), `${lockLine(1, HOLDER, id)}\n`);
       const a = await engine.deleteTemporary(id);
-      fs.writeFileSync(path.join(proc, 'locks'), `${lockLine(1, 4343, kid)}\n`);
-      fs.mkdirSync(path.join(proc, '4343'), { recursive: true });
-      fs.writeFileSync(path.join(proc, '4343', 'cmdline'), '/usr/bin/codex\0app-server\0');
-      fs.writeFileSync(path.join(proc, '4343', 'environ'), `${HOST_ENV}=4100\0`);
+      fs.writeFileSync(path.join(proc, 'locks'), `${lockLine(1, KID_HOLDER, kid)}\n`);
+      fs.mkdirSync(path.join(proc, String(KID_HOLDER)), { recursive: true });
+      fs.writeFileSync(path.join(proc, String(KID_HOLDER), 'cmdline'), '/usr/bin/codex\0app-server\0');
+      fs.writeFileSync(path.join(proc, String(KID_HOLDER), 'environ'), `${HOST_ENV}=${OTHER_HOST}\0`);
       /* The other window's extension host runs: one that has gone is letting go, not holding (96h). */
-      fs.mkdirSync(path.join(proc, '4100'), { recursive: true });
-      fs.writeFileSync(path.join(proc, '4100', 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
-      fs.writeFileSync(path.join(proc, '4100', 'stat'), '4100 (code) S 1 0 0');
+      fs.mkdirSync(path.join(proc, String(OTHER_HOST)), { recursive: true });
+      fs.writeFileSync(path.join(proc, String(OTHER_HOST), 'cmdline'), '/opt/code/code\0--type=extensionHost\0');
+      fs.writeFileSync(path.join(proc, String(OTHER_HOST), 'stat'), `${OTHER_HOST} (code) S 1 0 0`);
       const b = await engine.deleteTemporary(id);
       eq([a.outcome, a.reason, b.outcome, b.reason, deletes().some((x) => x === id || x === kid)],
-        ['refused', 'Not deleted: it is open in another Codex process (pid 4242). Close it there first.',
+        ['refused', `Not deleted: it is open in another Codex process (pid ${HOLDER}). Close it there first.`,
           'refused', 'Not deleted: its sub-agent is open in Agent Tower in another window. Close it there first.', false],
         'one another process has loaded, or whose sub-agent another process has loaded, is not deleted, the refusal says where, and Codex is not asked');
     } finally {
@@ -181,7 +185,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
 
   /* ── no app-server ── */
   {
-    const none = createEngine({ channels: () => [{ name: 'Test', program: path.join(tmp('codex-temp-none'), 'no-codex'), args: [], env: {} }], env: process.env, storageDir: store });
+    const none = createEngine({ channels: () => [{ name: 'Test', program: path.join(tmp('codex-temp-none'), 'no-codex'), args: [], env: {} }], env: process.env, storageDir: store, hostPid: HERE });
     try {
       const r = await none.deleteTemporary('01a2c0de-0000-7000-8000-0000000000d0').then((x) => x, (e) => ({ rejected: String(e) }));
       eq([r.outcome, typeof r.reason === 'string' && r.reason.length > 0], ['failed', true], 'without an app-server it fails, and says why, rather than rejecting');

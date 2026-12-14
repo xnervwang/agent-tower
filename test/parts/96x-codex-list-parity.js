@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -33,6 +34,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   fs.mkdirSync(lockDir, { recursive: true });
   const proc = path.join(top, 'proc');
   fs.mkdirSync(proc, { recursive: true });
+  /* The stand-in processes are made up (test/lib/fake-pids.js), all but the one at the app-server's real id: the engine
+     leaves its own app-servers out of a conversation's holders and takes what runs under one as Codex's own, so a
+     made-up process with the id of one of those would be read as something else. FP(10) is this window's extension
+     host. */
+  const FP = fakePid;
   /* A stand-in process: its name, parent, command line and environment. */
   const fakeProc = (pid, ppid, comm, argv, env = []) => {
     const d = path.join(proc, String(pid));
@@ -90,7 +96,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LP: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const lines = [];
   const make = (more = {}) => createEngine({ log: (l) => lines.push(l), channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }],
-    env: { ...process.env, CODEX_HOME: home }, storageDir: path.join(top, 'store'), proc, hostPid: 10, listScanMs: 600000, watchMs: 600000, outsidePollMs: 100, leftRowMs: 100, ...more });
+    env: { ...process.env, CODEX_HOME: home }, storageDir: path.join(top, 'store'), proc, hostPid: FP(10), listScanMs: 600000, watchMs: 600000, outsidePollMs: 100, leftRowMs: 100, ...more });
   const engine = make();
   const events = [];
   engine.onDidChangeSessions((ev) => events.push({ at: Date.now(), ...ev }));
@@ -137,10 +143,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('a turn running in another process', async () => {
-      fakeProc(7101, 1, 'codex', ['/usr/bin/codex', 'exec', 'resume', EX, 'Run it']);
-      fakeProc(7102, 1, 'codex', ['/usr/bin/codex', 'resume', TU]);
-      fakeProc(7103, 1, 'codex', ['/usr/bin/codex', 'resume', TD]);
-      locks([7101, EX], [7102, TU], [7103, TD]);
+      fakeProc(FP(7101), 1, 'codex', ['/usr/bin/codex', 'exec', 'resume', EX, 'Run it']);
+      fakeProc(FP(7102), 1, 'codex', ['/usr/bin/codex', 'resume', TU]);
+      fakeProc(FP(7103), 1, 'codex', ['/usr/bin/codex', 'resume', TD]);
+      locks([FP(7101), EX], [FP(7102), TU], [FP(7103), TD]);
       await wait(300);
       const rows = byId(await engine.listSessions({ folders: [proj] }));
       const view = (x) => { const r = rows.get(x) || {}; return [r.status, (r.elsewhere || []).map((e) => [e.kind, e.running])]; };
@@ -160,8 +166,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('a conversation another process holds', async () => {
-      fakeProc(7102, 1, 'codex', ['/usr/bin/codex', 'resume', TU]);
-      locks([7102, TU]);
+      fakeProc(FP(7102), 1, 'codex', ['/usr/bin/codex', 'resume', TU]);
+      locks([FP(7102), TU]);
       const refused = await engine.session(TU, {}).then(() => null, (e) => e);
       const history = engine.remoteCalls.includes('readHistory') ? await engine.readHistory(TU).then((h) => Array.isArray(h), () => false) : false;
       const t0 = Date.now();
@@ -182,7 +188,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('the reading of /proc the windows share', async () => {
-      fakeProc(7301, 1, 'bash', ['/bin/bash', 'nightly.sh'], [`CODEX_THREAD_ID=${P}`]);
+      fakeProc(FP(7301), 1, 'bash', ['/bin/bash', 'nightly.sh'], [`CODEX_THREAD_ID=${P}`]);
       await wait(150);
       const t0 = Date.now();
       await engine.listSessions({ folders: [proj] });
@@ -268,9 +274,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       if (!conv) { bad('no conversation to run it in'); return; }
       const server = conv._server.pid;
       fakeProc(server, 1, 'codex', ['/usr/bin/codex', 'app-server']);
-      fakeProc(7201, server, 'bash', ['/bin/bash', '-c', 'sleep 30; echo late'], [`CODEX_THREAD_ID=${conv.id}`]);
-      fakeProc(7202, server, 'bash', ['/bin/bash', '-c', 'sleep 30; echo late'], ['CODEX_THREAD_ID=01a2dddd-0000-7000-8000-0000000000ff']);
-      fakeProc(7203, 7201, 'sleep', ['sleep', '30'], [`CODEX_THREAD_ID=${conv.id}`]);
+      fakeProc(FP(7201), server, 'bash', ['/bin/bash', '-c', 'sleep 30; echo late'], [`CODEX_THREAD_ID=${conv.id}`]);
+      fakeProc(FP(7202), server, 'bash', ['/bin/bash', '-c', 'sleep 30; echo late'], ['CODEX_THREAD_ID=01a2dddd-0000-7000-8000-0000000000ff']);
+      fakeProc(FP(7203), FP(7201), 'sleep', ['sleep', '30'], [`CODEX_THREAD_ID=${conv.id}`]);
       const d = load();
       d.terminals[conv.id] = [{ itemId: 'lc1', processId: '7', command: 'sleep 30; echo late', cwd: proj, osPid: null, cpuPercent: null, rssKb: null }];
       save(d);
@@ -280,11 +286,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const bg = await until(() => evs.find((e) => e.type === 'background' && e.status === 'running' && e.pid), 3000);
       const work = conv.backgroundWork();
       const row = byId(await engine.listSessions({ folders: [proj] })).get(conv.id) || {};
-      eq([bg && bg.pid, work.map((w) => [w.id, w.pid]), row.hover], [7201, [['lc1', 7201]], ['A background command is still running: sleep 30; echo late']],
+      eq([bg && bg.pid, work.map((w) => [w.id, w.pid]), row.hover], [FP(7201), [['lc1', FP(7201)]], ['A background command is still running: sleep 30; echo late']],
         'Codex names no process for it, and the one it runs for this conversation under its app-server is found; the conversation\'s row says what it left running');
       const status = (await engine.statusRows()).find((l) => /^Commands Codex still runs/.test(l)) || '';
       const stopped = await conv.stopBackground('lc1');
-      eq([/sleep 30; echo late \(pid 7201, since/.test(status), stopped.ok, sent('thread/backgroundTerminals/terminate').map((q) => q.processId)], [true, true, ['7']],
+      eq([status.includes(`sleep 30; echo late (pid ${FP(7201)}, since`), stopped.ok, sent('thread/backgroundTerminals/terminate').map((q) => q.processId)], [true, true, ['7']],
         'Show Status names its process, and Stop asks Codex to end it');
     });
 

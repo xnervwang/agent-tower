@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -142,20 +143,26 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   };
   const readRecord = (pid) => { try { return JSON.parse(fs.readFileSync(path.join(H.recordFolder(hosts), `${pid}.json`), 'utf8')); } catch (_) { return null; } };
   const locks = (...lines) => fs.writeFileSync(path.join(proc, 'locks'), lines.length ? `${lines.join('\n')}\n` : '');
-  fakeProc(proc, 10, 1, HOST);
-  fakeProc(proc, 4501, 1, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=4500`] });
-  fakeProc(proc, 4600, 1, HOST);
-  fakeProc(proc, 4601, 4600, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=4600`] });
-  fakeProc(proc, 4700, 1, HOST);
-  fakeProc(proc, 4701, 4700, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=4700`] });
-  fakeProc(proc, 4800, 1, ['bash']);
-  fakeProc(proc, 4801, 4800, ['/usr/bin/codex'], { tty: '/dev/pts/9', cwd: work, env: ['TERM_PROGRAM=vscode'] });
+  /* The engines' processes are made up (test/lib/fake-pids.js): each engine leaves its own app-servers and what runs
+     under them out of a conversation's holders, so a made-up holder or its parent that had the id of one of those would
+     not count. FP(10) is this window's extension host; FP(4500) a window that has gone, whose app-server FP(4501) still
+     holds a conversation; FP(4600) and FP(4700) other live windows with their app-servers; FP(4801) the terminal
+     interface. */
+  const FP = fakePid;
+  fakeProc(proc, FP(10), 1, HOST);
+  fakeProc(proc, FP(4501), 1, ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=${FP(4500)}`] });
+  fakeProc(proc, FP(4600), 1, HOST);
+  fakeProc(proc, FP(4601), FP(4600), ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=${FP(4600)}`] });
+  fakeProc(proc, FP(4700), 1, HOST);
+  fakeProc(proc, FP(4701), FP(4700), ['/usr/bin/codex', 'app-server'], { env: [`${HOST_ENV}=${FP(4700)}`] });
+  fakeProc(proc, FP(4800), 1, ['bash']);
+  fakeProc(proc, FP(4801), FP(4800), ['/usr/bin/codex'], { tty: '/dev/pts/9', cwd: work, env: ['TERM_PROGRAM=vscode'] });
   locks();
   const lines = [];
   const make = (env = {}, more = {}) => createEngine({
     log: (l) => lines.push(l),
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, CODEX_HOME: home, FAKE_CODEX_EXTRA: extra, ...env } }],
-    env: { ...process.env, CODEX_HOME: home }, storageDir: store, proc, hostPid: 10, home: userHome, version: '9.9.9',
+    env: { ...process.env, CODEX_HOME: home }, storageDir: store, proc, hostPid: FP(10), home: userHome, version: '9.9.9',
     openWaitMs: 300, leavingWaitMs: 4000, watchMs: 30, listScanMs: 30, ...more,
   });
   const until = async (fn, ms = 3000) => { for (let t = 0; t < ms && !fn(); t += 20) await wait(20); return fn(); };
@@ -169,7 +176,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   try {
     /* A window reloaded: the app-server of the extension host before it still holds the conversation for a moment. */
     {
-      locks(lockLine(1, 4501, R1));
+      locks(lockLine(1, FP(4501), R1));
       const e = use(make({ FAKE_CODEX_RELEASING: R1 }));
       const where = await e.runningElsewhere(R1);
       const c = await e.session(R1, {}).catch((x) => x);
@@ -179,8 +186,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     }
     /* Remote SSH again, or a conversation closed in another window: that window let it go, and Codex keeps the lock about a minute. */
     {
-      record({ pid: 4600, open: [], closed: { [R1]: Date.now() } });
-      locks(lockLine(1, 4601, R1));
+      record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });
+      locks(lockLine(1, FP(4601), R1));
       const before = count('thread/resume', R1);
       const e = use(make({ FAKE_CODEX_RELEASING: R1 }));
       const where = await e.runningElsewhere(R1);
@@ -191,8 +198,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     }
     /* Open in another window: refused, retryable, and told once it is let go. */
     {
-      record({ pid: 4700, open: [H1] });
-      locks(lockLine(1, 4701, H1));
+      record({ pid: FP(4700), open: [H1] });
+      locks(lockLine(1, FP(4701), H1));
       const e = use(make({ FAKE_CODEX_HELD: H1 }));
       const events = [];
       e.onDidChangeSessions((ev) => events.push(ev));
@@ -210,8 +217,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     {
       const S1 = '01a2eeee-0000-7000-8000-0000000000a5';
       fs.writeFileSync(path.join(store, 'unsent.json'), JSON.stringify({ [S1]: { cwd: '/w', channel: 'Test', model: '', effort: '', temporary: false, at: Date.now() } }));
-      record({ pid: 4700, open: [S1] });
-      locks(lockLine(1, 4701, S1));
+      record({ pid: FP(4700), open: [S1] });
+      locks(lockLine(1, FP(4701), S1));
       const e = use(make({}));
       const where = await e.runningElsewhere(S1);
       const left = JSON.parse(fs.readFileSync(path.join(store, 'unsent.json'), 'utf8'));
@@ -221,15 +228,15 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     }
     /* Listed rows: a place for a conversation open in a terminal, none for one being let go, and a change told. */
     {
-      locks(lockLine(1, 4801, L));
+      locks(lockLine(1, FP(4801), L));
       const e = use(make({}));
       const events = [];
       e.onDidChangeSessions((ev) => events.push(ev));
       const row = (await e.listSessions()).find((r) => r.id === L);
       unlessWindows('a listed conversation open in the terminal interface', () => eq(row && row.elsewhere,
-        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: ['process 4801', `folder ${work}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
+        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: [`process ${FP(4801)}`, `folder ${work}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
         'a listed conversation open in the terminal interface carries where, for the row and its hover'));
-      locks(lockLine(1, 4501, L));
+      locks(lockLine(1, FP(4501), L));
       const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));
       const again = (await e.listSessions()).find((r) => r.id === L);
       eq([told, again && again.elsewhere], [true, undefined], 'when its holder changes the list is told, and a holder letting go puts no place on the row');
@@ -237,7 +244,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     }
     /* Delete and rename while the holder lets go. */
     {
-      locks(lockLine(1, 4501, D));
+      locks(lockLine(1, FP(4501), D));
       const e = use(make({}));
       const del = await e.deleteSession(D).then(() => null, (x) => x && [x.code, x.message, x.retryable]);
       const renamed = await e.renameSession(D, 'Kept name').then(() => true, (x) => x && x.message);
@@ -255,9 +262,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq([refused && refused.code, refused && refused.retryable, refused && /which this system cannot name/.test(refused.message), count('thread/resume', H1) - before, Date.now() - t0 < 1200],
         ['elsewhere', true, true, 1, true],
         'with no lock list and no record explaining it, Codex\'s first refusal is taken at once, saying the holder cannot be named');
-      const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === 4700 || pid === 4600 }));
-      record({ pid: 4700, open: [H1] });
-      record({ pid: 4600, open: [], closed: { [R1]: Date.now() } });
+      const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === FP(4700) || pid === FP(4600) }));
+      record({ pid: FP(4700), open: [H1] });
+      record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });
       const where = await e2.runningElsewhere(H1);
       const c = await e2.session(R1, {}).catch((x) => x);
       eq([where, c && c.id], ['Agent Tower in another window', R1],
@@ -273,11 +280,11 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     {
       const e = make({});
       const c = await e.createSession('/w');
-      const rec1 = readRecord(10);
+      const rec1 = readRecord(FP(10));
       c.dispose();
-      const rec2 = readRecord(10);
+      const rec2 = readRecord(FP(10));
       await e.dispose();
-      const rec3 = readRecord(10);
+      const rec3 = readRecord(FP(10));
       eq([rec1 && rec1.open.includes(c.id), rec2 && rec2.open.includes(c.id), rec2 && Number.isFinite(rec2.closed[c.id]), rec3 && rec3.stopping],
         [true, false, true, true],
         'this window\'s record has each conversation it opens, the ones it let go with when, and says it is stopping once the engine is disposed');
@@ -309,7 +316,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       paste('-w', '1ef25744-03f7-4ca3-a72d-58d0949fd8f9');
       eq((await e.describeDeletion([P])).map((x) => x.what), ['the rollout and 1 sub-agent conversation, the pasted text (1.5\u00a0KB)'], 'one of them is the pasted text');
       fs.rmSync(path.join(home, 'scratch'), { recursive: true, force: true });
-      locks(lockLine(1, 4801, C));
+      locks(lockLine(1, FP(4801), C));
       const held = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P]) : [];
       unlessWindows('Delete... with a sub-agent open in the terminal interface', () => eq(held.map((x) => x.what),
         ['the rollout and 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],

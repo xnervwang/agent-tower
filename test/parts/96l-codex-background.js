@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
+const { fakePid } = require('../lib/fake-pids');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -149,6 +150,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const bg = require(path.join(dir, 'background.js'));
   const { NOTICE_HEAD } = require(path.join(dir, 'conversation.js'));
   const proc = tmp('codex-bg-proc');
+  /* The processes in it are made up (test/lib/fake-pids.js): a stop leaves this process, its parent and the app-servers
+     alone, and the processes under an app-server are Codex's own, so a made-up process with the id of one of those
+     would be read as something else. FP(10) is an app-server, FP(20) and FP(21) a shell and its child, and so on. */
+  const FP = fakePid;
   const BOOT = 1797000000;
   fs.writeFileSync(path.join(proc, 'stat'), `cpu 0 0 0\nbtime ${BOOT}\n`);
   const put = (pid, { comm, ppid = 1, sid = 0, state = 'S', start = 100, argv, env = {} }) => {
@@ -169,7 +174,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: logD, FAKE_CODEX_EXTRA: extra } }],
     env: process.env, proc, now: () => clock, codexSettings: () => ({ detachedEndNotices: notices.on }),
     timers: { setInterval: (fn) => { tick = fn; return { unref() {} }; }, clearInterval: () => { tick = null; } },
-    kill: (pid, sig) => { killed.push([pid, sig]); if (sig === 'SIGTERM' && pid !== 92) drop(pid); }, wait: async () => {},
+    kill: (pid, sig) => { killed.push([pid, sig]); if (sig === 'SIGTERM' && pid !== FP(92)) drop(pid); }, wait: async () => {},
   });
   const turnTexts = () => readJsonLines(logD).filter((r) => r.method === 'turn/start')
     .map((r) => r.params.input[0].text);
@@ -177,33 +182,33 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const conv = await withProc.createSession('/w', {});
     const other = '01a2ffff-0000-7000-8000-0000000000aa';
     const id = { CODEX_THREAD_ID: conv.id };
-    put(10, { comm: 'codex', argv: ['/usr/bin/codex', 'app-server'] });
-    put(11, { comm: 'bash', ppid: 10, argv: ['/bin/bash', '-lc', 'sleep 9'], env: id });
-    put(20, { comm: 'bash', argv: ['/bin/bash', '-c', 'make all'], env: id, start: 200 });
-    put(21, { comm: 'make', ppid: 20, sid: 20, argv: ['make', 'all'], env: id, start: 210 });
-    put(30, { comm: 'sleep', argv: ['sleep', '200'], env: id, start: 300 });
-    put(31, { comm: 'python3', sid: 5, argv: ['python3', 'job.py'], env: id });
-    put(40, { comm: 'tool', argv: ['/opt/tool/bin/tool', '__otel-server'], env: id });
-    put(50, { comm: 'codex', argv: ['/usr/bin/codex', '-c', 'x=1', 'exec', 'do it'], env: id, start: 500 });
-    put(60, { comm: 'bash', argv: ['/bin/bash', 'other.sh'], env: { CODEX_THREAD_ID: other } });
-    put(70, { comm: 'bash', state: 'Z', argv: ['/bin/bash'], env: id });
-    put(80, { comm: 'claude', argv: ['claude', '-p', 'x'] });
-    put(81, { comm: 'bash', ppid: 80, argv: ['/bin/bash', '-c', 'y'], env: id });
+    put(FP(10), { comm: 'codex', argv: ['/usr/bin/codex', 'app-server'] });
+    put(FP(11), { comm: 'bash', ppid: FP(10), argv: ['/bin/bash', '-lc', 'sleep 9'], env: id });
+    put(FP(20), { comm: 'bash', argv: ['/bin/bash', '-c', 'make all'], env: id, start: 200 });
+    put(FP(21), { comm: 'make', ppid: FP(20), sid: FP(20), argv: ['make', 'all'], env: id, start: 210 });
+    put(FP(30), { comm: 'sleep', argv: ['sleep', '200'], env: id, start: 300 });
+    put(FP(31), { comm: 'python3', sid: FP(5), argv: ['python3', 'job.py'], env: id });
+    put(FP(40), { comm: 'tool', argv: ['/opt/tool/bin/tool', '__otel-server'], env: id });
+    put(FP(50), { comm: 'codex', argv: ['/usr/bin/codex', '-c', 'x=1', 'exec', 'do it'], env: id, start: 500 });
+    put(FP(60), { comm: 'bash', argv: ['/bin/bash', 'other.sh'], env: { CODEX_THREAD_ID: other } });
+    put(FP(70), { comm: 'bash', state: 'Z', argv: ['/bin/bash'], env: id });
+    put(FP(80), { comm: 'claude', argv: ['claude', '-p', 'x'] });
+    put(FP(81), { comm: 'bash', ppid: FP(80), argv: ['/bin/bash', '-c', 'y'], env: id });
     const changed = [];
     const off = withProc.onDidChangeLeftRunning((ev) => changed.push(ev.sessionId));
     eq(await withProc.scanLeftRunning(), true, 'the /proc folder is read for the open conversations');
     const found = await conv.detached();
     eq([found.detached.map((d) => [d.pid, d.command, d.startedAt]), found.codexExec.map((d) => [d.pid, d.command]), found.runs, changed],
-      [[[20, '/bin/bash -c make all', BOOT * 1000 + 2000], [30, 'sleep 200', BOOT * 1000 + 3000]], [[50, '/usr/bin/codex -c x=1 exec do it']], [], [conv.id]],
+      [[[FP(20), '/bin/bash -c make all', BOOT * 1000 + 2000], [FP(30), 'sleep 200', BOOT * 1000 + 3000]], [[FP(50), '/usr/bin/codex -c x=1 exec do it']], [], [conv.id]],
       'a shell or a session leader outside Codex carrying the conversation\'s id is a detached command, only the top of its tree; a `codex exec` is listed apart; a command Codex runs, one under claude, a helper mode, a non-leader program, a zombie and another conversation\'s are not');
     /* Show Status's lines, from the part made on its own over the same /proc. */
     const stub = { id: conv.id, title: 'Parser fix', on: () => () => {}, backgroundWork: () => [{ id: 'exec-1', command: 'sleep 20; echo finished', startedMs: Date.UTC(2026, 11, 13, 9, 30, 5) }] };
     const alone = bg.create({ ctx: { proc, now: () => clock }, log: () => {}, open: new Map([[conv.id, stub]]), ownServers: () => [] });
     await alone.engine.scanLeftRunning();
     eq(alone.status(), ['Commands Codex still runs after their turn: sleep 20; echo finished (since 09:30:05 UTC, in Parser fix)',
-      'Commands that left Codex: /bin/bash -c make all (pid 20, since 14:40:02 UTC, in Parser fix); sleep 200 (pid 30, since 14:40:03 UTC, in Parser fix); '
-      + '/usr/bin/codex -c x=1 exec do it (pid 50, since 14:40:05 UTC, in Parser fix)',
-    'Commands that left Codex in conversations not open here: /bin/bash other.sh (pid 60, in 01a2ffff-0000-7000-8000-0000000000aa) (the reading this machine\'s windows share, of 14:48:20 UTC)'],
+      `Commands that left Codex: /bin/bash -c make all (pid ${FP(20)}, since 14:40:02 UTC, in Parser fix); sleep 200 (pid ${FP(30)}, since 14:40:03 UTC, in Parser fix); `
+      + `/usr/bin/codex -c x=1 exec do it (pid ${FP(50)}, since 14:40:05 UTC, in Parser fix)`,
+    `Commands that left Codex in conversations not open here: /bin/bash other.sh (pid ${FP(60)}, in 01a2ffff-0000-7000-8000-0000000000aa) (the reading this machine's windows share, of 14:48:20 UTC)`],
     'status() gives a line for the commands Codex still runs, one for those that left it, each with when it started and its conversation, and one for what the reading found of conversations not open here');
     alone.dispose();
     const away = bg.create({ ctx: { proc: path.join(proc, 'none') }, log: () => {}, open: new Map(), ownServers: () => [] });
@@ -211,15 +216,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       'with nothing running, each line says none, and the one for other conversations that /proc has not been read');
     away.dispose();
 
-    drop(21); drop(20);
+    drop(FP(21)); drop(FP(20));
     await withProc.scanLeftRunning();
     await until(() => turnTexts().some((t) => t.startsWith(NOTICE_HEAD)));
     const notice = turnTexts().find((t) => t.startsWith(NOTICE_HEAD)) || '';
     eq(notice.split('\n'), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
-      '- /bin/bash -c make all (pid 20, started 2026-12-11 14:40 UTC, ran for about 8m 18s)'],
+      `- /bin/bash -c make all (pid ${FP(20)}, started 2026-12-11 14:40 UTC, ran for about 8m 18s)`],
     'when a detached command is gone, the conversation is told in a turn of its own what ended, when it started and for how long it ran');
     await until(() => conv.status === 'idle');
-    drop(30);
+    drop(FP(30));
     await withProc.scanLeftRunning();
     await wait(20);
     eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length, 1, 'another end within a minute of a notice waits');
@@ -227,24 +232,24 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(typeof tick, 'function', 'a timer runs while some conversation has detached work or ends to tell');
     tick();
     await until(() => turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).length === 2);
-    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).pop().split('\n')[1], '- sleep 200 (pid 30, started 2026-12-11 14:40 UTC, ran for about 8m 17s)',
+    eq(turnTexts().filter((t) => t.startsWith(NOTICE_HEAD)).pop().split('\n')[1], `- sleep 200 (pid ${FP(30)}, started 2026-12-11 14:40 UTC, ran for about 8m 17s)`,
       'and is told once the minute has passed');
     await until(() => conv.status === 'idle');
 
     /* Stopping one: it and the processes under it that carry the conversation's id. */
-    put(90, { comm: 'bash', argv: ['/bin/bash', '-c', 'serve'], env: id, start: 900 });
-    put(91, { comm: 'node', ppid: 90, sid: 90, argv: ['node', 'server.js'], env: id, start: 910 });
-    put(92, { comm: 'helper', ppid: 90, sid: 90, argv: ['helper'], start: 920 });
+    put(FP(90), { comm: 'bash', argv: ['/bin/bash', '-c', 'serve'], env: id, start: 900 });
+    put(FP(91), { comm: 'node', ppid: FP(90), sid: FP(90), argv: ['node', 'server.js'], env: id, start: 910 });
+    put(FP(92), { comm: 'helper', ppid: FP(90), sid: FP(90), argv: ['helper'], start: 920 });
     await withProc.scanLeftRunning();
-    const wrong = await conv.stopDetached({ pid: 90, startedAt: BOOT * 1000 + 5000 });
-    const right = await conv.stopDetached({ pid: 90, startedAt: BOOT * 1000 + 9000 });
+    const wrong = await conv.stopDetached({ pid: FP(90), startedAt: BOOT * 1000 + 5000 });
+    const right = await conv.stopDetached({ pid: FP(90), startedAt: BOOT * 1000 + 9000 });
     eq([wrong.ok, wrong.said, right.ok, right.signalled, killed.map(([p, sig]) => `${p}:${sig}`)],
-      [false, 'It has already ended, or it is no longer a process of this conversation.', true, [90, 91], ['90:SIGTERM', '91:SIGTERM']],
+      [false, 'It has already ended, or it is no longer a process of this conversation.', true, [FP(90), FP(91)], [`${FP(90)}:SIGTERM`, `${FP(91)}:SIGTERM`]],
       'a stop with another start time touches nothing; the right one signals the command and what under it carries the id, and nothing else');
-    const appServer = await conv.stopDetached({ pid: 50, startedAt: BOOT * 1000 + 5000 });
+    const appServer = await conv.stopDetached({ pid: FP(50), startedAt: BOOT * 1000 + 5000 });
     eq(appServer.ok, true, 'a `codex exec` it started can be stopped too');
     notices.on = false;
-    drop(91);
+    drop(FP(91));
     await withProc.scanLeftRunning();
     eq((await conv.detached()).detached.map((d) => d.pid), [], 'with notices off, an end is not told');
     await wait(20);
@@ -268,9 +273,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   try {
     await lone.engine.scanLeftRunning();
     eq(told, [], 'a first reading that finds nothing for conversations not open here tells the list nothing');
-    const d = path.join(quiet, '70');
+    const d = path.join(quiet, String(FP(70)));
     fs.mkdirSync(d);
-    fs.writeFileSync(path.join(d, 'stat'), '70 (bash) S 1 70 70 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 700 0 0\n');
+    fs.writeFileSync(path.join(d, 'stat'), `${FP(70)} (bash) S 1 ${FP(70)} ${FP(70)} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 700 0 0\n`);
     fs.writeFileSync(path.join(d, 'cmdline'), '/bin/bash\0other.sh\0');
     fs.writeFileSync(path.join(d, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${elsewhere}\0`);
     await lone.engine.scanLeftRunning();
@@ -280,9 +285,9 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
     /* A reading asked for while another is under way, as a stop asks for one, is made after that one ends: the one
        under way began before a command ended and may still list it. */
-    const job = path.join(quiet, '80');
+    const job = path.join(quiet, String(FP(80)));
     fs.mkdirSync(job);
-    fs.writeFileSync(path.join(job, 'stat'), '80 (bash) S 1 80 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 800 0 0\n');
+    fs.writeFileSync(path.join(job, 'stat'), `${FP(80)} (bash) S 1 ${FP(80)} ${FP(80)} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 800 0 0\n`);
     fs.writeFileSync(path.join(job, 'cmdline'), '/bin/bash\0job.sh\0');
     fs.writeFileSync(path.join(job, 'environ'), `PATH=/usr/bin\0CODEX_THREAD_ID=${here}\0`);
     await lone.engine.scanLeftRunning();
