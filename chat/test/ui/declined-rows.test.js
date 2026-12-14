@@ -28,7 +28,7 @@ test('a declined or stopped Claude Code call is marked so, with only the words y
 });
 
 test('the row puts the mark in place of its line count, keeps the text it hides as a tooltip, and does not open for it', () => {
-  assert.match(PAGE, /const declined = P\.declineOf\(AGENT, item\.state, item\.result \|\| ''\);\n\s*const result = declined \? declined\.reason : item\.result \|\| '';/);
+  assert.match(PAGE, /const declined = blocked \? null : P\.declineOf\(AGENT, item\.state, item\.result \|\| ''\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? declined\.reason : item\.result \|\| '';/);
   assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declined\.label;/);
   assert.match(PAGE, /entry\.state\.title = declined \? String\(item\.result \|\| ''\)\.trim\(\) : '';/);
   assert.match(PAGE, /&& !\(declined && !declined\.reason\)\) setOpen\(entry, true\);/, 'a decline with words of yours opens to them');

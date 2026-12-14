@@ -1,0 +1,339 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The host's side of what a Claude Code page adds as Claude Code's own panel has it (media/claude-extras.js), from the
+ * fields, calls and events the Claude Code engine gives a conversation (src/engines/claude/extras.js):
+ *
+ *   - the session's changes: the totals go to the page ('claudeChanges') when the page loads and on each
+ *     `sessionChanges` event; its +N −M button ('claudeReview') opens them in a multi-file diff, the files as they were
+ *     before the conversation first changed them on the left and as they are now on the right, titled
+ *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
+ *     Review Session Changes opens them for the conversation in front;
+ *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them
+ *     ('claudeOpenDialog'), and the page asks for what fills them ('claudeDialog' { kind, seq }), which comes back
+ *     under the same seq. The plugins come in two answers: the installed ones and the marketplaces first, then the
+ *     marketplaces' other plugins, which take Claude Code a while to list;
+ *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
+ *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
+ *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
+ */
+const path = require('path');
+
+const CHANGES_SCHEME = 'agenttowerchat-changes';
+const CHANGES_LIST_SCHEME = 'agenttowerchat-changes-list';
+/* The changes tabs the refreshSessionChanges command shows on, by their multi-diff source, and those of them whose
+   conversation changed files since they opened, on which it is enabled. */
+const CHANGES_TABS_KEY = 'agentTower.chat.changesTabs';
+const OLD_TABS_KEY = 'agentTower.chat.oldChangesTabs';
+const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback']);
+/* The characters of a conversation's title in its changes tab's title. */
+const TITLE_MAX = 24;
+/* The most text one multi-file diff holds; the files past it are named as not compared. */
+const DIFF_BUDGET = 32 * 1024 * 1024;
+/* How many opened sets of changes keep their texts; an older tab says it is out of date. */
+const KEEP_SETS = 4;
+const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: ' because it isn’t text', unknown: ' because its earlier version wasn’t kept' });
+const COMMANDS = Object.freeze([
+  { name: 'status', kind: 'status', call: 'statusInfo', description: 'Show version, account, model, MCP servers, and setup warnings', icon: 'pulse' },
+  { name: 'sandbox', kind: 'sandbox', call: 'sandboxInfo', description: "Show the sandbox's mode, exclusions and restrictions", icon: 'shield' },
+  { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
+  { name: 'plugin', kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
+]);
+const MAX_ERROR = 2000;
+
+/* The texts of the changes tabs open now, by their documents' uri; the sets in the order they were opened. */
+const docs = new Map();
+const sets = [];
+let registered = null;
+let users = 0;
+const instances = new Set();
+
+function acquire(vscode) {
+  if (!registered) {
+    registered = vscode.workspace.registerTextDocumentContentProvider(CHANGES_SCHEME, {
+      provideTextDocumentContent: (uri) => {
+        const key = uri.toString();
+        return docs.has(key) ? docs.get(key) : 'This tab is out of date. Close it and review the changes again.';
+      },
+    });
+  }
+  users++;
+}
+function release() {
+  if (--users > 0 || !registered) return;
+  registered.dispose();
+  registered = null;
+  docs.clear();
+  sets.length = 0;
+}
+function publishTabs(vscode) {
+  Promise.resolve(vscode.commands.executeCommand('setContext', CHANGES_TABS_KEY, sets.map((s) => s.source))).catch(() => {});
+  Promise.resolve(vscode.commands.executeCommand('setContext', OLD_TABS_KEY, sets.filter((s) => s.stale).map((s) => s.source))).catch(() => {});
+}
+/* "Changes: <title>", the title cut at TITLE_MAX characters, as Claude Code's panel names the tab. */
+function changesTitle(title) {
+  const chars = [...String(title || '').replace(/\s+/g, ' ').trim()];
+  return chars.length ? `Changes: ${chars.slice(0, TITLE_MAX).join('')}${chars.length > TITLE_MAX ? '…' : ''}` : 'Session changes';
+}
+/* The information line for the files that could not be compared: "Couldn’t compare a.png because it isn’t text." */
+function skippedLine(skipped) {
+  if (!skipped.length) return '';
+  const [first, ...rest] = skipped;
+  const more = rest.length ? ` and ${rest.length} more file${rest.length === 1 ? '' : 's'}` : '';
+  const why = !rest.length ? SKIPPED[first.state] || '' : '';
+  return `Couldn’t compare ${path.basename(first.path)}${more}${why}.`;
+}
+const messageOf = (e) => String((e && e.message) || e || 'unknown').slice(0, MAX_ERROR);
+
+/*
+ * conversation  the page's Claude Code conversation
+ * engine()      the Claude Code engine, or null while it has not started
+ * post(msg)     posts to the page
+ * title()       the conversation's title now
+ * active()      whether the page is the editor in front (Review Session Changes picks it)
+ * Returns { pageCommands(), runs(name), run(name), onEvent(ev), onMessage(msg), review(), dispose() }, or null for a
+ * conversation whose engine gives none of this.
+ */
+function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {} }) {
+  const conv = conversation;
+  if (!conv || typeof conv.readSessionChanges !== 'function') return null;
+  const has = (name) => typeof conv[name] === 'function';
+  const read = (name) => { try { return has(name) ? conv[name]() : null; } catch (_) { return null; } };
+  const say = (m) => { try { post(m); } catch (_) { /* the page has gone */ } };
+  const eng = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
+  let disposed = false;
+  let lastAuto = '';
+  let opened = 0;
+
+  acquire(vscode);
+  const self = {};
+  instances.add(self);
+
+  const totals = (t) => ({ count: t && Number(t.count) > 0 ? Number(t.count) : t && Array.isArray(t.files) ? t.files.length : 0,
+    added: (t && Number(t.added)) || 0, removed: (t && Number(t.removed)) || 0 });
+  const modeNow = () => {
+    const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'mode');
+    return o ? String(o.value || '') : '';
+  };
+  function postAuto(force) {
+    const auto = read('autoMode');
+    const key = JSON.stringify([auto, modeNow()]);
+    if (!force && key === lastAuto) return;
+    lastAuto = key;
+    say({ type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow() });
+  }
+  function tellDialogs() {
+    const e = eng();
+    if (e && typeof e.setUserDialogs === 'function') Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+  }
+
+  function ready() {
+    say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
+    say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    postAuto(true);
+    tellDialogs();
+  }
+
+  /* Opens the session's changes in a multi-file diff, replacing the tab `replaces` (a set of an earlier opening). */
+  async function review(replaces) {
+    let sum;
+    try { sum = await conv.readSessionChanges(); } catch (e) { say({ type: 'note', text: `The session's changes could not be read: ${messageOf(e)}` }); return 'failed'; }
+    const files = (sum && Array.isArray(sum.files) ? sum.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
+    say({ type: 'claudeChanges', ...totals({ count: files.length, added: sum && sum.added, removed: sum && sum.removed }) });
+    if (!files.length) {
+      Promise.resolve(vscode.window.showInformationMessage('No changes to show for this session.')).catch(() => {});
+      return 'empty';
+    }
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const uris = [];
+    const resources = [];
+    const skipped = files.filter((f) => SKIPPED[f.state]);
+    let budget = DIFF_BUDGET;
+    for (const f of files.filter((x) => !SKIPPED[x.state])) {
+      let t = null;
+      try { t = await conv.sessionChangeText(f.path); } catch (_) { t = null; }
+      const before = t && typeof t.before === 'string' ? t.before : null;
+      const now = t && typeof t.now === 'string' ? t.now : null;
+      const size = (before ? before.length : 0) + (now ? now.length : 0);
+      if (!t || (before == null && now == null) || size > budget) { skipped.push({ ...f, state: size > budget ? 'tooLarge' : f.state }); continue; }
+      budget -= size;
+      const side = (which, text) => {
+        const uri = vscode.Uri.from({ scheme: CHANGES_SCHEME, path: `/${id}/${which}${f.path.startsWith('/') ? '' : '/'}${f.path.replace(/\\/g, '/')}` });
+        docs.set(uri.toString(), text);
+        uris.push(uri.toString());
+        return uri;
+      };
+      resources.push({ originalUri: before != null ? side('before', before) : undefined, modifiedUri: now != null ? side('now', now) : undefined });
+    }
+    if (resources.length) {
+      const source = vscode.Uri.from({ scheme: CHANGES_LIST_SCHEME, path: `/${id}` });
+      sets.push({ id, source: source.toString(), uris, owner: self });
+      while (sets.length > KEEP_SETS) for (const u of sets.shift().uris) docs.delete(u);
+      publishTabs(vscode);
+      opened++;
+      await vscode.commands.executeCommand('_workbench.openMultiDiffEditor', { multiDiffSourceUri: source, title: changesTitle(title()), resources });
+      if (replaces) closeTabsOf(replaces);
+    }
+    const line = skippedLine(skipped);
+    if (line) Promise.resolve(vscode.window.showInformationMessage(line)).catch(() => {});
+    return resources.length ? (skipped.length ? 'partial' : 'opened') : 'empty';
+  }
+  /* Closes the tabs of an earlier set of changes, once its replacement is open. */
+  function closeTabsOf(set) {
+    const groups = vscode.window && vscode.window.tabGroups ? vscode.window.tabGroups : null;
+    if (!groups) return;
+    const mine = (u) => u && u.scheme === CHANGES_SCHEME && String(u.path || '').startsWith(`/${set.id}/`);
+    const tabs = groups.all.flatMap((g) => g.tabs).filter((t) => {
+      const diffs = t.input && Array.isArray(t.input.textDiffs) ? t.input.textDiffs : null;
+      return diffs && diffs.some((d) => mine(d.original) || mine(d.modified));
+    });
+    if (tabs.length) Promise.resolve(groups.close(tabs, true)).catch(() => {});
+  }
+
+  /* What fills dialog `kind` ('status', 'sandbox', 'skills' or 'plugins'), sent to the page under `seq`. */
+  async function fill(kind, seq) {
+    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...fields }); };
+    if (kind === 'plugins') {
+      const e = eng();
+      if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
+      const ask = (available) => e.listPlugins({ cwd: conv.cwd || '', channel: channelNow(), available });
+      let first;
+      try { first = await ask(false); } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); return; }
+      answer({ state: 'ready', data: first, more: !(first && first.error) });
+      if (first && first.error) return;
+      try {
+        const all = await ask(true);
+        answer({ state: 'more', data: { available: all && Array.isArray(all.available) ? all.available : [], ...(all && all.error ? { error: String(all.error).slice(0, MAX_ERROR) } : {}) } });
+      } catch (err) { answer({ state: 'more', data: { available: [], error: messageOf(err) } }); }
+      return;
+    }
+    const c = COMMANDS.find((x) => x.kind === kind);
+    if (!c || !has(c.call)) { answer({ state: 'ready', data: null, error: 'Claude Code does not give this here.' }); return; }
+    try {
+      const data = await conv[c.call]();
+      answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
+    } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
+  }
+  const channelNow = () => {
+    const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'channel');
+    return o ? String(o.value || '') : '';
+  };
+  const shown = () => COMMANDS.filter((c) => !c.call || has(c.call));
+
+  Object.assign(self, {
+    owns: (set) => set.owner === self,
+    active,
+    /* The slash commands this part adds to the page's own: Claude Code's are commands of its terminal. */
+    pageCommands: () => shown().map((c) => ({ name: c.name, description: c.description, icon: c.icon, over: true })),
+    runs: (name) => shown().some((c) => c.name === name),
+    run(name) {
+      const c = shown().find((x) => x.name === name);
+      if (!c) return undefined;
+      say({ type: 'claudeOpenDialog', kind: c.kind });
+      return true;
+    },
+    onEvent(ev) {
+      if (!ev || typeof ev.type !== 'string' || disposed) return;
+      if (ev.type === 'sessionChanges') {
+        say({ type: 'claudeChanges', ...totals(ev) });
+        const mine = sets.filter((x) => x.owner === self && !x.stale);
+        for (const x of mine) x.stale = true;
+        if (mine.length) publishTabs(vscode);
+      }
+      else if (ev.type === 'promptCache') {
+        const { type, ...record } = ev;
+        say({ type: 'claudeCache', record });
+      }
+      if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
+    },
+    /* True for a message of this part's, which it takes. */
+    onMessage(msg) {
+      if (!msg || typeof msg.type !== 'string' || disposed) return false;
+      if (msg.type === 'claudeReady') { ready(); return true; }
+      if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
+      if (msg.type === 'claudeDialog') {
+        const kind = String(msg.kind || '');
+        if (['status', 'sandbox', 'skills', 'plugins'].includes(kind)) fill(kind, Number(msg.seq) || 0);
+        return true;
+      }
+      if (msg.type === 'claudeAutoAnswer') {
+        const choice = ['accept', 'decline', 'later'].includes(msg.choice) ? msg.choice : '';
+        if (!choice || !has('answerAutoDefault')) return true;
+        Promise.resolve().then(() => conv.answerAutoDefault(choice)).catch((e) => say({ type: 'note', text: `Auto mode could not be set as the default: ${messageOf(e)}` }))
+          .then(() => { lastAuto = JSON.stringify([read('autoMode'), modeNow()]); say({ type: 'claudeAuto', auto: read('autoMode'), mode: modeNow(), answered: true }); });
+        return true;
+      }
+      if (msg.type === 'claudeRespondDialog') {
+        const id = typeof msg.requestId === 'string' ? msg.requestId.slice(0, 200) : '';
+        const choice = typeof msg.choice === 'string' ? msg.choice.slice(0, 40) : '';
+        if (id && choice && has('respondDialog')) Promise.resolve().then(() => conv.respondDialog(id, choice)).catch((e) => log(`answering a dialog failed: ${messageOf(e)}`));
+        return true;
+      }
+      return false;
+    },
+    review,
+    opened: () => opened,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      instances.delete(self);
+      for (let i = sets.length - 1; i >= 0; i--) if (sets[i].owner === self) { for (const u of sets[i].uris) docs.delete(u); sets.splice(i, 1); }
+      publishTabs(vscode);
+      release();
+    },
+  });
+  return self;
+}
+
+/* Show Latest Changes on a changes tab (its multi-diff source `uri`): the changes of the conversation that opened it,
+   counted again, in its place. False when no open page opened it. */
+function refreshTab(uri) {
+  const key = uri ? String(uri) : '';
+  const set = sets.find((s) => s.source === key);
+  const owner = set && [...instances].find((x) => x.owns(set));
+  if (!owner) return false;
+  owner.review(set).catch(() => {});
+  return true;
+}
+/* Review Session Changes: the changes of the Claude Code conversation in front, else of the one open alone. */
+function reviewActive(vscode) {
+  const list = [...instances];
+  const pick = list.find((x) => { try { return x.active(); } catch (_) { return false; } }) || (list.length === 1 ? list[0] : null);
+  if (!pick) {
+    Promise.resolve(vscode.window.showInformationMessage('No open Claude Code session to review. Open one first.')).catch(() => {});
+    return false;
+  }
+  pick.review().catch(() => {});
+  return true;
+}
+
+/*
+ * Tells the Claude Code engine, when the window starts, which dialog kinds its pages draw (setUserDialogs), so that the
+ * programs started after it put auto mode's Continue / Stop to the user. The engine may not be there yet, or run in a
+ * conversation host that has not said which calls it takes: then it is tried again every `retryMs`, `tries` times.
+ * Returns { dispose() }.
+ */
+function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 }) {
+  let timer = null;
+  let disposed = false;
+  const attempt = (left) => {
+    if (disposed) return;
+    let e = null;
+    try { e = engine(); } catch (_) { e = null; }
+    if (e && typeof e.setUserDialogs === 'function') {
+      Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+      return;
+    }
+    if (left <= 0) return;
+    timer = setTimeout(() => attempt(left - 1), retryMs);
+    if (timer.unref) timer.unref();
+  };
+  attempt(tries);
+  return { dispose() { disposed = true; clearTimeout(timer); } };
+}
+
+module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };

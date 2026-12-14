@@ -101,6 +101,17 @@ With `agentTower.chat.claude.usePythonEnvironment` on (the default), Agent Tower
 
 Agent Tower sets `CLAUDE_CODE_SESSION_NAME` to the conversation's title so Claude Code's record of the running session carries that name. Naming the session does not change the conversation's title. A new conversation takes the first line of its first message as its title before `claude` starts.
 
+A Claude Code conversation also shows what Claude Code's panel shows beside the chat:
+
+| What you see | What it is |
+| --- | --- |
+| `+N −M` beside the message box's buttons | The lines the conversation's file tools (Edit, Write, MultiEdit, NotebookEdit) added and removed. Click it to open the changed files in a multi-file diff named `Changes: <title>`, each as it was before the conversation first changed it and as it is now. Changes made only by shell commands are left out. Once files change again, **Show Latest Changes** in the diff's title bar counts them again |
+| A red clock beside the permission mode | The prompt cache has gone cold. Hover over it for how long the session has been idle and how many tokens the next message writes to the cache again. While the cache is warm, the model button's tooltip says how many minutes it has left |
+| `/status`, `/sandbox`, `/skills`, `/plugin` | Claude Code's Status, Sandbox, Skills and Plugins dialogs, read from `claude`: its version, session, provider, model, MCP servers and settings errors; the sandbox's mode, fallback, excluded commands and restrictions; each skill's source, size and state; the installed, built-in and available plugins and the marketplaces. They only show these; each says where to change them |
+| **Make auto mode your default permission mode?** over the message box | Claude Code's offer, when it makes one. **Yes** switches the conversation to auto mode and makes auto mode the default in your user settings. After either answer the offer does not come back |
+| A card with **Continue** and **Stop** | Auto mode runs on Claude Code's built-in classifier and asks whether to go on. **Stop** ends the turn |
+| `Auto mode: …` on a call's row | The reason auto mode's classifier gave for refusing that call |
+
 ## What a Codex conversation shows
 
 A Codex conversation also shows what Codex reports that has no counterpart in the other agents:
@@ -295,6 +306,8 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Add Cell to Conversation** | In a notebook cell's title bar: adds the cell's number, its notebook, its source and what it printed to the message box; for a cell that failed, asks to fix it |
 | **Resolve Merge Conflicts** | In the title bar of a file with merge conflicts, and on the Merge Changes group of the Source Control view: asks the agent to resolve the conflicts in those files. Finish or close an open merge editor first |
 | **Allow Once**, **Allow in This Project**, **Deny** | In the diff a permission request opens for a file edit, answers that request |
+| **Review Session Changes** | Opens the changes of the Claude Code conversation in the active chat tab, as its `+N −M` does |
+| **Show Latest Changes** | In the title bar of a Claude Code conversation's changes, opens them again as they are now |
 
 ## See also
 

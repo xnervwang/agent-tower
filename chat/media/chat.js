@@ -1271,6 +1271,11 @@
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
   if (CX) attachBtn.title = 'Add images and plugins';
+  /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
+     mode cards (claude-extras.js). */
+  const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
+    dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
+    openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text) }) : null;
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -3040,6 +3045,10 @@
       case 'aside':
         createAside(entry);
         break;
+      case 'dialog':
+        if (CL) { CL.createDialog(entry); break; }
+        entry.el = el('div', 'notice');
+        break;
       default:
         entry.el = el('div', 'notice');
         break;
@@ -3393,8 +3402,10 @@
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         /* A call you declined or stopped is marked so, and shows only the words you gave (P.declineOf). */
-        const declined = P.declineOf(AGENT, item.state, item.result || '');
-        const result = declined ? declined.reason : item.result || '';
+        /* A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
+        const blocked = CL ? CL.blockOf(item) : null;
+        const declined = blocked ? null : P.declineOf(AGENT, item.state, item.result || '');
+        const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : item.result || '';
         const lines = result ? result.split('\n').length : 0;
         const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
@@ -3607,6 +3618,9 @@
         break;
       case 'aside':
         fillAside(entry, item);
+        break;
+      case 'dialog':
+        if (CL) CL.fillDialog(entry, item);
         break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
@@ -5463,7 +5477,7 @@
     const was = asksWaiting;
     asksWaiting = 0;
     for (const e of nodes.values()) {
-      if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question') && !e.item.decision && !e.sent) asksWaiting++;
+      if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog') && !e.item.decision && !e.sent) asksWaiting++;
     }
     if (!was || asksWaiting) return;
     clearTimeout(refocusTimer);
@@ -5579,6 +5593,8 @@
     const effort = loading ? null : effortNow();
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
+    /* A Claude Code page adds how long the prompt cache stays warm, as the Claude Code panel's pill says it. */
+    if (CL) { modelSel.dataset.tip = modelSel.title; CL.paintModel(); }
   }
   /* The efforts under the model list, one button each, the current one lit. */
   const effortBox = el('div', 'model-effort-box');
@@ -6876,6 +6892,7 @@
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */
@@ -6948,6 +6965,7 @@
     } else if (m.type === 'options') {
       modePolicy = m.policy && typeof m.policy === 'object' ? m.policy : null;
       applyOptions(CX ? CX.namedOptions(m.options) : m.options);
+      if (CL) CL.modeChanged();
     } else if (m.type === 'permissionMode') {
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);

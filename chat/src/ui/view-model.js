@@ -35,6 +35,12 @@
  * counts are not those of the call that left the context, such as a whole turn's): from the usage event that gave the
  * context its size.
  *
+ * A `dialog` event, a question of Claude Code's that no tool asks (auto mode's Continue / Stop), is a `dialog` item
+ * { requestId, dialogKind, title, paragraphs, helpUrl?, choices: [{ id, label, declines? }], decision }, open until its
+ * dialogSettled names the choice taken ('withdrawn' when the program took it back); while open the conversation waits on
+ * it as on a permission request. An `autoModeBlock` event { toolId, reason } gives the call's row `autoBlock`, the reason
+ * auto mode's classifier refused it.
+ *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, which the AgentEvent
  * types of src/engines/contract.js do not list:
  *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
@@ -1516,6 +1522,35 @@ function reduce(s, ev, now) {
       const pending = { ...s.pending };
       delete pending[ev.requestId];
       return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed' }), pending });
+    }
+
+    /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:
+       auto mode's Continue / Stop. dialogSettled names the choice taken, or '' when the program took the question
+       back. */
+    case 'dialog': {
+      s = ensureTurn(s, at);
+      const choices = (Array.isArray(ev.choices) ? ev.choices : []).filter((c) => c && typeof c.id === 'string' && c.id)
+        .map((c) => ({ id: c.id, label: String(c.label || c.id), ...(c.declines === true ? { declines: true } : {}) }));
+      const r = append(s, {
+        kind: 'dialog', turn: s.turn.id, at, requestId: String(ev.requestId || ''), dialogKind: String(ev.kind || ''), title: String(ev.title || ''),
+        paragraphs: (Array.isArray(ev.paragraphs) ? ev.paragraphs : []).filter((p) => typeof p === 'string'),
+        ...(typeof ev.helpUrl === 'string' && ev.helpUrl ? { helpUrl: ev.helpUrl } : {}), choices, decision: null,
+      });
+      return settle({ ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } });
+    }
+
+    case 'dialogSettled': {
+      const itemId = s.pending[ev.requestId] || (lastItem(s, (it) => it.kind === 'dialog' && it.requestId === ev.requestId) || {}).id;
+      if (!itemId) return s;
+      const pending = { ...s.pending };
+      delete pending[ev.requestId];
+      return settle({ ...replace(s, itemId, { decision: typeof ev.choice === 'string' && ev.choice ? ev.choice : 'withdrawn' }), pending });
+    }
+
+    /* Auto mode's classifier refused a call: its row says why in the classifier's words. */
+    case 'autoModeBlock': {
+      const id = toolItemOf(s, typeof ev.toolId === 'string' ? ev.toolId : '');
+      return id && typeof ev.reason === 'string' ? replace(s, id, { autoBlock: ev.reason || 'No reason provided' }) : s;
     }
 
     /* The user's answer to a question, kept on its row: OpenCode's events do not carry it, and a page

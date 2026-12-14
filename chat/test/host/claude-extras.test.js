@@ -1,0 +1,255 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The host's side of what a Claude Code page adds as Claude Code's own panel has it (src/host/claude-extras.js): the
+ * fields and events it hands the page, the multi-file diff of the session's changes with Show Latest Changes and
+ * Review Session Changes, what fills the Status, Sandbox, Skills and Plugins dialogs, the answers to auto mode's offer
+ * and to its Continue / Stop card, and the dialog kinds the engine is told; and how the panel and the extension take it.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const X = require('../../src/host/claude-extras');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
+const { createFakeConversation } = require('../ui/fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+/* A Claude Code conversation with the engine's extras (src/engines/claude/extras.js), as a window has it. */
+function claudeConversation(over = {}) {
+  const c = createFakeConversation();
+  c.engine = 'claude';
+  c.cwd = '/w';
+  c.calls = [];
+  const files = over.files || [
+    { path: '/w/README.md', state: 'modified', added: 1, removed: 1 },
+    { path: '/w/notes.txt', state: 'created', added: 1, removed: 0 },
+    { path: '/w/big.bin', state: 'binary', added: 0, removed: 0 },
+  ];
+  const texts = { '/w/README.md': { before: '# old\n', now: '# new\n' }, '/w/notes.txt': { before: null, now: 'hello\n' } };
+  c.sessionChanges = () => ({ count: 2, added: 2, removed: 1, at: 1 });
+  c.readSessionChanges = async () => { c.calls.push(['readSessionChanges']); return { files, added: 2, removed: 1, at: 2 }; };
+  c.sessionChangeText = async (p) => { c.calls.push(['sessionChangeText', p]); return texts[p] ? { path: p, state: 'x', ...texts[p] } : null; };
+  c.promptCache = () => ({ messageId: 'm1', anchorAt: 1000, ttl: '5m', ttlMs: 300000, expiresAt: 301000, recacheTokens: 21724 });
+  c.statusInfo = async () => ({ sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }], mcpServers: [], settingsErrors: [] });
+  c.sandboxInfo = async () => ({ supported: true, mode: 'regular' });
+  c.skillsInfo = async () => ({ error: 'Claude Code is not running.' });
+  c.autoMode = () => c.auto;
+  c.auto = { nudge: 'default', noticeSeen: false, fromDefaultFallback: false, available: 'available' };
+  c.answerAutoDefault = async (choice) => { c.calls.push(['answerAutoDefault', choice]); c.auto = { ...c.auto, nudge: '' }; return true; };
+  c.respondDialog = (id, choice) => { c.calls.push(['respondDialog', id, choice]); return true; };
+  c.options = () => [{ id: 'mode', value: 'default' }, { id: 'channel', value: 'Work' }];
+  return Object.assign(c, over.conv || {});
+}
+function engineWith() {
+  const e = { calls: [] };
+  e.setUserDialogs = async (kinds) => { e.calls.push(['setUserDialogs', kinds]); return kinds; };
+  e.listPlugins = async (o) => {
+    e.calls.push(['listPlugins', o]);
+    return o.available ? { installed: [], available: [{ id: 'sp@dir', name: 'superpowers' }], marketplaces: [] }
+      : { installed: [{ id: 'wp@cc', name: 'wp', marketplace: 'cc', enabled: true }], available: [], marketplaces: [{ name: 'cc' }] };
+  };
+  return e;
+}
+function setup(over = {}) {
+  const vscode = createFakeVscode();
+  vscode.workspace.textDocuments = [];
+  vscode.window.tabGroups = { all: [], close: async (tabs) => { vscode.rec.closed = (vscode.rec.closed || []).concat(tabs); } };
+  const panel = createFakePanel();
+  const conversation = claudeConversation(over);
+  const engine = over.engine === null ? null : engineWith();
+  let chat = null;
+  const extras = X.createClaudeExtras({ vscode, conversation, engine: () => engine, post: (m) => chat.post(m), title: () => over.title || 'Expenses CLI --version flag', active: () => over.active !== false });
+  chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, claudeExtras: extras });
+  const posted = (type) => panel.posted.filter((m) => m.type === type);
+  return { vscode, panel, conversation, engine, extras, chat, posted };
+}
+
+test('a conversation whose engine gives no session changes gets none of this', () => {
+  const vscode = createFakeVscode();
+  const c = createFakeConversation();
+  c.engine = 'codex';
+  assert.equal(X.createClaudeExtras({ vscode, conversation: c, post() {} }), null);
+});
+
+test('when the page loads it gets the totals, the cache\'s record and the auto mode offer, and the engine hears the dialog kinds', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeReady' });
+  await settle();
+  assert.deepEqual(s.posted('claudeChanges').map(({ now, ...m }) => m), [{ type: 'claudeChanges', count: 2, added: 2, removed: 1 }]);
+  assert.deepEqual(s.posted('claudeCache').map(({ now, ...m }) => m), [{ type: 'claudeCache', record: s.conversation.promptCache(), opened: true }]);
+  assert.deepEqual(s.posted('claudeAuto').map(({ now, ...m }) => m), [{ type: 'claudeAuto', auto: s.conversation.auto, mode: 'default' }]);
+  assert.deepEqual(s.engine.calls, [['setUserDialogs', ['auto_mode_server_fallback']]]);
+  s.extras.dispose();
+});
+
+test('the conversation\'s sessionChanges and promptCache events go to the page, and a changed offer once', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeReady' });
+  s.conversation.emit({ type: 'sessionChanges', files: [{ path: '/w/a', state: 'modified', added: 3, removed: 2 }], added: 3, removed: 2 });
+  s.conversation.emit({ type: 'promptCache', messageId: 'm2', anchorAt: 5, ttl: '1h', ttlMs: 3600000 });
+  s.conversation.emit({ type: 'turnEnd', turnId: 't', reason: 'endTurn' });
+  s.conversation.auto = { ...s.conversation.auto, nudge: '' };
+  s.conversation.emit({ type: 'turnEnd', turnId: 't', reason: 'endTurn' });
+  s.conversation.emit({ type: 'turnEnd', turnId: 't', reason: 'endTurn' });
+  assert.deepEqual(s.posted('claudeChanges').slice(-1).map(({ now, ...m }) => m), [{ type: 'claudeChanges', count: 1, added: 3, removed: 2 }]);
+  assert.deepEqual(s.posted('claudeCache').slice(-1)[0].record, { messageId: 'm2', anchorAt: 5, ttl: '1h', ttlMs: 3600000 });
+  assert.equal(s.posted('claudeAuto').length, 2, 'once when the page loaded, once when the offer went');
+  s.extras.dispose();
+});
+
+test('+N −M opens a multi-file diff of the files then and now, titled as the panel titles it; what cannot be compared is named', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeReview' });
+  await settle();
+  const open = s.vscode.rec.commands.find((c) => c[0] === '_workbench.openMultiDiffEditor');
+  assert.ok(open, 'the multi-file diff opened');
+  const arg = open[1];
+  assert.equal(arg.title, 'Changes: Expenses CLI --version f…');
+  assert.equal(arg.multiDiffSourceUri.scheme, X.CHANGES_LIST_SCHEME);
+  assert.equal(arg.resources.length, 2);
+  const [readme, notes] = arg.resources;
+  const provider = s.vscode.rec.providers.get(X.CHANGES_SCHEME);
+  assert.equal(provider.provideTextDocumentContent(readme.originalUri), '# old\n');
+  assert.equal(provider.provideTextDocumentContent(readme.modifiedUri), '# new\n');
+  assert.match(readme.modifiedUri.path, /\/now\/w\/README\.md$/, 'the file keeps its name, for its language');
+  assert.equal(notes.originalUri, undefined, 'a new file has no left side');
+  assert.deepEqual(s.vscode.rec.infos, ['Couldn’t compare big.bin because it isn’t text.']);
+  const keys = s.vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === X.CHANGES_TABS_KEY);
+  assert.deepEqual(keys.slice(-1)[0][2], [arg.multiDiffSourceUri.toString()]);
+  s.extras.dispose();
+  assert.equal(s.vscode.rec.providers.has(X.CHANGES_SCHEME), false, 'the last page gone, its texts go');
+});
+
+test('with nothing changed the panel says so, as Claude Code\'s does', async () => {
+  const s = setup({ files: [] });
+  assert.equal(await s.extras.review(), 'empty');
+  assert.deepEqual(s.vscode.rec.infos, ['No changes to show for this session.']);
+  assert.equal(s.vscode.rec.commands.some((c) => c[0] === '_workbench.openMultiDiffEditor'), false);
+  s.extras.dispose();
+});
+
+test('Show Latest Changes counts again in the tab\'s place, and is offered once the files changed since it opened', async () => {
+  const s = setup();
+  await s.extras.review();
+  const first = s.vscode.rec.commands.find((c) => c[0] === '_workbench.openMultiDiffEditor')[1];
+  const old = s.vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === X.OLD_TABS_KEY);
+  assert.deepEqual(old.slice(-1)[0][2], [], 'up to date when it opens');
+  s.conversation.emit({ type: 'sessionChanges', files: [], added: 9, removed: 0 });
+  const stale = s.vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === X.OLD_TABS_KEY);
+  assert.deepEqual(stale.slice(-1)[0][2], [first.multiDiffSourceUri.toString()]);
+  s.vscode.window.tabGroups.all = [{ tabs: [{ input: { textDiffs: [{ original: first.resources[0].originalUri, modified: first.resources[0].modifiedUri }] } }] }];
+  assert.equal(X.refreshTab(first.multiDiffSourceUri), true);
+  await settle();
+  const opens = s.vscode.rec.commands.filter((c) => c[0] === '_workbench.openMultiDiffEditor');
+  assert.equal(opens.length, 2);
+  assert.equal((s.vscode.rec.closed || []).length, 1, 'the old tab closes once the new one is open');
+  assert.equal(X.refreshTab('agenttowerchat-changes-list:/nobody'), false);
+  s.extras.dispose();
+});
+
+test('Review Session Changes opens the changes of the Claude Code conversation in front, or says there is none', async () => {
+  const s = setup();
+  assert.equal(X.reviewActive(s.vscode), true);
+  await settle();
+  assert.ok(s.vscode.rec.commands.some((c) => c[0] === '_workbench.openMultiDiffEditor'));
+  s.extras.dispose();
+  const v = createFakeVscode();
+  assert.equal(X.reviewActive(v), false);
+  assert.deepEqual(v.rec.infos, ['No open Claude Code session to review. Open one first.']);
+});
+
+test('/status, /sandbox, /skills and /plugin open their dialogs over Claude Code\'s own terminal commands', () => {
+  const s = setup();
+  assert.deepEqual(s.extras.pageCommands().map((c) => [c.name, c.over]), [['status', true], ['sandbox', true], ['skills', true], ['plugin', true]]);
+  assert.equal(s.extras.runs('status'), true);
+  assert.equal(s.extras.run('plugin'), true);
+  assert.deepEqual(s.posted('claudeOpenDialog').map(({ now, ...m }) => m), [{ type: 'claudeOpenDialog', kind: 'plugins' }]);
+  assert.equal(s.extras.run('nope'), undefined);
+  s.extras.dispose();
+});
+
+test('a dialog\'s data comes back under the page\'s number; an error is named, and the plugins come in two answers', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeDialog', kind: 'status', seq: 3 });
+  s.chat.onMessage({ type: 'claudeDialog', kind: 'skills', seq: 4 });
+  s.chat.onMessage({ type: 'claudeDialog', kind: 'plugins', seq: 5 });
+  await settle();
+  const got = s.posted('claudeDialog').map(({ now, ...m }) => m);
+  assert.deepEqual(got.find((m) => m.seq === 3), { type: 'claudeDialog', kind: 'status', seq: 3, state: 'ready', data: { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }], mcpServers: [], settingsErrors: [] } });
+  assert.deepEqual(got.find((m) => m.seq === 4), { type: 'claudeDialog', kind: 'skills', seq: 4, state: 'ready', data: { error: 'Claude Code is not running.' }, error: 'Claude Code is not running.' });
+  const plugins = got.filter((m) => m.seq === 5);
+  assert.deepEqual(plugins.map((m) => [m.state, m.more]), [['ready', true], ['more', undefined]]);
+  assert.deepEqual(plugins[1].data, { available: [{ id: 'sp@dir', name: 'superpowers' }] });
+  assert.deepEqual(s.engine.calls.filter((c) => c[0] === 'listPlugins').map((c) => c[1]), [{ cwd: '/w', channel: 'Work', available: false }, { cwd: '/w', channel: 'Work', available: true }]);
+  s.extras.dispose();
+});
+
+test('the plugins say so while the engine has not started', async () => {
+  const s = setup({ engine: null });
+  s.chat.onMessage({ type: 'claudeDialog', kind: 'plugins', seq: 1 });
+  await settle();
+  assert.equal(s.posted('claudeDialog')[0].error, 'Claude Code has not started yet.');
+  s.extras.dispose();
+});
+
+test('the answer to the offer goes to the engine and the page hears the offer has gone; a card\'s choice goes as it is', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeAutoAnswer', choice: 'accept' });
+  s.chat.onMessage({ type: 'claudeAutoAnswer', choice: 'sometime' });
+  await settle();
+  assert.deepEqual(s.conversation.calls.filter((c) => c[0] === 'answerAutoDefault'), [['answerAutoDefault', 'accept']]);
+  const last = s.posted('claudeAuto').slice(-1)[0];
+  assert.deepEqual([last.auto.nudge, last.answered], ['', true]);
+  s.chat.onMessage({ type: 'claudeRespondDialog', requestId: 'r1', choice: 'continue' });
+  await settle();
+  assert.deepEqual(s.conversation.calls.filter((c) => c[0] === 'respondDialog'), [['respondDialog', 'r1', 'continue']]);
+  s.extras.dispose();
+});
+
+test('the panel hands the part its page\'s messages and the conversation\'s events, and a dialog card is drawn from them', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'ready', tz: 'UTC' });
+  s.conversation.emit({ type: 'turnStart', turnId: 't1' });
+  s.conversation.emit({ type: 'dialog', requestId: 'r9', kind: 'autoModeFallback', title: '', paragraphs: ['Continue?'], choices: [{ id: 'continue', label: 'Continue' }, { id: 'interrupt', label: 'Stop', declines: true }] });
+  await settle();
+  const items = s.panel.posted.filter((m) => m.type === 'update' || m.type === 'reset').flatMap((m) => m.items || []);
+  assert.ok(items.some((it) => it.kind === 'dialog' && it.requestId === 'r9'));
+  assert.equal(s.chat.state.status, 'waiting');
+  s.extras.dispose();
+});
+
+test('the extension makes the part for a Claude Code page, lists its commands, and registers the two commands and the window\'s dialog kinds', () => {
+  assert.match(INDEX, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)\.createClaudeExtras\(/);
+  assert.match(INDEX, /if \(clExtras\) list\.push\(\.\.\.clExtras\.pageCommands\(\)\);/);
+  assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name\);/);
+  assert.match(INDEX, /claudeExtras: clExtras \|\| undefined,/);
+  assert.match(INDEX, /if \(clExtras\) clExtras\.dispose\(\);/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.refreshSessionChanges`/);
+  assert.match(INDEX, /registerCommand\(`\$\{brand\.prefix\}\.reviewSessionChanges`/);
+  assert.match(INDEX, /require\('\.\/src\/host\/claude-extras'\)\.announceDialogs\(\{ engine: \(\) => backend\.engine\('claude'\), log \}\)/);
+});
+
+test('the window tells the engine its dialog kinds once it is there', async () => {
+  let e = null;
+  const d = X.announceDialogs({ engine: () => e, retryMs: 5, tries: 10 });
+  await new Promise((r) => setTimeout(r, 12));
+  const kinds = [];
+  e = { setUserDialogs: async (k) => { kinds.push(k); } };
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(kinds, [['auto_mode_server_fallback']]);
+  d.dispose();
+});
+
+test('a changes tab\'s title keeps the first 24 characters of the conversation\'s', () => {
+  assert.equal(X.changesTitle('Short'), 'Changes: Short');
+  assert.equal(X.changesTitle(''), 'Session changes');
+  assert.equal(X.skippedLine([{ path: '/a/x.png', state: 'binary' }, { path: '/b', state: 'tooLarge' }]), 'Couldn’t compare x.png and 1 more file.');
+});
