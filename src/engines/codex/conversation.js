@@ -61,6 +61,7 @@ const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
+const { suggestionOf } = require('./tool-suggestion');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -1183,7 +1184,7 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, ...questionFields(wait) });
+        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}) });
         return;
       }
       reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });
