@@ -2708,6 +2708,23 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
+     figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
+     figures row when the turn has no reply. */
+  function paintAchieved(entry, item) {
+    const GBar = window.ChatGoalBar;
+    const on = AGENT === 'Codex' && item.goalAchieved != null && !!GBar;
+    if (!on) { if (entry.achieved) { entry.achieved.remove(); entry.achieved = null; } return; }
+    if (!entry.achieved) {
+      GBar.ensureStyle(document);
+      entry.achieved = el('span', 'goal-achieved');
+      entry.achieved.append(el('span', 'goal-achieved-rule'), icon('pass'), el('span', 'goal-achieved-text'));
+    }
+    entry.achieved.lastChild.textContent = GBar.achievedText(item.goalAchieved);
+    const host = figuresHost(item);
+    const row = host && host.acts ? host.acts : entry.row;
+    if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
+  }
 
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies. A bookmarked
      reply is listed with your messages; the page's saved state keeps the bookmarks. */
@@ -3194,6 +3211,7 @@
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
+        paintAchieved(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
         break;

@@ -184,6 +184,7 @@ function initialState() {
     contextDetail: null,
     others: {},
     meter: null,
+    achieved: null,
   };
 }
 
@@ -692,7 +693,29 @@ function endTurn(s, ev, at) {
   };
   figures.text = figuresText(figures);
   s = append(s, { kind: 'figures', turn: turn.id, at, ...figures }).s;
-  return settle({ ...s, turn: null, retry: null, lastAt: at });
+  return markAchieved(settle({ ...s, turn: null, retry: null, lastAt: at }));
+}
+
+/*
+ * A Codex goal achieved (a `goal` event's `achieved`, src/engines/contract.js Achievement): the figures of the turn it
+ * names carry `goalAchieved`, the seconds Codex counted for the goal, for the page's "Goal achieved in <time>" under
+ * that turn's reply, as Codex's panel writes it. With no turn named, the turn running when it was marked, else the last
+ * that began before then and ended, as Codex's panel picks it. Only the goal achieved last is shown.
+ */
+function noteAchieved(s, a, at) {
+  if (!a || typeof a !== 'object') return s;
+  const when = Number(a.at) > 0 ? Number(a.at) : at;
+  const named = typeof a.turnId === 'string' && a.turnId ? a.turnId.slice(0, 200) : '';
+  const turnId = named || (s.turn && s.turn.startedAt <= when ? s.turn.id : '');
+  return markAchieved({ ...s, achieved: { turnId, at: when, seconds: Math.max(0, Math.round(Number(a.timeUsedSeconds) || 0)) } });
+}
+function markAchieved(s) {
+  const a = s.achieved;
+  if (!a) return s;
+  const target = lastItem(s, (it) => it.kind === 'figures' && (a.turnId ? it.turn === a.turnId : it.at - (it.durationMs || 0) <= a.at));
+  for (const it of s.items.filter((x) => x.kind === 'figures' && x.goalAchieved != null && x !== target)) s = replace(s, it.id, { goalAchieved: null });
+  if (target && target.goalAchieved !== a.seconds) s = replace(s, target.id, { goalAchieved: a.seconds });
+  return s;
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
@@ -1452,6 +1475,9 @@ function reduce(s, ev, now) {
 
     case 'title':
       return { ...s, title: String(ev.title || '') };
+
+    case 'goal':
+      return noteAchieved(s, ev.achieved, at);
 
     /* The transcript holds turns before the first one replayed; `before` is where they end, for history({ before }). */
     case 'earlierHistory':
