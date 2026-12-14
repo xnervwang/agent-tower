@@ -181,7 +181,7 @@ const TURN_STATUSES = Object.freeze({
  * A question that arrives as a server request names that request in `via`.
  */
 const QUESTION_TOOLS = Object.freeze({
-  request_user_input: { via: 'item/tool/requestUserInput', handled: 'its questions arrive as that server request' },
+  request_user_input: { via: 'item/tool/requestUserInput', in: 'items.js', handled: 'its questions arrive as that server request; a replay reads them and their answers from the rollout' },
   request_permissions: { via: 'item/permissions/requestApproval', in: 'conversation.js', handled: 'it asks through that server request, and its permission event is named after this tool, as Codex\'s hooks name it' },
   /* By the messages next to its handler in the codex program, it asks through an elicitation. */
   request_plugin_install: { via: 'mcpServer/elicitation/request', handled: 'it asks through an elicitation, which arrives as that server request' },

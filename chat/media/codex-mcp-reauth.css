@@ -55,7 +55,7 @@ body.vscode-light .cx-toast, body.vscode-high-contrast-light .cx-toast { --cx-to
 .cx-toast.danger .cx-toast-mark { padding-top: 0; }
 .cx-toast-mark .codicon { font-size: 14px; }
 .cx-toast-words { min-width: 0; }
-.cx-toast-title { font-weight: 500; }
+.cx-toast-title, .cx-toast-text { font-weight: 500; }
 .cx-toast-body { opacity: 0.86; }
 .cx-toast-x { color: inherit; width: 24px; height: 24px; border-radius: 9999px; }
 .cx-toast-foot {

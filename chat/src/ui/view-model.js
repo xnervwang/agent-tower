@@ -1675,9 +1675,11 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. */
+      /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. The
+         answer an engine gives with it stays too, for the row drawn again from the conversation's events. */
       const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
-      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action }), pending });
+      const given = ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
+      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given }), pending });
     }
 
     /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:

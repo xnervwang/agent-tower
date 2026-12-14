@@ -168,6 +168,26 @@ test('the page hears which MCP servers of its conversation\'s channel want a new
   r.part.dispose();
 });
 
+test('a page opened later prompts for what Codex\'s list says and for its own conversation\'s startup, not for an earlier startup\'s', async () => {
+  const before = Date.now() - 60000;
+  const posts = [];
+  const prompts = [
+    { channel: 'Codex', server: 'secure', threadId: '', at: before, listed: true },
+    { channel: 'Codex', server: 'docs', threadId: '', at: before, listed: false },
+    { channel: 'Codex', server: 'notes', threadId: 'cv1', at: before, listed: false },
+  ];
+  const engine = { mcpReauthPrompts: async () => prompts.slice(), onDidChangeMcpReauth: () => ({ dispose() {} }) };
+  const part = createCodexMcpReauth({ conversation: { id: 'cv1' }, engine: () => engine, post: (m) => posts.push(m), vscode: {} });
+  part.ready();
+  await settle();
+  assert.deepEqual(posts.pop(), { type: 'codexMcpReauth', servers: ['secure', 'notes'] });
+  prompts.push({ channel: 'Codex', server: 'tracker', threadId: '', at: Date.now() + 1, listed: false });
+  part.ready();
+  await settle();
+  assert.deepEqual(posts.pop(), { type: 'codexMcpReauth', servers: ['secure', 'notes', 'tracker'] }, 'and for one Codex reported after it opened');
+  part.dispose();
+});
+
 test('Reconnect starts the server\'s sign-in and opens its page, busy meanwhile; a sign-in Codex cannot start says why in a red note', async () => {
   const r = reauthWith({ list: ['secure'] });
   r.part.ready();

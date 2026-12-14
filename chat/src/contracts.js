@@ -166,7 +166,8 @@
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
- *                    `settled` says how, and an accepted one carries the `answer` content.
+ *                    `settled` says how, and an accepted one carries the `answer` content. A `questionSettled` may
+ *                    carry the `answer` given, by property, which the question's row keeps.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
@@ -182,7 +183,7 @@
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object } |
- *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel' } |
+ *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     model?: string } |
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError } |

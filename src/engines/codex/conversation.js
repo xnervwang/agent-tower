@@ -71,7 +71,7 @@
 const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
-const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
+const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel, userInputFormOf } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
@@ -175,11 +175,6 @@ const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 
 const LEGACY_DENIED = Object.freeze({ denied: Object.freeze({ rejection: 'The user denied this request.' }) });
 const LEGACY_DECISION = { allowOnce: 'approved', allowSession: 'approved_for_session', deny: LEGACY_DENIED };
 const METHOD_NOT_FOUND = -32601;
-/* The question's own-answer box sits in the form as a string property named after the question with this suffix, the
-   way the page draws a choice's box of the user's own (chat/src/ui/view-model.js formFields). Its description is the
-   box's placeholder, Codex's panel's words for an answer of the user's own. */
-const OWN_ANSWER = '_custom';
-const OWN_ANSWER_WORDS = 'No, and tell Codex what to do differently';
 
 const DIFF_FILE_MAX = 2 * 1024 * 1024;
 const readSmall = (file) => (fs.statSync(file).size > DIFF_FILE_MAX ? null : fs.readFileSync(file, 'utf8'));
@@ -1334,27 +1329,7 @@ function createConversation(opts) {
         return;
       }
       if (method === 'item/tool/requestUserInput') {
-        const questions = (Array.isArray(p.questions) ? p.questions : []).filter((q) => q && q.id);
-        const properties = {};
-        /* A question's options, each with its description, as Codex's panel lists them; with isOther (Codex sets it by
-           default) a box for an answer of the user's own as well, as that panel draws one under the options. */
-        for (const q of questions) {
-          const options = Array.isArray(q.options) ? q.options.filter((o) => o && o.label) : [];
-          const title = q.header || q.question;
-          properties[q.id] = options.length
-            ? { type: 'string', title, description: q.question, oneOf: options.map((o) => ({ const: String(o.label), title: String(o.label),
-              ...(typeof o.description === 'string' && o.description.trim() ? { description: o.description } : {}) })) }
-            : { type: 'string', title, description: q.question };
-        }
-        const own = new Map();
-        for (const q of questions) {
-          const box = `${q.id}${OWN_ANSWER}`;
-          if (!q.isOther || !properties[q.id].oneOf || properties[box]) continue;
-          properties[box] = { type: 'string', title: properties[q.id].title, description: OWN_ANSWER_WORDS };
-          own.set(q.id, box);
-        }
-        const schema = { type: 'object', properties, required: questions.map((q) => String(q.id)) };
-        const message = questions.map((q) => q.question).filter(Boolean).join('\n');
+        const { questions, schema, message, own } = userInputFormOf(p.questions);
         const wait = questionWaitOf(method, p);
         /* Each question answered with the option picked, else the words typed in its own-answer box, as Codex's panel
            answers; one left empty is left out. */
@@ -1420,8 +1395,19 @@ function createConversation(opts) {
     pending.delete(key);
     p.resolve(p.timeout.answer);
     refreshWaiting();
-    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true });
+    const words = answerWordsOf(p, p.timeout.answer);
+    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, ...(words ? { answer: words } : {}) });
   }
+
+  /* What the model's questions (request_user_input) were answered with, as the page writes it again for the conversation
+     opened anew: by question id, several answers joined with commas, as Codex's panel writes them; a replay's are the
+     same (src/engines/codex/mapper.js historyEvents). */
+  const answerWordsOf = (p, given) => {
+    if (p.tool !== 'question' || !given || !given.answers || typeof given.answers !== 'object') return null;
+    const out = {};
+    for (const [k, v] of Object.entries(given.answers)) if (v && Array.isArray(v.answers) && v.answers.length) out[k] = v.answers.map(String).join(', ');
+    return out;
+  };
 
   function respondQuestion(requestId, answer) {
     const p = pending.get(String(requestId));
@@ -1429,9 +1415,11 @@ function createConversation(opts) {
     if (p.timer) clearTimeout(p.timer);
     const action = answer && ['accept', 'decline', 'cancel'].includes(answer.action) ? answer.action : 'cancel';
     pending.delete(String(requestId));
-    p.resolve(p.answerFor(action, answer && answer.content));
+    const given = p.answerFor(action, answer && answer.content);
+    p.resolve(given);
     refreshWaiting();
-    emit({ type: 'questionSettled', requestId: String(requestId), action });
+    const words = answerWordsOf(p, given);
+    emit({ type: 'questionSettled', requestId: String(requestId), action, ...(words ? { answer: words } : {}) });
     return true;
   }
 

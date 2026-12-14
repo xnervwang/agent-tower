@@ -19,8 +19,10 @@
  *
  * The engine gets (`o` is { sessionId?, channel? }: an open conversation, whose channel is the one meant, or the channel,
  * the default one when not named):
- *   mcpReauthPrompts(o)       the servers of that channel waiting, [{ channel, server, threadId }], threadId '' when
- *                             Codex named none; with o.list, Codex's list is read too (once every LIST_MS)
+ *   mcpReauthPrompts(o)       the servers of that channel waiting, [{ channel, server, threadId, at, listed }],
+ *                             threadId '' when Codex named none, `at` when Codex last said the server wants a sign-in,
+ *                             `listed` true when only Codex's list said so; with o.list, Codex's list is read too (once
+ *                             every LIST_MS)
  *   onDidChangeMcpReauth(fn)  fn(change) each time a channel's list changes, change { channel, done?: server,
  *                             failed?: server } (done and failed: a sign-in that finished, or that did not)
  *   mcpReconnect({ ...o, server })   Promise of { url }: the sign-in's address, which the caller opens; refused
@@ -63,7 +65,7 @@ function create(api) {
   const listedAt = new Map();
   const listing = new Map();
   const keyOf = (channel, server) => `${channel}\n${server}`;
-  const prompts = (channel) => [...waiting.values()].filter((w) => !channel || w.channel === channel).map(({ channel: c, server, threadId }) => ({ channel: c, server, threadId }));
+  const prompts = (channel) => [...waiting.values()].filter((w) => !channel || w.channel === channel).map(({ channel: c, server, threadId, at, listed }) => ({ channel: c, server, threadId, at, listed }));
   const tell = (channel, extra = {}) => {
     const change = { channel, ...extra };
     for (const fn of [...listeners]) { try { fn(change); } catch (e) { log(`listener: ${e.message}`); } }

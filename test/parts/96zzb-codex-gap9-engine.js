@@ -11,7 +11,11 @@
  *     automatic change (src/engines/codex/goals.js subagentStopped);
  *   - an MCP server that wants a new sign-in is prompted for while the desktop setting says so
  *     (src/engines/codex/mcp-reauth.js);
- *   - Codex is signed in from its page through its own login (src/engines/codex/sign-in.js).
+ *   - Codex is signed in from its page through its own login (src/engines/codex/sign-in.js);
+ *   - a conversation opened again has the model's request_user_input questions where they came, settled with the
+ *     answers Codex gave the model, none for a question left without (src/engines/codex/items.js, mapper.js);
+ *   - Codex's warning about under-development features turned on, as any warning about a conversation, gives no row,
+ *     as Codex's page draws none (src/engines/codex/native.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -103,7 +107,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const requests = () => readJsonLines(log);
   const kid = (k) => `01a2cccc-0000-7000-8000-0000000009${String(k).padStart(2, '0')}`;
   const goal = (id, status) => ({ threadId: id, objective: `Goal of ${id.slice(-2)}`, status, tokenBudget: null, tokensUsed: 0, timeUsedSeconds: 0, createdAt: 1797000000, updatedAt: 1797000050 });
-  fs.writeFileSync(goalsFile, JSON.stringify({ [kid(1)]: goal(kid(1), 'active'), [kid(2)]: goal(kid(2), 'active'), [kid(3)]: goal(kid(3), 'paused'), [kid(5)]: goal(kid(5), 'active') }));
+  fs.writeFileSync(goalsFile, JSON.stringify({ [kid(1)]: goal(kid(1), 'active'), [kid(2)]: goal(kid(2), 'active'), [kid(3)]: goal(kid(3), 'paused'), [kid(5)]: goal(kid(5), 'active'),
+    [kid(6)]: goal(kid(6), 'active') }));
   const extras = [path.join(root, 'test', 'fake-codex', 'stop.js'), path.join(root, 'test', 'fake-codex', 'goals.js')].join(path.delimiter);
   const engine = createEngine({ log: () => {}, channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
     env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extras, FAKE_CODEX_GOALS: goalsFile } }], env: process.env });
@@ -111,31 +116,106 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const conv = await engine.createSession('/w', {});
     const events = [];
     conv.on((ev) => events.push(ev));
-    /* Sub-agents 1 and 3 listed active with a turn in progress, 2 listed idle, 4 active with its turn over, and 5 known
-       from the turn only; 1, 2 and 5 have an active goal, 3 a paused one. */
+    /* Sub-agents 1, 3 and 6 listed active with a turn in progress, 2 listed idle, 4 active with its turn over, and 5 known
+       from the turn only; 1, 2, 5 and 6 have an active goal, 3 a paused one. The engine has read the goals of 1, 2, 3
+       and 5 (their pages were open), not that of 6. */
     await conv._server.request('test/stopChildren', { parent: conv.id,
       listed: [{ id: kid(1), active: true, turn: { id: 'ta', status: 'inProgress' } }, { id: kid(2), active: false, turn: { id: 'tb', status: 'inProgress' } },
-        { id: kid(3), active: true, turn: { id: 'tg', status: 'inProgress' } }, { id: kid(4), active: true, turn: { id: 'td', status: 'completed' } }],
+        { id: kid(3), active: true, turn: { id: 'tg', status: 'inProgress' } }, { id: kid(4), active: true, turn: { id: 'td', status: 'completed' } },
+        { id: kid(6), active: true, turn: { id: 'tz', status: 'inProgress' } }],
       known: [{ id: kid(5), turn: { id: 'tk', status: 'inProgress' } }] });
+    for (const k of [1, 2, 3, 5]) await engine.goalOf(kid(k));
     const sent = conv.send('stop: agents');
     await until(() => events.some((e) => e.type === 'subagent' && e.childId === kid(5)));
     await conv.abort();
     await within(sent);
     await until(() => requests().filter((r) => r.method === 'thread/goal/set').length >= 2);
     await wait(50);
-    const kids = new Set([1, 2, 3, 4, 5].map(kid));
+    const kids = new Set([1, 2, 3, 4, 5, 6].map(kid));
     const sets = requests().filter((r) => r.method === 'thread/goal/set' && kids.has(r.params.threadId)).map((r) => r.params).sort((a, b) => a.threadId.localeCompare(b.threadId));
     eq(sets, [{ threadId: kid(1), status: 'paused', origin: 'automatic' }, { threadId: kid(5), status: 'paused', origin: 'automatic' }],
-      'the stop pauses the active goal of each sub-agent it interrupts, as an automatic change: not the idle one\'s, nor a goal already paused');
+      'the stop pauses the active goal it knows of each sub-agent it interrupts, as an automatic change: not the idle one\'s, nor a goal already paused, nor one it never read');
     const order = requests().map((r, i) => [i, r]).filter(([, r]) => r.params && r.params.threadId === kid(1) && ['turn/interrupt', 'thread/goal/set'].includes(r.method)).map(([, r]) => r.method);
     eq(order, ['turn/interrupt', 'thread/goal/set'], 'and pauses it after interrupting the sub-agent, as Codex\'s panel does for a sub-agent');
     const saved = JSON.parse(fs.readFileSync(goalsFile, 'utf8'));
-    eq([1, 2, 3, 5].map((k) => saved[kid(k)].status), ['paused', 'active', 'paused', 'paused'], 'Codex keeps those goals paused, so it starts no turn toward them');
+    eq([1, 2, 3, 5, 6].map((k) => saved[kid(k)].status), ['paused', 'active', 'paused', 'paused', 'active'], 'Codex keeps those goals paused, so it starts no turn toward them');
+    eq(requests().some((r) => r.method === 'turn/interrupt' && r.params.threadId === kid(6)), true, 'the sub-agent whose goal it never read is interrupted all the same');
     conv.dispose();
   } catch (e) {
     bad(`the stop run failed: ${(e && e.stack) || e}`);
   } finally {
     await engine.dispose();
+  }
+
+  /* ── the answers of a conversation opened again ── */
+  {
+    const { historyEvents } = require(path.join(dir, 'mapper.js'));
+    const rollout = path.join(tmp('codex-gap9-asks'), 'rollout.jsonl');
+    const at = (s) => `2026-12-13T10:00:${String(s).padStart(2, '0')}.000Z`;
+    const ask = (id, s, questions) => ({ timestamp: at(s), type: 'response_item', payload: { type: 'function_call', name: 'request_user_input', call_id: id,
+      arguments: JSON.stringify({ questions }), internal_chat_message_metadata_passthrough: { turn_id: 'turn-q' } } });
+    const answered = (id, s, answers) => ({ timestamp: at(s), type: 'response_item', payload: { type: 'function_call_output', call_id: id, output: JSON.stringify({ answers }) } });
+    const done = (id, s) => ({ timestamp: at(s), type: 'event_msg', payload: { type: 'item_completed', turn_id: 'turn-q', item: { type: 'X', id } } });
+    const color = { id: 'color', header: 'Color', question: 'Which color should the chart use?', options: [{ label: 'Blue', description: 'Calm' }, { label: 'Red', description: 'Loud' }] };
+    const title = { id: 'title', header: 'Title', question: 'What title should it have?', options: [{ label: 'Totals', description: 'Short' }, { label: 'October totals', description: 'Long' }], isOther: false };
+    fs.writeFileSync(rollout, [
+      { timestamp: at(0), type: 'session_meta', payload: { id: 'th-asks' } },
+      { timestamp: at(0), type: 'event_msg', payload: { type: 'task_started', turn_id: 'turn-q' } },
+      done('u1', 1),
+      ask('ask1', 2, [color, title]), answered('ask1', 3, { color: { answers: ['Blue'] } }),
+      { timestamp: at(4), type: 'response_item', payload: { type: 'message', id: 'a1', role: 'assistant', content: [] } }, done('a1', 4),
+      ask('ask2', 5, [color]), answered('ask2', 6, {}),
+      ask('ask3', 7, [color, title]), answered('ask3', 8, { color: { answers: ['Teal'] }, title: { answers: ['Totals', 'Short one'] } }),
+      ask('ask4', 9, [color]),
+    ].map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const thread = { id: 'th-asks', cwd: '/w', path: rollout, turns: [{ id: 'turn-q', status: 'completed', startedAt: 1797000000, completedAt: 1797000010, items: [
+      { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Make the chart.' }] },
+      { type: 'agentMessage', id: 'a1', text: 'Asking once more.' },
+    ] }] };
+    const evs = historyEvents(thread);
+    eq(evs.filter((e) => ['userMessage', 'text', 'question'].includes(e.type)).map((e) => (e.type === 'question' ? `question ${e.requestId}` : e.type)),
+      ['userMessage', 'question ask:turn-q:ask1', 'text', 'question ask:turn-q:ask2', 'question ask:turn-q:ask3', 'question ask:turn-q:ask4'],
+      'a conversation opened again has each of the model\'s questions where it came, as Codex\'s panel keeps it');
+    const qs = evs.filter((e) => e.type === 'question');
+    eq(qs.map((e) => [e.settled, e.answer]), [['accept', { color: 'Blue' }], ['accept', {}], ['accept', { color: 'Teal', title: 'Totals, Short one' }], ['accept', {}]],
+      'settled with the answers Codex gave the model, several joined with commas as Codex\'s panel writes them; a question with none has no answer, which Codex\'s panel shows as No answer provided');
+    eq(qs[0] ? [Object.keys(qs[0].schema.properties), qs[0].message] : null, [['color', 'title', 'color_custom'], 'Which color should the chart use?\nWhat title should it have?'],
+      'in the form the live question had: an answer of the user\'s own unless the model said none');
+    const page = vm.reduceAll(evs, vm.initialState(), 20).items.filter((it) => it.kind === 'question').map((it) => [it.decision, it.answer || null]);
+    eq(page, [['answered', { color: 'Blue' }], ['answered', {}], ['answered', { color: 'Teal', title: 'Totals, Short one' }], ['answered', {}]],
+      'and the page has them answered, with their answers');
+  }
+
+  /* Answered live, the answer goes with the question's settling, which a tab opened again in the same window draws from. */
+  {
+    const { createEngine } = require(path.join(dir, 'index.js'));
+    const engine = createEngine({ log: () => {}, channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: {} }], env: process.env });
+    try {
+      const conv = await engine.createSession('/w', {});
+      const evs = [];
+      conv.on((ev) => { evs.push(ev); if (ev.type === 'question') conv.respondQuestion(ev.requestId, { action: 'accept', content: { color: 'blue' } }); });
+      await within(conv.send('ask'));
+      const settled = evs.find((e) => e.type === 'questionSettled');
+      eq(settled && [settled.action, settled.answer], ['accept', { color: 'blue' }], 'the question\'s settling carries the answer Codex was given');
+      const row = vm.reduceAll(evs.filter((e) => ['turnStart', 'question', 'questionSettled', 'turnEnd'].includes(e.type)), vm.initialState(), 9).items.find((it) => it.kind === 'question');
+      eq(row && [row.decision, row.answer], ['answered', { color: 'blue' }], 'and the question\'s row keeps it, drawn again from the events');
+      conv.dispose();
+    } catch (e) {
+      bad(`the live answer run failed: ${(e && e.stack) || e}`);
+    } finally {
+      await engine.dispose();
+    }
+  }
+
+  /* ── Codex's warnings about a conversation ── */
+  {
+    const native = require(path.join(dir, 'native.js'));
+    const tracker = native.createTracker();
+    const said = [
+      ...tracker.notice('warning', { threadId: 'th', turnId: 't1', message: 'Under-development features enabled: default_mode_request_user_input. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in /home/u/.codex/config.toml.' }, 1) || [],
+      ...tracker.notice('warning', { threadId: 'th', turnId: 't1', message: 'Another warning.' }, 2) || [],
+    ];
+    eq(said, [], 'Codex\'s warning about under-development features turned on gives no row, nor does any other warning about the conversation, as Codex\'s page draws none');
   }
 
   /* ── an MCP server that wants a new sign-in ── */
@@ -180,7 +260,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq(lists(), before, 'the list is read at most once a while for pages, and not for a page reading the prompts again');
     p.onNotification('mcpServer/startupStatus/updated', failure('docs', { threadId: 't9' }), 'Codex');
     await quiet();
-    eq(p.engine.mcpReauthPrompts({ channel: 'Codex' }), [{ channel: 'Codex', server: 'secure', threadId: '' }, { channel: 'Codex', server: 'docs', threadId: 't9' }],
+    eq(p.engine.mcpReauthPrompts({ channel: 'Codex' }).map(({ channel, server, threadId, listed, at }) => ({ channel, server, threadId, listed, at: typeof at })),
+      [{ channel: 'Codex', server: 'secure', threadId: '', listed: true, at: 'number' }, { channel: 'Codex', server: 'docs', threadId: 't9', listed: false, at: 'number' }],
       'one whose sign-in Codex says expired wants it too, with the conversation Codex named');
     p.onNotification('mcpServer/startupStatus/updated', failure('tracker'), 'Codex');
     await quiet();

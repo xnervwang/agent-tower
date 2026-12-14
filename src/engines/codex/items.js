@@ -14,7 +14,11 @@
  *                              thread/turns/list leave out: a Map of turn id to { ids, plans }, `ids` being what came
  *                              in that turn in order (the ids of its items and calls), `plans` [{ callId, todos,
  *                              explanation, at, index }], `index` the count of `ids` before the update. A replay puts
- *                              each update after the last of those that it has, as it came live.
+ *                              each update after the last of those that it has, as it came live. Each turn also has
+ *                              `asks`, its request_user_input calls, which those leave out as well: [{ callId,
+ *                              questions, answers, at, index }], `questions` as the model asked them, Codex's default
+ *                              isOther filled in, and `answers` what Codex gave the model back ({ <question id>:
+ *                              { answers: [text] } }, {} when the call has no output).
  *   turnChangesOf(items, cwd)  the files a turn's applied file changes touched, as the live turn/diff/updated row gives
  *                              them: { files: [{ path, kind, added, removed }], diff }, or null for a turn that changed
  *                              nothing. `path` is relative to the conversation's folder when the file is in it.
@@ -41,7 +45,7 @@
  *                              Codex's page names the server whose form it shows; '' for a server not listed yet.
  *
  * The rollout is read only when Codex has not compressed it and it is at most MAX_BYTES, and only when it names
- * update_plan at all; its reading is kept by file until the file changes.
+ * update_plan or request_user_input at all; its reading is kept by file until the file changes.
  *
  * Codex writes the title it gives a conversation, and a name the user gives it, both to its database's row of the
  * thread, which thread/list, thread/read and thread/resume answer with as `name`, and to session_index.jsonl in its
@@ -110,8 +114,9 @@ function planUpdatesOf(file) {
   let text;
   try { text = fs.readFileSync(f, 'utf8'); } catch (_) { return none; }
   const turns = new Map();
-  const of = (t) => { if (!turns.has(t)) turns.set(t, { ids: [], plans: [] }); return turns.get(t); };
-  if (text.includes('"update_plan"')) {
+  const of = (t) => { if (!turns.has(t)) turns.set(t, { ids: [], plans: [], asks: [] }); return turns.get(t); };
+  const asked = new Map();
+  if (text.includes('"update_plan"') || text.includes('"request_user_input"')) {
     let current = '';
     for (const line of text.split('\n')) {
       if (!WORTH.test(line)) continue;
@@ -138,11 +143,28 @@ function planUpdatesOf(file) {
           explanation: typeof args.explanation === 'string' ? args.explanation : '', at: Date.parse(row.timestamp) || 0, index: turn.ids.length });
         continue;
       }
+      if (p.type === 'function_call' && p.name === 'request_user_input' && !p.namespace) {
+        let args = null;
+        try { args = typeof p.arguments === 'string' ? JSON.parse(p.arguments) : p.arguments; } catch (_) { args = null; }
+        if (!args || !Array.isArray(args.questions)) continue;
+        const turn = of(t);
+        const ask = { callId: String(p.call_id || p.id || turn.asks.length), at: Date.parse(row.timestamp) || 0, index: turn.ids.length, answers: {},
+          questions: args.questions.filter((q) => q && typeof q === 'object').map((q) => ({ ...q, isOther: q.isOther !== false })) };
+        turn.asks.push(ask);
+        asked.set(ask.callId, ask);
+        continue;
+      }
+      if (p.type === 'function_call_output' && asked.has(String(p.call_id || ''))) {
+        let out = null;
+        try { out = typeof p.output === 'string' ? JSON.parse(p.output) : p.output; } catch (_) { out = null; }
+        if (out && out.answers && typeof out.answers === 'object') asked.get(String(p.call_id)).answers = out.answers;
+        continue;
+      }
       const id = p.call_id || p.id;
       if (id) of(t).ids.push(String(id));
     }
   }
-  for (const [t, v] of [...turns]) if (!v.plans.length) turns.delete(t);
+  for (const [t, v] of [...turns]) if (!v.plans.length && !v.asks.length) turns.delete(t);
   read.delete(f);
   read.set(f, { key, turns });
   while (read.size > FILES_KEPT) read.delete(read.keys().next().value);

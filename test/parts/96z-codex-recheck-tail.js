@@ -33,11 +33,11 @@ module.exports = async ({ eq, bad, root, tmp }) => {
       ...(t.notice('warning', { threadId: 'th', message: CYBER }, 6) || []),
       ...(t.notice('warning', { threadId: 'th', message: 'Model metadata for `gpt-x` not found.' }, 7) || []),
     ];
-    eq(rows(out), [['model/rerouted', 'Your request was routed to GPT-5.2 Codex.'], ['warning', 'Model metadata for `gpt-x` not found.']],
-      'a request routed to another model is the one row that says so, without the warning Codex sends with it in its own words, and other warnings are still rows');
+    eq(rows(out), [['model/rerouted', 'Your request was routed to GPT-5.2 Codex.']],
+      'a request routed to another model is the one row that says so, without the warning Codex sends with it in its own words, nor any other warning, as Codex\'s page draws none');
     const before = native.createTracker();
-    eq(rows(before.notice('warning', { threadId: 'th', message: CYBER }, 6)).map(([k, t]) => [k, t.slice(0, 64)]), [['warning', CYBER.slice(0, 64)]],
-      'the same warning with no rerouted request before it is still a row');
+    eq(rows(before.notice('warning', { threadId: 'th', message: CYBER }, 6)), [],
+      'the same warning with no rerouted request before it is no row either');
   });
 
   await section('a sub-agent named from its agent path', async () => {

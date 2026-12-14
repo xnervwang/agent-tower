@@ -15,7 +15,9 @@
  * ("already has an active writer"); it is refused here first, with an `elsewhere` error, as renaming is. Each change
  * goes with origin: user, which Codex asks for before it starts or stops that work for the user; the one change the
  * engine makes on its own, pausing the active goal of a sub-agent a stop of its parent interrupted (subagentStopped),
- * goes with origin: automatic, as Codex's panel sends it.
+ * goes with origin: automatic, as Codex's panel sends it. It pauses only a goal the engine already knows to be active
+ * (read here, or told by Codex's notifications), as Codex's panel pauses the goal of a sub-agent whose conversation it
+ * holds and only interrupts the turn of one it does not.
  *
  * The engine gets:
  *   goalOf(id)                Promise of the conversation's Goal, read anew, or null when it has none
@@ -361,13 +363,7 @@ function create(api) {
     async subagentStopped(conv, child) {
       const id = String(child || '');
       if (!id || id === String(conv.id)) return;
-      let e = known.get(id);
-      if (!e) {
-        const s = conv._server;
-        if (!s || noGoals.has(s)) return;
-        await readAndNote(s, id).catch((err) => { if (err.code !== 'unsupported' && !NOT_FOUND.test(messageOf(err))) log(`thread/goal/get ${id}: ${messageOf(err)}`); });
-        e = known.get(id);
-      }
+      const e = known.get(id);
       if (!e || !e.goal || e.goal.status !== 'active') return;
       await setGoal(id, { status: 'paused' }, 'paused', { origin: 'automatic', via: conv._server }).catch((err) => log(`pausing the goal of sub-agent ${id} after the stop: ${messageOf(err)}`));
     },

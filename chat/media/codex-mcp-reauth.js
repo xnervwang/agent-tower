@@ -42,6 +42,7 @@
       if (stack && stack.isConnected) return stack;
       stack = el('div', 'cx-toasts');
       stack.setAttribute('aria-live', 'polite');
+      follow(stack);
       doc.body.append(stack);
       return stack;
     };
@@ -85,34 +86,39 @@
         paintGo(prompts.get(name), name);
       }
     }
-    /* A note's time runs only while the pointer is off the toasts, as Codex's toasts wait while one is pointed at. */
+    /* A note's time runs only while the pointer is off the toasts, as Codex's toasts wait while one is pointed at, and
+       goes on from where it stopped. */
+    const now = deps.now || (() => Date.now());
     let pointed = false;
     const notes = new Set();
-    const tick = (n) => {
-      if (!n.t.isConnected) { notes.delete(n); return; }
-      if (pointed) { n.waiting = true; return; }
-      n.waiting = false;
-      n.t.remove();
-      notes.delete(n);
+    const run = (n) => {
+      n.paused = false;
+      n.start = now();
+      const turn = ++n.turn;
+      later(() => {
+        if (n.turn !== turn) return;
+        if (n.t.isConnected) n.t.remove();
+        notes.delete(n);
+      }, n.left);
     };
-    const follow = (s) => {
-      if (s.followed || typeof s.addEventListener !== 'function') return;
-      s.followed = true;
-      s.addEventListener('mouseenter', () => { pointed = true; });
-      s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.waiting) later(() => tick(n), NOTE_MS); });
-    };
+    function follow(s) {
+      if (typeof s.addEventListener !== 'function') return;
+      s.addEventListener('mouseenter', () => {
+        pointed = true;
+        for (const n of notes) if (!n.paused) { n.turn++; n.paused = true; n.left = Math.max(0, n.left - (now() - n.start)); }
+      });
+      s.addEventListener('mouseleave', () => { pointed = false; for (const n of [...notes]) if (n.paused) run(n); });
+    }
     function note(text) {
       const t = el('div', 'cx-toast danger');
       t.setAttribute('role', 'alert');
       const mark = el('span', 'cx-toast-mark');
       mark.append(icon('info'));
-      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => t.remove()));
-      const s = ensure();
-      follow(s);
-      s.prepend(t);
-      const n = { t, waiting: false };
+      const n = { t, left: NOTE_MS, turn: 0, paused: true, start: 0 };
+      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => { t.remove(); notes.delete(n); }));
+      ensure().prepend(t);
       notes.add(n);
-      later(() => tick(n), NOTE_MS);
+      if (!pointed) run(n);
     }
     return {
       onMessage(m) {

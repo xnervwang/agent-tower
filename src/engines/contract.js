@@ -612,7 +612,9 @@
  *                    not required, and the answer gives it only when none of `<key>`'s answers was picked. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. Its `approval` marks one asking to approve an MCP tool's
+ *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`. A
+ *                    `questionSettled` may carry the `answer` given, by property, for the page to write it again when
+ *                    the conversation is opened anew (Codex's for the model's questions). Its `approval` marks one asking to approve an MCP tool's
  *                    call, `tool` named as Codex's hooks name it (`mcp__<server>__<tool>`) when Codex says which; the
  *                    conversation's waitingKind is then 'permission', and its waitingTool that name when there is one.
  *                    Its `suggestion`, from Codex, marks a connector or plugin Codex suggests installing or turning on:
@@ -686,7 +688,7 @@
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
- *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true } |
+ *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',

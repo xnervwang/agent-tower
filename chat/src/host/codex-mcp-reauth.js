@@ -9,7 +9,9 @@
  * Reconnect to keep using this MCP server", and Reconnect, which signs in to the server again in the browser.
  *
  * The engine says which servers wait (src/engines/codex/mcp-reauth.js: mcpReauthPrompts, onDidChangeMcpReauth) for the
- * channel of the page's conversation, and starts the sign-in (mcpReconnect), whose address the host opens.
+ * channel of the page's conversation, and starts the sign-in (mcpReconnect), whose address the host opens. A page knows
+ * what Codex's page knows: the servers Codex's list says are not signed in, and those Codex said wanted a sign-in after
+ * the page opened or for its own conversation; a page opened later does not prompt for an earlier startup's.
  *
  * The page hears 'codexMcpReauth' { servers: [name] } each time the list changes, 'codexMcpReauthBusy' { server, busy }
  * while Reconnect starts, and 'codexMcpReauthNote' { text } for what Codex's page says in a red toast (the sign-in could
@@ -27,6 +29,7 @@ function createCodexMcpReauth({ conversation, engine, post, vscode, log = () => 
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let shown = [];
+  const opened = Date.now();
   let off = null;
   let disposed = false;
 
@@ -36,7 +39,8 @@ function createCodexMcpReauth({ conversation, engine, post, vscode, log = () => 
     if (disposed || !e || typeof e.mcpReauthPrompts !== 'function') return;
     let list = [];
     try { list = await e.mcpReauthPrompts({ sessionId: sid(), ...(withList ? { list: true } : {}) }); } catch (err) { log(`MCP sign-ins of ${sid()}: ${messageOf(err)}`); return; }
-    const servers = [...new Set((Array.isArray(list) ? list : []).map((p) => str(p && p.server)).filter(Boolean))].slice(0, MAX);
+    const known = (p) => p && (p.listed === true || !(Number(p.at) < opened) || (sid() && p.threadId === sid()));
+    const servers = [...new Set((Array.isArray(list) ? list : []).filter(known).map((p) => str(p.server)).filter(Boolean))].slice(0, MAX);
     if (disposed || JSON.stringify(servers) === JSON.stringify(shown)) return;
     shown = servers;
     say({ type: 'codexMcpReauth', servers });

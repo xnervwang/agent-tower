@@ -656,9 +656,12 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * before the turn that asked for it, ended as interrupted, with a prompt Codex wrote: its work replays inside that
  * turn, after the review's start, as it came live, its prompt as the text of the review's row, and its ends do not.
  *
- * What came live and Codex's turns leave out comes back as it came: each plan update, read from the rollout, after the
- * item it followed (at the turn's start when nothing came before it, at its end when none of what came before is
- * there), and the files the turn changed, from its applied file changes, as the turn/diff/updated row after its first.
+ * What came live and Codex's turns leave out comes back as it came: each plan update and each of the model's
+ * request_user_input questions, read from the rollout, after the item it followed (at the turn's start when nothing came
+ * before it, at its end when none of what came before is there), and the files the turn changed, from its applied file
+ * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
+ * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
+ * answer provided".
  */
 function historyEvents(thread) {
   const out = [];
@@ -727,8 +730,21 @@ function historyEvents(thread) {
     }
   }
 
-  /* A plan update as the live mapper gives turn/plan/updated. */
+  /* A plan update as the live mapper gives turn/plan/updated; the model's questions as the live conversation asks them
+     (src/engines/codex/conversation.js, item/tool/requestUserInput), settled, each answered with what Codex gave the
+     model (several answers as Codex's panel writes them, joined with commas). */
   const planEvents = (turnId, p) => {
+    if (p.questions) {
+      const { questions, schema, message } = native.userInputFormOf(p.questions);
+      const answer = {};
+      for (const q of questions) {
+        const given = p.answers[q.id] && Array.isArray(p.answers[q.id].answers) ? p.answers[q.id].answers : [];
+        const words = given.filter((a) => a != null && String(a).trim()).map(String);
+        if (words.length) answer[q.id] = words.join(', ');
+      }
+      out.push({ type: 'question', requestId: `ask:${turnId}:${p.callId}`, message, schema, settled: 'accept', answer, at: p.at });
+      return;
+    }
     const id = `plan:${turnId}:${p.callId}`;
     out.push({ type: 'toolCall', id, name: 'todowrite', input: { todos: p.todos }, at: p.at });
     out.push({ type: 'toolResult', id, content: p.explanation, isError: false, at: p.at });
@@ -753,7 +769,7 @@ function historyEvents(thread) {
     for (const t of [turn, ...nested]) {
       const got = plans.get(String(t.id || ''));
       if (!got) continue;
-      for (const p of got.plans) {
+      for (const p of [...got.plans, ...(got.asks || [])].sort((a, b) => a.index - b.index)) {
         let anchor = '';
         for (let k = p.index - 1; k >= 0 && !anchor; k--) if (present.has(got.ids[k])) anchor = got.ids[k];
         if (anchor) after.set(anchor, [...(after.get(anchor) || []), [String(t.id), p]]);
