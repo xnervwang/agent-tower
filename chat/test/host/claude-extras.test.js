@@ -269,3 +269,73 @@ test('the window\'s conversation, behind the model choice, still has the engine\
   assert.ok(extras, 'the page gets them');
   extras.dispose();
 });
+
+test('each change of a dialog goes to the engine or the conversation with this folder and channel, and comes back under its number', async () => {
+  const s = setup();
+  const e = s.engine;
+  const calls = [];
+  for (const n of ['installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'reloadPlugins']) e[n] = async (o) => { calls.push([n, o]); return { installed: [], reload: { told: 1, failed: 0 } }; };
+  const list = e.listPlugins;
+  e.listPlugins = async (o) => { calls.push(['listPlugins', o]); return list(o); };
+  s.conversation.setSandboxSetting = async (edit) => { calls.push(['setSandboxSetting', edit]); return { supported: true, pending: true, notice: 'n' }; };
+  s.conversation.setSkillState = async (name, state) => { calls.push(['setSkillState', name, state]); return { skills: [] }; };
+  s.conversation.restartProgram = async () => { calls.push(['restartProgram']); return true; };
+  const ask = [['pluginInstall', { id: 'a@m', scope: 'project' }], ['pluginInstall', { id: 'b@m' }], ['pluginUninstall', { id: 'a@m', scope: 'local', keepData: true }],
+    ['pluginEnable', { id: 'a@m', enabled: false }], ['pluginEnable', { id: 'a@m', enabled: true, scope: 'user' }], ['pluginList', { id: 'a@m' }], ['pluginReload', {}],
+    ['restart', {}], ['sandbox', { edit: { mode: 'regular' } }], ['skill', { name: 'demo', state: 'off' }]];
+  ask.forEach(([kind, args], i) => s.chat.onMessage({ type: 'claudeOp', seq: i + 1, kind, ...args }));
+  await settle();
+  const where = { cwd: '/w', channel: 'Work' };
+  assert.deepEqual(calls, [
+    ['installPlugin', { id: 'a@m', scope: 'project', ...where }], ['installPlugin', { id: 'b@m', scope: 'user', ...where }],
+    ['uninstallPlugin', { id: 'a@m', scope: 'local', keepData: true, ...where }], ['setPluginEnabled', { id: 'a@m', enabled: false, ...where }],
+    ['setPluginEnabled', { id: 'a@m', enabled: true, scope: 'user', ...where }], ['listPlugins', { ...where, dataSizeOf: 'a@m' }], ['reloadPlugins', undefined],
+    ['restartProgram'], ['setSandboxSetting', { mode: 'regular' }], ['setSkillState', 'demo', 'off'],
+  ]);
+  const done = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
+  assert.deepEqual(done.map((m) => [m.seq, m.kind, m.ok]), ask.map(([kind], i) => [i + 1, kind, true]), 'each answered, in whatever order they end');
+  assert.deepEqual(done.find((m) => m.kind === 'sandbox').data, { supported: true, pending: true, notice: 'n' });
+  s.extras.dispose();
+});
+
+test('a change that fails comes back with the engine\'s words, code and the program\'s account; one the dialog does not make is refused', async () => {
+  const s = setup();
+  s.engine.setPluginEnabled = async () => { throw Object.assign(new Error('This plugin is set in your user settings. Turn it on there instead.\nnope'), { code: 'not_installed_at_scope', failure: { installedScope: 'user', detail: 'nope' } }); };
+  s.chat.onMessage({ type: 'claudeOp', seq: 7, kind: 'pluginEnable', id: 'a@m', enabled: true });
+  s.chat.onMessage({ type: 'claudeOp', seq: 8, kind: 'deleteEverything' });
+  await settle();
+  const [a, b] = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
+  assert.deepEqual(a, { type: 'claudeOpDone', seq: 7, kind: 'pluginEnable', ok: false,
+    error: { message: 'This plugin is set in your user settings. Turn it on there instead.\nnope', code: 'not_installed_at_scope', failure: { installedScope: 'user', detail: 'nope' } } });
+  assert.deepEqual([b.ok, b.error.code], [false, 'invalid']);
+  s.extras.dispose();
+});
+
+test('a re-read the page asks for after a failed change comes back marked as one', async () => {
+  const s = setup();
+  s.chat.onMessage({ type: 'claudeDialog', kind: 'sandbox', seq: 2, again: true });
+  await settle();
+  assert.equal(s.posted('claudeDialog')[0].again, true);
+  s.extras.dispose();
+});
+
+test('a plugin failure\'s account crosses the conversation host, as a plain object only', () => {
+  const wire = require('../../../src/agent-host/wire');
+  const e = Object.assign(new Error('x'), { code: 'required_by_dependents', failure: { disableFirst: ['a@m'], detail: 'd' } });
+  const back = wire.errorIn(JSON.parse(JSON.stringify(wire.errorOut(e))));
+  assert.deepEqual([back.message, back.code, back.failure], ['x', 'required_by_dependents', { disableFirst: ['a@m'], detail: 'd' }]);
+  class Odd { constructor() { this.a = 1; } }
+  assert.equal(wire.errorOut(Object.assign(new Error('y'), { failure: new Odd() })).failure, undefined, 'not an instance of a class');
+  assert.equal(wire.errorOut(Object.assign(new Error('y'), { failure: { big: 'x'.repeat(70000) } })).failure, undefined, 'not one too large');
+  assert.equal(wire.errorOut(Object.assign(new Error('y'), { failure: [1] })).failure, undefined, 'not an array');
+});
+
+test('the window\'s conversation, behind the model choice, also passes the dialogs\' changes and the restart', () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const c = claudeConversation();
+  c.setSandboxSetting = async () => 1;
+  c.setSkillState = async () => 2;
+  c.restartProgram = async () => 3;
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  for (const n of ['setSandboxSetting', 'setSkillState', 'restartProgram']) assert.equal(typeof f[n], 'function', n);
+});

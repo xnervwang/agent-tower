@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What a Claude Code page adds as Claude Code's own panel has it (media/claude-extras.js): the session's changes
- * button, the prompt cache's clock and words, the Status, Sandbox, Skills and Plugins dialogs, the offer of auto mode as
+ * button, the prompt cache's clock and words, the Status, Sandbox, Skills and Plugins dialogs with the changes the last
+ * three make and the panel's boxes when one fails, the offer of auto mode as
  * the default, the Continue / Stop card and the words of a call auto mode refused; the view model's items for the last
  * two; and how chat.js and the panel load the part.
  */
@@ -100,6 +101,7 @@ function page({ mode = 'default', now = () => Date.now() } = {}) {
   const form = el('form');
   dock.append(form);
   doc.body.append(dock);
+  doc.body.dataset.cwd = '/w';
   const modelBtn = el('button');
   modelBtn.title = 'Model: opus';
   modelBtn.dataset.tip = 'Model: opus';
@@ -356,44 +358,6 @@ test('Status names the rows as Claude Code\'s panel does, and adds the MCP serve
   assert.deepEqual(X.statusSections({ sections: [] }), []);
 });
 
-test('Sandbox lists the modes with the current one, the fallback and the exclusions, as Claude Code words them', () => {
-  const v = X.sandboxView({ supported: true, enabled: false, enabledInSettings: false, mode: 'disabled', noSandboxAllowed: true, autoAllowAvailable: true,
-    unsandboxedFallback: false, excludedCommands: ['npm run test:*'], dependencies: { errors: [], warnings: [] },
-    restrictions: { denyRead: ['~/.ssh'], allowRead: [], allowWrite: [], denyWrite: [], allowedDomains: [], deniedDomains: [], networkManaged: false, unixSockets: [] } });
-  assert.deepEqual(v.modes.map((m) => [m.label, m.current]), [['Sandbox commands, with auto-allow', false], ['Sandbox commands, with regular permissions', false], ['No sandbox', true]]);
-  assert.equal(v.fallback.text, 'While the sandbox is running, every command Claude runs must run in it, unless its pattern is excluded below.');
-  assert.deepEqual(v.excluded, ['npm run test:*']);
-  assert.deepEqual(v.restrictions, [['Denied reads', ['~/.ssh']]]);
-  assert.equal(v.note, '');
-  assert.equal(X.sandboxView({ supported: false }).note, 'Sandboxing is not available on this platform.');
-  assert.equal(X.sandboxView({ supported: true, locked: true }).note, 'These settings are set by a higher-priority configuration and cannot be changed here.');
-  assert.equal(X.sandboxView({ supported: true, enabledInSettings: true, enabled: false }).warning, 'The sandbox is on in the settings but did not start in this session; start a new session to try again.');
-  assert.equal(X.sandboxView({ supported: true, mode: 'disabled', noSandboxAllowed: false }).modes.find((m) => m.current).value, 'regular', 'no sandbox not allowed: the regular mode is the one in use');
-});
-
-test('Skills writes each with its source and size, and its state, locked where a plugin manages it', () => {
-  const rows = X.skillRows({ skills: [{ name: 'b', displayName: 'b', description: 'B', source: 'user', tokens: 8, state: 'on' },
-    { name: 'a:x', displayName: 'a:x', description: 'A', source: 'plugin', tokens: 196, state: 'on', lockedBy: 'plugin' }] });
-  assert.deepEqual(rows, [
-    { name: '/a:x', description: 'A', source: 'plugin · ~200 tokens', state: 'On · locked', locked: true, title: 'On, locked. Managed with its plugin' },
-    { name: '/b', description: 'B', source: 'user · < 20 tokens', state: 'On', locked: false, title: 'Listed for Claude, and yours to invoke' },
-  ]);
-});
-
-test('Plugins splits the installed from the built-in ones, and the search filters every tab', () => {
-  const data = { installed: [{ id: 'wp@cc', name: 'wp', marketplace: 'cc', version: '1.0.0', scope: 'user', enabled: true },
-    { id: 'verbs@builtin', name: 'verbs', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Verbs', summary: 'Spinner words' }],
-  available: [{ id: 'sp@dir', name: 'superpowers', description: 'Skills library', marketplace: 'dir' }], marketplaces: [{ name: 'cc', source: 'directory', path: '/m' }] };
-  const t = X.pluginTabs(data);
-  assert.deepEqual(t.installed, [{ id: 'wp@cc', name: 'wp', enabled: true, from: 'from cc · v1.0.0 · User', summary: '' }]);
-  assert.deepEqual(t.builtin.map((p) => p.name), ['Verbs']);
-  assert.deepEqual(t.available, [{ id: 'sp@dir', name: 'superpowers', description: 'Skills library', from: 'from dir' }]);
-  assert.deepEqual(t.marketplaces, [{ name: 'cc', source: 'directory · /m' }]);
-  assert.deepEqual(t.counts, { plugins: 1, builtin: 1, marketplaces: 1 });
-  const q = X.pluginTabs(data, 'super');
-  assert.deepEqual([q.installed.length, q.builtin.length, q.available.length], [0, 0, 1]);
-});
-
 test('a dialog opens over the page, asks for its data under a number, draws it, and Esc closes it before the page stops the turn', () => {
   const p = page();
   let stopped = false;
@@ -425,30 +389,266 @@ test('a dialog that could not be filled says why, in the panel\'s words', () => 
   assert.equal(byClass(p.doc.body, 'cl-dialog-message').textContent, 'Couldn’t load status: Claude Code is not running.');
 });
 
-test('the Sandbox and Plugins dialogs say where their settings change, and their switches are read only', () => {
-  const p = page();
-  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'sandbox' });
-  p.cl.onMessage({ type: 'claudeDialog', kind: 'sandbox', seq: 1, state: 'ready', data: { supported: true, mode: 'regular', unsandboxedFallback: true, excludedCommands: [], dependencies: { errors: [], warnings: [] }, restrictions: {} } });
-  const box = byClass(p.doc.body, 'cl-dialog-box');
-  assert.equal(byClass(box, 'cl-read-only').textContent, X.READ_ONLY.sandbox);
-  assert.deepEqual(texts(box, 'cl-section-title'), ['Mode', 'Overrides', 'Excluded commands']);
-  const sw = byClass(box, 'cl-switch');
-  assert.equal(sw.getAttribute('aria-disabled'), 'true');
-  assert.equal(sw.getAttribute('aria-checked'), 'true');
-  assert.ok(texts(box, 'cl-help').includes('None'), 'no exclusions');
+/* The Sandbox dialog of an engine that gives its edits (src/engines/claude/program-dialogs.js sandboxEditsOf). */
+const SANDBOX = {
+  supported: true, enabled: false, enabledInSettings: false, mode: 'disabled', noSandboxAllowed: true, autoAllowAvailable: true, unsandboxedFallback: false,
+  excludedCommands: ['npm run test:*'], dependencies: { errors: [], warnings: [] },
+  restrictions: { denyRead: ['~/.ssh'], allowRead: [], allowWrite: [], denyWrite: [], allowedDomains: [], deniedDomains: [], networkManaged: false, unixSockets: [], ignoredGlobPatterns: ['**/*.lock'], ignoredUnixSockets: [] },
+  edits: { modes: [{ value: 'auto-allow', label: 'Sandbox commands, with auto-allow', description: 'A' }, { value: 'regular', label: 'Sandbox commands, with regular permissions', description: 'R' },
+    { value: 'disabled', label: 'No sandbox', description: 'Commands run outside the sandbox' }], current: 'disabled', reason: '', notice: '',
+  locked: { mode: '', allowUnsandboxedCommands: 'Turn the sandbox on to change this.', excludeCommand: '' } },
+};
 
-  p.cl.onMessage({ type: 'claudeOpenDialog', kind: 'plugins' });
-  assert.equal(p.doc.body.querySelectorAll('.cl-cover').length, 1, 'one dialog at a time');
-  p.cl.onMessage({ type: 'claudeDialog', kind: 'plugins', seq: 2, state: 'ready', more: true,
-    data: { installed: [{ id: 'wp@cc', name: 'wp', marketplace: 'cc', enabled: false }, { id: 'v@builtin', name: 'v', marketplace: 'builtin', builtin: true, enabled: true }], marketplaces: [] } });
-  const plugins = byClass(p.doc.body, 'cl-dialog-box');
-  assert.equal(byClass(plugins, 'cl-read-only').textContent, 'To install, remove, turn on or turn off a plugin, run claude plugin in a terminal.');
-  assert.deepEqual(plugins.querySelectorAll('.cl-tab').map((t) => t.textContent), ['Plugins1', 'Built-in1', 'Marketplaces']);
-  assert.ok(texts(plugins, 'cl-help').includes('Loading available plugins…'));
-  p.cl.onMessage({ type: 'claudeDialog', kind: 'plugins', seq: 2, state: 'more', data: { available: [{ id: 'sp@dir', name: 'superpowers', marketplace: 'dir' }] } });
-  assert.ok(texts(plugins, 'cl-plugin-name').includes('superpowers'));
-  byClass(plugins, 'cl-text-btn').fire('click');
-  assert.deepEqual(texts(plugins, 'cl-plugin-name'), ['v'], 'All 1 built-in plugins › opens the Built-in tab');
+test('Sandbox draws the engine\'s modes, current one and locks, with the panel\'s words after the fallback', () => {
+  const v = X.sandboxView(SANDBOX);
+  assert.deepEqual(v.modes.map((m) => [m.value, m.current]), [['auto-allow', false], ['regular', false], ['disabled', true]]);
+  assert.equal(v.modeLocked, '');
+  assert.equal(v.fallback.locked, 'Turn the sandbox on to change this.');
+  assert.equal(v.fallback.text, 'While the sandbox is running, every command Claude runs must run in it, unless its pattern is excluded below. Turn the sandbox on to change this.');
+  assert.equal(v.excludeLocked, '');
+  assert.deepEqual(v.restrictions, [['Denied reads', ['~/.ssh']], ['Patterns ignored on Linux', ['**/*.lock']]]);
+  const top = X.sandboxView({ ...SANDBOX, edits: { ...SANDBOX.edits, reason: 'These settings are set by a higher-priority configuration and cannot be changed here.',
+    locked: { mode: 'x', allowUnsandboxedCommands: 'These settings are set by a higher-priority configuration and cannot be changed here.', excludeCommand: 'x' } } });
+  assert.equal(top.fallback.text, 'While the sandbox is running, every command Claude runs must run in it, unless its pattern is excluded below.', 'a reason the top line gives is not said again');
+  const old = X.sandboxView({ ...SANDBOX, edits: undefined });
+  assert.ok(old.modeLocked && old.fallback.locked && old.excludeLocked, 'an engine that gives no edits makes none');
+  assert.equal(X.sandboxView({ supported: false }).reason, 'Sandboxing is not available on this platform.');
+});
+
+test('Skills writes each with its source, size and state, locked where a plugin manages it, and keeps the name its state is set by', () => {
+  const rows = X.skillRows({ skills: [{ name: 'b', displayName: 'b', description: 'B', source: 'user', tokens: 8, state: 'name-only' },
+    { name: 'a:x', displayName: 'a:x', description: 'A', source: 'plugin', tokens: 196, state: 'on', lockedBy: 'plugin' }] });
+  assert.deepEqual(rows, [
+    { key: 'a:x', name: '/a:x', description: 'A', source: 'plugin · ~200 tokens', stateId: 'on', label: 'On', state: 'On · locked', locked: true, title: 'On, locked. Managed with its plugin' },
+    { key: 'b', name: '/b', description: 'B', source: 'user · < 20 tokens', stateId: 'name-only', label: 'Name only', state: 'Name only', locked: false, title: 'Listed for Claude by name only, without its description' },
+  ]);
+  assert.deepEqual(X.SKILL_ORDER, ['on', 'name-only', 'user-invocable-only', 'off']);
+});
+
+const PLUGINS = { installed: [
+  { id: 'wp@cc', name: 'wp', marketplace: 'cc', version: '1.0.0', scope: 'user', enabled: true },
+  { id: 'agent-work-plan@agent-tower', name: 'agent-work-plan', marketplace: 'agent-tower', version: '1.0.0', scope: 'user', enabled: true, workPlan: true },
+  { id: 'far@cc', name: 'far', marketplace: 'cc', scope: 'project', enabled: false, projectPath: '/other' },
+  { id: 'org@cc', name: 'org', marketplace: 'cc', scope: 'managed', enabled: true, lock: 'on' },
+  { id: 'verbs@builtin', name: 'verbs', marketplace: 'builtin', builtin: true, enabled: true, displayName: 'Verbs', lock: 'off' },
+  { id: 'cc-plugin-verbs@builtin', name: 'cc-plugin-verbs', marketplace: 'builtin', builtin: true, enabled: true },
+], available: [{ id: 'sp@dir', name: 'superpowers', description: 'Skills library', marketplace: 'dir' }, { id: 'wp@cc', name: 'wp', marketplace: 'cc' }], marketplaces: [{ name: 'cc', source: 'directory', path: '/m' }] };
+
+test('Plugins hides the row Claude Code\'s panel hides, and says which rows can be uninstalled or switched', () => {
+  const t = X.pluginTabs(PLUGINS, '', ['/w']);
+  assert.deepEqual(t.installed.map((r) => [r.id, r.uninstallable, r.lockText]), [['wp@cc', true, ''], ['agent-work-plan@agent-tower', true, ''], ['far@cc', false, ''], ['org@cc', false, 'required by your organization']]);
+  assert.equal(t.installed[2].otherProject, true);
+  assert.equal(t.installed[0].from, 'from cc · v1.0.0 · User');
+  assert.deepEqual(t.builtin.map((r) => [r.name, r.lockText]), [['Verbs', 'off by your organization']], 'cc-plugin-verbs@builtin is left out');
+  assert.deepEqual(t.counts, { plugins: 4, builtin: 1, marketplaces: 1 });
+  assert.deepEqual(t.available.map((a) => a.id), ['sp@dir'], 'an installed plugin is not offered again');
+  assert.deepEqual(X.pluginTabs(PLUGINS, 'super').available.map((a) => a.id), ['sp@dir']);
+  assert.deepEqual(X.HIDDEN_PLUGINS, ['cc-plugin-verbs@builtin']);
+});
+
+test('a failed change of a plugin gets the panel\'s box, its buttons from the program\'s account of the failure', () => {
+  const on = { kind: 'set-enabled', id: 'wp@cc', enabled: true };
+  assert.deepEqual(X.failureWords('This plugin is already on. The list was out of date.\nAlready enabled'), { title: 'This plugin is already on.', message: 'The list was out of date.', said: 'Already enabled' });
+  assert.deepEqual(X.failureBox(on, { code: 'already_in_goal_state', message: 'This plugin is already on. The list was out of date.' }).buttons.map((b) => b.label), ['Refresh list']);
+  const there = X.failureBox(on, { code: 'not_installed_at_scope', failure: { installedScope: 'local' }, message: 'This plugin is set in .claude/settings.local.json, which is just yours. Turn it on there instead.' });
+  assert.equal(there.title, 'This plugin is set in .claude/settings.local.json, which is just yours.');
+  assert.deepEqual(there.buttons, [{ label: 'Turn it on just for you', primary: true, step: { kind: 'set-enabled', plugins: [{ id: 'wp@cc', scope: 'local' }], enabled: true } }]);
+  assert.deepEqual(there.detail, ['wp']);
+  const team = X.failureBox(on, { code: 'governed_elsewhere', failure: { governingScope: 'project' }, message: 'x' });
+  assert.deepEqual([team.buttons[0].label, team.buttons[0].primary], ['Turn it on for everyone', false]);
+  const off = { kind: 'set-enabled', id: 'base@cc', enabled: false, scope: 'local' };
+  assert.deepEqual(X.failureBox(off, { code: 'required_by_dependents', failure: { disableFirst: ['top@cc'] }, message: 'x' }).buttons[0],
+    { label: 'Turn both off', primary: false, step: { kind: 'set-enabled', plugins: [{ id: 'top@cc', scope: 'local' }, { id: 'base@cc', scope: 'local' }], enabled: false } });
+  assert.equal(X.failureBox(on, { code: 'dependency_disabled', failure: { dependencies: ['a@cc', 'b@cc'] }, message: 'x' }).buttons[0].label, 'Turn all 3 on');
+  const missing = X.failureBox(on, { code: 'dependency_missing', failure: { dependencies: ['dep@cc'] }, message: 'x' }, (id) => (id === 'dep@cc' ? 'dep@cc' : ''));
+  assert.deepEqual(missing.buttons, [{ label: 'Install "dep"…', step: { kind: 'offer-install', id: 'dep@cc' } }]);
+  assert.deepEqual(X.failureBox(on, { code: 'failed', message: 'Something went wrong while turning this plugin on. Try again, or copy the error to see what happened.' }).buttons.map((b) => b.label), ['Try again', 'Copy error']);
+  assert.deepEqual(X.failureBox(on, { code: 'managed_settings_override', message: 'x' }).buttons, [], 'the organization decides: Close only');
+  assert.deepEqual(X.failureBox({ kind: 'install', id: 'x@cc', scope: 'user' }, { code: 'plugin_policy_blocked', message: 'x' }).buttons, []);
+  assert.deepEqual(X.failureBox({ kind: 'install', id: 'x@cc', scope: 'user' }, { code: 'engine_range', message: 'x' }).buttons.map((b) => b.label), ['Copy error']);
+  assert.deepEqual(X.failureBox({ kind: 'install', id: 'x@cc', scope: 'user' }, { code: 'error_network', message: 'x' }).buttons.map((b) => b.label), ['Try again', 'Copy error']);
+});
+
+test('before an uninstall the panel asks about the team\'s copy, a plugin that cannot go, and saved data', () => {
+  const t = X.pluginTabs(PLUGINS, '', ['/w']);
+  assert.deepEqual(X.uninstallAsk(t.installed[0]), null);
+  assert.deepEqual(X.uninstallAsk(t.installed[2]), { kind: 'cannot-uninstall', title: "This plugin can't be uninstalled here.", message: "It's installed for another project. Open that project to uninstall it.", detail: ['far', '/other'] });
+  assert.equal(X.uninstallAsk(t.installed[3]).message, 'Your organization manages it. Ask your admin to remove it.');
+  assert.equal(X.uninstallAsk(X.pluginTabs(PLUGINS).builtin[0]).message, "It's built in or loaded from a folder, so there is nothing to uninstall.");
+  assert.equal(X.uninstallAsk({ ...t.installed[0], projectEnabled: true }).title, 'This plugin is turned on for your whole team.');
+  assert.deepEqual(X.savedDataAsk(t.installed[0], { dataSize: { bytes: 2048, human: '2 KB' } }), { kind: 'saved-data', title: 'Uninstall wp?', message: 'It has 2 KB of saved data.' });
+  assert.equal(X.savedDataAsk(t.installed[0], { dataUnreadable: true }).message, 'It may have saved data.');
+  assert.equal(X.savedDataAsk(t.installed[0], {}), null);
+});
+
+/* The part with a dialog open and filled: what it posted for each change, and the host's answer to the latest. */
+function openWith(kind, data) {
+  const p = page();
+  p.cl.onMessage({ type: 'claudeOpenDialog', kind });
+  p.cl.onMessage({ type: 'claudeDialog', kind, seq: 1, state: 'ready', data });
+  const box = () => byClass(p.doc.body, 'cl-dialog-box');
+  const ops = () => p.posted.filter((m) => m.type === 'claudeOp');
+  const answer = (fields) => { const last = ops().slice(-1)[0]; p.cl.onMessage({ type: 'claudeOpDone', seq: last.seq, kind: last.kind, ...fields }); };
+  return { ...p, box, ops, answer };
+}
+const settle = () => new Promise((r) => setImmediate(r));
+
+test('a sandbox mode, the fallback and an exclusion are changed through the host, and the dialog shows what it read back', async () => {
+  const p = openWith('sandbox', { ...SANDBOX, edits: { ...SANDBOX.edits, locked: { mode: '', allowUnsandboxedCommands: '', excludeCommand: '' } } });
+  assert.equal(byClass(p.box(), 'cl-read-only'), null, 'no line about changing it elsewhere');
+  const regular = p.box().querySelectorAll('.cl-option').find((o) => o.dataset.option === 'regular');
+  regular.fire('click');
+  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'sandbox', edit: { mode: 'regular' } }]);
+  assert.ok(p.box().querySelectorAll('.cl-option').every((o) => o.disabled), 'the modes wait while it is saved');
+  p.answer({ ok: false, error: { message: 'The sandbox cannot run on this machine yet: bubblewrap (bwrap) not installed', code: 'failed' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'The sandbox cannot run on this machine yet: bubblewrap (bwrap) not installed');
+  assert.deepEqual(p.posted.filter((m) => m.type === 'claudeDialog').slice(-1)[0], { type: 'claudeDialog', kind: 'sandbox', seq: 1, again: true }, 'and it is read again');
+  p.cl.onMessage({ type: 'claudeDialog', kind: 'sandbox', seq: 1, state: 'ready', again: true, data: { ...SANDBOX, edits: { ...SANDBOX.edits, locked: { mode: '', allowUnsandboxedCommands: '', excludeCommand: '' } } } });
+  assert.match(byClass(p.box(), 'cl-done').textContent, /bubblewrap/, 'the reason stays after the read');
+  byClass(p.box(), 'cl-switch').fire('click');
+  assert.deepEqual(p.ops().slice(-1)[0].edit, { allowUnsandboxedCommands: true });
+  p.answer({ ok: true, data: { ...SANDBOX, unsandboxedFallback: true, edits: { ...SANDBOX.edits, locked: { mode: '', allowUnsandboxedCommands: '', excludeCommand: '' } } } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-switch').getAttribute('aria-checked'), 'true');
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Sandbox setting saved');
+  const input = byClass(p.box(), 'cl-input');
+  input.value = 'make build:*';
+  input.fire('input');
+  byClass(p.box(), 'cl-add-row').fire('submit');
+  assert.deepEqual(p.ops().slice(-1)[0].edit, { excludeCommand: 'make build:*' });
+  p.answer({ ok: true, data: { ...SANDBOX, excludedCommands: ['npm run test:*', 'make build:*'], pending: true, notice: 'Saved, but this session still shows the previous value.' } });
+  await settle();
+  assert.deepEqual(texts(p.box(), 'cl-mono'), ['npm run test:*', 'make build:*']);
+  assert.equal(byClass(p.box(), 'cl-input').value, '', 'the box empties once it is saved');
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'Saved, but this session still shows the previous value.', 'a change not seen yet says so');
+});
+
+test('a locked sandbox setting cannot be changed, and says why', () => {
+  const p = openWith('sandbox', SANDBOX);
+  const sw = byClass(p.box(), 'cl-switch');
+  assert.equal(sw.getAttribute('aria-disabled'), 'true');
+  assert.equal(sw.title, 'Turn the sandbox on to change this.');
+  sw.fire('click');
+  assert.equal(p.ops().length, 0);
+  const locked = openWith('sandbox', { ...SANDBOX, edits: { ...SANDBOX.edits, reason: 'Sandboxing is not available on this platform.', locked: { mode: 'x', allowUnsandboxedCommands: 'x', excludeCommand: 'x' } } });
+  assert.ok(locked.box().querySelectorAll('.cl-option').every((o) => o.disabled));
+  assert.equal(byClass(locked.box(), 'cl-input').disabled, true);
+  assert.equal(byClass(locked.box(), 'cl-lock').textContent, 'Sandboxing is not available on this platform.');
+});
+
+test('a skill\'s state is picked from its four, saved through the host, and a failure says the change may not be saved', async () => {
+  const p = openWith('skills', { skills: [{ name: 'demo', displayName: 'demo', description: 'D', source: 'user', tokens: 8, state: 'on' },
+    { name: 'a:x', displayName: 'a:x', description: 'A', source: 'plugin', tokens: 20, state: 'on', lockedBy: 'plugin' }] });
+  assert.equal(p.box().querySelectorAll('button').filter((b) => b.classList.contains('cl-skill-state')).length, 1, 'a locked skill has no button');
+  const b = p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state'));
+  assert.equal(b.textContent, 'On');
+  b.fire('click');
+  assert.deepEqual(texts(p.box(), 'cl-menu-label'), ['On', 'Name only', 'User only', 'Off']);
+  assert.deepEqual(texts(p.box(), 'cl-menu-note')[3], 'Hidden from Claude and from the command list');
+  p.box().querySelectorAll('.cl-menu-item')[3].fire('click');
+  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'skill', name: 'demo', state: 'off' }]);
+  assert.equal(p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).textContent, 'Saving…');
+  p.answer({ ok: true, data: { skills: [{ name: 'demo', displayName: 'demo', description: 'D', source: 'user', tokens: 8, state: 'off' }] } });
+  await settle();
+  assert.equal(p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).textContent, 'Off');
+  assert.equal(byClass(p.box(), 'cl-done').textContent, '/demo: Off');
+  p.box().querySelectorAll('button').find((x) => x.classList.contains('cl-skill-state')).fire('click');
+  p.box().querySelectorAll('.cl-menu-item')[0].fire('click');
+  p.answer({ ok: false, error: { message: 'Claude Code could not save the skill state (exit code 1).', code: 'failed' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-done').textContent, 'The change may not be saved: Claude Code could not save the skill state (exit code 1).');
+});
+
+test('a plugin is switched through the host; a session that cannot load its plugins again gets Reload plugins and the restart line', async () => {
+  const p = openWith('plugins', PLUGINS);
+  const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'wp@cc');
+  byClass(row, 'cl-switch').fire('click');
+  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'pluginEnable', id: 'wp@cc', enabled: false }], 'from the row without a scope, as the panel asks');
+  assert.equal(byClass(p.box(), 'cl-plugin-busy').textContent, 'Working…');
+  p.answer({ ok: true, data: { ...PLUGINS, installed: PLUGINS.installed.map((x) => (x.id === 'wp@cc' ? { ...x, enabled: false } : x)), reload: { told: 1, failed: 1 } } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Reload plugins');
+  assert.equal(byClass(p.box(), 'cl-submessage').textContent, "This session couldn't reload its plugins.");
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.textContent), ['Try again', 'Restart Claude', 'Cancel']);
+  assert.equal(byClass(p.box(), 'cl-restart-text').textContent, 'Restart Claude to apply plugin changes');
+  p.box().querySelectorAll('.cl-subbutton')[0].fire('click');
+  assert.equal(p.ops().slice(-1)[0].kind, 'pluginReload');
+  p.answer({ ok: true, data: { told: 1, failed: 1 } });
+  await settle();
+  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
+  assert.equal(p.ops().slice(-1)[0].kind, 'restart');
+  p.answer({ ok: true, data: true });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-restart'), null, 'the line goes once Claude restarted');
+  const locked = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'org@cc');
+  assert.equal(byClass(locked, 'cl-switch').title, 'required by your organization');
+});
+
+test('a failed switch shows the panel\'s box, whose answer turns it on where it is set', async () => {
+  const p = openWith('plugins', PLUGINS);
+  const row = p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'wp@cc');
+  byClass(row, 'cl-switch').fire('click');
+  p.answer({ ok: false, error: { code: 'not_installed_at_scope', failure: { installedScope: 'local' }, message: 'This plugin is set in .claude/settings.local.json, which is just yours. Turn it off there instead.\nnot installed at user scope' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'This plugin is set in .claude/settings.local.json, which is just yours.');
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.textContent), ['Turn it off just for you', 'Close']);
+  assert.equal(p.ops().slice(-1)[0].kind, 'pluginList', 'the list is read again');
+  p.box().querySelectorAll('.cl-subbutton')[0].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'pluginEnable', id: 'wp@cc', enabled: false, scope: 'local' });
+  const q = openWith('plugins', PLUGINS);
+  byClass(q.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === 'wp@cc'), 'cl-switch').fire('click');
+  q.answer({ ok: false, error: { code: 'failed', message: 'Something went wrong while turning this plugin off. Try again, or copy the error to see what happened.\nboom' } });
+  await settle();
+  q.box().querySelectorAll('.cl-subbutton').find((x) => x.textContent === 'Copy error').fire('click');
+  assert.deepEqual(q.posted.filter((m) => m.type === 'copy'), [{ type: 'copy', text: 'Something went wrong while turning this plugin off. Try again, or copy the error to see what happened.\nboom' }]);
+});
+
+test('Install asks for the scope with the panel\'s caution, then installs through the host', async () => {
+  const p = openWith('plugins', PLUGINS);
+  const row = () => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.availableId === 'sp@dir');
+  byClass(row(), 'cl-action').fire('click');
+  assert.equal(byClass(row(), 'cl-scope-caution').textContent, X.INSTALL_CAUTION);
+  assert.deepEqual(texts(row(), 'cl-option-label'), ['Install for you', 'Install for this project', 'Install locally']);
+  assert.deepEqual(texts(row(), 'cl-option-desc'), ['Available in all your projects', 'Shared with all collaborators', 'Only for you, only in this repo']);
+  row().querySelectorAll('.cl-option')[1].fire('click');
+  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'pluginInstall', id: 'sp@dir', scope: 'project' }]);
+  assert.equal(byClass(row(), 'cl-action').textContent, 'Installing…');
+  p.answer({ ok: true, data: { installed: [...PLUGINS.installed, { id: 'sp@dir', name: 'superpowers', marketplace: 'dir', scope: 'project', enabled: true }], marketplaces: PLUGINS.marketplaces, reload: { told: 1, failed: 0 } } });
+  await settle();
+  assert.ok(p.box().querySelectorAll('.cl-plugin').some((li) => li.dataset.installedId === 'sp@dir'), 'listed as installed');
+  assert.equal(row(), undefined, 'and no longer offered');
+  assert.equal(byClass(p.box(), 'cl-subbox'), null, 'every program loaded it: no box');
+});
+
+test('Uninstall asks about saved data, and the work plan plugin\'s refusal is put in the panel\'s words', async () => {
+  const p = openWith('plugins', PLUGINS);
+  const row = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.installedId === id);
+  byClass(row('wp@cc'), 'cl-icon-btn').fire('click');
+  byClass(row('wp@cc'), 'cl-menu-item').fire('click');
+  assert.deepEqual(p.ops().map(({ seq, ...m }) => m), [{ type: 'claudeOp', kind: 'pluginList', id: 'wp@cc' }], 'the size of its data first');
+  p.answer({ ok: true, data: { ...PLUGINS, installed: [{ ...PLUGINS.installed[0], dataSize: { bytes: 3000, human: '2.9 KB' } }] } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, 'Uninstall wp?');
+  assert.equal(byClass(p.box(), 'cl-submessage').textContent, 'It has 2.9 KB of saved data.');
+  assert.deepEqual(p.box().querySelectorAll('.cl-subbutton').map((x) => x.textContent), ['Uninstall and keep data', 'Uninstall and delete data', 'Cancel']);
+  p.box().querySelectorAll('.cl-subbutton')[1].fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'pluginUninstall', id: 'wp@cc', scope: 'user', keepData: false });
+  p.answer({ ok: true, data: { ...PLUGINS, installed: PLUGINS.installed.filter((x) => x.id !== 'wp@cc'), reload: { told: 0, failed: 0 } } });
+  await settle();
+  assert.equal(row('wp@cc'), undefined);
+  byClass(row('agent-work-plan@agent-tower'), 'cl-icon-btn').fire('click');
+  byClass(row('agent-work-plan@agent-tower'), 'cl-menu-item').fire('click');
+  assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'pluginUninstall', id: 'agent-work-plan@agent-tower', scope: 'user', keepData: true },
+    'the work plan plugin goes straight to the engine, which refuses it, keeping its data were it to go');
+  p.answer({ ok: false, error: { code: 'refused', message: 'Agent Tower keeps this plugin installed, and uninstalling it deletes your plans. Turn it off instead.' } });
+  await settle();
+  assert.equal(byClass(p.box(), 'cl-subtitle').textContent, "This plugin can't be uninstalled here.");
+  assert.equal(byClass(p.box(), 'cl-submessage').textContent, 'Agent Tower keeps this plugin installed, and uninstalling it deletes your plans. Turn it off instead.');
+  const builtin = openWith('plugins', PLUGINS);
+  builtin.box().querySelectorAll('.cl-tab')[1].fire('click');
+  assert.equal(byClass(builtin.box().querySelectorAll('.cl-plugin')[0], 'cl-icon-btn'), null, 'a built-in plugin has nothing to uninstall');
+  assert.equal(builtin.box().querySelectorAll('.cl-plugin').length, 1, 'cc-plugin-verbs@builtin is not listed');
 });
 
 /* ---------- how the page and the panel load it ---------- */

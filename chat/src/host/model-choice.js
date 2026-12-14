@@ -129,15 +129,16 @@ function withModelChoice(inner, deps) {
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, Persistent mode, stopping every command it left running, the actions automatic review denied and
      approving one for a retry, and the effort Codex runs it with; Claude Code's session changes, prompt cache, Status,
-     Sandbox and Skills dialogs and auto mode's offer and cards (src/engines/claude/extras.js); its taking a queued
-     message back or sending it at once. Absent when the engine's conversation has none. */
+     Sandbox and Skills dialogs with their edits, restarting its program, and auto mode's offer and cards
+     (src/engines/claude/extras.js); its taking a queued message back or sending it at once. Absent when the engine's
+     conversation has none. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
   if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
     'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
     'approveDenied', 'sessionChanges', 'readSessionChanges', 'sessionChangeText', 'promptCache', 'statusInfo', 'sandboxInfo', 'skillsInfo',
-    'autoMode', 'answerAutoDefault', 'respondDialog', 'takeBack', 'sendNow', 'queueActions', 'givenEffort']) {
+    'autoMode', 'answerAutoDefault', 'respondDialog', 'setSandboxSetting', 'setSkillState', 'restartProgram', 'takeBack', 'sendNow', 'queueActions', 'givenEffort']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
   return facade;

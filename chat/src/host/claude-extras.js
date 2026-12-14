@@ -17,6 +17,12 @@
  *     ('claudeOpenDialog'), and the page asks for what fills them ('claudeDialog' { kind, seq }), which comes back
  *     under the same seq. The plugins come in two answers: the installed ones and the marketplaces first, then the
  *     marketplaces' other plugins, which take Claude Code a while to list;
+ *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
+ *     a plugin installed for a scope, uninstalled with or without its data, turned on or off, listed with the size of one
+ *     plugin's data, the programs told to load their plugins again, and this conversation's program restarted (the
+ *     engine's installPlugin, uninstallPlugin, setPluginEnabled, listPlugins, reloadPlugins and the conversation's
+ *     restartProgram); a sandbox setting (setSandboxSetting) and a skill's state (setSkillState). `data` is what the
+ *     call read back; `error` is { message, code, failure } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
  *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
@@ -89,6 +95,11 @@ function skippedLine(skipped) {
   return `Couldn’t compare ${path.basename(first.path)}${more}${why}.`;
 }
 const messageOf = (e) => String((e && e.message) || e || 'unknown').slice(0, MAX_ERROR);
+/* An error as the page gets it: its message, its code, and a plugin write's `failure`. */
+const errorFor = (e) => ({ message: messageOf(e), code: typeof (e && e.code) === 'string' ? e.code : '',
+  ...(e && e.failure && typeof e.failure === 'object' && !Array.isArray(e.failure) ? { failure: JSON.parse(JSON.stringify(e.failure)) } : {}) });
+const SCOPE_NAMES = Object.freeze(['user', 'project', 'local']);
+const str = (v, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 /*
  * conversation  the page's Claude Code conversation
@@ -198,8 +209,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   }
 
   /* What fills dialog `kind` ('status', 'sandbox', 'skills' or 'plugins'), sent to the page under `seq`. */
-  async function fill(kind, seq) {
-    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...fields }); };
+  async function fill(kind, seq, again = false) {
+    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
     if (kind === 'plugins') {
       const e = eng();
       if (!e || typeof e.listPlugins !== 'function') { answer({ state: 'ready', data: null, error: 'Claude Code has not started yet.' }); return; }
@@ -221,6 +232,27 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
     } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
   }
+  /* One change of a dialog's, `kind` with the page's `m`: resolves to what it read back. */
+  async function change(kind, m) {
+    const e = eng();
+    const where = { cwd: conv.cwd || '', channel: channelNow() };
+    const id = str(m.id);
+    const scope = SCOPE_NAMES.includes(m.scope) ? m.scope : undefined;
+    const need = (name) => { if (!e || typeof e[name] !== 'function') throw Object.assign(new Error('Claude Code has not started yet.'), { code: 'unavailable' }); return e; };
+    const own = (name) => { if (!has(name)) throw Object.assign(new Error('Claude Code does not give this here.'), { code: 'unavailable' }); };
+    switch (kind) {
+      case 'pluginInstall': return need('installPlugin').installPlugin({ id, scope: scope || 'user', ...where });
+      case 'pluginUninstall': return need('uninstallPlugin').uninstallPlugin({ id, scope, keepData: m.keepData === true, ...where });
+      case 'pluginEnable': return need('setPluginEnabled').setPluginEnabled({ id, enabled: m.enabled === true, ...(scope ? { scope } : {}), ...where });
+      case 'pluginList': return need('listPlugins').listPlugins({ ...where, ...(id ? { dataSizeOf: id } : {}) });
+      case 'pluginReload': return need('reloadPlugins').reloadPlugins();
+      case 'restart': own('restartProgram'); return conv.restartProgram();
+      case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
+      case 'skill': own('setSkillState'); return conv.setSkillState(str(m.name), str(m.state, 40));
+      default: throw Object.assign(new Error('Not a change this dialog makes.'), { code: 'invalid' });
+    }
+  }
+  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'restart', 'sandbox', 'skill']);
   const channelNow = () => {
     const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'channel');
     return o ? String(o.value || '') : '';
@@ -260,7 +292,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
-        if (['status', 'sandbox', 'skills', 'plugins'].includes(kind)) fill(kind, Number(msg.seq) || 0);
+        if (['status', 'sandbox', 'skills', 'plugins'].includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true);
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {
@@ -268,6 +300,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (!choice || !has('answerAutoDefault')) return true;
         Promise.resolve().then(() => conv.answerAutoDefault(choice)).catch((e) => say({ type: 'note', text: `Auto mode could not be set as the default: ${messageOf(e)}` }))
           .then(() => { lastAuto = JSON.stringify([read('autoMode'), modeNow()]); say({ type: 'claudeAuto', auto: read('autoMode'), mode: modeNow(), answered: true }); });
+        return true;
+      }
+      if (msg.type === 'claudeOp') {
+        const kind = CHANGES.includes(msg.kind) ? msg.kind : '';
+        const seq = Number(msg.seq) || 0;
+        const done = (fields) => { if (!disposed) say({ type: 'claudeOpDone', seq, kind, ...fields }); };
+        Promise.resolve().then(() => change(kind, msg)).then((data) => done({ ok: true, data: data === undefined ? null : data }),
+          (err) => { log(`a Claude Code dialog's ${kind || 'change'} failed: ${messageOf(err)}`); done({ ok: false, error: errorFor(err) }); });
         return true;
       }
       if (msg.type === 'claudeRespondDialog') {

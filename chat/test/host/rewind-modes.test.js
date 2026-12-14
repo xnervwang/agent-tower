@@ -69,7 +69,39 @@ test('Rewind code to here and Fork session and rewind code say what goes back, a
   assert.deepEqual([fork.message, fork.button, fork.detail.split('\n')[0]], ['Fork and rewind', 'Fork and rewind', 'A new forked session will be created after rewinding.'],
     'a fork is still made with no file to put back');
   assert.equal(rewinding.codeConfirmation({ tracked: false, files: FILES }).button, '', 'nothing when the engine keeps no copies of the files');
-  assert.equal(rewinding.CODE_DONE, 'Code rewind successful');
+  assert.equal(rewinding.CHECKING, 'Checking code changes\u2026');
+});
+
+/* A staging as Claude Code's engine answers it: its totals, the modes commit can take, and files it leaves alone. */
+const CLAUDE_STAGED = {
+  messageId: 'u2', tracked: true, insertions: 4, deletions: 2, modes: ['both', 'code', 'conversation'],
+  files: [{ file: 'notes.txt', status: 'modified', additions: 1, deletions: 1, patch: '' }, { file: 'extra.txt', status: 'deleted', additions: 0, deletions: 1, patch: '' },
+    { file: 'link.txt', status: 'skipped', additions: 0, deletions: 0, patch: '' }, { file: 'gone.bin', status: 'unknown', additions: 9, deletions: 9, patch: '' }],
+};
+
+test('a staging of Claude Code\'s engine: its totals, files left alone said as such, the choices its modes allow, and its reason when it has no copy', () => {
+  assert.deepEqual(rewinding.fileLines(CLAUDE_STAGED, '/w'), [
+    '2 lines will be removed and 4 lines will be added across 4 files:', '  notes.txt', '  extra.txt', '  link.txt (left as it is)', '  gone.bin (cannot be restored)',
+    'These files are replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.',
+  ], 'the engine\'s totals, not the files\' lines added up');
+  const { insertions, deletions, ...noTotals } = CLAUDE_STAGED;
+  assert.match(rewinding.fileLines(noTotals)[0], /^2 lines will be removed and 1 line will be added across 4 files:$/, 'without totals, those of the files it changes');
+  assert.deepEqual([rewinding.STATUS.skipped, rewinding.STATUS.unknown], ['left as it is', 'cannot be restored']);
+  const all = rewinding.choiceConfirmation({ modes: ['both', 'code', 'conversation'], staged: CLAUDE_STAGED });
+  assert.deepEqual(all.buttons.map((b) => b.mode), ['both', 'conversation', 'code']);
+  /* No checkpoint: the program's reason, and the conversation alone. */
+  const none = { messageId: 'u2', tracked: false, files: [], insertions: 0, deletions: 0, modes: ['conversation'], error: 'No file checkpoint found for this message.' };
+  const alone = rewinding.choiceConfirmation({ modes: ['both', 'code', 'conversation'], staged: none });
+  assert.deepEqual([alone.buttons.map((b) => b.mode), alone.detail.split('\n')],
+    [['conversation'], ['Conversation only: This message and the later ones will be removed. The code will be unchanged.', '', 'No file checkpoint found for this message.']]);
+  const code = rewinding.codeConfirmation(none);
+  assert.deepEqual([code.button, code.detail.split('\n')[0]], ['', 'No file checkpoint found for this message.']);
+  /* Files listed but no mode that puts them back: nothing to confirm for Rewind code to here. */
+  assert.equal(rewinding.codeConfirmation({ ...CLAUDE_STAGED, modes: ['conversation'] }).button, '');
+  assert.equal(rewinding.codeConfirmation(CLAUDE_STAGED).button, 'Rewind');
+  /* A failed staging is said in the engine's own words. */
+  const failed = rewinding.choiceConfirmation({ modes: ['both', 'code', 'conversation'], staged: null, error: 'Couldn\u2019t rewind code: The program stopped.' });
+  assert.deepEqual(failed.detail.split('\n').slice(-1), ['Couldn\u2019t rewind code: The program stopped.']);
 });
 
 /* An engine for the router with the calls a rewind uses, recording them. */
@@ -104,6 +136,8 @@ test('the router: an engine\'s rewindModes(), or the conversation alone from one
   assert.deepEqual(calls, [['rewindStage', 'claude-1', 'm1', { mode: 'code', turnId: 't1' }], ['rewindStage', 'opencode-1', 'm2'],
     ['forkBefore', 'claude-1', 'm1', { code: true }], ['forkBefore', 'opencode-1', 'm2']]);
   assert.deepEqual(await router.rewindCommit('claude-1'), { id: 'claude-5', cwd: '/w', engine: 'claude' });
+  await router.rewindCommit('claude-1', { mode: 'conversation' });
+  assert.deepEqual(calls.slice(-2), [['rewindCommit', 'claude-1'], ['rewindCommit', 'claude-1', { mode: 'conversation' }]], 'the mode a commit names is passed on');
   assert.equal(router.engineOf('claude-5'), 'claude', 'the conversation a commit goes on in is the same engine\'s');
   assert.equal(await router.rewindCommit('opencode-1'), undefined);
 });
@@ -144,12 +178,15 @@ test('the chat\'s backend: the router\'s modes, what canRewind() implies without
   const older = createChatBackend({ load: () => ({ createBackend: () => ({ canRewind: (id) => id === 'yes' }) }) });
   assert.deepEqual([await older.rewindModes('yes'), await older.rewindModes('no')], [['conversation'], []]);
   const passed = [];
-  const b = createChatBackend({ load: () => ({ createBackend: () => ({ rewindStage: async (...a) => { passed.push(a); }, forkBefore: async (...a) => { passed.push(a); return { id: 'f' }; } }) }) });
+  const b = createChatBackend({ load: () => ({ createBackend: () => ({ rewindStage: async (...a) => { passed.push(a); }, rewindCommit: async (...a) => { passed.push(a); },
+    forkBefore: async (...a) => { passed.push(a); return { id: 'f' }; } }) }) });
   await b.rewindStage('s', 'm', { mode: 'code' });
   await b.rewindStage('s', 'm');
   await b.forkBefore('s', 'm', { code: true });
   await b.forkBefore('s', 'm');
-  assert.deepEqual(passed, [['s', 'm', { mode: 'code' }], ['s', 'm'], ['s', 'm', { code: true }], ['s', 'm']]);
+  await b.rewindCommit('s', { mode: 'code' });
+  await b.rewindCommit('s');
+  assert.deepEqual(passed, [['s', 'm', { mode: 'code' }], ['s', 'm'], ['s', 'm', { code: true }], ['s', 'm'], ['s', { mode: 'code' }], ['s']]);
 });
 
 function panelSetup(extra = {}, engine = 'claude') {
