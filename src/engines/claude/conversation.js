@@ -246,6 +246,8 @@ function contextOf(u) {
  *                    and the name the user gave it there ('' when the program did not say)
  *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
  *                    entered)
+ *   onMessage(msg), onProtocol(proto), initialize()   optional: hear each message of the program's, get its control
+ *                    channel at each start, and give fields of the initialize request (extras.js)
  *   planCategory(file)   optional: Promise of the part of the context the work plan plugin's notes take in transcript
  *                    `file`, a category contextUsage() adds; else planCounter()'s, when that file is there
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
@@ -600,6 +602,7 @@ function createConversation(opts) {
       proto = createProtocol({
         output: child.output, input: child.input,
         onMessage: (msg) => {
+          if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
           if (msg.type === 'system' && msg.subtype === 'init') {
             filed = true;
             if (typeof msg.permissionMode === 'string') initMode = msg.permissionMode;
@@ -627,7 +630,8 @@ function createConversation(opts) {
         },
       });
       proto.handle('can_use_tool', askPermission);
-      proto.request('initialize', { hooks: null }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
+      if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
+      proto.request('initialize', { hooks: null, ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
@@ -686,6 +690,8 @@ function createConversation(opts) {
   };
 
   conv.on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+  /* An event of the engine's own parts (extras.js), sent as the conversation's. */
+  conv.emitOwn = (ev) => emit(ev);
 
   /*
    * Writes a message: into the turn in progress, or while the program has messages it has not taken yet, at once (they

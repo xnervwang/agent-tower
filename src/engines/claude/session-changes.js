@@ -1,0 +1,277 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The files a Claude Code conversation changed with its file tools (Edit, Write, MultiEdit, NotebookEdit), each as it
+ * was before the conversation first changed it and as it is on disk now, as Claude Code's own panel shows them in its
+ * session changes: a multi-file diff, and the lines added and removed beside the conversation's title. A change a shell
+ * command made is not seen, as Claude Code's panel does not see one either.
+ *
+ * What a file was before comes from the first of these that has it:
+ *   - the program's file checkpoints: the copy it keeps of a file before the session first changes it, under
+ *     <Claude Code folder>/file-history/<session>/, named in the transcript's file-history-snapshot records (a backup
+ *     named null is a file that did not exist), else found by its name, the first 16 hex digits of the SHA-256 of the
+ *     file's path with @v<version> after it, the lowest version being the earliest. The program keeps them when it is
+ *     started with CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING, as Claude Code's panel starts it (extras.js);
+ *   - the program's account of a call (tool_use_result live, toolUseResult in a transcript): the whole file before the
+ *     call (originalFile, original_file for NotebookEdit, originalFileContents for MultiEdit), and for a Write of a new
+ *     file (type 'create') no file. The transcript leaves the text out of a large file; the live message has it.
+ * The earliest record of a file decides; one whose text is not known leaves the file's state 'unknown'.
+ *
+ * count() compares each file with what it was: 'created', 'modified', 'deleted' or 'unchanged', with the lines added
+ * and removed (line-diff.js). A file larger than MAX_BYTES, or one that is not text, is 'tooLarge' or 'binary'. The
+ * summary lists the files that are not unchanged, sorted by path:
+ *   { files: [{ path, state, added, removed }], added, removed, at }
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { countLines } = require('./line-diff');
+
+const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_FILES = 2000;
+const PATH_KEYS = Object.freeze(['filePath', 'file_path', 'notebook_path', 'notebookPath']);
+const BEFORE_KEYS = Object.freeze(['originalFile', 'original_file', 'originalFileContents']);
+/* How long a burst of changes waits before the files are compared. */
+const SETTLE_MS = 300;
+
+/* The path and the text before of a call's result `r` (the program's account of an Edit, Write, MultiEdit or
+   NotebookEdit): { path, before } with `before` a string, null for a new file, or undefined when it does not say;
+   null when the result is not one of those. */
+function changeOf(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const file = PATH_KEYS.map((k) => r[k]).find((v) => typeof v === 'string' && v);
+  if (!file) return null;
+  const isWrite = r.type === 'create' || r.type === 'update';
+  const isEdit = typeof r.oldString === 'string' || Array.isArray(r.edits) || 'new_source' in r || 'cell_id' in r || Array.isArray(r.structuredPatch);
+  if (!isWrite && !isEdit) return null;
+  if (r.type === 'create') return { path: file, before: null };
+  const text = BEFORE_KEYS.map((k) => r[k]).find((v) => typeof v === 'string');
+  return { path: file, before: text };
+}
+
+/* The name the program gives the checkpoint of `file`, without its version. */
+const backupStem = (file) => crypto.createHash('sha256').update(file).digest('hex').slice(0, 16);
+
+/* The file's text, or { missing }, { tooLarge }, { binary }. */
+function readNow(file) {
+  let st;
+  try { st = fs.statSync(file); } catch (e) { return { missing: true }; }
+  if (!st.isFile()) return { missing: true };
+  if (st.size > MAX_BYTES) return { tooLarge: true, stamp: `${st.size}:${st.mtimeMs}` };
+  let buf;
+  try { buf = fs.readFileSync(file); } catch (_) { return { missing: true }; }
+  return textOf(buf, `${st.size}:${st.mtimeMs}`);
+}
+function textOf(buf, stamp = '') {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return { text: buf.toString('utf16le', 2), stamp };
+  if (buf.subarray(0, 8000).includes(0)) return { binary: true, stamp };
+  const t = buf.toString('utf8');
+  return { text: t.charCodeAt(0) === 0xfeff ? t.slice(1) : t, stamp };
+}
+
+/*
+ * opts:
+ *   sessionId()     the conversation's id
+ *   transcript()    its transcript file, '' while it has none
+ *   configDir()     its Claude Code folder
+ *   cwd             the folder it works in, which a checkpoint's relative path is in
+ *   onChange(s)     hears the summary whenever it differs from the one before
+ *   timers          optional { setTimeout, clearTimeout }, for checks
+ */
+function createSessionChanges(opts) {
+  const { sessionId, transcript, configDir, onChange = () => {} } = opts;
+  const timers = opts.timers || { setTimeout, clearTimeout };
+  const cwd = () => (typeof opts.cwd === 'function' ? opts.cwd() : opts.cwd) || '';
+  /* What each file was before, by path: { kind: 'text', text } | { kind: 'none' } | { kind: 'backup', file } |
+     { kind: 'unknown' }, with `at` the time of its record and `version` for a checkpoint. */
+  const known = new Map();
+  /* How far each transcript was read, by file, and the part of a last line not yet written whole. */
+  const read = new Map();
+  let last = null;
+  /* The summary of no files is not heard: a conversation that changed nothing has nothing to say. */
+  let lastKey = JSON.stringify([[], 0, 0]);
+  let timer = null;
+  let running = null;
+  /* The counts of each file, by path, while the file and what it was stay the same. */
+  const counted = new Map();
+
+  const resolve = (p, base) => (path.isAbsolute(p) ? p : path.resolve(base || cwd() || '/', p));
+  /* A checkpoint says what the file was when the session first changed it: it outranks any other record. */
+  const isCheckpoint = (b) => b.kind === 'backup' || b.fromSnapshot === true;
+  /* Keeps candidate `b` for `file` when it is earlier than the one kept: a checkpoint before any other record, and of
+     two checkpoints the lower version; of two other records the earlier, and of two as early the one with the text. */
+  const offer = (file, b) => {
+    if (!file) return;
+    const had = known.get(file);
+    if (!had) { if (known.size < MAX_FILES) known.set(file, b); return; }
+    if (isCheckpoint(had) || isCheckpoint(b)) {
+      if (!isCheckpoint(had) || (isCheckpoint(b) && (b.version || 0) < (had.version || 0))) known.set(file, b);
+      return;
+    }
+    const ha = had.at || Infinity, ba = b.at || Infinity;
+    if (ba < ha || (ba === ha && had.kind === 'unknown' && b.kind !== 'unknown')) known.set(file, b);
+  };
+  const offerResult = (r, at, base) => {
+    const c = changeOf(r);
+    if (!c) return;
+    offer(resolve(c.path, base), c.before === null ? { kind: 'none', at } : typeof c.before === 'string' ? { kind: 'text', text: c.before, at } : { kind: 'unknown', at });
+  };
+
+  /* A record of the transcript, or of a subagent's. */
+  const take = (r) => {
+    if (!r || typeof r !== 'object') return;
+    const at = Date.parse(r.timestamp || '') || 0;
+    if (r.type === 'user' && r.toolUseResult) offerResult(r.toolUseResult, at, r.cwd);
+    if (r.type === 'file-history-snapshot' && r.snapshot && r.snapshot.trackedFileBackups && typeof r.snapshot.trackedFileBackups === 'object') {
+      const dir = path.join(configDir() || '', 'file-history', sessionId());
+      for (const [p, b] of Object.entries(r.snapshot.trackedFileBackups)) {
+        if (!b || typeof b !== 'object') continue;
+        const file = resolve(p, r.cwd);
+        const version = Number(b.version) || 0;
+        if (b.backupFileName === null) offer(file, { kind: 'none', at: Date.parse(b.backupTime || '') || at, version, fromSnapshot: true });
+        else if (typeof b.backupFileName === 'string' && b.backupFileName) offer(file, { kind: 'backup', file: path.join(dir, b.backupFileName), version, at: Date.parse(b.backupTime || '') || at });
+      }
+    }
+  };
+  /* Reads what was added to `file` since it was last read. */
+  const readOn = (file) => {
+    let st;
+    try { st = fs.statSync(file); } catch (_) { return; }
+    const r = read.get(file) || { at: 0, rest: '' };
+    if (st.size < r.at) { r.at = 0; r.rest = ''; }
+    if (st.size === r.at) return;
+    let fd;
+    try {
+      fd = fs.openSync(file, 'r');
+      const buf = Buffer.alloc(st.size - r.at);
+      const n = fs.readSync(fd, buf, 0, buf.length, r.at);
+      const text = r.rest + buf.toString('utf8', 0, n);
+      const lines = text.split('\n');
+      r.rest = lines.pop();
+      r.at += n;
+      for (const l of lines) {
+        if (!l.includes('"toolUseResult"') && !l.includes('"file-history-snapshot"')) continue;
+        try { take(JSON.parse(l)); } catch (_) { /* not a record */ }
+      }
+    } catch (_) { /* read again next time */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+    read.set(file, r);
+  };
+  const readTranscripts = () => {
+    const file = transcript();
+    if (!file) return;
+    readOn(file);
+    const subs = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+    let names = [];
+    try { names = fs.readdirSync(subs).filter((n) => n.endsWith('.jsonl')); } catch (_) { names = []; }
+    for (const n of names) readOn(path.join(subs, n));
+  };
+  /* The checkpoints of files no snapshot record names, found by their names. */
+  const findBackups = () => {
+    const dir = path.join(configDir() || '', 'file-history', sessionId());
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (_) { return; }
+    const stems = new Map();
+    for (const n of names) {
+      const m = /^([0-9a-f]{16})@v(\d+)$/.exec(n);
+      if (!m) continue;
+      const v = Number(m[2]);
+      const had = stems.get(m[1]);
+      if (!had || v < had.v) stems.set(m[1], { v, n });
+    }
+    for (const [file, b] of known) {
+      if (b.kind === 'backup' || b.fromSnapshot) continue;
+      const hit = stems.get(backupStem(file));
+      if (hit) offer(file, { kind: 'backup', file: path.join(dir, hit.n), version: hit.v, at: b.at });
+    }
+  };
+
+  /* The text file `file` was before: { text } , { none }, { unknown } or { tooLarge }/{ binary }. */
+  const beforeOf = (b) => {
+    if (b.kind === 'text') return { text: b.text };
+    if (b.kind === 'none') return { none: true };
+    if (b.kind === 'backup') {
+      let buf;
+      try { const st = fs.statSync(b.file); if (st.size > MAX_BYTES) return { tooLarge: true }; buf = fs.readFileSync(b.file); } catch (_) { return { unknown: true }; }
+      return textOf(buf);
+    }
+    return { unknown: true };
+  };
+  const identity = (b) => (b.kind === 'backup' ? `b:${b.file}` : b.kind === 'text' ? `t:${b.text.length}:${b.at || 0}` : b.kind);
+
+  const compareOne = (file, b) => {
+    const now = readNow(file);
+    const key = `${identity(b)}|${now.stamp || (now.missing ? 'missing' : '')}`;
+    const kept = counted.get(file);
+    if (kept && kept.key === key) return kept.row;
+    const was = beforeOf(b);
+    let row;
+    if (was.unknown) row = { path: file, state: 'unknown', added: 0, removed: 0 };
+    else if (was.tooLarge || now.tooLarge) row = { path: file, state: 'tooLarge', added: 0, removed: 0 };
+    else if (was.binary || now.binary) row = { path: file, state: 'binary', added: 0, removed: 0 };
+    else if (was.none && now.missing) row = { path: file, state: 'unchanged', added: 0, removed: 0 };
+    else if (was.none) row = { path: file, state: 'created', ...pick(countLines(null, now.text)) };
+    else if (now.missing) row = { path: file, state: 'deleted', ...pick(countLines(was.text, null)) };
+    else if (was.text === now.text) row = { path: file, state: 'unchanged', added: 0, removed: 0 };
+    else row = { path: file, state: 'modified', ...pick(countLines(was.text, now.text)) };
+    counted.set(file, { key, row });
+    return row;
+  };
+  const pick = (c) => ({ added: c.added, removed: c.removed });
+
+  const count = () => {
+    if (running) return running;
+    running = Promise.resolve().then(() => {
+      readTranscripts();
+      findBackups();
+      const files = [];
+      for (const [file, b] of known) { const row = compareOne(file, b); if (row.state !== 'unchanged') files.push(row); }
+      files.sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0));
+      const s = { files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0), at: Date.now() };
+      const key = JSON.stringify([s.files, s.added, s.removed]);
+      /* A count that finds the same keeps the summary it had, its time too. */
+      if (key === lastKey && last) return last;
+      last = s;
+      if (key !== lastKey) { lastKey = key; try { onChange(s); } catch (_) { /* the listener's own */ } }
+      return s;
+    }).finally(() => { running = null; });
+    return running;
+  };
+
+  return {
+    /* A message of the program's: the result of a file tool's call is a change. */
+    note(msg) {
+      if (!msg || msg.type !== 'user' || !msg.tool_use_result) return false;
+      if (!changeOf(msg.tool_use_result)) return false;
+      offerResult(msg.tool_use_result, Date.parse(msg.timestamp || '') || Date.now());
+      this.schedule();
+      return true;
+    },
+    /* Compares again once a burst of changes has settled. */
+    schedule() {
+      if (timer) timers.clearTimeout(timer);
+      timer = timers.setTimeout(() => { timer = null; count().catch(() => {}); }, SETTLE_MS);
+      if (timer && timer.unref) timer.unref();
+    },
+    count,
+    /* The summary of the last count, or null before the first. */
+    summary: () => last,
+    /* A file's two sides for a diff: { path, state, before, now }, `before` null for a file that did not exist or
+       whose text is not known, `now` null for one that is gone; null for a file the conversation did not change. */
+    async text(file) {
+      readTranscripts();
+      findBackups();
+      const b = known.get(String(file || ''));
+      if (!b) return null;
+      const row = compareOne(file, b);
+      const was = beforeOf(b);
+      const now = readNow(file);
+      return { path: file, state: row.state, before: typeof was.text === 'string' ? was.text : null, now: typeof now.text === 'string' ? now.text : null };
+    },
+    dispose() { if (timer) timers.clearTimeout(timer); timer = null; },
+  };
+}
+
+module.exports = { createSessionChanges, changeOf, backupStem, MAX_BYTES };
