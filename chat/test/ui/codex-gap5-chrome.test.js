@@ -68,17 +68,17 @@ test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s 
   assert.equal(CH.IDE_OFF, 'Turn off IDE context');
   assert.deepEqual([CH.ideSlashWords(true), CH.ideSlashWords(false)], ['Turn IDE context off', 'Include current selection, open files, and other context from your IDE']);
   assert.match(own, /if \(it\.name === 'ide'\) \{\n\s+const d = row\.querySelector\('\.menu-desc'\);\n\s+if \(d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);
-  assert.match(own, /const focused = !!had && box\.contains\(had\) && had\.classList\.contains\('cx-effort-track'\);\n\s+box\.replaceChildren\(top, track\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
+  assert.match(own, /const focused = !!had && box\.contains\(had\) && \(had\.classList\.contains\('cx-effort-track'\) \|\| had\.classList\.contains\('cx-effort-persistent'\)\);\n\s+box\.replaceChildren\(top, row\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
     'a step redraws the box and the slider keeps the focus, so the arrow keys go on to its end');
 });
 
-test('the home page: IDE context only while it is on, and "/" with Goal, IDE context and Plan mode', () => {
+test('the home page: IDE context only while it is on, and "/" with Goal, IDE context and Plan mode among its rows', () => {
   const own = read('media', 'codex-home.js');
   assert.match(own, /ideBtn\.hidden = H\.ide !== true;/);
   assert.match(own, /ideBtn\.addEventListener\('click', \(\) => setIde\(false\)\);/, 'a click turns it off');
   assert.deepEqual(HOME.slashToken('/ide', 4), { start: 0, end: 4, query: 'ide' });
   assert.deepEqual([HOME.slashToken('/', 1), HOME.slashToken('say /ide', 8), HOME.slashToken('/ide now', 8)], [{ start: 0, end: 1, query: '' }, null, null], 'only at the start of the box, with no space');
-  assert.deepEqual(HOME.slashRows('').map((r) => [r.name, r.description]), [['Goal', 'Set a goal to keep pursuing'], ['IDE context', 'Turn IDE context off'], ['Plan mode', 'Turn plan mode on']]);
+  assert.deepEqual(HOME.slashRows('').filter((r) => ['goal', 'ide', 'plan'].includes(r.id)).map((r) => [r.name, r.description]), [['Goal', 'Set a goal to keep pursuing'], ['IDE context', 'Turn IDE context off'], ['Plan mode', 'Turn plan mode on']]);
   assert.deepEqual(HOME.slashRows('ide', { ide: false }).map((r) => [r.id, r.description]), [['ide', 'Include current selection, open files, and other context from your IDE']]);
   assert.deepEqual([HOME.slashRows('plan', { plan: true })[0].description, HOME.slashRows('nothing').length], ['Turn plan mode off', 0]);
   assert.match(own, /else if \(it\.id === 'ide'\) setIde\(H\.ide !== true\);/);

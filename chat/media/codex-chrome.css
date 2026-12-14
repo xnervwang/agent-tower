@@ -472,3 +472,69 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
   border: 2px solid var(--vscode-charts-blue);
   box-sizing: border-box;
 }
+/* Persistent apart from the track, as on Codex's slider: a round button 8px after it, with Codex's infinity mark; while
+   it is the effort, the track and the button are one band in Persistent's colours, each stop a faint dot, and the
+   effort's name in its colour. */
+.cx-effort-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-effort-row .cx-effort-track {
+  flex: 1 1 auto;
+}
+.cx-effort-persistent {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(204 204 204 / 0.12);
+  border-radius: 50%;
+  background: #fff;
+  color: rgb(0 0 0 / 0.6);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.cx-effort-persistent:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+.cx-effort-row.orbit {
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgb(64 46 77), rgb(89 65 109) 50%, rgb(64 46 77) 85%);
+}
+.cx-effort-row.orbit .cx-effort-track {
+  background: transparent;
+}
+.cx-effort-row.orbit .cx-effort-fill {
+  display: none;
+}
+.model-effort-box.cx-effort .cx-effort-row.orbit .cx-effort-stop {
+  width: 4px;
+  height: 4px;
+  background: rgb(255 255 255 / 0.3);
+  opacity: 1;
+}
+.cx-effort-persistent.current {
+  border-color: transparent;
+  color: rgb(92 67 112);
+}
+.cx-effort-name.cx-orbit {
+  color: rgb(216 192 235);
+}
+body.vscode-light .cx-effort-name.cx-orbit {
+  color: rgb(122 74 160);
+}
+/* A Codex page takes the background of where it is, as Codex's own page does: the editor's in a tab, the side bar's in
+   the sidebar (data-cx-place, which the host says once the page has loaded); the body itself shows what VS Code draws
+   under the page there. */
+body[data-agent="Codex"] {
+  background: transparent;
+}
+body[data-agent="Codex"][data-cx-place="tab"] {
+  --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
