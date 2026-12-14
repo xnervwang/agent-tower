@@ -2837,8 +2837,7 @@
         entry.rewindBtn = el('button', 'rewind');
         entry.rewindBtn.type = 'button';
         entry.rewindBtn.append(icon('discard'), el('span', null, 'Rewind to here'));
-        entry.rewindBtn.title = 'Experimental: in Git repositories, clicking immediately restores files changed after this '
-          + 'message; Cancel undoes the restore.';
+        entry.rewindBtn.title = rewindTitle();
         entry.rewindBtn.hidden = true;
         entry.forkBtn = el('button', 'fork');
         entry.forkBtn.type = 'button';
@@ -3667,7 +3666,7 @@
      latest of your own then. */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
-    if (entry.rewindBtn) entry.rewindBtn.hidden = !(caps.rewind && idle);
+    if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
     if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
     if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     if (entry.editBtn) {
@@ -3722,12 +3721,22 @@
   /* The idle state and caps the user messages' buttons were last set for. */
   let rewindKey = '';
   function showRewinds() {
-    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${userEntries.length}`;
+    const key = `${!!head && head.status === 'idle'} ${caps.rewind} ${caps.forkFrom} ${caps.editMessage} ${caps.codeRewind} ${(caps.rewindModes || []).join()} ${userEntries.length}`;
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
     for (const e of ordered) if (e.changes && e.item) showUndo(e);
     if (msgMenu && !msgMenu.hidden && !(caps.codeRewind === 'menu' && !!head && head.status === 'idle')) closeMsgMenu();
+  }
+
+  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
+     soon as it is clicked, an agent with a choice asks first (Claude Code's panel's words for its Rewind), and one that
+     rewinds the conversation alone leaves the files. */
+  function rewindTitle() {
+    const modes = caps.rewindModes || [];
+    if (modes.length > 1) return 'Restore code and conversation to an earlier point';
+    if (modes.length === 1 && modes[0] === 'conversation') return 'Rewind the conversation to before this message; the files stay as they are';
+    return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
   }
 
   /* The arrow of Claude Code's panel's Message actions button. */
@@ -7169,8 +7178,8 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true,
-        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' || m.codeRewind === 'undo' ? m.codeRewind : '' };
+        rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' || m.codeRewind === 'undo' ? m.codeRewind : '',
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);

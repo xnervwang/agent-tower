@@ -59,7 +59,8 @@
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
  *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2); from a
- *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`
+ *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`, and from
+ *              Fork session and rewind code ('forkFrom' { itemId, code: true }) `code: true`
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
  *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
  *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
