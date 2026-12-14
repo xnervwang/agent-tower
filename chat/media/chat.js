@@ -3342,7 +3342,9 @@
       const k = c && typeof c.sessionId === 'string' ? `${c.sourceId}:${c.sessionId.toLowerCase()}` : '';
       if (k && !colorBy.has(k)) colorBy.set(k, c.color);
     }
-    convIx = KIT && typeof KIT.mentionIndex === 'function' && list.length ? KIT.mentionIndex(list, { sourceId: self.sourceId, sessionId: self.sessionId, title: head ? head.title : '' }) : null;
+    /* This conversation is left out by its id alone: the list may name it under another form of this window's source id
+       (src/host/conversation-links.js compares them loosely), and a session id names one conversation. */
+    convIx = KIT && typeof KIT.mentionIndex === 'function' && list.length ? KIT.mentionIndex(list, { sessionId: self.sessionId, title: head ? head.title : '' }) : null;
     if (convIx && !convIx.size) convIx = null;
     /* Past a few dozen changes, as when the list first arrives, every reply is drawn again. */
     const all = selfChanged || change.keys.size > 40;
