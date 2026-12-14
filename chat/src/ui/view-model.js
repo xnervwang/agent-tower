@@ -540,8 +540,9 @@ const ERROR_LABELS = {
   unavailable: 'Model unavailable',
   aborted: 'Stopped',
 };
-/* 'stuck' and 'notStarted' (the agent's program could not be started, or quit before it was ready) have no label:
-   their messages say what happened and what to change, and the model is not at fault. */
+/* 'stuck', 'notStarted' (the agent's program could not be started, or quit before it was ready) and 'exited' (the
+   program quit while a turn ran) have no label: their messages say what happened and what to change, and the model is
+   not at fault. */
 
 function errorText(error) {
   if (!error) return 'The turn failed.';
@@ -1162,7 +1163,8 @@ function formFields(schema) {
     if (p.default !== undefined) base.default = p.default;
     if (p.type === 'array') {
       const items = p.items || {};
-      const options = items.anyOf || items.oneOf ? optionsOf(items.anyOf || items.oneOf) : optionsOf((items.enum || []).map((v) => ({ const: v })));
+      const listed = Array.isArray(items.anyOf) ? items.anyOf : Array.isArray(items.oneOf) ? items.oneOf : null;
+      const options = listed ? optionsOf(listed) : optionsOf((Array.isArray(items.enum) ? items.enum : []).map((v) => ({ const: v })));
       fields.push({ ...base, type: 'multi', options, minItems: Number(p.minItems) || 0, maxItems: Number(p.maxItems) || 0 });
     } else if (p.type === 'boolean') {
       fields.push({ ...base, type: 'boolean' });
@@ -1172,7 +1174,9 @@ function formFields(schema) {
       if (typeof p.maximum === 'number') f.maximum = p.maximum;
       fields.push(f);
     } else if (Array.isArray(p.oneOf) || Array.isArray(p.anyOf) || Array.isArray(p.enum)) {
-      const options = p.enum ? optionsOf(p.enum.map((v, i) => ({ const: v, title: Array.isArray(p.enumNames) ? p.enumNames[i] : v }))) : optionsOf(p.oneOf || p.anyOf);
+      /* oneOf or anyOf, when given beside enum, carries each option's title and description. */
+      const listed = Array.isArray(p.oneOf) ? p.oneOf : Array.isArray(p.anyOf) ? p.anyOf : null;
+      const options = listed ? optionsOf(listed) : optionsOf(p.enum.map((v, i) => ({ const: v, title: Array.isArray(p.enumNames) ? p.enumNames[i] : v })));
       fields.push({ ...base, type: 'choice', options });
     } else {
       const f = { ...base, type: 'text' };

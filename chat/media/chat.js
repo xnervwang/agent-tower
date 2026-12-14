@@ -1953,6 +1953,7 @@
           pick.type = f.type === 'choice' ? 'radio' : 'checkbox';
           pick.name = name(f.key);
           pick.value = '';
+          pick.dataset.other = f.otherKey;
           const other = el('input', 'q-other');
           other.type = 'text';
           other.name = name(f.otherKey);
@@ -2013,7 +2014,9 @@
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
           const o = inputs.find((i) => i.name === name(f.otherKey));
-          out[f.otherKey] = o ? o.value : '';
+          /* On Claude Code's card the words count only while their row, Other, is the one picked. */
+          const pick = cc ? own.find((i) => i.value === '' && (i.type === 'radio' || i.type === 'checkbox')) : null;
+          out[f.otherKey] = o && (!pick || pick.checked) ? o.value : '';
         }
       }
       return out;
@@ -2097,7 +2100,10 @@
     const prefix = `${item.requestId}:`;
     for (const i of entry.inputs || []) {
       const v = item.answer[i.name.slice(prefix.length)];
-      if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
+      /* Claude Code's Other row is picked when the answer has words of the user's own. */
+      const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
+      if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
+      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
       else i.value = v == null ? '' : String(v);
     }
   }
@@ -2864,6 +2870,43 @@
     hookBanner.querySelector('.hook-stats-btn').classList.toggle('hook-bad', st.blocked > 0 || st.failed > 0);
     hookBanner.hidden = false;
   }
+  /* While Claude Code does not trust the conversation's folder, the line Claude Code's panel shows above its message box
+     instead of starting a session, with Review trust, which asks again, and Hide. */
+  const UNTRUSTED = 'This folder isn\u2019t trusted, so Claude Code doesn\u2019t start a session here.';
+  let trustLine = null;
+  function paintTrust(trusted) {
+    if (trusted) { if (trustLine) trustLine.hidden = true; return; }
+    if (!trustLine) {
+      trustLine = el('div', 'hook-banner trust-line');
+      trustLine.setAttribute('role', 'status');
+      const review = el('button', 'trust-review', 'Review trust');
+      review.type = 'button';
+      review.addEventListener('click', () => {
+        if (review.getAttribute('aria-busy') === 'true') return;
+        review.setAttribute('aria-busy', 'true');
+        review.textContent = 'Checking\u2026';
+        api.postMessage({ type: 'reviewTrust' });
+      });
+      const hide = el('button', 'chip-act trust-hide');
+      hide.type = 'button';
+      hide.title = 'Hide';
+      hide.setAttribute('aria-label', 'Hide');
+      hide.append(icon('close'));
+      hide.addEventListener('click', () => { trustLine.hidden = true; });
+      const text = el('div', 'hook-text');
+      const line = el('p', 'hook-line');
+      line.append(document.createTextNode(`${UNTRUSTED} `), review);
+      text.append(line);
+      const acts = el('div', 'hook-acts');
+      acts.append(hide);
+      trustLine.append(icon('warning'), text, acts);
+      $('queued').before(trustLine);
+    }
+    const review = trustLine.querySelector('.trust-review');
+    review.removeAttribute('aria-busy');
+    review.textContent = 'Review trust';
+    trustLine.hidden = false;
+  }
   /* Hook stats of a turn (O.hookStats): Runs, Blocked and Failed, then its Run history, each run opening to what it
      said. Esc, Close or a click outside the box closes it. */
   let hookBox = null;
@@ -3155,7 +3198,7 @@
     entry.el.className = `question q-async${answered ? ' settled tl decision-answered' : ''}${answered && entry.allOptions ? ' q-all' : ''}`;
     entry.result.className = `perm-result decision-${answered ? 'answered' : 'none'}`;
     if (!answered) entry.result.textContent = '';
-    const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked)').length : 0;
+    const unpicked = answered ? entry.form.querySelectorAll('.q-option input:not(:checked):not(.q-other)').length : 0;
     entry.allBtn.hidden = !unpicked;
     entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
   }
@@ -3976,7 +4019,7 @@
           put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           dockAsk(entry, !decided);
         }
-        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool])').length : 0;
+        const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
         entry.allBtn.hidden = !unpicked;
         entry.allBtn.textContent = entry.allOptions ? 'Show only the answer' : 'Show all options';
         entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
@@ -6303,7 +6346,8 @@
     if (f.variants.length === 1) {
       const v = f.variants[0];
       /* A model the agent describes has its line under its name, as in Claude Code's model list. */
-      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, f.name, v.description || (v.geo ? v.label : ''), { modelId: v.id }, v.id === current));
+      const words = v.description ? C.modelWords(f.name, v.description) : { name: f.name, details: v.geo ? v.label : '' };
+      box.append(modelRow(`model-row${v.description ? ' described' : ''}`, words.name, words.details, { modelId: v.id }, v.id === current));
       return box;
     }
     const open = !!query || modelOpen.has(f.key);
@@ -7783,6 +7827,8 @@
       for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
       for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
       if (wasAtBottom) scheduleEnd();
+    } else if (m.type === 'folderTrust') {
+      paintTrust(m.trusted === true);
     } else if (m.type === 'draft') {
       if (!input.value.trim() && typeof m.text === 'string') {
         input.value = m.text;

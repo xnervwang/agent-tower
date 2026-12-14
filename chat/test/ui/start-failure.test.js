@@ -31,7 +31,16 @@ test('a program that could not be started is said without a label; an error of t
   assert.ok(!failed({ kind: 'notStarted', message: NOT_FOUND }).some((t) => /Model unavailable/.test(t)));
 });
 
-test('the kind is in both contracts', () => {
-  assert.ok(ERROR_KINDS.includes('notStarted'));
-  assert.ok(engine.ERROR_KINDS.includes('notStarted'));
+test('a program that quit while a turn ran is said without a label too', () => {
+  const EXITED = 'Claude Code exited with code 1.';
+  assert.equal(vm.errorText({ kind: 'exited', message: EXITED }), EXITED);
+  assert.ok(failed({ kind: 'exited', message: EXITED }).includes(EXITED));
+  assert.ok(!failed({ kind: 'exited', message: EXITED }).some((t) => /Model unavailable/.test(t)));
+});
+
+test('the kinds are in both contracts', () => {
+  for (const kind of ['notStarted', 'exited']) {
+    assert.ok(ERROR_KINDS.includes(kind), kind);
+    assert.ok(engine.ERROR_KINDS.includes(kind), kind);
+  }
 });

@@ -102,6 +102,10 @@ With `agentTower.chat.claude.usePythonEnvironment` on (the default), Agent Tower
 
 Agent Tower sets `CLAUDE_CODE_SESSION_NAME` to the conversation's title so Claude Code's record of the running session carries that name. Naming the session does not change the conversation's title. A new conversation takes the first line of its first message as its title before `claude` starts.
 
+Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel does. For an untrusted folder, VS Code shows Claude Code's `Trust this folder in Claude Code?` box. It says what Claude Code can read. Click **Trust folder** to start the conversation and save trust in Claude Code's `.claude.json`, for the repository root in a Git repository.
+
+Click **Don’t trust** or close the box and no session starts. Above the message box, the page shows `This folder isn’t trusted, so Claude Code doesn’t start a session here.` with **Review trust**. Your message returns to the box. The window won't ask about that folder again until you click **Review trust** or reload the window. Claude Code saves no answer for your home folder. Each new window asks again.
+
 A Claude Code conversation also shows what Claude Code's panel shows beside the chat:
 
 | What you see | What it is |

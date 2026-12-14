@@ -223,9 +223,22 @@
     return { entries, value };
   }
 
+  /* A model's name and the line under it, from the agent's description of it, as Claude Code's model list splits a
+     description of the form "<name> · <details>": under the name only the details, and the name takes the version the
+     description's head adds to it. Any other description is the line as it is. */
+  const ONE_M = / (?:\(1M context\)|with 1M context)$/;
+  function modelWords(name, description) {
+    const n = String(name || ''), d = String(description || '');
+    const at = d.indexOf(' \u00b7 ');
+    if (at < 0 || d.slice(0, at).includes('$')) return { name: n, details: d };
+    const head = d.slice(0, at), base = n.replace(ONE_M, ''), h = head.replace(ONE_M, '');
+    if (base && h.startsWith(base) && /^(?: [\d.]+)?$/.test(h.slice(base.length))) return { name: n.replace(base, () => h), details: d.slice(at + 3) };
+    return { name: n, details: d };
+  }
+
   /* A Claude Code conversation's permission modes as Claude Code's panel names them, each with the line it puts under
-     its name, in the engine's order; Bypass permissions only while it is the mode, as the panel lists it only where it
-     can be chosen. `values` are the mode option's values ({ value, name }). */
+     its name, in the engine's order. The engine lists Bypass permissions only where it can be chosen: while the setting
+     that allows it is on, or while it is the mode. `values` are the mode option's values ({ value, name }). */
   const CLAUDE_MODES = Object.freeze({
     default: ['Manual', 'Asks before edits and most commands'],
     acceptEdits: ['Accept edits', 'Edits and deletes project files without asking'],
@@ -234,8 +247,8 @@
     dontAsk: ['Don\u2019t ask', 'Denies actions that need approval'],
     bypassPermissions: ['Bypass permissions', 'Runs even dangerous commands without asking'],
   });
-  function claudeModes(values, current) {
-    return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string' && (v.value !== 'bypassPermissions' || v.value === current))
+  function claudeModes(values) {
+    return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string')
       .map((v) => (CLAUDE_MODES[v.value] ? { value: v.value, name: CLAUDE_MODES[v.value][0], description: CLAUDE_MODES[v.value][1] } : { ...v }));
   }
 
@@ -698,5 +711,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords };
 }));

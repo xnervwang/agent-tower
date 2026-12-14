@@ -148,12 +148,16 @@ function keepEnded(e, key, b) {
 }
 
 /* The scheduled prompts among a pending event's PendingItems: those of kind timer or loop that carry an id and their
-   prompt (src/engines/claude/background.js pending()). */
+   prompt, and the wake-up a conversation set with its prompt, at most one, whose id may be unknown
+   (src/engines/claude/background.js pending()). */
+const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
 function scheduledOf(items) {
   const out = [];
   for (const x of Array.isArray(items) ? items : []) {
-    if (!x || typeof x !== 'object' || (x.kind !== 'timer' && x.kind !== 'loop') || !text(x.id, 200) || typeof x.prompt !== 'string') continue;
-    out.push({ id: text(x.id, 200), prompt: text(x.prompt, MAX_TEXT), label: text(x.label), cron: text(x.cron, 100), recurring: x.recurring === true,
+    if (!x || typeof x !== 'object' || !SCHEDULED_KINDS.has(x.kind) || typeof x.prompt !== 'string') continue;
+    const id = text(x.id, 200) || (x.kind === 'wakeUp' ? 'wakeUp' : '');
+    if (!id) continue;
+    out.push({ id, prompt: text(x.prompt, MAX_TEXT), label: text(x.label), cron: text(x.cron, 100), recurring: x.recurring === true,
       durable: x.durable === true, until: num(x.until), firedAt: num(x.firedAt), armed: x.armed === true });
     if (out.length >= 50) break;
   }
