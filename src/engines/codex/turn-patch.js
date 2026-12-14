@@ -17,8 +17,10 @@
  * The functions here, all of them for the engine's rewinds (src/engines/codex/branching.js):
  *   batchesOf(turns, cwd)        the applied fileChange items of `turns` in order, each { cwd, changes }: `cwd` the folder
  *                                of the last command before it, as the page reads it, else the conversation's
- *   gitRootOf(dir)               Promise of the work tree `dir` is in (its real path), or '' outside any
- *   insideGitRepo(dir)           whether `dir` or a folder above it has a .git, read at once
+ *   gitRootOf(dir), insideGitRepo(dir)   the work tree `dir` is in (its real path), as a Promise, or '' outside any;
+ *                                and whether there is one, at once. Both read the files as git looks for its
+ *                                repository, without running git: an empty .git folder is none, a broken .git file
+ *                                stops the search
  *   planOf(batches, root, { reapply })   { patches: [{ cwd, diff }], files } for `root`, or { why } when it cannot be undone:
  *                                'outsideRepo' (a file outside the work tree), 'tooLarge', 'unknownChange' (a kind of
  *                                change Codex 0.177 does not make); `files` what undoing does to
@@ -103,24 +105,71 @@ function realOf(p) {
   }
 }
 
-async function gitRootOf(dir) {
-  if (!dir) return '';
-  try { if (!fs.statSync(dir).isDirectory()) return ''; } catch (_) { return ''; }
-  const r = await run(dir, ['rev-parse', '--show-toplevel']);
-  const top = r.code === 0 ? r.stdout.trim() : '';
-  return top ? realOf(top) : '';
+async function gitRootOf(dir, env = process.env) {
+  try { if (!dir || !fs.statSync(dir).isDirectory()) return ''; } catch (_) { return ''; }
+  return workTreeOf(dir, env);
 }
 
-function insideGitRepo(dir) {
-  if (!dir) return false;
-  let at = path.resolve(dir);
+/* Whether `d` is a git directory as git tells one: a HEAD that names a ref under refs/ (in the file or as its symbolic
+   link) or holds an object id, and an objects and a refs folder, in the common directory a linked work tree's names. */
+const HEAD_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } }
+function isGitDir(d) {
+  const head = path.join(d, 'HEAD');
+  let st;
+  try { st = fs.lstatSync(head); } catch (_) { return false; }
+  if (st.isSymbolicLink()) {
+    try { if (!fs.readlinkSync(head).startsWith('refs/')) return false; } catch (_) { return false; }
+  } else {
+    let text = '';
+    try { text = fs.readFileSync(head, 'utf8').slice(0, 255); } catch (_) { return false; }
+    const ref = /^ref:\s*(.*)/.exec(text);
+    if (ref ? !ref[1].startsWith('refs/') : !HEAD_ID.test(text.trim())) return false;
+  }
+  let common = d;
+  try { const c = fs.readFileSync(path.join(d, 'commondir'), 'utf8').trim(); if (c) common = path.resolve(d, c); } catch (_) { /* its own */ }
+  return isDir(path.join(common, 'objects')) && isDir(path.join(common, 'refs'));
+}
+/* What git finds at folder `at`: 'tree' a work tree (a .git folder that is a git directory, or a .git file whose
+   gitdir: line names one), 'stop' where git stops looking with none (a .git file that is not one, or `at` a bare
+   repository's own folder), '' where it looks on above. */
+function gitAt(at) {
+  const dotGit = path.join(at, '.git');
+  let st = null;
+  try { st = fs.statSync(dotGit); } catch (_) { st = null; }
+  if (st && st.isDirectory() && isGitDir(dotGit)) return 'tree';
+  if (st && st.isFile()) {
+    let text = '';
+    try { text = fs.readFileSync(dotGit, 'utf8'); } catch (_) { return 'stop'; }
+    const m = /^gitdir: (.+)$/.exec(text.split(/\r?\n/)[0].trimEnd());
+    return m && isGitDir(path.resolve(at, m[1])) ? 'tree' : 'stop';
+  }
+  return isGitDir(at) ? 'stop' : '';
+}
+/* The work tree git takes `dir` to be in (its real path, the folder holding its .git), or '' for none, read at once
+   and without running git: from `dir` up, as git looks, stopping where git stops (a filesystem's edge unless
+   GIT_DISCOVERY_ACROSS_FILESYSTEM is on, the folders GIT_CEILING_DIRECTORIES names). An empty .git folder, as for
+   git, is no repository. */
+function workTreeOf(dir, env = process.env) {
+  if (!dir) return '';
+  let at;
+  try { at = fs.realpathSync.native(path.resolve(dir)); } catch (_) { return ''; }
+  const across = /^(1|true|yes|on)$/i.test(String(env.GIT_DISCOVERY_ACROSS_FILESYSTEM || ''));
+  const ceilings = String(env.GIT_CEILING_DIRECTORIES || '').split(path.delimiter).filter((c) => c && path.isAbsolute(c)).map((c) => path.resolve(c));
+  let dev = null;
+  try { dev = fs.statSync(at).dev; } catch (_) { return ''; }
   for (;;) {
-    try { fs.statSync(path.join(at, '.git')); return true; } catch (_) { /* go up */ }
+    const found = gitAt(at);
+    if (found) return found === 'tree' ? at : '';
     const up = path.dirname(at);
-    if (up === at) return false;
+    if (up === at || ceilings.includes(up)) return '';
+    let upDev = null;
+    try { upDev = fs.statSync(up).dev; } catch (_) { return ''; }
+    if (!across && upDev !== dev) return '';
     at = up;
   }
 }
+const insideGitRepo = (dir, env = process.env) => !!workTreeOf(dir, env);
 
 /* A change's path as the patch writes it, relative to `root` in forward slashes, or null outside it. */
 function relativeTo(root, p, cwd) {
@@ -360,4 +409,4 @@ function failureOf(action, result) {
   return { title, detail };
 }
 
-module.exports = { batchesOf, gitRootOf, insideGitRepo, planOf, applyAll, failureOf, pathsOf, pageDiff, reversed, WORDS, PATCH_MAX };
+module.exports = { batchesOf, gitRootOf, insideGitRepo, workTreeOf, planOf, applyAll, failureOf, pathsOf, pageDiff, reversed, WORDS, PATCH_MAX };
