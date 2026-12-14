@@ -43,6 +43,7 @@ const vscode = require('vscode');
 const brand = require('../brand');
 const { isMessage } = require('../shared/message-line');
 const ownId = require('./source-id');
+const { reasonOf } = require('../../../src/wait-reason');
 
 const PROTOCOL = 1;
 const CORE_ID = 'xnervwang.agent-tower';
@@ -101,9 +102,7 @@ function toConversation(s, steward = false) {
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
   if (steward) out.steward = true;
   if (out.activity === 'waiting') {
-    const tool = s.waitingFor && typeof s.waitingFor.tool === 'string' ? s.waitingFor.tool.slice(0, 80) : '';
-    const kind = s.waitingFor && s.waitingFor.kind;
-    out.waitingFor = kind === 'question' || kind === 'heldMessage' ? { kind } : tool ? { kind: 'permission', tool } : { kind: 'permission' };
+    out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
   }
   return out;
 }
@@ -114,6 +113,8 @@ function waitReason(s) {
   /* A held message only fills the box, and draft already turns away a message for a box with text in it. */
   if (w.kind === 'heldMessage') return '';
   if (w.kind === 'question') return 'a question in its window is waiting for an answer';
+  if (w.kind === 'plan') return 'a plan in its window is waiting for review';
+  if (w.kind === 'choice') return 'a choice in its window is waiting for an answer';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
   return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
 }

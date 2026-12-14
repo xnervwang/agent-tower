@@ -252,12 +252,13 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
-   one; `several` puts the source's name first. */
+   one, with the plan's question or what the call to approve is about after it; `several` puts the source's name
+   first. */
 function message(it, { several }) {
   const name = `${several ? it.source + ': ' : ''}"${it.title}"`;
   if (it.kind !== 'waiting') return `${name} finished.`;
   const r = waitReason.reasonOf(it.waitingFor, true);
-  let text = r && r.kind === 'planQuestion' && r.text ? r.text : '';
+  let text = r && r.kind === 'planQuestion' && r.text ? r.text : waitReason.subject(r);
   if (text.length > MAX_SHOWN_QUESTION) text = text.slice(0, MAX_SHOWN_QUESTION - 1).trimEnd() + '…';
   return text ? `${name} ${waitReason.predicate(r)}: ${text}${/[.?!…]$/.test(text) ? '' : '.'}` : `${name} ${waitReason.predicate(r)}.`;
 }

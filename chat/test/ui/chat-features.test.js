@@ -348,7 +348,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(PAGE, /P\.keysAnswer\(document\.activeElement, input, performance\.now\(\) - typedAt, !!menu\)\) \{\n\s*const entry = openPermission\(\);/, 'the number keys');
   assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
   const note = /function noteAsks\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
+  assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question' \|\| e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
   assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}, 100\);/,
     'a moment later, and not out of another text field, an open list or box, or a page without the focus');
@@ -378,7 +378,7 @@ test('the page gets the commands and what a message may carry; files and selecti
   await settle();
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
   assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, rewind: false, info: false, replyImages: false,
-    connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
+    connect: false, forkFrom: false, rewindModes: [], codeRewind: '', detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
     cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);

@@ -613,6 +613,26 @@ a.peer-name:focus-visible {
 @keyframes pulse {
   50% { opacity: 0.35; }
 }
+/* In a Claude Code conversation, a call that waits for your answer has the blue ringed dot of Claude Code's panel. */
+body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+  background: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+}
+/* Its calls' names are in the text's weight, and a shell call opens as Claude Code's panel shows one: "$ " and the
+   command, the output under it, in one box without the IN and OUT labels. */
+body[data-agent="Claude Code"] .tool-head .tool-name {
+  font-weight: 400;
+}
+.tool.cc-shell .tool-row-label {
+  display: none;
+}
+.tool.cc-shell .tool-in pre::before {
+  content: '$ ';
+  color: var(--muted);
+}
+.tool.cc-shell .tool-row + .tool-row {
+  border-top: none;
+}
 .msg.reply.tl {
   padding-top: 21px;
 }
@@ -1392,6 +1412,78 @@ body.vscode-high-contrast .exit-code {
   color: var(--vscode-errorForeground);
 }
 
+/* Claude Code's question card (chat.js ccAskCard): right above the message box while it waits, framed, headed by the
+   question with a fold and a cancel button, its answers numbered, and Submit answer across the card. */
+.question.cc-ask.docked {
+  margin: 0 0 6px;
+  padding: 8px 12px 6px;
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--box-edge, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+.question.cc-ask.docked > .meta, .question.cc-ask.docked > .perm-title:not(:has(.from-sub:not(:empty))) {
+  display: none;
+}
+.q-card-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+.question.cc-ask:not(.docked) .q-card-head {
+  display: none;
+}
+.q-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.q-card-fold, .q-card-close {
+  padding: 2px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.q-card-fold:hover, .q-card-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill-hover);
+}
+.question.cc-ask.q-folded > :not(.q-card-head) {
+  display: none;
+}
+.question.cc-ask.docked.q-one .q-field legend {
+  display: none;
+}
+.question.cc-ask .q-option {
+  grid-template-columns: 1.4em auto minmax(0, 1fr);
+}
+.question.cc-ask .q-option > span {
+  grid-column: 3;
+}
+.question.cc-ask .q-option > .q-num {
+  grid-column: 1;
+  grid-row: span 2;
+  align-self: center;
+  text-align: right;
+  color: var(--muted);
+}
+.question.cc-ask .q-other-row .q-other {
+  grid-column: 3;
+  margin-top: 0;
+}
+.question.cc-ask .perm-actions button.q-submit {
+  width: 100%;
+  justify-content: center;
+}
+.question.cc-ask .prompt-hint {
+  margin-top: 4px;
+}
+
 /* Questions: one row for each choice, as in the permission box. */
 .q-form {
   margin: 6px 0 0;
@@ -1649,6 +1741,32 @@ body.vscode-high-contrast .exit-code {
 .notice > .time:has(+ .elapsed) {
   margin-right: 0;
 }
+/* What a command the program ran itself said, grey as in Claude Code's panel. */
+.notice.level-local {
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.notice.level-local.failed {
+  color: var(--vscode-errorForeground);
+}
+/* A message a hook blocked: a warning line, and under it the hook's event and script. */
+.notice.level-warning .blocked-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  white-space: pre-wrap;
+}
+.notice.level-warning .blocked-head .codicon {
+  color: var(--vscode-editorWarning-foreground);
+  flex-shrink: 0;
+  align-self: center;
+}
+.notice.level-warning .blocked-source {
+  margin-left: 22px;
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
 .notice.level-error {
   padding: 4px 10px;
   color: var(--vscode-errorForeground);
@@ -1756,6 +1874,81 @@ body.vscode-high-contrast .exit-code {
   font-size: var(--small);
   border-radius: 6px;
 }
+/* Comments on a plan whose request is open (chat.js paintPlanNotes), as Claude Code's plan card draws them: a Comment
+   button by the selected text, a box for the comment under the plan, and on the request the comments, each a quote and
+   the comment beside a line, with a button that removes it. */
+.plan-box, .ask-plan-box {
+  position: relative;
+}
+/* The plan shown in its request when it has no card of its own. */
+.ask-plan-box {
+  margin-top: 6px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+}
+.ask-plan-box .ask-plan {
+  padding: 4px 12px 8px;
+  max-height: 300px;
+  overflow: auto;
+}
+.plan-note-btn {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 8px;
+  font-size: var(--small);
+  border-radius: 6px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+.plan-note-form {
+  padding: 0 16px 12px;
+}
+.plan-note-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.plan-note-row .plan-note-input {
+  flex: 1;
+}
+.plan-note-row button {
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.plan-note-quote {
+  opacity: 0.7;
+  font-size: 0.9em;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.plan-notes {
+  margin-top: 8px;
+}
+.plan-notes-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.plan-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--muted);
+}
+.plan-note-body {
+  overflow-wrap: anywhere;
+}
+.plan-note-remove {
+  flex-shrink: 0;
+  padding: 0 4px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
 /* A turn's changes (chat.js createChanges), as Codex's own page closes a turn: a card with an icon, what was edited and
    the lines added and removed, a row per file, and View changes. */
 .changes-box {
@@ -1859,6 +2052,32 @@ body.vscode-high-contrast .exit-code {
   background: var(--vscode-toolbar-hoverBackground);
 }
 .changes-more[hidden], .changes-view[hidden], .changes-files[hidden] {
+  display: none;
+}
+/* Codex's panel's Undo on the card (chat.js showUndo): a toolbar button, its words then its arrow. */
+.changes-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+.changes-undo .codicon {
+  font-size: 12px;
+}
+.changes-undo:hover:not(:disabled), .changes-undo:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.changes-undo:disabled {
+  opacity: 0.6;
+}
+.changes-undo[hidden] {
   display: none;
 }
 .changes-diff {
@@ -2549,6 +2768,74 @@ body.vscode-light .rail-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A message Claude Code's program keeps queued (chat.js claudeQueueRows), as Claude Code's own page draws one: your
+   message's box with Queued at its top right, which hover or the focus turns into Remove from queue, Edit and Send now;
+   a button pressed puts what it does in Queued's place until the program answers. */
+#queued .msg.user.queued-msg {
+  margin: 0 0 3px;
+}
+.queued-msg .user-box {
+  padding-right: 64px;
+}
+.queued-msg .bubble {
+  max-height: 7.5em;
+  overflow: hidden;
+}
+.queued-state {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: none;
+}
+.queued-actions {
+  position: absolute;
+  display: flex;
+  top: 2px;
+  right: 4px;
+  border-radius: 6px;
+  background: var(--own-bg);
+  opacity: 0;
+}
+.queued-msg:hover .queued-actions, .queued-actions:focus-within {
+  opacity: 1;
+}
+.queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
+  opacity: 0;
+}
+.queued-msg[data-busy] .queued-actions {
+  pointer-events: none;
+}
+.queued-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+.queued-act:hover, .queued-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--pill));
+}
+.queued-act[data-action="remove"]:hover, .queued-act[data-action="remove"]:focus-visible {
+  color: var(--vscode-errorForeground);
+}
+.queued-act[aria-disabled] {
+  cursor: default;
+  opacity: 0.5;
+  background: none;
+}
+.queued-act .codicon {
+  font-size: 14px;
+}
 /* A message in Codex's own queue (chat.js paintAgentQueue): its words, then Steer, Edit message, Delete and a …. */
 .chip.chip-queue {
   align-items: center;
@@ -2983,6 +3270,68 @@ button.pill:hover, .pill:hover {
 #model .model-effort {
   color: var(--faint);
 }
+/* Claude Code's switches under the efforts (chat.js renderSwitches): a row each with its name and words on the left and
+   a switch on the right, as Claude Code's own model menu draws them. */
+.model-switch-box {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 4px 4px;
+}
+.model-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.model-switch:hover, .model-switch:focus-visible {
+  background: var(--vscode-list-hoverBackground, var(--pill));
+}
+.model-switch-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.model-switch-desc {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--vscode-input-border, var(--rule));
+  transition: background 0.15s;
+}
+.switch-track.on {
+  background: var(--vscode-button-background);
+}
+.switch-track.on.ultracode {
+  background: var(--vscode-charts-orange, var(--vscode-button-background));
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vscode-foreground);
+  transition: left 0.15s;
+}
+.switch-track.on .switch-thumb {
+  left: 16px;
+}
 /* The efforts under the models in the model popup: the label on the left, a row of steps on the right. */
 .model-effort-box {
   display: flex;
@@ -3219,6 +3568,17 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
 }
 .menu-item.model-row .menu-desc, .menu-item.model-variant .menu-desc {
   text-align: right;
+}
+/* A model the agent describes: its line under its name, as in Claude Code's model list. */
+.menu-item.model-row.described {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.menu-item.model-row.described .menu-desc {
+  order: 3;
+  flex-basis: 100%;
+  text-align: left;
+  white-space: normal;
 }
 .menu-item.current .menu-name {
   font-weight: 600;
@@ -4353,6 +4713,17 @@ button.fork .codicon {
 .msg.user:hover button.fork, button.fork:focus-visible {
   visibility: visible;
 }
+/* Claude Code's panel's Message actions (chat.js openMsgMenu): its arrow alone, and shown while its menu is open. */
+button.fork.msg-actions {
+  padding: 1px 6px;
+}
+button.fork.msg-actions.open {
+  visibility: visible;
+}
+.msg-actions-icon {
+  width: 12px;
+  height: 12px;
+}
 
 /* The context pill under the box: lit while its item goes with the message, struck through once left out. */
 .ctx-pill {
@@ -4718,6 +5089,35 @@ details.reasoning.aside > summary .label {
 }
 .held-retry {
   flex: none;
+}
+/* A Codex conversation that did not open: Codex's own page's red row, its title over Codex's words. */
+.held-bar.held-error {
+  color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-errorBackground, var(--pill));
+  border: 1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+  border-left-width: 1px;
+  padding: 8px 12px;
+}
+.held-bar.held-error > .codicon {
+  color: inherit;
+  align-self: flex-start;
+}
+.held-bar.held-error .held-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.held-bar.held-error .held-text::first-line {
+  font-weight: 600;
+}
+.held-bar.held-error .held-retry {
+  padding: 4px 12px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+}
+.held-bar.held-error .held-retry:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
 }
 body.read-only #composer {
   opacity: 0.5;

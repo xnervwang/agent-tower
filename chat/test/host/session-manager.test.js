@@ -205,6 +205,20 @@ test('two permission requests: waiting until both are settled', async () => {
   assert.strictEqual(manager.snapshot(A).activity, 'working');
 });
 
+test('a request that carries a plan waits for the plan to be reviewed, and a saved wait keeps its kind', async () => {
+  const { manager, made } = setup({ infos: { [B]: { id: B, cwd: '/w', status: 'waiting', waitingFor: { kind: 'plan' } } } });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't', at: 1 });
+  c.fire({ type: 'permission', requestId: 'p1', request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' });
+  c.fire({ type: 'permission', requestId: 'p2', request: { tool: 'bash' } });
+  c.fire({ type: 'permissionSettled', requestId: 'p2', decision: 'deny' });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'plan' }, 'once the later request is answered, the plan is what it waits for again');
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'plan' });
+});
+
 test('a reply the user is looking at and an aborted turn do not mark the conversation unseen', async () => {
   const looking = setup({ looking: true });
   await looking.manager.open(A);
@@ -780,6 +794,24 @@ test("the host's own account of the work left running, where it gives one, is ta
   const s = manager.snapshot(A);
   assert.deepStrictEqual([s.background.map((b) => b.id), s.scheduled.map((x) => x.id)], [['detached:901:1'], ['aa']],
     'what the host keeps, not a command whose end the reloaded events lost');
+});
+
+test('a waiting permission says what its call is about: the engine\'s waitingInput, else the request\'s command or file, for the latest request open', async () => {
+  const { manager, made } = setup({ infos: { [B]: { id: B, cwd: '/w', status: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash', input: 'make deploy' } } } });
+  await manager.open(A);
+  const c = made[0];
+  c.fire({ type: 'turnStart', turnId: 't', at: 1 });
+  c.fire({ type: 'permission', requestId: 'p1', request: { kind: 'command', tool: 'Bash', command: 'npm  test\n' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' });
+  c.waitingInput = '/w/src/a.js';
+  c.fire({ type: 'permission', requestId: 'p2', request: { kind: 'edit', tool: 'Edit', path: 'src/a.js' } });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Edit', input: '/w/src/a.js' }, "the engine's own words win");
+  c.fire({ type: 'permissionSettled', requestId: 'p2', decision: 'allowOnce' });
+  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'Bash', input: 'npm test' }, 'back to the one still open');
+  c.fire({ type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 9 });
+  assert.strictEqual(manager.snapshot(A).waitingFor, undefined);
+  await manager.open(B);
+  assert.deepStrictEqual(manager.snapshot(B).waitingFor, { kind: 'permission', tool: 'Bash', input: 'make deploy' }, "and a conversation opened while it waits, from the backend's row");
 });
 
 test("the host's account also gives the claude --bg sessions and the subagents with a report that ended, which the map keeps", async () => {

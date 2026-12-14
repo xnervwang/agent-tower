@@ -16,8 +16,10 @@
  * conversation over from another window.
  *
  * The conversation shown is kept in the workspace state, so that the view opens it again after a reload or once the view
- * is shown again. With none, the view shows a short page with a button that starts a conversation in it, and the
- * history list (src/host/history-list.js) that a chat page has, for opening one.
+ * is shown again. With none, the view shows its home page, as Codex's sidebar does: Chats, the three conversations of
+ * the history list (src/host/history-list.js) active last, which open in the view, and View all (N), which opens that
+ * list; and a message box at the bottom whose message starts a conversation in the view, of the agent New Conversation
+ * starts. Its send button with the box empty starts one with no message.
  */
 const crypto = require('crypto');
 
@@ -29,30 +31,77 @@ const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
 /* True while the view holds a conversation, for its Close button. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 const KEY = 'agentTower.chat.sidebarConversation';
-const EMPTY = 'No conversation in the sidebar.';
+/* The home page's words: the heading over the conversations active last, their link to the whole list, the message
+   box's placeholder, and the send button's name. */
+const EMPTY = 'Chats';
+const VIEW_ALL = 'View all';
+const PLACEHOLDER = 'Do anything';
 const START = 'New Conversation';
 const HINT = 'Or right-click a conversation in the Conversations sidebar and choose Open in Sidebar.';
+/* How many of the conversations active last the home page lists. */
+const RECENT = 3;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts). */
+/* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
+   Without it the page has no list of conversations, and says how to open one in the view instead. */
 function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null) {
   const src = extra && extra.csp ? `${extra.csp} ` : '';
+  const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${src}'unsafe-inline'; script-src ${src}'nonce-${nonce}';${src ? ` img-src ${src}data:;` : ''}">
 <style>
-body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 12px 20px; }
+html, body { height: 100%; margin: 0; }
+body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); display: flex; flex-direction: column; box-sizing: border-box; padding: 8px 12px 12px; }
+#recent { flex: 0 0 auto; }
+#recent[hidden] { display: none; }
+.home-head { color: var(--vscode-descriptionForeground); padding: 4px 0 6px; }
+.home-row { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-row:hover .home-title, .home-row:focus-visible .home-title { color: var(--vscode-textLink-activeForeground, var(--vscode-foreground)); }
+.home-row:focus-visible, #all:focus-visible, #start:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.home-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-time { flex: 0 0 auto; color: var(--vscode-descriptionForeground); }
+#all { border: none; background: none; padding: 4px 0; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
+#all:hover { color: var(--vscode-foreground); }
+.home-space { flex: 1 1 auto; }
 p.hint { color: var(--vscode-descriptionForeground); }
-button { font: inherit; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+#home { position: relative; flex: 0 0 auto; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 8px; background: var(--vscode-input-background); }
+#home:focus-within { border-color: var(--vscode-focusBorder); }
+#homeInput { display: block; box-sizing: border-box; width: 100%; min-height: 64px; max-height: 40vh; resize: none; border: none; outline: none; background: transparent; color: var(--vscode-input-foreground); font: inherit; padding: 10px 44px 10px 12px; }
+#homeInput::placeholder { color: var(--vscode-input-placeholderForeground); }
+#start { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-button:hover { background: var(--vscode-button-hoverBackground); }
-button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+#start:hover { background: var(--vscode-button-hoverBackground); }
 </style>${extra && extra.head ? extra.head : ''}</head>
-<body><p id="empty">${esc(EMPTY)}</p>
-<p><button id="start" type="button">${esc(START)}</button></p>
-<p class="hint">${esc(HINT)}</p>
+<body><div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
+<div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
+<form id="home"><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
-document.getElementById('start').addEventListener('click', () => vscode.postMessage({ type: 'start' }));</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
+const box = document.getElementById('homeInput');
+const go = () => { vscode.postMessage({ type: 'start', text: box.value }); box.value = ''; };
+document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
+box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go(); } });
+const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
+all.addEventListener('click', () => { if (window.ChatHistory) window.ChatHistory.open('top'); });
+window.addEventListener('message', (ev) => {
+  const m = ev.data;
+  if (!m || m.type !== 'historyRows' || !m.list || !Array.isArray(m.list.rows)) return;
+  const rows = m.list.rows.filter((r) => r && typeof r.key === 'string').slice(0, ${RECENT});
+  rowsEl.replaceChildren(...rows.map((r) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'home-row';
+    b.title = String(r.hover || r.title || '');
+    const t = document.createElement('span'); t.className = 'home-title'; t.textContent = String(r.title || '');
+    const w = document.createElement('span'); w.className = 'home-time'; w.textContent = String(r.time || '');
+    b.append(t, w);
+    b.addEventListener('click', () => vscode.postMessage({ type: 'historyPick', key: r.key }));
+    return b;
+  }));
+  all.textContent = '${esc(VIEW_ALL)} (' + (Number(m.list.total) || rows.length) + ')';
+  recent.hidden = !rows.length;
+});
+box.focus();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
 }
 
 /* Whether this VS Code can show the view in its secondary side bar (1.106 and later). */
@@ -100,8 +149,9 @@ function viewPanel(vscode, view, show) {
  *   uriOf(id)       the conversation's agenttowerchat-session URI
  *   tabOf(id)       the panel of the conversation in this window, or null
  *   memo            the workspace state, which keeps the conversation shown
- *   start()         starts a conversation in the view, for the empty page's button
- *   history         optional: the history list for the empty page, { parts(webview), attach(webview) }
+ *   start({ text })  starts a conversation in the view, for the home page's message box, and sends it `text` when
+ *                   that is not blank
+ *   history         optional: the history list for the home page, { parts(webview), attach(webview, { always }) }
  *   log(line)       optional
  */
 function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, log = () => {} }) {
@@ -144,9 +194,13 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
     view.webview.html = emptyPage(undefined, extra);
     blankSub = view.webview.onDidReceiveMessage((m) => {
-      if (m && m.type === 'start') Promise.resolve().then(() => start()).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+      if (m && m.type === 'start') {
+        const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
+        Promise.resolve().then(() => start({ text })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+      }
     });
-    if (extra && history) blankHistory = history.attach(view.webview);
+    /* The home page lists the conversations active last whether or not the history list is open over it. */
+    if (extra && history) blankHistory = history.attach(view.webview, { always: true });
   }
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
   function showView(preserveFocus = false) {
@@ -257,4 +311,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

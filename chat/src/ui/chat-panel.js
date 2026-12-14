@@ -26,7 +26,11 @@
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
  *              { name, text } to runPageCommand(name, text)
- *   rewind     back to before a user message
+ *   rewind     back to before a user message: (target, how) with `how` { mode: 'code' } for Rewind code to here, and
+ *              { mode: 'code', turnId, undo: true } for the Undo on a turn's change card (`target` the user message the
+ *              turn answered). What a rewind can take back comes later, with setRewindModes(modes)
+ *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
+ *              and the Undo once it has 'code', and the forkFrom callback then takes `code: true`
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
@@ -55,7 +59,8 @@
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
  *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2); from a
- *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`
+ *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`, and from
+ *              Fork session and rewind code ('forkFrom' { itemId, code: true }) `code: true`
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
  *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
  *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
@@ -126,7 +131,9 @@
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * a permission card gets Allow once, Allow in this project and Deny in its editor's title bar (see answerFromDiff);
- * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. For an
+ * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open. That of a
+ * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
+ * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
  * 'deny', { message }) is called with them, and without the third argument for a denial with none.
  *
@@ -155,9 +162,15 @@ const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+const { createReview, changeAt } = require('./diff-review');
+const { createChangeBars } = require('./change-bars');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
+/* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
+const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
+/* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
+const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -219,8 +232,8 @@ async function branchesIn(cwd) {
   return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
 }
 
-/* Codex's page's questions about the goal. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal', resume: 'Resume paused goal?', resumeGo: 'Resume goal' });
+/* Codex's page's question before a goal takes the place of another. */
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -231,25 +244,40 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const codexFiles = require('../host/codex-files');
+const { followUpModeOf } = require('../host/codex-settings');
+const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
   detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* What the page is told when Claude Code's program did not do what a queued message's button asked. */
+const CLAUDE_QUEUE_NOTES = Object.freeze({
+  remove: 'Claude Code has already started on that message.',
+  edit: 'Claude Code has already started on that message.',
+  send: 'Claude Code could not send it now.',
+});
 /* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
 
-/* One read-only content provider for every panel; it holds the before/after texts of recent diffs. */
+/* One read-only content provider for every panel; it holds the before/after texts of recent diffs, and says when the
+   right side of one under review changes. */
 const diffDocs = new Map();
 let diffRegistration = null;
 let diffUsers = 0;
+let diffChanged = null;
+let changeBars = null;
 
 function acquireDiffProvider(vscode) {
   if (!diffRegistration) {
+    diffChanged = typeof vscode.EventEmitter === 'function' ? new vscode.EventEmitter() : null;
     diffRegistration = vscode.workspace.registerTextDocumentContentProvider(DIFF_SCHEME, {
+      ...(diffChanged ? { onDidChange: diffChanged.event } : {}),
       provideTextDocumentContent: (uri) => diffDocs.get(uri.toString()) || '',
     });
+    changeBars = createChangeBars(vscode, { reviews: () => [...reviews.values()], scheme: DIFF_SCHEME });
   }
   diffUsers++;
 }
@@ -259,14 +287,29 @@ function releaseDiffProvider() {
   diffRegistration.dispose();
   diffRegistration = null;
   diffDocs.clear();
+  if (changeBars) changeBars.dispose();
+  changeBars = null;
+  if (diffChanged) diffChanged.dispose();
+  diffChanged = null;
+  reviews.clear();
 }
 
 /* Diffs of permission requests still open: right side's path -> { panel, requestId }. */
 const openDiffs = new Map();
+/* Those of them under review one change at a time: right side's path -> { panel, requestId, uri, tool, review }. */
+const reviews = new Map();
 let diffKeyVscode = null;
+/* The list last put under REVIEW_DIFFS_KEY, as JSON. */
+let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
+  const under = JSON.stringify([...reviews.keys()]);
+  if (under !== reviewsShown) {
+    reviewsShown = under;
+    Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', REVIEW_DIFFS_KEY, [...reviews.keys()])).catch(() => {});
+  }
+  if (changeBars) changeBars.refresh();
 }
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
@@ -293,6 +336,7 @@ function forgetDiffs(panel, requestId) {
   let gone = false;
   const closed = [];
   for (const [k, v] of openDiffs) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { openDiffs.delete(k); closed.push(k); gone = true; }
+  for (const [k, v] of reviews) if (v.panel === panel && (requestId === undefined || v.requestId === requestId)) { reviews.delete(k); gone = true; }
   if (gone) publishDiffs();
   if (closed.length) closeDiffTabs(closed);
 }
@@ -306,15 +350,57 @@ function closeDiffTabs(paths) {
 
 /*
  * Answers the permission request whose diff has `uri` as its right side. Returns false when no such request is open
- * or `decision` is not one of PERMISSION_DECISIONS. The title bar's buttons call it.
+ * or `decision` is not one of PERMISSION_DECISIONS. The title bar's buttons call it. An allow of a diff some of whose
+ * changes were rejected makes the change its right side shows (reviewedInput()).
  */
 function answerFromDiff(uri, decision) {
   const key = uri && typeof uri.path === 'string' ? uri.path : '';
   const d = openDiffs.get(key);
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
+  const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   forgetDiffs(d.panel, d.requestId);
-  Promise.resolve().then(() => d.panel.respond(d.requestId, decision)).catch((err) => d.panel.showError(err));
+  Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision))).catch((err) => d.panel.showError(err));
   return true;
+}
+
+/* The input that makes the change the right side of request `requestId`'s diff shows, once some of it was rejected;
+   null when nothing of it was (diff-review.js). */
+function reviewedInput(panel, requestId) {
+  for (const v of reviews.values()) if (v.panel === panel && v.requestId === requestId) return v.review.input(v.tool);
+  return null;
+}
+
+/* What the status bar says when a change cannot be decided. */
+const CHANGE_NOTES = Object.freeze({
+  noDiff: 'Click in the right side of a proposed change first.',
+  tooMany: 'This diff has too many changes to review one by one. Use Allow Once or Deny.',
+  none: 'No change at the cursor.',
+  gone: 'That change was already decided.',
+});
+
+/*
+ * Accepts (keeps) or rejects (puts the file's own lines back) one change of a diff under review: the one whose bar
+ * `thread` is, or without one, the one at the cursor in the active editor. Returns '' once done, else what the status
+ * bar says instead. The bars' buttons and Accept or Reject Change at Cursor call it.
+ */
+function decideChange(thread, accept) {
+  const vscode = diffKeyVscode;
+  if (!vscode) return CHANGE_NOTES.noDiff;
+  const ed = vscode.window && vscode.window.activeTextEditor;
+  const uri = thread && thread.uri ? thread.uri : ed && ed.document ? ed.document.uri : null;
+  const v = uri && uri.scheme === DIFF_SCHEME ? reviews.get(uri.path) : null;
+  const say = (text, ms = 3000) => { if (typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(text, ms); return text; };
+  if (!v) return say(CHANGE_NOTES.noDiff);
+  const left = v.review.left();
+  if (!left) return say(CHANGE_NOTES.tooMany, 5000);
+  const key = thread ? (changeBars ? changeBars.keyOf(thread) : '') : ((changeAt(left, ed && ed.selection ? ed.selection.active.line : -1) || {}).key || '');
+  const ok = key && (accept ? v.review.accept(key) : v.review.rejectChange(key));
+  if (!ok) return say(thread ? CHANGE_NOTES.gone : CHANGE_NOTES.none);
+  if (!accept) putDiffDoc(v.uri, v.review.text);
+  publishDiffs();
+  const done = v.review.done();
+  if (done) say(done, 5000);
+  return '';
 }
 
 /* The commands that make the first to the eighth editor group the active one. */
@@ -330,9 +416,12 @@ async function focusGroupOf(vscode, right) {
 
 function putDiffDoc(uri, text) {
   const key = uri.toString();
+  const had = diffDocs.get(key);
+  const next = String(text == null ? '' : text);
   diffDocs.delete(key);
-  diffDocs.set(key, String(text == null ? '' : text));
+  diffDocs.set(key, next);
   while (diffDocs.size > 100) diffDocs.delete(diffDocs.keys().next().value);
+  if (had !== undefined && had !== next && diffChanged) diffChanged.fire(uri);
 }
 
 function subscribe(conversation, listener) {
@@ -378,7 +467,9 @@ function ownColor(value) {
 }
 
 function modelForPage(m) {
-  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0 };
+  /* `description`, where the engine gives one, is the line the model list shows under its name. */
+  return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
+    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}) };
 }
 
 class ChatPanel {
@@ -403,7 +494,7 @@ class ChatPanel {
    *     openConversation?(target: { sourceId: string, sessionId: string, title: string }): unknown },
    *   onTimeZone?: (zone: string) => void,
    *   onPage?: () => void, called on every message from the page,
-   *   rewind?: (target: { itemId: string, messageId: string, text: string, ordinal: number }) => unknown,
+   *   rewind?: (target: { itemId: string, messageId: string, text: string, ordinal: number }, how?: { mode?: string, turnId?: string, undo?: boolean }) => unknown,
    *   info?: () => (Array<{ label: string, value: string }> | Promise<Array<{ label: string, value: string }>>),
    *   sound?: { on(): boolean, set(on: boolean): unknown },
    *   loadImage?: (src: string) => Promise<{ ok: true, dataUrl: string } | { ok: false, reason: string }>,
@@ -450,6 +541,8 @@ class ChatPanel {
     this.onTimeZone = typeof opts.onTimeZone === 'function' ? opts.onTimeZone : null;
     this.onPage = typeof opts.onPage === 'function' ? opts.onPage : null;
     this.rewind = typeof opts.rewind === 'function' ? opts.rewind : null;
+    /* What a rewind of the conversation can take back, once its engine has said (setRewindModes). */
+    this.rewindModes = [];
     this.info = typeof opts.info === 'function' ? opts.info : null;
     this.sound = opts.sound && typeof opts.sound.on === 'function' ? opts.sound : null;
     this.loadImage = typeof opts.loadImage === 'function' ? opts.loadImage : null;
@@ -492,10 +585,15 @@ class ChatPanel {
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
        takes, and the mentions a message carries. */
     this.codexComposer = opts.codexComposer && typeof opts.codexComposer.onMessage === 'function' ? opts.codexComposer : null;
+    /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
+       (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
+    this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
     this.prefillSeq = 0;
+    /* The text in the page's message box as the page last saved it (src/host/kept-drafts.js). */
+    this.keptDraft = '';
     this.detachedTimer = null;
     /* True while the conversation's compact() is asked (compactNow). */
     this.compacting = false;
@@ -523,6 +621,7 @@ class ChatPanel {
     const build = () => this.html(webview, mdDir, iconDir, hlDir);
     const log = typeof opts.log === 'function' ? opts.log : null;
     this.logLine = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
+    this.log = log;
     const who = typeof this.conversation.id === 'string' && this.conversation.id ? ` of ${this.conversation.id}` : '';
     this.rebuild = pageRebuild.create({
       webview, build,
@@ -607,7 +706,11 @@ ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
+<link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-messages.css')}">
+<link rel="stylesheet" href="${media('codex-chrome.css')}">
+<link rel="stylesheet" href="${media('claude-extras.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -660,8 +763,13 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-messages.js')}"></script>
+<script src="${media('codex-cmds.js')}"></script>
+<script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
+<script src="${media('codex-timeline.js')}"></script>
+<script src="${media('claude-extras.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -677,7 +785,37 @@ ${hl}<script src="${media('kit.js')}"></script>
 </html>`;
   }
 
+  /* A Claude Code conversation's program starts once its page is up, as Claude Code's panel starts it when it opens:
+     the program then says the mode it runs in, its slash commands and its model before the first message (the
+     conversation's startProgram(), src/host/model-choice.js). Once per panel; a page hidden since it was restored has
+     not loaded and starts nothing. */
+  startProgram() {
+    const c = this.conversation;
+    if (this.programStarted || typeof c.startProgram !== 'function') return;
+    this.programStarted = true;
+    Promise.resolve().then(() => c.startProgram()).then(() => this.startedModel())
+      .catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+
+  /* Once the program runs, the model it applies names the model pill before the first message has named one. */
+  startedModel() {
+    if (this.disposed || (this.state.model && this.state.model.id)) return;
+    let id = '';
+    try { id = String(this.conversation.modelName || '') || (typeof this.conversation.getModel === 'function' ? String(this.conversation.getModel() || '') : ''); } catch (_) { id = ''; }
+    if (!id) return;
+    const known = (this.models || []).find((m) => m && m.id === id);
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
+    if (this.ready) this.postModels();
+  }
+
   /* Whether the open permission request `requestId` offers the answer `choice` among its own (`request.choices`). */
+  /* The tool request `requestId` asks for, as its card has it; '' for none. */
+  requestTool(requestId) {
+    const itemId = this.state.pending[requestId];
+    const item = itemId ? this.state.items.find((it) => it.id === itemId) : null;
+    return item && item.request && typeof item.request.tool === 'string' ? item.request.tool : '';
+  }
+
   offers(requestId, choice) {
     if (typeof choice !== 'string' || !choice) return false;
     const itemId = this.state.pending[requestId];
@@ -689,14 +827,16 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
-    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is asked to
-       resume (askResumeGoal) only as the goal the page opened on, when it was read after the page was ready; a goal
-       paused while the page is open (its bar's Pause, or the model) is not. */
+    if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
+      try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
+    }
+    /* Claude Code's program says which messages it keeps queued: the page reads them (readClaudeQueue). */
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.readClaudeQueue(); return; }
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
+       about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
       const g = ev.goal;
       if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
-      else if (g && this.ready && !this.goalSeen) this.askResumeGoal(g);
-      if (this.ready) this.goalSeen = true;
     }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
@@ -720,6 +860,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const now = this.now();
     this.state = vm.reduce(this.state, ev, now);
     if (this.events) this.keepEvent(ev, now);
+    /* A message a hook blocked before the model saw it goes back into an empty message box, as Claude Code's panel
+       gives it back. */
+    const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
+    if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
        Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
@@ -1166,12 +1310,42 @@ ${hl}<script src="${media('kit.js')}"></script>
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
+      rewindModes: this.rewind ? this.rewindModes.slice() : [],
+      /* Where putting back the code alone is offered: Codex's panel has it as Undo on a turn's change card, Claude
+         Code's as Rewind code to here in a message's menu. */
+      codeRewind: this.rewind && this.rewindModes.includes('code') ? (this.conversation.engine === 'codex' ? 'undo' : 'menu') : '',
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function' });
     this.postIdeContext();
+  }
+
+  /* What a rewind of the conversation can take back (contract.js rewindModes), for the page's offers. */
+  setRewindModes(modes) {
+    const known = ['both', 'conversation', 'code'];
+    const next = known.filter((m) => Array.isArray(modes) && modes.includes(m));
+    if (next.join() === this.rewindModes.join()) return;
+    this.rewindModes = next;
+    if (this.ready) this.postCaps();
+  }
+
+  /* The user message a turn's change card answers: the one of its turn, else the last before the card. */
+  turnMessage(itemId) {
+    const at = this.state.items.findIndex((it) => it.id === itemId);
+    if (at < 0) return null;
+    const card = this.state.items[at];
+    let found = null;
+    let ordinal = -1;
+    for (let i = 0; i < this.state.items.length; i++) {
+      const it = this.state.items[i];
+      if (it.kind !== 'user') continue;
+      ordinal += 1;
+      if (i < at && !it.synthetic) found = { item: it, ordinal };
+      if (card.turn && it.turn === card.turn && !it.synthetic) return { item: it, ordinal, card };
+    }
+    return found ? { ...found, card } : null;
   }
 
   /* Asks the conversation what fills its context window and gives the view the answer as a `context` event. One request
@@ -1297,7 +1471,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.view && typeof this.view.workingVerbs === 'function') {
       let verbs = [];
       try { verbs = this.view.workingVerbs(this.conversation && this.conversation.engine); } catch (_) { verbs = []; }
-      this.post({ type: 'verbs', verbs: (Array.isArray(verbs) ? verbs : []).filter((w) => typeof w === 'string' && w).slice(0, 100) });
+      /* The words listed, apart, and their mode: a Claude Code page adds them to Claude Code's own words in 'append'. */
+      let listed = null;
+      try { listed = typeof this.view.workingList === 'function' ? this.view.workingList(this.conversation && this.conversation.engine) : null; } catch (_) { listed = null; }
+      const words = (list) => (Array.isArray(list) ? list : []).filter((w) => typeof w === 'string' && w).slice(0, 100);
+      const own = listed && (listed.mode === 'append' || listed.mode === 'replace') ? { mode: listed.mode, listed: words(listed.verbs) } : null;
+      this.post({ type: 'verbs', verbs: words(verbs), ...(own && own.listed.length ? own : {}) });
     }
   }
 
@@ -1345,6 +1524,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   async openFile(ref, line, col) {
+    if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     if (!file) { this.post({ type: 'paths', results: [{ path: ref, ok: false }] }); throw new Error(`${ref || 'That file'} is not there any more.`); }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
@@ -1464,6 +1644,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || this.disposed) return;
     if (this.onPage) { try { this.onPage(); } catch (_) { /* the caller's */ } }
+    if (this.conversation && this.conversation.engine === 'codex' && codexFiles.onMessage(this, msg)) return;
     switch (msg.type) {
       case 'alive':
         break;
@@ -1482,6 +1663,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
+      case 'draftKept':
+        this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        break;
       case 'held':
         this.held = msg.on === true;
         try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
@@ -1499,7 +1683,8 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
-        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => { if (g) this.goalSeen = true; this.askResumeGoal(g); }, () => {});
+        this.readClaudeQueue();
+        this.startProgram();
         break;
       /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
       case 'setGoal':
@@ -1564,6 +1749,11 @@ ${hl}<script src="${media('kit.js')}"></script>
           .catch((err) => this.showError(err));
         break;
       }
+      /* A button of a message Claude Code's program keeps queued: Remove from queue, Edit (its words go back into the
+         message box) and Send now, as Claude Code's own page has them. */
+      case 'claudeQueue':
+        this.claudeQueueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
       case 'queueAction':
@@ -1578,6 +1768,14 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'savePlan':
         this.savePlan(typeof msg.text === 'string' ? msg.text.slice(0, PLAN_MAX) : '').catch((err) => this.showError(err));
         break;
+      case 'openPlan':
+        codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
+        break;
+      case 'openChanges': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
+        if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
+        break;
+      }
       case 'saveImage':
         this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
         break;
@@ -1598,8 +1796,22 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.rewind && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before rewinding.')); break; }
-        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }))
+        const how = msg.mode === 'code' && this.rewindModes.includes('code') ? { mode: 'code' } : undefined;
+        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }, how))
           .catch((err) => this.showError(err));
+        break;
+      }
+      /* Undo on a turn's change card, as Codex's panel has it: that turn's changes go back, the conversation stays.
+         The page hears 'undone' { itemId, ok }. */
+      case 'undoTurn': {
+        const itemId = String(msg.itemId || '');
+        const done = (ok) => this.post({ type: 'undone', itemId, ok });
+        const found = this.rewind && this.rewindModes.includes('code') ? this.turnMessage(itemId) : null;
+        if (!found) { done(false); break; }
+        if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before undoing its changes.')); done(false); break; }
+        Promise.resolve().then(() => this.rewind({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal },
+          { mode: 'code', turnId: String(found.card.turn || ''), undo: true }))
+          .then((ok) => done(ok === true), (err) => { this.showError(err); done(false); });
         break;
       }
       case 'info':
@@ -1685,7 +1897,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
         /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
         Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
-          ...(msg.branch === true ? { branch: true } : {}) }))
+          ...(msg.branch === true ? { branch: true } : {}), ...(msg.code === true && this.rewindModes.includes('code') ? { code: true } : {}) }))
           .catch((err) => this.showError(err));
         break;
       }
@@ -1746,7 +1958,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
-          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message }) : this.respond(requestId, msg.decision)))
+          /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
+          const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
+          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
+            : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
         break;
@@ -1822,6 +2037,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
+        if (this.claudeExtras) this.claudeExtras.onMessage(msg);
         break;
     }
   }
@@ -1888,19 +2104,46 @@ ${hl}<script src="${media('kit.js')}"></script>
     await c.setGoal({ objective: text, status: 'active' });
   }
 
-  /* Once per page, for a conversation whose goal is paused: Codex's own page asks whether to resume it. */
-  askResumeGoal(goal) {
-    if (this.goalAsked || !goal || goal.status !== 'paused' || typeof this.conversation.resumeGoal !== 'function') return;
-    this.goalAsked = true;
-    const w = this.vscode.window;
-    if (!w || typeof w.showInformationMessage !== 'function') return;
-    Promise.resolve(w.showInformationMessage(GOAL_ASKS.resume, { modal: true, detail: String(goal.objective || '') }, GOAL_ASKS.resumeGo))
-      .then((pick) => (pick === GOAL_ASKS.resumeGo ? this.conversation.resumeGoal() : undefined)).catch((err) => this.showError(err));
-  }
-
   agentName() {
     const e = this.conversation && this.conversation.engine;
     return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
+  }
+
+  /* Whether the conversation's program keeps the messages sent while a turn runs in a queue they can be taken back
+     from or sent at once from (Claude Code's queued(), takeBack() and sendNow()). */
+  takesBack() {
+    const c = this.conversation;
+    return !!c && typeof c.queued === 'function' && typeof c.takeBack === 'function';
+  }
+
+  /* Reads the messages Claude Code's program keeps queued into the view (ui.claudeQueue); a later read wins over one
+     still out. */
+  readClaudeQueue() {
+    if (!this.takesBack()) return;
+    const n = (this.claudeQueueRead = (this.claudeQueueRead || 0) + 1);
+    const c = this.conversation;
+    Promise.resolve().then(() => c.queued()).then((list) => {
+      if (this.disposed || n !== this.claudeQueueRead) return;
+      let can = null;
+      try { can = typeof c.queueActions === 'function' ? c.queueActions() : null; } catch (_) { can = null; }
+      const items = (Array.isArray(list) ? list : []).filter((x) => x && x.messageId)
+        .map((x) => ({ id: String(x.messageId), text: String(x.text || ''), attachments: Array.isArray(x.attachments) ? x.attachments : [] }));
+      this.dispatch({ type: 'ui.claudeQueue', items, sendNow: !!(can && can.sendNow) });
+    }, () => {});
+  }
+
+  /* `remove` takes queued message `id` back; `edit` takes it back and puts its words into the message box, after what
+     the box holds; `send` has the program stop what it does and start on it. The page is told when the program would
+     not. */
+  async claudeQueueAction(action, id) {
+    const c = this.conversation;
+    if (!this.takesBack() || !id || !CLAUDE_QUEUE_NOTES[action]) return;
+    const item = this.state.claudeQueue ? this.state.claudeQueue.items.find((x) => x.id === id) : null;
+    let done = false;
+    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'claudeQueueSettled', id }); }
+    if (!done) this.post({ type: 'note', text: CLAUDE_QUEUE_NOTES[action] });
+    if (done && action === 'edit' && item && item.text) this.post({ type: 'compose', refs: [], draft: item.text });
+    this.readClaudeQueue();
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */
@@ -1909,7 +2152,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   followUpMode() {
-    try { return this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode') === 'steer' ? 'steer' : 'queue'; } catch (_) { return 'queue'; }
+    try { return followUpModeOf(this.vscode.workspace.getConfiguration('agentTower.chat').get('codex.followUpQueueMode')); } catch (_) { return 'queue'; }
   }
 
   /* Codex's page's question when a message is sent while its queue waits after a stop: 'clear', 'send' or ''. */
@@ -2002,9 +2245,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     const name = path.basename(diff.path || 'file') || 'file';
     const left = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/before/${name}` });
     const right = Uri.from({ scheme: DIFF_SCHEME, path: `/${requestId}/after/${name}` });
-    putDiffDoc(left, diff.before);
-    putDiffDoc(right, diff.after);
-    if (this.state.pending[requestId]) {
+    /* A Claude Code request to edit or write a file, while it is open, is reviewed one change at a time, as Claude
+       Code's own diff has it: its right side shows what is kept so far. */
+    const tool = this.requestTool(requestId);
+    const open = !!this.state.pending[requestId];
+    let review = reviews.get(right.path);
+    if (!review && open && this.state.engine === 'claude' && REVIEWED_TOOLS.has(tool) && typeof diff.after === 'string') {
+      review = { panel: this, requestId, uri: right, tool, review: createReview(diff.before, diff.after) };
+      reviews.set(right.path, review);
+    }
+    putDiffDoc(left, review ? review.review.before : diff.before);
+    putDiffDoc(right, review ? review.review.text : diff.after);
+    if (open) {
       openDiffs.set(right.path, { panel: this, requestId });
       publishDiffs();
     }
@@ -2082,10 +2334,11 @@ function toOff(disposable) {
   return () => disposable && disposable.dispose && disposable.dispose();
 }
 
-/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text. */
+/* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
+   conversation that did not open (src/host/resume-failed.js). */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, ownColor, reviewBranches, branchesIn, contextEventOf };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf };

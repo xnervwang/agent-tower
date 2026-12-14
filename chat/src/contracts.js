@@ -87,7 +87,8 @@
  *   { kind: 'refused', message: string } |
  *   { kind: 'unavailable', message: string } |
  *   { kind: 'aborted', message: string } |
- *   { kind: 'stuck', message: string }
+ *   { kind: 'stuck', message: string } |
+ *   { kind: 'notStarted', message: string }
  * )} ProviderError
  */
 
@@ -221,7 +222,7 @@
  *   reload           used after a rewind.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question',
+ *   waitingKind: '' | 'permission' | 'question' | 'plan',
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[] }): Promise<AgentEvent | null>,
@@ -252,7 +253,7 @@
  */
 
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 module.exports = { STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS };

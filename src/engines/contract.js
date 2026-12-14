@@ -20,8 +20,16 @@
  *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
  *   storageDir                 the extension's storage folder for the engine's files
  *   env                        the environment the extension runs in; a program gets it with the channel's on top
- *   onDidChangeSettings(fn)    optional (Codex's): { dispose }; fn() after the user changes one of the engine's own
- *                              settings (codexSettings()), so that an engine in the conversation host is configured again
+ *   onDidChangeSettings(fn)    optional (Codex's and Claude Code's): { dispose }; fn() after the user changes one of the
+ *                              engine's own settings (codexSettings(), claudeSettings()), so that an engine in the
+ *                              conversation host is configured again
+ *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
+ *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
+ *                              allowDangerouslySkipPermissions, thinkingLevel }. `initialPermissionMode` is the mode a new
+ *                              conversation starts in as Claude Code's own claudeCode.initialPermissionMode names it
+ *                              ('manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default', or '' for the program's
+ *                              own); `allowDangerouslySkipPermissions` lets a conversation use Bypass permissions;
+ *                              `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with
  *
  * Engine:
  *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
@@ -35,7 +43,8 @@
  *                              which may be a conversation the engine started and that has had no message yet.
  *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
- *                              'question', tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, plus
+ *                              'question', tool, input? }, lastUserAt, lastReplyAt }, times in epoch milliseconds (`input`,
+ *                              from Claude Code, what the call waited on is about: its command, file, address or pattern), plus
  *                              `channel`, the channel the conversation last ran on, if the engine knows, and
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
@@ -146,13 +155,33 @@
  *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
  *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
  *                              window has it; without it the engine reads its own settings
- *   forkBefore(id, messageId)  optional, with canForkBefore(): a new conversation with the history before the typed
- *                              message `messageId` (a userMessage event's messageId); resolves to it, with id and cwd
- *   rewindStage(id, messageId), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
- *                              conversation to before a typed message. Staging resolves { messageId, tracked, files }
- *                              (the files it put back); commit removes the messages, clear undoes the staging. Claude
- *                              Code's rewinds the conversation only: no file changes, `files` empty and
- *                              `conversationOnly: true`
+ *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
+ *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
+ *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
+ *                              back as they were before that message once the new conversation is made; without it the
+ *                              files stay as they are
+ *   rewindModes(id)            optional: what a rewind of the conversation can take back, an array of 'both' (the code
+ *                              and the conversation), 'code' (the files only; the conversation stays) and
+ *                              'conversation' (the messages only; the files stay), or a Promise of one. An engine
+ *                              without it that canRewind() rewinds the conversation only, as ['conversation']. OpenCode's
+ *                              is ['both'].
+ *   rewindStage(id, messageId, { mode }), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
+ *                              conversation to before a typed message, taking back what `mode` (one of rewindModes(),
+ *                              'conversation' when not given) names. Staging resolves { messageId, tracked, files:
+ *                              [{ file, status, additions, deletions, patch }], restored?, forks?, conversationOnly? }: `files`
+ *                              the files the rewind puts back, `tracked` false where the engine keeps no copies of the
+ *                              folder's files (then only the conversation goes back), `restored` true when staging has
+ *                              already put them back (OpenCode's does; Claude Code's only works out what commit will
+ *                              do), `forks` true when commit will go on in a new conversation (below), and for
+ *                              'conversation' `files` empty with `conversationOnly: true`. Commit carries
+ *                              it out: 'both' and 'conversation' remove the messages, 'code' leaves them and puts the
+ *                              files back. It resolves undefined when the conversation goes on in place, or { id, cwd? }
+ *                              when the engine goes on in a new conversation instead (Claude Code's panel forks the
+ *                              conversation and keeps the old one as it was), which the page then opens. Clear undoes
+ *                              the staging, putting back what staging restored. Each rejects when it cannot; an EngineError
+ *                              'unsupported' for a mode the conversation does not take. The Undo on a Codex turn's
+ *                              change card stages mode 'code' with `turnId` beside it: that turn's changes only, as
+ *                              Codex's panel undoes them, `messageId` the user message the turn answered
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
  *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
  *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
@@ -276,8 +305,9 @@
  *
  *   Its events are enough to draw it. A window may attach at any time and is given the history() the host read when
  *   it opened the conversation, followed by every event since; nothing else of the engine reaches it except the
- *   conversation's fields (title, status, waitingTool, waitingKind, turnRunning where it has one, lastUserAt,
- *   lastReplyAt, cwd, getModel(), options(), commands(), attachments()), read after each event. A permission request or a question stays open with
+ *   conversation's fields (title, status, waitingTool, waitingKind, waitingInput, turnRunning where it has one,
+ *   lastUserAt, lastReplyAt, cwd, getModel(), options(), commands(), attachments(), and queueActions() where it has
+ *   takeBack()), read after each event. A permission request or a question stays open with
  *   no window attached, without a time limit, until respondPermission() or respondQuestion() answers it; the first
  *   answer wins, and a later one gets false.
  *
@@ -338,7 +368,8 @@
  *   { kind: 'refused', message: string } |
  *   { kind: 'unavailable', message: string } |
  *   { kind: 'aborted', message: string } |
- *   { kind: 'stuck', message: string }
+ *   { kind: 'stuck', message: string } |
+ *   { kind: 'notStarted', message: string }
  * )} ProviderError
  */
 
@@ -357,6 +388,7 @@
  *     destination: string, where: string, file: string
  *   },
  *   choices?: Array<{ id: string, label: string, description?: string }>,
+ *   plan?: string,
  *   heading?: string,
  *   title?: string,
  *   url?: string
@@ -384,6 +416,12 @@
  * <tool>?". A command's `title` is the reason Codex gave for it when it gave one, and is then the same as `detail`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it.
+ * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
+ * call brought none, with `path` the file the program keeps it in. `summary` is then the question Claude Code's plan
+ * card asks ("Accept this plan?", "Exit plan mode?" without a plan), and `choices` its answers, also taken by
+ * respondPermission() in place of a decision: acceptAuto or acceptEdits, acceptManual, and deny, which keeps the model
+ * planning, with the words given with it as its feedback. The conversation waits for such a request with waitingKind
+ * 'plan'.
  */
 
 /** @typedef {'allowOnce' | 'allowSession' | 'deny'} PermissionDecision */
@@ -396,7 +434,10 @@
  *                    working toward the conversation's goal, each such turn one of its own. `effort` is the
  *                    level the turn runs at; Claude Code gives the one its program applies when none was chosen, and
  *                    a turn that has to start the program comes once the program has said both, or after a short
- *                    wait without them.
+ *                    wait without them. Claude Code's unsolicited turn says what began it, when the program says, as
+ *                    `origin`: 'task-notification' (a background task ended), 'subagent-report', 'peer' (another
+ *                    conversation's message) or 'scheduled' (a scheduled prompt), the `origin` of the synthetic
+ *                    userMessage that follows.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
@@ -427,7 +468,11 @@
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none.
- *   toolResult       `display` is what the page draws of the result beyond its text. Codex's image generation gives
+ *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
+ *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
+ *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
+ *                    it rather than by what the program told the model.
+ *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
@@ -441,7 +486,9 @@
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
- *                    or 'failed' / 'cancelled'.
+ *                    or 'failed' / 'cancelled'. Claude Code's 'completed' carries `trigger`, 'manual' for /compact or
+ *                    'auto', and `preTokens` and `postTokens`, the context's tokens before and after it, when the
+ *                    program says them.
  *   subagent         a subagent of this conversation: its session `childId`, its title and status, `toolId` the call
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own. `permission.subagent`, `question.subagent` and `toolCall.subagent` name the
@@ -470,6 +517,10 @@
  *                    background. `toolId` may name a subagent's call.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
  *                    each time it changes and empty once nothing is left (see "In the conversation host" above).
+ *   queue            the messages sent while a turn runs that the agent keeps waiting. Claude Code's gives `messageIds`,
+ *                    the ids of those its program keeps queued in the order sent, whenever that changes; the
+ *                    conversation's queued() gives them with their text. Codex's gives `items`, its own queue, and
+ *                    `paused` 'interrupted' after the user stopped a turn.
  *   other            something of the agent's own that no type above carries, kept rather than dropped: `kind` is the
  *                    agent's own name for it (a Codex item type or notification method, for one), `title` one line for
  *                    the user, `text` and `detail` (any JSON) what opening the row shows. An event with the `id` of an
@@ -483,14 +534,22 @@
  *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
  *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
  *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
+ *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
+ *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
+ *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
+ *                    program names them, `status` 'failed' for what it wrote to stderr; 'promptBlocked' is a message a
+ *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
+ *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
+ *     origin?: 'task-notification' | 'subagent-report' | 'peer' | 'scheduled' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string, goal?: true } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
- *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number } |
+ *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number,
+ *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
@@ -506,11 +565,13 @@
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
- *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
+ *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
+ *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
+ *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
  *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', at: number }
  * )} AgentEvent
  */
@@ -570,13 +631,21 @@
  *                    Codex's takes `extra.mentions`, [{ kind: 'skill' | 'plugin', name, path }], the `mention` of a
  *                    skill (skillList) or a plugin (pluginList) picked in the message box; it sends them after the
  *                    text as Codex's own page does, and the other engines ignore them.
- *   options          returns [] when the agent offers no settings.
+ *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
+ *                    and channel, three switches of its own model menu, each with `name` and `description` and the
+ *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
+ *                    (Thinking) where its program says it has them, and `switchModelsOnFlag` (Switch models when a
+ *                    message is flagged, a user setting of Claude Code's). Its mode offers bypassPermissions only while
+ *                    claudeSettings() allows it.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
  *   respondPermission  answers a `permission` event; false when that request is no longer open. Claude Code takes a
  *                    third argument with 'deny': what the user tells the agent to do instead, which the model reads in
  *                    place of the call's result while the turn goes on (Claude Code's own "Tell Claude what to do
- *                    instead"); without it a denial stops the turn. Codex's takes, in place of the decision, the `id`
+ *                    instead"); without it a denial stops the turn. It also takes, as `opts`, { message, input }: with an
+ *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
+ *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
+ *                    edits). Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -610,6 +679,8 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
+ *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
@@ -618,10 +689,22 @@
  *                    tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
  *                    memoryFiles: [{ path, type, tokens }], agents: [{ name, tokens }] }. `autoCompactAt` is the token
  *                    count at which the agent compacts, 0 when it does not; 'deferred' categories are not loaded and not
- *                    counted; a 'part' is counted in another category already (the work plan's injections, in
- *                    Messages), with `count` injections of `chars` characters since `since` ('start' or
- *                    'compaction'), and the chat page shows it apart from the others. With { estimate: true }
+ *                    counted. A 'part' category is a share of another one, which the total already counts: the work
+ *                    plan plugin's notes (in Messages), with `count` and `chars`, how many there are and how long, and
+ *                    `since`, where the count begins ('compaction', 'start' or 'limit'); the chat page shows it apart
+ *                    from the others. With { estimate: true }
  *                    the program counts without asking the model, sooner and less exactly.
+ *   waitingKind      what a waiting conversation waits for: 'permission' a tool call's approval, 'question' an
+ *                    answer, 'plan' (Claude Code) a plan to review, a permission request with `plan`.
+ *   waitingInput     optional (Claude Code): while a permission prompt or a question waits, what the call is about: its
+ *                    command, its file, its address or pattern, or the question asked; '' otherwise.
+ *   queued, takeBack, sendNow, queueActions   optional (Claude Code): queued() gives the messages its program keeps
+ *                    queued while a turn runs, [{ messageId, text, attachments }] in the order sent (a `queue` event
+ *                    says when that changes; through the conversation host it is a Promise). takeBack(messageId) takes
+ *                    one back before the program starts on it, as Claude Code's Remove from queue and Edit do: its
+ *                    send() then resolves with null. sendNow(messageId) has the program stop what it does and start on
+ *                    it. Each is a Promise of whether the program did it. queueActions() answers at once with { takeBack,
+ *                    sendNow }: what the running program lets the conversation do.
  *   turnRunning      optional (Codex): true while a turn runs or waits for an answer to one of its requests. With
  *                    `status` 'waiting' and `waitingKind` 'question' it is false while the conversation waits only for
  *                    the answer to questions its reply left (turnEnd.waitingFor), which needs no process kept for it.
@@ -645,7 +728,7 @@
  *                    does not know.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
- *   waitingKind: '' | 'permission' | 'question', turnRunning?: boolean,
+ *   waitingKind: '' | 'permission' | 'question' | 'plan', waitingInput?: string, turnRunning?: boolean,
  *   lastUserAt: number, lastReplyAt: number,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
@@ -657,7 +740,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, message?: string): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
@@ -683,14 +766,20 @@
  *   clearGoal?(): Promise<boolean>,
  *   parent?(): { id: string, title: string } | null,
  *   readOnly?(): string,
+ *   queued?(): Array<{ messageId: string, text: string, attachments: Attachment[] }> | Promise<Array<{ messageId: string, text: string, attachments: Attachment[] }>>,
+ *   takeBack?(messageId: string): Promise<boolean>,
+ *   sendNow?(messageId: string): Promise<boolean>,
+ *   queueActions?(): { takeBack: boolean, sendNow: boolean },
  *   dispose(): void
  * }} Conversation
  */
 
 const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
+/* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
+const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);
 
 class EngineError extends Error {
   /* code: 'notFound' (no such program or engine), 'elsewhere' (another process runs the conversation), 'unsupported',
@@ -708,4 +797,4 @@ class EngineError extends Error {
   }
 }
 
-module.exports = { ENGINE_IDS, STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS, EngineError };
+module.exports = { ENGINE_IDS, STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS, REWIND_MODES, EngineError };

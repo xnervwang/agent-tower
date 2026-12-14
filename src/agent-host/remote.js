@@ -61,7 +61,7 @@ function statusLine(text) {
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
 const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
-const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
+const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
 
 function modelValue(m) {
@@ -363,6 +363,7 @@ function connectHost(options = {}) {
       get status() { return p.snap.status || 'idle'; },
       get waitingTool() { return String(p.snap.waitingTool || ''); },
       get waitingKind() { return String(p.snap.waitingKind || ''); },
+      get waitingInput() { return String(p.snap.waitingInput || ''); },
       /* As the engine's conversation has it; undefined where it has none. */
       get turnRunning() { return typeof p.snap.turnRunning === 'boolean' ? p.snap.turnRunning : undefined; },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
@@ -435,13 +436,16 @@ function connectHost(options = {}) {
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
       /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result; a string, or
-         { message } as the page hands it over. */
+         { message, input } as the page hands it over, `input` being the call's input as an allow changes it (a part of
+         an edit accepted). */
       respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
         const said = message && typeof message === 'object' ? message.message : message;
         const words = typeof said === 'string' && said.trim() ? { message: said } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        const given = message && typeof message === 'object' ? message.input : null;
+        const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -455,6 +459,9 @@ function connectHost(options = {}) {
         await p.live();
         return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* Starts the conversation's program before its first message, where its engine's conversation can (the snap's
+         `starts`). */
+      ...(p.snap.starts ? { async start() { await p.live(); await c.request('start', { key: p.key }); } } : {}),
       /* Stops one item of what the conversation left running, where its engine's conversation can (the snap's `stops`):
          { ok, said }. */
       ...(p.snap.stops ? { async stopBackground(id) {
@@ -462,6 +469,27 @@ function connectHost(options = {}) {
         const r = await c.request('stopBackground', { key: p.key, id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
         return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
       } } : {}),
+      /* The messages its program keeps queued, which it can take back or send at once, where its engine's conversation
+         can (the snap's `takesBack`); queueActions() says what the program lets it do as the latest snap has it. */
+      ...(p.snap.takesBack ? {
+        async queued() {
+          await p.live();
+          const r = await c.request('queued', { key: p.key }).catch(() => []);
+          return Array.isArray(r) ? r : [];
+        },
+        queueActions() {
+          const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true };
+        },
+        async takeBack(messageId) {
+          await p.live();
+          return (await c.request('takeBack', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+        async sendNow(messageId) {
+          await p.live();
+          return (await c.request('sendNow', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+      } : {}),
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
@@ -620,7 +648,7 @@ function connectHost(options = {}) {
         if (!r || !Array.isArray(r.store)) return null;
         return Object.fromEntries(r.store.map((k) => [k, (...a) => request('store', { name: k, args: plain(a) })]));
       }
-      if (name === 'forkSession' || name === 'forkBefore') { if (r && r.id) { const src = owner.get(String(args[0])); if (src) owner.set(r.id, src); } }
+      if (name === 'forkSession' || name === 'forkBefore' || name === 'rewindCommit') { if (r && r.id) { const src = owner.get(String(args[0])); if (src) owner.set(r.id, src); } }
       return r;
     };
   }
@@ -683,6 +711,9 @@ function connectHost(options = {}) {
       canFork: () => caps().canFork === true,
       canForkBefore: () => caps().canForkBefore === true,
       canRewind: () => caps().canRewind === true,
+      /* The host's answer when its engine has rewindModes (meta's caps say so; a host of an earlier build lists no such
+         call), else what canRewind() implies. */
+      rewindModes: (id) => (caps().rewindModes === true ? backend.rewindModes(id) : caps().canRewind === true ? ['conversation'] : []),
       isChild: backend.isChild,
       info: backend.info,
       accountInfo: (sessionId) => accountView(eid).get(sessionId),

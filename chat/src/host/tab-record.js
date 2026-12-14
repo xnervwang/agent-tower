@@ -102,10 +102,11 @@ function createTabRecord(deps) {
 
   return {
     atStart,
-    /* Opens the tabs VS Code dropped, then starts writing this window's record. Resolves with the sessions opened. */
-    async restore() {
+    /* Opens the tabs VS Code dropped, then starts writing this window's record. Resolves with the sessions opened. With
+       `reopen` false (agentTower.chat.reopenDroppedTabs off) it opens none and only starts the record. */
+    async restore({ reopen = true } = {}) {
       if (disposed) return [];
-      const lost = dropped(atStart, { open: now().map((t) => t.sessionId), shown: deps.shown, elsewhere: deps.elsewhere, skip: deps.skip });
+      const lost = reopen === false ? [] : dropped(atStart, { open: now().map((t) => t.sessionId), shown: deps.shown, elsewhere: deps.elsewhere, skip: deps.skip });
       const opened = [];
       for (const t of lost) {
         if (disposed) break;

@@ -95,5 +95,8 @@ test('/fork is offered with words, sends them in the copy, and the rewind says t
   assert.match(send, /if \(!f \|\| !f\.opened \|\| !text\) return/);
   assert.match(send, /deliverHere\(f\.id, text\);/, 'the words go to the copy as its first message');
   assert.match(send, /chat\.compose\(\{ draft: text \}\)/, 'a copy whose page is late gets them in its box');
-  assert.match(src, /rewinding\.confirmation\(backend\.engineOf\(id\) && backend\.engineOf\(id\) !== 'opencode' \? \{ \.\.\.staged, conversationOnly: true \} : staged\)/);
+  /* An engine without rewindModes() rewinds the conversation alone (the router's ['conversation']), and its confirmation
+     says so. */
+  assert.match(src, /const mode = modes\[0\] \|\| 'conversation';/);
+  assert.match(src, /rewinding\.confirmation\(mode === 'conversation' \? \{ \.\.\.staged, conversationOnly: true \} : staged\)/);
 });

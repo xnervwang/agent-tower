@@ -172,3 +172,22 @@ test('a synthetic message without an origin is still left out', () => {
   ]);
   assert.deepEqual(s.items, []);
 });
+
+test('a turn a scheduled prompt, another conversation or a subagent\'s report began ends without a chime; one a task\'s end began chimes', () => {
+  const C = require('../../media/composer.js');
+  for (const origin of ['scheduled', 'peer', 'subagent-report']) {
+    const s = run('claude', [{ type: 'turnStart', turnId: 't1', unsolicited: true, origin }, { type: 'text', delta: 'done' }]);
+    assert.equal(vm.head(s).byMessage, true, `${origin}: before any message comes`);
+    const was = vm.head(s);
+    const ended = vm.head(vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'endTurn' }, T0 + 60000));
+    assert.equal(C.chimeKind(was, ended), null, `${origin}: no chime`);
+  }
+  const task = run('claude', [{ type: 'turnStart', turnId: 't1', unsolicited: true, origin: 'task-notification' }, { type: 'text', delta: 'done' }]);
+  const ended = vm.head(vm.reduce(task, { type: 'turnEnd', turnId: 't1', reason: 'endTurn' }, T0 + 60000));
+  assert.equal(C.chimeKind(vm.head(task), ended), 'done', "a background task's end carries on the user's work");
+  const report = run('claude', [{ type: 'turnStart', turnId: 't1', unsolicited: true }, { type: 'userMessage', synthetic: true, origin: 'subagent-report', text: 'All tests pass.', from: 'tests' }]);
+  assert.equal(vm.head(report).byMessage, true, 'a report that comes into a turn of the agent\'s own makes it the report\'s');
+  const users = run('claude', [{ type: 'turnStart', turnId: 't1' }, { type: 'userMessage', text: 'go' },
+    { type: 'userMessage', synthetic: true, origin: 'subagent-report', text: 'All tests pass.', from: 'tests' }]);
+  assert.equal(vm.head(users).byMessage, false, "a report that comes into the user's turn leaves it the user's");
+});

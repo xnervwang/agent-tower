@@ -39,6 +39,7 @@ const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
 const codexSettings = require('./codex-settings');
+const codexStrays = require('./codex-strays');
 const { DOWNLOAD, RETRY } = require('./work-plan');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
@@ -55,8 +56,10 @@ const EVERY_MS = 10 * 60 * 1000;
 const TRUST_ROUNDS = 3;
 const HOOKS_SCHEME = 'agenttower-codex-hooks';
 const HOOKS_TITLE = 'Work plan hooks';
-const GO = 'Trust Them';
-const SHOW = 'Show the Hooks';
+const GO = 'Trust them';
+const SHOW = 'Show the hooks';
+/* The trust dialog's way to Codex Settings, where the hooks can be trusted too. */
+const SETTINGS = 'Open Codex settings';
 
 const WITHOUT_PYTHON = 'Until then the plugin is in Codex without its hooks, MCP server and skill, so nothing writes a work plan.';
 const NOT_TRUSTED = Object.freeze({ title: 'Codex does not run the work plan hooks yet', description: 'click to trust them',
@@ -259,6 +262,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { st = await e.pluginStatus({ python }); } catch (err) { problems.install = notInstalled('Reading what Codex holds of the plugin', msgOf(err)); return; }
     if (disposed) return;
     if (st && st.home) codexHome = st.home;
+    if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say });
     const loadedHere = st && st.load === 'loaded';
     if (st && Array.isArray(st.others) && st.others.length) { holdBack(st.others, loadedHere); return; }
     others = [];
@@ -349,11 +353,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         : `: ${mod} changed since you last trusted them, and ${n - mod} ${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
       const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
         + `its sandbox. Choose "${SHOW}" to review ${n === 1 ? 'its command' : 'their commands'}.`;
-      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: true, detail }, GO, SHOW);
+      let pick = await ask('warning', 'Trust the work plan hooks in Codex?', { modal: true, detail }, GO, SHOW, SETTINGS);
       if (pick === SHOW) {
         await showHooks(hooks).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`));
-        pick = await ask('warning', `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO);
+        pick = await ask('warning', `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO, SETTINGS);
       }
+      if (pick === SETTINGS) Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`)).catch((err) => say(`opening Codex Settings failed: ${msgOf(err)}`));
       if (pick !== GO) { problems.trust = NOT_TRUSTED; note(); return false; }
       if (!writable()) { if (command && blocked()) tell(problems.others.detail); return false; }
       const shown = hooks.map((h) => ({ key: h.key, currentHash: h.currentHash }));

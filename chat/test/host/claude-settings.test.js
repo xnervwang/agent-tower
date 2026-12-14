@@ -1,0 +1,133 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Whether a Claude Code conversation is told when work it left running outside its program has news
+ * (src/host/claude-settings.js claudeSettings(), the Claude engine's ctx.claudeSettings()): the token mode's
+ * detached-command notices, and agentTower.chat.claude.detachedEndNotices in Custom; how the conversation host keeps
+ * the window's value (src/agent-host/context.js); and Show Status's line for Claude Code conversations. And what new
+ * conversations start with: the permission mode the setting names or the one picked last, whether Bypass permissions
+ * is allowed, and Thinking as last switched.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { claudeSettings, affects, KEYS } = require('../../src/host/claude-settings');
+const tokenMode = require('../../src/shared/token-mode');
+const { pack, createContexts } = require('../../../src/agent-host/context');
+const { claudeLine } = require('../../../src/token-choice');
+
+const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf8'));
+
+function vscodeWith(config, trusted = true) {
+  return {
+    workspace: {
+      isTrusted: trusted,
+      getConfiguration: (section) => ({ get: (name, fallback) => { const k = `${section}.${name}`; return k in config ? config[k] : fallback; } }),
+    },
+  };
+}
+
+test('the notices run as the token mode says, and in Custom as the setting says; never in Restricted Mode', () => {
+  const on = (config, trusted) => claudeSettings(vscodeWith(config, trusted)).detachedEndNotices;
+  assert.deepEqual(['interface', 'essential', 'all', 'custom'].map((m) => on({ 'agentTower.tokenMode': m, [KEYS.detachedEndNotices]: true })), [false, false, true, true]);
+  assert.equal(on({ 'agentTower.tokenMode': 'all', [KEYS.detachedEndNotices]: false }), true, 'outside Custom the mode decides');
+  assert.equal(on({ 'agentTower.tokenMode': 'custom', [KEYS.detachedEndNotices]: false }), false, 'in Custom the setting does');
+  assert.equal(on({}), true, 'nothing set: All features');
+  assert.equal(on({}, false), false, 'not in Restricted Mode');
+  assert.ok(tokenMode.switchOf(KEYS.detachedEndNotices), 'the setting is one of the token mode\'s switches');
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
+  const s = props[KEYS.detachedEndNotices];
+  assert.deepEqual([s.type, s.default, s.scope, s.markdownDescription.endsWith(tokenMode.ONLY_IN_CUSTOM)], ['boolean', true, 'application', true]);
+});
+
+test('a change of the setting or of the token mode may change them, another setting does not', () => {
+  const e = (k) => ({ affectsConfiguration: (x) => x === k });
+  assert.deepEqual([affects(e(KEYS.detachedEndNotices)), affects(e('agentTower.tokenMode')), affects(e('agentTower.chat.workPlan')), affects(null)], [true, true, false, false]);
+});
+
+test('the window gives the Claude engine its settings, and the conversation host keeps those of the latest configure', () => {
+  assert.match(INDEX, /claude: \{ \.\.\.engineContext\('claude', 'Claude Code'\), claudeSettings: \(\) => claudeSettings\(vscode, context\.globalState\), onDidChangeSettings: \(fn\) => onDidChangeClaudeSettings\(vscode, fn\) \},/);
+  let value = { detachedEndNotices: false };
+  const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
+  assert.deepEqual(pack(window).claude.claudeSettings, { detachedEndNotices: false });
+  const host = createContexts({});
+  host.update({ engines: pack(window) });
+  assert.deepEqual(host.contexts().claude.claudeSettings(), { detachedEndNotices: false });
+  value = { detachedEndNotices: true };
+  host.update({ engines: pack(window) });
+  assert.deepEqual(host.contexts().claude.claudeSettings(), { detachedEndNotices: true }, 'a later configure replaces them');
+  const broken = pack({ claude: { channels: () => [], claudeSettings: () => { throw new Error('x'); } } });
+  assert.equal(broken.claude.claudeSettings, null, 'a window that cannot say sends none');
+});
+
+test('Show Status names what reaches Claude Code conversations', () => {
+  const head = 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; ';
+  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'essential' })),
+    `${head}work plan on, time-zone note on, conversation brief off, notices when a detached command stops off`);
+  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'custom', 'agentTower.chat.tellClaudeYourTimeZone': false, [KEYS.detachedEndNotices]: false })),
+    `${head}work plan on, time-zone note off, conversation brief on, notices when a detached command stops off`);
+  assert.equal(claudeLine(vscodeWith({ 'agentTower.tokenMode': 'interface' })),
+    `${head}work plan off, time-zone note off, conversation brief off, notices when a detached command stops off`);
+});
+
+/* A globalState stand-in. */
+function memoOf(values = {}) {
+  const v = { ...values };
+  return { v, get: (k) => v[k], update: async (k, x) => { v[k] = x; } };
+}
+
+test('new conversations start in the mode the setting names, or the one picked last; Bypass only while it is allowed', () => {
+  const { MEMO } = require('../../src/host/claude-settings');
+  const read = (config, values, trusted) => { const s = claudeSettings(vscodeWith(config, trusted), memoOf(values)); return [s.initialPermissionMode, s.allowDangerouslySkipPermissions]; };
+  assert.deepEqual(read({}, {}), ['', false], 'nothing set and nothing picked: the program\'s own default');
+  assert.deepEqual(read({}, { [MEMO.lastMode]: 'acceptEdits' }), ['acceptEdits', false], 'last used');
+  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'plan' }, { [MEMO.lastMode]: 'acceptEdits' }), ['plan', false], 'the setting over the last one used');
+  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'manual' }, {}), ['manual', false]);
+  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'nap' }, { [MEMO.lastMode]: 'plan' }), ['', false], 'neither a value it does not take nor a remembered plan');
+  assert.deepEqual(read({ [KEYS.initialPermissionMode]: 'bypassPermissions', [KEYS.allowDangerouslySkipPermissions]: true }, {}), ['bypassPermissions', true]);
+  assert.deepEqual(read({ [KEYS.allowDangerouslySkipPermissions]: true }, {}, false), ['', false], 'never in Restricted Mode');
+  assert.equal(claudeSettings(vscodeWith({})).initialPermissionMode, '', 'with no memo, no mode used last');
+});
+
+test('Thinking and the mode picked in a conversation are kept for the next ones, and the window sends its settings again', async () => {
+  const { noteChoice, onDidChangeSettings, MEMO } = require('../../src/host/claude-settings');
+  const memo = memoOf();
+  const vs = { workspace: { ...vscodeWith({}).workspace, onDidChangeConfiguration: () => ({ dispose() {} }) } };
+  let told = 0;
+  const sub = onDidChangeSettings(vs, () => { told++; });
+  try {
+    assert.equal(claudeSettings(vscodeWith({}), memo).thinkingLevel, 'default_on', 'on until turned off, as in Claude Code');
+    assert.equal(await noteChoice(memo, 'thinking', 'off'), true);
+    assert.equal(claudeSettings(vscodeWith({}), memo).thinkingLevel, 'off');
+    assert.equal(await noteChoice(memo, 'thinking', 'off'), false, 'the same again changes nothing');
+    assert.equal(await noteChoice(memo, 'mode', 'auto'), true);
+    assert.equal(await noteChoice(memo, 'mode', 'plan'), false, 'Plan is not kept as the one used last');
+    assert.equal(await noteChoice(memo, 'mode', 'bypassPermissions'), false, 'nor Bypass permissions');
+    assert.equal(await noteChoice(memo, 'ultracode', 'on'), false, 'Ultracode is for its conversation only');
+    assert.deepEqual([memo.v[MEMO.thinkingLevel], memo.v[MEMO.lastMode], told], ['off', 'auto', 2], 'and the window is told of each change');
+    assert.equal(await noteChoice(null, 'thinking', 'on'), false);
+  } finally { sub.dispose(); }
+  await noteChoice(memo, 'thinking', 'on');
+  assert.equal(told, 2, 'a listener disposed hears no more');
+});
+
+test('the two settings are Claude Code\'s own, machine-wide, and a change of either may change what the engine is given', () => {
+  const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
+  const mode = props[KEYS.initialPermissionMode];
+  const allow = props[KEYS.allowDangerouslySkipPermissions];
+  assert.deepEqual([mode.type, mode.scope, mode.default, mode.enum, mode.enumItemLabels], ['string', 'machine', '', ['', 'manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default'], ['last used']]);
+  assert.equal(mode.enumDescriptions.length, mode.enum.length);
+  assert.match(mode.enumDescriptions[0], /^The mode you picked last, except Plan and Bypass permissions\./);
+  assert.match(mode.markdownDescription, /`default` is the same as `manual`, not Auto\./);
+  assert.deepEqual([allow.type, allow.scope, allow.default], ['boolean', 'machine', false]);
+  assert.match(allow.description, /Use it only in a sandbox with no internet access\.$/);
+  const e = (k) => ({ affectsConfiguration: (x) => x === k });
+  assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(KEYS.allowDangerouslySkipPermissions))], [true, true]);
+  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value\)\)/,
+    'a Claude Code conversation\'s choices are noted once its program took them');
+});

@@ -122,6 +122,33 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   eq([fake.answers.length, seen2.map((e) => e.type).join(' ')], [1, 'permissionSettled text turnEnd'], 'the engine gets the answer once, and the turn ends in the window that answered');
   eq(c2.respondPermission(permission.requestId, 'deny'), false, 'a request already answered is not answered again');
 
+  /* A window starts a conversation's program before its first message where the engine's conversation can. */
+  {
+    const before = fake.live.get(c2.id).started;
+    eq(typeof c2.start, 'function', "the window's conversation offers start() where the engine's has it");
+    await c2.start();
+    eq(fake.live.get(c2.id).started - before, 1, "and start() reaches the engine's conversation in the host");
+  }
+
+  /* A plan to review is said as one, in the window's fields, in state.json and in the host's list. */
+  {
+    const seenP = [];
+    const offP = c2.on((ev) => seenP.push(ev));
+    const planned = c2.send('askplan');
+    const asking = await until(() => seenP.find((e) => e.type === 'permission'));
+    await until(() => c2.waitingKind === 'plan', 2000);
+    const rowP = await until(() => { try { const s = JSON.parse(fs.readFileSync(stateFile, 'utf8')); const r = s.conversations[`opencode:${c2.id}`]; return r && r.state === 'waiting' && r.waitingFor && r.waitingFor.tool === 'ExitPlanMode' ? r : null; } catch (_) { return null; } }, 3000);
+    const api = host.moduleApi();
+    const listed = api.conversations().find((r) => r.id === c2.id);
+    const tabled = api.sessions().find((r) => r.sessionId === c2.id);
+    eq([c2.status, c2.waitingKind, rowP && rowP.waitingFor, listed && listed.waitingFor, tabled && tabled.waitingFor],
+      ['waiting', 'plan', { kind: 'plan', tool: 'ExitPlanMode' }, { kind: 'plan', tool: 'ExitPlanMode' }, { kind: 'plan' }],
+      'a conversation that waits for its plan to be reviewed says so through the host, not as a permission');
+    c2.respondPermission(asking.requestId, 'allowOnce');
+    await planned;
+    offP();
+  }
+
   /* The connection drops in the middle of a reply: the window connects again and gets the rest, nothing twice. */
   {
     const seen = [];

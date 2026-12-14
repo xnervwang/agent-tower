@@ -1,0 +1,131 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Tests for the messages Claude Code's program keeps queued while a turn runs, as Claude Code's own page has them: the
+ * view model takes them from the panel (ui.claudeQueue) in place of the page's own copy; the panel reads them with
+ * queued() at each of the engine's `queue` events and takes Remove from queue, Edit and Send now to takeBack() and
+ * sendNow(); the page draws them as your message's box with Queued and the three buttons. The events are made up in
+ * the engine's shapes.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+
+test('the program\'s queue takes the place of the page\'s own copy of each message it holds', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 });
+  s = vm.reduce(s, { type: 'ui.queued', text: 'second' });
+  s = vm.reduce(s, { type: 'ui.queued', text: 'third' });
+  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['second', 'third']);
+  assert.equal(vm.head(s).claudeQueue, null);
+  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [{ id: 'u1', text: 'second' }, { id: 'u2', text: '', attachments: [{ kind: 'image', name: 'a.png' }] }, { text: 'no id' }], sendNow: true });
+  assert.deepEqual(vm.head(s).claudeQueue, { items: [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: '', typed: true, attachments: [{ kind: 'image', name: 'a.png' }] }], sendNow: true });
+  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['third'], 'the one the program holds is drawn once, as the program\'s');
+  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [] });
+  assert.equal(vm.head(s).claudeQueue, null, 'none left, nothing to draw');
+  assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['third'], 'and the copy it took does not come back');
+});
+
+test('a supervisor\'s queued message is drawn by its words and offers no Edit', () => {
+  const text = '[Supervisor: Night desk (agenttower-chat:7f00)] Look at the failing test.';
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduce(s, { type: 'ui.claudeQueue', items: [{ id: 'u1', text }] });
+  const it = vm.head(s).claudeQueue.items[0];
+  if (vm.supervisorOf(text)) assert.deepEqual([it.text, it.typed], [vm.supervisorOf(text).body, false]);
+  else assert.equal(it.typed, true);
+});
+
+function setup(conversation) {
+  const vscode = createFakeVscode();
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {} });
+  panel.fromPage({ type: 'ready' });
+  return { vscode, panel, chat };
+}
+
+function queueing(over = {}) {
+  const c = createFakeConversation({ turns: [] });
+  c.engine = 'claude';
+  const held = [{ messageId: 'u1', text: 'second', attachments: [] }, { messageId: 'u2', text: 'third', attachments: [] }];
+  const calls = [];
+  Object.assign(c, {
+    held,
+    calls,
+    queued: async () => { calls.push(['queued']); return held.slice(); },
+    queueActions: () => ({ takeBack: true, sendNow: true }),
+    takeBack: async (id) => { calls.push(['takeBack', id]); const i = held.findIndex((x) => x.messageId === id); if (i < 0) return false; held.splice(i, 1); return true; },
+    sendNow: async (id) => { calls.push(['sendNow', id]); return id === 'u2'; },
+  }, over);
+  return c;
+}
+
+test('the panel reads the queue at each queue event and takes the three buttons to the program', async () => {
+  const conversation = queueing();
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'queue', messageIds: ['u1', 'u2'] });
+    await settle(40);
+    const last = () => panel.posted.filter((m) => m.head).pop().head;
+    assert.deepEqual(last().claudeQueue, { items: [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: 'third', typed: true }], sendNow: true });
+    panel.fromPage({ type: 'claudeQueue', action: 'edit', id: 'u1' });
+    await settle(40);
+    assert.deepEqual(conversation.calls.filter((c) => c[0] !== 'queued'), [['takeBack', 'u1']]);
+    const { type, refs, draft } = posted(panel, 'compose').pop();
+    assert.deepEqual({ type, refs, draft }, { type: 'compose', refs: [], draft: 'second' }, 'Edit puts its words into the message box');
+    assert.equal(posted(panel, 'claudeQueueSettled').pop().id, 'u1');
+    assert.deepEqual(last().claudeQueue.items.map((x) => x.id), ['u2'], 'and the queue is read again');
+    panel.fromPage({ type: 'claudeQueue', action: 'remove', id: 'u9' });
+    await settle(40);
+    assert.equal(posted(panel, 'note').pop().text, 'Claude Code has already started on that message.', 'too late to take it back');
+    panel.fromPage({ type: 'claudeQueue', action: 'send', id: 'u2' });
+    await settle(40);
+    assert.deepEqual(conversation.calls.filter((c) => c[0] === 'sendNow'), [['sendNow', 'u2']]);
+    const notes = posted(panel, 'note').length;
+    panel.fromPage({ type: 'claudeQueue', action: 'nap', id: 'u2' });
+    await settle(40);
+    assert.equal(posted(panel, 'note').length, notes, 'another action does nothing');
+  } finally { chat.dispose(); }
+});
+
+test('a conversation whose program keeps no such queue reads none and takes no button to it', async () => {
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  const { panel, chat } = setup(conversation);
+  try {
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'queue', messageIds: ['u1'] });
+    panel.fromPage({ type: 'claudeQueue', action: 'remove', id: 'u1' });
+    await settle(40);
+    assert.equal(chat.state.claudeQueue, null);
+    assert.equal(posted(panel, 'claudeQueueSettled').length, 0);
+  } finally { chat.dispose(); }
+});
+
+test('the page draws each queued message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
+  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", '`${label}. Claude may stop what it’s doing.`',
+    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", "el('div', 'msg user queued-msg')", "el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued')",
+    "api.postMessage({ type: 'claudeQueue', action, id: it.id })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
+    'if (q.sendNow && i === q.items.length - 1) {', "m.type === 'claudeQueueSettled'"]) {
+    assert.ok(PAGE.includes(words), words);
+  }
+  assert.match(CSS, /\.queued-msg:hover \.queued-actions, \.queued-actions:focus-within \{\n\s*opacity: 1;/);
+  assert.match(CSS, /\.queued-msg\[data-can-change\]:hover \.queued-state/);
+  assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
+  assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
+});

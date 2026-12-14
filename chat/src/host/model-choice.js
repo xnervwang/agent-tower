@@ -53,6 +53,7 @@ function withModelChoice(inner, deps) {
     get title() { return inner.title; },
     get status() { return inner.status; },
     get waitingTool() { return inner.waitingTool; },
+    get waitingInput() { return inner.waitingInput; },
     get waitingKind() { return inner.waitingKind || ''; },
     get turnRunning() { return inner.turnRunning; },
     get lastUserAt() { return inner.lastUserAt; },
@@ -97,10 +98,12 @@ function withModelChoice(inner, deps) {
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
     /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
-       The page hands it over as { message }; the conversation gets the string. */
+       The page hands it over as { message }; the conversation gets the string, or { message, input } when an allow
+       changes the call's input (a part of an edit accepted). */
     respond(requestId, decision, message) {
       const words = message && typeof message === 'object' ? message.message : message;
-      const more = typeof words === 'string' ? [words] : [];
+      const input = message && typeof message === 'object' && message.input && typeof message.input === 'object' && !Array.isArray(message.input) ? message.input : null;
+      const more = input ? [{ ...(typeof words === 'string' ? { message: words } : {}), input }] : typeof words === 'string' ? [words] : [];
       if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
@@ -125,11 +128,16 @@ function withModelChoice(inner, deps) {
      its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, Persistent mode, stopping every command it left running, and the actions automatic review denied and
-     approving one for a retry. Absent when the engine's conversation has none. */
+     approving one for a retry; Claude Code's session changes, prompt cache, Status, Sandbox and Skills dialogs and auto
+     mode's offer and cards (src/engines/claude/extras.js); its taking a queued message back or sending it at once.
+     Absent when the engine's conversation has none. */
+  /* A Claude Code conversation's program, started before the first message (its start()). */
+  if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
     'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
-    'approveDenied']) {
+    'approveDenied', 'sessionChanges', 'readSessionChanges', 'sessionChangeText', 'promptCache', 'statusInfo', 'sandboxInfo', 'skillsInfo',
+    'autoMode', 'answerAutoDefault', 'respondDialog', 'takeBack', 'sendNow', 'queueActions']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
   return facade;

@@ -130,12 +130,12 @@ function createSetModel(deps) {
     if (!newModel && effort && !effortNow(before)) {
       return answer('refused', before.efforts.length ? `${shown} takes ${before.efforts.join(', ')}, not ${effort}` : `${agent} offers no effort for ${shown}`, { ...before, label: picked ? nameOf(picked) : '' }, from);
     }
-    let note = '', pending = '';
+    let note = '', pending = '', set = '';
     try {
       if (newModel) await conv.setModel(picked);
       if (effort) {
         const cur = deps.files.currentOf(conv);
-        if (effortNow(cur) && cur.effort !== effort && (!newModel || !running)) await conv.setOption('effort', effort);
+        if (effortNow(cur) && cur.effort !== effort && (!newModel || !running)) { await conv.setOption('effort', effort); set = effort; }
         else if (newModel && running && typeof conv.preferEffort === 'function') {
           conv.preferEffort(effort);
           pending = effort;
@@ -147,8 +147,9 @@ function createSetModel(deps) {
       return answer('failed', String((e && e.message) || e), { ...before, label: '' }, from);
     }
     /* While a turn runs, the options read now are still the old model's: the effort asked for is the one the next
-       message takes with the new model. */
-    const over = pending ? { effort: pending } : null;
+       message takes with the new model. An effort just set is the one asked for, though what the conversation reports
+       may not have caught up yet, as for one that runs in the conversation host. */
+    const over = pending ? { effort: pending } : set ? { effort: set } : null;
     const after = Object.assign(deps.files.currentOf(conv), over);
     const label = picked ? nameOf(picked) : '';
     const rec = { model: after.model, effort: after.effort, label: label || after.model };
@@ -179,7 +180,13 @@ function createSetModel(deps) {
     return answer('set', 'no window shows the conversation; it uses this from when it opens', rec, from);
   }
 
-  return { setModel, told: (id, change, rec, title) => tell(id, { key: change.by, title: change.byTitle }, rec, title) };
+  /* A change made while no window showed the conversation, told by the window that shows it now (model-file.js). */
+  function told(id, change, rec, title) {
+    tell(id, { key: change.by, title: change.byTitle }, rec, title);
+    log(`${id} uses ${rec.model}${rec.effort ? `, effort ${rec.effort}` : ''}, as the supervisor ${change.byTitle || change.by} asked while no window showed it`);
+  }
+
+  return { setModel, told };
 }
 
 module.exports = { createSetModel, noticeText, languageOf };

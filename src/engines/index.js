@@ -6,24 +6,36 @@
 /*
  * The engines (src/engines/contract.js) behind one backend for the chat pages. Each conversation belongs to one
  * engine, which the router learns from the lists, when it creates the conversation, or by calling each engine's
- * owns(); an id none of them owns is OpenCode's. A model id `claude/<model>` or `codex/<model>` belongs to that
- * engine, any other to OpenCode. When one engine fails to list, the lists of the others are still returned.
+ * owns(); an id none of them owns goes to the engine whose ids have its shape (SHAPES: Codex's thread ids), so that it
+ * is the one to say why it cannot open it, and any other to OpenCode. A model id `claude/<model>` or `codex/<model>`
+ * belongs to that engine, any other to OpenCode. When one engine fails to list, the lists of the others are still
+ * returned.
  *
  * createBackend({ engines, log, onListError, loadEngine }):
  *   engines        { opencode?, claude?, codex? }: the EngineContext of each engine to load
  *   onListError(engineId, error)   called when an engine fails to list its conversations or models
  *   loadEngine     test seam: (id) => module, in place of require
  */
-const { ENGINE_IDS, EngineError } = require('./contract');
+const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 
 const MODULES = { opencode: './opencode', claude: './claude', codex: './codex' };
 const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
 const PREFIXED = ['claude', 'codex'];
+/* The ids of an engine no other engine's ids look like: Codex names its threads with time-ordered UUIDs (version 7),
+   where Claude Code's session ids are random ones (version 4) and OpenCode's start with ses_. An id Codex does not know
+   (its owns() answers no for one it has no record of) then still reaches Codex, which says it has no record of it. */
+const SHAPES = Object.freeze({ codex: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i });
 
 function engineOfModel(model) {
   const id = String((model && typeof model === 'object' ? model.id : model) || '');
   const head = id.split('/')[0];
   return id.includes('/') && PREFIXED.includes(head) ? head : 'opencode';
+}
+
+/* The modes of a rewindModes() answer that are known, each once, in REWIND_MODES's order. */
+function rewindModesOf(list) {
+  const got = new Set(Array.isArray(list) ? list.filter((m) => typeof m === 'string') : []);
+  return REWIND_MODES.filter((m) => got.has(m));
 }
 
 function bare(model) {
@@ -65,6 +77,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       try { yes = typeof e.owns === 'function' && (await e.owns(id)) === true; } catch (_) { yes = false; }
       if (yes) { owner.set(id, eid); return eid; }
     }
+    const shaped = [...loaded.keys()].filter((eid) => eid !== fallback && SHAPES[eid] && SHAPES[eid].test(String(id || '')));
+    if (shaped.length === 1) { owner.set(id, shaped[0]); return shaped[0]; }
     return fallback;
   }
 
@@ -154,9 +168,25 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     renameSession: (id, title) => routed(id, 'renameSession', title),
     deleteSession: (id) => routed(id, 'deleteSession'),
     forkSession: async (id) => tag(await whose(id), await routed(id, 'forkSession')),
-    forkBefore: async (id, messageId) => tag(await whose(id), await routed(id, 'forkBefore', messageId)),
-    rewindStage: (id, messageId) => routed(id, 'rewindStage', messageId),
-    rewindCommit: (id) => routed(id, 'rewindCommit'),
+    /* `opts` ({ code }) goes to the engine only when given, as an engine without the option takes two arguments. */
+    forkBefore: async (id, messageId, opts) => tag(await whose(id), await (opts ? routed(id, 'forkBefore', messageId, opts) : routed(id, 'forkBefore', messageId))),
+    /* What a rewind of `id` can take back (contract.js rewindModes): the engine's answer, or ['conversation'] from an
+       engine that can rewind but does not say, [] from one that cannot. */
+    rewindModes: async (id) => {
+      const e = loaded.get(await whose(id));
+      if (!e) return [];
+      if (typeof e.rewindModes === 'function') return rewindModesOf(await e.rewindModes(id));
+      const can = typeof e.canRewind === 'function' ? e.canRewind() === true : typeof e.rewindStage === 'function';
+      return can ? ['conversation'] : [];
+    },
+    rewindStage: (id, messageId, opts) => (opts ? routed(id, 'rewindStage', messageId, opts) : routed(id, 'rewindStage', messageId)),
+    /* Resolves what the engine's commit does: undefined, or the conversation it goes on in, which is then the same
+       engine's. */
+    rewindCommit: async (id) => {
+      const r = await routed(id, 'rewindCommit');
+      if (r && typeof r === 'object' && typeof r.id === 'string' && r.id) tag(await whose(id), r);
+      return r;
+    },
     rewindClear: (id) => routed(id, 'rewindClear'),
     userMessages: (id) => routed(id, 'userMessages'),
     /* Keeps a supervisor's model and effort for a conversation no window has open; false when its engine cannot. */
@@ -210,4 +240,4 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   };
 }
 
-module.exports = { createBackend, engineOfModel, bare };
+module.exports = { createBackend, engineOfModel, bare, rewindModesOf };

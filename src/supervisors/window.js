@@ -183,12 +183,14 @@ function create(deps) {
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
       sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
+    /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
+    const tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
     const tick = async () => {
       if (!svc || closed) return;
       const was = hostKeeps;
       /* What this window took and had not started goes back for the host to take. */
       if (readHost() && !was) svc.release();
-      if (hostKeeps) svc.refresh();
+      if (hostKeeps) { svc.refresh(); if (tableMoved() && typeof host.stewardsMoved === 'function') host.stewardsMoved(); }
       else { try { await svc.pass(); } catch (e) { say(`supervisors: ${(e && e.message) || e}`); } }
       try { publish(); } catch (_) { /* written next pass */ }
       if (view) view.paint();

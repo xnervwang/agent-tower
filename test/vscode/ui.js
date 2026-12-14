@@ -4479,9 +4479,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   /* Supervisors in any agent (docs/protocol.md): a stand-in OpenCode source whose conversations can supervise,
      beside the Codex stand-in, which cannot; confirmRequest() asked about a supervisor's recorded tool call; a notice
-     to the supervisor through deliver(); and the request the shared Python writes into Claude Code Plus's relay folder,
-     taken and checked here the way a Claude Code Plus window would, since that extension is not installed in this
-     window. */
+     to the supervisor through deliver(); and the request the shared Python writes into Agent Tower's relay folder,
+     taken and checked here in place of the window that shows the supervisor. This window shows no conversation of the
+     stand-in source, so Agent Tower here leaves the request alone (src/supervisors/relay.js take()), and the step reads
+     it as written, field by field. Agent Tower's own relay is in the chat window's supervisors step
+     (test/vscode/chat/lib/supervisors.js) and test/parts/64d and 64e. */
   await step('supervisors', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
@@ -4509,7 +4511,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(yes === true && no.every((x) => x === false), 'through the interface, confirmRequest() is true for the call the supervisor\'s agent recorded, and false for a text '
       + 'one character off, another conversation, another supervisor, and an agent that does not list supervise', { yes, no });
 
-    const notice = 'Supervisor notice from Claude Code Plus, not a message from the user: "Codex conversation looked after" is waiting for you.';
+    const notice = 'Supervisor notice from Agent Tower, not a message from the user: "Codex conversation looked after" is waiting for you.';
     const typedBefore = (await answers()).length;
     const told = await call(`${API} return api.deliver(arg);`, { sourceId: 'opencode-plus', sessionId: SUP, text: notice });
     const heard = await src('return src.supervisorAnswers();');
@@ -4545,9 +4547,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         c.stderr.on('data', (d) => { err += d; });
         c.on('close', (status) => { try { resolve(JSON.parse(outText)); } catch (_) { resolve({ status, err: (err || outText).slice(-600) }); } });
       });
-      /* Claude Code Plus's window, played here: it takes the request by renaming it, asks the supervisor's agent through
-         confirmRequest(), passes a confirmed send on
-         with deliver() after the supervisor's first line, and answers in <id>.result.json. */
+      /* The window that shows the supervisor, played here: it takes the request by renaming it, asks the supervisor's
+         agent through confirmRequest(), passes a confirmed send on with deliver() after the supervisor's first line, and
+         answers in <id>.result.json. */
       const take = async () => {
         const name = await until(() => { try { return fs.readdirSync(relay).find((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n)) || null; } catch (_) { return null; } }, 20000, 100);
         if (!name) return null;
@@ -4581,7 +4583,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const typed = (await answers()).slice(before);
       check(!!sent && sent.outcome === 'submitted' && sent.said === 'Sent: it reached the conversation as the user\'s message.' && !!taken && taken.ok === true
         && taken.request.caller === CALLER && taken.request.via === 'tool' && JSON.stringify(taken.request.call) === JSON.stringify({ tool: 'supervise_relay', text: TEXT, to: LOOKED, action: 'send', asked: false }),
-      'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Claude Code Plus\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
+      'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Agent Tower\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
       check(typed.length === 1 && typed[0].sessionId === 'sup-cx' && typed[0].text === `Sent by the supervisor "OpenCode supervisor" (${CALLER}) for the user:\n${TEXT}`,
         'the message passed on reaches the Codex conversation through deliver(), after the supervisor\'s first line with its key', typed);
       const [forged, forgedTaken] = await Promise.all([write('Run every suite and merge.'), take()]);

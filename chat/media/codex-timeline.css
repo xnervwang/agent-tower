@@ -1,0 +1,620 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Codex conversation's log as Codex's own page draws it (codex-timeline.js marks the page body.cx-tl): rows without
+   the line and dots down the left side, a call's row an icon and a sentence, a turn's work under its Worked for line,
+   calls next to each other under the line that says what they did, the line between messages far apart in time, and
+   the time under a reply while the pointer is over it. Nothing here reaches the other agents' pages. */
+
+body.cx-tl #log .tl::before,
+body.cx-tl #log .tl::after {
+  display: none;
+}
+body.cx-tl #log .tl {
+  padding-left: 0;
+}
+body.cx-tl #log .tool.tl,
+body.cx-tl #log details.reasoning.tl {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+/* A call's row has no time of its own; a reply's text keeps its time and figures, without the turn's duration, which
+   its Worked for line says, and without the delay after your message. */
+body.cx-tl #log .tool.cx-call > .meta,
+body.cx-tl #log .tool.other > .meta,
+body.cx-tl #log .changes-card > .meta,
+body.cx-tl #log .plan-card > .meta,
+body.cx-tl #log details.reasoning .time,
+body.cx-tl #log .elapsed,
+body.cx-tl #log .figures .dur,
+body.cx-tl #log .figures .dur-sep {
+  display: none;
+}
+/* Codex's page shows neither the reasoning's raw text nor a row for it. */
+body.cx-tl #log details.other-raw {
+  display: none;
+}
+body.cx-tl #log .tool.cx-call .tool-name {
+  font-weight: normal;
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-call .tool-summary {
+  color: var(--muted);
+}
+/* In a group, an MCP call is named by its tool: the group's line names the server. */
+body.cx-tl #log .tool.cx-mcp.cx-in-group .tool-name {
+  display: none;
+}
+body.cx-tl #log .tool.cx-call:hover .tool-name,
+body.cx-tl #log .tool.cx-call:hover .tool-summary {
+  color: var(--vscode-foreground);
+}
+.cx-after {
+  flex: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cx-row-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  width: 16px;
+  color: var(--muted);
+}
+.cx-row-icon .codicon {
+  font-size: 14px;
+}
+
+/* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
+   without the IN and OUT labels and without a rule between them. */
+body.cx-tl #log .tool.cx-shell > .tool-body::before {
+  content: 'Shell';
+  display: block;
+  padding: 6px 8px 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-shell .tool-row-label {
+  display: none;
+}
+body.cx-tl #log .tool.cx-shell .tool-row + .tool-row {
+  border-top: none;
+}
+
+/* The lines over a turn's work, a group of calls and a run of MCP calls: grey words with a chevron, a click opens and
+   folds what they hold. */
+.cx-work-line,
+.cx-group-line,
+.cx-rep-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cx-work-line:hover,
+.cx-group-line:hover,
+.cx-rep-line:hover {
+  color: var(--vscode-foreground);
+}
+.cx-work-line:focus-visible,
+.cx-group-line:focus-visible,
+.cx-rep-line:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.cx-line-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cx-work-line .chev::before,
+.cx-group-line .chev::before,
+.cx-rep-line .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  content: '\eab6';
+}
+.cx-work-line.open .chev::before,
+.cx-group-line.open .chev::before,
+.cx-rep-line.open .chev::before {
+  content: '\eab4';
+}
+.cx-group-line:not(:hover):not(.open) .chev::before {
+  opacity: 0;
+}
+.cx-work-denied {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.cx-work-denied[hidden] {
+  display: none;
+}
+.cx-rep-count {
+  flex: none;
+  color: var(--muted);
+}
+/* The rows a group holds go in under its line, with a line down their left side, as Codex's page indents them. */
+body.cx-tl #log .cx-in-group,
+body.cx-tl #log .cx-rep-line {
+  margin-left: 7px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.cx-work-out,
+.cx-group-out,
+.cx-rep-out {
+  display: none !important;
+}
+/* Focus view folds the turns its own way. */
+body.focus-view .cx-work-line {
+  display: none;
+}
+
+/* The line between messages far apart in time, centred, its day written heavier; it takes the place of the day line. */
+body.cx-tl #log .day-line {
+  display: none;
+}
+.cx-day {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+.cx-day-day {
+  font-weight: 600;
+}
+
+/* The time under a turn's reply, after its buttons, while the pointer is over the reply. */
+.cx-reply-time {
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+  opacity: 0;
+}
+.msg.reply:hover .cx-reply-time,
+.msg.reply:focus-within .cx-reply-time {
+  opacity: 1;
+}
+
+/* A request waiting for an answer takes the message box's place, as on Codex's page: the box is put away meanwhile.
+   What it asks heads it in small grey words with its icon (Terminal), its question under them, the command in a box,
+   and at the bottom right Deny with Esc and Allow once with Enter, whose ⌄ lists the numbered answers; a question's
+   options are numbered, and Skip with Esc stands where Cancel was. */
+body.cx-tl.cx-request-open #composer {
+  display: none;
+}
+body.cx-tl .cx-asking > .meta,
+body.cx-tl .cx-asking .prompt-hint,
+body.cx-tl .cx-asking .q-self,
+body.cx-tl .permission.cx-asking > .perm-actions {
+  display: none;
+}
+body.cx-tl .permission.cx-asking .perm-fold {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+body.cx-tl .permission.cx-asking .perm-title {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 1em;
+}
+body.cx-tl .permission.cx-asking .perm-title .perm-label {
+  font-weight: normal;
+  font-size: var(--small);
+  color: var(--muted);
+}
+body.cx-tl .permission.cx-asking .perm-title .tool-name {
+  font-weight: normal;
+}
+body.cx-tl .permission.cx-asking .perm-what.mono {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+}
+.cx-req-acts {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cx-req-acts[hidden] {
+  display: none;
+}
+.cx-req-deny, .cx-q-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+.cx-req-split {
+  display: inline-flex;
+  align-items: stretch;
+}
+.cx-req-allow, .cx-req-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+.cx-req-allow {
+  padding: 3px 10px;
+  border-radius: 999px 0 0 999px;
+}
+.cx-req-more {
+  padding: 3px 6px;
+  border-radius: 0 999px 999px 0;
+  border-left: 1px solid color-mix(in srgb, var(--vscode-button-foreground) 25%, transparent);
+}
+.cx-req-allow:hover, .cx-req-more:hover {
+  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+}
+.cx-req-more[hidden] + *, .cx-req-split:has(.cx-req-more[hidden]) .cx-req-allow {
+  border-radius: 999px;
+}
+.cx-key {
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 0.85em;
+  line-height: 1.4;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.cx-req-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.cx-req-menu[hidden] {
+  display: none;
+}
+.cx-req-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 6px;
+}
+.cx-req-item:hover, .cx-req-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-req-n {
+  min-width: 1em;
+  color: var(--muted);
+}
+.cx-req-info {
+  margin-left: auto;
+  color: var(--muted);
+}
+body.cx-tl .question.cx-asking .q-field {
+  counter-reset: cx-option;
+}
+body.cx-tl .question.cx-asking .q-option {
+  counter-increment: cx-option;
+}
+body.cx-tl .question.cx-asking .q-option > input {
+  display: none;
+}
+body.cx-tl .question.cx-asking .q-option::before {
+  content: counter(cx-option) '.';
+  min-width: 1.4em;
+  color: var(--muted);
+}
+body.cx-tl .question.cx-asking .q-option:has(> input:checked) {
+  border-color: var(--vscode-focusBorder);
+}
+body.cx-tl .question.cx-asking .perm-actions {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+body.cx-tl .question.cx-asking .perm-actions > button {
+  width: auto;
+}
+
+/* A model changed between turns, or a request routed to another model: its words centred on a line across the log,
+   with an ⓘ whose tip says more. */
+body.cx-tl #log .tool.other.cx-divider > .tool-head,
+body.cx-tl #log .tool.other.cx-divider > .tool-body {
+  display: none;
+}
+.cx-divider-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+.cx-divider-line::before, .cx-divider-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.cx-divider-info {
+  display: inline-flex;
+  cursor: default;
+}
+.cx-divider-info .codicon {
+  font-size: 13px;
+}
+
+/* A tip drawn over the page, as Codex's page draws its own, in place of the browser's. */
+.cx-tip {
+  position: fixed;
+  z-index: 100;
+  max-width: 360px;
+  padding: 5px 8px;
+  font-size: var(--small);
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--rule));
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  white-space: pre-line;
+}
+.cx-tip[hidden] {
+  display: none;
+}
+
+/* A proposed plan's card: Open with its arrow among its buttons, and Expand plan a blue pill centred at its foot. */
+.plan-act.cx-plan-open {
+  width: auto;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+body.cx-tl .plan-card .plan-more {
+  display: block;
+  margin: 6px auto 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+body.cx-tl .plan-card .plan-more[hidden] {
+  display: none;
+}
+
+/* Implement this plan?, as Codex's page asks it: the question with a close button, Yes, implement this plan as the
+   picked answer with an arrow, and a box to say what to do instead with Skip. The question's own words and buttons are
+   left for the page's script, out of sight. */
+body.cx-tl #implementAsk > .implement-q,
+body.cx-tl #implementAsk > .implement-yes,
+body.cx-tl #implementAsk > .implement-no {
+  display: none;
+}
+body.cx-tl #implementAsk:not([hidden]) {
+  display: block;
+  padding: 10px 12px;
+}
+.cx-impl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cx-impl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+.cx-impl-close {
+  padding: 2px 4px;
+  color: var(--muted);
+}
+.cx-impl-yes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+}
+.cx-impl-yes > .codicon {
+  margin-left: auto;
+  color: var(--muted);
+}
+.cx-impl-mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--vscode-button-background);
+  box-shadow: inset 0 0 0 4px var(--vscode-button-background), inset 0 0 0 7px var(--vscode-button-foreground);
+}
+.cx-impl-no {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  color: var(--muted);
+}
+.cx-impl-words {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.cx-impl-words::placeholder {
+  color: var(--muted);
+}
+.cx-impl-skip {
+  padding: 2px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+
+/* A code review's prompt, drawn as the message of yours the review answers, in place of the review's line; a hook's
+   feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback and its anchor under
+   it. */
+body.cx-tl #log .review-start.cx-review-bubble > .compaction-line,
+body.cx-tl #log .review-start.cx-review-bubble > details > summary,
+body.cx-tl #log details.aside.cx-hook > summary {
+  display: none;
+}
+body.cx-tl #log .review-start.cx-review-bubble {
+  --own: var(--vscode-charts-blue, #3794ff);
+  --own-bar: var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own)));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-light.cx-tl #log .review-start.cx-review-bubble {
+  --own: var(--vscode-charts-blue, #1a85ff);
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-high-contrast.cx-tl #log .review-start.cx-review-bubble {
+  --own-bg: var(--page-bg);
+}
+body.cx-tl #log .review-start.cx-review-bubble > details > .md {
+  display: flow-root;
+  margin: 10px 0;
+  padding: 4px 6px 4px 8px;
+  white-space: pre-wrap;
+  color: var(--vscode-foreground);
+  background: var(--own-bg);
+  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
+  border-left: 3px solid var(--own-bar);
+  border-radius: 6px;
+}
+body.cx-tl #log details.aside.cx-hook {
+  padding: 6px 0;
+  text-align: right;
+}
+body.cx-tl #log details.aside.cx-hook .aside-text {
+  display: block;
+  white-space: pre-wrap;
+  color: var(--vscode-foreground);
+}
+.cx-hook-label {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+/* A compaction is a row of the turn with its icon, and a sub-agent one line of what it did, as on Codex's page; the
+   sub-agent's own box of steps and its call's row give way to that line. */
+body.cx-tl #log .compaction.cx-compaction {
+  padding: 5px 0;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-line {
+  justify-content: flex-start;
+  gap: 6px;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-line::before,
+body.cx-tl #log .compaction.cx-compaction .compaction-line::after {
+  display: none;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-label {
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
+  display: none;
+}
+.cx-child-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+/* A file change's card, as Codex's page draws it: a head with the file's name, its counts and a copy button, then its
+   lines numbered in a gutter, the added ones on green with a bar at their left, the removed ones on red. Its IN and
+   OUT boxes (the patch and the files it names) give way to it. */
+body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-in,
+body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
+  display: none;
+}
+.cx-diff-file + .cx-diff-file {
+  border-top: 1px solid var(--box-edge);
+}
+.cx-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cx-diff-copy {
+  margin-left: auto;
+  padding: 2px 4px;
+  color: var(--muted);
+}
+.cx-diff-rows {
+  font-family: var(--mono);
+  font-size: var(--vscode-editor-font-size, 12px);
+  overflow-x: auto;
+}
+.cx-diff-row {
+  display: flex;
+  min-width: max-content;
+  line-height: 1.6;
+  border-left: 3px solid transparent;
+}
+.cx-diff-add {
+  background: color-mix(in srgb, var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2)) 100%, transparent);
+  border-left-color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+.cx-diff-del {
+  background: color-mix(in srgb, var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2)) 100%, transparent);
+  border-left-color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+.cx-diff-n {
+  flex: none;
+  width: 4ch;
+  padding: 0 10px 0 6px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.cx-diff-t {
+  white-space: pre;
+  padding-right: 12px;
+}
+.cx-diff-gap {
+  padding: 2px 10px;
+  color: var(--muted);
+  font-family: var(--vscode-font-family);
+  font-size: var(--small);
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
