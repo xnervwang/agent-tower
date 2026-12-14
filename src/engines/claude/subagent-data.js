@@ -26,6 +26,10 @@
  *
  * The model named is the one its latest model call answered from, else the one its call resolved to, else the alias
  * its call asked for: the order in which Claude Code's panel takes them for the subagent's details.
+ *
+ * Each event also has `startedAt`, when its call was made, and `at`, when the message it comes from was sent: a window
+ * that attaches to a conversation again gets only each subagent's latest event (src/agent-host/host.js track()), from
+ * which the agent map has to tell how long it ran.
  */
 const path = require('path');
 
@@ -56,10 +60,12 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What is known of one subagent, { tokens, transcript, model, resolved, asked }, as the fields its events carry. */
+/* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt }, as the fields its events
+   carry. */
 function fieldsOf(s) {
   const out = {};
   if (!s) return out;
+  if (count(s.startedAt)) out.startedAt = s.startedAt;
   if (count(s.tokens)) out.tokens = s.tokens;
   if (s.transcript) out.transcript = s.transcript;
   const model = s.model || s.resolved || s.asked;
@@ -68,19 +74,20 @@ function fieldsOf(s) {
 }
 
 /* Puts on each `subagent` event of `events` that carries no step of its own the fields `of(id)` gives for the call
-   that started it; a field the event has already is kept. */
-function decorate(events, of) {
+   that started it, and `at` where it has none and `at` is given; a field the event has already is kept. */
+function decorate(events, of, at = 0) {
   for (const ev of events) {
     if (!ev || ev.type !== 'subagent' || ev.event) continue;
     const f = of(String(ev.toolId || ev.childId || ''));
     for (const [k, v] of Object.entries(f || {})) if (ev[k] === undefined) ev[k] = v;
+    if (ev.at === undefined && count(at)) ev.at = at;
   }
   return events;
 }
 
 /*
- * The subagents of a running conversation, by the id of the call that started each. see(msg) takes in one of the
- * program's messages and gives the ids of the calls whose subagent's tokens or transcript it changed, which their
+ * The subagents of a running conversation, by the id of the call that started each. see(msg, at) takes in one of the
+ * program's messages, sent at `at`, and gives the ids of the calls whose subagent's tokens or transcript it changed, which their
  * events show as they change; its model goes with its next event. fields(id) gives what its events carry.
  * `transcript()` gives the conversation's own transcript, '' while it is not known; the subagent's is looked for again
  * at its next message until it is.
@@ -92,9 +99,9 @@ function createSubagentData({ transcript = () => '' } = {}) {
     try { main = String(transcript() || ''); } catch (_) { main = ''; }
     return subagentFile(main, agentId);
   };
-  const add = (id, asked) => {
+  const add = (id, asked, at) => {
     if (subs.has(id)) return;
-    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked });
+    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked, startedAt: count(at) });
     if (subs.size > MAX_KEPT) subs.delete(subs.keys().next().value);
   };
   const shown = (s) => `${s.tokens}\n${s.transcript}`;
@@ -111,12 +118,12 @@ function createSubagentData({ transcript = () => '' } = {}) {
   const counted = (s, n) => { if (count(n)) s.tokens = n; };
 
   return {
-    see(msg) {
+    see(msg, at = 0) {
       if (!msg || typeof msg !== 'object') return [];
       if (msg.type === 'assistant') {
         const m = msg.message || {};
         for (const b of Array.isArray(m.content) ? m.content : []) {
-          if (b && b.type === 'tool_use' && AGENT_TOOLS.has(b.name) && b.id) add(String(b.id), str(b.input && b.input.model));
+          if (b && b.type === 'tool_use' && AGENT_TOOLS.has(b.name) && b.id) add(String(b.id), str(b.input && b.input.model), at);
         }
         const parent = str(msg.parent_tool_use_id);
         const model = modelOf(m);

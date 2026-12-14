@@ -61,8 +61,8 @@
  * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
  * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
  * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
- * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, which is
- * how long the agent map shows it ran. Records of subagents kept in the main transcript (isSidechain) and
+ * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
+ * time of its call (`startedAt`), from which the agent map tells how long it ran. Records of subagents kept in the main transcript (isSidechain) and
  * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
  */
 const fs = require('fs');
@@ -474,9 +474,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      subagents handed back, by their agent id. */
   const inBackground = new Map();
   const reports = new Map();
-  /* What each subagent's events carry, by the id of its call: { tokens, transcript, model, resolved, asked }. */
+  /* What each subagent's events carry, by the id of its call: { tokens, transcript, model, resolved, asked, startedAt }. */
   const subData = new Map();
-  const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '' }); return subData.get(id); };
+  const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '', startedAt: 0 }); return subData.get(id); };
   const isFile = (f) => fs.promises.stat(f).then((s) => s.isFile(), () => false);
   /* When a subagent's event happened, the time of the record it comes from, which the agent map's times go by. */
   const when = (t) => (t > 0 ? { at: t } : {});
@@ -687,6 +687,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             const a = agents.get(id);
             callsOpen.set(id, { title, meta: a ? a.meta : null });
             const d = dataOf(id);
+            d.startedAt = at;
             if (typeof input.model === 'string') d.asked = input.model.trim();
             if (a && a.meta && typeof a.meta.model === 'string') d.resolved = a.meta.model.trim();
             if (a && await isFile(a.file)) d.transcript = a.file;

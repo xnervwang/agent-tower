@@ -44,6 +44,7 @@ module.exports = async ({ eq, root, tmp }) => {
   {
     const m = mapper();
     m.startTurn('t1');
+    const t0 = clock;
     const evs = feedAll(m, [
       init,
       call('tu-fg', 'Agent', { description: 'fg worker', prompt: 'Sleep, then say done.', run_in_background: false, model: 'haiku' }),
@@ -62,6 +63,9 @@ module.exports = async ({ eq, root, tmp }) => {
       ['running', 11965, fileOf('a0f1'), 'claude-sub'],
       ['done', 12110, fileOf('a0f1'), 'claude-sub'],
     ], 'a running subagent in the foreground names its transcript once its task starts and its tokens each time they change, and its end has the count its call\'s result gives, with the model its own calls answered from');
+    eq(evs.filter((e) => e.type === 'subagent' && e.childId === 'tu-fg' && !e.event).map((e) => [e.status, e.startedAt - t0, e.at - t0]),
+      [['running', 200, 200], ['running', 200, 300], ['running', 200, 500], ['running', 200, 800], ['done', 200, 900]],
+      'each of a running subagent\'s events says when its call was made and when the message it comes from was sent');
   }
 
   /* While it runs: a subagent in the background, which hands back after the turn */
@@ -156,8 +160,8 @@ module.exports = async ({ eq, root, tmp }) => {
     ], 'a replayed subagent has its transcript where the file is there, its model, and the tokens its end gave or, for one that did not end, what its own transcript\'s last model call used');
     eq(h.filter((e) => e.type === 'subagent' && e.event).some((e) => 'tokens' in e || 'transcript' in e || 'model' in e), false,
       'a replayed subagent\'s steps carry none of these');
-    const times = (id) => h.filter((e) => e.type === 'subagent' && e.childId === id && !e.event).map((e) => `${e.status} ${new Date(e.at).toISOString().slice(14, 16)}`);
-    eq([times('tu-fg'), times('tu-bg'), times('tu-run')], [['running 02', 'done 05'], ['running 02', 'done 07'], ['running 02', 'stopped 08']],
+    const times = (id) => h.filter((e) => e.type === 'subagent' && e.childId === id && !e.event).map((e) => `${e.status} ${new Date(e.startedAt).toISOString().slice(14, 16)}-${new Date(e.at).toISOString().slice(14, 16)}`);
+    eq([times('tu-fg'), times('tu-bg'), times('tu-run')], [['running 02-02', 'done 02-05'], ['running 02-02', 'done 02-07'], ['running 02-02', 'stopped 02-08']],
       'a replayed subagent starts when its call was made and ends when its call\'s result or its task\'s notice came, or with the transcript when it did not end');
   }
 };
