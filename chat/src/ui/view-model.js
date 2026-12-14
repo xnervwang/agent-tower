@@ -72,6 +72,8 @@
  *
  * What still runs in the background goes to the page in head().background, each with the item it is drawn on:
  * subagents not done yet, and shell commands the agent moved to the background (`background` events).
+ * head().runningInTurn is how many commands the running turn runs now, as the latest `runningInTurn` event counted them,
+ * while that is more than 0: the background pill adds it to its terminals. It goes when the turn ends or another starts.
  *
  * A tool item may also carry `change` (changeOf: the rows of what an edit, write or patch changes, replaced by the whole
  * file's change once a permission request brings it; a permission item carries the same, or its call's change when the
@@ -1473,6 +1475,7 @@ function reduce(s, ev, now) {
   if (!s) s = initialState();
   if (!ev || typeof ev.type !== 'string') return s;
   const at = timeOf(s, ev.at, now);
+  if ((ev.type === 'turnStart' || ev.type === 'turnEnd') && s.inTurn) s = { ...s, inTurn: 0 };
   switch (ev.type) {
     case 'turnStart':
       if (s.turn) s = endTurn(s, { reason: 'endTurn' }, at);
@@ -1741,6 +1744,11 @@ function reduce(s, ev, now) {
       const keys = Object.keys(background);
       if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) if (background[k].status !== 'running') delete background[k];
       return leftRunning({ ...s, background }, id, ev.status, at);
+    }
+
+    case 'runningInTurn': {
+      const count = Number.isFinite(Number(ev.count)) && Number(ev.count) > 0 ? Math.floor(Number(ev.count)) : 0;
+      return count === (s.inTurn || 0) ? s : { ...s, inTurn: count };
     }
 
     case 'permissionSettled': {
@@ -2057,6 +2065,7 @@ function head(s) {
     /* How many of the questions an agent left in its reply still wait for the user's next message. */
     asking,
     background: backgroundOf(s),
+    ...(s.turn && s.inTurn > 0 ? { runningInTurn: s.inTurn } : {}),
     /* A question that asks to approve a tool's call waits as a permission request does. */
     waitingFor: waits.some((id) => { const it = s.items[indexOf(id)] || {}; return it.kind === 'question' && !it.approval; }) || (!waits.length && asked) ? 'question' : 'permission',
     byMessage: s.turnBy === 'message',

@@ -72,7 +72,7 @@ test('the page draws the wake-up and goal sections only from their fields, with 
   assert.match(PAGE, /return withActs\(card, g\.key, Array\.isArray\(g\.actions\) \? g\.actions : \[\]\);/, "the goal's buttons are the ones it offers");
   assert.match(PAGE, /api\.postMessage\(\{ type: 'mapAction', key, action: act\.dataset\.act \}\);/);
   assert.match(PAGE, /m\.type === 'mapAction'\) \{\n\s+acting\.delete\(String\(m\.key \|\| ''\)\);/, 'the buttons come back once the extension answers');
-  assert.match(PAGE, /const dot = C\.mapDot\(m\) \|\| 'working';/);
+  assert.match(PAGE, /const dot = C\.mapDot\(m, inTurn\) \|\| 'working';/);
   assert.match(PAGE, /\.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/, 'a codex exec is work left running');
   assert.match(PAGE, /codexExec: 'codex exec'/);
 });
