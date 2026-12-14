@@ -33,6 +33,7 @@ const plan = require('../claude-workplan');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
+const noticeTime = require('../shared/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
@@ -179,13 +180,13 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const yes = await vscode.window.showWarningMessage(STOP_ASK, { modal: true }, STOP_YES);
     if (yes !== STOP_YES) return false;
     const r = await stopLoading();
-    if (r.ok) vscode.window.showInformationMessage(`${r.said}. "Install the Work Plan Plugin into Claude Code" loads it again.`);
-    else vscode.window.showErrorMessage(`Claude Code was not told to stop loading the work plan plugin: ${r.said}`);
+    if (r.ok) noticeTime.info(vscode, `${r.said}. "Install the Work Plan Plugin into Claude Code" loads it again.`);
+    else noticeTime.error(vscode, `Claude Code was not told to stop loading the work plan plugin: ${r.said}`);
     return r.ok;
   }), vscode.commands.registerCommand(COMMANDS.install, async () => {
     const r = await load();
-    if (r.ok) vscode.window.showInformationMessage(r.enabled ? `${r.said}, in the conversations it starts from now on.` : 'The work plan plugin is installed in Claude Code.');
-    else vscode.window.showErrorMessage(`The work plan plugin is not ready in Claude Code: ${r.step}: ${r.said}`);
+    if (r.ok) noticeTime.info(vscode, r.enabled ? `${r.said}, in the conversations it starts from now on.` : 'The work plan plugin is installed in Claude Code.');
+    else noticeTime.error(vscode, `The work plan plugin is not ready in Claude Code: ${r.step}: ${r.said}`);
     return r.ok;
   }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
