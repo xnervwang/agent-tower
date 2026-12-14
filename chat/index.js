@@ -281,6 +281,11 @@ function start(context, log, gate, channel, core) {
   let codexUsed = false;
   const codexUsedChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
+  /* Before a Codex conversation starts or opens here: Codex counts as used, and the trust its work plan hooks wait for
+     is asked and answered first, since Codex settles a conversation's hooks as it starts it (codexPlan, below, sets
+     `wait`). */
+  const codexReady = { wait: async () => {} };
+  const beforeCodex = async () => { usedEngine('codex'); await codexReady.wait(); };
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
@@ -471,6 +476,7 @@ function start(context, log, gate, channel, core) {
         try {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
           const here = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+          if (backend.engineOf(id) === 'codex') await beforeCodex();
           inner = await backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
@@ -569,6 +575,7 @@ function start(context, log, gate, channel, core) {
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
     wanted: () => codexUsed });
+  codexReady.wait = () => codexPlan.beforeConversation();
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -1576,6 +1583,7 @@ function start(context, log, gate, channel, core) {
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
+    if (engine === 'codex') await beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
     /* `inFolder`, a workspace folder its caller picked, such as that of the file Implement with Codex is over. */
