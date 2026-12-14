@@ -83,6 +83,35 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     outside.dispose();
   });
 
+  await section('a folder is in a git repository when git says so', async (engine) => {
+    const { insideGitRepo, workTreeOf } = require(path.join(dir, 'turn-patch.js'));
+    const topOf = (d, env = {}) => { try { return fs.realpathSync(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: d, env: { ...gitEnv, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch (_) { return ''; } };
+    const gitSays = (d, env = {}) => !!topOf(d, env);
+    const plain = (name) => { const d = tmp(name); fs.writeFileSync(path.join(d, 'a.txt'), 'x\n'); return d; };
+    const emptyDir = plain('git-empty-dir');
+    fs.mkdirSync(path.join(emptyDir, '.git'));
+    const badFile = plain('git-bad-file');
+    fs.writeFileSync(path.join(badFile, '.git'), 'not a pointer to anything\n');
+    const goneFile = plain('git-gone-file');
+    fs.writeFileSync(path.join(goneFile, '.git'), `gitdir: ${path.join(goneFile, 'nowhere')}\n`);
+    const separate = plain('git-separate');
+    git(separate, 'init', '-q', `--separate-git-dir=${path.join(tmp('git-separate-dir'), 'repo.git')}`);
+    const main = folder('git-main');
+    const linked = path.join(tmp('git-linked'), 'tree');
+    git(main, 'worktree', 'add', '-q', linked);
+    const cases = [['an empty .git folder', emptyDir], ['a .git file that names nothing', badFile], ['a .git file whose folder is gone', goneFile],
+      ['a .git file of git init --separate-git-dir', separate], ['a linked work tree', linked], ['a folder inside a repository', path.join(main, 'sub')]];
+    eq(cases.map(([what, d]) => [what, insideGitRepo(d, gitEnv)]), cases.map(([what, d]) => [what, gitSays(d)]),
+      'each folder is in a repository exactly when git finds one for it, without running git');
+    eq(cases.map(([, d]) => insideGitRepo(d, gitEnv)), [false, false, false, true, true, true], 'an empty .git folder and a broken .git file are not repositories');
+    eq(cases.map(([, d]) => workTreeOf(d, gitEnv)), cases.map(([, d]) => topOf(d)), 'and the work tree it finds is the one git names, where undoing applies the patches');
+    const ceiling = { GIT_CEILING_DIRECTORIES: main };
+    eq([insideGitRepo(path.join(main, 'sub'), { ...gitEnv, ...ceiling }), gitSays(path.join(main, 'sub'), ceiling)], [false, false], 'git looks no higher than GIT_CEILING_DIRECTORIES');
+    const conv = await engine.createSession(emptyDir, { model: 'codex/gpt-test' });
+    eq(engine.rewindModes(conv.id), ['conversation'], 'a conversation in a folder with an empty .git folder rewinds its conversation alone');
+    conv.dispose();
+  });
+
   await section('undoing the files of the last turn, as the card under its edits does', async (engine) => {
     const ws = folder('undo-last');
     const conv = await engine.createSession(ws, { model: 'codex/gpt-test' });
