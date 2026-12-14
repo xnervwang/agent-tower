@@ -29,6 +29,8 @@ const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const OWN_KINDS = new Set(['detached', 'worker', 'session']);
 /* How many ended claude --bg sessions and background subagents with a report a conversation keeps for its map. */
 const MAX_ENDED = 20;
+/* How many subagents that ended a conversation remembers, so that a late step of one does not start it again. */
+const MAX_OVER = 200;
 const MAX_TEXT = 4000;
 /* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
 const WAKEUP_HEAD = '[Wake-up set in this conversation:';
@@ -344,6 +346,10 @@ function createSessionManager(deps) {
       case 'subagent': {
         const key = `subagent:${ev.childId}`;
         if (ev.status === 'running') {
+          /* A step of its own (`event`) does not start a subagent that has ended again: Claude Code sends the last steps
+             of a subagent it stopped after its end. */
+          if (ev.event && e.over.has(key)) return;
+          e.over.delete(key);
           /* A later event of a subagent already running may come without a title (Codex's wait and sendInput), which
              keeps the one it had. */
           const was = e.background.get(key);
@@ -353,6 +359,9 @@ function createSessionManager(deps) {
           if (was && was.title === title && !back) return;
           e.background.set(key, { kind: 'subagent', id: String(ev.childId || ''), title, pid: 0, since: was ? was.since : at });
         } else {
+          e.over.delete(key);
+          e.over.add(key);
+          if (e.over.size > MAX_OVER) e.over.delete(e.over.values().next().value);
           const was = e.background.get(key);
           const had = e.background.delete(key);
           /* A background subagent that handed back its report (Claude Code's) stays in the map, where its card shows
@@ -404,7 +413,7 @@ function createSessionManager(deps) {
       const info = deps.info ? await deps.info(id, conversation) : conversation;
       if (!info) throw new Error('there is no such conversation');
       const e = {
-        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), scheduled: [], detached: 0,
+        id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), over: new Set(), scheduled: [], detached: 0,
         state: stateOfInfo(info), waitingTool: toolOfInfo(info), waitingKind: kindOfInfo(info), unseen: wasUnseen(id),
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
