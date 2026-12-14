@@ -3710,7 +3710,8 @@
         const attKey = (item.attachments || []).map((a) => `${a.kind}\n${a.name}\n${a.path || ''}\n${a.url ? `${a.url.length}:${a.url.slice(-64)}` : ''}`).join('\n\n');
         if (entry.attKey !== attKey) {
           entry.attKey = attKey;
-          entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
+          if (CM) CM.userAttachments(entry, item.attachments || [], attachmentEl);
+          else entry.att.replaceChildren(...(item.attachments || []).map(attachmentEl));
         }
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
@@ -4138,6 +4139,7 @@
       if (!caps.replyImages && (CM ? !/^(?:https?:)?\/\//i.test(src) : C.imageKind(src, true) !== 'link')) { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
+      if (kind === 'link' && CM && CM.imageBlankFor(src)) { img.replaceWith(CM.imageBlank(img.alt, img.getAttribute('title'))); continue; }
       if (kind === 'link') {
         const a = el('a', 'image-link', img.alt || raw);
         a.setAttribute('href', raw);
@@ -4895,7 +4897,7 @@
   /* ---------- head ---------- */
 
   /* What the user attached to the message: images, and selections added with their button. */
-  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasPastes());
+  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
   function paintSend() {
     const busy = !!head && head.status !== 'idle';
     const typed = !!input.value.trim() || attached();
@@ -6404,6 +6406,7 @@
       chips.push(chip);
     }
     for (const sel of selections) {
+      if (CM) { chips.push(CM.resourceCard(sel, `sel:${sel.id}`)); continue; }
       const chip = el('span', 'att-chip att-selection');
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
@@ -6413,7 +6416,7 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    attachEl.replaceChildren(...chips, ...(CM ? CM.pasteChips() : []));
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -6846,7 +6849,7 @@
     /* A Codex message goes without the tokens of the selections that go with it as cards, and with its long pastes. */
     if (CM) msg.text = CM.withoutTokens(text, named.filter((f) => f.startLine).map((f) => f.token));
     const files = [...named.filter((f) => !f.startLine).map((f) => ({ path: f.path, name: f.name })), ...(CM ? CM.pasteFiles() : [])];
-    const ranges = named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine }));
+    const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
     if (files.length) msg.files = files;
@@ -7419,11 +7422,13 @@
       const refs = (Array.isArray(m.refs) ? m.refs : []).filter((r) => r && r.token && r.path);
       for (const r of refs) if (!picked.some((x) => x.token === r.token && x.path === r.path)) picked.push(r);
       let text = input.value;
+      /* On a Codex page a selection is a card in the message box, not a token in its words (codex-messages.js). */
+      const inline = CM && !m.draft ? CM.takeRanges(refs) : refs;
       /* A draft already names its references in its text, so they are not inserted again, only kept to go with the
          message. */
-      if (refs.length && !m.draft) {
+      if (inline.length && !m.draft) {
         const at = document.activeElement === input ? input.selectionStart : text.length;
-        const r = C.insertRefs(text, at, refs);
+        const r = C.insertRefs(text, at, inline);
         text = r.text;
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);

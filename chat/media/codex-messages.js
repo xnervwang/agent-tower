@@ -6,10 +6,12 @@
 /*
  * How a Codex conversation's page draws the messages and replies that Codex's own panel draws its own way: a reply's
  * link to a file (its file's icon and "(line N)"), inline code that is not a link, a reply's images as small pictures
- * side by side and their larger view, images turned off as "[Image]", a message that set a goal (/goal <objective>)
- * as its objective, and a long paste that goes with the message as a file of its own. The functions with no DOM are
- * for the tests; create() gives the page (media/chat.js) what it calls. The page loads this as window.CodexMessages
- * before chat.js, and uses it only in a Codex conversation.
+ * side by side and their larger view, an image at a relative path as an empty square with an image's icon, images
+ * turned off as "[Image]", a message that set a goal (/goal <objective>) as its objective, what went with a message
+ * above it (its pictures, then a pill for each file and selection), the message box's cards for a selection added from
+ * the editor, and a long paste that goes with the message as a file of its own. The functions with no DOM are for the
+ * tests; create() gives the page (media/chat.js) what it calls. The page loads this as window.CodexMessages before
+ * chat.js, and uses it only in a Codex conversation.
  */
 (function (root, factory) {
   const api = factory();
@@ -36,6 +38,9 @@
   /* Codex's panel's words in its larger view of an image, and for an image turned off. */
   const CLOSE_IMAGE = 'Close image preview';
   const IMAGE_OFF = '[Image]';
+  /* The name of an image it cannot show with no alt text, and the codicon of its square. */
+  const IMAGE_UNAVAILABLE = 'Image unavailable';
+  const IMAGE_ICON = 'file-media';
   /* A paste this long goes with the message as a file, as in Codex's panel, under this name. */
   const PASTE_ATTACH_CHARS = 5000;
   const PASTE_NAME = 'Pasted text.txt';
@@ -164,6 +169,32 @@
     return { text: IMAGE_OFF, title: /^data:/i.test(s) ? '' : s };
   }
 
+  /* Whether a reply's image at `src` is one Codex's panel draws as an empty square with an image's icon rather than as
+     a picture or a link: one that is neither a picture's data, a local file nor a web address, such as a path relative
+     to nothing the panel knows (artifacts/chart.png). */
+  const imageBlankFor = (src) => {
+    const s = String(src || '');
+    return !!s && !/^(?:https?:)?\/\//i.test(s) && !/^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(s) && !/^(?:file:\/\/|\/|[A-Za-z]:[\\/])/.test(s);
+  };
+
+  /* A file or selection that went with a message or waits in the message box, as Codex's panel labels it: `name` the
+     file's name, `lines` "2-3" (or "2") for a selection, and `type` its extension in capitals (PY). `a` is a message's
+     attachment ({ kind, name: "budget.py:2-3", path }) or a selection ({ path, name, startLine, endLine }). */
+  function resourceParts(a) {
+    const x = a || {};
+    let name = String(x.name || basename(x.path || ''));
+    let lines = '';
+    if (Number(x.startLine) > 0) {
+      const end = Number(x.endLine) > Number(x.startLine) ? Number(x.endLine) : 0;
+      lines = end ? `${Number(x.startLine)}-${end}` : String(Number(x.startLine));
+    } else if (x.kind === 'selection') {
+      const m = /^(.*?):(\d{1,7}(?:-\d{1,7})?)$/.exec(name);
+      if (m) { name = m[1]; lines = m[2]; }
+    }
+    const ext = extOf(name);
+    return { name, lines, type: ext ? ext.toUpperCase() : '', path: typeof x.path === 'string' ? x.path : '', line: lines ? Number(lines.split('-')[0]) : 0 };
+  }
+
   /* Whether a paste of `text` goes as a file of its own: at PASTE_ATTACH_CHARS characters or more. */
   const pasteAttaches = (text) => typeof text === 'string' && text.length >= PASTE_ATTACH_CHARS;
   /* A pasted file's card title: its first line with words in it, cut to PASTE_PREVIEW_CHARS, else "Pasted text". */
@@ -194,6 +225,65 @@
    * why a paste could not be attached.
    */
   function create({ el, icon, linkFile, api, input, render, note } = {}) {
+    /* An image at a relative path with reply images on, as Codex's panel draws one it cannot show: a 96px square with an
+       image's icon, which does nothing when clicked. */
+    function imageBlank(alt, title) {
+      const b = el('button', 'cx-image-blank');
+      b.type = 'button';
+      b.disabled = true;
+      b.setAttribute('aria-label', String(alt || '') || IMAGE_UNAVAILABLE);
+      if (title) b.title = String(title);
+      b.append(icon(IMAGE_ICON));
+      return b;
+    }
+    /* A pill for a file or selection that went with a message: the file's icon, its name and the selection's lines in
+       grey. A click opens it at its first line (media/chat.js opens any .att-card with a data-path). */
+    function pill(a) {
+      const r = resourceParts(a);
+      const card = el('span', `att-card att-${a && a.kind === 'selection' ? 'selection' : 'file'} cx-pill`);
+      card.title = r.path || r.name;
+      if (r.path) { card.dataset.path = r.path; if (r.line) card.dataset.line = String(r.line); card.classList.add('opens'); }
+      const words = el('span', 'cx-pill-words');
+      words.append(el('span', 'cx-pill-name', r.name), ...(r.lines ? [el('span', 'cx-pill-lines', r.lines)] : []));
+      card.append(icon(fileIcon(r.name)), words);
+      return card;
+    }
+    /* What went with message `entry` (media/chat.js), as Codex's panel puts it above the message: its pictures in a row,
+       drawn by `card` (the page's attachmentEl), then a pill for each file and selection. */
+    function userAttachments(entry, list, card) {
+      const att = entry && entry.att;
+      if (!att) return;
+      att.classList.add('cx-att');
+      if (entry.box && att.nextElementSibling !== entry.box && typeof entry.box.before === 'function') entry.box.before(att);
+      const all = Array.isArray(list) ? list : [];
+      const pics = all.filter((a) => a && a.kind === 'image');
+      const rest = all.filter((a) => a && a.kind !== 'image');
+      const rows = [];
+      if (pics.length) { const r = el('div', 'cx-att-pics'); r.append(...pics.map(card)); rows.push(r); }
+      if (rest.length) { const r = el('div', 'cx-att-pills'); r.append(...rest.map(pill)); rows.push(r); }
+      att.replaceChildren(...rows);
+    }
+    /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
+       in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
+       data-remove (`removeKey`, which the page's own listener reads), or a function. */
+    function resourceCard(a, remove) {
+      const r = resourceParts(a);
+      const card = el('span', 'att-card cx-res');
+      card.title = r.path || r.name;
+      const box = el('span', 'cx-res-icon');
+      box.append(icon(fileIcon(r.name)));
+      const words = el('span', 'cx-res-words');
+      words.append(el('span', 'cx-res-name', r.name), el('span', 'cx-res-sub', [r.type, r.lines].filter(Boolean).join(' \u00b7 ')));
+      const x = el('button', 'cx-res-remove');
+      x.type = 'button';
+      x.title = `Remove ${r.name}`;
+      x.setAttribute('aria-label', `Remove ${r.name}`);
+      x.append(icon('close'));
+      if (typeof remove === 'string') x.dataset.remove = remove;
+      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
+      card.append(box, words, x);
+      return card;
+    }
     /* Puts `text` back in the message box where its caret is, as if typed there. */
     function insertText(text) {
       if (!input) return;
@@ -260,6 +350,23 @@
     const pastes = [];
     let pasteSeq = 0;
     const redraw = () => { if (typeof render === 'function') render(); };
+    /* Selections the editor added to the message box ('compose' refs with lines): a card each rather than their token in
+       the box's words, as Codex's panel has them; they go with the message as its ranges (rangeFiles). */
+    const ranges = [];
+    function takeRanges(refs) {
+      const rest = [];
+      for (const r of Array.isArray(refs) ? refs : []) {
+        if (!r || !(Number(r.startLine) > 0) || typeof r.path !== 'string') { rest.push(r); continue; }
+        const endLine = Number(r.endLine) >= Number(r.startLine) ? Number(r.endLine) : Number(r.startLine);
+        if (!ranges.some((x) => x.path === r.path && x.startLine === Number(r.startLine) && x.endLine === endLine)) {
+          ranges.push({ path: r.path, name: String(r.name || basename(r.path)), startLine: Number(r.startLine), endLine });
+        }
+      }
+      if (rest.length !== (Array.isArray(refs) ? refs.length : 0)) redraw();
+      return rest;
+    }
+    const rangeChips = () => ranges.map((r) => resourceCard(r, () => { const i = ranges.indexOf(r); if (i >= 0) ranges.splice(i, 1); redraw(); }));
+    const rangeFiles = () => ranges.map((r) => ({ ...r }));
     function takeBack(p, restore) {
       const i = pastes.indexOf(p);
       if (i < 0) return;
@@ -319,11 +426,14 @@
     const pasteChips = () => pastes.map(pasteCard);
     const pasteFiles = () => pastes.filter((p) => p.path && !p.pending).map((p) => ({ path: p.path, name: p.name }));
     const hasPastes = () => pastes.length > 0;
-    /* The message went: its pastes went with it. */
-    const sent = () => { pastes.length = 0; };
-    return { userItem, fileLinks, imageOff, dressViewer, paintViewer, viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, sent };
+    /* Whether a card of this file waits in the message box: a paste or a selection. */
+    const hasCards = () => pastes.length > 0 || ranges.length > 0;
+    /* The message went: its pastes and selections went with it. */
+    const sent = () => { pastes.length = 0; ranges.length = 0; };
+    return { userItem, fileLinks, imageOff, imageBlankFor, imageBlank, userAttachments, resourceCard, dressViewer, paintViewer, viewerZoomKey, withoutTokens, onPaste,
+      pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent };
   }
 
   return { goalObjective, userItem, withoutTokens, locationOf, locationText, looksLikeFile, samePath, fileLinkText, fileIcon, fileLinkTitle, viewerArrows, viewerZoomKey,
-    imageOffParts, pasteAttaches, pastePreview, create, CLOSE_IMAGE, IMAGE_OFF, PASTE_ATTACH_CHARS, PASTE_NAME, PASTE_SHOW };
+    imageOffParts, imageBlankFor, resourceParts, pasteAttaches, pastePreview, create, CLOSE_IMAGE, IMAGE_OFF, IMAGE_UNAVAILABLE, PASTE_ATTACH_CHARS, PASTE_NAME, PASTE_SHOW };
 }));
