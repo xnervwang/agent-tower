@@ -12,9 +12,7 @@ Agent Tower's uninstall script cannot do this. In a remote window, the script ru
 
 ## Uninstall it
 
-Uninstall Claude Code Plus, Codex Plus and OpenCode Agent Plus first.
-
-Then uninstall Agent Tower in the **Extensions** view.
+Uninstall Agent Tower in the **Extensions** view.
 
 ## What stays on disk
 
