@@ -956,7 +956,7 @@
      the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
      Claude Code's own panel names it, name#from-to, or name#line for one line. */
   const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
-  function attachmentCard(a) {
+  function attachmentCard(a, { type = true } = {}) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
     const raw = String((a && a.name) || '');
     const p = a && typeof a.path === 'string' ? a.path : '';
@@ -969,7 +969,7 @@
     const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
     const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
     if (from) { name = `${name}#${from === to ? from : `${from}-${to}`}`; lines = String(from); }
-    const label = [ext ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
+    const label = [ext && type ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
     const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
     const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
     const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';
@@ -1925,6 +1925,19 @@
       if (!after) { after = el('span', 'elapsed'); target.after(after); }
       put(after, seconds(item.at - sent));
     } else if (after) after.remove();
+  }
+
+  /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
+     over each tool call, without the parts a setting turns off (P.figuresInto); agentTower.chat.turnFigures hides them
+     with the turn's (chat.css). */
+  function callFiguresInto(entry, item) {
+    const text = String((item && item.callFigures) || '');
+    if (!entry.callFigures) {
+      if (!text || !entry.time || !entry.time.parentNode) return;
+      entry.callFigures = el('span', 'call-figures');
+      entry.time.parentNode.appendChild(entry.callFigures);
+    }
+    P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
   }
 
   /* The tag on a request or tool that came from a subagent. */
@@ -4053,6 +4066,7 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
+        callFiguresInto(entry, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
@@ -4766,7 +4780,8 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. */
   function attachmentEl(a) {
-    const c = P.attachmentCard(a);
+    /* Claude Code's panel names the file and the selection's lines on the card, not the file's type. */
+    const c = P.attachmentCard(a, { type: AGENT !== 'Claude Code' });
     /* A picture sent as a web address is a link to it, as a reply's web image is; the page does not fetch it. */
     const card = c.webUrl ? el('a', `att-card att-${c.kind} image-link`) : el('span', `att-card att-${c.kind}`);
     if (c.webUrl) { card.setAttribute('href', c.webUrl); card.classList.add('opens'); }
@@ -5959,7 +5974,14 @@
   function rowOf(e) {
     const kind = e.kind === 'subagent' ? 'subagent' : 'shell';
     const b = bgItems.find((x) => x.kind === kind && x.id === e.id);
-    return (b && b.itemId) || '';
+    if ((b && b.itemId) || kind !== 'subagent' || AGENT === 'Codex') return (b && b.itemId) || '';
+    /* A subagent that ended is no longer among the background items; the call that started it, which keeps its steps,
+       still names it in the log. */
+    for (const n of nodes.values()) {
+      const it = n.item;
+      if (it && ((it.kind === 'tool' && it.child && it.child.childId === e.id) || (it.kind === 'subagent' && it.childId === e.id))) return it.id;
+    }
+    return '';
   }
   /* The button that stops entry `e`, worded `label`: greyed out, saying why, where it cannot be stopped from here. One
      worded other than Stop (a subagent's Stop agent) says Stopping… while it stops. */
@@ -6022,8 +6044,11 @@
     if (AGENT !== 'Codex') {
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
          ended one how it ended, how long it ran and its tokens. */
-      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow()));
-      const c = mapCard('subagent', subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      const waiting = !e.ended && subWaiting(e);
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
+      const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
+      /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
+      if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
       c.dataset.detail = e.key;
       return c;
     }
@@ -6039,6 +6064,9 @@
     return c;
   }
   const subDot = (e) => (!e.ended ? e.dot || 'working' : e.status === 'failed' ? 'failed' : 'idle');
+  /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
+  const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
+    && n.item.subagent && n.item.subagent.childId === e.id);
   /* How a subagent that ended ended, and how long ago: "finished · 5m ago". */
   /* The call in the log a subagent was started by, and its steps there (view-model childView): a call's `child`, or the
      subagent's own row. */
@@ -8777,6 +8805,7 @@
       if (agentMap) drawMap();
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
+      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */

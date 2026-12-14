@@ -1785,7 +1785,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort. Changes take effect at once."
+          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",

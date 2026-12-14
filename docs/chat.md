@@ -224,7 +224,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.tabBarButton` | `tab` | What the button with the OpenCode mark in an editor's title bar opens: `tab`, a new conversation in a tab; `sidebar`, the chat sidebar with the conversation it holds; `off`, neither that button nor the one with Codex's mark. With `tab`, the Codex button is left out while the first one starts Codex as well; with `sidebar`, the Codex button is **Open Codex Sidebar**. **Open Codex** follows it too |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and each block of a reply |
-| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model |
+| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. Each tool call's row shows the context share, cost and model at that call |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, at the front of its figures |
 | `agentTower.chat.contextShare` | `true` | Shows the share of the context window among a turn's figures, such as `ctx 5%` |
 | `agentTower.chat.cost` | `true` | Shows the cost among a turn's figures, such as `cost $0.19` |

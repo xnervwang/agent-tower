@@ -687,6 +687,23 @@ a.peer-name:focus-visible {
 .figures:empty::before {
   content: none;
 }
+/* A call's figures at the end of its time line (chat.js callFiguresInto), after its delay as Claude Code Plus writes
+   them: "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
+.call-figures {
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.call-figures::before {
+  content: ' ';
+}
+body:not(.cx-tl):not([data-off~="timestamps"]) .elapsed + .call-figures::before {
+  content: ' \00b7  ';
+}
+.call-figures:empty {
+  display: none;
+}
 
 
 /* The rows of a reply, spaced as Claude Code's: a dot on a line down the left side, the time first. */
@@ -1483,16 +1500,25 @@ body.vscode-high-contrast .exit-code {
   display: none;
 }
 /* An answered request is one row: what was asked, the answer, and View diff. The answer's dot sits in the gap before
-   it, and a strip as wide as the gap just left of the row's text (30px in, right of the row's own dot and line) is cut
-   away, so a line that starts with the answer shows no dot, and no line ends with one. */
+   it, and a strip as wide as the gap just left of the row's text (--perm-in, the row's own left padding, right of its
+   dot and line) is cut away, so a line that starts with the answer shows no dot, and no line ends with one. */
 .permission.settled {
   --perm-gap: 12px;
+  --perm-in: 30px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--perm-gap);
-  clip-path: polygon(-50px -50px, calc(30px - var(--perm-gap)) -50px, calc(30px - var(--perm-gap)) calc(100% + 50px),
-    30px calc(100% + 50px), 30px -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
+  clip-path: polygon(-50px -50px, calc(var(--perm-in) - var(--perm-gap)) -50px, calc(var(--perm-in) - var(--perm-gap)) calc(100% + 50px),
+    var(--perm-in) calc(100% + 50px), var(--perm-in) -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
+}
+/* Where the rows start 20px in (Claude Code's and OpenCode's pages) or at the edge (Codex's), the strip moves with
+   them: else it cuts off the first letter of "Permission". */
+body:not([data-agent="Codex"]) .permission.settled {
+  --perm-in: 20px;
+}
+body.cx-tl #log .permission.settled {
+  --perm-in: 0px;
 }
 .permission.settled > .meta {
   float: none;
@@ -4524,6 +4550,15 @@ button.ctx-compact {
 .map-dot.dot-waiting {
   background: var(--vscode-charts-red, #ef4444);
 }
+/* A card's state word kept for a screen reader while its step shows instead (chat.js subItem). */
+.map-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
 /* A wake-up that will be sent is orange; a paused one, and the goal, grey. */
 .map-dot.dot-timer {
   background: var(--vscode-charts-orange);
@@ -5601,6 +5636,7 @@ body[data-off~="timestamps"] .elapsed {
 /* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
 body[data-off~="turnFigures"] .figures,
 body[data-off~="turnFigures"] .figures-row,
+body[data-off~="turnFigures"] .call-figures,
 body[data-off~="replyDuration"] .figures .dur,
 body[data-off~="replyDuration"] .figures .dur-sep,
 body[data-off~="replyDuration"] .figures.only-dur {
@@ -5739,6 +5775,10 @@ body:not([data-agent="Codex"]) .msg.user:not(.supervisor):not(.peer) .meta .time
 body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
 body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
   display: none;
+}
+/* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
+body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {
+  display: block;
 }
 body:not([data-agent="Codex"]) .msg.user,
 body:not([data-agent="Codex"]) .msg.user[data-next="reply"],
@@ -6111,6 +6151,44 @@ body:not([data-agent="Codex"]) #tools .send-group {
 }
 @container tools (max-width: 200px) {
   body:not([data-agent="Codex"]) #tools #ring {
+    display: none;
+  }
+}
+/* On a Codex page the row stays one row too, as Codex's composer footer does: the approval mode, the model and IDE
+   context keep only their icons on a narrow page (codex-chrome.css), the model's words are cut short before that, and
+   the buttons this extension adds give way at the widths they do on the other agents' pages; the send button stays at
+   the end. */
+body[data-agent="Codex"] #tools {
+  flex-wrap: nowrap;
+  container: tools / inline-size;
+}
+body[data-agent="Codex"] #tools .model-pill {
+  flex: 0 1 auto;
+  min-width: 26px;
+  overflow: hidden;
+}
+body[data-agent="Codex"] #tools .model-pill #model {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent="Codex"] #tools .send-group {
+  flex: none;
+  min-width: 0;
+}
+@container tools (max-width: 380px) {
+  body[data-agent="Codex"] #tools :is(#infoBtn, #focusBtn, #sound) {
+    display: none;
+  }
+}
+@container tools (max-width: 240px) {
+  body[data-agent="Codex"] #tools #historyBtn {
+    display: none;
+  }
+}
+@container tools (max-width: 200px) {
+  body[data-agent="Codex"] #tools #ring {
     display: none;
   }
 }

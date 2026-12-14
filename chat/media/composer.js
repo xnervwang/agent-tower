@@ -520,11 +520,12 @@
     const ran = t.startMs > 0 && t.endMs >= t.startMs ? spanText(t.endMs - t.startMs) : '';
     return [SUB_END_WORDS[t.status] || 'Finished', ran, tokenText(t)].filter(Boolean);
   }
-  /* The second line of a running subagent's card, as the Claude Code panel writes it: its latest step (`step`, or
-     Working before it has one), how long it has run by `now`, and its tokens when the engine counted them. */
-  function runningSubagentMeta(x, step, now) {
+  /* The second line of a running subagent's card, as the Claude Code panel writes it: Needs input while it waits on a
+     request (`waiting`), else its latest step (`step`, or Working before it has one), how long it has run by `now`, and
+     its tokens when the engine counted them. */
+  function runningSubagentMeta(x, step, now, waiting = false) {
     const t = x && typeof x === 'object' ? x : {};
-    return [String(step || '') || 'Working', t.startMs > 0 && now >= t.startMs ? spanText(now - t.startMs) : '', tokenText(t)].filter(Boolean);
+    return [waiting ? 'Needs input' : String(step || '') || 'Working', t.startMs > 0 && now >= t.startMs ? spanText(now - t.startMs) : '', tokenText(t)].filter(Boolean);
   }
   /* What a Claude Code conversation's map pill says on hover, as the Claude Code panel says it, or '' when only work
      Claude Code Plus adds to the map runs (its detached commands, workers and sessions, its scheduled prompts): an

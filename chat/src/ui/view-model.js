@@ -468,6 +468,21 @@ function figuresText(f, engine) {
   return parts.filter(Boolean).join(' · ');
 }
 
+/* The figures over a call's row, as Claude Code Plus writes them over each tool call: the context share, the cost and
+   the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
+   row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
+   it ('usage', the turn's sinceUsage). '' when there are none. */
+function callFigures(s) {
+  const turn = s.turn;
+  if (!turn) return '';
+  const own = s.engine !== 'claude' || turn.contextUsed != null;
+  const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
+  return figuresText({
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
+    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
+  }, s.engine);
+}
+
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
@@ -943,6 +958,14 @@ function childStep(c, e) {
   const lastLine = end.kind === 'tool' ? `${end.name}${end.summary ? ` ${end.summary}` : ''}`
     : String(end.text).split('\n').filter((l) => l.trim()).pop() || '';
   return { ...c, entries, dropped, last: oneLine(lastLine, 160) };
+}
+
+/* The running subagent whose own call `toolId` is, as { childId, title }, or null: a request it makes names that call
+   (Claude Code's), not the subagent. */
+function childAsking(s, toolId) {
+  if (typeof toolId !== 'string' || !toolId) return null;
+  const c = Object.values(s.children || {}).find((x) => x && x.status === 'running' && x.entries.some((e) => e.kind === 'tool' && e.id === toolId));
+  return c ? { childId: c.childId, title: String(c.title || '') } : null;
 }
 
 function toolItemOf(s, toolId) {
@@ -1566,6 +1589,7 @@ function reduce(s, ev, now) {
       const file = fileOf(ev.input, change) || actionFile(actions);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
       const described = shellDescription(ev.name, ev.input);
+      const figures = callFigures(s);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
@@ -1573,12 +1597,13 @@ function reduce(s, ev, now) {
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
+        ...(figures ? { callFigures: figures } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
       });
-      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
+      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } };
     }
 
     case 'toolResult': {
@@ -1632,12 +1657,14 @@ function reduce(s, ev, now) {
       const change = whole || (call && call.change) || null;
       /* What the call says it does: the request's own description, or else that of the call it asks for. */
       const described = typeof req.description === 'string' && req.description.trim() ? req.description.trim() : (call && call.description) || '';
+      /* The subagent that asks: as the engine names it, else the running one whose own call the request is for. */
+      const from = subagentOf(ev) || (named ? null : childAsking(s, ev.toolId));
       const r = append(s, {
         kind: 'permission', turn: s.turn.id, at, requestId: ev.requestId,
         request: { ...rest, hasDiff: !!(diff && typeof diff === 'object'), ...(described ? { description: described } : {}) }, decision: null,
         ...(change ? { change } : {}),
         ...(asking ? { toolItem: asking } : {}),
-        ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+        ...(from ? { subagent: from } : {}),
       });
       s = { ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } };
       if (asking) s = replace(s, asking, { permissionItem: r.id });
@@ -1802,6 +1829,13 @@ function reduce(s, ev, now) {
             ...(replied ? { replyModel: replied } : {}),
           },
         };
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
+        const since = s.turn.sinceUsage || [];
+        if (since.length) {
+          const figures = callFigures(s);
+          for (const id of since) s = replace(s, id, { callFigures: figures });
+          s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
+        }
       }
       return s;
     }

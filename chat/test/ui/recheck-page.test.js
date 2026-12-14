@@ -107,7 +107,7 @@ test("a running subagent's card says its step, how long it has run and its token
   assert.deepEqual(C.runningSubagentMeta({ startMs: 1000 }, '', 3500), ['Working', '2s'], 'with no step yet it says Working, and no tokens before the engine counts them');
   assert.deepEqual(C.endedSubagentMeta({ status: 'done', startMs: 1000, endMs: 14000, tokens: 11900 }), ['Finished', '13s', '11.9k tokens']);
   assert.deepEqual([C.endedSubagentMeta({ status: 'failed' })[0], C.endedSubagentMeta({ status: 'stopped' })[0]], ['Failed', 'Stopped']);
-  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : tickedMeta\(\(\) => C\.runningSubagentMeta\(e, subStep\(e\), hostNow\(\)\)\);/);
+  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : tickedMeta\(\(\) => C\.runningSubagentMeta\(e, subStep\(e\), hostNow\(\), subWaiting\(e\)\)\);/);
   assert.match(PAGE, /function subStep\(e\) \{\n\s*const \{ child \} = subRow\(e\);/, "the step is the last of the subagent's own steps in the log");
   assert.match(PAGE, /const TASK_WORDS = \{ shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' \};/,
     "the kinds of Claude Code's background tasks as its panel words them");
