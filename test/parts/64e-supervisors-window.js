@@ -76,4 +76,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
     eq(fs.existsSync(path.join(dir, 'windows', `${process.pid}.json`)), false, 'and takes its entry away when it closes');
   }
+
+  /* ── A reply not read yet reaches the panel ── The core's list of every conversation carries no unseen, so the
+     session table takes it from what the windows report (the attention files), and the panel draws the envelope. */
+  {
+    const { b, views } = start();
+    const X3 = 'Conv0003';
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [conv(X1, 'Codex supervisor'), Object.assign(conv(X3, 'Finished run'), { unseen: true, state: 'unread' })],
+      shows: () => true, canDeliver: () => true });
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    const unseenOf = () => { const s = views()._parts.supervisors().service(); const c = s && s.sessions().find((x) => x.key === `codex:${X3}`); return !!(c && c.unseen); };
+    await until(unseenOf);
+    const svc = views()._parts.supervisors().service();
+    eq(unseenOf(), true, 'a conversation whose reply is not read yet is unseen in the window\'s session table');
+    const m = viewModule.model(svc, { sourceId: 'codex', sessionId: X1 });
+    const row = m.groups.flatMap((g) => g.rows).find((r) => r.key === `codex:${X3}`);
+    eq([!!row && row.unseen, /class="env"|envelope/i.test(viewModule.body(m))], [true, true], 'and the Supervisor panel draws its envelope');
+    listen.dispose();
+    b.close();
+  }
 };
