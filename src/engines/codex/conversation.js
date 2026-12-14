@@ -1332,7 +1332,8 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}) });
+        { type: 'question', requestId: key, message, schema, ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
+          ...(form && p.serverName ? { server: String(p.serverName) } : {}) });
         return;
       }
       reject({ code: METHOD_NOT_FOUND, message: `Method not found: ${method}` });
