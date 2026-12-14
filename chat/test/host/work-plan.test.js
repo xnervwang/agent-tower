@@ -15,7 +15,7 @@ const { createWorkPlan, KEYS, DOWNLOAD, RETRY } = require('../../src/host/work-p
 const ROOT = path.join(__dirname, '..', '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 
-function make({ trusted = true, find, config = {} } = {}) {
+function make({ trusted = true, find, config = {}, build, download } = {}) {
   const home = tmp();
   process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
@@ -23,7 +23,8 @@ function make({ trusted = true, find, config = {} } = {}) {
   Object.assign(control.state.config, config);
   const said = [];
   const storage = path.join(home, 'storage');
-  const plan = createWorkPlan({ vscode, extensionPath: ROOT, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })) });
+  const plan = createWorkPlan({ vscode, extensionPath: ROOT, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
+    ...(build ? { build } : {}), ...(download ? { download } : {}) });
   const settingsFile = path.join(home, 'plans', 'config.json');
   const read = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   return { home, vscode, control, plan, said, storage, settingsFile, read };
@@ -209,4 +210,29 @@ test('agentTower.chat.replyImages off writes replyImages false, so that the plug
   const on = make({});
   assert.equal(on.plan.values().replyImages, true);
   on.plan.dispose();
+});
+
+test('Download Python on a machine python.org has no embeddable build for says so and downloads nothing', async () => {
+  let fetched = 0;
+  const { control, plan } = make({ find: async () => null, build: () => null, download: async () => { fetched++; return { ok: true, said: '' }; } });
+  await plan.start();
+  control.state.said.length = 0;
+  assert.equal(await control.state.handlers[DOWNLOAD](), false);
+  assert.equal(fetched, 0, 'nothing is downloaded');
+  assert.deepEqual(control.state.said.map((s) => [s.kind, s.message, s.buttons.length]), [['info',
+    'Agent Tower: python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run "Agent Tower: Look for Python Again for Work Plans".', 0]],
+  'no question with a Download button, and no modal');
+  plan.dispose();
+});
+
+test('Download Python where there is an embeddable build asks first and downloads once Download is picked', async () => {
+  let fetched = 0;
+  const { control, plan } = make({ find: async () => null, build: () => ({ name: 'amd64' }), download: async () => { fetched++; return { ok: false, said: 'offline' }; } });
+  await plan.start();
+  control.state.said.length = 0;
+  control.state.answers.push(['Download Python', 'Download']);
+  await control.state.handlers[DOWNLOAD]();
+  assert.match(control.state.said[0].message, /^Download Python .* from python\.org\?$/);
+  assert.equal(fetched, 1);
+  plan.dispose();
 });
