@@ -563,16 +563,16 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-restart-text {
   margin: 0;
 }
-/* The box over a dialog: a failure with what can be done about it, or a question before an uninstall. */
+/* The box over a dialog: a failure with what can be done about it, or a question before an uninstall, centred on the
+   page over the dialog, as Claude Code's panel puts it. */
 .cl-subcover {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 1002;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent);
+  background: color-mix(in srgb, var(--vscode-editor-background) 45%, transparent);
 }
 .cl-subbox {
   box-sizing: border-box;
