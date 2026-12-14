@@ -18,7 +18,7 @@
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
- *               prefill { id, text }, draftMessage { id, text }, focus, agentMap { shown, me, background, detached, runs,
+ *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
@@ -32,7 +32,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
  *               savePlan { text }, branch { itemId }.
@@ -504,6 +504,34 @@
      panel: "Yes, allow npm test * for this project (just you)", and "Yes, allow all edits and deletes this session" for
      the mode alone. */
   const CLAUDE_PLACES = { localSettings: 'this project (just you)', projectSettings: 'this project (shared)', userSettings: 'all projects', session: 'this session' };
+  /* The words of Claude Code's grant in pieces [{ t, k?, title? }], as the Claude Code panel's new look sets them: each
+     rule by its content and each folder by its last two names in bold (k 'b'), where it is kept underlined (k 'u') with
+     its settings file for a tooltip. */
+  function grantParts(words, rules, folders, where, file) {
+    const marks = [
+      ...rules.map((r) => {
+        const m = /^([^(]+)\(([\s\S]*)\)$/.exec(r);
+        return { find: oneRow(r), show: m ? ruleNames({ tool: m[1], content: m[2] }).label : cut(oneRow(r), ALLOW_SHOWN), k: 'b' };
+      }),
+      ...folders.map((f) => ({ find: oneRow(f), show: folderLabel(oneRow(f)), k: 'b', title: f })),
+      ...(where ? [{ find: where, show: where, k: 'u', title: file }] : []),
+    ].filter((m) => m.find);
+    const out = [];
+    let rest = oneRow(words);
+    while (rest) {
+      let at = -1;
+      let hit = null;
+      for (const m of marks) {
+        const i = rest.indexOf(m.find);
+        if (i >= 0 && (at < 0 || i < at)) { at = i; hit = m; }
+      }
+      if (!hit) { out.push({ t: rest }); break; }
+      if (at) out.push({ t: rest.slice(0, at) });
+      out.push({ t: hit.show, k: hit.k, ...(hit.title ? { title: hit.title } : {}) });
+      rest = rest.slice(at + hit.find.length);
+    }
+    return out;
+  }
   function allowLabel(req, agent) {
     const r = req && typeof req === 'object' ? req : {};
     /* Claude Code's request names its grant itself (`allowSession`, src/engines/contract.js): "Yes, allow" and its
@@ -514,7 +542,7 @@
       const folders = Array.isArray(g.directories) ? g.directories.filter((x) => typeof x === 'string') : [];
       if (!rules.length && !folders.length && g.mode === 'default') return { text: 'Yes, return to normal mode', title: '' };
       const label = typeof g.label === 'string' ? oneRow(g.label).trim() : '';
-      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n') };
+      if (label) return { text: `Yes, allow ${cut(label, 120)}`, title: [...rules, ...folders, text(g.file) || text(g.where)].filter(Boolean).join('\n'), parts: grantParts(`Yes, allow ${label}`, rules, folders, text(g.where), text(g.file)) };
     }
     const rules = (Array.isArray(r.allowRules) ? r.allowRules : []).filter((x) => x && typeof x === 'object' && text(x.tool));
     const dirs = (Array.isArray(r.allowDirectories) ? r.allowDirectories : []).filter((x) => x && typeof x === 'object' && text(x.path));
@@ -1735,16 +1763,22 @@
      A row the subagent filter or Focus view hides, or a question's hidden call, neither ends a reply's rows nor joins
      them; anything else shown between rows ends them. Each shown entry also gets data-next for what follows it: "reply"
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
-     under your message and under an open call's box from it. */
+     under your message and under an open call's box from it. A Claude Code or OpenCode page, drawn as the Claude Code
+     panel's new look, joins only the steps that follow one another, a reply's text ending them: each gets its place in
+     data-steps ("first", "mid" or "last"; none for a step alone), and the thinking rows a Claude Code page does not
+     show do not count. */
+  const NEW_LOOK = !CH;
   function markLines() {
     const b = document.body.classList;
     const shown = (n) => !n.hidden && !(b.contains('hide-subagents') && n.classList.contains('sub-hide'))
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
-      && !(b.contains('focus-view') && n.classList.contains('focus-out'));
+      && !(b.contains('focus-view') && n.classList.contains('focus-out'))
+      && !(AGENT === 'Claude Code' && n.matches('details.reasoning'));
     const next = (n, v) => {
       if (v) { if (n.dataset.next !== v) n.dataset.next = v; } else if (n.dataset.next !== undefined) delete n.dataset.next;
     };
     let run = [];
+    let steps = [];
     let before = null;
     const close = () => {
       run.forEach((n, i) => {
@@ -1753,6 +1787,13 @@
       });
       run = [];
     };
+    const closeSteps = () => {
+      steps.forEach((n, i) => {
+        const v = steps.length < 2 ? '' : i === 0 ? 'first' : i === steps.length - 1 ? 'last' : 'mid';
+        if (v) { if (n.dataset.steps !== v) n.dataset.steps = v; } else if (n.dataset.steps !== undefined) delete n.dataset.steps;
+      });
+      steps = [];
+    };
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       const row = n.classList.contains('tl');
@@ -1760,9 +1801,12 @@
       before = n;
       if (row) run.push(n);
       else close();
+      if (NEW_LOOK && row && !n.classList.contains('reply')) steps.push(n);
+      else if (NEW_LOOK) { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
     }
     if (before) next(before, '');
     close();
+    if (NEW_LOOK) closeSteps();
   }
   function showStaged(until, through) {
     if (!staged.lastChild) return false;
@@ -2113,6 +2157,8 @@
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
+    /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
+    if (NEW_LOOK && entry.form) entry.form.addEventListener('change', () => put(entry.hint, entry.form.querySelector('input:checked') ? 'Enter to submit · Esc to cancel' : 'Esc to cancel'));
     /* Out of the log the log's own click handling does not see its buttons. */
     entry.el.addEventListener('click', (e) => {
       if (entry.el.parentElement !== dock) return;
@@ -2212,12 +2258,59 @@
   }
 
   /* An edit's change: a row per line, red for removed and green for added, with line numbers when the whole file was
-     compared; folded unchanged runs and the rows past the view model's limit are counted. */
-  function drawChange(box, change) {
+     compared; folded unchanged runs and the rows past the view model's limit are counted. `split` puts it side by side,
+     as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
+     right, each block of them paired row by row, an unchanged line on both sides. */
+  /* What Claude Code gives as the result of a command that printed nothing. */
+  const SILENT_SHELL = /^\(Bash completed with no output\)$/;
+  /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
+     Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
+     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address; going into plan mode is a line,
+     "Plan mode" and then "Entered", with nothing to open. */
+  const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
+  function ownRow(item) {
+    const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
+    if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
+    if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
+    if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
+    if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
+    return null;
+  }
+  function diffCell(r, side, numbered) {
+    const c = el('div', `diff-row diff-cell ${!r ? 'd-none' : r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
+    if (!r) return c;
+    if (numbered) c.append(el('span', 'diff-n', String((side === 'left' ? r.o : r.n) || '')));
+    c.append(el('span', 'diff-sign', r.k === ' ' ? '' : r.k), el('span', 'diff-text', r.t));
+    return c;
+  }
+  function splitRows(change, numbered) {
+    const out = [];
+    const pair = (left, right) => { const row = el('div', 'diff-split'); row.append(diffCell(left, 'left', numbered), diffCell(right, 'right', numbered)); out.push(row); };
+    const rows = change.rows;
+    for (let i = 0; i < rows.length;) {
+      const r = rows[i];
+      if (r.k === '-' || r.k === '+') {
+        const dels = [];
+        const adds = [];
+        while (i < rows.length && rows[i].k === '-') dels.push(rows[i++]);
+        while (i < rows.length && rows[i].k === '+') adds.push(rows[i++]);
+        for (let j = 0; j < Math.max(dels.length, adds.length); j++) pair(dels[j] || null, adds[j] || null);
+        continue;
+      }
+      i++;
+      if (r.k === '~') out.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`));
+      else if (r.k === 'f') out.push(el('div', 'diff-row d-file', r.t));
+      else if (r.k === '@') out.push(el('div', 'diff-row d-hunk', r.t || ''));
+      else pair(r, r);
+    }
+    return out;
+  }
+  function drawChange(box, change, split = false) {
     if (!change) { box.replaceChildren(); return; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
-    for (const r of change.rows) {
+    if (split) rows.push(...splitRows(change, numbered));
+    else for (const r of change.rows) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
       if (r.k === 'f') { rows.push(el('div', 'diff-row d-file', r.t)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
@@ -2396,11 +2489,25 @@
       return;
     }
     if (entry.line === 'line') {
-      stampIn(entry.lineTime, item);
-      const words = String(item.text || item.title || '');
-      if (entry.lineWords !== words) {
-        entry.lineWords = words;
-        entry.lineBody.replaceChildren(...P.codeSpans(words).map((p) => (p.code ? el('code', '', p.text) : document.createTextNode(p.text))));
+      const said = String(item.text || item.title || '');
+      const spans = (text) => P.codeSpans(text).map((p) => (p.code ? el('code', '', p.text) : document.createTextNode(p.text)));
+      /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
+         rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
+      const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
+      entry.lineTime.hidden = rewound;
+      if (!rewound) stampIn(entry.lineTime, item);
+      if (entry.lineWords !== said) {
+        entry.lineWords = said;
+        const skipped = /^Code rewind completed/.exec(said);
+        if (rewound) {
+          const words = entry.lineBody;
+          words.classList.add('cr-words');
+          if (skipped) words.replaceChildren(el('b', null, skipped[0]), ...spans(said.slice(skipped[0].length)));
+          else words.replaceChildren(...spans(said));
+          entry.el.replaceChildren(entry.lineTime, skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
+          entry.el.classList.add('code-rewind');
+          entry.el.classList.toggle('code-rewind-skipped', !!skipped);
+        } else entry.lineBody.replaceChildren(...spans(said));
       }
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
@@ -2641,7 +2748,10 @@
     stampIn(entry.time, item);
     const h = O.planHead(item);
     entry.el.className = `plan-card tl state-${item.state}`;
-    put(entry.label, h.title);
+    /* A Claude Code page names the plan as the Claude Code panel's new look does: Claude's plan, then the plan's own
+       title, its first heading without a leading "Plan:". */
+    const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';
+    put(entry.label, AGENT === 'Claude Code' && NEW_LOOK ? `Claude’s plan${heading ? ` ${heading.replace(/^Plan:\s*/i, '').trim()}` : ''}` : h.title);
     put(entry.state, h.state);
     if ((item.text || '') !== entry.text) {
       entry.text = item.text || '';
@@ -2746,6 +2856,8 @@
     if (!text) return;
     entry.noteText = text;
     const sel = window.getSelection();
+    /* Kept now: the selection goes once the comment's box takes the focus. */
+    entry.noteRange = sel.getRangeAt(0).cloneRange();
     const r = sel.getRangeAt(0).getBoundingClientRect();
     const box = entry.noteBtn.parentElement.getBoundingClientRect();
     entry.noteBtn.style.top = `${Math.max(0, r.bottom - box.top + 4)}px`;
@@ -2771,8 +2883,12 @@
     const comment = entry.noteInput.value.trim();
     if (!ask || !comment || !entry.noteText) { if (!ask) noteClose(entry); return; }
     const id = ask.item.requestId;
-    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment }]);
     const sel = window.getSelection();
+    /* Where the comment is, kept when the text was picked (notePick), to mark it in the plan's text while the request
+       is open (paintNoteMarks). */
+    const range = entry.noteRange && entry.body.contains(entry.noteRange.commonAncestorContainer) ? entry.noteRange : null;
+    entry.noteRange = null;
+    planNotes.set(id, [...(planNotes.get(id) || []), { id: `n${++noteSeq}`, selectedText: entry.noteText, comment, range, body: entry.body }]);
     if (sel) sel.removeAllRanges();
     noteClose(entry);
     fill(ask, ask.item);
@@ -2783,12 +2899,35 @@
     const e = [...nodes.values()].find((x) => x.item && x.item.kind === 'permission' && x.item.requestId === requestId);
     if (e) fill(e, e.item);
   }
+  /* A comment's number as the Claude Code panel marks it in the plan: ①, ② and on, then (21) and on. */
+  const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
+  /* Marks in the plan's text where each comment of request `requestId` is: its words lit (CSS.highlights, where the
+     page has it) and its number after them. Called with no notes, takes the marks away. */
+  function paintNoteMarks(requestId, notes) {
+    for (const s of document.querySelectorAll('sup.plan-note-mark')) if (s.dataset.request === requestId) s.remove();
+    const live = notes.filter((n) => n.range && n.body && n.body.isConnected && n.body.contains(n.range.endContainer));
+    live.forEach((n) => {
+      const at = n.range.cloneRange();
+      at.collapse(false);
+      const mark = el('sup', 'plan-note-mark', noteNumber(notes.indexOf(n)));
+      mark.dataset.request = requestId;
+      at.insertNode(mark);
+    });
+    const lit = window.CSS && CSS.highlights && typeof window.Highlight === 'function';
+    if (lit) {
+      const ranges = [...planNotes.values()].flat().filter((n) => n.range && n.body && n.body.isConnected).map((n) => n.range);
+      if (ranges.length) CSS.highlights.set('plan-notes', new window.Highlight(...ranges));
+      else CSS.highlights.delete('plan-notes');
+    }
+  }
   /* An open plan request with comments, as Claude Code's card has it: "Send N comments?" over the comments, each with
-     its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses; without
-     comments its own answers. */
+     its number, its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses;
+     without comments its own answers. */
   function paintPlanNotes(entry, req, decided) {
     const plan = typeof req.plan === 'string';
     const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
+    const marked = notes.map((n) => n.id).join(' ');
+    if (entry.noteMarks !== marked) { entry.noteMarks = marked; paintNoteMarks(entry.item.requestId, notes); }
     if (!entry.notesBox) {
       if (!notes.length) return;
       entry.notesBox = el('div', 'plan-notes');
@@ -2800,8 +2939,9 @@
       entry.heading.querySelector('.perm-label').textContent = `Send ${notes.length} ${many}?`;
       entry.desc.textContent = `Remove the ${many} to ${req.plan.trim() ? 'accept the plan' : 'exit plan mode'}`;
       entry.desc.hidden = false;
-      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n) => {
+      entry.notesBox.replaceChildren(el('div', 'plan-notes-title', `Comments (${notes.length})`), ...notes.map((n, i) => {
         const row = el('div', 'plan-note');
+        row.append(el('span', 'plan-note-n', noteNumber(i)));
         const body = el('div', 'plan-note-body');
         body.append(el('div', 'plan-note-quote', `"${n.selectedText.length > 80 ? `${n.selectedText.slice(0, 80)}\u2026` : n.selectedText}"`), el('div', null, n.comment));
         const x = el('button', 'plan-note-remove', '\u00d7');
@@ -3143,7 +3283,7 @@
     });
     /* The answer that denies keeps the box for the words to deny with, as Claude Code's plan card keeps it under
        "No, keep planning". */
-    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyBox] : []), entry.diffBtn);
+    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
 
@@ -3484,7 +3624,12 @@
         });
         entry.diffBtn = el('button', 'diff', 'View diff');
         entry.diffBtn.type = 'button';
-        entry.actions.append(...entry.decide, entry.denyBox, entry.diffBtn);
+        /* The Claude Code panel's new look numbers the box too, as its fourth answer. */
+        if (NEW_LOOK) {
+          entry.denyRow = el('label', 'perm-deny-row');
+          entry.denyRow.append(el('span', 'perm-key', '4'), entry.denyBox);
+        }
+        entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
         entry.reason = el('div', 'perm-reason');
@@ -3534,6 +3679,9 @@
         entry.body = el('div', 'md');
         entry.details.append(el('summary', null, 'Summary'), entry.body);
         entry.el.append(line, entry.details);
+        /* In the new look the line itself opens the summary, "Compacted · … ›" as the Claude Code panel has it. */
+        line.addEventListener('click', () => { if (NEW_LOOK && !entry.details.hidden) entry.details.open = !entry.details.open; });
+        entry.details.addEventListener('toggle', () => entry.el.classList.toggle('open', entry.details.open));
         break;
       }
       case 'subagent':
@@ -3568,6 +3716,19 @@
     const last = turnLast.get(item.turn);
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
+  /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
+     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+  function notesOnly(turn) {
+    if (!NEW_LOOK || turn == null) return false;
+    let said = false;
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && it.otherKind === 'promptBlocked')) return false;
+      said = true;
+    }
+    return said;
+  }
   function placeFigures(entry, item) {
     const host = figuresHost(item);
     if (host) {
@@ -3581,8 +3742,9 @@
       entry.row = el('div', 'figures-row');
       entry.row.dataset.id = `${item.id}-row`;
     }
-    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included. */
-    entry.row.classList.toggle('quiet', item.quiet === true);
+    /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
+       look, one that only compacted the conversation or whose message a hook blocked. */
+    entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -3830,6 +3992,36 @@
     if (view.pin) schedulePin();
   }
 
+  /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
+     end an arrow that opens the list of each rule and folder in full under it. */
+  function putGrant(entry, grant) {
+    const b = entry.decide[1];
+    const key = JSON.stringify(grant.parts);
+    if (b.partsKey === key) return;
+    b.partsKey = key;
+    const more = el('span', 'perm-more');
+    more.title = 'Show what this allows';
+    const words = el('span', 'perm-words');
+    words.append(...grant.parts.map((p) => {
+      if (!p.k) return document.createTextNode(p.t);
+      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? 'perm-place' : '', p.t);
+      if (p.title) s.title = p.title;
+      return s;
+    }));
+    b.replaceChildren(words, more);
+  }
+  function paintGrant(entry) {
+    const b = entry.decide[1];
+    const can = !!b.partsKey && !!b.title && !b.hidden;
+    if (!can) entry.grantOpen = false;
+    if (!entry.grantBox && entry.grantOpen) { entry.grantBox = el('div', 'perm-grant'); b.after(entry.grantBox); }
+    if (entry.grantBox) {
+      entry.grantBox.hidden = !entry.grantOpen;
+      if (entry.grantOpen) put(entry.grantBox, b.title);
+    }
+    b.classList.toggle('grant-open', !!entry.grantOpen);
+  }
+
   function setOpen(entry, open) {
     entry.open = open;
     entry.el.classList.toggle('open', open);
@@ -3912,12 +4104,13 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
+        const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
         const viewed = O.viewedImage(AGENT, item.name, item.file);
         /* Claude Code's call of the editor's problems is drawn as Claude Code's panel draws it (O.diagnosticsView). */
         const problems = O.diagnosticsView(item);
-        const named = (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
+        const named = own || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -3944,28 +4137,48 @@
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
+        /* A Claude Code command that printed nothing says No output at the right of its row, with no output box, as the
+           Claude Code panel's new look has it; Claude Code's result for it is a sentence of its own. */
+        const silent = NEW_LOOK && AGENT === 'Claude Code' && P.isShell(item.name) && item.state === 'done' && SILENT_SHELL.test(String(result || '').trim());
+        /* In the new look a command's row starts closed, "Command ›" at its right while it waits or runs; one that printed
+           nothing opens on its command once it ends. */
+        const shut = NEW_LOOK && P.isShell(item.name) && !named && prompt == null && !asking;
+        if (shut && !entry.shownOnce && (item.state === 'done' || item.state === 'aborted')) { entry.shownOnce = true; if (silent) setOpen(entry, true); }
+        entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
         if (declined) entry.state.textContent = declined.label;
+        else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
-        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || `${lines} line${lines === 1 ? '' : 's'}` : '');
+        else if (silent) entry.state.textContent = 'No output';
+        /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
+        else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
+        else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
+        /* A call that ended says how many lines it gave back, except in the new look, whose rows do not count them. */
+        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || (NEW_LOOK ? '' : `${lines} line${lines === 1 ? '' : 's'}`) : '');
         else changeLabel(entry.state, change);
-        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change); }
+        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, NEW_LOOK && !!change && change.rows.some((r) => r.k === '-')); }
         entry.diffBox.hidden = !change;
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
-        if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; setOpen(entry, true); }
+        if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
+        if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */
         /* One Codex read as reading or searching files is a line, as on Codex's own page. */
-        if (P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos;
+        if (!shut && P.isShell(item.name) && !named && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered);
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         if (entry.bgBtn) {
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
           if (entry.bgBtn.hidden) entry.bgBtn.disabled = false;
         }
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
-        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error');
+        /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
+           new look draws an edit, without the sentence the call told the model. */
+        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
+          || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done');
+        entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
         const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
         entry.endLine.hidden = !footer;
@@ -3994,7 +4207,9 @@
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
         entry.state.classList.toggle('declined', !!declined);
-        entry.state.title = declined ? String(item.result || '').trim() : '';
+        const opensPage = item.fetched === true && item.state === 'done' && !declined;
+        entry.state.classList.toggle('fetched-open', opensPage);
+        entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
         if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
@@ -4027,6 +4242,13 @@
         const from = el('span', 'from-sub');
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
+        /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
+           "Make this edit to <file>?" for an edit, its file named once. */
+        if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
+          const tool = String(req.tool || '');
+          if (/^(Bash|PowerShell)$/.test(tool) && req.command) Object.assign(lines, { label: `Allow this ${tool === 'Bash' ? 'bash' : 'PowerShell'} command?`, tool: '' });
+          else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: 'Make this edit to', tool: `${P.pathParts(req.path).name}?` });
+        }
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), el('span', 'tool-name', lines.tool), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
         const folded = !decided && foldedAsks.includes(item.requestId);
@@ -4043,6 +4265,7 @@
         entry.reason.hidden = !reason;
         entry.detail.textContent = lines.detail;
         entry.detail.hidden = !lines.detail;
+        entry.detail.classList.toggle('cmd', !!req.command && lines.detail === req.command);
         /* The file by its name, then the folder it is in. */
         const asked = P.pathParts(inFolder(req.path || ''));
         entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
@@ -4064,8 +4287,11 @@
            an agent lists itself (paintChoices) keep their own words. */
         if (!entry.choiceKey) {
           const grant = decided ? null : P.allowLabel(req, AGENT);
-          put(entry.decide[1], grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project');
+          const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
+          if (NEW_LOOK && grant && grant.parts) putGrant(entry, grant);
+          else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
+          paintGrant(entry);
         }
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
@@ -4131,8 +4357,8 @@
         break;
       }
       case 'compaction': {
-        entry.el.className = `compaction status-${item.status}`;
-        entry.label.textContent = item.status === 'running' ? 'Compacting the conversation…'
+        entry.el.className = `compaction status-${item.status}${item.summary ? ' has-summary' : ''}${entry.details.open ? ' open' : ''}`;
+        entry.label.textContent = item.status === 'running' ? (NEW_LOOK ? 'Compacting conversation' : 'Compacting the conversation…')
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
@@ -4186,12 +4412,19 @@
   }
 
   /* Shows Rewind and Fork from here on a user message only while the conversation is idle, and Edit message on the
-     latest of your own then. */
+     latest of your own then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
+     menu holds them both. */
   function showRewind(entry) {
     const idle = !!head && head.status === 'idle';
-    if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
-    if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
-    if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
+    if (NEW_LOOK) {
+      if (entry.rewindBtn) entry.rewindBtn.hidden = true;
+      if (entry.forkBtn) entry.forkBtn.hidden = true;
+      if (entry.menuBtn) entry.menuBtn.hidden = !(idle && msgMenuRows(entry).some((r) => r.act));
+    } else {
+      if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
+      if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
+      if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
+    }
     if (entry.editBtn) {
       const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup);
       entry.editBtn.hidden = !(caps.editMessage && idle && own[own.length - 1] === entry && !entry.editing);
@@ -4248,7 +4481,7 @@
     if (key === rewindKey) return;
     rewindKey = key;
     for (const entry of userEntries) showRewind(entry);
-    if (msgMenu && !msgMenu.hidden && !(caps.codeRewind === 'menu' && !!head && head.status === 'idle')) closeMsgMenu();
+    if (msgMenu && !msgMenu.hidden && !((NEW_LOOK || caps.codeRewind === 'menu') && !!head && head.status === 'idle')) closeMsgMenu();
   }
 
   /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
@@ -4288,14 +4521,146 @@
      nothing to go back to before the first. Placed and closed as the Copy menu is. */
   let msgMenu = null;
   function msgMenuRows(entry) {
-    const rows = [];
-    if (caps.forkFrom) rows.push({ act: 'fork', label: 'Fork session from here' }, { line: true });
-    rows.push({ act: 'rewind-code', label: 'Rewind code to here' });
-    if (caps.forkFrom) rows.push({ act: 'fork-code', label: 'Fork session and rewind code' });
+    const modes = caps.rewindModes || [];
+    const rewinds = [];
+    if (caps.rewind && caps.codeRewind === 'menu') {
+      rewinds.push({ act: 'rewind-code', label: 'Rewind code to here' });
+      if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
+    }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if ((caps.rewindModes || []).includes('conversation') && !first) rows.push({ act: 'rewind-session', label: 'Rewind session to here' });
-    return rows;
+    if (caps.rewind && modes.includes('conversation') && !first) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
+    if (caps.rewind && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
+    const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
+    if (rows.length && rewinds.length) rows.push({ line: true });
+    return rows.concat(rewinds);
   }
+  /* A question the host asks on the page (ChatPanel ask), as the Claude Code panel's new look asks before a rewind: a
+     raised box at the top of the page with its title, the message it is about, its words (the lines removed in red and
+     added in green, the files listed, the warning in a block of its own) and its answers numbered, then Cancel. Keys 1
+     to 9 pick one, Enter the first, Esc cancels. A second question takes the place of the first, which is cancelled. */
+  let pageAsk = null;
+  function answerPageAsk(pick) {
+    if (!pageAsk) return;
+    const { id, box } = pageAsk;
+    pageAsk = null;
+    box.remove();
+    api.postMessage({ type: 'askAnswer', id, pick });
+    input.focus();
+  }
+  const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
+  const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  function askDetail(detail) {
+    const blocks = [];
+    let files = null;
+    for (const line of String(detail || '').split('\n')) {
+      if (!line.trim()) { files = null; continue; }
+      if (/^ {2}\S/.test(line)) {
+        if (!files) { files = el('div', 'ask-files'); blocks.push(files); }
+        files.append(el('div', 'ask-file', line.trim()));
+        continue;
+      }
+      files = null;
+      if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
+      const p = el('p', 'ask-line');
+      const m = ASK_COUNTS.exec(line);
+      if (m) {
+        p.classList.add('ask-code');
+        p.append(el('span', 'n-del', m[1]), document.createTextNode(' will be removed and '), el('span', 'n-add', m[2]), document.createTextNode(` will be added${line.slice(m[0].length)}`));
+      } else p.textContent = line;
+      blocks.push(p);
+    }
+    for (const b of blocks) if (b.classList.contains('ask-files')) b.classList.add('ask-code');
+    return blocks;
+  }
+  /* Shows the lines about the files only while the choice picked takes the code back. */
+  function paintAskChoice(box) {
+    const picked = box.querySelector('.ask-choice.picked');
+    const code = !picked || picked.dataset.code === 'true';
+    for (const b of box.querySelectorAll('.ask-code')) b.hidden = !code;
+  }
+  function pickAskChoice(box, row) {
+    for (const r of box.querySelectorAll('.ask-choice')) {
+      r.classList.toggle('picked', r === row);
+      r.setAttribute('aria-checked', r === row ? 'true' : 'false');
+    }
+    paintAskChoice(box);
+  }
+  function showAsk(m) {
+    if (pageAsk) answerPageAsk('');
+    const box = el('div', 'page-ask');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', String(m.title || ''));
+    box.append(el('div', 'ask-title', String(m.title || '')));
+    if (typeof m.quote === 'string' && m.quote.trim()) box.append(el('div', 'ask-quote', m.quote));
+    /* The choices, one of them picked, as the Claude Code panel's list of what goes back. */
+    const options = (Array.isArray(m.choices) ? m.choices : []).filter((c) => c && typeof c.label === 'string');
+    if (options.length) {
+      const list = el('div', 'ask-choices');
+      list.setAttribute('role', 'radiogroup');
+      options.forEach((c) => {
+        const row = el('div', 'ask-choice');
+        row.setAttribute('role', 'radio');
+        row.tabIndex = 0;
+        row.dataset.label = c.label;
+        row.dataset.code = c.code === true ? 'true' : 'false';
+        const words = el('span', 'ask-words');
+        words.append(el('span', 'ask-label', c.label));
+        if (typeof c.description === 'string' && c.description) words.append(el('span', 'ask-desc', c.description));
+        row.append(words, el('span', 'ask-check'));
+        row.addEventListener('click', (e) => { e.stopPropagation(); pickAskChoice(box, row); });
+        list.append(row);
+      });
+      box.append(list);
+    }
+    box.append(...askDetail(m.detail));
+    if (m.note && typeof m.note.text === 'string' && m.note.text) box.append(el('div', m.note.kind === 'error' ? 'ask-note ask-error' : 'ask-note ask-said', m.note.text));
+    const answers = el('div', 'ask-answers');
+    const list = [...(Array.isArray(m.buttons) ? m.buttons : []).filter((b) => b && typeof b.label === 'string'), { label: 'Cancel', cancel: true }];
+    list.forEach((b, i) => {
+      const row = el('button', i === 0 && !b.disabled ? 'ask-answer primary' : 'ask-answer');
+      row.type = 'button';
+      row.dataset.key = String(i + 1);
+      row.disabled = b.disabled === true;
+      const words = el('span', 'ask-words');
+      words.append(el('span', 'ask-label', b.label));
+      if (typeof b.description === 'string' && b.description) words.append(el('span', 'ask-desc', b.description));
+      row.append(words);
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (row.disabled) return;
+        const picked = box.querySelector('.ask-choice.picked');
+        answerPageAsk(b.cancel ? '' : picked ? picked.dataset.label : b.label);
+      });
+      answers.append(row);
+    });
+    box.append(answers);
+    log.before(box);
+    pageAsk = { id: m.id, box, answers };
+    const first = box.querySelector('.ask-choice');
+    if (first) pickAskChoice(box, box.querySelector(`.ask-choice:nth-child(${Math.max(1, options.findIndex((c) => c.picked) + 1)})`) || first);
+    (answers.querySelector('.ask-answer:not(:disabled)') || answers.lastChild).focus();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!pageAsk || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const choices = [...pageAsk.box.querySelectorAll('.ask-choice')];
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
+      const at = choices.findIndex((r) => r.classList.contains('picked'));
+      const next = choices[Math.min(choices.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+      e.preventDefault();
+      e.stopPropagation();
+      pickAskChoice(pageAsk.box, next);
+      return;
+    }
+    const rows = [...pageAsk.answers.children];
+    const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
+    const row = n ? rows[n - 1] : e.key === 'Escape' ? rows[rows.length - 1] : e.key === 'Enter' && !P.inTextField(e.target) && !rows.includes(e.target) ? rows[0] : null;
+    if (!row || (n && P.inTextField(e.target))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    row.click();
+  }, true);
+
   function openMsgMenu(entry, btn) {
     if (!msgMenu) {
       msgMenu = el('div', 'copy-menu msg-menu');
@@ -4313,6 +4678,7 @@
         else if (row.dataset.act === 'rewind-code') api.postMessage({ type: 'rewind', itemId: id, mode: 'code' });
         else if (row.dataset.act === 'fork-code') api.postMessage({ type: 'forkFrom', itemId: id, code: true });
         else if (row.dataset.act === 'rewind-session') api.postMessage({ type: 'rewind', itemId: id, mode: 'conversation' });
+        else if (row.dataset.act === 'rewind') api.postMessage({ type: 'rewind', itemId: id });
       });
     }
     msgMenu.itemId = entry.item ? entry.item.id : '';
@@ -4323,6 +4689,7 @@
       row.type = 'button';
       row.setAttribute('role', 'menuitem');
       row.dataset.act = r.act;
+      if (r.title) row.title = r.title;
       row.append(el('span', 'menu-name', r.label));
       return row;
     }));
@@ -4709,13 +5076,14 @@
     if (sideFrame) return;
     sideFrame = requestAnimationFrame(() => { sideFrame = 0; renderSide(); });
   }
-  /* The date line goes on the first message of each day: the date between two wavy lines, as Claude Code draws it. */
+  /* The date line goes on the first message of each day: the date between two wavy lines, as Claude Code draws it. In
+     the Claude Code panel's new look it goes only where the day changes, not over the conversation's first message. */
   function markDays(entries) {
     let last = '';
     for (const e of entries) {
       if (!e.item || e.item.kind !== 'user' || !e.item.at) continue;
       const day = dayOf(e.item.at);
-      if (day !== last) {
+      if (day !== last && !(NEW_LOOK && !last)) {
         if (!e.day) {
           e.day = el('div', 'day-line');
           e.dayLabel = el('span', 'day-label');
@@ -6357,6 +6725,10 @@
     const open = !!entry.item && !entry.item.decision;
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
+    if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
+    /* The new look writes the key that leaves the request at the right of No, where Esc stops the turn. */
+    const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
+    if (no && NEW_LOOK) no.dataset.esc = escHint() ? 'Esc' : '';
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -6398,6 +6770,14 @@
     if (bgEl.open) return;
     const step = P.stepKey(e, document.activeElement);
     if (step) { e.preventDefault(); stepTo(step); return; }
+    /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
+       the focus is on the card or nowhere in particular (not in a text box). */
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && NEW_LOOK) {
+      const at = document.activeElement;
+      const ask = openPermission() ? null : dockedAsk();
+      const typing = !!at && at.matches('input[type="text"], textarea, [contenteditable]');
+      if (ask && !typing && (at === document.body || ask.el.contains(at)) && ask.form.querySelector('input:checked')) { e.preventDefault(); answerAsk(ask, true); return; }
+    }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
@@ -6463,8 +6843,11 @@
         if (verbsOwn) return verbsOwn.mode === 'replace' ? `${P.workingVerb(verbsOwn.listed, head.turnStartedAt)}…` : claudeVerb(head.turnStartedAt, verbsOwn.listed);
         return listed ? `${word}…` : claudeVerb(head.turnStartedAt);
       };
-      const lead = AGENT === 'Claude Code' ? ccLead()
-        : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
+      /* While the conversation is compacted, the Claude Code panel's new look says so, with how long it has taken. */
+      const compacting = NEW_LOOK ? lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running') : null;
+      const lead = compacting ? `Compacting… ${seconds(Math.max(0, hostNow() - (compacting.item.at || head.turnStartedAt || hostNow())))}`
+        : AGENT === 'Claude Code' ? ccLead()
+          : head.turnStartedAt ? `${word} · ${seconds(hostNow() - head.turnStartedAt)}` : word;
       statusEl.replaceChildren(document.createTextNode(lead), ...(tail ? [el('span', 'tool-clock', tail)] : []));
     }
   }
@@ -7117,7 +7500,10 @@
     const { item, goes, pinned } = p;
     ctxPill.className = `pill ctx-pill ctx-${item.kind}${goes ? ' on' : ''}${dropped.has(item.key) ? ' dropped' : ''}`;
     ctxPill.title = item.path;
-    selBtn.textContent = item.label;
+    /* A selection says how many lines it is, as the Claude Code panel's new look has it, its file and lines in the
+       tooltip below. */
+    const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
+    selBtn.textContent = NEW_LOOK && lineCount ? `${lineCount} line${lineCount === 1 ? '' : 's'} selected` : item.label;
     ctxDrop.hidden = !goes;
     const what = item.kind === 'file' ? 'the file open in the editor' : 'the lines selected in the editor';
     if (pinned) selBtn.title = `${item.label} is added to the message`;
@@ -7497,6 +7883,17 @@
   slashBtn.addEventListener('click', () => {
     if (!input.value) input.value = '/';
     input.focus();
+    /* With words in the box the button still opens the commands, as the Claude Code panel's does (a copy a fork or a
+       rewind opened has the message in its box): a command the page runs leaves the words as they are, and an agent's
+       command goes in front of them. */
+    if (NEW_LOOK && !input.value.startsWith('/')) {
+      const items = slashCommands('');
+      if (!items.length) return;
+      input.setSelectionRange(0, 0);
+      menu = { kind: 'slash', items, index: 0, token: { start: 0, end: 0, query: '' }, moved: false };
+      renderMenu();
+      return;
+    }
     if (input.value.startsWith('/')) input.setSelectionRange(input.value.length, input.value.length);
     saveDraft();
     paintSend();
@@ -7836,6 +8233,12 @@
       }
       return;
     }
+    const grantMore = target.closest('.perm-more');
+    if (grantMore) {
+      const entry = nodes.get(grantMore.closest('[data-id]').dataset.id);
+      if (entry) { entry.grantOpen = !entry.grantOpen; paintGrant(entry); }
+      return;
+    }
     const decision = target.closest('button[data-decision]');
     if (decision) {
       const entry = nodes.get(decision.closest('[data-id]').dataset.id);
@@ -7927,6 +8330,12 @@
       if (entry && entry.inBox === folded) { setOpen(entry, true); fill(entry, entry.item); }
       return;
     }
+    const fetchedOpen = target.closest('.tool-state.fetched-open');
+    if (fetchedOpen) {
+      const row = fetchedOpen.closest('[data-id]');
+      if (row) api.postMessage({ type: 'openFetched', itemId: row.dataset.id });
+      return;
+    }
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
@@ -7964,6 +8373,8 @@
      its end. */
   /* Jump to the latest message: shown when scrolled away from the end of a long log. */
   const toBottom = $('toBottom');
+  /* Named as the Claude Code panel's new look names its button. */
+  if (toBottom && NEW_LOOK) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
   const paintToBottom = () => { if (toBottom) toBottom.hidden = atBottom() || log.scrollHeight <= log.clientHeight * 1.5; };
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
@@ -8224,6 +8635,8 @@
       paintSend();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
+    } else if (m.type === 'ask') {
+      showAsk(m);
     } else if (m.type === 'prefill') {
       const want = C.prefillText(input.value, typeof m.text === 'string' ? m.text : '');
       input.value = want;

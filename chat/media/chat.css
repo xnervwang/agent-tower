@@ -65,6 +65,7 @@ body.vscode-high-contrast {
   --at-diff-add-bg: rgb(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) r g b / calc(alpha * 0.6));
   --at-diff-del-bg: rgb(from var(--vscode-diffEditor-removedTextBackground, #ff000033) r g b / max(calc(alpha * 0.45), 0.1));
   --at-radius: 12px;
+  --at-well: rgb(0 0 0 / 0.26);
 }
 /* A light theme's inks go darker rather than lighter, its raised surface is paler than the page, and its shadows
    lighter. */
@@ -78,6 +79,7 @@ body.vscode-light {
   --at-ink-read: oklab(from var(--at-fg) min(l, max(calc(l - 0.04), 0.24)) a b);
   --at-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b);
   --at-slider-fill: oklab(from var(--vscode-button-background) min(l, 0.56) a b);
+  --at-well: var(--vscode-textCodeBlock-background, var(--at-fill));
 }
 /* High contrast themes draw every edge with their contrast border and fill nothing. */
 body.vscode-high-contrast {
@@ -97,6 +99,7 @@ body.vscode-high-contrast {
   --at-accent: var(--vscode-focusBorder);
   --at-diff-add-bg: transparent;
   --at-diff-del-bg: transparent;
+  --at-well: transparent;
 }
 /* The lines and fills the page's rules already use, from the tokens. */
 body:not([data-agent="Codex"]) {
@@ -2098,7 +2101,25 @@ body.vscode-high-contrast .exit-code {
   border-left: 2px solid var(--muted);
 }
 .plan-note-body {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+/* A comment's number, in the list and after its words in the plan, where its words are lit (chat.js paintNoteMarks). */
+.plan-note-n {
+  flex: none;
+  margin-right: 6px;
+  color: var(--vscode-textLink-foreground);
+}
+.plan-note-mark {
+  margin-left: 2px;
+  font-size: 0.85em;
+  line-height: 0;
+  color: var(--vscode-textLink-foreground);
+  user-select: none;
+}
+::highlight(plan-notes) {
+  background-color: var(--vscode-editor-findMatchHighlightBackground, rgb(234 92 0 / 0.33));
 }
 .plan-note-remove {
   flex-shrink: 0;
@@ -5673,4 +5694,619 @@ body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"]
 /* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
 #ring.below-threshold {
   display: none;
+}
+
+/* ---------- the Claude Code panel's new look, on a Claude Code or OpenCode page ---------- */
+
+/* The conversation in a column as wide as the message box, centred over it once the page is wide enough for the column
+   and its margins (the scrollbar's 10px taken from the right margin), and a reply's words no wider than 54 characters.
+   The open request then needs none of the narrow page's pull to the right, and the pinned copy of your message lines
+   up with the column. */
+body:not([data-agent="Codex"]) {
+  --at-measure: calc(var(--vscode-chat-font-size, 13px) * 54);
+}
+@container middle (min-width: 1050px) {
+  body:not([data-agent="Codex"]) #log {
+    padding-left: calc((100% - var(--dock)) / 2);
+    padding-right: calc((100% - var(--dock)) / 2 - 10px);
+  }
+  body:not([data-agent="Codex"]) .permission:not(.settled),
+  body:not([data-agent="Codex"]) .question:not(.settled) {
+    margin-right: 0;
+  }
+  body:not([data-agent="Codex"]) #pinned {
+    left: calc((100% - var(--dock)) / 2);
+    right: calc((100% - var(--dock)) / 2);
+  }
+}
+body:not([data-agent="Codex"]) #pinned {
+  border-top-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  border-radius: var(--at-radius);
+}
+body:not([data-agent="Codex"]) #pinned:not(.supervisor):not(.peer) .time {
+  display: none;
+}
+/* The date only where the day changes (chat.js markDays), between two straight thin lines; no time over your messages
+   and the rows, a thinking row's included. */
+body:not([data-agent="Codex"]) .day-wave {
+  height: 1px;
+  mask: none;
+  background-color: var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .msg.user:not(.supervisor):not(.peer) .meta .time,
+body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
+body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
+  display: none;
+}
+body:not([data-agent="Codex"]) .msg.user,
+body:not([data-agent="Codex"]) .msg.user[data-next="reply"],
+body:not([data-agent="Codex"]) .msg.user[data-next="row"] {
+  margin: 16px 0 8px;
+}
+/* The steps of a reply (calls, requests, questions) each a row with a dot at its left; a line joins the dots of the
+   steps that follow one another (chat.js markLines puts each one's place in data-steps), so a step alone has none. */
+body:not([data-agent="Codex"]) .tl {
+  padding: 5px 0 5px 20px;
+}
+body:not([data-agent="Codex"]) .tl::before {
+  left: 3px;
+  top: 11px;
+}
+body:not([data-agent="Codex"]) .tl::after {
+  display: none;
+  left: 6px;
+}
+body:not([data-agent="Codex"]) .tl[data-steps="first"]::after {
+  display: block;
+  top: 15px;
+  bottom: 0;
+  height: auto;
+}
+body:not([data-agent="Codex"]) .tl[data-steps="mid"]::after {
+  display: block;
+  top: 0;
+  bottom: 0;
+  height: auto;
+}
+body:not([data-agent="Codex"]) .tl[data-steps="last"]::after {
+  display: block;
+  top: 0;
+  bottom: auto;
+  height: 15px;
+}
+/* A reply's words start at the column's edge, with no dot; Copy, Bookmark and the rest go under the turn's last one,
+   with its time and figures at the right end of that line. */
+body:not([data-agent="Codex"]) .msg.reply.tl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 10px 0 8px;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl::before,
+body:not([data-agent="Codex"]) .msg.reply.tl::after {
+  display: none;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl > * {
+  order: 1;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl > .md {
+  max-width: var(--at-measure);
+}
+body:not([data-agent="Codex"]) .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: none;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl > .reply-acts {
+  order: 2;
+  grid-column: 1;
+  margin-top: 4px;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl > .meta {
+  order: 3;
+  grid-column: 2;
+  margin: 4px 0 0;
+  text-align: right;
+}
+body:not([data-agent="Codex"]) .msg.reply.tl:not(:has(> .reply-acts)) > .meta {
+  display: none;
+}
+
+/* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
+   arrow that opens it; a Claude Code page shows no Thinking rows. */
+body:not([data-agent="Codex"]) .tool-head .tool-name {
+  font-weight: 400;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link) {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .tool-head .tool-state {
+  order: 5;
+  margin-left: auto;
+}
+body:not([data-agent="Codex"]) .tool-head .exit-code {
+  order: 4;
+}
+body:not([data-agent="Codex"]) .tool-head .chev {
+  order: 6;
+}
+/* A web fetch's Fetched opens the page it got (chat.js openFetched). */
+.tool-head .tool-state.fetched-open {
+  cursor: pointer;
+}
+.tool-head .tool-state.fetched-open:hover {
+  text-decoration: underline;
+  color: var(--at-ink-strong);
+}
+/* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
+body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head .chev::before {
+  opacity: 1;
+}
+/* A compaction's line opens its summary, an arrow after its words (chat.js), in place of the Summary under it. */
+body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line {
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+  content: '\eab6';
+  margin-left: 4px;
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+body:not([data-agent="Codex"]) .compaction.has-summary.open .compaction-label::after {
+  content: '\eab4';
+}
+body:not([data-agent="Codex"]) .compaction-summary > summary {
+  display: none;
+}
+/* The line once a rewind put the code back (chat.js fillOther): a dash before it, or a warning sign where it left
+   files alone, its first words standing out. */
+body:not([data-agent="Codex"]) .notice.code-rewind {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+body:not([data-agent="Codex"]) .notice.code-rewind .cr-dash {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind > .codicon {
+  flex: none;
+  font-size: 13px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind-skipped .cr-words {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind-skipped b {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+/* Going into plan mode is a line with nothing to open (chat.js ownRow). */
+body:not([data-agent="Codex"]) .tool.bare-row > .tool-head {
+  cursor: default;
+}
+body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool-head .tool-act {
+  order: 7;
+}
+body[data-agent="Claude Code"] details.reasoning.tl {
+  display: none;
+}
+/* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
+body:not([data-agent="Codex"]) .diff-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .diff-split > .diff-cell {
+  padding: 2px 10px;
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+body:not([data-agent="Codex"]) .diff-split > .diff-cell + .diff-cell {
+  border-left: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .diff-split > .d-none {
+  background: transparent;
+}
+
+/* An open request or question over the message box: a raised card with a thin edge, no time, the command in a dark box
+   after "$ ", the answers as rows without frames (the highlighted one filled), the box for other words numbered 4, and
+   the key that stops the turn at the right of No. An edit's request names its file once, by its folder and name. */
+body:not([data-agent="Codex"]) .permission:not(.settled),
+body:not([data-agent="Codex"]) .question:not(.settled) {
+  padding: 12px;
+  border-color: var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .meta,
+body:not([data-agent="Codex"]) .question:not(.settled) > .meta,
+body:not([data-agent="Codex"]) .permission:not(.settled) .prompt-hint {
+  display: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail,
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
+  margin-top: 8px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  border-radius: 6px;
+  background: var(--at-well);
+  white-space: pre-wrap;
+}
+body:not([data-agent="Codex"]) .perm-detail.cmd::before,
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono::before {
+  content: '$ ';
+  color: var(--at-ink-quiet);
+}
+/* A plan's question heads its card in bold, as the card's question does on any other request. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-heading {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-diff:not([hidden])) .perm-what,
+body:not([data-agent="Codex"]) .permission:not(.settled):has(.perm-heading) .perm-path {
+  display: none;
+}
+/* View diff, which opens the change beside the chat with the answers in its title bar, is a quiet line under them. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.diff {
+  justify-content: flex-start;
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.diff:hover {
+  background: transparent;
+  color: var(--at-ink-strong);
+  text-decoration: underline;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
+  gap: 2px;
+  margin-top: 12px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button[data-decision] {
+  padding: 4px 10px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button[data-decision]:hover {
+  border-color: transparent;
+  background: var(--at-fill-hover);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions button.primary,
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:first-child {
+  border-color: var(--at-main-button-fill);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+body:not([data-agent="Codex"]) .perm-actions button[data-esc="Esc"]::after {
+  content: attr(data-esc);
+  margin-left: auto;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+/* The second answer: what it allows in bold, where it is kept underlined, an arrow at its end (chat.js putGrant). */
+body:not([data-agent="Codex"]) .perm-actions button .perm-words {
+  min-width: 0;
+  text-align: left;
+}
+body:not([data-agent="Codex"]) .perm-actions button .perm-place {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+body:not([data-agent="Codex"]) .perm-actions button .perm-more {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .perm-actions button .perm-more::before {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+body:not([data-agent="Codex"]) .perm-actions button.grant-open .perm-more::before {
+  content: '\eab7';
+}
+body:not([data-agent="Codex"]) .perm-actions button .perm-more:hover {
+  color: var(--at-ink-strong);
+}
+.perm-grant {
+  padding: 2px 10px 6px 30px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--at-ink-quiet);
+}
+.perm-grant[hidden] {
+  display: none;
+}
+.perm-deny-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--at-fill);
+}
+.perm-deny-row[hidden] {
+  display: none;
+}
+.perm-deny-row .perm-key {
+  min-width: 1em;
+  opacity: 0.7;
+}
+.perm-deny-row .perm-deny {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+}
+.perm-deny-row .perm-deny:focus {
+  outline: none;
+}
+.perm-deny-row:focus-within {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+/* The row of buttons under the message box stays one row however narrow the box: the model's name is cut short first,
+   then the mode pill keeps only its icon, then the information, Focus view and sound buttons give way; the send
+   button stays at the end. */
+body:not([data-agent="Codex"]) #tools {
+  flex-wrap: nowrap;
+  container: tools / inline-size;
+}
+body:not([data-agent="Codex"]) #tools .model-pill {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+}
+body:not([data-agent="Codex"]) #tools .model-pill #model {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body:not([data-agent="Codex"]) #tools .send-group {
+  flex: none;
+  min-width: 0;
+}
+@container tools (max-width: 460px) {
+  body:not([data-agent="Codex"]) #tools .mode-pick select {
+    max-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  body:not([data-agent="Codex"]) #tools .mode-pick {
+    padding-right: 4px;
+  }
+}
+@container tools (max-width: 380px) {
+  body:not([data-agent="Codex"]) #tools :is(#infoBtn, #focusBtn, #sound) {
+    display: none;
+  }
+}
+@container tools (max-width: 290px) {
+  body:not([data-agent="Codex"]) #tools .cl-review {
+    display: none;
+  }
+}
+@container tools (max-width: 240px) {
+  body:not([data-agent="Codex"]) #tools #historyBtn {
+    display: none;
+  }
+}
+@container tools (max-width: 200px) {
+  body:not([data-agent="Codex"]) #tools #ring {
+    display: none;
+  }
+}
+
+/* An answered question says so at the right of its row, its picked answer under it. */
+body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-result {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled.decision-answered > .perm-title::after {
+  content: 'Answered';
+  margin-left: auto;
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--at-ink-quiet);
+}
+/* Its button's words start where the answers' words do. */
+body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
+  justify-content: flex-start;
+  padding-left: 30px;
+}
+
+/* A question the host asks on the page (chat.js showAsk), as the Claude Code panel's new look asks before a rewind: a
+   raised box at the top of the page, over the log, the message it is about quoted with a bar at its side, the lines
+   removed in red and added in green, the files in an outlined box, the warning in a block of its own, and the answers
+   as numbered rows. */
+.page-ask {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(960px, calc(100% - 40px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  transform: translateX(-50%);
+  padding: 12px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.page-ask .ask-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-quote {
+  margin-bottom: 8px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--at-ink-quiet);
+  color: var(--at-ink-read);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.page-ask .ask-line {
+  margin: 0 0 6px;
+}
+.page-ask .n-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #f14c4c);
+}
+.page-ask .n-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+}
+.page-ask .ask-files {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 6px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--small);
+}
+.page-ask .ask-warn {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 45%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 12%, transparent);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-warn::before {
+  content: '\ea6c';
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+/* The choices of what goes back, the picked one filled with a check at its end (chat.js pickAskChoice); the program's
+   words in a grey or a red box. */
+.page-ask .ask-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.page-ask .ask-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.page-ask .ask-choice:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-choice:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.page-ask .ask-choice.picked {
+  background: var(--at-fill);
+}
+body.vscode-high-contrast .page-ask .ask-choice.picked {
+  border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+.page-ask .ask-choice .ask-words {
+  flex: 1;
+  min-width: 0;
+}
+.page-ask .ask-check {
+  flex: none;
+  visibility: hidden;
+  font-family: codicon;
+  font-size: 14px;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-check::before {
+  content: '\eab2';
+}
+.page-ask .ask-choice.picked .ask-check {
+  visibility: visible;
+}
+.page-ask .ask-note {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.page-ask .ask-said {
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-error {
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.page-ask .ask-answer:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.page-ask .ask-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+.page-ask .ask-answer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  text-align: left;
+}
+.page-ask .ask-answer::before {
+  content: attr(data-key);
+  min-width: 1em;
+  opacity: 0.7;
+}
+.page-ask .ask-answer:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-answer.primary {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.page-ask .ask-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.page-ask .ask-desc {
+  font-size: var(--small);
+  opacity: 0.8;
+}
+body.vscode-high-contrast .page-ask {
+  box-shadow: none;
 }

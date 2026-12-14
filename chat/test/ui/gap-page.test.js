@@ -496,7 +496,7 @@ test('the page: thinking starts folded, a todo list starts open, an edit row ope
   assert.match(PAGE, /entry\.el = el\('details', 'reasoning tl'\);/, 'thinking is a closed details element');
   assert.doesNotMatch(PAGE, /reasoning[^\n]*\.open = true/);
   assert.match(PAGE, /if \(todos && !entry\.shownOnce\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
-  assert.match(PAGE, /entry\.inBox\.hidden = prompt != null \? !prompt : !item\.input \|\| item\.input === '\{\}' \|\| !!change \|\| !!todos;/, 'the change takes the place of IN');
+  assert.match(PAGE, /entry\.inBox\.hidden = prompt != null \? !prompt : !item\.input \|\| item\.input === '\{\}' \|\| !!change \|\| !!todos \|\|/, 'the change takes the place of IN');
   assert.match(PAGE, /entry\.submit\.classList\.toggle\('idle', !answered\(\)\)/);
   assert.match(PAGE, /box\.replaceChildren\(list\);\n\s*if \(change\.more\) box\.appendChild\(el\('div', 'diff-more'/, 'the count of rows left out comes after the scrolling list, not inside it');
   assert.match(CSS, /\.diff-rows \{\s*max-height: 360px;\s*overflow: auto;/);

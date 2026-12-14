@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { answerPageAsks } = require('./page-asks');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -54,6 +55,9 @@ test('an engine that forks to rewind: the new conversation opens with the messag
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   panel.fromPage({ type: 'ready' });
+  /* The page in view asks the rewind's question itself, as the Claude Code panel's new look does. */
+  const stopAsks = answerPageAsks(panel, control.state);
+  test.after(stopAsks);
   const users = () => {
     const rows = [];
     for (const m of panel.webview.posted) {
@@ -80,7 +84,13 @@ test('an engine that forks to rewind: the new conversation opens with the messag
   const closed = control.state.closedTabs.length;
   panel.fromPage({ type: 'rewind', itemId: second.id });
   await until(() => opened.length > 1);
-  assert.match(said('Rewind').options.detail, /^Code and conversation: The later messages stay in an archived copy\.\nConversation only: The later messages stay in an archived copy\. The code will be unchanged\.\nCode only: The conversation will be unchanged\./);
+  const asked = said('Rewind').ask;
+  assert.deepStrictEqual([asked.quote, asked.choices, asked.buttons], ['Say: second', [
+    { label: 'Code and conversation', description: 'The later messages stay in an archived copy.', code: true, picked: true },
+    { label: 'Conversation only', description: 'The later messages stay in an archived copy. The code will be unchanged.', code: false, picked: false },
+    { label: 'Code only', description: 'The conversation will be unchanged.', code: true, picked: false }], [{ label: 'Rewind' }]],
+  'on the page, the message it is about, the choices a list with Code and conversation picked, each with its words, then Rewind');
+  assert.match(asked.detail, /^1 line will be removed and 1 line will be added across 1 file:/, 'and the files after them');
   const copy = idOf(opened[1]);
   assert.notStrictEqual(copy, id);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), readDb().sessions[copy].events.filter((e) => e.type === 'userMessage').map((e) => e.text),

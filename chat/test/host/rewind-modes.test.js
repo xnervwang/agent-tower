@@ -39,7 +39,10 @@ test('the choices are Claude Code\'s, in its order, and say whether the conversa
 test('the confirmation with a choice lists the files the code choices put back, and leaves those out when there are none or the check failed', () => {
   const all = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: true, files: FILES }, cwd: '/work/p', subject: 'Add the export' });
   assert.equal(all.message, 'Rewind');
-  assert.deepEqual(all.buttons, [{ mode: 'both', label: 'Code and conversation' }, { mode: 'conversation', label: 'Conversation only' }, { mode: 'code', label: 'Code only' }]);
+  assert.deepEqual(all.buttons, [
+    { mode: 'both', label: 'Code and conversation', description: 'This message and the later ones will be removed.' },
+    { mode: 'conversation', label: 'Conversation only', description: 'This message and the later ones will be removed. The code will be unchanged.' },
+    { mode: 'code', label: 'Code only', description: 'The conversation will be unchanged.' }]);
   assert.deepEqual(all.detail.split('\n'), [
     'Add the export', '',
     'Code and conversation: This message and the later ones will be removed.',
@@ -48,6 +51,14 @@ test('the confirmation with a choice lists the files the code choices put back, 
     '3 lines will be removed and 3 lines will be added across 2 files:', '  src/a.js', '  notes.txt',
     'These files are replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.',
   ]);
+  /* A page that writes each choice's words under it has the detail without their lines (ChatPanel ask). */
+  assert.deepEqual(rewinding.withoutChoices(all.detail, all.buttons).split('\n'), [
+    'Add the export', '',
+    '3 lines will be removed and 3 lines will be added across 2 files:', '  src/a.js', '  notes.txt',
+    'These files are replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.',
+  ]);
+  assert.equal(rewinding.withoutChoices('Code only: The conversation will be unchanged.\n\n1 line will be removed', [{ label: 'Code only' }]), '1 line will be removed',
+    'no blank line is left at its start');
   const none = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: true, files: [] } });
   assert.deepEqual(none.buttons.map((b) => b.mode), ['conversation'], 'no file to put back: only the conversation');
   const untracked = rewinding.choiceConfirmation({ modes: ['both', 'conversation', 'code'], staged: { tracked: false, files: FILES } });
@@ -102,6 +113,26 @@ test('a staging of Claude Code\'s engine: its totals, files left alone said as s
   /* A failed staging is said in the engine's own words. */
   const failed = rewinding.choiceConfirmation({ modes: ['both', 'code', 'conversation'], staged: null, error: 'Couldn\u2019t rewind code: The program stopped.' });
   assert.deepEqual(failed.detail.split('\n').slice(-1), ['Couldn\u2019t rewind code: The program stopped.']);
+  /* As a page asks them, the Claude Code panel's new look (ChatPanel ask). */
+  const forked = { ...CLAUDE_STAGED, forks: true };
+  const page = rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: forked, cwd: '/work/p' });
+  assert.deepEqual([page.title, page.choices.map((c) => [c.label, c.code, c.picked]), page.buttons], ['Rewind',
+    [['Code and conversation', true, true], ['Conversation only', false, false], ['Code only', true, false]], [{ label: 'Rewind' }]],
+  'a list, Code and conversation picked, then Rewind');
+  assert.match(page.detail, /^\d+ lines? will be removed and \d+ lines? will be added across/, 'the files under the list');
+  assert.deepEqual(rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: forked, first: true }).choices.map((c) => c.description),
+    ['The session will be forked.', 'The session will be forked. The code will be unchanged.', 'The conversation will be unchanged.'], "the first message's words");
+  const onlyPage = rewinding.choicePage({ modes: ['both', 'code', 'conversation'], staged: { ...none, forks: true } });
+  assert.deepEqual([onlyPage.choices, onlyPage.detail, onlyPage.note, onlyPage.buttons], [[],
+    'This rewinds only the conversation, not your files. It continues in this session. The later messages stay in an archived copy.',
+    { kind: 'said', text: 'No file checkpoint found for this message.' }, [{ label: 'Rewind' }]], 'the conversation alone: no list, its sentence, the program in a grey box');
+  assert.equal(rewinding.choicePage({ modes: ['both', 'code', 'conversation'], staged: { ...none, forks: true }, first: true }).detail,
+    'This rewinds only the conversation, not your files. It continues in a new session.');
+  assert.deepEqual(rewinding.codePage(none), { title: 'Rewind code', detail: '', note: { kind: 'error', text: 'No file checkpoint found for this message.' }, choices: [],
+    buttons: [{ label: 'Rewind', disabled: true }] }, "a code rewind the program refuses: its words in a red box and Rewind greyed out, nothing added");
+  assert.deepEqual(code.detail.split('\n'), ['No file checkpoint found for this message.'], 'and the modal says no more than the program does');
+  assert.deepEqual(rewinding.codePage(CLAUDE_STAGED).buttons, [{ label: 'Rewind' }]);
+  assert.equal(rewinding.codePage(CLAUDE_STAGED, { fork: true }).title, 'Fork and rewind');
 });
 
 /* An engine for the router with the calls a rewind uses, recording them. */

@@ -264,6 +264,17 @@ const CLAUDE_QUEUE_NOTES = Object.freeze({
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
 const PAGE_COMMAND_TEXT_MAX = 20000;
+/* What a web fetch's Fetched opens: the address the call asked for, a blank line, and what the call got. The address
+   is the call's `url`, else its row's summary. */
+function fetchedText(item) {
+  let url = '';
+  try {
+    const input = JSON.parse(String(item.input || '{}'));
+    if (input && typeof input.url === 'string') url = input.url;
+  } catch (_) { /* a clipped input is no JSON: the summary names the address */ }
+  if (!url) url = String(item.summary || '');
+  return `${url}\n\n${String(item.result || '')}`;
+}
 
 /* One read-only content provider for every panel; it holds the before/after texts of recent diffs, and says when the
    right side of one under review changes. */
@@ -1318,6 +1329,28 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
+  /* Asks on the page rather than in a modal of the window, as the Claude Code panel's new look asks before a rewind: a
+     box at the top of the page with `title`, the message it is about (`quote`), `detail`, the program's words (`note`
+     { kind: 'said' | 'error', text }), a list to pick one of (`choices` [{ label, description?, code?, picked? }]) and
+     `buttons` ([{ label, description?, disabled? }]), numbered, then Cancel ('ask' { id, title, quote, detail, note,
+     choices, buttons } out, 'askAnswer' { id, pick } back). With choices, the first button answers with the choice
+     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
+     loaded or not in view), for the caller to ask in a modal. */
+  ask({ title, quote = '', detail = '', note = null, choices = [], buttons = [] } = {}) {
+    const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
+    const options = (Array.isArray(choices) ? choices : []).filter((c) => c && typeof c.label === 'string' && c.label);
+    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
+    const id = `a${++this.prefillSeq}`;
+    const can = new Set(options.length ? options.map((c) => c.label) : list.filter((b) => !b.disabled).map((b) => b.label));
+    return new Promise((resolve) => {
+      this.prefills.set(id, (pick) => { this.prefills.delete(id); resolve(can.has(pick) ? pick : undefined); });
+      this.post({ type: 'ask', id, title: String(title || ''), quote: String(quote || '').slice(0, 2000), detail: String(detail || ''),
+        ...(note && typeof note.text === 'string' && note.text ? { note: { kind: note.kind === 'error' ? 'error' : 'said', text: note.text } } : {}),
+        choices: options.map((c) => ({ label: c.label, ...(typeof c.description === 'string' && c.description ? { description: c.description } : {}), code: c.code === true, picked: c.picked === true })),
+        buttons: list.map((b) => ({ label: b.label, ...(typeof b.description === 'string' && b.description ? { description: b.description } : {}), ...(b.disabled ? { disabled: true } : {}) })) });
+    });
+  }
+
   /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
      sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
      answer within `ms`. */
@@ -1526,7 +1559,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { const d = this.selection && this.selection.describe(); label = d && d.label ? String(d.label) : ''; } catch (_) { /* none */ }
     let context = { selection: null, file: null };
     try { if (this.selection && typeof this.selection.context === 'function') context = this.selection.context() || context; } catch (_) { /* none */ }
-    const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key) } : null);
+    /* A selection's lines too, which the page counts as the Claude Code panel's new look does ("3 lines selected"). */
+    const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key),
+      ...(Number(x.startLine) > 0 ? { startLine: Number(x.startLine), endLine: Math.max(Number(x.startLine), Number(x.endLine) || 0) } : {}) } : null);
     this.post({ type: 'selection', label, context: { selection: pick(context.selection), file: pick(context.file) } });
   }
 
@@ -1743,6 +1778,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (done) done(msg.text);
         break;
       }
+      case 'askAnswer': {
+        const done = typeof msg.id === 'string' && msg.id.startsWith('a') ? this.prefills.get(msg.id) : null;
+        if (done) done(typeof msg.pick === 'string' ? msg.pick : '');
+        break;
+      }
       case 'prefilled': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true ? true : msg.noBox === true ? 'noBox' : false);
@@ -1882,6 +1922,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
+      /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
+      case 'openFetched': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
+        if (item) codexTimeline.openPlan(this.vscode, fetchedText(item)).catch((err) => this.showError(err));
+        break;
+      }
       case 'openChanges': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
         if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
@@ -2446,4 +2492,4 @@ function readOnlyOf(info) {
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

@@ -94,7 +94,8 @@ async function run(t) {
       };
     });
     const own = [...log.querySelectorAll('.msg.user:not(.supervisor)')].map((m) => ({ at: kids.indexOf(m), text: m.querySelector('.bubble').textContent,
-      timeLeft: Math.round(m.querySelector('.time').getBoundingClientRect().left), bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor,
+      timeLeft: Math.round(m.querySelector('.time').getBoundingClientRect().left), timeShown: m.querySelector('.time').getClientRects().length > 0,
+      bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor,
       tint: getComputedStyle(m.querySelector('.user-box')).backgroundColor }));
     /* The theme's blue, focus colour, page background and input background, as the page resolves them. */
     const probe = document.createElement('div');
@@ -141,8 +142,9 @@ async function run(t) {
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
     && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
   "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a lighter shade", s1);
-  check(!!s1 && !!mine && s1.timeFirst && s1.badgeAfterTime && Math.abs(s1.timeLeft - mine.timeLeft) <= 1 && s1.bar === 'rgb(192, 132, 252)' && s1.bar !== mine.bar,
-    "its time lines up with the user's own messages, with the badge after it and a purple bar", { s1, mine });
+  /* In the Claude Code panel's new look the user's own messages show no time; a supervisor's keeps its time first. */
+  check(!!s1 && !!mine && s1.timeFirst && s1.badgeAfterTime && !mine.timeShown && s1.bar === 'rgb(192, 132, 252)' && s1.bar !== mine.bar,
+    "its time comes first, with the badge after it and a purple bar, where the user's own messages show none", { s1, mine });
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
      blue over the input background in a dark theme. */
   /* rgb(r, g, b) from 0 to 255, or color(srgb r g b) from 0 to 1 as a color-mix() resolves to. */

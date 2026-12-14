@@ -1,0 +1,78 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* A rewind's question asked as the Claude Code panel's new look asks it: in a box at the top of the page that quotes
+   the message, its answers numbered (chat.js showAsk, ChatPanel ask, index.js askRewind); and a Claude Code fork named
+   with " (fork)" after the conversation's title. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+
+test('the page draws the question at its top: the title, the message quoted, the counts coloured, the files and the warning apart, the answers numbered', () => {
+  const show = /function showAsk\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(show, /if \(pageAsk\) answerPageAsk\(''\);/, 'a second question cancels the first');
+  assert.match(show, /box\.append\(el\('div', 'ask-title', String\(m\.title \|\| ''\)\)\);/);
+  assert.match(show, /if \(typeof m\.quote === 'string' && m\.quote\.trim\(\)\) box\.append\(el\('div', 'ask-quote', m\.quote\)\);/);
+  assert.match(show, /\{ label: 'Cancel', cancel: true \}\]/, 'Cancel is the last answer');
+  assert.match(show, /row\.dataset\.key = String\(i \+ 1\);/, 'each answer numbered');
+  assert.match(show, /row\.disabled = b\.disabled === true;/, 'an answer the program cannot take is greyed out');
+  assert.match(show, /answerPageAsk\(b\.cancel \? '' : picked \? picked\.dataset\.label : b\.label\);/, 'with a list, Rewind answers with the choice picked');
+  assert.match(show, /list\.setAttribute\('role', 'radiogroup'\);/, 'the choices a list to pick one of');
+  assert.match(show, /m\.note\.kind === 'error' \? 'ask-note ask-error' : 'ask-note ask-said'/, "the program's words in a red or a grey box");
+  assert.match(show, /log\.before\(box\);/);
+  const detail = /function askDetail\(detail\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(detail, /if \(\/\^ \{2\}\\S\/\.test\(line\)\)/, 'an indented line is a file');
+  assert.match(detail, /if \(ASK_WARNING\.test\(line\)\) \{ blocks\.push\(el\('div', 'ask-warn ask-code', line\)\); continue; \}/);
+  assert.match(detail, /el\('span', 'n-del', m\[1\]\)[\s\S]*el\('span', 'n-add', m\[2\]\)/, 'the lines removed in red and added in green');
+  assert.match(PAGE, /const code = !picked \|\| picked\.dataset\.code === 'true';\n\s*for \(const b of box\.querySelectorAll\('\.ask-code'\)\) b\.hidden = !code;/, 'a choice that leaves the code says nothing of the files');
+  assert.match(PAGE, /const row = n \? rows\[n - 1\] : e\.key === 'Escape' \? rows\[rows\.length - 1\] : e\.key === 'Enter'/, 'keys 1 to 9, Esc and Enter');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'askAnswer', id, pick \}\);/);
+  assert.match(CSS, /\.page-ask \{\n\s*position: absolute;\n\s*top: 8px;/);
+  assert.match(CSS, /\.page-ask \.ask-answer::before \{\n\s*content: attr\(data-key\);/);
+});
+
+test('the host asks on the page only where the page can show it, and in a modal of the window otherwise', () => {
+  assert.match(PANEL, /if \(this\.disposed \|\| !this\.ready \|\| !list\.length \|\| \(this\.panel && this\.panel\.visible === false\) \|\| \(this\.conversation && this\.conversation\.engine === 'codex'\)\) return Promise\.resolve\(null\);/);
+  assert.match(PANEL, /const can = new Set\(options\.length \? options\.map\(\(c\) => c\.label\) : list\.filter\(\(b\) => !b\.disabled\)\.map\(\(b\) => b\.label\)\);/, 'only a choice offered, or a button not greyed, is an answer');
+  assert.match(PANEL, /case 'askAnswer': \{/);
+  assert.match(HOST, /if \(asked === null\) return showModal\('warning', message, detail, \.\.\.buttons\.map/, 'a page that cannot ask leaves it to a modal');
+  assert.ok(HOST.includes('askRewind(chat, target, ask.message, ask.detail, [REWIND])'), "OpenCode's one confirmation");
+  assert.match(HOST, /const page = rewinding\.codePage\(staged, \{ fork, cwd \}\);/, 'Rewind code and Fork and rewind');
+  assert.match(HOST, /const page = rewinding\.choicePage\(\{ modes, staged, error, cwd, first \}\);/, 'the choice');
+  assert.match(HOST, /rewinding\.choiceConfirmation\(\{ modes, staged, error, cwd, subject: \(target && target\.text\) \|\| '', first \}\)/, 'the modal quotes the message too');
+});
+
+test('on the first message the copy opens beside the conversation, which stays as it is', () => {
+  assert.match(HOST, /if \(first\) \{\n\s*await openSession\(r\.id, 'tab'\);/);
+  assert.match(HOST, /async function firstMessage\(id, mid, target\) \{/);
+  assert.match(HOST, /return \(users\[0\]\.id \|\| users\[0\]\.messageId\) === mid;/, "by OpenCode's id or Claude Code's messageId");
+});
+
+test('with words in the box the / button still opens the commands', () => {
+  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: 0, token: \{ start: 0, end: 0, query: '' \}, moved: false \};/);
+});
+
+test("the line once the code went back: no time, a dash, or a warning sign and its first words standing out", () => {
+  assert.match(PAGE, /const rewound = NEW_LOOK && item\.otherKind === 'codeRewind';\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);/);
+  assert.match(PAGE, /const skipped = \/\^Code rewind completed\/\.exec\(said\);/);
+  assert.match(PAGE, /entry\.el\.replaceChildren\(entry\.lineTime, skipped \? icon\('warning'\) : el\('span', 'cr-dash', '–'\), words\);/);
+});
+
+test('a Claude Code conversation without a title is "Claude Code" on its tab', () => {
+  const EDITOR = fs.readFileSync(path.join(ROOT, 'src', 'host', 'chat-editor.js'), 'utf8');
+  assert.match(EDITOR, /engine === 'claude' && untitled \? \{ \.\.\.s, title: CLAUDE_NO_TITLE \} : s;/);
+  assert.match(EDITOR, /const CLAUDE_NO_TITLE = 'Claude Code';/);
+});
+
+test('a Claude Code fork is named after the conversation, with " (fork)"', () => {
+  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(f\.id, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+});

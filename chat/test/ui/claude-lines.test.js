@@ -58,7 +58,9 @@ test("what a command of the program's own said is a line with its time, its inli
   assert.deepEqual(P.codeSpans('a `b'), [{ text: 'a `b', code: false }], 'a backtick with no closing one stays');
   assert.deepEqual(P.codeSpans(''), [{ text: '', code: false }]);
   assert.match(PAGE, /entry\.lineTime = el\('span', 'time'\);\n\s*entry\.lineBody = el\('span', 'notice-text'\);\n\s*entry\.el\.append\(entry\.lineTime, entry\.lineBody\);/);
-  assert.match(PAGE, /stampIn\(entry\.lineTime, item\);[\s\S]{0,200}P\.codeSpans\(words\)\.map\(\(p\) => \(p\.code \? el\('code', '', p\.text\) : document\.createTextNode\(p\.text\)\)\)/);
+  assert.match(PAGE, /const spans = \(text\) => P\.codeSpans\(text\)\.map\(\(p\) => \(p\.code \? el\('code', '', p\.text\) : document\.createTextNode\(p\.text\)\)\);/);
+  assert.match(PAGE, /if \(!rewound\) stampIn\(entry\.lineTime, item\);[\s\S]{0,900}\} else entry\.lineBody\.replaceChildren\(\.\.\.spans\(said\)\);/,
+    'its time, and its words with their inline code, unless it is the new look\'s line after a code rewind');
   assert.match(CSS, /\.notice\.level-local code \{\n\s*font-family: var\(--mono\);/);
 });
 
@@ -196,7 +198,9 @@ test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of 
   assert.match(PAGE, /if \(verbsOwn\) return verbsOwn\.mode === 'replace' \? `\$\{P\.workingVerb\(verbsOwn\.listed, head\.turnStartedAt\)\}…` : claudeVerb\(head\.turnStartedAt, verbsOwn\.listed\);/,
     "the listed words alone in replace mode, added to Claude Code's own in append mode");
   assert.match(PAGE, /return listed \? `\$\{word\}…` : claudeVerb\(head\.turnStartedAt\);/, 'a host that sends the words only combined');
-  assert.match(PAGE, /const lead = AGENT === 'Claude Code' \? ccLead\(\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /const lead = compacting \? `Compacting… \$\{seconds\([^\n]*\n\s*: AGENT === 'Claude Code' \? ccLead\(\)\n\s*: head\.turnStartedAt \? `\$\{word\} · \$\{seconds\(hostNow\(\) - head\.turnStartedAt\)\}` : word;/);
+  assert.match(PAGE, /const compacting = NEW_LOOK \? lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running'\) : null;/,
+    'while the conversation is compacted, the new look says "Compacting…" and how long it has taken');
   assert.match(PAGE, /const pool = extra\.length \? \[\.\.\.new Set\(\[\.\.\.CLAUDE_VERBS, \.\.\.extra\]\)\] : CLAUDE_VERBS;/);
   const verbs = /const CLAUDE_VERBS = \[([^\]]+)\]/.exec(PAGE)[1].split(',').map((v) => v.trim().replace(/^'|'$/g, '')).filter(Boolean);
   assert.equal(verbs.length, 82);
