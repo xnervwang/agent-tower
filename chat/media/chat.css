@@ -2749,11 +2749,11 @@ body.vscode-light .rail-btn {
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
 }
-.queued-msg .user-box {
+#queued .msg.user.queued-msg .user-box {
   padding-right: 64px;
-  border-top-style: dashed;
-  border-right-style: dashed;
-  border-bottom-style: dashed;
+  border-top: 1px dashed var(--muted);
+  border-right: 1px dashed var(--muted);
+  border-bottom: 1px dashed var(--muted);
 }
 .queued-msg .bubble {
   max-height: 7.5em;

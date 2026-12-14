@@ -5035,7 +5035,12 @@
       if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';
       const box = el('div', 'user-box');
       const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-      box.append(el('div', 'bubble', words));
+      /* The time it was sent before its words, as your messages have it. */
+      const { meta, time } = metaRow();
+      time.textContent = it.at ? stamp(it.at) : '';
+      const clip = el('div', 'fold-clip');
+      clip.append(meta, el('div', 'bubble', words));
+      box.append(clip);
       const state = el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued');
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');

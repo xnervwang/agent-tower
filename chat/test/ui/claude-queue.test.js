@@ -33,7 +33,10 @@ test('the program\'s queue takes the place of the page\'s own copy of each messa
   assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['second', 'third']);
   assert.equal(vm.head(s).claudeQueue, null);
   s = vm.reduce(s, { type: 'ui.claudeQueue', items: [{ id: 'u1', text: 'second' }, { id: 'u2', text: '', attachments: [{ kind: 'image', name: 'a.png' }] }, { text: 'no id' }], sendNow: true });
-  assert.deepEqual(vm.head(s).claudeQueue, { items: [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: '', typed: true, attachments: [{ kind: 'image', name: 'a.png' }] }], sendNow: true });
+  const got = vm.head(s).claudeQueue;
+  assert.deepEqual(got.items.map(({ at, ...rest }) => rest), [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: '', typed: true, attachments: [{ kind: 'image', name: 'a.png' }] }]);
+  assert.equal(got.sendNow, true);
+  assert.ok(got.items.every((x) => typeof x.at === 'number'), 'each with the time it was sent');
   assert.deepEqual(vm.head(s).queued.map((q) => q.text), ['third'], 'the one the program holds is drawn once, as the program\'s');
   s = vm.reduce(s, { type: 'ui.claudeQueue', items: [] });
   assert.equal(vm.head(s).claudeQueue, null, 'none left, nothing to draw');
@@ -82,7 +85,8 @@ test('the panel reads the queue at each queue event and takes the three buttons 
     conversation.emit({ type: 'queue', messageIds: ['u1', 'u2'] });
     await settle(40);
     const last = () => panel.posted.filter((m) => m.head).pop().head;
-    assert.deepEqual(last().claudeQueue, { items: [{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: 'third', typed: true }], sendNow: true });
+    const held = last().claudeQueue;
+    assert.deepEqual([held.items.map(({ at, ...rest }) => rest), held.sendNow], [[{ id: 'u1', text: 'second', typed: true }, { id: 'u2', text: 'third', typed: true }], true]);
     panel.fromPage({ type: 'claudeQueue', action: 'edit', id: 'u1' });
     await settle(40);
     assert.deepEqual(conversation.calls.filter((c) => c[0] !== 'queued'), [['takeBack', 'u1']]);
@@ -127,7 +131,8 @@ test('the page draws each queued message as your message\'s box with Queued, and
   }
   assert.match(CSS, /\.queued-msg:hover \.queued-actions, \.queued-actions:focus-within \{\n\s*opacity: 1;/);
   assert.match(CSS, /\.queued-msg\[data-said-below\] \.queued-state, \.queued-msg\[data-can-change\]:hover \.queued-state/);
-  assert.match(CSS, /\.queued-msg \.user-box \{[^}]*border-top-style: dashed;[^}]*border-bottom-style: dashed;/);
+  assert.match(CSS, /#queued \.msg\.user\.queued-msg \.user-box \{[^}]*border-top: 1px dashed var\(--muted\);[^}]*border-bottom: 1px dashed var\(--muted\);/);
+  assert.ok(PAGE.includes("time.textContent = it.at ? stamp(it.at) : '';"), 'with the time it was sent');
   assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });

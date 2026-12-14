@@ -27,7 +27,7 @@
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
  *   { type: 'ui.claudeQueue', items, sendNow? }   the messages Claude Code's program keeps queued, [{ id, text,
  *                     attachments? }] as the panel reads them (queued()) at each of its `queue` events; head().claudeQueue
- *                     carries them as { items: [{ id, text, typed, attachments? }], sendNow }, `typed` false for a
+ *                     carries them as { items: [{ id, text, typed, at, attachments? }], sendNow }, `typed` false for a
  *                     supervisor's or another conversation's message, or null while there are none. Each one leaves the
  *                     page's own queue, which then no longer shows it
  *
@@ -1766,13 +1766,16 @@ function reduce(s, ev, now) {
     case 'ui.claudeQueue': {
       const given = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50);
       let queued = s.queued;
+      const before = new Map((s.claudeQueue ? s.claudeQueue.items : []).map((x) => [x.id, x]));
       const items = given.map((q) => {
         const text = String(q.text == null ? '' : q.text);
         const i = queuedIndex(queued, text);
+        /* When it was sent: as the page's own copy has it, or as an earlier read had it. */
+        const sent = (i >= 0 && queued[i].at) || (before.get(q.id) || {}).at || at;
         if (i >= 0) queued = [...queued.slice(0, i), ...queued.slice(i + 1)];
         const from = supervisorOf(text);
         const peer = from ? null : senderOf(text);
-        return { id: q.id.slice(0, 200), text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
+        return { id: q.id.slice(0, 200), text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer, at: sent,
           ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
       });
       return { ...s, queued, claudeQueue: items.length ? { items, sendNow: ev.sendNow === true } : null };
