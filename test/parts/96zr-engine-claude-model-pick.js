@@ -190,10 +190,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const later = await engine.createSession(t.cwd, {});
       await later.setModel('claude/claude-fake-2');
       await withTimeout(later.send('One'), 20000, 'the first message after a pick');
-      eq([t.starts().map(t.modelArg), models(evs), replies(evs)], [['', 'claude-fake-2', 'claude-fake-2'], [`claude/${X}`], ['claude-fake-9[1m]']],
+      eq([t.starts().map(t.modelArg), models(evs), replies(evs)], [['', 'claude-fake-2', 'claude-fake-2'], [`claude/${X}`], ['claude/claude-fake-9[1m]']],
         'a new conversation with no model chosen starts its program without --model, as Claude Code\'s panel starts one, and runs on the settings\' model, its reply naming the model it came from with that model\'s [1m] mark; a model chosen when it was made, or picked before its first message, is passed');
       const replay = await c.history();
-      eq([models(replay), replies(replay)], [['claude/claude-fake-9[1m]'], ['claude-fake-9[1m]']], 'its replay names the reply\'s model the same way');
+      eq([models(replay), replies(replay)], [['claude/claude-fake-9[1m]'], ['claude/claude-fake-9[1m]']], 'its replay names the reply\'s model the same way');
     } finally {
       await engine.dispose();
     }
@@ -211,7 +211,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const before = c.getModel();
       await withTimeout(c.send('One'), 20000, 'the first message');
       eq([t.modelArg(t.starts()[0]), before, models(evs), replies(evs)],
-        [X, 'claude/claude-fake-4-6[1m]', ['claude/claude-fake-4-6[1m]'], ['claude-fake-4-6[1m]']],
+        [X, 'claude/claude-fake-4-6[1m]', ['claude/claude-fake-4-6[1m]'], ['claude/claude-fake-4-6[1m]']],
         'the model chosen is passed, and once the program applies another in its place, the conversation names that one, before its first turn too, and so do the turn and its reply, which takes that model\'s [1m] mark');
     } finally {
       await engine.dispose();
@@ -232,7 +232,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await withTimeout(c.start(), 20000, 'the program\'s start');
       const before = c.getModel();
       await withTimeout(c.send('One'), 20000, 'the first message');
-      eq([before, models(evs), replies(evs), c.getModel()], ['claude/us.anthropic.claude-fake-9', ['claude/us.anthropic.claude-fake-9'], ['claude-fake-9'], 'claude/us.anthropic.claude-fake-9'],
+      eq([before, models(evs), replies(evs), c.getModel()], ['claude/us.anthropic.claude-fake-9', ['claude/us.anthropic.claude-fake-9'], ['claude/claude-fake-9'], 'claude/us.anthropic.claude-fake-9'],
         'a model chosen with its provider\'s prefix that the program applies under another: the conversation, the turn and its reply name the one applied, without the [1m] mark of the one chosen');
       const refused = await c.setModel('claude/claude-fake-bad').then(() => '', (e) => e.message);
       eq([/restricted by your organization/.test(refused), c.getModel()], [true, 'claude/us.anthropic.claude-fake-9'],
@@ -240,7 +240,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const from = evs.length;
       await c.setModel('claude/claude-fake-2');
       await withTimeout(c.send('Two'), 20000, 'a turn after a switch');
-      eq([models(evs.slice(from)), replies(evs.slice(from)), c.getModel()], [['claude/claude-fake-2'], ['claude-fake-2'], 'claude/claude-fake-2'],
+      eq([models(evs.slice(from)), replies(evs.slice(from)), c.getModel()], [['claude/claude-fake-2'], ['claude/claude-fake-2'], 'claude/claude-fake-2'],
         'after a switch to a model the program takes, the turn and the usage of its reply name that model');
     } finally {
       await engine.dispose();
@@ -250,7 +250,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       const c = await next.session(id, { cwd: t.cwd });
       const replay = await c.history();
-      eq([models(replay), replies(replay)], [['claude/claude-fake-9', 'claude/claude-fake-2'], ['claude-fake-9', 'claude-fake-2']],
+      eq([models(replay), replies(replay)], [['claude/claude-fake-9', 'claude/claude-fake-2'], ['claude/claude-fake-9', 'claude/claude-fake-2']],
         'the replay\'s usage events name each reply\'s model, the one switched to after the switch');
     } finally {
       await next.dispose();
@@ -270,7 +270,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       const c = await e4.session(id3, { cwd: third.cwd });
       const replay = await c.history();
-      eq([models(replay), replies(replay)], [['claude/claude-fake-9'], ['claude-fake-9']],
+      eq([models(replay), replies(replay)], [['claude/claude-fake-9'], ['claude/claude-fake-9']],
         'before a program starts, the replay of a reply of the model the transcript says the program ran on in place of the one chosen leaves out the [1m] mark of the one chosen');
     } finally {
       await e4.dispose();
@@ -291,7 +291,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await withTimeout(c.send('One'), 20000, 'the first message');
       const after = c.getModel();
       await withTimeout(c.send('Two'), 20000, 'the second message');
-      eq([before, models(evs), replies(evs), after], ['claude/claude-fake-9[1m]', ['claude/claude-fake-9[1m]', 'claude/us.anthropic.claude-fake-9'], ['claude-fake-9', 'claude-fake-9'], 'claude/us.anthropic.claude-fake-9'],
+      eq([before, models(evs), replies(evs), after], ['claude/claude-fake-9[1m]', ['claude/claude-fake-9[1m]', 'claude/us.anthropic.claude-fake-9'], ['claude/claude-fake-9', 'claude/claude-fake-9'], 'claude/us.anthropic.claude-fake-9'],
         'the first turn, begun before the program said so, names the model chosen, and its reply the model it came from without that model\'s [1m] mark; the conversation and the turns after it name the model the program runs on');
     } finally {
       await engine.dispose();

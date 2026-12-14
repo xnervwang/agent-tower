@@ -226,7 +226,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await withTimeout(c.send('Three'), 20000, 'a turn here');
       const live = events.filter((e) => e.type === 'turnStart');
       liveModel = live.length ? live[0].modelId : '';
-      eq([live.map((e) => e.modelId), tails(events).slice(-1)], [['claude/global.anthropic.claude-fake-9[1m]'], ['ctx 15% · cost $0.010 · fake-9[1m] Medium']],
+      eq([live.map((e) => e.modelId), tails(events).slice(-1)], [['claude/global.anthropic.claude-fake-9[1m]'], ['ctx 15% · cost $0.010 · fake-9[1m] medium']],
         'a turn that runs names the model with the mark of the one the program applies from the settings, though the program\'s own names leave it out');
       eq(RF.read(path.join(t.storageDir, RF.DIR, `${t.sid}.json`)).find((r) => r[0] === ID(4)).slice(0, 4), [ID(4), 150130, 1000000, 0.1],
         'once the program has reported the window of its model, the reply shown with the [1m] mark\'s million is kept with that window');

@@ -91,8 +91,9 @@
  * mark of the model the conversation runs on when it is that model (history.js withMillionMark): the one the program
  * says it runs on in place of the one it was given, else the one chosen here, else the one the program says it applies,
  * else the one Claude Code's settings start it with. Each usage event of a model call names the model its reply came
- * from (its message.model), with that mark the same way. A replayed turn's usage
- * event without a context window gets the one `windowOf` gives for its model; when the newest one still has none and
+ * from (its message.model), with that mark the same way and named as turnStart names one (claude/<model>). A
+ * replayed turn's usage event without a context window gets the one `windowOf` gives for its model; when the newest
+ * one still has none and
  * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
  *
  * The organization's settings may refuse the model the program is started with or switched to; the program then runs
@@ -204,6 +205,8 @@ const modelName = (m) => {
   const id = String(typeof m === 'string' ? m : (m && (m.invokeId || m.id)) || '');
   return id.startsWith(`${PROVIDER}/`) ? id.slice(PROVIDER.length + 1) : id;
 };
+/* A model named as turnStart's modelId names one, `claude/<model>`: the page takes a usage event's model in its place. */
+const asModelId = (m) => (m.startsWith(`${PROVIDER}/`) ? m : `${PROVIDER}/${m}`);
 
 /* What Claude Code's own panel tells the model of the editor, after what it says the user opened or selected. */
 const IDE_TAIL = 'This may or may not be related to the current task.';
@@ -536,7 +539,7 @@ function createConversation(opts) {
       if (ev.type === 'turnStart') { markModel(ev, pick); turnModel = modelName(ev.modelId || ''); last = null; }
       else if (ev.type === 'turnEnd') turnModel = '';
       else if (ev.type === 'usage') {
-        if (typeof ev.model === 'string' && ev.model) ev.model = withMillionMark(ev.model, modelName(pick));
+        if (typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pick)));
         if (!turnModel) continue;
         if (!(ev.contextWindow > 0)) { const w = windowOf(turnModel); if (w > 0) ev.contextWindow = w; }
         if (ev.contextUsed > 0) last = { model: turnModel, contextUsed: ev.contextUsed, contextWindow: ev.contextWindow || 0 };
@@ -640,7 +643,7 @@ function createConversation(opts) {
     if (ev.type === 'turnEnd' && linesAfter.length) lineUp();
     /* A replayed event (catchUp()) has its model marked already, by the replay's pick. */
     if (ev.type === 'turnStart') { if (!replaying) markModel(ev); unwindowed = null; }
-    if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = withMillionMark(ev.model, modelName(pickNow()));
+    if (ev.type === 'usage' && !replaying && typeof ev.model === 'string' && ev.model) ev.model = asModelId(withMillionMark(ev.model, modelName(pickNow())));
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
