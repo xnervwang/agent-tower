@@ -415,7 +415,7 @@ function contextPct(used, window) {
    without usage are left out; they would show as 0s and ctx 0%. */
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, "opus-5-5 medium". */
+   geography after it, then the effort level as the agent gives it, "opus-5-5 medium". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
@@ -423,12 +423,9 @@ function figuresText(f, engine) {
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
   const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
-  const effort = cc ? CLAUDE_EFFORTS[f.effort] || f.effort : f.effort;
-  if (model) parts.push(effort ? `${model} ${effort}` : model);
+  if (model) parts.push(f.effort ? `${model} ${f.effort}` : model);
   return parts.filter(Boolean).join(' · ');
 }
-/* Claude Code's names of its effort levels, as its panel writes them. */
-const CLAUDE_EFFORTS = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
