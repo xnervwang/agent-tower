@@ -175,6 +175,18 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.dispose();
     });
 
+    await section('a turn automatic review ends', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      await conv.send('limit');
+      const others = evs.filter((e) => e.type === 'other');
+      eq(others.filter((e) => e.kind === 'guardianWarning').length, 0, 'automatic review\'s own warnings are not rows of their own beside the rows of its reviews');
+      const ended = others.find((e) => e.kind === 'tooManyDenials');
+      eq(ended && [ended.title, ended.text], ['Turn ended by Auto-review', 'A command was blocked\nNot asked for.\nThis turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.'],
+        'a turn ended after too many denials says so as Codex\'s panel does: what was blocked, why, and what to do');
+      conv.dispose();
+    });
+
     await section('the words of a review and of a held reply', async () => {
       const a = require(path.join(dir, 'approvals.js'));
       eq([

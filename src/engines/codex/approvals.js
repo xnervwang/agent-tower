@@ -29,7 +29,9 @@
  *
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy, bioPolicy,
  * misalignmentPolicyViolation or tooManyDenials) gets an `other` row of that kind before its end, saying what Codex's
- * panel says above its message box: what happened and what the user can do.
+ * panel says above its message box: what happened and what the user can do. A turn automatic review stops after too
+ * many denials, which Codex says with a guardianWarning ("rejected too many approval requests") before it interrupts
+ * the turn, gets the tooManyDenials row too, naming what the last denial blocked and why, as Codex's panel does.
  *
  * As a part of the engine (src/engines/codex/features.js), it keeps the actions automatic review denied in each open
  * conversation, and gives each conversation deniedReviews() (the most recent first: [{ reviewId, action, rationale,
@@ -222,6 +224,28 @@ function stopOf(p) {
   return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
 }
 
+/* What a denied action was, as Codex's panel says it when automatic review ends the turn. */
+function blockedText(a) {
+  const action = a && typeof a === 'object' ? a : {};
+  switch (action.type) {
+    case 'applyPatch': return 'A file edit was blocked';
+    case 'requestPermissions': return 'A permission request was blocked';
+    case 'writeStdin': return 'Terminal input was blocked';
+    case 'networkAccess': return `Network access to ${action.host || action.target || 'the network'} was blocked`;
+    case 'mcpToolCall': return `“${action.toolTitle || action.toolName || 'MCP tool'}” was blocked`;
+    default: return 'A command was blocked';
+  }
+}
+/* Codex's warning that automatic review ended the turn. */
+const TOO_MANY = /rejected too many approval requests/i;
+/* The row of a turn automatic review ended, from the last action it denied (a completed review's notification). */
+function endedByReviewOf(last) {
+  const [title, recovery] = STOPS.tooManyDenials;
+  const n = last || {};
+  const rationale = String((n.review && n.review.rationale) || '').trim();
+  return { kind: 'tooManyDenials', title, text: [blockedText(n.action), rationale, recovery].filter(Boolean).join('\n'), id: `tooManyDenials:${n.turnId || ''}`, status: 'failed' };
+}
+
 /* Denied reviews kept per conversation; the oldest are forgotten first. */
 const DENIED_KEPT = 20;
 const APPROVAL_TITLE = 'Approval recorded';
@@ -259,7 +283,11 @@ function create(api) {
       const id = String((p && p.threadId) || '');
       if (!id) return;
       if (method === 'item/autoApprovalReview/completed' && p.reviewId && p.review && p.review.status === 'denied') note(id, p);
-      else if (method === 'error') {
+      else if (method === 'guardianWarning' && TOO_MANY.test(String(p.message || ''))) {
+        const conv = api && api.open ? api.open.get(id) : null;
+        const last = (denied.get(id) || [])[0];
+        if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...endedByReviewOf(last && last.n), at: Date.now() });
+      } else if (method === 'error') {
         const row = stopOf(p);
         const conv = row && api && api.open ? api.open.get(id) : null;
         if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
@@ -288,4 +316,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };
+module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, endedByReviewOf, blockedText, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };

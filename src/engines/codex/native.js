@@ -281,6 +281,8 @@ function createTracker() {
       case 'warning':
       case 'guardianWarning':
         if (method === 'warning' && rerouted && String(p.message || '').includes(`routed to ${rerouted}`)) return [];
+        /* Automatic review's own warnings repeat what its rows say (src/engines/codex/approvals.js). */
+        if (method === 'guardianWarning' && /^Automatic approval review\b/.test(String(p.message || ''))) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
       /* Codex starts the conversation's MCP servers itself; one that fails is worth a row, one starting is not. */
       case 'mcpServer/startupStatus/updated':
