@@ -213,3 +213,8 @@ test("the Other row of Claude Code's question card is a text box, and once it is
   assert.match(CSS, /\.question\.settled \.q-other-row:has\(input:checked\) \.q-other \{\s*opacity: 1;\s*font-weight: 600;/);
   assert.match(PAGE, /entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\.q-other\)'\)\.length/, 'Show all options counts the choices left out, not the box');
 });
+
+test("an answered Claude Code question whose answer is words of the user's own shows its Other row picked", () => {
+  assert.match(PAGE, /pick\.dataset\.other = f\.otherKey;/);
+  assert.match(PAGE, /if \(i\.dataset\.other\) i\.checked = typeof own === 'string' && !!own\.trim\(\);/);
+});

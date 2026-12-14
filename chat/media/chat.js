@@ -1952,6 +1952,7 @@
           pick.type = f.type === 'choice' ? 'radio' : 'checkbox';
           pick.name = name(f.key);
           pick.value = '';
+          pick.dataset.other = f.otherKey;
           const other = el('input', 'q-other');
           other.type = 'text';
           other.name = name(f.otherKey);
@@ -2098,7 +2099,10 @@
     const prefix = `${item.requestId}:`;
     for (const i of entry.inputs || []) {
       const v = item.answer[i.name.slice(prefix.length)];
-      if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
+      /* Claude Code's Other row is picked when the answer has words of the user's own. */
+      const own = i.dataset.other ? item.answer[i.dataset.other] : undefined;
+      if (i.dataset.other) i.checked = typeof own === 'string' && !!own.trim();
+      else if (i.type === 'radio' || i.type === 'checkbox') i.checked = i.dataset.bool ? v === true : Array.isArray(v) ? v.includes(i.value) : v === i.value;
       else i.value = v == null ? '' : String(v);
     }
   }
