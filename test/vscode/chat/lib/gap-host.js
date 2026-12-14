@@ -57,7 +57,10 @@ async function run(ctx) {
   const note = (text) => console.log(`  note  ${text}`);
   const { setting, exec, viaUi } = require('./window').helpers(call);
   const activeChat = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
-  const chatPage = () => frameWith(page, '#input', 20000);
+  /* The page of the chat tab in front, found by its conversation: with chat pages in two editor groups, the page of a
+     tab just opened may load after the other group's, which a pick by place alone would take instead. With no chat tab
+     in front, the page in the active group. */
+  const chatPage = async () => frameWith(page, '#input', 20000, await activeChat());
   const userCount = (f) => f.evaluate(() => document.querySelectorAll('#log .msg.user').length);
   const idle = (f) => f.evaluate(() => document.body.dataset.status === 'idle');
   const inputOf = (f) => f.inputValue('#input');
