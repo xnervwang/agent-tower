@@ -12,6 +12,9 @@
  *                                       Codex's Open config.toml does
  *   agentTower.chat.logOutOfCodex       signs a channel's Codex out of its account after "Log out?", as Codex's profile
  *                                       menu does; Account & usage then shows it signed out
+ *   agentTower.chat.cycleCodexSpeed     Codex's Cycle speed: Standard, then each speed the model offers, then Standard
+ *                                       again, for the Codex of the chat tab in front; with a ChatGPT or Amazon Bedrock
+ *                                       sign-in only
  *
  * and what Show MCP Servers writes for a Codex conversation (mcpText), and the Settings and Log out links of Codex's
  * part of Account & usage (accountLinks).
@@ -25,7 +28,15 @@ const COMMANDS = Object.freeze({
   openSettings: `${brand.prefix}.openCodexSettings`,
   openConfig: `${brand.prefix}.openCodexConfig`,
   signOut: `${brand.prefix}.logOutOfCodex`,
+  cycleSpeed: `${brand.prefix}.cycleCodexSpeed`,
 });
+
+/* The speed after the one in use, in Codex's order: standard (null), then each of serviceTiers()'s `tiers`. */
+function nextTier(st) {
+  const order = [null, ...(st && Array.isArray(st.tiers) ? st.tiers.map((x) => x && x.id).filter(Boolean) : [])];
+  const at = order.indexOf(st && st.selected ? st.selected : null);
+  return order[(at + 1) % order.length];
+}
 const LOG_OUT = 'Log out';
 
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
@@ -128,6 +139,21 @@ function createCodexCommands(deps) {
     return typeof pick === 'string' ? pick : null;
   }
 
+  async function cycleSpeed(arg) {
+    const e = engine();
+    if (!e || typeof e.serviceTiers !== 'function' || typeof e.setServiceTier !== 'function') { tell('Codex has not started in this window.'); return false; }
+    const o = targetOf(arg);
+    let st = null;
+    try { st = await e.serviceTiers(o); } catch (err) { notices.error(vscode, `Codex could not list its speeds: ${messageOf(err)}`); return false; }
+    if (!st || st.available !== true) { tell('Codex offers its speeds only with a ChatGPT or Amazon Bedrock sign-in.'); return false; }
+    if (!Array.isArray(st.tiers) || !st.tiers.length) { tell(`Codex offers no other speed for ${st.model || 'this model'}.`); return false; }
+    const next = nextTier(st);
+    try { await e.setServiceTier({ ...o, tier: next }); } catch (err) { notices.error(vscode, `Codex did not change its speed: ${messageOf(err)}`); return false; }
+    const name = next ? (st.tiers.find((x) => x.id === next) || {}).name || next : 'Standard';
+    tell(`Codex speed: ${name}. Its conversations use it from their next turn.`);
+    return next;
+  }
+
   async function signOut(arg) {
     const e = engine();
     if (!e || typeof e.signOut !== 'function') { tell('Codex has not started in this window.'); return false; }
@@ -165,6 +191,7 @@ function createCodexCommands(deps) {
           return false;
         })),
         vscode.commands.registerCommand(COMMANDS.signOut, (arg) => signOut(arg)),
+        vscode.commands.registerCommand(COMMANDS.cycleSpeed, (arg) => cycleSpeed(arg)),
         { dispose: () => settings.dispose() },
       ];
     },
@@ -183,4 +210,4 @@ function createCodexCommands(deps) {
   };
 }
 
-module.exports = { createCodexCommands, accountLinks, mcpText, COMMANDS, LOG_OUT };
+module.exports = { createCodexCommands, accountLinks, mcpText, nextTier, COMMANDS, LOG_OUT };

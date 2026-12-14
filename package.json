@@ -375,6 +375,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.cycleCodexSpeed",
+        "title": "Cycle Codex Speed",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.focusInput",
         "title": "Focus the Message Box",
         "category": "Agent Tower"
@@ -839,6 +844,10 @@
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.cycleCodexSpeed",
           "when": "isWorkspaceTrusted"
         }
       ],

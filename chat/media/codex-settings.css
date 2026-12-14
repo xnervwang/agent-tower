@@ -287,3 +287,20 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 [hidden] {
   display: none !important;
 }
+/* A limit's bar on Usage & billing: what is left, in the button colour, in the warning colour at a fifth or less. */
+.bar {
+  position: relative;
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--vscode-foreground) 15%, transparent);
+}
+.bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--vscode-button-background);
+}
+.bar-fill.low {
+  background: var(--vscode-editorWarning-foreground, var(--vscode-button-background));
+}

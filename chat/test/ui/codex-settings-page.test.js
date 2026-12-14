@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-settings.css'), 'utf8');
 
 test('the sections are those of Codex\'s settings page that Agent Tower draws', () => {
-  assert.deepEqual(S.SECTIONS.map((s) => s.label), ['Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins']);
+  assert.deepEqual(S.SECTIONS.map((s) => s.label), ['Configuration', 'Personalization', 'MCP servers', 'Hooks', 'Plugins', 'Usage & billing']);
 });
 
 test('hooks go under their plugin, then the user\'s config and the projects\', with the ones waiting for trust counted', () => {
@@ -61,4 +61,20 @@ test('the instructions box keeps what is being typed over what AGENTS.md holds',
 test('the tab draws in the theme\'s colours, with the spacing and corners of the chat pages', () => {
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
   for (const m of CSS.matchAll(/border-radius: (\d+)px/g)) assert.ok(['4', '6', '8', '12', '50'].includes(m[1]) || m[0].includes('%'), m[0]);
+});
+
+test('Usage & billing says when a limit resets, the plan, the tokens and the spend limit as Codex does', () => {
+  assert.equal(S.SECTIONS[S.SECTIONS.length - 1].label, 'Usage & billing');
+  const now = 1e12;
+  assert.equal(S.resetsIn(now + (2 * 1440 + 3 * 60 + 5) * 60000, now), 'Resets in 2d 3h');
+  assert.equal(S.resetsIn(now + (4 * 60 + 7) * 60000, now), 'Resets in 4h 7m');
+  assert.equal(S.resetsIn(now + 9 * 60000, now), 'Resets in 9m');
+  assert.equal(S.resetsIn(now - 1, now), 'Resets now');
+  assert.equal(S.resetsIn(0, now), '');
+  assert.equal(S.planTitle({ planName: 'Pro' }), 'ChatGPT Pro');
+  assert.equal(S.planTitle({ plan: 'plus' }), 'ChatGPT Plus');
+  assert.deepEqual([S.tokens(52340000), S.tokens(123456), S.tokens(900)], ['52.3M', '123.5K', '900']);
+  assert.equal(S.spendText({ unit: 'usd', used: 12.5, limit: 100 }), '$12.50 of $100 used');
+  assert.equal(S.spendText({ unit: 'credits', used: 120, limit: 500 }), '120 of 500 credits used');
+  assert.equal(S.spendText({ unlimited: true }), 'Unlimited');
 });
