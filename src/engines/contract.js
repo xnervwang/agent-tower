@@ -368,7 +368,8 @@
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
  *                    marks a hook's prompt that keeps the agent going, such as a Stop hook's, so that the page can show
- *                    it folded.
+ *                    it folded. Codex also sends, live, a message another client sent into the conversation, in the
+ *                    shape of a replayed one.
  *   text, reasoning  a replayed one may carry the `at` of its message. A Codex text carries `phase` when Codex classes
  *                    the message: 'commentary' for its narration between tool calls, 'partial_answer' or 'final_answer'
  *                    for its answer; live and replayed.
@@ -386,9 +387,16 @@
  *                    'default', value, asked?, file? }, `value` the whole window, `asked` the value set when Codex cut it
  *                    to the model's limit, and `file` the config.toml that set it, when known. A replayed turn's usage
  *                    has none.
+ *   toolResult       `display` is what the page draws of the result beyond its text. Codex's image generation gives
+ *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
+ *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
- *                    the conversation waits with no turn running (Conversation.turnRunning false).
+ *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd
+ *                    carries `hookRuns`, the hook runs that finished in the turn in order: [{ id, eventName, source,
+ *                    status: 'completed' | 'blocked' | 'failed' | 'stopped', statusMessage (null without one), entries:
+ *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
+ *                    has none, as Codex keeps no hook runs.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -427,14 +435,17 @@
  *                    (src/engines/codex/native.js). Codex's `kind` 'agentMessage' with `detail.questions`, [{ id, title,
  *                    options }] (`id` 'q0', 'q1'... by position, `options` the answers it offers, [] for a free one), is
  *                    a reply's questions for the user; when the reply's text is only those questions, no `text` event
- *                    comes for it.
+ *                    comes for it. Codex's `kind` 'cwdMissing' says the conversation's working folder is gone: `title`
+ *                    'Working folder changed', 'Working folder missing' or 'Current working directory missing', `text`
+ *                    what Codex does now, `detail` { from, to, worktree } (`to` '' when it could not move on, with
+ *                    `status` 'failed'), in a conversation's history where it happened and live once for an open one.
  * @typedef {(
  *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string } |
  *   { type: 'text', delta: string, at?: number, phase?: string } |
  *   { type: 'reasoning', delta: string, at?: number } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string } } |
- *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: object, at: number } |
+ *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string }, [key: string]: any }, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
@@ -444,7 +455,7 @@
  *     reasoning?: number, totals?: { input: number, cacheRead: number, cacheWrite: number, output: number, reasoning: number, total: number },
  *     compactAt?: number, compactSource?: 'limit' | 'window',
  *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, file?: string } } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question' } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[] } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
