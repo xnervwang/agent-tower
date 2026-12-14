@@ -4,11 +4,11 @@ When you have many skills installed, the agent's skill list may leave out a skil
 
 ## How the model finds a skill
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus each install a work plan plugin in their agent. The plugin includes the `skill-search` skill, which tells the model when to search, how to pick keywords and how to read the results.
+Agent Tower installs a work plan plugin in Claude Code, Codex and OpenCode. The plugin includes the `skill-search` skill, which tells the model when to search, how to pick keywords and how to read the results.
 
 When skill search is on, the model gets a note with the full search command. The command includes the path to the Python interpreter that runs the work plan plugin, the path to the plugin's search script and the conversation's session ID. The model runs the command with its shell tool when it starts a new task or before it uses a procedure it does not know well. The command searches the skills the extension lists for your conversation, which include any that the list the agent sent to the model leaves out. It ranks them against a few keywords the model chooses and returns up to five of the best matches. Each result gives the name the model uses to load the skill, its description and the path to the `SKILL.md` file that holds its instructions.
 
-Each extension ships [skillfind](https://github.com/xnervwang/skillfind) in its plugin to rank the matches: version `0.1.0` with a later fix for read-only sandboxes (commit `2ded2f5`). skillfind checks each skill's name, description, headings and remaining text. A Chinese keyword can match anywhere in the text. Other keywords match whole words.
+Each plugin ships [skillfind](https://github.com/xnervwang/skillfind) to rank the matches: version `0.1.0` with a later fix for read-only sandboxes (commit `2ded2f5`). skillfind checks each skill's name, description, headings and remaining text. A Chinese keyword can match anywhere in the text. Other keywords match whole words.
 
 ## The default setting, `auto`
 
