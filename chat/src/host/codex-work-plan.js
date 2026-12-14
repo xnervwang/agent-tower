@@ -83,18 +83,10 @@ function othersDetail(ids, oursLoaded) {
 const othersNotice = (ids, oursLoaded) => ({ title: 'Another work plan plugin is loaded in Codex', description: 'click to look again',
   detail: othersDetail(ids, oursLoaded), command: COMMANDS.install, arguments: [] });
 
-/* The codex program the engine starts (src/engines/codex/index.js): one on PATH, else the one in Codex's VS Code
-   extension. */
-function codexProgram(env = process.env, platform = process.platform) {
-  const names = platform === 'win32' ? ['codex.exe', 'codex.cmd'] : ['codex'];
-  for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
-    for (const n of names) {
-      const f = dir && path.join(dir, n);
-      try { if (f && fs.statSync(f).isFile()) return f; } catch (_) { /* not here */ }
-    }
-  }
-  const codex = require('../../../src/engines/codex/index');
-  return codex.bundledCodex(codex.codexExtension()) || '';
+/* The codex program the engine starts for a channel that names none, picked as it picks it (src/engines/codex/index.js
+   defaultProgram): the one in Codex's VS Code extension, else one on PATH. `o` is { home, arch } for the checks. */
+function codexProgram(env = process.env, platform = process.platform, o = {}) {
+  return require('../../../src/engines/codex/index').defaultProgram({ ...o, env, platform });
 }
 
 /*

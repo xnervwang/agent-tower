@@ -179,6 +179,16 @@ function codexExtension(home = os.homedir()) {
   return best;
 }
 
+/*
+ * The codex a channel that names none runs: the one Codex's VS Code extension ships, which its panel runs (it runs its
+ * chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one on PATH),
+ * else the first codex on PATH (onPath, which fills `skipped`). The engine's program() and the window's work plan pass
+ * (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is installed by the program the conversations run.
+ */
+function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [] } = {}) {
+  return bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped }) || '';
+}
+
 /* `efforts` holds the reasoning levels the model takes. */
 function modelInfoOf(m) {
   const efforts = Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts : [];
@@ -240,18 +250,13 @@ function createEngine(ctx = {}) {
   const fireSessions = (ev) => { for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
 
   /*
-   * The program a channel that names none starts: the codex Codex's VS Code extension ships, which its panel runs (it
-   * runs its chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one
-   * on PATH), else the first codex on PATH. On Windows a codex.cmd on PATH stands for the codex.exe it runs; one that
-   * runs none is passed over, said once.
+   * The program a channel that names none starts (defaultProgram). On Windows a codex.cmd on PATH stands for the
+   * codex.exe it runs; one that runs none is passed over, said once.
    */
   const skippedSaid = new Set();
   async function program() {
-    const platform = ctx.platform || process.platform;
-    const arch = ctx.arch || process.arch;
     const skipped = [];
-    const bundled = bundledCodex(codexExtension(ctx.home || os.homedir()), { platform, arch });
-    const found = bundled || onPath(baseEnv, platform, { arch, skipped }) || '';
+    const found = defaultProgram({ env: baseEnv, platform: ctx.platform || process.platform, arch: ctx.arch || process.arch, home: ctx.home || os.homedir(), skipped });
     for (const f of skipped) {
       if (skippedSaid.has(f)) continue;
       skippedSaid.add(f);
@@ -958,4 +963,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, onPath, cmdTarget, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, onPath, cmdTarget, defaultProgram, ID, LABEL };
