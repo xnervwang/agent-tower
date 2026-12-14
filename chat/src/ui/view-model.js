@@ -468,6 +468,21 @@ function figuresText(f, engine) {
   return parts.filter(Boolean).join(' · ');
 }
 
+/* The figures over a call's row, as Claude Code Plus writes them over each tool call: the context share, the cost and
+   the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
+   row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
+   it ('usage', the turn's sinceUsage). '' when there are none. */
+function callFigures(s) {
+  const turn = s.turn;
+  if (!turn) return '';
+  const own = s.engine !== 'claude' || turn.contextUsed != null;
+  const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
+  return figuresText({
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
+    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
+  }, s.engine);
+}
+
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
@@ -1566,6 +1581,7 @@ function reduce(s, ev, now) {
       const file = fileOf(ev.input, change) || actionFile(actions);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
       const described = shellDescription(ev.name, ev.input);
+      const figures = callFigures(s);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
@@ -1575,8 +1591,9 @@ function reduce(s, ev, now) {
         ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+        ...(figures ? { callFigures: figures } : {}),
       });
-      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id } } };
+      return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } };
     }
 
     case 'toolResult': {
@@ -1800,6 +1817,13 @@ function reduce(s, ev, now) {
             ...(replied ? { replyModel: replied } : {}),
           },
         };
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
+        const since = s.turn.sinceUsage || [];
+        if (since.length) {
+          const figures = callFigures(s);
+          for (const id of since) s = replace(s, id, { callFigures: figures });
+          s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
+        }
       }
       return s;
     }

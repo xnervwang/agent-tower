@@ -32,6 +32,11 @@ body.cx-tl #log .figures:not(.cx-own-dur) .dur,
 body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
   display: none;
 }
+/* A call that has figures (chat.js callFiguresInto) keeps the line they go on, with its times, as on the other
+   agents' pages. */
+body.cx-tl:not([data-off~="turnFigures"]) #log .tool.cx-call > .meta:has(> .call-figures:not(:empty)) {
+  display: block;
+}
 /* Codex's page shows neither the reasoning's raw text nor a row for it. */
 body.cx-tl #log details.other-raw {
   display: none;

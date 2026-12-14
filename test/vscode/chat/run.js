@@ -830,8 +830,20 @@ async function main() {
         });
         check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && !dayLine.timeShown && !dayLine.thinkTimeShown,
           "as in the Claude Code panel's new look, no date line over the conversation's first message and no time over your messages or a thinking row", dayLine);
+        /* Over each call, as Claude Code Plus writes it: its times, its delay after the message and the figures of the
+           reply that made it, here the usage that came after read_file. */
+        const callLine = await chat.evaluate(() => {
+          const r = [...document.querySelectorAll('#log .tool')].find((e) => e.querySelector('.tool-name').textContent === 'read_file');
+          const m = r && r.querySelector(':scope > .meta');
+          const part = (sel) => { const e = m && m.querySelector(sel); return e && e.getClientRects().length ? e.textContent : null; };
+          return m ? { shown: m.getClientRects().length > 0, time: part('.time'), delay: part('.elapsed'), figures: part('.call-figures'),
+            aboveHead: m.getBoundingClientRect().bottom <= r.querySelector('.tool-head').getBoundingClientRect().top + 1, turnFigures: document.querySelectorAll('#log .figures').length } : null;
+        });
+        check(!!callLine && callLine.shown && /→\d\d:\d\d:\d\d$/.test(callLine.time || '') && /^\d+s$/.test(callLine.delay || '')
+          && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
+          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a "Thinking" row with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line and no time above it. Below it a "Thinking" row with a dot and no time, then the reply "I\'ll look at the test first." with no dot, then a read_file row (green dot, "2 lines" at the right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), their two dots joined by a short line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, "Edit sum.js" on the line below it, the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with "Esc" at the right of that row, and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {

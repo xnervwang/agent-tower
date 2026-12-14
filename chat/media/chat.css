@@ -687,6 +687,23 @@ a.peer-name:focus-visible {
 .figures:empty::before {
   content: none;
 }
+/* A call's figures at the end of its time line (chat.js callFiguresInto), after its delay as Claude Code Plus writes
+   them: "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
+.call-figures {
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.call-figures::before {
+  content: ' ';
+}
+body:not(.cx-tl):not([data-off~="timestamps"]) .elapsed + .call-figures::before {
+  content: ' \00b7  ';
+}
+.call-figures:empty {
+  display: none;
+}
 
 
 /* The rows of a reply, spaced as Claude Code's: a dot on a line down the left side, the time first. */
@@ -5601,6 +5618,7 @@ body[data-off~="timestamps"] .elapsed {
 /* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
 body[data-off~="turnFigures"] .figures,
 body[data-off~="turnFigures"] .figures-row,
+body[data-off~="turnFigures"] .call-figures,
 body[data-off~="replyDuration"] .figures .dur,
 body[data-off~="replyDuration"] .figures .dur-sep,
 body[data-off~="replyDuration"] .figures.only-dur {
@@ -5739,6 +5757,10 @@ body:not([data-agent="Codex"]) .msg.user:not(.supervisor):not(.peer) .meta .time
 body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,
 body:not([data-agent="Codex"]) details.reasoning.tl > summary > :is(.time, .elapsed) {
   display: none;
+}
+/* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
+body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {
+  display: block;
 }
 body:not([data-agent="Codex"]) .msg.user,
 body:not([data-agent="Codex"]) .msg.user[data-next="reply"],

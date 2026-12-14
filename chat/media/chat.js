@@ -1923,6 +1923,19 @@
     } else if (after) after.remove();
   }
 
+  /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
+     over each tool call, without the parts a setting turns off (P.figuresInto); agentTower.chat.turnFigures hides them
+     with the turn's (chat.css). */
+  function callFiguresInto(entry, item) {
+    const text = String((item && item.callFigures) || '');
+    if (!entry.callFigures) {
+      if (!text || !entry.time || !entry.time.parentNode) return;
+      entry.callFigures = el('span', 'call-figures');
+      entry.time.parentNode.appendChild(entry.callFigures);
+    }
+    P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
+  }
+
   /* The tag on a request or tool that came from a subagent. */
   function fromSubagent(target, sub) {
     target.hidden = !sub;
@@ -4113,6 +4126,7 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
+        callFiguresInto(entry, item);
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
            words. */
@@ -8831,6 +8845,7 @@
       if (agentMap) drawMap();
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
+      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
