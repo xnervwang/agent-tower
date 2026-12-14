@@ -956,7 +956,7 @@
      the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
      Claude Code's own panel names it, name#from-to, or name#line for one line. */
   const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
-  function attachmentCard(a) {
+  function attachmentCard(a, { type = true } = {}) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
     const raw = String((a && a.name) || '');
     const p = a && typeof a.path === 'string' ? a.path : '';
@@ -969,7 +969,7 @@
     const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
     const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
     if (from) { name = `${name}#${from === to ? from : `${from}-${to}`}`; lines = String(from); }
-    const label = [ext ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
+    const label = [ext && type ? ext[1].toUpperCase() : '', from ? '' : lines].filter(Boolean).join(' · ');
     const url = kind === 'image' && a && typeof a.url === 'string' ? a.url : '';
     const dataUrl = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i.test(url) ? url : '';
     const webUrl = !dataUrl && /^https?:\/\//i.test(url) ? url : '';
@@ -4838,7 +4838,8 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. */
   function attachmentEl(a) {
-    const c = P.attachmentCard(a);
+    /* Claude Code's panel names the file and the selection's lines on the card, not the file's type. */
+    const c = P.attachmentCard(a, { type: AGENT !== 'Claude Code' });
     /* A picture sent as a web address is a link to it, as a reply's web image is; the page does not fetch it. */
     const card = c.webUrl ? el('a', `att-card att-${c.kind} image-link`) : el('span', `att-card att-${c.kind}`);
     if (c.webUrl) { card.setAttribute('href', c.webUrl); card.classList.add('opens'); }

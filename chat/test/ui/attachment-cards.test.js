@@ -104,3 +104,13 @@ test('a picture you sent is read for the page whatever agentTower.chat.replyImag
   assert.ok(saves.length > 3);
   for (const call of saves) assert.doesNotMatch(call, /attachments|dataUrl|url|items/, call);
 });
+
+test("on a Claude Code page a sent card names the file and the selection's lines, without the file's type, as Claude Code's panel does", () => {
+  const typeless = { type: false };
+  assert.equal(P.attachmentCard({ kind: 'file', name: 'notes.txt', path: '/w/notes.txt' }, typeless).label, '', 'notes.txt, no TXT');
+  const lines = P.attachmentCard({ kind: 'selection', name: 'notes.txt', path: '/w/notes.txt', startLine: 3, endLine: 5 }, typeless);
+  assert.deepEqual([lines.name, lines.label], ['notes.txt#3-5', ''], 'notes.txt#3-5, no TXT');
+  assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }, typeless).label, '10-12', 'lines only in the label stay');
+  assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }).label, 'TXT · 10-12', 'the other pages keep the type');
+  assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: AGENT !== 'Claude Code' \}\);/);
+});
