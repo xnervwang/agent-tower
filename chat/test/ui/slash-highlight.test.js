@@ -37,11 +37,11 @@ test("new words let the highlight go; the arrow keys from no row light the first
   assert.match(PAGE_JS, /const keep = menu && menu\.kind === 'slash' && menu\.token\.query === slash\.query \? menu\.items\[menu\.index\] : null;/);
   assert.match(PAGE_JS, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT \}\) \? 0 : -1;/);
   assert.match(PAGE_JS, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) :/);
-  assert.match(PAGE_JS, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' \? 0 : -1\);/);
+  assert.match(PAGE_JS, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' && !first\.action \? 0 : -1\);/);
 });
 
-test("the page's sections follow their best command, with This page again over the page's own commands after them", () => {
-  const how = { agentName: 'Claude Code' };
+test("in an OpenCode conversation the page's sections follow their best command, with This page again over the page's own commands after them", () => {
+  const how = { agentName: 'OpenCode' };
   assert.deepEqual(C.slashItems([], PAGE, 'th', how).map((c) => c.name), ['thinking', 'model', 'focus'], 'the Model switch is the best match');
   assert.deepEqual(C.slashItems([], PAGE, '', how).map((c) => c.name), ['focus', 'model', 'thinking'], 'with no words the section comes last');
   assert.match(PAGE_JS, /else if \(menu\.kind === 'slash' && it\.page && !it\.section && i > 0 && menu\.items\[i - 1\]\.page && menu\.items\[i - 1\]\.section\) rows\.push\(el\('div', 'model-group-label', 'This page'\)\);/);

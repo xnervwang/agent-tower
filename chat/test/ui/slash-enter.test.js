@@ -53,6 +53,6 @@ test('the page sends the typed text on Enter, moves the highlight with the arrow
   assert.match(PAGE, /const keep = menu && menu\.kind === 'slash' && menu\.token\.query === slash\.query \? menu\.items\[menu\.index\] : null;/, 'typing more lets the highlight go');
   assert.match(PAGE, /const moved = !!\(keep && menu\.moved && kept >= 0\);\n\s*menu = \{ kind: 'slash', items, index, token: slash, moved \};/);
   assert.equal(C.enterAction({ key: 'Tab', menu: true }), 'accept');
-  assert.match(PAGE, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' \? 0 : -1\);\n\s*return;\n\s*\}/,
+  assert.match(PAGE, /accept\(menu\.index >= 0 \? menu\.index : menu\.kind === 'slash' && first && typeof first\.toggle !== 'boolean' && !first\.action \? 0 : -1\);\n\s*return;\n\s*\}/,
     'Tab, and Enter in the other menus, take the highlighted item, Tab the first slash command with none lit');
 });

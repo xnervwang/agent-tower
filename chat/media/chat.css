@@ -4021,6 +4021,28 @@ body.vscode-high-contrast .menu-item.active {
 .menu-empty {
   padding: 4px 12px;
 }
+/* A Claude Code conversation's command menu, as its panel's new look lays it out (chat.js panelRow): a line between
+   sections, a name column the words beside it line up after, and what an action shows at the right. */
+.model-group-label.panel-section.after {
+  margin: 4px 12px 0;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--rule);
+}
+.menu-item.panel .menu-name {
+  min-width: 7.5em;
+}
+.menu-item.slash.panel .menu-desc {
+  text-align: left;
+}
+.menu-trail {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.menu-item.active .menu-trail {
+  color: inherit;
+}
 
 #attachments:empty {
   display: none;

@@ -2541,9 +2541,9 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
-      const warned = NEW_LOOK && !rewound && item.level === 'warning';
       entry.lineTime.hidden = rewound;
       if (!rewound) stampIn(entry.lineTime, item);
+      const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
         const skipped = /^Code rewind completed/.exec(said);
@@ -7732,6 +7732,13 @@
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
+    /* As Claude Code's panel lists them: Switch model with the model in use at its right, Focus view as a switch. */
+    if (AGENT === 'Claude Code') {
+      const model = list.find((c) => c.name === 'model');
+      if (model) model.trail = (modelSel.textContent || '').trim();
+      const focus = list.find((c) => c.name === 'focus');
+      if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
+    }
     /* A section's commands come last, so that no command of the page's own list follows its heading. */
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
@@ -7755,6 +7762,31 @@
     if (!NEW_LOOK || q.length <= 2 || String(name || '').toLowerCase().includes(q)) return el('span', 'menu-desc', description || '');
     return matchName('', description, q, 'menu-desc');
   }
+  /* A row of a Claude Code conversation's command menu as its panel's new look lays it out (C.slashItems): its section's
+     name over the first of the section, with a line above it after another section; an action of the panel by its name,
+     with the words beside it, or what it shows at the right (the model in use), or its switch; a slash command by its
+     name and description; no icons. */
+  function panelRow(it, i) {
+    const out = [];
+    const prev = menu.items[i - 1];
+    if (!prev || prev.section !== it.section) out.push(el('div', `model-group-label panel-section${prev ? ' after' : ''}`, it.section));
+    const row = el('div', `menu-item slash panel${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
+    row.dataset.index = String(i);
+    row.setAttribute('role', 'option');
+    const q = menu.token.query;
+    if (typeof it.toggle === 'boolean') {
+      const track = el('span', `switch-track${it.toggle ? ' on' : ''}`);
+      track.append(el('span', 'switch-thumb'));
+      row.classList.add('menu-switch');
+      row.setAttribute('aria-checked', it.toggle ? 'true' : 'false');
+      row.append(matchName('', it.label || it.name, q), track);
+    } else if (it.action) {
+      row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
+    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
+    row.title = it.description || '';
+    out.push(row);
+    return out;
+  }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
     const rows = [];
@@ -7763,6 +7795,7 @@
     if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
+      if (it.panel) { rows.push(...panelRow(it, i)); return; }
       /* The page's own commands come under 'This page', also after a section of the page's that came first (words that
          match Claude Code's Model switches best), which has its own name over it. */
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page) && !(it.page && it.section)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
@@ -7791,6 +7824,8 @@
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
+    /* Claude Code's panel says when nothing answers the words typed after the slash. */
+    if (!rows.length && menu.kind === 'slash' && NEW_LOOK) rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'));
     if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
@@ -7811,7 +7846,8 @@
     const slash = C.slashToken(text, caret);
     if (slash) {
       const items = slashCommands(slash.query);
-      if (!items.length) { closeMenu(); return; }
+      /* In Claude Code's and OpenCode's conversations the menu stays to say nothing matches (renderMenu). */
+      if (!items.length && !NEW_LOOK) { closeMenu(); return; }
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them (C.slashLit), as Claude Code's panel
          lights it. A highlight the user moved counts for Enter (C.slashEnter). */
@@ -8143,9 +8179,9 @@
         accept(how.pick);
         return;
       }
-      /* Tab with no row lit takes the first, unless it is a switch, as Claude Code's panel completes a command. */
+      /* Tab with no row lit takes the first when it is a slash command, as Claude Code's panel completes one. */
       const first = menu.items[0];
-      accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' ? 0 : -1);
+      accept(menu.index >= 0 ? menu.index : menu.kind === 'slash' && first && typeof first.toggle !== 'boolean' && !first.action ? 0 : -1);
       return;
     }
     if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {
