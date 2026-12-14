@@ -630,7 +630,8 @@ function answerAsks(s, text, at) {
 
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
-   `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is. An ordinary question carries none. */
+   `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
+   itself, when known. An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -642,6 +643,7 @@ function questionWait(ev) {
     out.approval = typeof ev.approval.tool === 'string' && ev.approval.tool ? { tool: ev.approval.tool.slice(0, 300) } : {};
   }
   if (typeof ev.server === 'string' && ev.server.trim()) out.server = ev.server.trim().slice(0, 200);
+  if (out.server && typeof ev.serverTitle === 'string' && ev.serverTitle.trim()) out.serverTitle = ev.serverTitle.trim().slice(0, 200);
   return out;
 }
 
@@ -1538,7 +1540,7 @@ function reduce(s, ev, now) {
       const answer = settled === 'answered' && ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       const r = append(s, {
         kind: 'question', turn: s.turn.id, at, requestId: String(ev.requestId || ''), message: String(ev.message || ''),
-        fields: formFields(ev.schema), decision: settled, ...answer, ...questionWait(ev),
+        fields: formFields(ev.schema), decision: settled, ...(settled ? { action: ev.settled } : {}), ...answer, ...questionWait(ev),
         ...(call ? { toolId: ev.toolId, summary: call.summary || '' } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
         ...(suggestionOf(ev.suggestion) ? { suggestion: suggestionOf(ev.suggestion) } : {}),
@@ -1554,7 +1556,9 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed' }), pending });
+      /* The answer's action stays on the row: a form's row says whether it was accepted, declined or cancelled. */
+      const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
+      return settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action }), pending });
     }
 
     /* The user's answer to a question, kept on its row: OpenCode's events do not carry it, and a page

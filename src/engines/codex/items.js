@@ -36,6 +36,8 @@
  *                              call running and one done (openai/toolInvocation/invoking and .../invoked), which that
  *                              page shows first while the call has not failed; all three as the app-servers of this
  *                              window last listed the tools (mcpServerStatus/list), none that only repeats the tool's name.
+ *   mcpServerTitleOf(server)   the name a server gives itself in that listing (its serverInfo's title, else its name), as
+ *                              Codex's page names the server whose form it shows; '' for a server not listed yet.
  *
  * The rollout is read only when Codex has not compressed it and it is at most MAX_BYTES, and only when it names
  * update_plan at all; its reading is kept by file until the file changes.
@@ -302,10 +304,15 @@ function titleOf(name) {
   }).join(' ');
 }
 
-/* What mcpServerStatus/list said of the servers' tools, kept for mcpOf. */
+/* What mcpServerStatus/list said of the servers' tools, kept for mcpOf, and the names they give themselves, kept for
+   mcpServerTitleOf. */
+const serverTitles = new Map();
 function learnMcp(servers) {
   for (const x of Array.isArray(servers) ? servers : []) {
     if (!x || !x.name) continue;
+    const info = x.serverInfo && typeof x.serverInfo === 'object' ? x.serverInfo : null;
+    const own = info ? words(info.title) || words(info.name) : '';
+    if (own) serverTitles.set(String(x.name), own.slice(0, 200));
     const tools = new Map();
     for (const [key, t] of Object.entries(x.tools && typeof x.tools === 'object' ? x.tools : {})) {
       if (!t || typeof t !== 'object') continue;
@@ -321,6 +328,8 @@ function learnMcp(servers) {
     if (tools.size || !mcpTools.has(String(x.name))) mcpTools.set(String(x.name), tools);
   }
 }
+
+const mcpServerTitleOf = (server) => serverTitles.get(String(server || '')) || '';
 
 function mcpOf(server, tool, appContext = null) {
   const out = { server: String(server || ''), tool: String(tool || '') };
@@ -399,5 +408,5 @@ function create(api) {
   };
 }
 
-module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, named, mcpOf, learnMcp, titleOf,
+module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, named, mcpOf, mcpServerTitleOf, learnMcp, titleOf,
   readMcpNames, waitMcpNames, generatedImageOf, imageFailureOf, MAX_BYTES, IMAGE_URL_MAX };

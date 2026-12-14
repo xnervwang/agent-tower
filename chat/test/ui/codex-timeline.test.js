@@ -149,7 +149,7 @@ test('calls next to each other are one group, named as Codex names what they did
   assert.deepEqual(CT.activityGroups(read), [], 'so does one read, a reasoning row after it held by nothing');
   assert.deepEqual(CT.callWords(tools(read)[0]), { name: 'Read', summary: 'Maintain skill', icon: 'book' }, "a skill's definition is named by the skill");
   const mcpOnly = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1')]);
-  assert.equal(CT.activityGroups(mcpOnly)[0].label, 'Used Work Plan integration');
+  assert.deepEqual(CT.activityGroups(mcpOnly), [], "one MCP call that has ended stands by itself too, live or reopened, as on Codex's page");
   const mixed = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, mcp('m1'), done('m1'), shell('c1', 'ls -la x', null, 3), done('c1', 4), shell('c2', 'git status', null, 5), done('c2', 6)]);
   assert.equal(CT.activityGroups(mixed)[0].label, 'Used Work Plan integration, ran commands');
   const raw = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, shell('c1', 'a'), done('c1'), { type: 'other', kind: 'reasoning', title: 'Raw reasoning', id: 'raw:1', status: 'done', text: 'x', at: 4 }, shell('c2', 'b', null, 5), done('c2', 6)]);
@@ -292,7 +292,7 @@ test("a file change's card numbers its lines from each hunk, by file, and highli
   assert.deepEqual(['src/budget.py', 'Makefile', 'a/b.tsx', 'x.unknown'].map(CT.langOf), ['python', 'makefile', 'typescript', '']);
 });
 
-test("View changes opens the turn's files in a Codex Diff tab, each against what it was before the turn", async () => {
+test("View changes opens the turn's files in a tab titled as Codex's page heads its diff, each against what it was before the turn", async () => {
   const H = require('../../src/host/codex-timeline');
   const diff = ['diff --git a/r.py b/r.py', '--- a/r.py', '+++ b/r.py', '@@ -2,3 +2,4 @@', ' b', '-c', ' d', '+e', '+f',
     'diff --git a/n.py b/n.py', 'new file mode 100644', '--- /dev/null', '+++ b/n.py', '@@ -0,0 +1,2 @@', '+x', '+y'].join('\n');
@@ -311,7 +311,12 @@ test("View changes opens the turn's files in a Codex Diff tab, each against what
   };
   assert.equal(await H.openChanges(fake, { diff: 'diff --git a/gone.py b/gone.py\ndeleted file mode 100644\n--- a/gone.py\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-z', cwd: '/w' }), true);
   assert.equal(calls[0][0], 'vscode.changes');
-  assert.equal(calls[0][1], 'Codex Diff');
+  assert.equal(calls[0][1], '1 file changed +0 -1', "titled with the files and the lines added and removed, as Codex's page heads its diff");
+  const native = require('../../../src/engines/codex/native.js');
+  const O = require('../../media/agent-own.js');
+  const card = O.changesCard({ files: native.diffFiles(diff) }, true);
+  assert.deepEqual([H.diffTitle(diff), card.added, card.removed, card.rows.length], ['2 files changed +4 -1', 4, 1, 2], "the title's figures are the change card's, from the same diff");
+  assert.equal(H.diffTitle('diff --git a/x b/x\nold mode 100644\nnew mode 100755'), '1 file changed', 'no lines, no figures');
   const [[label, left, right]] = calls[0][2];
   assert.deepEqual([label.path, left.scheme, left.path, right], ['/w/gone.py', H.SCHEME, '/w/gone.py', undefined], 'a deleted file has no right side, and its left is named as the file itself');
   assert.equal(providers[0][1].provideTextDocumentContent(left), 'z', "the left side's text is served from the diff");
@@ -352,6 +357,28 @@ test("Codex's page draws no plan update and no reasoning summary, but the one a 
   assert.match(SRC, /e\.el\.classList\.toggle\('cx-unshown', unshown\(e\.item, live\)\);/, 'the page hides them');
 });
 
+test("a call still running alone is a group of one headed by its own words, folded, and once done it stands by itself, as on Codex's page", () => {
+  const start = { type: 'turnStart', turnId: 't', at: 1 };
+  const web = { type: 'toolCall', id: 'w1', name: 'websearch', input: { query: 'march grocery prices' }, at: 2 };
+  const edit = { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: a.py\n@@\n-a\n+b\n*** End Patch' }, at: 2 };
+  const read = shell('r1', 'cat report.py', [{ type: 'read', command: 'cat report.py', name: 'report.py', path: 'report.py' }]);
+  const search = shell('s1', 'rg total', [{ type: 'search', command: 'rg total', query: 'total' }]);
+  const list = shell('l1', 'ls src', [{ type: 'listFiles', command: 'ls src', path: 'src' }]);
+  const running = (ev) => CT.activityGroups(itemsOf([start, ev])).map((g) => [g.label, g.calls.length, g.single, g.running]);
+  assert.deepEqual(running(mcp('m1')), [['Change a work plan row', 1, true, true]], "an MCP call running alone is a group named by its tool's words");
+  assert.deepEqual(running({ ...mcp('m1'), mcp: { server: 'ledger', tool: 'get_totals', serverTitle: 'Ledger', toolTitle: 'Get totals', invoking: 'Reading the ledger' } }),
+    [['Reading the ledger', 1, true, true]], 'what the tool says it is doing comes first, as its row says it');
+  assert.deepEqual(running(web), [['Searching the web for march grocery prices', 1, true, true]]);
+  assert.deepEqual(running(edit), [['Editing files', 1, true, true]]);
+  assert.deepEqual([read, search, list].map((ev) => running(ev)[0][0]), ['Reading report.py', 'Searching for total', 'Listing files in src folder'],
+    'a command that reads, searches or lists says so while it runs');
+  assert.deepEqual(running(shell('c1', 'sleep 5')), [], "a command running alone stays its own row, which heads its group on Codex's page");
+  assert.deepEqual([mcp('m1'), web, edit, read].map((ev) => CT.activityGroups(itemsOf([start, ev, done(ev.id)])).length), [0, 0, 0, 0], 'once done, each stands by itself');
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /r\.open = groupOpen\.has\(g\.key\) \? groupOpen\.get\(g\.key\) : g\.running && !g\.single;/, 'a call running alone starts folded');
+  assert.match(CSS, /body\.cx-tl #log \.tool\.cx-mcp \.tool-name \{\n  display: none;/, 'an MCP call by itself is named by its tool, as in a group');
+});
+
 test("calls group as on Codex's page with its default detail: a lone command stands by itself, one change to several files does not", () => {
   const patch = (id, files, at) => ({ type: 'toolCall', id, name: 'apply_patch', at,
     input: { patchText: `*** Begin Patch\n${files.map((f) => `*** Update File: ${f}\n@@\n-a\n+b`).join('\n')}\n*** End Patch` } });
@@ -369,21 +396,33 @@ test("calls group as on Codex's page with its default detail: a lone command sta
 });
 
 test("an MCP server's form is laid out as Codex's page lays it out: its words with a ×, then Cancel, Deny and Accept", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const ask = (ev) => itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', schema, ...ev }]).find((it) => it.kind === 'question');
   const q = ask({ message: 'ledger: Which currency?', server: 'ledger' });
   assert.equal(q.server, 'ledger', 'the view model keeps the server the engine names');
-  assert.deepEqual(CT.mcpForm(q), { server: 'ledger', message: 'Which currency?', cancel: false }, "the server's words head it, without its name in front");
-  assert.deepEqual(CT.mcpForm(ask({ message: 'ledger: ', server: 'ledger' })), { server: 'ledger', message: '', cancel: true }, 'without words, Cancel is among its buttons');
+  assert.deepEqual(CT.mcpForm(q), { server: 'ledger', name: 'ledger', message: 'Which currency?', cancel: false }, "the server's words head it, without its name in front");
+  assert.deepEqual(CT.mcpForm(ask({ message: 'ledger: ', server: 'ledger' })), { server: 'ledger', name: 'ledger', message: '', cancel: true }, 'without words, Cancel is among its buttons');
   assert.equal(CT.mcpForm(ask({ message: 'Pick one' })), null, "Codex's own question is no MCP form");
   assert.equal(CT.mcpForm(ask({ message: 'ledger: Allow?', server: 'ledger', approval: {} })), null, "nor is Codex asking to approve an MCP tool's call");
   const f = CT.mcpForm(q);
-  assert.deepEqual(CT.formWords(f), { title: 'Which currency?', result: '' });
+  assert.deepEqual(CT.formWords(f), { title: 'Which currency?', line: 'ledger requests information', result: '' });
   assert.equal(CT.formWords(CT.mcpForm(ask({ message: 'ledger:', server: 'ledger' }))).title, 'ledger requests information');
-  assert.deepEqual(['answered', 'dismissed', 'dismissed', 'dismissed'].map((decision, i) => CT.formWords(f, { decision, action: ['accept', 'decline', 'cancel', ''][i] })),
-    [['Accepted'], ['Declined'], ['Cancelled'], ['Completed']].map(([result]) => ({ title: 'ledger requested information', result })),
-    "once answered it names the server that asked and how, Completed when the page does not know");
-  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.deepEqual(['answered', 'dismissed', 'dismissed', 'dismissed', 'answered'].map((decision, i) => CT.formWords(f, { decision, action: ['accept', 'decline', 'cancel', '', ''][i] })),
+    [['Accepted'], ['Declined'], ['Cancelled'], ['Completed'], ['Accepted']].map(([result]) => ({ title: 'Which currency?', line: 'ledger requested information', result })),
+    "once answered its row names the server that asked, and opened, its words and how it was answered, Completed when nothing says how");
+  assert.equal(CT.mcpForm(ask({ message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books' })).name, 'Ledger Books',
+    "a server is named by the title it gives itself, as Codex's page names it");
+  const answered = (action) => itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', schema, message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books' },
+    { type: 'questionSettled', requestId: 'q1', action }]).find((it) => it.kind === 'question');
+  assert.deepEqual(['accept', 'decline', 'cancel'].map((a) => { const it = answered(a); return [it.decision, it.action, it.serverTitle]; }),
+    [['answered', 'accept', 'Ledger Books'], ['dismissed', 'decline', 'Ledger Books'], ['dismissed', 'cancel', 'Ledger Books']],
+    'the view model keeps how the form was answered, and the title the server gives itself');
+  assert.deepEqual(['decline', 'cancel'].map((a) => CT.formWords(CT.mcpForm(answered(a)), { decision: answered(a).decision, action: answered(a).action }).result), ['Declined', 'Cancelled'],
+    'so a form answered by a page drawn since says Declined or Cancelled, not Completed');
+  assert.equal(ask({ message: 'ledger: x', server: 'ledger', settled: 'decline' }).action, 'decline', 'one that comes already answered keeps how');
+  assert.match(SRC, /entry\.el\.classList\.toggle\('cx-form-done', done\);/, 'answered, the form is its row alone');
+  assert.match(CSS, /body\.cx-tl #log \.question\.cx-form-done > :not\(\.cx-form-row\):not\(\.cx-form-qa\) \{\n  display: none !important;/);
   assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.cancel, entry\.cxFormDeny, entry\.submit\);/, 'Cancel, Deny, Accept, in that order');
   assert.match(SRC, /entry\.submit\.replaceChildren\(el\('span', 'cx-req-label', 'Accept'\), key\('⏎'\)\);/, "Accept is chat.js's own Submit, which sends the answers");
   assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'question', requestId: entry\.item\.requestId, action, values: \{\} \}\);/, 'Deny and the × send nothing in it');
