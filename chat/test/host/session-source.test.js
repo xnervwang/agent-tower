@@ -292,6 +292,19 @@ test('a Claude Code or Codex conversation open here is not listed as OpenCode\'s
   assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_oc']);
 });
 
+test('a conversation this window saw a message in is not taken for an empty one when records read before it say so', async () => {
+  const stale = rec('ses_n', { lastReplyAt: 0, lastActiveAt: 100, busy: false });
+  const here = { ses_n: { sessionId: 'ses_n', title: 'New', named: false, cwd: '/w/p', activity: 'working', lastUserAt: 900, lastActiveAt: 900 } };
+  let host = [];
+  const { source } = setup({ records: [stale, rec('ses_e', { lastReplyAt: 0, lastActiveAt: 100 })], here, withIds: true, hosted: async () => host });
+  await source.listSessions({ folders: ['/w/p'] });
+  delete here.ses_n;
+  const kinds = async () => Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => [x.sessionId, x.kind]));
+  assert.deepEqual(await kinds(), { ses_n: 'user', ses_e: 'empty' }, 'its tab closed and the records stale, it is still a conversation with a message');
+  host = [{ id: 'ses_e', state: 'working' }];
+  assert.equal((await kinds()).ses_e, 'user', 'and one the host runs a turn in is not empty either');
+});
+
 test('a closed conversation not in the records is listed for a quarter of an hour at most', async () => {
   const here = { ses_c: { sessionId: 'ses_c', title: 'Short', named: true, cwd: '/w/p', activity: 'stopped', lastUserAt: 5, lastReplyAt: 6, lastActiveAt: 6 } };
   const clock = { at: 1000 };

@@ -280,9 +280,17 @@ function createSessionSource(deps) {
      conversation that closes here before OpenCode's records have it, as a new one does when its first turn runs, is
      listed from that until they do, rather than missing from the list. */
   const lastHere = new Map();
+  /* The conversations this window saw a message sent in: none of them is an empty one, whatever OpenCode's records read
+     before that message say. */
+  const sentHere = new Set();
   const openCodes = (id) => { try { return typeof deps.isOpenCode !== 'function' || deps.isOpenCode(id) === true; } catch (_) { return false; } };
   const noteHere = (id) => {
-    try { if (id && openCodes(id) && deps.manager.has(id)) { const snap = deps.manager.snapshot(id); if (snap) lastHere.set(id, { s: snap, at: now() }); } } catch (_) { /* not kept */ }
+    try {
+      if (id && openCodes(id) && deps.manager.has(id)) {
+        const snap = deps.manager.snapshot(id);
+        if (snap) { lastHere.set(id, { s: snap, at: now() }); if (Number(snap.lastUserAt) > 0) sentHere.add(id); }
+      }
+    } catch (_) { /* not kept */ }
   };
   /* A record in session-index.js's shape from what the window knew; lastTurnAt says it ran a turn. */
   const recordOfHere = (id, snap) => ({ id, title: snap.named === false || snap.title === 'New conversation' ? '' : String(snap.title || ''), cwd: String(snap.cwd || ''),
@@ -398,7 +406,8 @@ function createSessionSource(deps) {
       createdAt: r.createdAt,
       lastActiveAt: Math.max(r.lastActiveAt, here ? here.lastUserAt || 0 : 0, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
       lastReplyAt: Math.max(r.lastReplyAt, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
-      kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) ? 'empty' : deps.elsewhere.kindOf(r, known),
+      kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) && !sentHere.has(r.id)
+        && !(host && host.activity) ? 'empty' : deps.elsewhere.kindOf(r, known),
     };
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
@@ -512,6 +521,7 @@ function createSessionSource(deps) {
     const all = await deps.index.all({ fresh: true });
     await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id) });
     lastHere.delete(id);
+    sentHere.delete(id);
     deps.index.invalidate();
     return { sessionId: id, outcome: 'done' };
   }
@@ -550,6 +560,7 @@ function createSessionSource(deps) {
         if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
         await deps.remove(id);
         lastHere.delete(id);
+        sentHere.delete(id);
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
       }
