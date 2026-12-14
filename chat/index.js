@@ -48,7 +48,8 @@
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
- *   src/host/left-running-notices.js  the settings the Claude Code engine reads: its notices about the work left running
+ *   src/host/claude-settings.js   the settings the Claude Code engine reads: its notices about the work left running,
+ *                                 the permission mode new conversations start in, Bypass permissions, and Thinking
  *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
  * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
@@ -69,7 +70,7 @@ const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
-const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings } = require('./src/host/left-running-notices');
+const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -299,7 +300,7 @@ function start(context, log, gate, channel, core) {
       log,
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
-        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
+        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
         codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
@@ -486,6 +487,15 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
+      /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
+         in Claude Code (src/host/claude-settings.js noteChoice). */
+      if ((inner.engine || 'opencode') === 'claude') {
+        const set = conv.setOption.bind(conv);
+        conv.setOption = (optionId, value) => Promise.resolve(set(optionId, value)).then((r) => {
+          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value)).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
+          return r;
+        });
+      }
       autoEditing.guard(conv, { enabled: () => autoEdit.get(id), folder: () => conv.cwd || (folders.get(id) || ''),
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
       conv.saved = historyFor(events);

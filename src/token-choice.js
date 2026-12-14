@@ -118,13 +118,13 @@ function codexLine(vscode) {
 /*
  * Show Status's line for the Claude Code conversations of the chat pages, as the Codex one: their work plan plugin's
  * features as its config.json gets them (chat/src/host/claude-work-plan.js KEYS), and the notices the Claude engine
- * sends when work a conversation left running has news (chat/src/host/left-running-notices.js).
+ * sends when work a conversation left running has news (chat/src/host/claude-settings.js).
  */
 function claudeLine(vscode) {
   const mode = tokenMode.modeNow(vscode);
   const said = (id, on) => `${tokenMode.featureOf(id).name} ${on ? 'on' : 'off'}`;
   const keys = require('../chat/src/host/claude-work-plan').KEYS;
-  const notices = require('../chat/src/host/left-running-notices').claudeSettings(vscode);
+  const notices = require('../chat/src/host/claude-settings').claudeSettings(vscode);
   const own = (key) => { const i = key.indexOf('.'); try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), true); } catch (_) { return true; } };
   const runs = (id) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own(keys[id]) !== false; };
   return 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; '
