@@ -1944,13 +1944,21 @@
         return;
       }
       const fresh = !thinkLine;
-      if (fresh) { thinkLine = thinkRow(); thinkLine.since = first && typeof firstAt === 'number' ? Math.min(firstAt, now()) : now(); thinkLine.first = !!first; }
+      /* The time the line counts from, on the page's own clock: the message's, as long ago as the host's time says it
+         was sent, so that a log drawn again does not start over; the page's estimate of the host's time moves with each
+         message the host sends, so it only says how long ago, once. */
+      if (fresh) {
+        thinkLine = thinkRow();
+        const ago = first && typeof firstAt === 'number' ? Math.max(0, now() - firstAt) : 0;
+        thinkLine.since = clock() - ago;
+        thinkLine.first = !!first;
+      }
       const lastEl = [...entries].reverse().map((e) => e.el).find((n) => n.parentNode);
       if (lastEl && lastEl.nextElementSibling !== thinkLine.el) lastEl.after(thinkLine.el);
       shine(thinkLine.label, true);
-      const starting = thinkLine.first && (!!waiting || now() - thinkLine.since < STARTING_MS);
-      if (waiting) thinkTimer = later(paintTimeline, thinkLine.since + WAIT_MAX_MS - now() + 20);
-      else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - now() + 20);
+      const starting = thinkLine.first && (!!waiting || clock() - thinkLine.since < STARTING_MS);
+      if (waiting) thinkTimer = later(paintTimeline, thinkLine.since + WAIT_MAX_MS - clock() + 20);
+      else if (starting && !liveTitle) thinkTimer = later(paintTimeline, thinkLine.since + STARTING_MS - clock() + 20);
       const words = liveTitle || (starting ? STARTING : 'Thinking');
       if (thinkLine.shown === words) return;
       const from = thinkLine.shown;

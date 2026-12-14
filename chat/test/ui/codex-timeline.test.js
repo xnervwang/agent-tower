@@ -1026,7 +1026,7 @@ test("the summary of reasoning a running turn is on is what its live line says, 
 });
 
 /* A log of fake rows the page part draws into: each item a row, a call's with its head, an image's with its box. */
-function fakeLog(itemsNow, { head = () => null, now = () => 0 } = {}) {
+function fakeLog(itemsNow, { head = () => null, now = () => 0, clock = now } = {}) {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div', 'log');
   log.root = true;
@@ -1046,7 +1046,7 @@ function fakeLog(itemsNow, { head = () => null, now = () => 0 } = {}) {
     r.item = it;
     return r;
   });
-  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries, head, now, clock: now });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries, head, now, clock });
   const paint = () => { for (const r of entries()) if (r.item.kind === 'tool') page.paintTool(r, r.item); page.paintTimeline(); };
   return { log, rows, entries, page, paint, line: (re) => log.children.find((c) => re.test(c.className)) };
 }
@@ -1142,6 +1142,18 @@ test("a conversation's first message says Starting chat the moment it shows, unt
     { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }]), { head: () => ({ status: 'idle' }), now: () => 5010 });
   later.paint();
   assert.equal(label(later), null);
+  /* The host's time as the page reckons it falls back 700 ms meanwhile (it moves with each message the host sends): the
+     line counts on the page's own clock. */
+  let host = 20000;
+  let local = 100;
+  const lagged = fakeLog(() => vm.reduceAll([{ type: 'userMessage', text: 'First.', at: 20000 }, { type: 'turnStart', turnId: 't1', at: 20010 }], codex(), 1000).items,
+    { head: () => ({ status: 'working' }), now: () => host, clock: () => local });
+  lagged.paint();
+  assert.equal(label(lagged), 'Starting chat');
+  host = 20000 - 700 + 440;
+  local = 100 + 440;
+  lagged.paint();
+  assert.equal(label(lagged), 'Thinking', "425 ms on by the page, whatever the host's time says");
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.doesNotMatch(SRC, /FIRST_WAIT_MS/, 'no wait of its own before the line');
 });
