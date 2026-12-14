@@ -308,6 +308,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   await wait(400);
   const changes = evs.filter((e) => e.type === 'sessionChanges');
   eq(changes.length >= 1 && changes[changes.length - 1].added, 1, 'a sessionChanges event says the summary');
+  eq(changes.every((e) => e.files.length > 0), true, 'a summary of no files, before the edit, is no event');
   eq(c.sessionChanges().files.length, 1, 'sessionChanges() answers with the last summary at once');
   const pc = evs.filter((e) => e.type === 'promptCache');
   eq([pc.length, c.promptCache().ttl, c.promptCache().recacheTokens], [1, '1h', 153], 'the call\'s prompt cache record is a promptCache event and promptCache()');
@@ -349,4 +350,46 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   }
   await engine.dispose();
   ok('the engine with its extras disposes');
+
+  /* ---------- through the conversation host ---------- */
+  {
+    const H = (f) => require(path.join(root, 'src', 'agent-host', f));
+    const { dirs } = H('dirs.js');
+    const { createHost } = H('host.js');
+    const { createRunners } = H('runners.js');
+    const remote = H('remote.js');
+    const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+    const { fakeProgram } = require('./96b-engine-claude.js');
+    const fakeFile = path.join(tmp('extras-host-fake'), 'fake-claude.js');
+    fs.writeFileSync(fakeFile, `'use strict';\n(${fakeProgram.toString()})();\n`);
+    const chan = { name: 'Fake', program: process.execPath, args: [fakeFile], env: { FAKE_CHANNEL: 'Fake' } };
+    const henv = { ...process.env, CLAUDE_CONFIG_DIR: tmp('extras-host-config') };
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete henv[k];
+    const base = tmp('extras-host');
+    const d = dirs(base);
+    const logs = [];
+    const runners = createRunners({ d, node: process.execPath, log: (l) => logs.push(l) });
+    const host = createHost({ d, version: 't', log: (l) => logs.push(l), runners, descendants: async () => 0, idleConversationMs: 300, idleHostMs: 60000,
+      makeBackend: () => createRouter({ engines: { claude: { channels: () => [chan], env: henv, storageDir: tmp('extras-host-store'), spawn: runners.spawn, log: () => {} } } }) });
+    await host.listen();
+    const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { claude: { channels: () => [chan], storageDir: base } } });
+    try {
+      const hc = await w.createSession(tmp('extras-host-cwd'), {});
+      await hc.history();
+      await withTimeout(hc.send('hello'), 10000, 'the turn through the host');
+      eq(X.FIELDS.concat(X.CALLS).map((n) => typeof hc[n]), X.FIELDS.concat(X.CALLS).map(() => 'function'), 'a window\'s copy of the conversation has its fields and calls');
+      eq([hc.sessionChanges(), hc.promptCache()], [null, null], 'its fields come with its snap: no changes and no cached call yet');
+      eq((await hc.readSessionChanges()).files, [], 'a call goes to the engine in the host and its answer comes back');
+      eq(await hc.statusInfo(), { error: 'Unsupported: get_status' }, 'a program that does not answer get_status leaves the Status dialog with its error');
+      const view = w.engine('claude');
+      eq([typeof view.listPlugins, await view.setUserDialogs(['auto_mode_server_fallback'])], ['function', ['auto_mode_server_fallback']], 'the engine\'s own calls reach it in the host');
+      hc.dispose();
+    } catch (e) {
+      bad(`the extras through the host: ${(e && e.stack) || e}; host log: ${logs.slice(-6).join(' | ').slice(0, 1200)}`);
+    } finally {
+      await w.dispose();
+      host.close({});
+      await wait(300);
+    }
+  }
 };

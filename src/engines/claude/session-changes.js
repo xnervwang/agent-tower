@@ -92,7 +92,8 @@ function createSessionChanges(opts) {
   /* How far each transcript was read, by file, and the part of a last line not yet written whole. */
   const read = new Map();
   let last = null;
-  let lastKey = '';
+  /* The summary of no files is not heard: a conversation that changed nothing has nothing to say. */
+  let lastKey = JSON.stringify([[], 0, 0]);
   let timer = null;
   let running = null;
   /* The counts of each file, by path, while the file and what it was stay the same. */
@@ -231,6 +232,8 @@ function createSessionChanges(opts) {
       files.sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0));
       const s = { files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0), at: Date.now() };
       const key = JSON.stringify([s.files, s.added, s.removed]);
+      /* A count that finds the same keeps the summary it had, its time too. */
+      if (key === lastKey && last) return last;
       last = s;
       if (key !== lastKey) { lastKey = key; try { onChange(s); } catch (_) { /* the listener's own */ } }
       return s;

@@ -51,6 +51,7 @@ const dialogs = require('./program-dialogs');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
+const ANSWER_READ_MS = 30000;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
@@ -81,8 +82,17 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
   /* The dialog kinds the pages draw. */
   let userDialogs = [];
   const autoFile = storageDir ? path.join(storageDir, AUTO_FILE) : '';
-  const autoAnswered = () => { if (!autoFile) return false; try { return !!JSON.parse(fs.readFileSync(autoFile, 'utf8')).answeredAt; } catch (_) { return false; } };
+  /* Whether the user answered the offer, read again at most every ANSWER_READ_MS: autoMode() is read after every event. */
+  let answered = { value: false, readAt: 0 };
+  const autoAnswered = () => {
+    if (!autoFile || Date.now() - answered.readAt < ANSWER_READ_MS) return answered.value;
+    let value = false;
+    try { value = !!JSON.parse(fs.readFileSync(autoFile, 'utf8')).answeredAt; } catch (_) { value = false; }
+    answered = { value, readAt: Date.now() };
+    return value;
+  };
   const keepAutoAnswer = (choice) => {
+    answered = { value: true, readAt: Date.now() };
     if (!autoFile) return;
     try { fs.mkdirSync(path.dirname(autoFile), { recursive: true }); writeAtomic(autoFile, JSON.stringify({ answeredAt: Date.now(), choice })); } catch (e) { log(`the answer to the auto mode offer could not be kept: ${e.message}`); }
   };
