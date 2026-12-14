@@ -56,7 +56,8 @@ test('a conversation\'s page draws the pair in one line on the default slider, a
   assert.match(own, /const top = el\('div', `cx-effort-head\$\{s\.kind === 'default' \? ' cx-effort-pair' : ''\}`\);/);
   assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', 'cx-effort-pair-effort', ` \$\{effortName\(e\.value\)\}`\)\);/);
   assert.match(own, /const said = s\.kind === 'default' \? s\.stops\[at\]\.name : /);
-  assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{at \+ 1\} of \$\{n\}\. Use Left and Right arrow keys to adjust power`\);/);
+  assert.match(own, /const place = apart\.on \? all : at \+ 1;/);
+  assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{place\} of \$\{all\}\. Use Left and Right arrow keys to adjust power`\);/);
   assert.match(own, /if \(stop\.model !== current\) \{ goTo\(stop\.model, stop\.effort\); return; \}/, 'another model\'s stop: that model, then that effort');
   assert.match(own, /if \(picked === null && defaults\.set\.length\) picked = !defaults\.set\.includes\(`\$\{current\}:\$\{e\.value\}`\);/,
     'explicit from the first opening when the model and effort are no pair of the set, as Codex\'s composer keeps it');
