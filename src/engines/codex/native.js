@@ -155,6 +155,8 @@ const QUIET_NOTICES = new Set([
  */
 function createTracker() {
   let review = null;
+  /* The model the last rerouted request went to. */
+  let rerouted = '';
   const exited = new Set();
   const warned = new Set();
   const diffs = new Map();
@@ -254,8 +256,10 @@ function createTracker() {
       }
       case 'autoApprovalReview/strictReviewRequired':
         return [other(method, 'Codex reviews every command in this turn before it runs', at, { id: `strictReview:${turnId}`, status: 'done' })];
-      /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk. */
+      /* As Codex's panel says it, with its warning for a request routed away from cyber-abuse risk; the warning Codex
+         sends with it says the same and is not shown again. */
       case 'model/rerouted':
+        rerouted = String(p.toModel || '');
         return [other(method, `Your request was routed to ${modelLabel(p.toModel)}.`, at,
           { id: `rerouted:${turnId}`, status: 'done', ...(p.reason === 'highRiskCyberActivity' ? { text: REROUTED_WARNING } : {}),
             detail: { fromModel: String(p.fromModel || ''), toModel: String(p.toModel || ''), reason: String(p.reason || '') } })];
@@ -276,6 +280,7 @@ function createTracker() {
       }
       case 'warning':
       case 'guardianWarning':
+        if (method === 'warning' && rerouted && String(p.message || '').includes(`routed to ${rerouted}`)) return [];
         return p.message ? onceFor(`${method}:${p.message}`, other(method, p.message, at, { id: `${method}:${warned.size}`, status: 'done', text: clip(p.message) })) : [];
       /* Codex starts the conversation's MCP servers itself; one that fails is worth a row, one starting is not. */
       case 'mcpServer/startupStatus/updated':

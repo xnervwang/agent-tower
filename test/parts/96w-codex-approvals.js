@@ -6,7 +6,7 @@
 /*
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
- * for the tool, a server's own form still a question, the suggestion of Approve for me after the third approval by
+ * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the suggestion of Approve for me after the third approval by
  * hand, a review's row in the words of Codex's panel, a denied action approved for a retry, and a request nobody has
  * to answer answered when its time is up.
  */
@@ -72,6 +72,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.respondQuestion(q.requestId, { action: 'accept', content: { currency: 'EUR' } });
       await end;
       eq(replyOf(evs), 'The form was {"action":"accept","content":{"currency":"EUR"},"_meta":null}.', 'and its answer reaches the server');
+      conv.dispose();
+    });
+
+    await section('a server asking to open a page', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = conv.send('mcp-url');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const ask = evs.find((e) => e.type === 'permission');
+      eq(ask && [ask.request.heading, ask.request.title, ask.request.summary, ask.request.detail, ask.request.url, ask.request.choices.map((c) => c.label)],
+        ['Action required', 'Sign in to the ledger to continue.', 'Requested by Ledger', 'URL https://ledger.example.com/login', 'https://ledger.example.com/login', ['Open link', 'Not now']],
+        'a server asking the user to open a page is Codex\'s panel\'s Action required card, with the page\'s address');
+      conv.respondPermission(ask.requestId, 'open');
+      await end;
+      eq(replyOf(evs), 'The page was {"action":"accept","content":null,"_meta":null}.', 'Open link accepts the request');
       conv.dispose();
     });
 
@@ -141,6 +156,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([replyOf(evs), evs.find((e) => e.type === 'questionSettled'), Date.now() - t0 >= 4000],
         ['The form was {"action":"decline","content":null,"_meta":null}.', { type: 'questionSettled', requestId: q.requestId, action: 'decline', timedOut: true }, true],
         'when its countdown ends unanswered, the conversation declines it, as Codex\'s panel does, and says it timed out');
+      conv.dispose();
+    });
+
+    await section('a turn stopped for a safety reason, and a rerouted request', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = await conv.send('cyber');
+      const row = evs.find((e) => e.type === 'other' && e.kind === 'cyberPolicy');
+      eq(row && [row.title, row.text, evs.indexOf(row) < evs.findIndex((e) => e.type === 'turnEnd')],
+        ['This content can’t be shown', 'We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access.', true],
+        'a turn Codex stops for its cyber policy says so before its end, in the words of Codex\'s panel');
+      eq(end && end.reason, 'error', 'and the turn still ends with its error');
+      evs.length = 0;
+      await conv.send('rerouted');
+      eq(evs.filter((e) => e.type === 'other').map((e) => [e.kind, e.title]), [['model/rerouted', 'Your request was routed to GPT-safe.'], ['warning', 'Another warning.']],
+        'the warning Codex sends with a rerouted request is not shown again beside the row that says it, and other warnings still are');
       conv.dispose();
     });
 

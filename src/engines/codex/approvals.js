@@ -14,6 +14,11 @@
  * the answers Codex takes for it: Allow once, Allow this conversation and Always allow as far as `_meta.persist` offers
  * them, and Deny. Codex keeps an Always allow in its own settings, for later calls of that tool.
  *
+ * An MCP server asking the user to open a web page (an elicitation of mode 'url') is a permission request too,
+ * urlRequestOf(): Codex's panel's Action required card, requested by the server, with its message and the page's
+ * address (`url`), answered Open link (accept: the page opens `url` in the browser first, as Codex's panel does) or Not
+ * now (decline).
+ *
  * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed): its
  * title says how the review went and its text what the action was, what that means, and the reviewer's rationale.
  *
@@ -21,6 +26,10 @@
  *
  * createNudge() counts the approvals the user gives by hand in one conversation in Ask for approval mode; on the third,
  * as Codex's panel does, it suggests Approve for me, once per conversation.
+ *
+ * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy, bioPolicy,
+ * misalignmentPolicyViolation or tooManyDenials) gets an `other` row of that kind before its end, saying what Codex's
+ * panel says above its message box: what happened and what the user can do.
  *
  * As a part of the engine (src/engines/codex/features.js), it keeps the actions automatic review denied in each open
  * conversation, and gives each conversation deniedReviews() (the most recent first: [{ reviewId, action, rationale,
@@ -91,6 +100,27 @@ function mcpApprovalOf(p) {
       || (d === 'allowOnce' ? MCP_ALLOW_ONCE : d === 'allowSession' ? (choices.includes(MCP_SESSION) ? MCP_SESSION : MCP_ALLOW_ONCE) : null);
     if (choice) return { ...choice.answer, content: choice.answer.content && { ...choice.answer.content }, _meta: choice.answer._meta && { ...choice.answer._meta } };
     return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...MCP_DENY.answer };
+  };
+  return { tool: request.tool, request, choices, answerFor };
+}
+
+const URL_OPEN = Object.freeze({ id: 'open', label: 'Open link', description: 'Open the page in the browser and go on', decision: 'allowOnce', answer: Object.freeze({ action: 'accept', content: null, _meta: null }) });
+const URL_NOT_NOW = Object.freeze({ id: 'decline', label: 'Not now', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
+
+/* An MCP server's elicitation of mode 'url' as a permission request: { tool, request, choices, answerFor }, or null for
+   any other elicitation. */
+function urlRequestOf(p) {
+  const params = p && typeof p === 'object' ? p : {};
+  if (params.mode !== 'url' || typeof params.url !== 'string' || !params.url.trim()) return null;
+  const server = String(params.serverName || '');
+  const url = params.url.trim();
+  const choices = [URL_OPEN, URL_NOT_NOW];
+  const request = { kind: 'other', tool: server || 'mcp', summary: `Requested by ${serverLabel(server)}`, heading: 'Action required',
+    title: lineOf(params.message) || 'Open this page to go on', detail: `URL ${url}`, url, choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
+  const answerFor = (d) => {
+    const choice = choices.find((c) => c.id === d) || (d === 'allowOnce' || d === 'allowSession' ? URL_OPEN : null);
+    if (choice) return { ...choice.answer };
+    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...URL_NOT_NOW.answer };
   };
   return { tool: request.tool, request, choices, answerFor };
 }
@@ -176,6 +206,22 @@ function createNudge() {
   };
 }
 
+/* What Codex's panel says when a turn stops for each safety reason, with "Codex" where it says "ChatGPT". */
+const STOPS = Object.freeze({
+  cyberPolicy: ['This content can’t be shown', 'We take extra care with some cybersecurity requests. If you’re doing authorized security work, apply for Daybreak to get broader access.'],
+  bioPolicy: ['This content can’t be shown', 'We take extra caution with requests involving biological research and applications that could pose safety risks. Eligible researchers can apply for Trusted Access.'],
+  misalignmentPolicyViolation: ['Chat ended as a precaution', 'Codex couldn’t confirm the agent was interpreting your instructions correctly. To continue, start a new chat.'],
+  tooManyDenials: ['Turn ended by Auto-review', 'This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.'],
+});
+/* The row of a turn stopped for a safety reason, or null for any other error. */
+function stopOf(p) {
+  const e = p && p.error && typeof p.error === 'object' ? p.error : null;
+  const kind = e && typeof e.codexErrorInfo === 'string' ? e.codexErrorInfo : '';
+  if (!STOPS[kind] || (p && p.willRetry)) return null;
+  const [title, text] = STOPS[kind];
+  return { kind, title, text, id: `${kind}:${p.turnId || ''}`, status: 'failed' };
+}
+
 /* Denied reviews kept per conversation; the oldest are forgotten first. */
 const DENIED_KEPT = 20;
 const APPROVAL_TITLE = 'Approval recorded';
@@ -213,6 +259,11 @@ function create(api) {
       const id = String((p && p.threadId) || '');
       if (!id) return;
       if (method === 'item/autoApprovalReview/completed' && p.reviewId && p.review && p.review.status === 'denied') note(id, p);
+      else if (method === 'error') {
+        const row = stopOf(p);
+        const conv = row && api && api.open ? api.open.get(id) : null;
+        if (conv && typeof conv._emit === 'function') conv._emit({ type: 'other', ...row, at: Date.now() });
+      }
       else if (method === 'thread/deleted' || method === 'thread/closed') denied.delete(id);
     },
     conversation(conv) {
@@ -237,4 +288,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, mcpApprovalOf, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };
+module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };

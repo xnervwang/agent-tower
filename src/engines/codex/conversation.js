@@ -36,8 +36,8 @@
  *
  * Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. Codex
- * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request
- * (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
+ * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
+ * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
  * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once.
  *
  * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
@@ -64,7 +64,7 @@ const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
-const { mcpApprovalOf, createNudge } = require('./approvals');
+const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -1185,7 +1185,8 @@ function createConversation(opts) {
       if (method === 'mcpServer/elicitation/request') {
         /* Codex's own elicitation to approve an MCP tool's call, with nothing to fill in: a permission request with the
            answers Codex keeps for the tool (once, this conversation, always), named as its hooks name the tool. */
-        const approval = mcpApprovalOf(p);
+        /* A server asking the user to open a page: Codex's panel's Action required card, answered Open link or Not now. */
+        const approval = mcpApprovalOf(p) || urlRequestOf(p);
         if (approval) {
           add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, answerFor: approval.answerFor },
             { type: 'permission', requestId: key, request: approval.request });
