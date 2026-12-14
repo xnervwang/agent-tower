@@ -46,6 +46,7 @@ const COPIED = Object.freeze([
   'chat/src/host/messages.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
+  'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */

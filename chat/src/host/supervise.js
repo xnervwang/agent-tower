@@ -22,13 +22,15 @@
  * parameters, with defaults filled in, equal `text` and the other fields of `details` string for string. Besides `at`
  * and `via`, `details` holds exactly the tool's parameters; a command's are what steward-relay.py passes supervising.py
  * for it. The time this window saw the call stands for when it was made, and must lie between CALL_BEFORE_MS before
- * the request was written and CALL_AFTER_MS after. A subagent's calls come inside `subagent` events and are not read.
+ * the request was written and CALL_AFTER_MS after; a call that waited at its permission prompt counts from the moment
+ * it was allowed (approved-calls.js). A subagent's calls come inside `subagent` events and are not read.
  * Each call confirms one request. A conversation not open here has no calls recorded, so its requests are refused at
  * once.
  *
  * No editor API here: the conversation host loads this file too.
  */
 const { relayRequests } = require('./shell-calls');
+const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model))$/;
@@ -84,15 +86,15 @@ function createSuperviseChecks(deps = {}) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
   const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
-  /* id -> [{ tool, input, via, at }] for a tool's call, [{ kind, text, fields, via: 'command', command, at }] for a
-     command's, the calls seen in it lately, oldest first; a command's `text` is null when it came from a pipe, which
-     `command` then has to contain */
+  /* id -> [{ tool, input, via, toolId, at, waiting? }] for a tool's call, [{ kind, text, fields, via: 'command', command,
+     toolId, at, waiting? }] for a command's, the calls seen in it lately, oldest first; a command's `text` is null when it
+     came from a pipe, which `command` then has to contain */
   const calls = new Map();
   let gone = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function saw(id, call) {
-    const list = (calls.get(id) || []).filter((c) => now() - c.at < CALL_BEFORE_MS + CALL_AFTER_MS);
+    const list = (calls.get(id) || []).filter((c) => c.waiting || now() - c.at < CALL_BEFORE_MS + CALL_AFTER_MS);
     list.push({ ...call, at: now() });
     calls.set(id, list.slice(-KEPT));
   }
@@ -101,18 +103,20 @@ function createSuperviseChecks(deps = {}) {
      read: a call in it belongs to an earlier request, which has had its answer. */
   function track(id, conversation) {
     const engine = engineOf(id);
+    const approvals = approvedCalls.follow({ now, get: () => calls.get(id) || [], set: (list) => calls.set(id, list) });
     const take = (ev) => {
-      if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return;
+      if (!ev || typeof ev !== 'object' || approvals(ev) || ev.type !== 'toolCall') return;
       const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' && !Array.isArray(ev.input) ? { ...ev.input } : {};
+      const toolId = String(ev.id || '');
       if (engine === 'claude') {
         if (name !== 'Bash' || typeof input.command !== 'string') return;
-        for (const r of relayRequests(input.command)) saw(id, { ...r, via: 'command', command: input.command });
+        for (const r of relayRequests(input.command)) saw(id, { ...r, via: 'command', command: input.command, toolId });
         return;
       }
       const m = TOOL.exec(name);
       if (!m || (engine === 'codex' && name !== `${CODEX_SERVER}_${m[1]}`)) return;
-      saw(id, { tool: m[1], input, via: 'tool' });
+      saw(id, { tool: m[1], input, via: 'tool', toolId });
     };
     let off = null;
     try { off = conversation && typeof conversation.on === 'function' ? conversation.on(take) : null; } catch (_) { /* nothing to follow */ }
