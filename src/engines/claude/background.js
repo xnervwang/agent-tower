@@ -321,9 +321,13 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
       if (j.result) ev.result = j.result;
       if (j.endedAt) ev.endedAt = j.endedAt;
       if (j.costUsd !== null) ev.costUsd = j.costUsd;
+      else if (costMayCome(j)) ev.costPending = true;
     }
     return ev;
   };
+  /* Whether the cost of ended session `j` is still looked for: while its process runs, and for COST_WAIT_MS after it is
+     gone or the session ended, whichever is later. */
+  const costMayCome = (j) => j.costUsd === null && (!j.goneAt || now() - Math.max(j.endedAt, j.goneAt) <= COST_WAIT_MS);
   const look = (j, live) => {
     const d = recordOf(j.id);
     if (!d || typeof d !== 'object') {
@@ -386,9 +390,13 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
       const live = liveJobs();
       for (const j of watched.values()) {
         if (j.ended) {
-          if (j.costUsd !== null) continue;
+          if (j.costUsd !== null || j.noCost) continue;
           if (live.has(j.id)) { j.goneAt = 0; if (now() - j.costAt < COST_EVERY_MS) continue; }
-          else { if (!j.goneAt) j.goneAt = now(); if (now() - Math.max(j.endedAt, j.goneAt) > COST_WAIT_MS) continue; }
+          else {
+            if (!j.goneAt) j.goneAt = now();
+            /* No cost came: the session's last event says so, without costPending. */
+            if (!costMayCome(j)) { j.noCost = true; out.push(eventOf(j)); continue; }
+          }
           j.costAt = now();
         }
         if (look(j, live)) out.push(eventOf(j));
@@ -400,7 +408,7 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     /* Whether session `id` is watched and has not ended. */
     isRunning: (id) => { const j = watched.get(String(id || '')); return !!j && !j.ended; },
     /* Whether check() can still learn something. */
-    watching: () => [...watched.values()].some((j) => !j.ended || (j.costUsd === null && (!j.goneAt || now() - Math.max(j.endedAt, j.goneAt) <= COST_WAIT_MS))),
+    watching: () => [...watched.values()].some((j) => !j.ended || (j.costUsd === null && !j.noCost)),
   };
 }
 
