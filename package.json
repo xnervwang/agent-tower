@@ -1430,6 +1430,12 @@
           "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
         },
+        "agentTower.chat.detachedCommands": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "The commands a conversation left running detached (with `nohup` or `setsid`), in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
+        },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,

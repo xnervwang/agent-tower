@@ -79,7 +79,8 @@ test('the page draws the wake-up and goal sections only from their fields, with 
 
 test('Codex gets its own words for the work it stops, and OpenCode keeps its own', () => {
   assert.match(PAGE, /const ENGINE_STOP_TIP = AGENT === 'Claude Code' \? 'Asks Claude Code to stop it\.' : 'Asks Codex to stop it\.';/);
-  assert.match(PAGE, /e\.stop === 'engine' && \(e\.kind === 'command' \|\| e\.kind === 'subagent'\) \? ENGINE_STOP_TIP : STOP_TIP/);
+  assert.match(PAGE, /b\.title = e\.stop !== 'engine' \? STOP_TIP : e\.kind === 'session' \? 'Runs claude stop on it\.' : e\.kind === 'worker'[\s\S]{0,160}: e\.kind === 'detached' \? STOP_TIP : ENGINE_STOP_TIP;/,
+    'a command or a subagent the engine stops gets its words; Claude Code\'s claude --bg sessions, workers and detached commands say how they are stopped');
   assert.match(PAGE, /const words = AGENT === 'Codex' \? \{ \.\.\.NO_STOP, \.\.\.CODEX_NO_STOP \} : AGENT === 'Claude Code' \? \{ \.\.\.NO_STOP, \.\.\.CLAUDE_NO_STOP \} : NO_STOP;/,
     'Claude Code gets words of its own, with none of OpenCode\'s');
   assert.match(PAGE, /AGENT === 'Claude Code' \? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '/);

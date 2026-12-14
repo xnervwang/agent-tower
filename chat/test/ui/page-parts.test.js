@@ -26,7 +26,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
 const PARTS = ['timestamps', 'turnFigures', 'replyDuration', 'conversationNavigation', 'userMessageEdge', 'infoButton', 'lowContextOutline', 'chimeButton',
-  'contextMeter'];
+  'contextMeter', 'detachedCommands'];
 
 test('each part has a setting, on by default, and the extension tells every page again when one changes', () => {
   for (const k of [...PARTS, 'chime']) {
