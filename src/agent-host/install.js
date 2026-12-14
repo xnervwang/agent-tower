@@ -43,7 +43,6 @@ const COPIED = Object.freeze([
   'src/supervisor-line.js',
   'src/confirm-request.js',
   'src/attention.js',
-  'src/take-over.js',
   'chat/src/host/messages.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',

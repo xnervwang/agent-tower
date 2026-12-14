@@ -169,7 +169,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Pause Goal** | Pauses the goal of the Codex conversation in the active chat tab, or of the row it is chosen on |
 | **Resume Goal** | Lets Codex work toward that goal again |
 | **Clear Goal** | Removes that goal |
-| **Install the Work Plan Plugin into Codex** | Installs Agent Tower's work plan plugin into Codex, with agentTower.takeOverFromPlusExtensions on |
+| **Install the Work Plan Plugin into Codex** | Installs Agent Tower's work plan plugin into Codex |
 | **Stop Loading the Work Plan Plugin in Codex** | Has Codex stop loading that plugin, which stays installed |
 | **Trust the Work Plan Hooks in Codex** | Trusts the plugin's hooks after showing which ones |
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |

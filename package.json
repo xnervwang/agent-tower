@@ -1272,11 +1272,6 @@
           "scope": "application",
           "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
-        "agentTower.takeOverFromPlusExtensions": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "When on, Agent Tower takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-tower/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Tower changes none of these, except where Claude Code has no trace of Claude Code Plus's work plan plugin or its plans: there nothing is taken over, so Agent Tower registers its own work plan plugin and records the switch."
-        },
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,

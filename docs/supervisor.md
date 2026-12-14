@@ -6,12 +6,6 @@ You can use a supervisor conversation to read other conversations' work plans an
 
 Look for "Supervisor" in its own container in VS Code's bottom panel, beside "Problems", "Output" and "Terminal". The panel shows the conversation you have in front in Agent Tower's "Work plan" view. This can be a Claude Code, Codex or OpenCode conversation.
 
-## See which extension keeps your supervisors
-
-A machine-wide switch record identifies the extension that keeps your supervisors. While Claude Code Plus keeps them, you use [Claude Code Plus's Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md); the Agent Tower panel does not appear.
-
-With `agentTower.takeOverFromPlusExtensions` on, Agent Tower takes over the supervisors once it has taken over Claude Code's work plan plugin from Claude Code Plus; with it off (the default), Agent Tower leaves them with Claude Code Plus. Where Claude Code Plus has no part in them, neither installed nor with its list on disk, there is nothing to take over and Agent Tower keeps the supervisors either way. It moves the list of who manages whom and the supervisor records from Claude Code Plus's plugin data folder into `~/.agent-work-plan/supervisors/`. If the move stops partway through, Agent Tower runs it again with the same result. Until the takeover, and while the setting is on, Agent Tower copies the list and records aside every 10 minutes because Claude Code deletes a plugin's data folder when you uninstall the plugin.
-
 ## Make a conversation a supervisor
 
 The panel lists other conversations open in any VS Code window on this machine, grouped by agent. Tick a row to have the conversation in front supervise that conversation. The first tick makes the conversation in front a supervisor.

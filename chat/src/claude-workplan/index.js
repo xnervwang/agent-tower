@@ -5,25 +5,8 @@
 'use strict';
 /*
  * Agent Tower's side of the work plan in Claude Code: the plugin agent-work-plan@agent-tower (claude-plugin/ in this
- * folder's parent), its registration, and taking Claude Code Plus's plans over. No vscode API here, so that the
- * conversation host can run it as the window does now.
- *
- * Who keeps the plans is the machine's switch record (src/switch-record.js, shared/switch-record.js here), part claude:
- *
- *   legacy      Claude Code Plus's plugin keeps them. precopy() copies its data folder, read only, into
- *               ~/.agent-tower/migrate/claude/precopy/, since Claude Code deletes that folder when the plugin is
- *               unregistered, as uninstalling Claude Code Plus does. legacyGone() tells when its registration is gone.
- *   migrating   migrate() has begun: it moves the part to migrating, merges the plans into this plugin's data folder,
- *               registers this plugin, has Claude Code stop loading Claude Code Plus's, and then moves the part to
- *               agent-tower. Run again after a stop, it does the same and ends the same.
- *   agent-tower  This plugin keeps them, in <config>/plugins/data/agent-work-plan-agent-tower/.
- *
- * The plans are merged by session id: every file whose name begins with a conversation's session id, at the top of a
- * source and in its closed/ folder, is taken from the source where it was written last. The sources are Claude Code
- * Plus's data folder, the precopy, and the newest copy Claude Code Plus's uninstall left in
- * <config>/agent-work-plan-plans-<time>/. The merge is built in a folder beside the target, every JSON file in it is
- * checked to parse, and it is renamed into place; a target that is there already gets each newer file renamed into it.
- * The supervisors' files are the supervisors part's, which Agent Tower moves on its own.
+ * folder's parent) and its registration. No vscode API here, so that the conversation host can run it as the window
+ * does now. The plugin keeps the plans in <config>/plugins/data/agent-work-plan-agent-tower/.
  *
  * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
  * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
@@ -34,24 +17,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const switchRecord = require('../shared/switch-record');
 const { windowsLaunch } = require('../../../src/engines/claude/shim');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
 const REF = `${PLUGIN}@${MARKETPLACE}`;
 const DATA = 'agent-work-plan-agent-tower';
-/* Claude Code Plus's plugin under its two marketplace names, newest first, with the data folder each gives it. Its data
-   folder in use is the one named first when it holds MARK (shared/plugin/hooks/claude_data.py). */
-const OLD = Object.freeze([
-  Object.freeze({ ref: 'agent-work-plan@claude-code-plus', data: 'agent-work-plan-claude-code-plus' }),
-  Object.freeze({ ref: 'agent-work-plan@claude-code-extras', data: 'agent-work-plan-claude-code-extras' }),
-]);
-const MARK = 'data-folder.json';
-const RESCUE_PREFIX = 'agent-work-plan-plans-';
-/* A file of a conversation: its name begins with the session id. */
-const SESSION_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.|$)/i;
-const CLOSED = 'closed';
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 /* A cold start of the claude program on a machine that has just booted can take long. */
@@ -63,13 +34,8 @@ const configDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || path.join(os.h
 const dataRoot = (config) => path.join(config, 'plugins', 'data');
 /** This plugin's data folder, where its plans are. */
 const planDir = (config = configDir()) => path.join(dataRoot(config), DATA);
-/** Claude Code Plus's data folder in use. */
-function oldDir(config = configDir()) {
-  const now = path.join(dataRoot(config), OLD[0].data);
-  return fs.existsSync(path.join(now, MARK)) ? now : path.join(dataRoot(config), OLD[1].data);
-}
-const marketDir = (home) => path.join(switchRecord.homeDir(home), 'marketplace', 'claude');
-const precopyDir = (home) => path.join(switchRecord.homeDir(home), 'migrate', 'claude', 'precopy');
+/** The marketplace folder: marketplace/claude/ in <home>/.agent-tower, or in `home` when given. */
+const marketDir = (home) => path.join(home || path.join(os.homedir(), '.agent-tower'), 'marketplace', 'claude');
 /** The plugin as this extension ships it. */
 const sourceDir = () => path.join(__dirname, '..', '..', 'claude-plugin');
 
@@ -92,18 +58,6 @@ function enabledIn(config, ref) {
   return on !== false;
 }
 
-/**
- * Whether Claude Code Plus's plugin is no longer registered: its record of installed plugins lists it under neither
- * name. A record that is missing lists nothing; one that does not parse says nothing, and gives false.
- */
-function legacyGone(config = configDir()) {
-  const file = path.join(config, 'plugins', 'installed_plugins.json');
-  if (!fs.existsSync(file)) return true;
-  const r = readJson(file);
-  if (!r || typeof r !== 'object') return false;
-  return OLD.every((o) => !listed(config, o.ref));
-}
-
 /* Every file under `dir`, as paths relative to it, that `keep(rel)` keeps. */
 function filesUnder(dir, keep) {
   const out = [];
@@ -117,106 +71,6 @@ function filesUnder(dir, keep) {
   };
   walk('');
   return out;
-}
-
-/* Copies `from` to `to` through a temporary name beside it, keeping its modification time. */
-function copyOver(from, to) {
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  const tmp = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try {
-    fs.copyFileSync(from, tmp);
-    const st = fs.statSync(from);
-    fs.utimesSync(tmp, st.atime, st.mtime);
-    fs.renameSync(tmp, to);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
-}
-const mtime = (file) => { try { return fs.statSync(file).mtimeMs; } catch (_) { return -1; } };
-/* Whether `a` was written later than `b`. A copy keeps its source's time to the millisecond only, so times closer than
-   that are the same. */
-const later = (a, b) => mtime(a) - mtime(b) >= 1;
-
-/* What precopy() leaves out: Python's bytecode, the windows' entries, which describe windows of the moment, and the
-   settings Claude Code Plus wrote for its hooks. */
-const NOT_COPIED = new Set(['pycache', '__pycache__', 'windows', 'config.json']);
-
-/**
- * While the claude part is legacy, copies Claude Code Plus's data folder into the precopy folder: each file that is
- * missing there or older. Reads the source only, and does the same however often it runs. Returns the number of files
- * copied, or 0 when the part is not legacy or there is no folder to copy.
- */
-function precopy({ config = configDir(), home } = {}) {
-  if (!switchRecord.isLegacy('claude', { home })) return 0;
-  const from = oldDir(config);
-  if (!fs.existsSync(from)) return 0;
-  const to = precopyDir(home);
-  let n = 0;
-  for (const rel of filesUnder(from, (r) => !NOT_COPIED.has(r.split(path.sep)[0]))) {
-    const src = path.join(from, rel), dst = path.join(to, rel);
-    if (!later(src, dst)) continue;
-    try { copyOver(src, dst); n++; } catch (_) { /* tried again next time */ }
-  }
-  return n;
-}
-
-/* The newest folder Claude Code Plus's uninstall copied the plans into, or ''. Its names end in a time stamp that sorts. */
-function newestRescue(config) {
-  let names = [];
-  try { names = fs.readdirSync(config).filter((n) => n.startsWith(RESCUE_PREFIX)).sort(); } catch (_) { /* none */ }
-  return names.length ? path.join(config, names[names.length - 1]) : '';
-}
-
-/* A conversation's file in a source: at its top, or in its closed/ folder. */
-const sessionFile = (rel, isDir) => {
-  const parts = rel.split(path.sep);
-  if (isDir) return parts.length === 1 && parts[0] === CLOSED;
-  return (parts.length === 1 && SESSION_FILE.test(parts[0])) || (parts.length === 2 && parts[0] === CLOSED && SESSION_FILE.test(parts[1]));
-};
-
-/**
- * Merges the plans of `sources` into `target`, each file from the source that wrote it last. Returns { ok, copied,
- * skipped, error? }: `skipped` lists the JSON files that do not parse in any source, which are left out.
- */
-function mergePlans(target, sources) {
-  const chosen = new Map();
-  for (const dir of sources) {
-    if (!dir || !fs.existsSync(dir)) continue;
-    for (const rel of filesUnder(dir, sessionFile)) {
-      const file = path.join(dir, rel), at = mtime(file);
-      const had = chosen.get(rel);
-      if (!had || at > had.at) chosen.set(rel, { file, at });
-    }
-  }
-  const skipped = [];
-  for (const [rel, c] of chosen) {
-    if (rel.endsWith('.json') && readJson(c.file) === undefined) { skipped.push(rel); chosen.delete(rel); }
-  }
-  const temp = `${target}.migrate-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-  try {
-    fs.mkdirSync(temp, { recursive: true, mode: 0o700 });
-    for (const [rel, c] of chosen) copyOver(c.file, path.join(temp, rel));
-    const made = filesUnder(temp, () => true);
-    if (made.length !== chosen.size) throw new Error(`the merge has ${made.length} files of ${chosen.size}`);
-    for (const rel of made) if (rel.endsWith('.json') && readJson(path.join(temp, rel)) === undefined) throw new Error(`${rel} does not parse after the copy`);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    let moved = false;
-    if (!fs.existsSync(target)) {
-      try { fs.renameSync(temp, target); moved = true; } catch (e) { if (!e || !['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(e.code)) throw e; }
-    }
-    if (!moved) {
-      for (const rel of made) {
-        const dst = path.join(target, rel);
-        if (later(path.join(temp, rel), dst)) copyOver(path.join(temp, rel), dst);
-      }
-    }
-    return { ok: true, copied: chosen.size, skipped };
-  } catch (e) {
-    return { ok: false, copied: 0, skipped, error: (e && e.message) || String(e) };
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
-  }
 }
 
 /* A digest of every file under `dir` and its bytes, leaving out Python's bytecode; '' when it cannot be read. */
@@ -314,7 +168,7 @@ function run(claude, args, env = process.env, platform = process.platform) {
 
 /**
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
- * place and not registered again, so one the user removed on purpose stays removed until migrate() runs again.
+ * place and not registered again.
  * `claude` is the program's path. Resolves to { ok, step?, said, changed }.
  */
 async function register({ claude, env = process.env, config = configDir(env), home, python, from }) {
@@ -331,74 +185,16 @@ async function register({ claude, env = process.env, config = configDir(env), ho
 }
 
 /**
- * Has Claude Code stop loading Claude Code Plus's plugin: `claude plugin disable` for each of its names Claude Code
- * lists or has on in settings.json, then reads settings.json back. Disabling keeps its data folder, where Claude Code
- * Plus's plans stay as a source. Resolves to { ok, left }: `left` names the ones still loaded.
+ * The other copies of this plugin Claude Code loads: agent-work-plan registered under another marketplace, listed in
+ * installed_plugins.json or named in settings.json, and not disabled there. While one is loaded, registering this one
+ * would run both plugins' hooks in every conversation.
  */
-async function dropOld({ claude, env = process.env, config = configDir(env) } = {}) {
-  const loaded = () => OLD.filter((o) => (listed(config, o.ref) || hasSetting(config, o.ref)) && enabledIn(config, o.ref)).map((o) => o.ref);
-  const before = loaded();
-  if (!before.length) return { ok: true, left: [] };
-  if (!claude) return { ok: false, left: before, said: 'no claude program was found' };
-  for (const ref of before) {
-    const r = await run(claude, ['plugin', 'disable', ref], env);
-    if (!r.ok && !ALREADY.test(r.said)) return { ok: false, left: loaded(), said: r.said };
-  }
-  const left = loaded();
-  return { ok: !left.length, left };
-}
-/*
- * What of Claude Code Plus's work plan is on this machine: its plugin in installed_plugins.json or in settings.json
- * (under either name), its plans' folder under plugins/data, or a copy of its plans an uninstall left. Either file
- * there but not readable says nothing about the plugin, so it is listed too. An empty list means there is nothing to
- * take over, so registering this plugin is no take-over.
- */
-function oldTraces({ config = configDir() } = {}) {
-  const out = [];
-  for (const file of [path.join(config, 'plugins', 'installed_plugins.json'), path.join(config, 'settings.json')]) {
-    if (fs.existsSync(file) && readJson(file) === undefined) out.push(`${path.basename(file)} does not parse`);
-  }
-  for (const o of OLD) {
-    if (listed(config, o.ref)) out.push(`${o.ref} in installed_plugins.json`);
-    if (hasSetting(config, o.ref)) out.push(`${o.ref} in settings.json`);
-    if (fs.existsSync(path.join(dataRoot(config), o.data))) out.push(`plugins/data/${o.data}`);
-  }
-  let names = [];
-  try { names = fs.readdirSync(config).filter((n) => n.startsWith(RESCUE_PREFIX)); } catch (_) { /* none */ }
-  for (const n of names) out.push(n);
-  return out;
-}
-
-function hasSetting(config, ref) {
+function others({ config = configDir() } = {}) {
+  const r = record(config, 'installed_plugins.json');
+  const listedRefs = r && typeof r === 'object' && r.plugins && typeof r.plugins === 'object' ? Object.keys(r.plugins) : [];
   const d = readJson(path.join(config, 'settings.json'));
-  return !!(d && d.enabledPlugins && typeof d.enabledPlugins === 'object' && Object.prototype.hasOwnProperty.call(d.enabledPlugins, ref));
-}
-
-/**
- * Takes the plans over: moves the claude part to migrating, merges the plans into this plugin's data folder, registers
- * this plugin, has Claude Code stop loading Claude Code Plus's, and moves the part to agent-tower. A step that fails
- * leaves the part at migrating and says which step, and running again picks up from there. `by` is written in the
- * record (host, take-over). Resolves to { ok, state, step?, said?, copied?, skipped? }.
- */
-async function migrate({ claude, env = process.env, config = configDir(env), home, python, from, by = 'host' } = {}) {
-  const merged = await switchRecord.withLock(async (r) => {
-    const was = r.read('claude');
-    if (was === 'agent-tower') return { ok: true, state: was, done: true };
-    if (was !== 'legacy' && was !== 'migrating') return { ok: false, state: was, step: 'reading the switch record', said: `the claude part is ${was}, which this build does not know` };
-    const step = r.advance('claude', 'migrating', by);
-    if (!step.ok) return { ok: false, state: step.state, step: 'moving the claude part to migrating', said: step.error };
-    const m = mergePlans(planDir(config), [oldDir(config), precopyDir(home), newestRescue(config)]);
-    return m.ok ? { ok: true, state: 'migrating', copied: m.copied, skipped: m.skipped }
-      : { ok: false, state: 'migrating', step: 'merging the plans', said: m.error, skipped: m.skipped };
-  }, { home });
-  if (!merged.ok || merged.done) return merged;
-  const reg = await register({ claude, env, config, home, python, from });
-  if (!reg.ok) return { ...merged, ok: false, step: reg.step, said: reg.said };
-  const dropped = await dropOld({ claude, env, config });
-  if (!dropped.ok) return { ...merged, ok: false, step: 'claude plugin disable', said: dropped.said || `still loaded: ${dropped.left.join(', ')}` };
-  const done = await switchRecord.advance('claude', 'agent-tower', { home, by });
-  if (!done.ok) return { ...merged, ok: false, state: done.state, step: 'moving the claude part to agent-tower', said: done.error };
-  return { ...merged, ok: true, state: 'agent-tower' };
+  const set = d && typeof d === 'object' && d.enabledPlugins && typeof d.enabledPlugins === 'object' ? Object.keys(d.enabledPlugins) : [];
+  return [...new Set([...listedRefs, ...set])].filter((ref) => ref !== REF && ref.split('@')[0] === PLUGIN && enabledIn(config, ref)).sort();
 }
 
 /**
@@ -425,6 +221,6 @@ async function followTokenMode({ unload, claude, env = process.env, config = con
 }
 
 module.exports = {
-  PLUGIN, MARKETPLACE, REF, DATA, OLD, UNLOADED_MARKER, configDir, planDir, oldDir, marketDir, precopyDir, sourceDir,
-  listed, enabledIn, legacyGone, oldTraces, precopy, mergePlans, digest, fitHooks, stage, run, register, dropOld, migrate, followTokenMode,
+  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, configDir, planDir, marketDir, sourceDir,
+  listed, enabledIn, others, digest, fitHooks, stage, run, register, followTokenMode,
 };

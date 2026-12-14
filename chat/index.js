@@ -65,7 +65,6 @@ const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
-const takeOverSetting = require('../src/take-over');
 const { codexSettings } = require('./src/host/codex-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
@@ -467,28 +466,20 @@ function start(context, log, gate, channel, core) {
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
-  /* Claude Code's work plan plugin, and the take-over of Claude Code Plus's plans (src/host/claude-work-plan.js). */
+  /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
-  /* Codex's work plan plugin, and the take-over of Codex Plus's plans (src/host/codex-work-plan.js). */
+  /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels });
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
-  /* For OpenCode's plugin, for Claude Code's (claudePlan) and for Codex's in its plan folder while these pages keep its
-     source and its home folder exists (Codex Plus writes its own otherwise). Codex's plan folder is written only with
-     the take-over on (src/take-over.js), as Claude Code's is. */
+  /* For OpenCode's plugin, Claude Code's (claudePlan) and Codex's (codexPlan). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
-    const dirs = [workplan.planDir()];
-    for (const a of engineAgents.AGENTS) {
-      if (a.engine === 'claude' || !takeOverSetting.allowed(vscode)) continue;
-      try { if (!vscode.extensions.getExtension(a.extension) && fs.existsSync(a.home(process.env, require('os').homedir()))) dirs.push(engineAgents.planDirFor(a)); } catch (_) { /* left out */ }
-    }
-    for (const dir of dirs) {
-      try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
-    }
+    const dir = workplan.planDir();
+    try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     claudePlan.writeZone(zone);
     codexPlan.writeZone(zone);
   };
@@ -1883,7 +1874,7 @@ function start(context, log, gate, channel, core) {
         setModel: (id, args) => modelChanges.setModel(id, args),
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
            OpenCode's plugin among them, so the offer of Python is its too while none was found. Codex's plugin has its
-           own row: the take-over, the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+           own row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];

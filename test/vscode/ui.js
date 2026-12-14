@@ -4598,21 +4598,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
      resumeConversation() and archive()). The step calls them through the interface, as a Claude Code Plus window does
      for a supervisor. */
-  /* The Supervisor panel (src/supervisors/view.js) once the machine's switch record has Agent Tower keep the supervisors:
-     the record is written in this run's home folder, which the window watches. The Codex stand-in offers its
-     conversations as supervisors for this step, so the conversation in front can supervise the others. */
+  /* The Supervisor panel (src/supervisors/view.js). The Codex stand-in offers its conversations as supervisors for this
+     step, so the conversation in front can supervise the others. */
   await step('supervisor-panel', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const VIEW_ID = 'agentTower.supervisor';
-    const record = path.join(profile.home, '.agent-tower', 'switch.json');
-    const part = (state) => ({ state, since: Date.now(), by: 'take-over' });
     await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
     await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
-    await setting('agentTower.takeOverFromPlusExtensions', true);
-    fs.mkdirSync(path.dirname(record), { recursive: true });
-    fs.writeFileSync(record, JSON.stringify({ format: 1, parts: { claude: part('agent-tower'), supervisors: part('agent-tower') } }, null, 2) + '\n');
     const frameOf = (title) => until(async () => {
       for (const f of page.frames()) {
         try { if (await f.evaluate((t) => { const h = document.querySelector('#body h2'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
@@ -4627,7 +4621,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await frontIs('Release supervisor');
       const entry = path.join(profile.shared, 'supervisors', 'windows', `${await call('return process.pid;')}.json`);
       const kept = await until(() => fs.existsSync(entry), 90000, 500);
-      check(!!kept, 'once the switch record has the supervisors at agent-tower, the window keeps them in the shared folder and writes its entry beside the table', entry);
+      check(!!kept, 'the window keeps the supervisors in the shared folder and writes its entry beside the table', entry);
       await exec(`${VIEW_ID}.focus`);
       /* Room for the whole list in the pictures; put back at the end. */
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
@@ -4656,7 +4650,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     } finally {
       if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
       await src('return src.configure({ supervise: false });');
-      try { fs.unlinkSync(record); } catch (_) { /* written by no one else */ }
     }
   });
 

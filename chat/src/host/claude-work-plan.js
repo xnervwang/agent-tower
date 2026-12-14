@@ -5,15 +5,11 @@
 'use strict';
 /*
  * The work plan of Claude Code conversations in this window: src/claude-workplan, run at activation and every ten
- * minutes until the conversation host does it. All of it holds the switch record's lock or reads it first, so several
- * windows running it at once end the same as one.
- *
- *   legacy      Claude Code Plus's plans are copied aside (precopy), and taken over (migrate) once Claude Code no longer
- *               lists Claude Code Plus's plugin, as when Claude Code Plus was uninstalled.
- *   migrating   a take-over that stopped is run again.
- *   agent-tower  the plugin's staged copy is kept up to date, Claude Code Plus's plugin is kept from loading, config.json
- *               and the reader's time zone are written for the hooks, and the token mode is followed: Interface
- *               features has Claude Code stop loading the plugin, and the next mode load it again.
+ * minutes until the conversation host does it. Each pass keeps the plugin's staged copy up to date and registered,
+ * writes config.json and the reader's time zone for the hooks, and follows the token mode: Interface features has
+ * Claude Code stop loading the plugin, and the next mode load it again. While Claude Code loads another copy of the
+ * plugin, from another marketplace, this one is not registered beside it (others()), so that a conversation does not
+ * run both copies' hooks.
  *
  *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
  *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
@@ -23,11 +19,9 @@
  * plugin is staged with no hooks and no skills, and once the user has fetched Python (src/host/work-plan.js offers it)
  * the next pass stages it with them.
  *
- * takeOver() is what the take-over command runs. In Restricted Mode nothing runs until the workspace is trusted.
+ * In Restricted Mode nothing runs until the workspace is trusted.
  */
 const plan = require('../claude-workplan');
-const switchRecord = require('../shared/switch-record');
-const takeOver = require('../../../src/take-over');
 const tokenMode = require('../shared/token-mode');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
@@ -43,9 +37,9 @@ const EVERY_MS = 10 * 60 * 1000;
  * deps:
  *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json)
  *   log(line)            optional
- *   zone()               optional: the reader's time zone, written for the hooks once the plans are this plugin's
+ *   zone()               optional: the reader's time zone, written for the hooks
  *   find, claude, env    for tests: python-runtime's findPython, the claude program's path, the environment
- *   home                 for tests: the folder of the switch record
+ *   home                 for tests: the folder the plugin's marketplace copy is kept under (~/.agent-tower)
  */
 function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home } = {}) {
   const subs = [];
@@ -57,11 +51,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   let problem = null;
   const trusted = () => vscode.workspace.isTrusted !== false;
   const program = () => (claude !== undefined ? claude : findProgram({ env }));
-  const state = () => switchRecord.read('claude', { home });
-  /* Nothing here writes the switch record, Claude Code's plugin settings or the plans' folder unless the user turned the
-     take-over on (src/take-over.js), or nothing of Claude Code Plus's work plan is on the machine: then registering
-     this plugin takes nothing over, and the switch record's claude part moves to agent-tower with nothing to merge. */
-  const allowed = () => takeOver.allowed(vscode) || !plan.oldTraces({ config }).length;
 
   function runs(id) {
     const key = KEYS[id];
@@ -79,7 +68,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 
   function writeSettings() {
-    if (!trusted() || !allowed() || state() !== 'agent-tower') return false;
+    if (!trusted()) return false;
     try {
       const wrote = hookSettings.writeHookSettings(plan.planDir(config), values(), { marker: storage });
       if (wrote) log(`Claude Code work plan settings: ${JSON.stringify(values())}`);
@@ -89,7 +78,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
-    if (!zone || !trusted() || !allowed() || state() !== 'agent-tower') return false;
+    if (!zone || !trusted()) return false;
     try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
@@ -109,30 +98,24 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return r;
   }
 
-  /* One pass; a pass already running is waited for rather than run twice. */
-  function sync({ by = 'host' } = {}) {
-    if (!trusted() || !allowed()) return Promise.resolve(null);
+  /* One pass; a pass already running is waited for rather than run twice. Resolves to the registration's answer, or
+     null when nothing was registered. */
+  function sync() {
+    if (!trusted()) return Promise.resolve(null);
     if (running) return running;
     running = (async () => {
       if (!python) await locate();
-      const was = state();
-      if (was === 'legacy') {
-        const n = plan.precopy({ config, home });
-        if (n) log(`Claude Code work plan: ${n} files of Claude Code Plus's plans copied aside`);
-        if (plan.legacyGone(config)) said('taking the plans over', await plan.migrate({ claude: program(), env, config, home, python, by }));
-      } else if (was === 'migrating') {
-        said('taking the plans over again', await plan.migrate({ claude: program(), env, config, home, python, by }));
+      const other = plan.listed(config, plan.REF) ? [] : plan.others({ config });
+      if (other.length) {
+        said('the plugin', { ok: false, step: 'registering the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it` });
+        return null;
       }
-      if (state() === 'agent-tower') {
-        const reg = await plan.register({ claude: program(), env, config, home, python });
-        if (!reg.ok || reg.changed) said('the plugin', reg);
-        const dropped = await plan.dropOld({ claude: program(), env, config });
-        if (!dropped.ok || dropped.left.length) said('keeping Claude Code Plus\'s plugin from loading', dropped);
-        writeSettings();
-        writeZone(zone());
-        await followMode();
-      }
-      return state();
+      const reg = await plan.register({ claude: program(), env, config, home, python });
+      if (!reg.ok || reg.changed) said('the plugin', reg);
+      writeSettings();
+      writeZone(zone());
+      await followMode();
+      return reg;
     })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
     return running;
   }
@@ -147,24 +130,13 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e)) writeSettings();
-    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (allowed() && state() === 'agent-tower') followMode().catch(() => {}); }
-    if (takeOver.affects(e) && allowed()) { if (started) sync(); else start(); }
+    if (e.affectsConfiguration(tokenMode.SETTING)) { writeSettings(); if (trusted()) followMode().catch(() => {}); }
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 
   return {
     start,
     sync,
-    /* The take-over command: copies the plans aside, takes them over and then does what a pass does. */
-    async takeOver() {
-      if (!trusted()) return { ok: false, said: 'the workspace is not trusted' };
-      if (!started) await start();
-      plan.precopy({ config, home });
-      const r = await plan.migrate({ claude: program(), env, config, home, python, by: 'take-over' });
-      said('taking the plans over', r);
-      if (r.ok) await sync();
-      return r;
-    },
     writeSettings,
     writeZone,
     values,

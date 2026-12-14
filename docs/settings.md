@@ -53,7 +53,6 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.userMessageColor` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.loadRestoredTabs` | `false` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.runInBackground` | `true` | [Chat pages](chat.md#conversations-in-the-background) |
-| `agentTower.takeOverFromPlusExtensions` | `false` | [Supervisors](supervisor.md#see-which-extension-keeps-your-supervisors) |
 | `agentTower.chat.pinPrompt` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
