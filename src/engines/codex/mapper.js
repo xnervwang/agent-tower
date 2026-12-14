@@ -805,7 +805,7 @@ function sessionInfoOf(t) {
   return info;
 }
 
-module.exports = { filesHead, mentionsOf, subagentEventsOf,
+module.exports = { filesHead, mentionsOf, subagentEventsOf, agentNameOf,
   errorOf, stopReasonOf, patchTextOf, applyUnifiedDiff, diffOfChange, todosOf, userInputOf, toolCallOf, toolResultOf, reasoningTextOf, usageOf,
   createLiveMapper, historyEvents, sessionInfoOf, secondsToMs,
 };

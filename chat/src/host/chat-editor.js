@@ -166,6 +166,11 @@ class ChatEditorProvider {
     const retitle = () => {
       let s = manager.snapshot(id);
       if (!s) return;
+      /* A sub-agent's own tab and page are headed by the name its engine gives it (Codex's agent path), as Codex's
+         page heads them; the conversation lists keep the title they have. */
+      let own = '';
+      try { const p = view && typeof view.parentOf === 'function' ? view.parentOf() : null; own = p && typeof p.agentName === 'string' ? p.agentName : ''; } catch (_) { own = ''; }
+      if (own) s = { ...s, title: own, named: true };
       if (!s.named) {
         const kept = this.known(id) || tab.uriTitle;
         if (kept) s = { ...s, title: kept };

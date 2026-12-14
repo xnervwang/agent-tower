@@ -2078,11 +2078,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
   }
 
-  /* The conversation that started this one, { id, title }, when it is a sub-agent's (the conversation's parent()). */
+  /* The conversation that started this one, { id, title, agentName? }, when it is a sub-agent's (the conversation's
+     parent()); `agentName` is the sub-agent's own name, which heads its tab (chat-editor.js). */
   parentOf() {
     const p = this.read('parent', null);
+    const own = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
-      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200) } : null;
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(own ? { agentName: own } : {}) } : null;
   }
 
   postParent() {

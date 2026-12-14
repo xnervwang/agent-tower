@@ -40,7 +40,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(conv.id, CHILD, 'the sub-agent\'s conversation opens although Codex refuses to resume it on its own');
       eq(texts(await conv.history()), 'Totals verified: 46 rows.', 'it shows the sub-agent\'s history, read without loading it');
       eq(sent('thread/resume', PARENT).length, 0, 'the conversation that started it is not loaded behind the user\'s back');
-      eq(conv.parent(), { id: PARENT, title: 'Parent with a sub-agent' }, 'it names the conversation that started it, with that one\'s title');
+      eq(conv.parent(), { id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals' },
+        'it names the conversation that started it, with that one\'s title, and its own name from its agent path, as Codex\'s page heads its tab');
       eq([typeof conv.readOnly(), conv.readOnly().length > 0], ['string', true], 'it says why its message box sends nothing');
       eq(['parent', 'readOnly'].every((k) => conv.remoteFields.includes(k)), true, 'and a window reads both through the conversation host');
       const evs = watch(conv);
@@ -60,7 +61,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([parent.parent(), parent.readOnly()], [null, ''], 'a conversation that is no sub-agent names no parent and takes messages');
       const child = await engine.session(CHILD);
       eq(sent('thread/resume', CHILD).length, 1, 'with its parent loaded here, the sub-agent is resumed');
-      eq([child.parent(), child.readOnly().length > 0], [{ id: PARENT, title: 'Parent with a sub-agent' }, true],
+      eq([child.parent(), child.readOnly().length > 0], [{ id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals' }, true],
         'it still names its parent and still takes no message of its own, as in Codex\'s own panel');
       const evs = watch(child);
       await parent.send('run-child');
@@ -75,7 +76,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const { engine, sent } = engineOf('subagent-earlier');
     try {
       const conv = await engine.session(EARLIER);
-      eq([conv.parent(), conv.readOnly()], [{ id: PARENT, title: 'Parent with a sub-agent' }, ''], 'it names its parent and takes messages of its own');
+      eq([conv.parent(), conv.readOnly()], [{ id: PARENT, title: 'Parent with a sub-agent' }, ''], 'it names its parent and takes messages of its own; with no agent path it has no name of its own');
       const end = await conv.send('Go on.');
       eq([end && end.reason, sent('turn/start', EARLIER).length], ['endTurn', 1], 'a message goes to it as to any conversation');
       conv.dispose();
