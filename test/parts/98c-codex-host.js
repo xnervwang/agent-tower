@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
@@ -82,7 +83,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     view.accountInfo('');
     const account = await until(() => view.accountInfo(''), 5000);
     eq(Array.isArray(account && account.rows), true, "Codex's part of Account & usage reaches the window from the engine in the host");
-    const requests = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const requests = readJsonLines(log);
     const start = requests.find((r) => r.method === 'thread/start');
     eq(start && start.params.config && start.params.config.model_context_window, 123456, "the window's Codex settings reach the engine in the host");
     conv.dispose();

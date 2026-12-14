@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
@@ -31,7 +32,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const base = tmp('codex-host-temporary');
   const d = dirs(base);
   const log = path.join(base, 'requests.jsonl');
-  const deletes = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.method === 'thread/delete').map((r) => r.params.threadId); } catch (_) { return []; } };
+  const deletes = () => { try { return readJsonLines(log).filter((r) => r.method === 'thread/delete').map((r) => r.params.threadId); } catch (_) { return []; } };
   const hostLog = [];
   const runners = createRunners({ d, node: process.execPath, log: (l) => hostLog.push(l) });
   const contexts = createContexts({ log: (l) => hostLog.push(l), spawn: runners.spawn, d });

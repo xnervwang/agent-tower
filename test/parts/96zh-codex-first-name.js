@@ -19,6 +19,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 const PASTE_ID = '5c11685f-8f0b-4c0c-8f85-5f5556c3e7dc';
 const OLD = '01a2f000-0000-7000-8000-0000000000b1';
@@ -34,7 +35,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const log = path.join(tmp('codex-first-log'), 'requests.jsonl');
   const state = path.join(tmp('codex-first-state'), 'state.json');
   const home = tmp('codex-first-home');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
   const section = async (name, fn) => { fs.writeFileSync(state, '{}'); fs.writeFileSync(log, ''); try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const engineWith = () => createEngine({ home, channels: () => [{ name: 'Test', program: process.execPath, args: [fake],

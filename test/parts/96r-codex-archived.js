@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, tmp, root }) => {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
@@ -19,7 +20,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const one = '01a2aaaa-0000-7000-8000-0000000000a1', two = '01a2aaaa-0000-7000-8000-0000000000a2';
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
     env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_ARCHIVED: `${one},${two}` } }], env: process.env });
-  const asked = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((r) => `${r.method} ${r.params.threadId || ''}`.trim());
+  const asked = () => readJsonLines(log).map((r) => `${r.method} ${r.params.threadId || ''}`.trim());
   try {
     const conv = await engine.session(one, { cwd: '/w' });
     const opened = asked().filter((m) => / 01a2aaaa/.test(m));

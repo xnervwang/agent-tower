@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
@@ -25,7 +26,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const panelPart = require(path.join(host, 'codex-settings-panel.js'));
   const commandsPart = require(path.join(host, 'codex-commands.js'));
   const log = path.join(tmp('codex-chatgpt-ui-log'), 'log.jsonl');
-  const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const sent = (method) => readJsonLines(log)
     .filter((r) => r.method === method).map((r) => r.params);
   const until = async (ok, what, ms = 10000) => {
     const end = Date.now() + ms;

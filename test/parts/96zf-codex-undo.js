@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 const { execFileSync } = require('child_process');
 
 module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
@@ -22,7 +23,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const log = path.join(tmp('codex-undo-log'), 'requests.jsonl');
   const state = path.join(tmp('codex-undo-state'), 'state.json');
   const home = tmp('codex-undo-home');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
   const until = async (fn) => { for (let i = 0; i < 500 && !fn(); i++) await wait(10); return fn(); };
   const engineWith = () => createEngine({ home, channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
