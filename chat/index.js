@@ -391,6 +391,10 @@ function start(context, log, gate, channel, core) {
     } else {
       tell(`OpenCode${found && found.version ? ` ${found.version.text}` : ''} is ready for new conversations.`);
     }
+    /* The OpenCode conversations whose tabs found no OpenCode open in them now. */
+    if (found) {
+      try { editor.reopenFailed((f) => f.code === 'notFound' && (!f.engine || f.engine === 'opencode')); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
+    }
   }
   const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel() });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });

@@ -113,6 +113,12 @@ print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["M"], said=True), P
       [['source: OpenCode', 'title: "Docs pass"; who set it is not recorded.', 'state: idle, or not open in any window', 'plan:', '  (no work plan)'],
         'Not done: nothing here is neither a Claude Code session id nor a key "<source id>:<session id>".', true],
       'an OpenCode conversation with no reply file yet says so, a string that is not a key is refused, and a session id in upper case reads as in lower case');
+    attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: OCM.split(':')[0], sessionId: OCM.split(':')[1], activity: 'stopped', here: true }]);
+    const shownIdle = py('codex', `
+import peeking as P
+print(json.dumps(P.peek("${CX}", sys.argv[1]).split("\\n")[2]))`, [OCM]);
+    attention([{ sourceId: 'codex', sessionId: 'Managed2', activity: 'working' }, { sourceId: 'codex', sessionId: '019a-Thread1', activity: 'stopped', here: true }]);
+    eq(shownIdle, 'state: idle', 'an OpenCode conversation a window shows, stopped with nothing unread, is idle rather than idle or not open');
     const printed = [run('claude', 'steward-peek.py', [M, data]), run('claude', 'steward-peek.py', ['--said', M]), run('claude', 'steward-peek.py', [CXM, data]),
       run('claude', 'steward-peek.py', ['--said', CXM, data])];
     const direct = py('claude', `

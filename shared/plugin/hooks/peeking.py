@@ -291,6 +291,13 @@ def said_lines(found):
     return out or [NOBODY_SAID]
 
 
+def state_words(key):
+    """What another agent's conversation is doing. A window lists a conversation it shows even once it has stopped with
+    nothing unread, so such a one is idle rather than "idle, or not open in any window"."""
+    st = agent_states.read().get(key)
+    return agent_states.words(st) if st or not agent_states.shown(key) else "idle"
+
+
 def other_lines(key, directory, said):
     table = steward_table.read(directory)
     plan = recorded_plan(directory, key, table)
@@ -301,7 +308,7 @@ def other_lines(key, directory, said):
             if fmt == REPLY_FORMAT else []
         return said_lines(found)
     lines = ["source: " + steward_table.label_of(key), title_line(plan, table, key),
-             "state: " + agent_states.words(agent_states.read().get(key))] + model_lines(plan) + ["plan:"]
+             "state: " + state_words(key)] + model_lines(plan) + ["plan:"]
     lines += ["  " + line for line in (plan_lines(plan) if plan else [
         "(where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)"])]
     lines.append("latest reply:")

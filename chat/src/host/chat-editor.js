@@ -9,7 +9,8 @@
  * file behind the URI; the provider hands each webview panel to the chat panel of src/ui/chat-panel.js.
  *
  * A tab whose conversation did not open keeps a page that says why, and tries again when reopen(id) is called, as when
- * the conversation is picked in a list again. One that another program has open (an `elsewhere` error of
+ * the conversation is picked in a list again, or when reopenFailed() takes its reason, as once OpenCode has been
+ * downloaded for a tab that found none. One that another program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
  * history under a banner that says where it is open, and opens it on its own once that program lets it go
  * (onReleased) or when the banner's Retry is pressed. A Codex conversation that failed to open otherwise shows the row
@@ -197,11 +198,14 @@ class ChatEditorProvider {
     front();
   }
 
-  /* The tab keeps a page that says why `id` did not open, and is listed for reopen(). */
+  /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). */
   fail(id, tab, r) {
     let tabs = this.failed.get(id);
     if (!tabs) this.failed.set(id, (tabs = new Set()));
     tabs.add(tab);
+    let engine = r.engine || '';
+    try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
+    tab.failure = { code: r.code || '', engine, pid: r.pid || 0 };
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
     this.dropView(tab);
@@ -309,6 +313,22 @@ class ChatEditorProvider {
     if (!tabs || !tabs.size) return false;
     for (const tab of [...tabs]) this.retry(id, tab);
     return true;
+  }
+
+  /*
+   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid }, id)`
+   * accepts, as once the program it lacked is in place. Returns how many tabs it tried.
+   */
+  reopenFailed(test) {
+    let n = 0;
+    for (const [id, tabs] of [...this.failed]) {
+      for (const tab of [...tabs]) {
+        let take = false;
+        try { take = test(tab.failure || { code: '', engine: '', pid: 0 }, id) === true; } catch (_) { take = false; }
+        if (take) { n++; this.retry(id, tab); }
+      }
+    }
+    return n;
   }
 
   /* The tab no longer shows why `id` did not open: it opened, or it closed. */
