@@ -1,0 +1,209 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+/*
+ * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
+ * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, closed here
+ * lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
+ * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
+ * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
+ * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row.
+ *
+ * Exported as one global, agentTowerSessionRow, loaded before the page that draws with it; under Node it is also a
+ * module, for the tests.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.agentTowerSessionRow = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  'use strict';
+  const SVG = 'http://www.w3.org/2000/svg';
+  /* The drawings a row uses, on a 16 px grid: the same paths as the session list page's ICONS. */
+  const ICONS = {
+    pin: ['M9.5 2.5l4 4', 'M10.5 3.5L7 7H4.5L9 11.5V9l3.5-3.5', 'M6.5 9.5L3 13'],
+    unpin: ['M9.5 2.5l4 4', 'M10.5 3.5L7 7H4.5L9 11.5V9l3.5-3.5', 'M6.5 9.5L3 13', 'M2.5 2.5l11 11'],
+    pencil: ['M10.5 2.5l3 3-7.5 7.5H3v-3z'],
+    archive: ['M2.5 3.5h11v3h-11z', 'M3.5 6.5v6h9v-6', 'M6.5 9h3'],
+    restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
+    mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
+    crown: ['M3 12.5h10', 'M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z'],
+    window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
+    terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
+  };
+  /* The row's buttons, in their order, with their names. */
+  const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
+  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', closed: 'Closed here lately' };
+  const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program' };
+
+  /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
+     OpenCode, or the title's length when it has none. The row keeps that suffix in view when it cuts the title short, so
+     that a fork does not read like the conversation it came from. */
+  function forkEnd(title) {
+    const m = / \(fork(?: #\d+)?\)$/.exec(title);
+    return m && m.index > 0 ? m.index : title.length;
+  }
+
+  /* The building blocks a row is made of, for a page that has none of its own: el(tag, cls, text), icon(name, cls),
+     button(cls, title, ...kids) and setText(e, text), as the session list page has them. */
+  function kit(doc) {
+    const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const icon = (name, cls = 'sl-icon') => {
+      const s = doc.createElementNS(SVG, 'svg');
+      s.setAttribute('viewBox', '0 0 16 16');
+      s.setAttribute('class', cls);
+      s.setAttribute('aria-hidden', 'true');
+      for (const d of ICONS[name] || []) { const p = doc.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.appendChild(p); }
+      return s;
+    };
+    const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
+    const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+    return { el, icon, button, setText };
+  }
+
+  /*
+   * The row painter of one page. `o`:
+   *   el, icon, button, setText   the page's building blocks (kit())
+   *   themeColor(id)              the CSS colour of a theme colour id, '' for none
+   *   setLogo(img, sourceId)      puts the agent's logo in the row's image
+   *   term()                      the search typed, whose match in the title is marked
+   *   restricted()                true in Restricted Mode, where the row's buttons do not show
+   *   sig()                       what else the row's look depends on, compared with the last fill's
+   *   filled(r, row)              optional: called after each fill that changed the row
+   *   acts                        optional: the names of the buttons the row gets (ACTS), all by default
+   *   draggable                   optional: false for rows that are never dragged
+   * Returns { makeRow(), fillRow(r, row, place), markTitle(r) }.
+   */
+  function createRowPainter(o) {
+    const { el, icon, button, setText } = o;
+    const acts = Array.isArray(o.acts) ? ACTS.filter(([name]) => o.acts.includes(name)) : ACTS;
+    const drags = o.draggable !== false;
+
+    function makeRow() {
+      const r = el('div', 'sl-row');
+      r.tabIndex = -1;
+      r.draggable = drags;
+      const stripe = el('span', 'sl-stripe');
+      const logo = el('span', 'sl-logo');
+      const img = el('img', 'sl-logo-img');
+      const dot = el('span', 'sl-dot');
+      logo.append(img, dot);
+      const name = el('span', 'sl-name');
+      const title = el('span', 'sl-title');
+      const marks = el('span', 'sl-marks');
+      name.append(title, marks);
+      const procs = el('span', 'sl-procs sl-hidden');
+      const pinned = el('span', 'sl-pinned');
+      pinned.appendChild(icon('pin'));
+      pinned.title = 'Pinned: kept from being archived or deleted on its own';
+      const meta = el('span', 'sl-meta');
+      const away = el('span', 'sl-away sl-hidden');
+      const time = el('span', 'sl-time');
+      const mail = el('span', 'sl-mail');
+      const box = el('span', 'sl-actions');
+      const parts = { stripe, img, dot, title, marks, procs, pinned, away, time, mail };
+      for (const [act, label, drawing] of acts) {
+        const b = button('sl-act', label, icon(drawing));
+        b.dataset.act = act;
+        /* button() sets a title, and the browser would draw that tooltip over the page's own. */
+        b.removeAttribute('title');
+        box.appendChild(b);
+        parts[act === 'unarchive' ? 'restore' : act] = b;
+      }
+      meta.append(away, pinned, mail, time, box);
+      r.append(stripe, logo, name, procs, meta);
+      r._p = parts;
+      r._sig = '';
+      return r;
+    }
+
+    function fillRow(r, row, place) {
+      r._row = row;
+      r._place = place;
+      const sig = JSON.stringify([row, o.sig()]);
+      if (sig === r._sig) return;
+      r._sig = sig;
+      r.dataset.key = row.key;
+      r.dataset.dot = row.dot || 'none';
+      r.dataset.stripe = row.stripe || 'none';
+      r.dataset.away = row.away || '';
+      r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
+      r._p.stripe.title = STRIPE_WORDS[row.stripe] || '';
+      o.setLogo(r._p.img, row.s);
+      r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
+      r.classList.toggle('sl-elsewhere', !!row.elsewhere);
+      r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
+      if (!r._editing) markTitle(r);
+      r._p.title.style.color = o.themeColor(row.color);
+      r._p.title.classList.toggle('sl-tinted', !!row.color);
+      const marks = [];
+      if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
+      for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
+      if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
+      r._p.marks.replaceChildren(...marks);
+      if (!!row.unread !== !!r._p.mail.firstChild) {
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        else r._p.mail.replaceChildren();
+      }
+      setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
+      r._p.procs.classList.toggle('sl-hidden', !row.processes);
+      r._p.pinned.classList.toggle('sl-hidden', !row.pinned);
+      r.dataset.pinned = row.pinned ? '1' : '';
+      r._p.away.classList.toggle('sl-hidden', !row.away);
+      if (row.away && r._p.away.dataset.away !== row.away) {
+        r._p.away.dataset.away = row.away;
+        r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
+        r._p.away.title = AWAY_WORDS[row.away] || '';
+      }
+      /* The duration with its unit, 3m in "closed 3m" (Recently closed) or 23d in "23d left" (Archived), goes in
+         .sl-time-n, the fixed-width span, so that it lines up with the times of the other rows. */
+      if (r._p.time.textContent !== (row.time || '') || r._p.time.dataset.due !== (row.due ? '1' : '')) {
+        const t = row.due ? /^(\S+)(\s.*)$/.exec(row.time || '') : /^(.*\s)(\S+)$/.exec(row.time || '');
+        r._p.time.dataset.due = row.due ? '1' : '';
+        r._p.time.replaceChildren(...(!t ? [el('span', 'sl-time-n', row.time || '')] : row.due ? [el('span', 'sl-time-n', t[1]), el('span', '', t[2])]
+          : [el('span', '', t[1]), el('span', 'sl-time-n', t[2])]));
+      }
+      r._p.time.classList.toggle('sl-time-soon', !!row.dueSoon);
+      const ro = !!o.restricted();
+      const show = (b, on) => { if (b) b.classList.toggle('sl-hidden', !on); };
+      show(r._p.pin, !ro && !!row.pinnable);
+      show(r._p.unpin, !ro && !!row.pinned);
+      show(r._p.rename, !ro && !!(row.ctx && row.ctx.renamable));
+      show(r._p.archive, !ro && !row.archived);
+      show(r._p.restore, !ro && !!row.archived);
+      if (drags && !r._editing) r.draggable = !row.archived && !ro;
+      if (typeof o.filled === 'function') o.filled(r, row);
+    }
+
+    /* The title, with the search match highlighted; a fork's title in two parts, split at forkEnd().
+       `_drawn` says what the title element holds; the page clears it when it edits the title in place. */
+    function markTitle(r) {
+      const title = r._row.title;
+      const q = o.term();
+      const at = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      const t = r._p.title;
+      const cut = forkEnd(title);
+      const sig = JSON.stringify([title, at, q.length]);
+      if (t._drawn === sig && t.textContent === title) return;
+      const piece = (from, to) => {
+        const a = Math.max(from, at), b = Math.min(to, at + q.length);
+        if (at < 0 || a >= b) return [title.slice(from, to)];
+        return [title.slice(from, a), el('mark', 'sl-mark', title.slice(a, b)), title.slice(b, to)].filter((x) => x !== '');
+      };
+      t.textContent = '';
+      t.classList.toggle('sl-split', cut < title.length);
+      if (cut < title.length) {
+        const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
+        main.append(...piece(0, cut));
+        end.append(...piece(cut, title.length));
+        t.append(main, end);
+      } else t.append(...piece(0, title.length));
+      t._drawn = sig;
+    }
+
+    return { makeRow, fillRow, markTitle };
+  }
+
+  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, forkEnd, kit, createRowPainter };
+}));

@@ -49,9 +49,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(set, ['html', 'options'], 'the page is set before the options, so VS Code never reloads an empty page that has no content security policy');
     const html = view.webview.html;
     const nonce = (/script-src 'nonce-([0-9a-f]+)'/.exec(html) || [])[1];
-    eq([!!nonce && html.includes(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`), html.includes('href="webview:/ext/src/page/session-list-page.css"'),
+    const rowScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-row.js">`);
+    const pageScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`);
+    const pageStyle = html.indexOf('href="webview:/ext/src/page/session-list-page.css"'), rowStyle = html.indexOf('href="webview:/ext/src/page/session-row.css"');
+    eq([!!nonce && rowScript > 0 && pageScript > rowScript, pageStyle > 0 && rowStyle > pageStyle,
       view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
-    'the page loads its script, with a nonce, and its style from this extension\'s page folder, and nothing else');
+    'the page loads its script after the one that draws a row, each with a nonce, and its style before the row\'s, from this extension\'s page folder, and nothing else');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
     eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
       'the list\'s page gets the thin scroll bar of VS Code\'s views');
@@ -71,6 +74,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     {
       const vm = require('vm');
       const page = vm.createContext({ document: { getElementById: () => null } });
+      vm.runInContext(fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8'), page);
       vm.runInContext(fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8'), page);
       const back = page.searchToRestore;
       eq([back({ search: 'paper', boot: 'b1' }, 'b1'), back({ search: 'paper', boot: 'b0' }, 'b1'), back({ search: 'paper' }, 'b1'),
@@ -89,8 +93,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         />\?<\/text>/.test(svgOf('')), />B<\/text>/.test(svgOf('<b>')), /<b>/.test(svgOf('<b>')), />\?<\/text>/.test(svgOf('<>'))], [true, true, true, true, true, false, true],
         'a source without a logo is drawn as a disc with the first letter of its name, never with markup taken from the name');
       const titles = ['Renamed by the window test (fork)', 'ALPHA reply instruction (fork #12)', 'A fork of (fork) the plan', '(fork)', 'Plain title', 'Not a fork (forked)'];
-      eq(titles.map((t) => t.slice(page.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
+      eq(titles.map((t) => t.slice(page.agentTowerSessionRow.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
         'forkEnd() finds the " (fork)" or " (fork #n)" an agent adds at the end of a fork\'s title, and nothing in other titles');
+      {
+        /* The row's drawings are the page's own: the same paths under the same names. */
+        const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+        const block = src.slice(src.indexOf('const ICONS = {'), src.indexOf('};', src.indexOf('const ICONS = {')));
+        const own = vm.runInNewContext(`(${block.slice(block.indexOf('{'))}})`);
+        const row = page.agentTowerSessionRow.ICONS;
+        eq(Object.keys(row).filter((k) => JSON.stringify(row[k]) !== JSON.stringify(own[k])), [],
+          'each drawing a row uses is the session list page\'s drawing of that name');
+      }
       const host = { all: 4, open: 1, running: 2, needs: 2, pinned: 1 };
       const listed = [{ key: 'a', s: 'codex', here: true, runs: true, needs: true }, { key: 'b', s: 'opencode-plus', runs: true, needs: true, pinned: true },
         { key: 'c', s: 'codex' }, { key: 'd', s: 'opencode-plus' }, { key: 'a', s: 'codex', here: true, runs: true, needs: true }];
