@@ -252,6 +252,10 @@
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
+ *     pluginStatus({ python, channel? })  `installed.record`, on Linux and macOS with `python`: this machine's Python
+ *                              file in the plugin's data directory, which machines sharing a home folder each keep
+ *                              there: 'same', 'written' (the copy is current and the file was just written), or, while
+ *                              the copy is not current, 'missing' or 'other'; installPlugin writes it.
  *     dropStrayPlugins({ channel?, installed? })   Promise of { dropped: [id], left: [{ id, said }] }: takes out of
  *                              config.toml, with Codex's config/batchWrite, the registration of each other copy of the
  *                              plugin Codex loads that no installed extension keeps (an uninstalled extension can leave

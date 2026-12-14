@@ -30,6 +30,8 @@ const COPIES = Object.freeze([
   ['chat/codex-plugin/agent-work-plan/hooks/remind-work-plan.py', 'shared/plugin/hooks/remind-work-plan.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/resume-work-plan.py', 'shared/plugin/hooks/resume-work-plan.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/retitle.py', 'shared/plugin/hooks/retitle.py'],
+  /* The Linux and macOS starter of every hook and of the MCP server: the same script as the Claude Code plugin's. */
+  ['chat/codex-plugin/agent-work-plan/hooks/run-python.sh', 'chat/src/claude-workplan/run-python.sh'],
   ['chat/codex-plugin/agent-work-plan/hooks/skill-search.py', 'shared/plugin/hooks/skill-search.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/source_ids.py', 'shared/plugin/hooks/source_ids.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/steward.py', 'shared/plugin/claude/steward.py'],
