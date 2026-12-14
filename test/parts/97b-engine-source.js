@@ -131,10 +131,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([cc.shows(CC), cc.shows(CX), await cc.deliverAnswer(CC, 'From the supervisor'), calls], [true, false, { outcome: 'submitted' }, [['send', CC, 'From the supervisor']]],
       'it shows the conversation of its chat tab, and a message to it goes in as the user\'s while it works');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
-    eq(await cc.deliverAnswer(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash' },
-      'while it waits for an approval a message is not sent, and says what it waits for');
+    /* Another conversation's message: the user's own answer from the Answer view goes in even then. */
+    const FROM_OTHER = `Message from "Lead" (codex:${CX}), not from the user:\nLater`;
+    eq(await cc.deliverAnswer(CC, FROM_OTHER), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to approve Bash' },
+      'while it waits for an approval another conversation\'s message is not sent, and says what it waits for');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'waiting', waitingFor: { kind: 'question' } });
-    eq(await cc.deliverAnswer(CC, 'Later'), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question' },
+    eq(await cc.deliverAnswer(CC, FROM_OTHER), { outcome: 'notReceived', reason: 'it is waiting in its window for the user to answer its question' },
       'nor while it waits for an answer to its question');
     outliving = true;
     eq(((await cc.listConversations()).find((c) => c.sessionId === CC) || {}).outlivesPage, true, 'where it goes on without its tab, its conversation says it outlives its page');
