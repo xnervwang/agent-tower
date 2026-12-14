@@ -1185,6 +1185,11 @@ body.vscode-high-contrast .exit-code {
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
 }
+/* A Codex command's card writes the line it ran and what it printed a pixel under the page's type, as Codex's Shell
+   card does. */
+body.cx-tl #log .tool.cx-shell .tool-row pre {
+  font-size: calc(var(--vscode-font-size, 13px) - 1px);
+}
 /* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
    source in grey, the severity in its colour. */
 .tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
