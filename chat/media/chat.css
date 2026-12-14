@@ -4009,3 +4009,33 @@ body.read-only #welcome {
   flex: 1 1 auto;
   font-weight: 600;
 }
+
+/* ---------- the parts of the page the user turned off (agentTower.chat.*, media/page-parts.js) ---------- */
+
+/* The time before your messages and each row of a reply, and how long after the message a row came. */
+body.hide-times .time, body.hide-times .elapsed {
+  display: none;
+}
+/* The rail on the right edge and the list of your messages behind it. */
+body.hide-nav #rail, body.hide-nav #outline {
+  display: none !important;
+}
+/* Your own messages keep their outline, without the bar down the left edge and the fill; a supervisor's and another
+   conversation's keep their colours. */
+body.hide-own-edge .msg.user:not(.supervisor):not(.peer), body.hide-own-edge #pinned:not(.supervisor):not(.peer) {
+  --own-bg: var(--vscode-input-background, var(--page-bg));
+  --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
+}
+body.hide-own-edge .msg.user:not(.supervisor):not(.peer) .user-box, body.hide-own-edge #pinned:not(.supervisor):not(.peer) {
+  border-left-width: 1px;
+}
+body.hide-info #infoBtn, body.hide-meter #ring {
+  display: none !important;
+}
+body.hide-low-outline .ring.low {
+  outline: none;
+}
+/* A turn's figures with nothing left to show. */
+.figures-row:has(> .figures:empty) {
+  display: none;
+}

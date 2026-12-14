@@ -55,6 +55,7 @@ const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
 const codexSettings = require('./codex-settings');
+const planOffer = require('./plan-offer');
 const { DOWNLOAD, RETRY } = require('./work-plan');
 
 const PART = 'codex';
@@ -200,7 +201,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* What config.json is written from (plugin.js settingsValues). */
   const settings = () => ({ mode: tokenMode.modeNow(vscode), workPlan: own(KEYS.workPlan, true) !== false,
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
-    skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false });
+    skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false, ...planOffer.values(vscode) });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
 
   function planNotice() {
@@ -552,7 +553,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         return;
       }
       const mode = e.affectsConfiguration(tokenMode.SETTING);
-      if (!mode && !tokenMode.affectsSkillSearch(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
+      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affects(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
       run(async (en) => { if (mode) await followMode(en); await writeSettingsIn(en); }).catch((err) => say(msgOf(err))).finally(note);
     }),

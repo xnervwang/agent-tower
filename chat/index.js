@@ -85,6 +85,7 @@ const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createCodexWorkPlan } = require('./src/host/codex-work-plan');
+const pageParts = require('./src/host/page-parts');
 const { createFileSearch } = require('./src/host/file-search');
 const { createSelectionTracker } = require('./src/host/selection');
 const { createIdeContext } = require('./src/host/ide-context');
@@ -509,8 +510,11 @@ function start(context, log, gate, channel, core) {
     log(`${id} was drawn again from the conversation host's events`);
   }));
   let soundOn = memo ? memo.get(SOUND_KEY, true) !== false : true;
+  /* agentTower.chat.chime turns the chimes off whatever the button says, and agentTower.chat.chimeButton hides the
+     button (src/host/page-parts.js chimes). */
   const sound = {
-    on: () => soundOn,
+    on: () => soundOn && pageParts.chimes(vscode).sound,
+    shown: () => pageParts.chimes(vscode).button,
     set(on) {
       soundOn = on === true;
       if (memo) Promise.resolve(memo.update(SOUND_KEY, soundOn)).catch(() => {});
@@ -525,10 +529,12 @@ function start(context, log, gate, channel, core) {
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
+    parts: () => pageParts.parts(vscode),
   };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
-    if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
+    if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`) || pageParts.affectsParts(e)) for (const c of chats) c.postView();
+    if (pageParts.affectsChimes(e)) for (const c of chats) c.postSound();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); your messages keep their colour.`);

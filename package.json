@@ -1266,6 +1266,76 @@
           "default": "",
           "markdownDescription": "Text colour of **your own messages** in the chat page, as a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`, or a theme colour such as `var(--vscode-charts-green)`. Leave empty to keep the page's own colour. Messages a supervisor or another conversation sends keep theirs. Changes take effect at once."
         },
+        "agentTower.chat.timestamps": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the time before your messages and before each row of a reply on the chat page. Changes take effect at once."
+        },
+        "agentTower.chat.replyDuration": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show how long a turn took, at the start of its figures after the time of its reply. Changes take effect at once."
+        },
+        "agentTower.chat.turnFigures": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the rest of a turn's figures after the time of its reply: the share of the context window in use, the cost, the model and the effort. Changes take effect at once."
+        },
+        "agentTower.chat.conversationNavigation": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the rail on the right edge of the chat page, which moves between your messages and opens the list of them. Changes take effect at once."
+        },
+        "agentTower.chat.userMessageEdge": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Mark **your own messages** with a bar down their left edge in the theme's focus colour and a fill of the theme's blue. Off, they keep only their outline. Changes take effect at once."
+        },
+        "agentTower.chat.infoButton": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the information button under the message box, which opens this conversation's details. Changes take effect at once."
+        },
+        "agentTower.chat.chime": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Play a short sound when a turn finishes, or when the agent stops to ask for your permission or an answer. Off, no chat page chimes, and the button that mutes them is not shown. Changes take effect at once."
+        },
+        "agentTower.chat.chimeButton": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the note button under the message box that mutes and unmutes the chimes. Off hides the button and leaves `#agentTower.chat.chime#` as it is. Changes take effect at once."
+        },
+        "agentTower.chat.contextMeter": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the ring under the message box with the share of the context window in use; hover it for the details. Changes take effect at once."
+        },
+        "agentTower.chat.lowContextOutline": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Outline the context ring when the context runs low. Changes take effect at once."
+        },
+        "agentTower.chat.workPlanOfferMinTurns": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "scope": "application",
+          "markdownDescription": "How many messages you must have sent before a conversation without a work plan is offered one."
+        },
+        "agentTower.chat.workPlanOfferMinToolCalls": {
+          "type": "number",
+          "default": 25,
+          "minimum": 1,
+          "scope": "application",
+          "markdownDescription": "How many tool calls one turn must make before that offer."
+        },
+        "agentTower.chat.workPlanQuietWhenReplyMatches": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "A regular expression (Python syntax) tested on the conversation's latest reply. A match silences the work plan's reminders around a compaction, for a conversation that relays another model's replies word for word. Empty matches nothing."
+        },
         "agentTower.chat.focusView": {
           "type": "boolean",
           "default": false,

@@ -13,6 +13,8 @@ const workplan = require('../../src/workplan');
 const { createWorkPlan, KEYS, DOWNLOAD, RETRY } = require('../../src/host/work-plan');
 
 const ROOT = path.join(__dirname, '..', '..');
+/* The plan offer's limits config.json carries by default (src/host/plan-offer.js). */
+const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 
 function make({ trusted = true, find, config = {}, build, download } = {}) {
@@ -49,7 +51,7 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
   for (const [config, want] of cases) {
     const { plan } = make({ config });
     const unloaded = config['agentTower.tokenMode'] === 'interface';
-    assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded }, JSON.stringify(config));
+    assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded, ...OFFER }, JSON.stringify(config));
     assert.equal(plan.brief(), want.enabled && want.brief);
     plan.dispose();
   }
@@ -72,7 +74,7 @@ test('start copies the plugin and scripts, writes config.json with this storage 
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
-  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, extensionMarkers: [storage] });
+  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hooks', 'launcher.json'), 'utf8')), { row: ['C:/Py/python.exe'] });
   assert.equal(plan.planNotice(), null);
@@ -234,5 +236,17 @@ test('Download Python where there is an embeddable build asks first and download
   await control.state.handlers[DOWNLOAD]();
   assert.match(control.state.said[0].message, /^Download Python .* from python\.org\?$/);
   assert.equal(fetched, 1);
+  plan.dispose();
+});
+
+test('the plan offer\'s limits go into config.json from their settings, a count below 1 or not whole taken as the default, and a change rewrites it', async () => {
+  const { control, plan, read } = make({ config: { 'agentTower.chat.workPlanOfferMinTurns': 5, 'agentTower.chat.workPlanOfferMinToolCalls': 0,
+    'agentTower.chat.workPlanQuietWhenReplyMatches': '^QUIET' } });
+  await plan.start();
+  assert.deepEqual([read().offerMinTurns, read().offerMinToolCalls, read().quietWhenReplyMatches], [5, 25, '^QUIET']);
+  control.setConfig('agentTower.chat.workPlanOfferMinToolCalls', 7);
+  assert.equal(read().offerMinToolCalls, 7, 'written again at once');
+  control.setConfig('agentTower.chat.workPlanOfferMinTurns', 2.5);
+  assert.equal(read().offerMinTurns, 3);
   plan.dispose();
 });
