@@ -184,6 +184,116 @@
   const FEEDBACK_WORDS = Object.freeze({ title: 'Share feedback', details: 'Share details (required)', logs: 'Include ChatGPT diagnostic logs',
     fine: 'Your feedback can be used to improve ChatGPT.', learn: 'Learn more', submit: 'Submit', close: 'Close dialog' });
   const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
+  /* The dialog's marks, drawn inline: the home page loads no icon font. */
+  const FEEDBACK_ICONS = Object.freeze({
+    plus: '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    check: '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    close: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  });
+
+  /*
+   * The Share feedback dialog as Codex's draws it, built the same on a conversation's page and on the sidebar's home
+   * page (codex-home.js) and drawn by the same rules, the "Share feedback dialog" part of codex-composer.css, which the
+   * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
+   * Codex's logs go too, a line, the fine print with Learn more, and Submit. send({ classification, reason,
+   * includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed() once the
+   * dialog is gone, by ×, Escape, a click beside it, or done() with an answer that went. Returns { cover, focus(),
+   * close(), done(r) }; `cover` is for the page to add, and done takes the host's answer: { ok } closes the dialog,
+   * { cancelled } leaves it as it was, { error } says it in the dialog.
+   */
+  function feedbackDialog({ kinds, send, learn, closed }) {
+    const W = FEEDBACK_WORDS;
+    const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const mark = (cls, name) => { const s = make('span', cls); s.innerHTML = FEEDBACK_ICONS[name]; return s; };
+    const cover = make('div', 'cx-fb-cover');
+    const box = make('div', 'cx-fb');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', W.title);
+    const x = make('button', 'cx-fb-x');
+    x.type = 'button';
+    x.title = W.close;
+    x.setAttribute('aria-label', W.close);
+    x.append(mark('cx-fb-ico', 'close'));
+    const chips = make('div', 'cx-fb-kinds');
+    chips.setAttribute('role', 'radiogroup');
+    chips.setAttribute('aria-label', 'Feedback options');
+    const text = make('textarea', 'cx-fb-details');
+    text.placeholder = W.details;
+    text.setAttribute('aria-label', W.details);
+    text.rows = 5;
+    const logs = make('label', 'cx-fb-logs');
+    const tick = make('input');
+    tick.type = 'checkbox';
+    tick.checked = true;
+    logs.append(tick, mark('cx-fb-tick', 'check'), make('span', '', W.logs));
+    const fine = make('div', 'cx-fb-fine', `${W.fine} `);
+    /* A link in the words, as Codex's is, which the keyboard reaches too. */
+    const more = make('a', 'cx-fb-learn', W.learn);
+    more.tabIndex = 0;
+    more.setAttribute('role', 'link');
+    fine.append(more, '.');
+    const error = make('div', 'cx-fb-error');
+    const foot = make('div', 'cx-fb-foot');
+    const submit = make('button', 'cx-fb-submit', W.submit);
+    submit.type = 'button';
+    foot.append(submit);
+    box.append(make('h2', 'cx-fb-title', W.title), x, chips, text, logs, make('div', 'cx-fb-rule'), fine, error, foot);
+    cover.append(box);
+    let kind = '';
+    let busy = false;
+    let shut = false;
+    const paint = () => {
+      submit.disabled = busy || !feedbackReady(kind, text.value);
+      for (const c of chips.children) {
+        const on = c.dataset.kind === kind;
+        c.setAttribute('aria-checked', on ? 'true' : 'false');
+        c.classList.toggle('on', on);
+        c.firstChild.innerHTML = FEEDBACK_ICONS[on ? 'check' : 'plus'];
+      }
+    };
+    for (const k of (Array.isArray(kinds) ? kinds : []).filter((v) => v && v.id && v.label)) {
+      const c = make('button', 'cx-fb-kind');
+      c.type = 'button';
+      c.dataset.kind = k.id;
+      c.setAttribute('role', 'radio');
+      c.append(mark('cx-fb-ico', 'plus'), make('span', '', k.label));
+      c.addEventListener('click', () => { kind = kind === k.id ? '' : k.id; paint(); });
+      chips.append(c);
+    }
+    const close = () => {
+      if (shut) return;
+      shut = true;
+      cover.remove();
+      if (typeof closed === 'function') closed();
+    };
+    submit.addEventListener('click', () => {
+      if (busy || !feedbackReady(kind, text.value)) return;
+      busy = true;
+      error.textContent = '';
+      paint();
+      send({ classification: kind, reason: text.value, includeLogs: tick.checked });
+    });
+    const follow = () => { if (typeof learn === 'function') learn(); };
+    more.addEventListener('click', (e) => { e.preventDefault(); follow(); });
+    more.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); follow(); } });
+    x.addEventListener('click', close);
+    text.addEventListener('input', paint);
+    cover.addEventListener('mousedown', (e) => { if (e.target === cover && !busy) close(); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } });
+    paint();
+    return {
+      cover,
+      focus: () => text.focus(),
+      close,
+      done(r) {
+        busy = false;
+        if (r && r.ok) { close(); return; }
+        error.textContent = r && !r.cancelled ? String(r.error || '') : '';
+        paint();
+      },
+    };
+  }
 
   /* The conversation's options with Codex's persistent effort named as its composer names it. */
   function namedOptions(options) {
@@ -845,96 +955,20 @@
       statusBox = box;
     }
 
-    /* ---- the Share feedback dialog ---- */
+    /* ---- the Share feedback dialog (feedbackDialog) ---- */
 
     let dialog = null;
-    function closeFeedback() {
-      if (dialog) dialog.cover.remove();
-      dialog = null;
-      deps.input.focus();
-    }
     function openFeedback(m) {
-      if (dialog) closeFeedback();
-      const W = FEEDBACK_WORDS;
-      const kinds = (Array.isArray(m.kinds) ? m.kinds : []).filter((k) => k && k.id && k.label);
-      const cover = el('div', 'cx-cover');
-      const box = el('div', 'cx-dialog cx-feedback');
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', W.title);
-      const head = el('div', 'cx-dialog-head');
-      const x = el('button', 'cx-icon-btn');
-      x.type = 'button';
-      x.title = W.close;
-      x.setAttribute('aria-label', W.close);
-      x.append(icon('close'));
-      head.append(el('span', 'cx-dialog-title', W.title), x);
-      const chips = el('div', 'cx-chips');
-      chips.setAttribute('role', 'radiogroup');
-      chips.setAttribute('aria-label', 'Kind of feedback');
-      const text = el('textarea', 'cx-details');
-      text.placeholder = W.details;
-      text.setAttribute('aria-label', W.details);
-      text.rows = 5;
-      const logs = el('label', 'cx-check');
-      const tick = el('input');
-      tick.type = 'checkbox';
-      tick.checked = true;
-      logs.append(tick, el('span', '', W.logs));
-      const fine = el('div', 'cx-fine', `${W.fine} `);
-      const learn = el('button', 'cx-learn', W.learn);
-      learn.type = 'button';
-      learn.addEventListener('click', () => api.postMessage({ type: 'codexOpenUrl', url: FEEDBACK_LEARN }));
-      fine.append(learn, '.');
-      const error = el('div', 'cx-dialog-error');
-      const foot = el('div', 'cx-dialog-foot');
-      const submit = el('button', 'primary', W.submit);
-      submit.type = 'button';
-      foot.append(submit);
-      box.append(head, chips, text, logs, el('div', 'cx-rule'), fine, error, foot);
-      cover.append(box);
-      document.body.append(cover);
-      dialog = { cover, kind: '', busy: false };
-      const paint = () => {
-        submit.disabled = dialog.busy || !feedbackReady(dialog.kind, text.value);
-        for (const c of chips.children) {
-          const on = c.dataset.kind === dialog.kind;
-          c.setAttribute('aria-checked', on ? 'true' : 'false');
-          c.classList.toggle('on', on);
-          c.firstChild.className = `codicon codicon-${on ? 'check' : 'add'}`;
-        }
-      };
-      for (const k of kinds) {
-        const c = el('button', 'cx-chip');
-        c.type = 'button';
-        c.dataset.kind = k.id;
-        c.setAttribute('role', 'radio');
-        c.append(icon('add'), el('span', '', k.label));
-        c.addEventListener('click', () => { dialog.kind = dialog.kind === k.id ? '' : k.id; paint(); });
-        chips.append(c);
-      }
-      const go = (action) => {
-        if (!dialog || dialog.busy || !feedbackReady(dialog.kind, text.value)) return;
-        dialog.busy = true;
-        error.textContent = '';
-        paint();
-        api.postMessage({ type: 'codexFeedback', action, classification: dialog.kind, reason: text.value, includeLogs: tick.checked });
-      };
-      submit.addEventListener('click', () => go('send'));
-      x.addEventListener('click', closeFeedback);
-      text.addEventListener('input', paint);
-      cover.addEventListener('mousedown', (e) => { if (e.target === cover && !dialog.busy) closeFeedback(); });
-      box.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !dialog.busy) { e.preventDefault(); e.stopPropagation(); closeFeedback(); }
+      if (dialog) dialog.close();
+      const d = feedbackDialog({
+        kinds: m.kinds,
+        send: (o) => api.postMessage({ type: 'codexFeedback', action: 'send', ...o }),
+        learn: () => api.postMessage({ type: 'codexOpenUrl', url: FEEDBACK_LEARN }),
+        closed: () => { if (dialog === d) dialog = null; deps.input.focus(); },
       });
-      dialog.done = (r) => {
-        dialog.busy = false;
-        if (r.ok) { const said = r.said; closeFeedback(); if (said) deps.showNote(said); return; }
-        error.textContent = r.cancelled ? '' : String(r.error || '');
-        paint();
-      };
-      paint();
-      text.focus();
+      dialog = d;
+      document.body.append(d.cover);
+      d.focus();
     }
 
     /* Tells the host the page is there, for what the sign-in and the model offer. */
@@ -1013,8 +1047,8 @@
           nudgeOff = m.off === true;
           paintNudges();
         } else if (m.type === 'codexFeedbackDone') {
-          if (dialog && dialog.done) dialog.done(m);
-          else if (m.ok && m.said) deps.showNote(m.said);
+          if (dialog) dialog.done(m);
+          if (m.ok && m.said) deps.showNote(m.said);
         }
       },
     };
@@ -1028,6 +1062,6 @@
     return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, tokenOf, namedOptions,
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
 }));

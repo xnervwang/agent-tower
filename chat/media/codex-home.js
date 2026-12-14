@@ -598,91 +598,24 @@
       form.prepend(b);
       statusBox = b;
     }
-    /* The Share feedback dialog, as Codex's home page has it: a kind, the details it requires, whether Codex's logs go
-       with them, and Submit, which the host asks about once more before anything is sent. */
+    /* The Share feedback dialog, as Codex's home page has it and built as a conversation's page builds it
+       (codex-composer.js feedbackDialog): Submit sends it, which the host asks about once more before anything goes. */
     let dialog = null;
-    function closeFeedback() { if (dialog) { dialog.cover.remove(); dialog = null; box.focus(); } }
+    function closeFeedback() { if (dialog) dialog.close(); }
     function openFeedback(m) {
       closeFeedback();
       closePop(false);
-      const W = FEEDBACK_WORDS;
-      const kinds = (Array.isArray(m.kinds) ? m.kinds : []).filter((k) => k && k.id && k.label);
-      const cover = node('div', 'home-cover');
-      const d = node('div', 'home-dialog');
-      d.setAttribute('role', 'dialog');
-      d.setAttribute('aria-modal', 'true');
-      d.setAttribute('aria-label', W.title);
-      const head = node('div', 'home-dialog-head');
-      const x = node('button', 'home-dialog-x');
-      x.type = 'button';
-      x.setAttribute('aria-label', W.close);
-      x.title = W.close;
-      x.append(svg('close'));
-      head.append(node('span', 'home-dialog-title', W.title), x);
-      const chips = node('div', 'home-kinds');
-      chips.setAttribute('role', 'radiogroup');
-      const text = node('textarea', 'home-details');
-      text.placeholder = W.details;
-      text.setAttribute('aria-label', W.details);
-      text.rows = 5;
-      const logs = node('label', 'home-logs');
-      const tick = node('input');
-      tick.type = 'checkbox';
-      tick.checked = true;
-      logs.append(tick, node('span', '', W.logs));
-      const fine = node('div', 'home-fine', `${W.fine} `);
-      const learn = node('button', 'home-learn', W.learn);
-      learn.type = 'button';
-      learn.addEventListener('click', () => api.postMessage({ type: 'homeLearn', what: 'feedback' }));
-      fine.append(learn, '.');
-      const error = node('div', 'home-dialog-error');
-      const submit = node('button', 'home-submit', W.submit);
-      submit.type = 'button';
-      const foot = node('div', 'home-dialog-foot');
-      foot.append(submit);
-      d.append(head, chips, text, logs, node('div', 'home-rule'), fine, error, foot);
-      cover.append(d);
-      document.body.append(cover);
-      dialog = { cover, kind: '', busy: false };
-      const draw = () => {
-        submit.disabled = dialog.busy || !composerOf().feedbackReady(dialog.kind, text.value);
-        for (const c of chips.children) {
-          const on = c.dataset.kind === dialog.kind;
-          c.setAttribute('aria-checked', on ? 'true' : 'false');
-          c.classList.toggle('on', on);
-          c.firstChild.replaceWith(svg(on ? 'check' : 'plus'));
-        }
-      };
-      for (const k of kinds) {
-        const c = node('button', 'home-kind');
-        c.type = 'button';
-        c.dataset.kind = k.id;
-        c.setAttribute('role', 'radio');
-        c.append(svg('plus'), node('span', '', k.label));
-        c.addEventListener('click', () => { dialog.kind = dialog.kind === k.id ? '' : k.id; draw(); });
-        chips.append(c);
-      }
-      submit.addEventListener('click', () => {
-        if (!dialog || dialog.busy || !composerOf().feedbackReady(dialog.kind, text.value)) return;
-        dialog.busy = true;
-        error.textContent = '';
-        draw();
-        api.postMessage({ type: 'homeFeedback', classification: dialog.kind, reason: text.value, includeLogs: tick.checked });
+      const d = composerOf().feedbackDialog({
+        kinds: m.kinds,
+        send: (o) => api.postMessage({ type: 'homeFeedback', ...o }),
+        learn: () => api.postMessage({ type: 'homeLearn', what: 'feedback' }),
+        closed: () => { if (dialog === d) dialog = null; box.focus(); },
       });
-      x.addEventListener('click', closeFeedback);
-      text.addEventListener('input', draw);
-      cover.addEventListener('mousedown', (e) => { if (e.target === cover && !dialog.busy) closeFeedback(); });
-      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dialog.busy) { e.preventDefault(); e.stopPropagation(); closeFeedback(); } });
-      dialog.done = (r) => {
-        dialog.busy = false;
-        if (r.ok) { closeFeedback(); if (r.said) toast(r.said); return; }
-        error.textContent = r.cancelled ? '' : String(r.error || '');
-        draw();
-      };
-      draw();
-      text.focus();
+      dialog = d;
+      document.body.append(d.cover);
+      d.focus();
     }
-    function feedbackDone(m) { if (dialog && dialog.done) dialog.done(m); else if (m.ok && m.said) toast(m.said); }
+    function feedbackDone(m) { if (dialog) dialog.done(m); if (m.ok && m.said) toast(m.said); }
     /* A note at the top of the page, as Codex's home page gives one, gone after TOAST_MS or with its ×. */
     let toastBox = null;
     let toastTimer = 0;
@@ -864,7 +797,7 @@
       sub.type = 'button';
       sub.setAttribute('aria-label', 'Select model');
       if (s.kind === 'default') sub.append(node('span', 'home-pair-model', CH.shortName(names[slug] || slug)), node('span', 'home-pair-effort', ` ${CH.effortName(H.effort)}`), ' ›');
-      else { head.append(node('span', `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}`, CH.effortName(H.effort))); sub.textContent = `${CH.modelShort(H.model, known)} ›`; }
+      else { head.append(node('span', `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}`, CH.effortName(H.effort))); sub.append(CH.modelShort(H.model, known), svg('chevron')); }
       sub.addEventListener('click', () => { listOpen = !listOpen; drawModel(); place(modelBtn, true); });
       head.append(sub);
       if (CH.resetShown(set, { model: H.model, effort: H.effort, picked: explicit })) {
@@ -904,7 +837,7 @@
       const said = s.kind === 'default' ? s.stops[at].name : `${CH.modelShort(H.model, known)} ${CH.effortName(H.effort)}`;
       track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
       const fill = node('span', 'home-effort-fill');
-      fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
+      fill.style.width = n > 1 ? CH.stopPlace(at / (n - 1)) : '100%';
       track.append(fill);
       /* A stop of the default slider may be another model's: the new conversation then runs that one at that effort. */
       const pick = (stop) => {
@@ -918,12 +851,12 @@
         drawModel();
       };
       stops.forEach((v, i) => {
-        const b = node('button', `home-effort-stop${i === at && !apart.on ? ' current' : ''}`);
+        const b = node('button', `home-effort-stop${apart.on ? '' : i === at ? ' current' : i < at ? ' filled' : ''}`);
         b.type = 'button';
         b.dataset.effort = v.effort;
         b.dataset.model = v.model;
         b.title = v.name;
-        b.style.left = n > 1 ? `${(100 * i) / (n - 1)}%` : '50%';
+        b.style.left = n > 1 ? CH.stopPlace(i / (n - 1)) : '50%';
         b.addEventListener('click', () => pick(v));
         track.append(b);
       });

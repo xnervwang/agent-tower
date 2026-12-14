@@ -82,12 +82,11 @@ test('a conversation\'s Share feedback dialog has Codex\'s words, as on the home
   assert.equal(HOME.FEEDBACK_WORDS, COMPOSER.FEEDBACK_WORDS, 'one set of words for both pages');
   assert.equal(COMPOSER.FEEDBACK_LEARN, 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance');
   assert.ok(!/Save locally|Include Codex diagnostic|Codex sends your feedback/.test(COMPOSER_JS), 'no copy saved on this machine, no words of its own');
-  assert.match(COMPOSER_JS, /logs\.append\(tick, el\('span', '', W\.logs\)\);/);
-  assert.match(COMPOSER_JS, /learn\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'codexOpenUrl', url: FEEDBACK_LEARN \}\)\);\n\s+fine\.append\(learn, '\.'\);/);
+  assert.match(COMPOSER_JS, /logs\.append\(tick, mark\('cx-fb-tick', 'check'\), make\('span', '', W\.logs\)\);/);
+  assert.match(COMPOSER_JS, /learn: \(\) => api\.postMessage\(\{ type: 'codexOpenUrl', url: FEEDBACK_LEARN \}\),/);
   assert.match(COMPOSER_JS, /x\.setAttribute\('aria-label', W\.close\);/);
-  assert.match(COMPOSER_JS, /const box = el\('div', 'cx-dialog cx-feedback'\);/);
-  assert.match(rule(COMPOSER_CSS, '.cx-dialog.cx-feedback'), /padding: 20px;[\s\S]*border-radius: 20px;/, 'the home page\'s card');
-  assert.match(rule(COMPOSER_CSS, '.cx-feedback .cx-dialog-foot button'), /border-radius: 9999px;/);
+  assert.match(COMPOSER_JS, /const box = make\('div', 'cx-fb'\);/);
+  assert.match(rule(COMPOSER_CSS, '.cx-fb'), /padding: 20px;[\s\S]*border-radius: 20px;/, 'the home page\'s card');
 });
 
 test('the home page\'s "/" matches as Codex\'s menu does', () => {
@@ -130,13 +129,13 @@ test('Ultra is Codex\'s highlighted effort and Persistent\'s band takes Codex\'s
   assert.match(rule(CSS, '.cx-effort-row.orbit'), /background: var\(--cx-orbit-fill\);/);
   assert.match(rule(CSS, '.cx-effort-name.cx-orbit'), /color: var\(--cx-persistent-text\);/);
   assert.match(rule(CSS, '.cx-effort-persistent.current'), /color: var\(--cx-persistent\);/);
-  assert.match(rule(CSS, '.cx-effort-name'), /font-weight: 400;/, 'the title not bold, as Codex\'s');
+  assert.match(rule(CSS, '.cx-effort-name'), /font-weight: 500;/, 'the title in Codex\'s medium weight, not bold');
   const html = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /--home-purple-deep: color-mix\(in srgb, var\(--home-chart-purple\) 36%, black\);/);
-  assert.match(html, /body\.vscode-light, body\.vscode-high-contrast-light \{ --home-persistent-text: var\(--home-persistent\); \}/);
+  assert.match(html, /body\.vscode-light, body\.vscode-high-contrast-light \{ --home-persistent-text: var\(--home-persistent\);/);
   assert.match(html, /\.home-effort-name\.home-max \{ color: var\(--home-chart-purple\); \}/);
   assert.match(html, /\.home-effort-track\.max \.home-effort-stop:not\(\.current\) \{ opacity: 0;/);
-  assert.match(html, /\.home-effort-name \{ font-weight: 400; \}/);
+  assert.match(html, /\.home-effort-name \{[^}]*font-weight: 500;/);
   assert.ok(!/rgb\(216 192 235\)|rgb\(122 74 160\)|rgb\(92 67 112\)|rgb\(64 46 77\)/.test(html + CSS), 'no colours of one theme left');
   /* The lights: 29 on ellipses and one per stop, at Codex's speeds; none while the system asks for less motion. */
   assert.equal(CH.SPARKS.length, 29);
