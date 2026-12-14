@@ -102,4 +102,7 @@ test('the red block floats at the top in the middle, as wide as its words, as Co
   assert.match(CSS, /\.held-bar\.held-error \.held-close \{\s*border-radius: 50%;/, 'a round close button');
   assert.match(CSS, /body\.read-only\.cx-failed #composer \{\s*opacity: 1;/, 'the box not greyed');
   assert.match(CSS, /body\.cx-failed #slashBtn,\s*body\.cx-failed #ring \{\s*display: none;/, 'no commands button and no meter');
+  assert.ok(block.includes('border-color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-editor-background));'), 'its edge the error colour at 80%');
+  assert.match(CSS, /body\.vscode-dark \.held-bar\.held-error \{\s*color: color-mix\(in srgb, var\(--vscode-errorForeground\) 25%, white\);/, 'its words pale red in a dark theme');
+  assert.doesNotMatch(CSS, /#send/, 'its send button lights up with words, as Codex\'s does');
 });
