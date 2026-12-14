@@ -25,7 +25,7 @@
  *     characters, and when the lines are over the budget Codex shortens the descriptions or drops skills.
  * Without a context window and without skills.max_context_tokens the budget is not known, and no file is written.
  *
- * As Codex Plus does, no list is written before the conversation's first turn: Codex has given the model none yet and
+ * No list is written before the conversation's first turn: Codex has given the model none yet and
  * keeps no rollout for it, and without the file the hooks give the first message no note of the search. A conversation's
  * list is written when it opens, when a turn of it ends (at once while the last list was not judged from Codex's own,
  * else RECHECK_MS or more after the last write), and at once when Codex says its skills changed (skills/changed).
@@ -183,7 +183,7 @@ function create(api) {
     let catalog = null;
     if (rollout) { try { catalog = lastCatalog(tailOf(rollout)); } catch (_) { catalog = null; } }
     known.set(conv.id, { ...known.get(conv.id), fromCatalog: !!catalog });
-    /* Before its first turn: Codex has written no rollout, and Codex Plus writes no list then. */
+    /* Before its first turn: Codex has written no rollout, so no list is written then. */
     if (!catalog && !(rollout && fs.existsSync(rollout))) return null;
     const verdict = catalog ? judgeFromCatalog(skills, catalog) : judge(skills, cfg && cfg.config, (known.get(conv.id) || {}).window);
     if (!verdict || disposed) return null;
