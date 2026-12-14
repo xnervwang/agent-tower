@@ -280,8 +280,8 @@ Codex or OpenCode is named by its key, which takes the place of the session id a
 key is the source id (`codex`, or `opencode` or its earlier form `opencode-plus`), a colon and the session id:
 
 ```text
-- "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode Agent Plus): working; doing: ...
-- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Agent Tower): idle, reply not read by the user
+- "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode): working; doing: ...
+- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Codex): idle, reply not read by the user
 ```
 
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.

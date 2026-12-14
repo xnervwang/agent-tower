@@ -453,8 +453,8 @@ Codex or OpenCode is named by its key, which takes the place of the session id a
 key is the source id (`codex`, or `opencode` or its earlier form `opencode-plus`), a colon and the session id:
 
 ```text
-- "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode Agent Plus): working; doing: ...
-- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Agent Tower): idle, reply not read by the user
+- "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode): working; doing: ...
+- "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Codex): idle, reply not read by the user
 ```
 
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.
@@ -490,9 +490,9 @@ or `claude -p` worker of its own that ended without finishing. You also get a no
 turn you started with a message. The same applies if a row of your own plan named the conversation while the turn ran.
 
 Treat notices from older Claude Code Plus builds that begin with "Steward notice" the same way as those that begin with
-"Supervisor notice". OpenCode Agent Plus sends one kind of notice the same way, beginning "Supervisor notice from
-OpenCode Agent Plus, not a message from the user": the one about a conversation idle while a row waits on something
-outside it (below).
+"Supervisor notice". Agent Tower sends one kind of notice for OpenCode conversations the same way, beginning
+"Supervisor notice from Agent Tower, not a message from the user": the one about a conversation idle while a row waits
+on something outside it (below).
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
@@ -544,7 +544,7 @@ minutes while the row waits and nothing of the conversation's own watches for wh
 command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the
 conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
-OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode:<session id>),
+Agent Tower sends the same lines for OpenCode conversations, naming one "<title>" (opencode:<session id>),
 and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
 Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
 there.
@@ -581,7 +581,7 @@ close any row of your plan that waits for its answer. Follow any new direction t
 user's words to that conversation again.
 
 A "finished its turn." line can carry the same two lines: "Its plan says:" when the conversation wrote its plan's status
-during the turn, and otherwise "Its reply began:". For a Codex or OpenCode Agent Plus conversation, "Its reply began:"
+during the turn, and otherwise "Its reply began:". For a Codex or OpenCode conversation, "Its reply began:"
 shows the reply that agent wrote beside the plan.
 
 ### A conversation closes plan rows on its own
