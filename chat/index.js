@@ -638,7 +638,8 @@ function start(context, log, gate, channel, core) {
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
      open. The @ list puts first the file editor the selection tracker saw last, which is the one in front while the chat
      tab has the focus. */
-  const files = createFileSearch({ vscode, current: () => selection.lastEditor() });
+  const files = createFileSearch({ vscode, current: () => selection.lastEditor(),
+    ignoreGit: () => vscode.workspace.getConfiguration(brand.prefix).get('respectGitIgnore') !== false });
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
   /* One IDE context toggle for every chat page; each page that shows it hears a change. */

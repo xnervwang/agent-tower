@@ -136,6 +136,8 @@
  */
 const path = require('path');
 const fs = require('fs');
+/* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
+const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
 const pageRebuild = require('./page-rebuild');
@@ -1291,7 +1293,12 @@ ${hl}<script src="${media('kit.js')}"></script>
       && Math.floor(i.data.length * 3 / 4) <= MAX_IMAGE_BYTES).slice(0, MAX_IMAGES).map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }));
     const files = [];
     for (const f of Array.isArray(msg.files) ? msg.files : []) {
-      if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && !files.some((x) => x.path === f.path && x.text === undefined)) files.push({ path: f.path, name: String(f.name || path.basename(f.path)) });
+      if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && !files.some((x) => x.path === f.path && x.text === undefined)) {
+        /* A folder is named as one: OpenCode lists a link of this type, Claude Code and Codex read the path. */
+        let dir = false;
+        try { dir = fs.statSync(f.path).isDirectory(); } catch (_) { dir = false; }
+        files.push({ path: f.path, name: String(f.name || path.basename(f.path)), ...(dir ? { mimeType: FOLDER_TYPE } : {}) });
+      }
     }
     for (const f of Array.isArray(msg.selections) ? msg.selections : []) {
       if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && typeof f.text === 'string') {

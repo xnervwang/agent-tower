@@ -1126,6 +1126,11 @@
           "default": true,
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it."
         },
+        "agentTower.chat.respectGitIgnore": {
+          "type": "boolean",
+          "default": true,
+          "description": "Leave the files git ignores (.gitignore and git's other exclude files) out of the @ list in the message box. Files git tracks are listed either way."
+        },
         "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
           "default": false,

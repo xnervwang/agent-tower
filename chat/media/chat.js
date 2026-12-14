@@ -5641,7 +5641,7 @@
       else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
         row.append(matchName('/', it.name, menu.token.query), el('span', 'menu-desc', it.description || ''));
-      } else row.append(icon('file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+      } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : 'No file matches'));
@@ -5759,8 +5759,10 @@
     }
     if (menu.kind === 'slash') r = C.insertToken(input.value, menu.token, `/${it.name}`);
     else {
-      r = C.insertToken(input.value, menu.token, `@${it.rel}`);
-      if (!picked.some((p) => p.path === it.path)) picked.push({ path: it.path, rel: it.rel, name: it.name });
+      /* A folder goes in as @<folder>/, as Claude Code's panel writes it. */
+      const token = it.folder ? `@${it.rel}/` : `@${it.rel}`;
+      r = C.insertToken(input.value, menu.token, token);
+      if (!picked.some((p) => p.path === it.path)) picked.push({ path: it.path, rel: it.rel, name: it.name, ...(it.folder ? { token, folder: true } : {}) });
     }
     input.value = r.text;
     input.setSelectionRange(r.caret, r.caret);

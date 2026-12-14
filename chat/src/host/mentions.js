@@ -47,8 +47,9 @@ function refFor(file, { folders, startLine, endLine } = {}) {
 
 /*
  * The @ references for `files` (absolute paths), each with the lines `linesIn(file)` returns ({} for the whole file),
- * as Add to Conversation and a drop on the chat page use them. A folder is not added; `note` says so when
- * nothing is. A path that cannot be read is left out.
+ * as Add to Conversation and a drop on the chat page use them. A folder is added as @<folder>/ (`folder: true`), as
+ * Claude Code's panel adds one; `folders` counts them. A path that cannot be read is left out; `note` says so when
+ * nothing is added.
  */
 function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync } = {}) {
   const refs = [];
@@ -56,11 +57,15 @@ function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync 
   for (const file of Array.isArray(files) ? files : []) {
     let info = null;
     try { info = stat(file); } catch (_) { continue; }
-    if (info.isDirectory()) { dirs++; continue; }
+    if (info.isDirectory()) {
+      const ref = refFor(file, { folders });
+      if (ref && !(Array.isArray(folders) && folders.includes(file))) { dirs++; refs.push({ ...ref, token: `${ref.token}/`, folder: true }); }
+      continue;
+    }
     const ref = refFor(file, { folders, ...linesIn(file) });
     if (ref) refs.push(ref);
   }
-  const note = refs.length ? '' : dirs ? 'A folder cannot be added to a conversation; add the files in it.' : 'There is no file to add.';
+  const note = refs.length ? '' : 'There is no file to add.';
   return { refs, folders: dirs, note };
 }
 

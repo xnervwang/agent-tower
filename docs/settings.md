@@ -28,6 +28,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.attachOpenFile` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachSelection` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | [Chat pages](chat.md#settings) |
+| `agentTower.chat.respectGitIgnore` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | [Chat pages](chat.md#settings) |

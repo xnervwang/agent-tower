@@ -655,11 +655,11 @@ test('files dropped from the Explorer or an editor tab become @ references in th
   assert.deepEqual(asked, [['/w/src/a.js']], 'absolute paths only, once each');
   const compose = panel.posted.filter((m) => m.type === 'compose').pop();
   assert.deepEqual(compose.refs, [{ token: '@src/a.js', path: '/w/src/a.js', name: 'a.js', rel: 'src/a.js' }]);
-  answer = { refs: [], folders: 1, note: 'A folder cannot be added to a conversation; add the files in it.' };
+  answer = { refs: [], folders: 0, note: 'There is no file to add.' };
   panel.fromPage({ type: 'dropFiles', paths: ['/w/src'] });
   await settle();
   assert.equal(panel.posted.filter((m) => m.type === 'compose').length, 1, 'no references, nothing put in the box');
-  assert.equal(panel.posted.filter((m) => m.type === 'note').pop().text, 'A folder cannot be added to a conversation; add the files in it.');
+  assert.equal(panel.posted.filter((m) => m.type === 'note').pop().text, 'There is no file to add.');
   panel.fromPage({ type: 'dropFiles', paths: ['relative.js'] });
   await settle();
   assert.equal(asked.length, 2, 'addFiles is not called for paths that are not absolute');

@@ -730,8 +730,11 @@ test('with nothing typed after @, the file in front comes first, then the other 
     },
   };
   const search = createFileSearch({ vscode, current: () => front });
-  assert.deepEqual((await search.search('')).map((f) => f.rel), ['src/c.js', 'src/b.js', 'src/a.js', '/elsewhere/notes.txt', 'README.md', 'z/deep/long-name.js'],
+  const first = await search.search('');
+  assert.deepEqual(first.filter((f) => !f.folder).map((f) => f.rel), ['src/c.js', 'src/b.js', 'src/a.js', '/elsewhere/notes.txt', 'README.md', 'z/deep/long-name.js'],
     'the chat tab has the focus, so the file in front is the one the selection tracker saw last');
+  assert.deepEqual(first.filter((f) => f.folder).map((f) => f.rel), ['z', 'src', 'z/deep'], 'the folders come after the files');
+  assert.deepEqual(first.slice(-3).map((f) => f.rel), ['z', 'src', 'z/deep']);
   front = null;
   vscode.window.activeTextEditor = editorOf('/w/src/a.js');
   assert.deepEqual((await search.search('')).slice(0, 3).map((f) => f.rel), ['src/a.js', 'src/c.js', 'src/b.js'], 'without it, the active editor');

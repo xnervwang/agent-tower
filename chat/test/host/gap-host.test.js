@@ -91,7 +91,7 @@ test('@ references: relative inside a workspace folder, absolute outside, with l
   assert.deepEqual(mentions.linesOf({ start: { line: 2, character: 0 }, end: { line: 4, character: 0 } }), { startLine: 3, endLine: 4 }, 'a selection that ends at the start of a line does not include that line');
 });
 
-test('refsOfFiles leaves out folders and missing paths, and its note says why nothing was added', (t) => {
+test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note says when nothing was added', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-refs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'src'));
@@ -100,10 +100,11 @@ test('refsOfFiles leaves out folders and missing paths, and its note says why no
   fs.writeFileSync(a, 'one\ntwo\n');
   fs.writeFileSync(b, 'x');
   const got = mentions.refsOfFiles([a, path.join(root, 'src'), path.join(root, 'gone.txt'), b], { folders: [root], linesIn: (f) => (f === a ? { startLine: 2, endLine: 2 } : {}) });
-  assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@b.txt'], 'the selected lines of one file, the whole of the other');
+  assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@src/', '@b.txt'], 'the selected lines of one file, the folder, the whole of the other');
+  assert.deepEqual(got.refs[1], { path: path.join(root, 'src'), name: 'src', rel: 'src', token: '@src/', folder: true });
   assert.equal(got.folders, 1);
   assert.equal(got.note, '', 'nothing to say when some were added');
-  assert.deepEqual(mentions.refsOfFiles([path.join(root, 'src')], { folders: [root] }), { refs: [], folders: 1, note: 'A folder cannot be added to a conversation; add the files in it.' });
+  assert.deepEqual(mentions.refsOfFiles([root], { folders: [root] }), { refs: [], folders: 0, note: 'There is no file to add.' }, 'a workspace folder is not added');
   assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, 'There is no file to add.');
 });
 
