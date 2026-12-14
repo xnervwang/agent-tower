@@ -30,15 +30,17 @@
  * `stopped <id>` or `removed <id>` with exit 0 (an ended session is `stopped` again), and the session counts as stopped
  * only once its record (~/.claude/jobs/<id>/state.json) says it has ended, read again for up to STOP_WAIT_MS. The
  * command runs with the conversation's environment, so that it reads the same Claude Code folder (CLAUDE_CONFIG_DIR).
- * `claude stop` waits up to 10 seconds for the daemon to confirm, so it is given RUN_MS.
+ * `claude stop` waits up to 10 seconds for the daemon to confirm, so it is given RUN_MS. A session whose record another
+ * machine sharing this home folder wrote (its pidDomain, machine.js) is not stopped from here: `claude stop` signals
+ * the pid that record names on the machine it runs on (2.1.346), and here that pid is some unrelated process's.
  *
  * A command the conversation left detached and a `claude -p` worker it started (left-running.js) are signalled from
  * here (stopProcess()), on Linux, once the process is found to be the same one: its start time must still be the one the
- * scan read, and a worker's session record (sessions/<pid>.json), read again, must still give the worker's session id
- * and that start time as procStart. A detached command that leads a process group (setsid) is ended with its group,
- * any other with the processes under it: SIGTERM, then SIGKILL to what is still there GRACE_MS later. A worker gets
- * SIGTERM, its group when it leads one, as Claude Code Plus stops one. This process, its ancestors and its process group
- * are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
+ * scan read, and a worker's session record (sessions/<pid>.json), read again, must still be this machine's and give the
+ * worker's session id and that start time as procStart. A detached command that leads a process group (setsid) is ended
+ * with its group, any other with the processes under it: SIGTERM, then SIGKILL to what is still there GRACE_MS later. A
+ * worker gets SIGTERM, its group when it leads one, as Claude Code Plus stops one. This process, its ancestors and its
+ * process group are never signalled. It counts as stopped once the process is gone, read again for up to STOP_WAIT_MS.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -46,6 +48,7 @@ const path = require('path');
 const { cleanEnv, extensionPrograms } = require('./launch');
 const { startOf, sameStart } = require('./processes');
 const { statNow } = require('./left-running');
+const { claudeRecordElsewhere } = require('./machine');
 
 const STOP_WAIT_MS = 5000;
 const POLL_MS = 100;
@@ -117,7 +120,7 @@ function jobRecord(home, jobId) {
 /*
  * The executable of the process that runs `claude --bg` session `jobId`, or '': the pid its session record in `home`
  * names, while that pid still has the record's start time, on Linux. A program that was replaced since it started is
- * looked for at its path.
+ * looked for at its path. Another machine's record names no process here.
  */
 function sessionProgram({ home, jobId, proc = '/proc', platform = process.platform, start = startOf } = {}) {
   if (platform !== 'linux') return '';
@@ -126,13 +129,26 @@ function sessionProgram({ home, jobId, proc = '/proc', platform = process.platfo
   for (const n of names) {
     let d;
     try { d = JSON.parse(fs.readFileSync(path.join(home, 'sessions', n), 'utf8')); } catch (_) { continue; }
-    if (!d || d.kind !== 'bg' || d.jobId !== jobId || !Number.isInteger(d.pid) || d.pid <= 1) continue;
+    if (!d || d.kind !== 'bg' || d.jobId !== jobId || !Number.isInteger(d.pid) || d.pid <= 1 || claudeRecordElsewhere(d.pidDomain, { platform })) continue;
     if (sameStart(start(d.pid, { platform, proc }), d.procStart, platform) !== true) continue;
     let exe = '';
     try { exe = fs.readlinkSync(path.join(proc, String(d.pid), 'exe')).replace(/ \(deleted\)$/, ''); } catch (_) { continue; }
     if (isNative(exe)) return exe;
   }
   return '';
+}
+
+/* Whether a session record in `home` of `claude --bg` session `jobId` is another machine's, one that shares this home
+   folder (machine.js claudeRecordElsewhere): the session runs there. */
+function jobOnOtherMachine({ home, jobId, platform = process.platform } = {}) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(home, 'sessions')).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return false; }
+  for (const n of names) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(home, 'sessions', n), 'utf8')); } catch (_) { continue; }
+    if (d && d.kind === 'bg' && d.jobId === jobId && claudeRecordElsewhere(d.pidDomain, { platform })) return true;
+  }
+  return false;
 }
 
 /*
@@ -165,6 +181,10 @@ async function stopSession({ jobId, home, env = process.env, programs = extensio
   const first = jobRecord(home, id);
   if (!first) return { ok: false, said: 'Claude Code has no record of this session.', program: '' };
   if (ENDED_STATES.has(first.state)) return { ok: false, said: ENDED, program: '' };
+  if (jobOnOtherMachine({ home, jobId: id, platform })) {
+    return { ok: false, program: '',
+      said: `It runs on another machine that shares this home folder, so it is not stopped from here; \`claude stop ${id}\` in a terminal there stops it.` };
+  }
   const runEnv = cleanEnv(env);
   const cwd = (() => { try { return fs.statSync(home).isDirectory() ? home : undefined; } catch (_) { return undefined; } })();
   const own = sessionProgram({ home, jobId: id, proc, platform, start });
@@ -251,6 +271,10 @@ async function stopProcess(what, { proc = '/proc', kill = (pid, sig) => process.
   if (w.kind === 'worker') {
     let rec = null;
     try { rec = JSON.parse(fs.readFileSync(path.join(String(w.home || ''), 'sessions', `${pid}.json`), 'utf8')); } catch (_) { rec = null; }
+    /* Another machine's process with this pid has written over the worker's record. */
+    if (rec && claudeRecordElsewhere(rec.pidDomain, { platform })) {
+      return { ok: false, said: 'Its session record now names a process of another machine that shares this home folder, so it is not stopped.' };
+    }
     if (!rec || !SESSION.test(String(rec.sessionId || '')) || String(rec.sessionId).toLowerCase() !== String(w.sessionId || '').toLowerCase()) return { ok: false, said: ENDED };
     if (!rec.procStart || String(rec.procStart) !== String(st.start)) {
       return { ok: false, said: rec.procStart ? ENDED : 'Its process cannot be told from a later one with the same pid, so it is not stopped.' };
@@ -299,4 +323,4 @@ async function stopWork(id, deps = {}) {
   return { ok: false, said: 'This cannot be stopped from here.' };
 }
 
-module.exports = { stopWork, stopTask, stopSession, stopProcess, sessionProgram, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS, GRACE_MS };
+module.exports = { stopWork, stopTask, stopSession, stopProcess, sessionProgram, jobOnOtherMachine, jobRecord, isNative, runFile, STOP_WAIT_MS, RUN_MS, GRACE_MS };

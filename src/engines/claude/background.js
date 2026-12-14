@@ -428,11 +428,15 @@ function durableJobs(cwd, sessionId) {
 }
 
 /* Whether the scheduler lock of project `cwd` (.claude/scheduled_tasks.lock) is held by a process that still runs with
-   the lock's start time: that session delivers the project's durable prompts whose own conversation has ended. */
+   the lock's start time: that session delivers the project's durable prompts whose own conversation has ended. A lock
+   that gives another machine's pidDomain, as Claude Code's session records do, is held on that machine, where its pid
+   cannot be looked at. */
 function lockHeld(cwd, { proc = '/proc', isAlive = alive } = {}) {
   let d;
   try { d = JSON.parse(fs.readFileSync(path.join(String(cwd || ''), '.claude', 'scheduled_tasks.lock'), 'utf8')); } catch (_) { return false; }
-  if (!d || !Number.isInteger(d.pid) || d.pid <= 1 || !isAlive(d.pid)) return false;
+  if (!d || !Number.isInteger(d.pid) || d.pid <= 1) return false;
+  if (claudeRecordElsewhere(d.pidDomain)) return true;
+  if (!isAlive(d.pid)) return false;
   if (!d.procStart) return true;
   try {
     const stat = fs.readFileSync(path.join(proc, String(d.pid), 'stat'), 'utf8');
@@ -467,7 +471,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   const queued = [];
   /* Whether a process of the conversation runs now by its session record, looked at most every SELF_MS: the program
      says it has started only to the first scheduled(), and a process started again later says nothing until its first
-     tool call. */
+     tool call. A record of another machine sharing this home folder is of a process that runs there. */
   let self = { at: -Infinity, live: false };
   const selfRuns = () => {
     if (!session.id || !jobs || typeof jobs.home !== 'function') return false;
@@ -478,7 +482,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       for (const n of fs.readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) {
         let d;
         try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
-        if (d && d.sessionId === session.id && d.kind !== 'bg' && Number.isInteger(d.pid) && alive(d.pid)) { live = true; break; }
+        if (d && d.sessionId === session.id && d.kind !== 'bg' && Number.isInteger(d.pid) && (claudeRecordElsewhere(d.pidDomain) || alive(d.pid))) { live = true; break; }
       }
     } catch (_) { /* no sessions folder */ }
     self = { at: now(), live };
@@ -821,4 +825,4 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, parseCron, nextCron, prevCron, costOf, EARLY_MS, STALE_MS, DEAD_AFTER_MS };
+module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, EARLY_MS, STALE_MS, DEAD_AFTER_MS };
