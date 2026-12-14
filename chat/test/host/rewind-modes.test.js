@@ -113,6 +113,26 @@ test('a staging of Claude Code\'s engine: its totals, files left alone said as s
   /* A failed staging is said in the engine's own words. */
   const failed = rewinding.choiceConfirmation({ modes: ['both', 'code', 'conversation'], staged: null, error: 'Couldn\u2019t rewind code: The program stopped.' });
   assert.deepEqual(failed.detail.split('\n').slice(-1), ['Couldn\u2019t rewind code: The program stopped.']);
+  /* As a page asks them, the Claude Code panel's new look (ChatPanel ask). */
+  const forked = { ...CLAUDE_STAGED, forks: true };
+  const page = rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: forked, cwd: '/work/p' });
+  assert.deepEqual([page.title, page.choices.map((c) => [c.label, c.code, c.picked]), page.buttons], ['Rewind',
+    [['Code and conversation', true, true], ['Conversation only', false, false], ['Code only', true, false]], [{ label: 'Rewind' }]],
+  'a list, Code and conversation picked, then Rewind');
+  assert.match(page.detail, /^\d+ lines? will be removed and \d+ lines? will be added across/, 'the files under the list');
+  assert.deepEqual(rewinding.choicePage({ modes: ['both', 'conversation', 'code'], staged: forked, first: true }).choices.map((c) => c.description),
+    ['The session will be forked.', 'The session will be forked. The code will be unchanged.', 'The conversation will be unchanged.'], "the first message's words");
+  const onlyPage = rewinding.choicePage({ modes: ['both', 'code', 'conversation'], staged: { ...none, forks: true } });
+  assert.deepEqual([onlyPage.choices, onlyPage.detail, onlyPage.note, onlyPage.buttons], [[],
+    'This rewinds only the conversation, not your files. It continues in this session. The later messages stay in an archived copy.',
+    { kind: 'said', text: 'No file checkpoint found for this message.' }, [{ label: 'Rewind' }]], 'the conversation alone: no list, its sentence, the program in a grey box');
+  assert.equal(rewinding.choicePage({ modes: ['both', 'code', 'conversation'], staged: { ...none, forks: true }, first: true }).detail,
+    'This rewinds only the conversation, not your files. It continues in a new session.');
+  assert.deepEqual(rewinding.codePage(none), { title: 'Rewind code', detail: '', note: { kind: 'error', text: 'No file checkpoint found for this message.' }, choices: [],
+    buttons: [{ label: 'Rewind', disabled: true }] }, "a code rewind the program refuses: its words in a red box and Rewind greyed out, nothing added");
+  assert.deepEqual(code.detail.split('\n'), ['No file checkpoint found for this message.'], 'and the modal says no more than the program does');
+  assert.deepEqual(rewinding.codePage(CLAUDE_STAGED).buttons, [{ label: 'Rewind' }]);
+  assert.equal(rewinding.codePage(CLAUDE_STAGED, { fork: true }).title, 'Fork and rewind');
 });
 
 /* An engine for the router with the calls a rewind uses, recording them. */

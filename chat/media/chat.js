@@ -2414,7 +2414,19 @@
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
     if (entry.line === 'line') {
-      put(entry.el, String(item.text || item.title || ''));
+      const said = String(item.text || item.title || '');
+      /* The line once a rewind put the code back, as the Claude Code panel's new look draws it: "– Code rewind
+         successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
+      const skipped = /^Code rewind completed/.exec(said);
+      if (NEW_LOOK && item.otherKind === 'codeRewind' && entry.said !== said) {
+        entry.said = said;
+        const words = el('span', 'cr-words');
+        if (skipped) words.append(el('b', null, skipped[0]), document.createTextNode(said.slice(skipped[0].length)));
+        else words.textContent = said;
+        entry.el.replaceChildren(skipped ? icon('warning') : el('span', 'cr-dash', '–'), words);
+        entry.el.classList.add('code-rewind');
+        entry.el.classList.toggle('code-rewind-skipped', !!skipped);
+      } else if (!(NEW_LOOK && item.otherKind === 'codeRewind')) put(entry.el, said);
       entry.el.classList.toggle('failed', item.state === 'error');
       return;
     }
@@ -4446,14 +4458,30 @@
         continue;
       }
       files = null;
-      if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn', line)); continue; }
+      if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
       const p = el('p', 'ask-line');
       const m = ASK_COUNTS.exec(line);
-      if (m) p.append(el('span', 'n-del', m[1]), document.createTextNode(' will be removed and '), el('span', 'n-add', m[2]), document.createTextNode(` will be added${line.slice(m[0].length)}`));
-      else p.textContent = line;
+      if (m) {
+        p.classList.add('ask-code');
+        p.append(el('span', 'n-del', m[1]), document.createTextNode(' will be removed and '), el('span', 'n-add', m[2]), document.createTextNode(` will be added${line.slice(m[0].length)}`));
+      } else p.textContent = line;
       blocks.push(p);
     }
+    for (const b of blocks) if (b.classList.contains('ask-files')) b.classList.add('ask-code');
     return blocks;
+  }
+  /* Shows the lines about the files only while the choice picked takes the code back. */
+  function paintAskChoice(box) {
+    const picked = box.querySelector('.ask-choice.picked');
+    const code = !picked || picked.dataset.code === 'true';
+    for (const b of box.querySelectorAll('.ask-code')) b.hidden = !code;
+  }
+  function pickAskChoice(box, row) {
+    for (const r of box.querySelectorAll('.ask-choice')) {
+      r.classList.toggle('picked', r === row);
+      r.setAttribute('aria-checked', r === row ? 'true' : 'false');
+    }
+    paintAskChoice(box);
   }
   function showAsk(m) {
     if (pageAsk) answerPageAsk('');
@@ -4462,27 +4490,65 @@
     box.setAttribute('aria-label', String(m.title || ''));
     box.append(el('div', 'ask-title', String(m.title || '')));
     if (typeof m.quote === 'string' && m.quote.trim()) box.append(el('div', 'ask-quote', m.quote));
+    /* The choices, one of them picked, as the Claude Code panel's list of what goes back. */
+    const options = (Array.isArray(m.choices) ? m.choices : []).filter((c) => c && typeof c.label === 'string');
+    if (options.length) {
+      const list = el('div', 'ask-choices');
+      list.setAttribute('role', 'radiogroup');
+      options.forEach((c) => {
+        const row = el('div', 'ask-choice');
+        row.setAttribute('role', 'radio');
+        row.tabIndex = 0;
+        row.dataset.label = c.label;
+        row.dataset.code = c.code === true ? 'true' : 'false';
+        const words = el('span', 'ask-words');
+        words.append(el('span', 'ask-label', c.label));
+        if (typeof c.description === 'string' && c.description) words.append(el('span', 'ask-desc', c.description));
+        row.append(el('span', 'ask-radio'), words);
+        row.addEventListener('click', (e) => { e.stopPropagation(); pickAskChoice(box, row); });
+        list.append(row);
+      });
+      box.append(list);
+    }
     box.append(...askDetail(m.detail));
+    if (m.note && typeof m.note.text === 'string' && m.note.text) box.append(el('div', m.note.kind === 'error' ? 'ask-note ask-error' : 'ask-note ask-said', m.note.text));
     const answers = el('div', 'ask-answers');
     const list = [...(Array.isArray(m.buttons) ? m.buttons : []).filter((b) => b && typeof b.label === 'string'), { label: 'Cancel', cancel: true }];
     list.forEach((b, i) => {
-      const row = el('button', i === 0 ? 'ask-answer primary' : 'ask-answer');
+      const row = el('button', i === 0 && !b.disabled ? 'ask-answer primary' : 'ask-answer');
       row.type = 'button';
       row.dataset.key = String(i + 1);
+      row.disabled = b.disabled === true;
       const words = el('span', 'ask-words');
       words.append(el('span', 'ask-label', b.label));
       if (typeof b.description === 'string' && b.description) words.append(el('span', 'ask-desc', b.description));
       row.append(words);
-      row.addEventListener('click', (e) => { e.stopPropagation(); answerPageAsk(b.cancel ? '' : b.label); });
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (row.disabled) return;
+        const picked = box.querySelector('.ask-choice.picked');
+        answerPageAsk(b.cancel ? '' : picked ? picked.dataset.label : b.label);
+      });
       answers.append(row);
     });
     box.append(answers);
     log.before(box);
     pageAsk = { id: m.id, box, answers };
-    answers.firstChild.focus();
+    const first = box.querySelector('.ask-choice');
+    if (first) pickAskChoice(box, box.querySelector(`.ask-choice:nth-child(${Math.max(1, options.findIndex((c) => c.picked) + 1)})`) || first);
+    (answers.querySelector('.ask-answer:not(:disabled)') || answers.lastChild).focus();
   }
   document.addEventListener('keydown', (e) => {
     if (!pageAsk || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const choices = [...pageAsk.box.querySelectorAll('.ask-choice')];
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
+      const at = choices.findIndex((r) => r.classList.contains('picked'));
+      const next = choices[Math.min(choices.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+      e.preventDefault();
+      e.stopPropagation();
+      pickAskChoice(pageAsk.box, next);
+      return;
+    }
     const rows = [...pageAsk.answers.children];
     const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
     const row = n ? rows[n - 1] : e.key === 'Escape' ? rows[rows.length - 1] : e.key === 'Enter' && !P.inTextField(e.target) && !rows.includes(e.target) ? rows[0] : null;
@@ -7509,6 +7575,17 @@
   slashBtn.addEventListener('click', () => {
     if (!input.value) input.value = '/';
     input.focus();
+    /* With words in the box the button still opens the commands, as the Claude Code panel's does (a copy a fork or a
+       rewind opened has the message in its box): a command the page runs leaves the words as they are, and an agent's
+       command goes in front of them. */
+    if (NEW_LOOK && !input.value.startsWith('/')) {
+      const items = slashCommands('');
+      if (!items.length) return;
+      input.setSelectionRange(0, 0);
+      menu = { kind: 'slash', items, index: 0, token: { start: 0, end: 0, query: '' }, moved: false };
+      renderMenu();
+      return;
+    }
     if (input.value.startsWith('/')) input.setSelectionRange(input.value.length, input.value.length);
     saveDraft();
     paintSend();

@@ -1271,18 +1271,24 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Asks on the page rather than in a modal of the window, as the Claude Code panel's new look asks before a rewind: a
-     box at the top of the page with `title`, the message it is about (`quote`), `detail` and `buttons` ([{ label,
-     description? }]), numbered, then Cancel ('ask' { id, title, quote, detail, buttons } out, 'askAnswer' { id, pick }
-     back). Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
+     box at the top of the page with `title`, the message it is about (`quote`), `detail`, the program's words (`note`
+     { kind: 'said' | 'error', text }), a list to pick one of (`choices` [{ label, description?, code?, picked? }]) and
+     `buttons` ([{ label, description?, disabled? }]), numbered, then Cancel ('ask' { id, title, quote, detail, note,
+     choices, buttons } out, 'askAnswer' { id, pick } back). With choices, the first button answers with the choice
+     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
      loaded or not in view), for the caller to ask in a modal. */
-  ask({ title, quote = '', detail = '', buttons = [] } = {}) {
+  ask({ title, quote = '', detail = '', note = null, choices = [], buttons = [] } = {}) {
     const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
+    const options = (Array.isArray(choices) ? choices : []).filter((c) => c && typeof c.label === 'string' && c.label);
     if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
     const id = `a${++this.prefillSeq}`;
+    const can = new Set(options.length ? options.map((c) => c.label) : list.filter((b) => !b.disabled).map((b) => b.label));
     return new Promise((resolve) => {
-      this.prefills.set(id, (pick) => { this.prefills.delete(id); resolve(list.some((b) => b.label === pick) ? pick : undefined); });
+      this.prefills.set(id, (pick) => { this.prefills.delete(id); resolve(can.has(pick) ? pick : undefined); });
       this.post({ type: 'ask', id, title: String(title || ''), quote: String(quote || '').slice(0, 2000), detail: String(detail || ''),
-        buttons: list.map((b) => ({ label: b.label, ...(typeof b.description === 'string' && b.description ? { description: b.description } : {}) })) });
+        ...(note && typeof note.text === 'string' && note.text ? { note: { kind: note.kind === 'error' ? 'error' : 'said', text: note.text } } : {}),
+        choices: options.map((c) => ({ label: c.label, ...(typeof c.description === 'string' && c.description ? { description: c.description } : {}), code: c.code === true, picked: c.picked === true })),
+        buttons: list.map((b) => ({ label: b.label, ...(typeof b.description === 'string' && b.description ? { description: b.description } : {}), ...(b.disabled ? { disabled: true } : {}) })) });
     });
   }
 

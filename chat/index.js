@@ -1092,9 +1092,8 @@ function start(context, log, gate, channel, core) {
     if (target.code === true) {
       const staged = await checkingCode(backend.rewindStage(id, mid, { mode: 'code' }));
       await backend.rewindClear(id).catch((e) => log(`clearing the staged rewind of ${id}: ${(e && e.message) || e}`));
-      const ask = rewinding.codeConfirmation(staged, { fork: true, cwd: cwdOfConversation(id) });
-      if (!ask.button) { await showModal('warning', ask.message, ask.detail); return null; }
-      if ((await askRewind(chat, target, ask.message, ask.detail, [ask.button])) !== ask.button) return null;
+      const ask = rewinding.codeConfirmation(staged, { fork: true, cwd: cwdOfConversation(id), subject: (target && target.text) || '' });
+      if ((await askCode(chat, target, staged, ask, true, cwdOfConversation(id))) !== ask.button || !ask.button) return null;
     }
     const f = await backend.forkBefore(id, mid, target.code === true ? { code: true } : undefined);
     if (f.cwd) folders.set(f.id, f.cwd);
@@ -1144,6 +1143,15 @@ function start(context, log, gate, channel, core) {
     if (told.length > 50) told.shift();
     const show = kind === 'info' ? vscode.window.showInformationMessage : vscode.window.showWarningMessage;
     return Promise.resolve(show.call(vscode.window, message, { modal: true, detail }, ...buttons)).catch(() => undefined);
+  };
+  /* The question of Rewind code to here or Fork session and rewind code (`fork`): on the page (rewind.js codePage),
+     where a staging that cannot put the files back shows the program's words and a greyed Rewind; in a modal of the
+     window otherwise (`ask`, codeConfirmation), one that cannot only saying why. Resolves with the button picked. */
+  const askCode = async (chat, target, staged, ask, fork, cwd) => {
+    const page = rewinding.codePage(staged, { fork, cwd });
+    const asked = chat && typeof chat.ask === 'function' ? await chat.ask({ ...page, quote: (target && target.text) || '' }) : null;
+    if (asked !== null) { told.push(String(ask.message)); if (told.length > 50) told.shift(); return asked; }
+    return ask.button ? showModal('warning', ask.message, ask.detail, ask.button) : showModal(fork ? 'warning' : 'info', ask.message, ask.detail);
   };
   /* A rewind's question, asked as the Claude Code panel's new look asks it: in a box at the top of `chat`'s page that
      quotes the message (ChatPanel ask), `buttons` being labels or { label, description }; in a modal of the window
@@ -1206,33 +1214,43 @@ function start(context, log, gate, channel, core) {
     if (codeMode && !staged) {
       try { staged = await checkingCode(backend.rewindStage(id, mid, { mode: codeMode })); } catch (err) { error = String((err && err.message) || err); }
     }
-    const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd: cwdOfConversation(id) });
+    const first = await firstMessage(id, mid, target);
+    const cwd = cwdOfConversation(id);
+    const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd, subject: (target && target.text) || '', first });
     const clear = () => (staged ? backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`)) : Promise.resolve());
     if (!ask.buttons.length) { await clear(); throw new Error(error || 'Nothing in this conversation can be rewound to here.'); }
     const one = ask.buttons.length === 1;
-    /* On the page each choice is a row with its words under it, which the detail then leaves out. */
-    const onPage = !one && chat && typeof chat.ask === 'function'
-      ? await chat.ask({ title: ask.message, quote: (target && target.text) || '', detail: rewinding.withoutChoices(ask.detail, ask.buttons), buttons: ask.buttons })
-      : null;
+    /* On the page, as the Claude Code panel's new look asks: the choices a list to pick from, then Rewind (choicePage);
+       in a modal of the window where the page cannot ask. */
+    const page = rewinding.choicePage({ modes, staged, error, cwd, first });
+    const onPage = chat && typeof chat.ask === 'function' ? await chat.ask({ ...page, quote: (target && target.text) || '' }) : null;
     if (onPage !== null) told.push(String(ask.message));
-    const pick = onPage !== null ? onPage : one ? await askRewind(chat, target, ask.message, ask.detail, [REWIND])
-      : await showModal('warning', ask.message, ask.detail, ...ask.buttons.map((b) => b.label));
-    const chosen = one ? (pick === REWIND ? ask.buttons[0] : null) : ask.buttons.find((b) => b.label === pick) || null;
+    const pick = onPage !== null ? onPage : await showModal('warning', ask.message, ask.detail, ...(one ? [REWIND] : ask.buttons.map((b) => b.label)));
+    const chosen = one ? (pick === REWIND || (pick && pick === ask.buttons[0].label) ? ask.buttons[0] : null) : ask.buttons.find((b) => b.label === pick) || null;
     if (!chosen) { await clear(); log(`rewind of ${id} cancelled`); return false; }
-    if (staged && chosen.mode !== codeMode && Array.isArray(staged.modes) && staged.modes.includes(chosen.mode)) return rewound(id, e, chat, target, mid, chosen.mode, staged, true);
+    if (staged && chosen.mode !== codeMode && Array.isArray(staged.modes) && staged.modes.includes(chosen.mode)) return rewound(id, e, chat, target, mid, chosen.mode, staged, true, first);
     if (!staged || chosen.mode !== codeMode) {
       await clear();
       staged = await backend.rewindStage(id, mid, { mode: chosen.mode });
     }
-    return rewound(id, e, chat, target, mid, chosen.mode, staged);
+    return rewound(id, e, chat, target, mid, chosen.mode, staged, false, first);
+  }
+  /* Whether `mid` is the first of the user's messages in conversation `id`: by the engine's list (OpenCode's rows carry
+     `id`, Claude Code's `messageId`), else by the place the page gave (`target.ordinal`). */
+  async function firstMessage(id, mid, target) {
+    try {
+      const users = await backend.userMessages(id);
+      if (Array.isArray(users) && users.length && users[0]) return (users[0].id || users[0].messageId) === mid;
+    } catch (_) { /* the page's place below */ }
+    return !!target && Number(target.ordinal) === 0;
   }
 
   /* Rewind code to here: the files go back as they were before the message, once the user has seen which; the
      conversation stays. */
   async function rewindCode(id, e, chat, target, mid) {
     const staged = await checkingCode(backend.rewindStage(id, mid, { mode: 'code' }));
-    const ask = rewinding.codeConfirmation(staged, { cwd: cwdOfConversation(id) });
-    const pick = ask.button ? await askRewind(chat, target, ask.message, ask.detail, [ask.button]) : await showModal('info', ask.message, ask.detail);
+    const ask = rewinding.codeConfirmation(staged, { cwd: cwdOfConversation(id), subject: (target && target.text) || '' });
+    const pick = await askCode(chat, target, staged, ask, false, cwdOfConversation(id));
     if (!ask.button || pick !== ask.button) {
       await backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`));
       return false;
@@ -1246,12 +1264,19 @@ function start(context, log, gate, channel, core) {
      message in the box, and its word on files it left alone (`warning`) shown as a warning, as Claude Code's panel
      shows it; the conversation it went on from, which keeps the later messages, is archived, as the choice's words
      say (src/host/rewind.js). `named` commits in `mode` rather than the mode staged. */
-  async function rewound(id, e, chat, target, mid, mode, staged, named = false) {
+  async function rewound(id, e, chat, target, mid, mode, staged, named = false, first = false) {
     const r = await (named ? backend.rewindCommit(id, { mode }) : backend.rewindCommit(id));
     if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
       if (r.cwd) folders.set(r.id, r.cwd);
       if (mode !== 'code' && target.text) drafts.set(r.id, target.text);
       log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}`);
+      /* From the conversation's first message the Claude Code panel opens the new conversation in a tab of its own and
+         leaves this one as it is, in its tab and in the list. */
+      if (first) {
+        await openSession(r.id, 'tab');
+        if (typeof r.warning === 'string' && r.warning) warn(r.warning);
+        return true;
+      }
       const inSidebar = sidebar.current() === id;
       if ((await openSession(r.id, inSidebar ? 'sidebar' : 'tab')) && !inSidebar) await closeShown(id);
       if (typeof r.warning === 'string' && r.warning) warn(r.warning);

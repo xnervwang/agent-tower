@@ -85,10 +85,11 @@ test('an engine that forks to rewind: the new conversation opens with the messag
   panel.fromPage({ type: 'rewind', itemId: second.id });
   await until(() => opened.length > 1);
   const asked = said('Rewind').ask;
-  assert.deepStrictEqual([asked.quote, asked.buttons], ['Say: second', [
-    { label: 'Code and conversation', description: 'The later messages stay in an archived copy.' },
-    { label: 'Conversation only', description: 'The later messages stay in an archived copy. The code will be unchanged.' },
-    { label: 'Code only', description: 'The conversation will be unchanged.' }]], 'on the page, the message it is about and each choice with its words under it');
+  assert.deepStrictEqual([asked.quote, asked.choices, asked.buttons], ['Say: second', [
+    { label: 'Code and conversation', description: 'The later messages stay in an archived copy.', code: true, picked: true },
+    { label: 'Conversation only', description: 'The later messages stay in an archived copy. The code will be unchanged.', code: false, picked: false },
+    { label: 'Code only', description: 'The conversation will be unchanged.', code: true, picked: false }], [{ label: 'Rewind' }]],
+  'on the page, the message it is about, the choices a list with Code and conversation picked, each with its words, then Rewind');
   assert.match(asked.detail, /^1 line will be removed and 1 line will be added across 1 file:/, 'and the files after them');
   const copy = idOf(opened[1]);
   assert.notStrictEqual(copy, id);

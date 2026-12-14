@@ -23,6 +23,7 @@ const resumeFailed = require('./resume-failed');
 /* The name a tab gets before its conversation has a title; a Codex conversation's is Codex's own tab's. */
 const NO_TITLE = 'New conversation';
 const CODEX_NO_TITLE = 'Codex';
+const CLAUDE_NO_TITLE = 'Claude Code';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const BUSY_PAGE = 'This conversation is open in another VS Code window, which may have lost its connection. '
@@ -171,13 +172,16 @@ class ChatEditorProvider {
         const kept = this.known(id) || tab.uriTitle;
         if (kept) s = { ...s, title: kept };
       }
-      let codex = false;
-      try { codex = !!this.deps.engineOf && this.deps.engineOf(id) === 'codex'; } catch (_) { codex = false; }
+      let engine = '';
+      try { engine = this.deps.engineOf ? String(this.deps.engineOf(id) || '') : ''; } catch (_) { engine = ''; }
+      const codex = engine === 'codex';
       /* A Codex sub-agent's own tab is titled Codex, as Codex's page titles it: the listing that page reads a tab's
          title from leaves sub-agents out. Its page names it on its parent line; the lists keep its title. */
       let sub = false;
       try { sub = codex && !!view && typeof view.parentOf === 'function' && !!view.parentOf(); } catch (_) { sub = false; }
-      const named = (codex && !s.named && s.title === NO_TITLE) || sub ? { ...s, title: CODEX_NO_TITLE } : s;
+      /* A Claude Code conversation without a title yet is "Claude Code" on its tab, as the Claude Code panel's is. */
+      const untitled = !s.named && s.title === NO_TITLE;
+      const named = (codex && untitled) || sub ? { ...s, title: CODEX_NO_TITLE } : engine === 'claude' && untitled ? { ...s, title: CLAUDE_NO_TITLE } : s;
       let label = named.title;
       try { if (this.deps.label) label = this.deps.label(named) || named.title; } catch (_) { label = named.title; }
       if (label && panel.title !== label) panel.title = label;

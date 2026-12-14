@@ -75,15 +75,18 @@ const CHOICES = Object.freeze([
 ]);
 const FORKED = 'The later messages stay in an archived copy.';
 const REMOVED = 'This message and the later ones will be removed.';
-function choiceText(mode, forks) {
+/* On the conversation's first message the Claude Code panel goes on in a new conversation beside this one. */
+const FIRST = 'The session will be forked.';
+function choiceText(mode, forks, first = false) {
   if (mode === 'code') return 'The conversation will be unchanged.';
-  const first = forks ? FORKED : REMOVED;
-  return mode === 'conversation' ? `${first} The code will be unchanged.` : first;
+  const lead = forks ? (first ? FIRST : FORKED) : REMOVED;
+  return mode === 'conversation' ? `${lead} The code will be unchanged.` : lead;
 }
-/* The choices of `modes` (rewindModes()), in Claude Code's order: { mode, label, description }. */
-function choicesOf(modes, { forks = false } = {}) {
+/* The choices of `modes` (rewindModes()), in Claude Code's order: { mode, label, description }. `first` is whether
+   the message is the conversation's first. */
+function choicesOf(modes, { forks = false, first = false } = {}) {
   const want = new Set(Array.isArray(modes) ? modes : []);
-  return CHOICES.filter((c) => want.has(c.mode)).map((c) => ({ ...c, description: choiceText(c.mode, forks) }));
+  return CHOICES.filter((c) => want.has(c.mode)).map((c) => ({ ...c, description: choiceText(c.mode, forks, first) }));
 }
 const touchesCode = (mode) => mode === 'both' || mode === 'code';
 
@@ -129,10 +132,10 @@ function putsBack(staged) {
  * failed or found no file to put back. The program's reason for having no copy of the files (`staged.error`) is said.
  * `subject` is the message rewound to.
  */
-function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subject = '' } = {}) {
+function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subject = '', first = false } = {}) {
   const codeOk = putsBack(staged);
   const can = staged && Array.isArray(staged.modes) ? new Set(staged.modes) : null;
-  const choices = choicesOf(modes, { forks: !!(staged && staged.forks) }).filter((c) => (can ? can.has(c.mode) : !touchesCode(c.mode) || codeOk));
+  const choices = choicesOf(modes, { forks: !!(staged && staged.forks), first }).filter((c) => (can ? can.has(c.mode) : !touchesCode(c.mode) || codeOk));
   const lines = [];
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   for (const c of choices) lines.push(`${c.label}: ${c.description}`);
@@ -160,13 +163,51 @@ function codeConfirmation(staged, { fork = false, cwd = '', subject = '' } = {})
   const lines = [];
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   if (fork) lines.push('A new forked session will be created after rewinding.', '');
-  if (staged && typeof staged.error === 'string' && staged.error) lines.push(staged.error, '');
-  lines.push(...fileLines(staged, cwd));
+  /* Where the program says why it cannot, its words alone, as the Claude Code panel has them. */
+  if (staged && typeof staged.error === 'string' && staged.error) lines.push(staged.error);
+  else lines.push(...fileLines(staged, cwd));
   const can = !!staged && staged.tracked !== false && (fork || putsBack(staged));
   return { message: fork ? 'Fork and rewind' : 'Rewind code', detail: lines.join('\n'), button: can ? (fork ? 'Fork and rewind' : 'Rewind') : '' };
+}
+
+/*
+ * The questions above as a page asks them, the Claude Code panel's new look (ChatPanel ask): { title, detail, note,
+ * choices, buttons }. `detail` is the lines under the quoted message, those about the files marked as such by the page
+ * (its lines with counts, its indented files and its warning); `note` the program's own words, { kind: 'said' } in a
+ * grey box or { kind: 'error' } in a red one; `choices` [{ label, description, code, picked }] a list of which one is
+ * picked; `buttons` [{ label, disabled? }].
+ *
+ * choicePage: the choice of what goes back. The choices are a list, Code and conversation picked first (else
+ * Conversation only); a choice that leaves the code says nothing of the files. With the conversation alone to take back,
+ * no list but the one sentence of the Claude Code panel, how it goes on (a new conversation from the first message, this
+ * one otherwise), and the program's words on the code, if any, in a grey box.
+ */
+const ONLY_CONVERSATION = 'This rewinds only the conversation, not your files. It continues in';
+function choicePage({ modes, staged = null, error = '', cwd = '', first = false } = {}) {
+  const ask = choiceConfirmation({ modes, staged, error, cwd, first });
+  const why = error || (staged && typeof staged.error === 'string' ? staged.error : '');
+  const note = why ? { kind: 'said', text: why } : null;
+  const forks = !!(staged && staged.forks);
+  if (ask.buttons.length === 1 && ask.buttons[0].mode === 'conversation' && forks) {
+    return { title: 'Rewind', detail: `${ONLY_CONVERSATION} ${first ? 'a new session.' : `this session. ${FORKED}`}`, note, choices: [], buttons: [{ label: 'Rewind' }], only: 'conversation' };
+  }
+  const picked = (ask.buttons.find((b) => b.mode === 'both') || ask.buttons.find((b) => b.mode === 'conversation') || ask.buttons[0] || {}).mode;
+  const choices = ask.buttons.map((b) => ({ label: b.label, description: b.description, code: touchesCode(b.mode), picked: b.mode === picked }));
+  return { title: 'Rewind', detail: putsBack(staged) ? fileLines(staged, cwd).join('\n') : '', note, choices, buttons: [{ label: 'Rewind' }] };
+}
+/* codePage: Rewind code to here (`fork` false) or Fork session and rewind code (`fork` true). Where the program cannot
+   put the files back, only its words, in a red box, and the button greyed out. */
+function codePage(staged, { fork = false, cwd = '' } = {}) {
+  const label = fork ? 'Fork and rewind' : 'Rewind';
+  const title = fork ? 'Fork and rewind' : 'Rewind code';
+  const said = staged && typeof staged.error === 'string' ? staged.error : '';
+  if (said) return { title, detail: fork ? 'A new forked session will be created after rewinding.' : '', note: { kind: 'error', text: said }, choices: [], buttons: [{ label, disabled: true }] };
+  const can = !!staged && staged.tracked !== false && (fork || putsBack(staged));
+  const lines = [...(fork ? ['A new forked session will be created after rewinding.', ''] : []), ...fileLines(staged, cwd)];
+  return { title, detail: lines.join('\n'), note: null, choices: [], buttons: [{ label, ...(can ? {} : { disabled: true }) }] };
 }
 
 /* What Claude Code's panel shows while it works out which files a rewind puts back. */
 const CHECKING = 'Checking code changes\u2026';
 
-module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, withoutChoices, codeConfirmation, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };
+module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, withoutChoices, codeConfirmation, choicePage, codePage, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };

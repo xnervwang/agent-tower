@@ -5725,6 +5725,29 @@ body:not([data-agent="Codex"]) .compaction.has-summary.open .compaction-label::a
 body:not([data-agent="Codex"]) .compaction-summary > summary {
   display: none;
 }
+/* The line once a rewind put the code back (chat.js fillOther): a dash before it, or a warning sign where it left
+   files alone, its first words standing out. */
+body:not([data-agent="Codex"]) .notice.code-rewind {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+body:not([data-agent="Codex"]) .notice.code-rewind .cr-dash {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind > .codicon {
+  flex: none;
+  font-size: 13px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind-skipped .cr-words {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .notice.code-rewind-skipped b {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
 /* Going into plan mode is a line with nothing to open (chat.js ownRow). */
 body:not([data-agent="Codex"]) .tool.bare-row > .tool-head {
   cursor: default;
@@ -6040,6 +6063,60 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
   font-size: 14px;
   line-height: 1.4;
   color: var(--vscode-editorWarning-foreground, #cca700);
+}
+/* The choices of what goes back, one picked (chat.js pickAskChoice); the program's words in a grey or a red box. */
+.page-ask .ask-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.page-ask .ask-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.page-ask .ask-choice:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-choice.picked {
+  border-color: var(--vscode-focusBorder);
+  background: var(--at-fill);
+}
+.page-ask .ask-radio {
+  flex: none;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--at-ink-quiet);
+  border-radius: 50%;
+  transform: translateY(2px);
+}
+.page-ask .ask-choice.picked .ask-radio {
+  border: 4px solid var(--vscode-focusBorder);
+}
+.page-ask .ask-note {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.page-ask .ask-said {
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-error {
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.page-ask .ask-answer:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .page-ask .ask-answers {
   display: flex;

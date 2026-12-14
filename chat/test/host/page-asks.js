@@ -6,7 +6,8 @@
 /*
  * Answers the questions the host asks on a fake panel's page (ChatPanel ask, 'ask' out and 'askAnswer' back) as the
  * fake VS Code answers a modal (fake-vscode.js): with the button of the first of `state.answers` whose words are in the
- * title, else Cancel. Each question asked is kept in `state.said` in a modal's shape, { kind: 'warning', message,
+ * title, else Cancel; a question with a list answers with the choice named, or the one picked when a button is named.
+ * Each question asked is kept in `state.said` in a modal's shape, { kind: 'warning', message,
  * buttons }, with `options.detail` and the page's own message (`ask`) kept out of the entry's fields. Returns a function
  * that stops answering.
  */
@@ -21,7 +22,11 @@ function answerPageAsks(panel, state) {
       Object.defineProperty(entry, 'ask', { value: m, enumerable: false });
       state.said.push(entry);
       const hit = state.answers.find(([match]) => String(m.title).includes(match));
-      panel.fromPage({ type: 'askAnswer', id: m.id, pick: hit ? hit[1] : '' });
+      /* With a list to pick from, the page's Rewind answers with the choice picked, as the page does. */
+      const choices = Array.isArray(m.choices) ? m.choices : [];
+      let pick = hit ? hit[1] : '';
+      if (pick && choices.length && !choices.some((c) => c.label === pick)) pick = (choices.find((c) => c.picked) || choices[0]).label;
+      panel.fromPage({ type: 'askAnswer', id: m.id, pick });
     }
   }, 10);
   return () => clearInterval(timer);

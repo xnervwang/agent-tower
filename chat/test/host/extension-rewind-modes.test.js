@@ -117,9 +117,10 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   const asked = control.state.said.length;
   panel.fromPage({ type: 'rewind', itemId: second().id });
   await until(() => control.state.said.length > asked && !readDb().sessions[id].staged);
-  assert.deepStrictEqual([said().message, said().buttons], ['Rewind', ['Code and conversation', 'Conversation only', 'Code only']]);
-  assert.deepStrictEqual(said().ask.buttons.map((b) => b.description), ['This message and the later ones will be removed.',
-    'This message and the later ones will be removed. The code will be unchanged.', 'The conversation will be unchanged.'], "on the page each choice's words go under it");
+  assert.deepStrictEqual([said().message, said().buttons, said().ask.choices.map((c) => c.label)], ['Rewind', ['Rewind'], ['Code and conversation', 'Conversation only', 'Code only']],
+    'on the page the choices are a list to pick from, then Rewind');
+  assert.deepStrictEqual(said().ask.choices.map((c) => c.description), ['This message and the later ones will be removed.',
+    'This message and the later ones will be removed. The code will be unchanged.', 'The conversation will be unchanged.'], "each choice's words under it");
   assert.match(said().options.detail, /^1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().length, readDb().sessions[id].staged], ['new\n', 2, undefined], 'Cancel leaves the files and the messages, and drops the staging');
 
@@ -152,7 +153,8 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   control.state.answers = [['Rewind', 'Rewind']];
   panel.fromPage({ type: 'rewind', itemId: chatItems().find((u) => u.text === 'Say: fourth').id });
   await until(() => chatItems().length === 2);
-  assert.deepStrictEqual([said().buttons, said().options.detail], [['Rewind'], 'Conversation only: This message and the later ones will be removed. The code will be unchanged.']);
+  assert.deepStrictEqual([said().buttons, said().ask.choices.map((c) => [c.label, c.description]), said().options.detail], [['Rewind'],
+    [['Conversation only', 'This message and the later ones will be removed. The code will be unchanged.']], ''], 'the one choice, and no files');
   assert.deepStrictEqual(chatItems().map((u) => u.text), ['Say: first', 'Say: third']);
 
   /* A link among the files: listed as left as it is, left alone, and said in the engine's words. */
