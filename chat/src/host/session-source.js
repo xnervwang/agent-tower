@@ -90,6 +90,8 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   git              optional: src/host/git-info.js, for branches and worktrees
  *   manager          src/host/session-manager.js
  *   ours(id)         whether this extension created the session
+ *   isOpenCode(id)   optional: whether a conversation open here is OpenCode's; the others' (Claude Code's, Codex's) are
+ *                    left to their own sources, also once their tabs close
  *   holder(id)       another window that holds the conversation's lock, or null
  *   locked()         optional: the ids that have a lock file (locks.js), or null; with it the rows ask holder() only for
  *                    those
@@ -278,8 +280,9 @@ function createSessionSource(deps) {
      conversation that closes here before OpenCode's records have it, as a new one does when its first turn runs, is
      listed from that until they do, rather than missing from the list. */
   const lastHere = new Map();
+  const openCodes = (id) => { try { return typeof deps.isOpenCode !== 'function' || deps.isOpenCode(id) === true; } catch (_) { return false; } };
   const noteHere = (id) => {
-    try { if (id && deps.manager.has(id)) { const snap = deps.manager.snapshot(id); if (snap) lastHere.set(id, { s: snap, at: now() }); } } catch (_) { /* not kept */ }
+    try { if (id && openCodes(id) && deps.manager.has(id)) { const snap = deps.manager.snapshot(id); if (snap) lastHere.set(id, { s: snap, at: now() }); } } catch (_) { /* not kept */ }
   };
   /* A record in session-index.js's shape from what the window knew; lastTurnAt says it ran a turn. */
   const recordOfHere = (id, snap) => ({ id, title: snap.named === false || snap.title === 'New conversation' ? '' : String(snap.title || ''), cwd: String(snap.cwd || ''),

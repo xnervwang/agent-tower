@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null } = {}) {
+function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -42,6 +42,7 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     index, elsewhere, manager, git, noted, steward, onPoll, platform, ours: () => false, holder: (id) => { calls.push(['holder', id]); return holders[id] || null; }, otherWindows: async () => far,
     ...(locked ? { locked: () => locked.current } : {}),
     ...(hosted ? { hosted } : {}),
+    ...(isOpenCode ? { isOpenCode } : {}),
     /* chatTabs: { ids, stuck }, the conversations with a chat tab here and those whose tab VS Code does not close. */
     ...(chatTabs ? { tabbed: (id) => chatTabs.ids.has(id),
       closeTabs: async (id) => { calls.push(['closeTabs', id]); if (chatTabs.stuck && chatTabs.stuck.has(id)) return false; chatTabs.ids.delete(id); return true; } } : {}),
@@ -279,6 +280,16 @@ test('with nothing of its own to show, the first reading is waited for', async (
   const { source } = setup({ records: [rec('ses_other')], here: {}, withIds: true, firstRead });
   setTimeout(() => open(), 1800);
   assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_other']);
+});
+
+test('a Claude Code or Codex conversation open here is not listed as OpenCode\'s, open or closed', async () => {
+  const here = { ses_oc: { sessionId: 'ses_oc', title: 'Mine', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 },
+    '01a20000-0000-7000-8000-00000000c0d1': { sessionId: '01a20000-0000-7000-8000-00000000c0d1', title: 'Codex one', named: true, cwd: '/w/p', activity: 'working', lastUserAt: 5, lastActiveAt: 5 } };
+  const { source } = setup({ records: [], here, withIds: true, isOpenCode: (id) => id.startsWith('ses_') });
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_oc']);
+  source.touched('01a20000-0000-7000-8000-00000000c0d1');
+  delete here['01a20000-0000-7000-8000-00000000c0d1'];
+  assert.deepEqual((await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId), ['ses_oc']);
 });
 
 test('a closed conversation not in the records is listed for a quarter of an hour at most', async () => {

@@ -1827,6 +1827,7 @@ function start(context, log, gate, channel, core) {
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
+    isOpenCode: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
