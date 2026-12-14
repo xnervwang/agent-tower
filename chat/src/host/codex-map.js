@@ -49,7 +49,12 @@ function codexMap({ conversation: conv, engine = null } = {}) {
   const mapExtras = {
     engine: stopsCommands || stopsProcesses,
     goal: has(conv, 'goal') ? () => conv.goal() : undefined,
-    wakeups: has(engine, 'wakeups') ? () => (engine.wakeups(id) || []).filter((w) => w && mine(w)) : undefined,
+    /* An engine in the conversation host answers with a promise. */
+    wakeups: has(engine, 'wakeups') ? () => {
+      const own = (l) => (Array.isArray(l) ? l : []).filter((w) => w && mine(w));
+      const r = engine.wakeups(id);
+      return r && typeof r.then === 'function' ? r.then(own) : own(r);
+    } : undefined,
     act(entry, action) {
       if (entry && entry.kind === 'goal' && GOAL_METHODS[action] && has(conv, GOAL_METHODS[action])) return conv[GOAL_METHODS[action]]();
       if (entry && entry.kind === 'wakeup' && action === 'remove') {

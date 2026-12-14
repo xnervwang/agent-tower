@@ -111,3 +111,8 @@ test("changes: the goal's and this conversation's wake-up redraw the map, its le
   assert.deepEqual([goalFns.size, wakes.size(), left.size()], [0, 0, 0]);
   sub.dispose();
 });
+
+test('wake-ups an engine in the conversation host gives as a promise are this conversation\'s too', async () => {
+  const m = codexMap({ conversation: { id: 'thread-a', engine: 'codex' }, engine: { wakeups: async (id) => [{ sessionId: id, prompt: 'Check' }, { sessionId: 'other', prompt: 'No' }] } });
+  assert.deepEqual((await m.mapExtras.wakeups()).map((w) => w.sessionId), ['thread-a']);
+});

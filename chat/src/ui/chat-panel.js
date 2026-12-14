@@ -183,6 +183,9 @@ const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { imageBytes } = require('../host/reply-images');
+/* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
+   change. */
+const MAP_ASK_MS = 5000;
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -452,7 +455,7 @@ class ChatPanel {
       this.subs.push(toOff(this.supervisor.onDidChange(() => this.postSupervisors())));
     }
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
-      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else this.postMap(); })));
+      this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else { this.mapAskedAt = {}; this.postMap(); } })));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -687,7 +690,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let snap;
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
-    const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
+    const extra = (name, fallback) => this.mapExtra(name, fallback);
     const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
@@ -697,6 +700,30 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.mapKey = key;
     this.map = map;
     this.post(map);
+  }
+
+  /* The goal or the wake-ups (`name`) of the map's extras. An engine in the conversation host answers them later: the
+     map then shows what it last said, asks again at most every MAP_ASK_MS or after the extras say they changed, and is
+     drawn again once an answer differs. */
+  mapExtra(name, fallback) {
+    const x = this.mapExtras;
+    if (!this.mapKept) { this.mapKept = {}; this.mapAskedAt = this.mapAskedAt || {}; }
+    const kept = () => (Object.prototype.hasOwnProperty.call(this.mapKept, name) ? this.mapKept[name] : fallback);
+    if (!x || typeof x[name] !== 'function') return fallback;
+    const now = Date.now();
+    if (this.mapAskedAt[name] === -1 || now - (this.mapAskedAt[name] || 0) < MAP_ASK_MS) return kept();
+    let v;
+    try { v = x[name](); } catch (_) { return kept(); }
+    if (!v || typeof v.then !== 'function') { this.mapKept[name] = v == null ? fallback : v; return this.mapKept[name]; }
+    this.mapAskedAt[name] = -1;
+    Promise.resolve(v).then((got) => {
+      this.mapAskedAt[name] = Date.now();
+      if (this.disposed) return;
+      const was = JSON.stringify(kept());
+      this.mapKept[name] = got == null ? fallback : got;
+      if (JSON.stringify(this.mapKept[name]) !== was) this.postMap();
+    }, () => { this.mapAskedAt[name] = Date.now(); });
+    return kept();
   }
 
   stopEntry(key) {
