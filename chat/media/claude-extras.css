@@ -898,11 +898,20 @@ button.cl-skill-state:hover:not(:disabled) {
   width: min(600px, calc(100vw - 32px));
 }
 .cl-dialog-box.cl-hooks-box {
-  width: min(640px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 32px));
 }
+/* The content reaches 8px into the dialog's padding, so that a row's words line up with the title and its highlight
+   reaches past them, as the panel's do. */
 .cl-dialog-box.cl-settings-box .cl-dialog-content, .cl-dialog-box.cl-hooks-box .cl-dialog-content {
+  margin: 0 -8px;
+  padding: 0 8px;
   overflow-x: hidden;
   overflow-y: auto;
+}
+.cl-dialog-box .cl-memory-row, .cl-dialog-box .cl-hook-row {
+  width: calc(100% + 16px);
+  margin-right: -8px;
+  margin-left: -8px;
 }
 /* What a page puts in the title bar, before the close button. */
 .cl-dialog-head-slot {
@@ -1133,7 +1142,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-memory-sep {
   height: 1px;
-  margin: 4px 8px;
+  margin: 4px 0;
   background: var(--at-hairline);
 }
 .cl-memory-empty {
