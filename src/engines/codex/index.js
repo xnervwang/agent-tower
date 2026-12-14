@@ -205,7 +205,8 @@ function modelInfoOf(m) {
  * the reader's time zone and which one. For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
  * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
- * process.platform and process.arch, for finding the program).
+ * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
+ * left running, src/engines/codex/background.js).
  */
 function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(`codex: ${line}`); } catch (_) { /* not logged */ } };

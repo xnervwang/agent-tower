@@ -405,8 +405,8 @@ function createReader(proc, log) {
 
 /*
  * ctx (src/engines/codex/index.js) may also give, for the checks: proc (the /proc folder), now(), timers
- * ({ setInterval, clearInterval }), kill(pid, signal) and wait(ms) for stopDetached(), and leftRowMs (in place of
- * ROW_MS).
+ * ({ setInterval, clearInterval }), kill(pid, signal) and wait(ms) for stopDetached(), leftRowMs (in place of
+ * ROW_MS), and platform (in place of process.platform: without proc, /proc is read only on Linux).
  */
 function create(api) {
   const ctx = api.ctx || {};
@@ -415,7 +415,7 @@ function create(api) {
   const timers = ctx.timers || {};
   const startTimer = timers.setInterval || setInterval;
   const stopTimer = timers.clearInterval || clearInterval;
-  const can = ctx.proc ? true : process.platform === 'linux' && supported(proc);
+  const can = ctx.proc ? true : (ctx.platform || process.platform) === 'linux' && supported(proc);
   const reader = createReader(proc, (line) => api.log(line));
   /* Per conversation id: { found: { detached, codexExec }, seen (key -> detached entry), ends (waiting for a notice),
      toldAt, key (of the last list told), ran (a command ran in its running turn) }. */

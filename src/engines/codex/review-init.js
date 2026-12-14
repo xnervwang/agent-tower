@@ -98,10 +98,17 @@ function inRepository(cwd) {
   return found;
 }
 
-/* Whether /init is offered in folder `cwd`: a folder of a project, not the root or the home folder. */
-const initOffered = (cwd, home = '') => {
+/* Whether /init is offered in folder `cwd`: a folder of a project, not the root or the home folder. On Windows a root is
+   a drive's or a share's, and folders are compared without case: VS Code writes a drive letter in lower case, the
+   system the home folder's in capitals. */
+const initOffered = (cwd, home = '', platform = process.platform) => {
   const c = String(cwd || '');
-  return !!c && c !== '/' && c !== '~' && (!home || path.resolve(c) !== path.resolve(home));
+  if (!c || c === '/' || c === '~') return false;
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const key = (d) => (platform === 'win32' ? P.resolve(d).toLowerCase() : P.resolve(d));
+  const at = P.resolve(c);
+  if (P.parse(at).root === at) return false;
+  return !home || key(c) !== key(home);
 };
 
 /* Whether `cwd` already has an AGENTS.md, which /init then leaves alone. */
