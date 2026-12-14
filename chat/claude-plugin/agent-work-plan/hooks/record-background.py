@@ -8,7 +8,8 @@
 
 From 2.1.326 the Stop and SubagentStop hooks get background_tasks, the work registered in the session that is running or
 waiting to run (background commands, subagents, monitors, workflows), and session_crons, the timers that will wake it.
-This keeps both in <session id>.tasks beside the plan, with the time and the claude process's pid, and removes the file
+This keeps both in <session id>.tasks beside the plan, with the time, the claude process's pid and the pid domain it
+belongs to (proc_alive.pid_domain(); machines sharing a home folder share this file), and removes the file
 when both are empty. Work that ends wakes the conversation, and that turn's Stop writes the file again, so it stays
 current while the process runs.
 A build that does not send the fields leaves no file.
@@ -65,9 +66,15 @@ def record():
         return
     pid = os.environ.get("CLAUDE_PID", "")
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        from proc_alive import pid_domain
+        domain = pid_domain()
+    except ImportError:
+        domain = ""
     write_quietly(path, json.dumps({
         "at": int(time.time() * 1000),
         "pid": int(pid) if pid.isdigit() else None,
+        "domain": domain,
         "event": clip(payload.get("hook_event_name")),
         "tasks": tasks,
         "crons": crons,

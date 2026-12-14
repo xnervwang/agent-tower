@@ -35,7 +35,7 @@ import time
 from plan_common import (OPEN_STATES, STEWARD_NOTICES, TITLE_EVERY, children, listed, model_choice, model_name, open_tail,
                          read_model, read_title, utc_minute)
 from messaging import is_message
-from proc_alive import alive
+from proc_alive import alive, claude_record_elsewhere
 import agent_states
 import steward_table
 
@@ -61,7 +61,8 @@ def claude_dir():
 
 
 def records_of(sid):
-    """Claude Code's session records for `sid` that name a process, as (pid, status, cwd)."""
+    """Claude Code's session records for `sid` that name a process, as (pid, status, cwd, elsewhere), `elsewhere` true
+    for a record another machine sharing this home folder wrote (its pidDomain), whose pid cannot be checked here."""
     out = []
     for path in glob.glob(os.path.join(claude_dir(), "sessions", "*.json")):
         try:
@@ -70,14 +71,16 @@ def records_of(sid):
         except (OSError, ValueError):
             continue
         if isinstance(rec, dict) and str(rec.get("sessionId") or "").lower() == sid and isinstance(rec.get("pid"), int):
-            out.append((rec["pid"], rec.get("status"), rec.get("cwd") if isinstance(rec.get("cwd"), str) else ""))
+            out.append((rec["pid"], rec.get("status"), rec.get("cwd") if isinstance(rec.get("cwd"), str) else "",
+                        claude_record_elsewhere(rec.get("pidDomain"))))
     return out
 
 
 def state_of(sid, records=None):
-    """`records` is records_of(sid) when the caller has read it."""
-    found = [STATE_WORDS.get(status, "running") for pid, status, _ in (records_of(sid) if records is None else records)
-             if alive(pid)]
+    """`records` is records_of(sid) when the caller has read it. Another machine's record counts as running, in the
+    state it gives."""
+    found = [STATE_WORDS.get(status, "running") for pid, status, _, away in (records_of(sid) if records is None else records)
+             if away or alive(pid)]
     if not found:
         return "not running"
     return next((w for w in found if w != "idle"), "idle")
@@ -359,7 +362,7 @@ def peek(caller, key, said=False, data=None):
     if steward_table.is_other(k):
         return "\n".join(other_lines(k, directory, said))
     records = records_of(k)
-    path = transcript(k, [cwd for _, _, cwd in records])
+    path = transcript(k, [cwd for _, _, cwd, _ in records])
     if said:
         return "\n".join(said_lines(user_said(path) if path else []))
     table = steward_table.read(directory)

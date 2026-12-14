@@ -157,7 +157,9 @@ def _read_json(path):
 
 def taker_runs(home=None, now=None):
     """Whether something that takes requests runs here: an Agent Tower window, whose attention file was rewritten in
-    the last ATTENTION_STALE seconds, or Agent Tower's conversation host, whose record names a live process."""
+    the last ATTENTION_STALE seconds, or Agent Tower's conversation host, whose record names a live process. A host
+    record with the pid domain of another machine sharing this home folder (its "domain") names a process that cannot
+    be checked here, and that host is not one that runs here."""
     base = home or shared_home()
     now_ms = (time.time() if now is None else now) * 1000
     folder = os.path.join(base, ATTENTION_DIR)
@@ -175,10 +177,10 @@ def taker_runs(home=None, now=None):
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
     try:
-        from proc_alive import alive
+        from proc_alive import alive, here
     except ImportError:
         return False
-    return alive(pid)
+    return here(host.get("domain")) and alive(pid)
 
 
 def _answer(path):

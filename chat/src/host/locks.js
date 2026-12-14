@@ -18,11 +18,21 @@
  *
  * A lock also names its holder's VS Code window (windowToken), so that a window reloaded while its old extension host
  * lives on (ownWindow) can take its conversations back without asking.
+ *
+ * Machines that share a home folder (a home on NFS) share this folder, and a pid names a process only on the machine
+ * that wrote it. So a lock, a request and an answer also carry the holder's pid domain (src/engines/claude/machine.js),
+ * and only a record of this domain, or one without a domain as earlier builds wrote them, is checked by its pid and
+ * the boot time here. A lock of another machine counts as live: nothing here can tell that its process is gone, so it
+ * is not taken without asking, and a holder that does not answer is taken over only by force. A record of another
+ * machine is never this process's own, whatever its pid. A file another machine writes raises no file event here, so a
+ * holder also looks for requests every HOLDER_POLL_MS and answers those of another machine; this machine's still come
+ * by the watch. How soon it sees one depends on how long the NFS client caches the folder.
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pidDomain } = require('../../../src/engines/claude/machine');
 
 /* os.uptime() has whole seconds and the clock can be stepped, so a lock this close to the boot still counts. */
 const BOOT_SLACK_MS = 120000;
@@ -56,7 +66,7 @@ function windowToken(memo, key) {
   return token;
 }
 
-function createLocks({ dir, pid = process.pid, window = '', alive = processAlive, booted = bootTime, now = Date.now, watch = fs.watch, log } = {}) {
+function createLocks({ dir, pid = process.pid, domain = pidDomain(), window = '', alive = processAlive, booted = bootTime, now = Date.now, watch = fs.watch, log } = {}) {
   if (!dir) throw new Error('createLocks needs a dir');
   const note = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
   const held = new Set();
@@ -68,40 +78,48 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     } catch (_) { return null; }
   };
   const read = (id) => readJson(file(id));
+  const unique = () => `${pid}.${now()}.${crypto.randomBytes(4).toString('hex')}`;
   const writeWhole = (p, rec) => {
-    const tmp = path.join(dir, `.${path.basename(p)}.${pid}.${now()}.tmp`);
+    const tmp = path.join(dir, `.${path.basename(p)}.${unique()}.tmp`);
     fs.writeFileSync(tmp, JSON.stringify(rec));
     fs.renameSync(tmp, p);
   };
   const unlink = (p) => { try { fs.unlinkSync(p); } catch (_) { /* gone */ } };
-  const othersLive = (rec) => !!rec && rec.pid !== pid && alive(rec.pid) && !(Number(rec.at) < booted() - BOOT_SLACK_MS);
+  /* Whether a record's pid domain `d` is another machine's; a record without one is checked here, as before. */
+  const away = (d) => d !== undefined && d !== null && d !== '' && String(d) !== domain;
+  /* Whether `rec` names this process: its pid, written on this machine. */
+  const mine = (rec) => !!rec && rec.pid === pid && !away(rec.domain);
+  const othersLive = (rec) => !!rec && !mine(rec) && (away(rec.domain) || (alive(rec.pid) && !(Number(rec.at) < booted() - BOOT_SLACK_MS)));
 
   let onTakeover = null;
   let watcher = null;
   const answering = new Set();
 
-  async function answer(id) {
+  /* Answers the request to take over `id`, or with `awayOnly` only one another machine wrote. */
+  async function answer(id, { awayOnly = false } = {}) {
     if (answering.has(id) || !held.has(id)) return;
     const req = readJson(path.join(dir, `${id}${TAKEOVER}`));
-    if (!req || req.pid === pid || !(now() - Number(req.at) < REQUEST_TTL_MS)) return;
+    if (!req || mine(req) || !(now() - Number(req.at) < REQUEST_TTL_MS) || (awayOnly && !away(req.domain))) return;
     answering.add(id);
     try {
-      note(`process ${req.pid} asks to take over ${id}`);
+      note(`process ${req.pid}${away(req.domain) ? ` on ${req.host || 'another machine'}` : ''} asks to take over ${id}`);
       try { if (onTakeover) await onTakeover(id, req); } catch (e) { note(`stopping ${id} for the takeover failed: ${(e && e.message) || e}`); }
       release(id);
-      try { writeWhole(path.join(dir, `${id}${LETGO}`), { pid, for: req.pid, at: now() }); } catch (e) { note(`replying to the takeover request for ${id} failed: ${e.message}`); }
+      try { writeWhole(path.join(dir, `${id}${LETGO}`), { pid, domain, for: req.pid, ...(typeof req.domain === 'string' ? { forDomain: req.domain } : {}), at: now() }); } catch (e) { note(`replying to the takeover request for ${id} failed: ${e.message}`); }
     } finally {
       answering.delete(id);
     }
   }
 
   const answerAll = () => { for (const id of [...held]) answer(id); };
+  const answerAway = () => { for (const id of [...held]) answer(id, { awayOnly: true }); };
   /* Without a watch on the folder (fs.watch fails once the user's inotify instances run out, as with many VS Code
      windows open on Linux, or the watch reports an error), the requests are looked for every HOLDER_POLL_MS instead,
      well within the time an asker waits. */
   let poller = null;
   function startPolling() {
     if (poller || !held.size) return;
+    stopAwayPolling();
     poller = setInterval(answerAll, HOLDER_POLL_MS);
     if (typeof poller.unref === 'function') poller.unref();
   }
@@ -109,7 +127,19 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     if (poller) clearInterval(poller);
     poller = null;
   }
+  /* While the folder is watched, another machine's requests are still looked for on a timer. */
+  let awayPoller = null;
+  function startAwayPolling() {
+    if (awayPoller || poller || !held.size) return;
+    awayPoller = setInterval(answerAway, HOLDER_POLL_MS);
+    if (typeof awayPoller.unref === 'function') awayPoller.unref();
+  }
+  function stopAwayPolling() {
+    if (awayPoller) clearInterval(awayPoller);
+    awayPoller = null;
+  }
   function syncWatcher() {
+    if (held.size && watcher && !poller) startAwayPolling();
     if (held.size && !watcher && !poller) {
       try {
         watcher = watch(dir, answerAll);
@@ -119,8 +149,8 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
         note(`watching ${dir} failed: ${e.message}`);
         watcher = null;
       }
-      if (!watcher) startPolling();
-    } else if (!held.size) { closeWatcher(); stopPolling(); }
+      if (!watcher) startPolling(); else startAwayPolling();
+    } else if (!held.size) { closeWatcher(); stopPolling(); stopAwayPolling(); }
   }
   function closeWatcher() {
     const w = watcher;
@@ -134,8 +164,8 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
    */
   function acquire(id, { force = false } = {}) {
     fs.mkdirSync(dir, { recursive: true });
-    const tmp = path.join(dir, `.${id}.${pid}.${now()}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify({ pid, at: now(), host: os.hostname(), ...(window ? { window } : {}) }));
+    const tmp = path.join(dir, `.${id}.${unique()}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify({ pid, domain, at: now(), host: os.hostname(), ...(window ? { window } : {}) }));
     try {
       for (let i = 0; i < 3; i++) {
         try {
@@ -147,7 +177,7 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
           if (!e || e.code !== 'EEXIST') return { ok: false, pid: 0, error: String((e && e.message) || e) };
         }
         const rec = read(id);
-        if (rec && rec.pid === pid) { held.add(id); syncWatcher(); return { ok: true }; }
+        if (mine(rec)) { held.add(id); syncWatcher(); return { ok: true }; }
         if (othersLive(rec) && !force) return { ok: false, pid: rec.pid };
         unlink(file(id));
       }
@@ -173,17 +203,20 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
   function ownWindow(id) {
     if (!window) return false;
     const rec = read(id);
-    return othersLive(rec) && rec.window === window && rec.host === os.hostname();
+    return othersLive(rec) && !away(rec.domain) && rec.window === window && rec.host === os.hostname();
   }
 
   function release(id) {
     held.delete(id);
     const rec = read(id);
-    if (rec && rec.pid === pid) unlink(file(id));
+    if (mine(rec)) unlink(file(id));
     syncWatcher();
   }
 
   function releaseAll() { for (const id of [...held]) release(id); }
+
+  /* Whether the answer `ans` is to this process's request: by its pid, and by its domain when the holder names one. */
+  const forMe = (ans) => !!ans && ans.for === pid && !away(ans.forDomain);
 
   /*
    * Waits at most `timeoutMs`. Resolves 'free' (nobody else held it), 'released' (the holder let go, or went away)
@@ -196,7 +229,7 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     const reqFile = path.join(dir, `${id}${TAKEOVER}`);
     const letgoFile = path.join(dir, `${id}${LETGO}`);
     unlink(letgoFile);
-    writeWhole(reqFile, { pid, at: now(), host: os.hostname() });
+    writeWhole(reqFile, { pid, domain, at: now(), host: os.hostname() });
     return new Promise((resolve) => {
       let w = null;
       let timer = null;
@@ -209,14 +242,14 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
         if (poll) clearInterval(poll);
         try { if (w) w.close(); } catch (_) { /* closed */ }
         const req = readJson(reqFile);
-        if (req && req.pid === pid) unlink(reqFile);
+        if (mine(req)) unlink(reqFile);
         const ans = readJson(letgoFile);
-        if (ans && ans.for === pid) unlink(letgoFile);
+        if (forMe(ans)) unlink(letgoFile);
         resolve(outcome);
       };
       const check = () => {
         const ans = readJson(letgoFile);
-        if (ans && ans.for === pid) return finish('released');
+        if (forMe(ans)) return finish('released');
         if (holder(id) !== first) return finish('released');
         return undefined;
       };
@@ -226,7 +259,7 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
       poll = setInterval(() => {
         check();
         if (settled || ++ticks % 4) return;
-        try { writeWhole(reqFile, { pid, at: now(), host: os.hostname() }); } catch (_) { /* written again on the next round */ }
+        try { writeWhole(reqFile, { pid, domain, at: now(), host: os.hostname() }); } catch (_) { /* written again on the next round */ }
       }, POLL_MS);
       check();
     });
@@ -244,7 +277,7 @@ function createLocks({ dir, pid = process.pid, window = '', alive = processAlive
     onTakeover(fn) { onTakeover = typeof fn === 'function' ? fn : null; },
     held: () => [...held],
     file,
-    dispose() { closeWatcher(); stopPolling(); },
+    dispose() { closeWatcher(); stopPolling(); stopAwayPolling(); },
   };
 }
 

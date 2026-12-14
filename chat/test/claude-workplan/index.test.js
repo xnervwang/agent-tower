@@ -58,22 +58,35 @@ process.exit(3);
   return { file, calls: () => (read(log) || '').split('\n').filter(Boolean) };
 }
 
-test('the staged plugin is fitted to the Python found: as it ships for python3, else every hook as the executable and its arguments', () => {
-  const home = tmp();
-  const plain = cw.stage({ home, python: { launcher: ['python3'], executable: '/usr/bin/python3' } });
-  const again = cw.stage({ home, python: { launcher: ['python3'], executable: '/usr/bin/python3' } });
+test('the staged plugin is fitted to the platform: on Linux and macOS every hook runs run-python.sh; on Windows as it ships for python3, else every hook as the executable and its arguments', () => {
+  const py3 = { launcher: ['python3'], executable: '/usr/bin/python3' };
   const hooks = (h) => Object.values(json(path.join(cw.marketDir(h), cw.PLUGIN, 'hooks', 'hooks.json')).hooks).flat().flatMap((g) => g.hooks);
-  const shipped = hooks(home);
+  const posix = tmp();
+  const plain = cw.stage({ home: posix, python: py3, platform: 'linux' });
+  const again = cw.stage({ home: posix, python: py3, platform: 'linux' });
+  const launched = hooks(posix);
   assert.deepEqual([plain.changed, again.changed], [true, false]);
+  assert.ok(launched.length > 5 && launched.every((h) => /^\/bin\/sh "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/run-python\.sh" "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
+    'every hook is run-python.sh with its script and the plugin data folder');
+  assert.ok(fs.existsSync(path.join(cw.marketDir(posix), cw.PLUGIN, 'hooks', cw.RUN_PYTHON)) && !fs.existsSync(path.join(cw.marketDir(posix), cw.PLUGIN, 'hooks', 'launcher.json')));
+  assert.match(read(path.join(cw.marketDir(posix), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')), /run with `python3`\./);
+  const bare = tmp();
+  cw.stage({ home: bare, python: null, platform: 'linux' });
+  assert.deepEqual([json(path.join(cw.marketDir(bare), cw.PLUGIN, 'hooks', 'hooks.json')), fs.existsSync(path.join(cw.marketDir(bare), cw.PLUGIN, 'skills'))],
+    [{ hooks: {} }, false], 'with no Python here and none on record for another machine, no hooks and no skills');
+
+  const home = tmp();
+  cw.stage({ home, python: py3, platform: 'win32' });
+  const shipped = hooks(home);
   assert.ok(shipped.length > 5 && shipped.every((h) => /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[\w-]+\.py" "\$\{CLAUDE_PLUGIN_DATA\}"$/.test(h.command)),
-    'every hook is python3 with its script and the plugin data folder');
-  const other = cw.stage({ home, python: { launcher: ['py', '-3'], executable: 'C:/Py/python.exe' } });
+    'on Windows with python3, every hook is python3 with its script and the plugin data folder');
+  const other = cw.stage({ home, python: { launcher: ['py', '-3'], executable: 'C:/Py/python.exe' }, platform: 'win32' });
   const fitted = hooks(home);
   assert.equal(other.changed, true);
   assert.ok(fitted.every((h) => h.command === 'C:/Py/python.exe' && h.args.length === 2 && /\/hooks\/[\w-]+\.py$/.test(h.args[0])));
   assert.deepEqual(json(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'launcher.json')), { row: ['py', '-3'] });
   assert.match(read(path.join(cw.marketDir(home), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')), /run with `py -3`\./);
-  cw.stage({ home, python: null });
+  cw.stage({ home, python: null, platform: 'win32' });
   assert.deepEqual([json(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'hooks.json')), fs.existsSync(path.join(cw.marketDir(home), cw.PLUGIN, 'skills'))],
     [{ hooks: {} }, false], 'with no Python, no hooks and no skills');
   assert.deepEqual(json(path.join(cw.marketDir(home), '.claude-plugin', 'marketplace.json')).name, cw.MARKETPLACE);
