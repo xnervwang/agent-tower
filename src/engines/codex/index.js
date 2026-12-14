@@ -36,6 +36,7 @@ const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
+const { createMissingCwd } = require('./missing-cwd');
 const FEATURES = require('./features');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
@@ -496,6 +497,8 @@ function createEngine(ctx = {}) {
      marks a fork it has just made; one opened anew elsewhere, or after the engine restarts, is not marked. */
   const madeForks = new Set();
   const noteFork = (id, model) => { if (!id) return; madeForks.add(String(id)); noteModel(id, model); };
+  /* The conversations whose working folder is gone (missing-cwd.js). */
+  const missing = createMissingCwd({ log, home: ctx.home || os.homedir() });
 
   function wrap(s, channelName, thread, extra = {}) {
     const conv = createConversation({
@@ -526,6 +529,8 @@ function createEngine(ctx = {}) {
          or 'steer'. */
       followUp: () => { try { return String((typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).followUpQueueMode) || ''); } catch (_) { return ''; } },
       collaborationModes: () => (conv && conv._server && conv._server._collabList) || s._collabList || [],
+      /* The folder a turn/start carries, when the conversation's own is gone (missing-cwd.js). */
+      turnCwd: (cwd) => missing.beforeTurn(conv, cwd),
       collaborationMode: extra.collaborationMode || null,
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       windowFrom: (reported) => { const w = windows(); return w && w.from ? w.from(conv, reported) : null; },
@@ -564,6 +569,7 @@ function createEngine(ctx = {}) {
       },
       onDispose: (tid) => {
         open.delete(tid);
+        missing.forget(tid);
         conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
       },
     });
@@ -724,10 +730,16 @@ function createEngine(ctx = {}) {
     /*
      * A conversation whose holder is letting it go (the app-server of this window before a reload, or of a window that
      * closed it) is waited for. Without a lock list to read, one no host record explains is refused at the app-server's
-     * first refusal: its holder is as likely the terminal interface as a window that went away.
+     * first refusal: its holder is as likely the terminal interface as a window that went away. opts.folders, the
+     * folders of the window that opens it, are where one whose own folder is gone goes on (missing-cwd.js), also when
+     * it is already open here with none to go on in.
      */
     async session(id, opts = {}) {
-      if (open.has(id)) return open.get(id);
+      if (open.has(id)) {
+        const conv = open.get(id);
+        await missing.reopened(conv, opts.folders).catch((e) => log(`the folder of ${id}: ${e.message}`));
+        return conv;
+      }
       const channel = pick(ownChannelHolding(id) || opts.channel);
       const s = await server(channel.name);
       const kept = await stillUnsent(id, s);
@@ -763,7 +775,11 @@ function createEngine(ctx = {}) {
       await Promise.all(each('beforeOpen', s, r.thread));
       opening.delete(id);
       /* Its name from Codex's session index when Codex's database row has none (src/engines/codex/items.js). */
-      return wrap(s, channel.name, named(r.thread, codexHomeOf(s)), { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
+      const thread = named(r.thread, codexHomeOf(s));
+      await missing.opened(s, id, thread, { folders: opts.folders, codexHome: codexHomeOf(s) });
+      const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null });
+      missing.attach(conv);
+      return conv;
     },
     async runningElsewhere(id) {
       if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
