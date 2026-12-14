@@ -1361,8 +1361,10 @@ function start(context, log, gate, channel, core) {
       if (typeof r.warning === 'string' && r.warning) warn(r.warning);
       const agent = engineAgents.AGENTS.find((a) => a.engine === backend.engineOf(id));
       /* The copy takes the place of the original in the session list as well, as in Claude Code's panel: its group,
-         and its pin and title colour (src/session-list.js takePlace), before the original is archived. */
-      require('../src/session-list').takePlace(agent ? agent.id : ap.ID, id, r.id);
+         and its pin and title colour (src/host.js takePlace), before the original is archived. */
+      if (core && typeof core.takePlace === 'function') {
+        try { await core.takePlace({ sourceId: agent ? agent.id : ap.ID, fromId: id, toId: r.id }); } catch (_) { /* the copy keeps its own place */ }
+      }
       const kept = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
       log(`the conversation ${id} the rewind went on from: ${kept.outcome}${kept.reason ? ` (${kept.reason})` : ''}`);
       return true;
@@ -1952,7 +1954,9 @@ function start(context, log, gate, channel, core) {
   const tabRecord = createTabRecord({
     file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
-      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
+      /* By the conversation's title where this window knows it: a tab keeps the resource it opened with once its page has
+         had a turn (retitleTab), which names a new conversation New conversation. */
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),

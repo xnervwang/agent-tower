@@ -30,17 +30,16 @@ process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_REWIND = 'both,conversation,code,forks';
 const { BUSY } = require('./fork-copy-backend');
 const extension = require('../../index');
-const sessionList = require(path.join(ROOT, '..', 'src', 'session-list.js'));
 test.after(() => extension.deactivate());
 
 /* What the session list and Agent Tower were told, in order. */
 const told = [];
-sessionList.takePlace = (sourceId, fromId, toId) => told.push(['takePlace', sourceId, fromId, toId]);
 const core = {
   version: '1.27.0',
   features: ['archive'],
   sources: [],
   registerSource(s) { core.sources.push(s); return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; },
+  async takePlace({ sourceId, fromId, toId }) { told.push(['takePlace', sourceId, fromId, toId]); return true; },
   async archive({ sourceId, sessionIds }) { told.push(['archive', sourceId, ...sessionIds]); return sessionIds.map((sessionId) => ({ sessionId, outcome: 'archived' })); },
 };
 const memo = new Map();
