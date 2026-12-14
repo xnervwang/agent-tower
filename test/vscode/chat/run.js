@@ -1327,13 +1327,21 @@ async function main() {
               const c = ((await ext('return api.test.conversations();')) || []).find((x) => x.sessionId === sessionId);
               /* Recorded only after the parent's own turn is over: the turn that matters is the one OpenCode starts after it. */
               if (c && (await figures()) > beforeSub) activities.add(c.activity);
-              /* The agent map's card, read without opening the dialog, which would cover the permission buttons. */
+              /* The agent map's card, and the Stop agent in the details a click on it shows, read without opening the
+                 dialog, which would cover the permission buttons. */
               if (!subCard) {
                 subCard = await chat.evaluate(() => {
-                  const it = document.querySelector('#background .map-agents .map-item');
-                  const stop = it && it.querySelector('.map-stop');
-                  return it && stop ? { text: it.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
+                  const card = document.querySelector('#background .map-agents .map-card[data-detail]');
+                  if (!card) return null;
+                  const text = card.textContent.replace(/\u00a0/g, ' ');
+                  const onCard = !!document.querySelector('#background .map-agents .map-stop');
+                  card.click();
+                  const stop = document.querySelector('#background .map-sub .map-stop');
+                  const got = stop ? { text, onCard, label: stop.textContent, off: stop.getAttribute('aria-disabled') === 'true', why: stop.title,
                     pill: document.querySelector('#background > summary').textContent } : null;
+                  const back = document.querySelector('#background .map-back');
+                  if (back) back.click();
+                  return got;
                 });
               }
               if (!runningShot && await chat.$('#log .tool .child.state-running')) {
@@ -1359,8 +1367,9 @@ async function main() {
             /* A turn that starts when background work ends counts as the user's, so Agent Tower announces its reply. */
             const told = await ext('return (await api.test.source.listConversations()).find((c) => c.sessionId === arg) || null;', sessionId);
             check(!!told && told.lastTurnByUser !== false, 'the source does not list this conversation with lastTurnByUser false', told);
-            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && subCard.off && /cannot stop one subagent on its own/.test(subCard.why),
-              'while it ran, the agent map\'s card for the subagent showed its start time, and its Stop was greyed out with the reason', subCard);
+            check(!!subCard && /\bsubagent\b/.test(subCard.pill) && /started /.test(subCard.text) && !subCard.onCard && subCard.label === 'Stop agent' && subCard.off
+              && /cannot stop one subagent on its own/.test(subCard.why),
+              'while it ran, the agent map\'s card for the subagent showed its start time and no Stop, and the Stop agent in its details was greyed out with the reason', subCard);
             let kinds = {};
             if (!real) kinds = gapCi.fakeParents(p.agentHome);
             else try { kinds = JSON.parse(fs.readFileSync(path.join(p.agentHome, 'opencode-sessions.json'), 'utf8')).parents || {}; } catch (_) { /* none */ }
