@@ -1089,7 +1089,8 @@ function create(host, opts = {}) {
   /* deliver() calls waiting for their outcome. */
   const deliveries = new Set();
   const answerPollMs = Number.isFinite(opts.answerPollMs) ? opts.answerPollMs : ANSWER_POLL_MS;
-  const delivery = answers.throughSources((id) => registry.get(id));
+  const delivery = answers.throughSources((id) => registry.get(id),
+    { typed: (text) => require('./supervisors/typed').noteTyped(path.join(opts.home || sharedHome(), 'supervisors'), text) });
   const pumpSoon = () => {
     if (answersSoon || !courier) return;
     answersSoon = setTimeout(() => {

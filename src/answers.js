@@ -257,8 +257,10 @@ class Courier {
   }
 }
 
-/* canShow and hand for a Courier, through the registered sources. `find(sourceId)` gives the source or null. */
-function throughSources(find) {
+/* canShow and hand for a Courier, through the registered sources. `find(sourceId)` gives the source or null; `typed(text)`,
+   optional, is told of each text before a source is handed it, as a text the user of that conversation did not type
+   (src/supervisors/typed.js). */
+function throughSources(find, { typed = null } = {}) {
   return {
     canShow: (sessionId, sourceId) => {
       const s = find(sourceId);
@@ -275,6 +277,7 @@ function throughSources(find) {
         Promise.resolve().then(() => report({ outcome: 'notReceived', reason }));
         return true;
       }
+      try { if (typeof typed === 'function') typed(answer.text); } catch (_) { /* a supervisor's request after it is then not refused for it */ }
       Promise.resolve().then(() => deliver.call(s, answer.sessionId, answer.text, { deliveryId: answer.id }))
         .then((r) => report(normalize(r)), () => report({ outcome: 'uncertain' }));
       return true;

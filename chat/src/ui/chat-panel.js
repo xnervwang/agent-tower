@@ -865,6 +865,16 @@ ${hl}<script src="${media('kit.js')}"></script>
       (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
 
+  /* A supervisor changed the conversation's model (`model`, a ModelInfo) or its effort alone (null) from outside the
+     tab: the model pill and the options show them at once, as after a pick in the tab. */
+  modelChanged(model) {
+    if (this.disposed) return;
+    if (model && model.id) this.dispatch({ type: 'ui.model', model });
+    this.options = this.readOptions();
+    this.postOptions();
+    if (this.ready) this.postModels();
+  }
+
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
     if (this.disposed || (this.state.model && this.state.model.id)) return;
