@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Tests for how a Codex conversation's goal is set from the chat page and the questions Codex's own page asks about it:
- * goal mode in the box (/goal), the objective sent as the goal (with /goal <objective> first in a conversation with no
- * message yet), Replace current goal? when it works toward another, Resume paused goal? on opening one whose goal is
- * paused, a complete goal cleared, and Sent as goal under a message that set one. The goals are made up in Codex's
- * shape.
+ * goal mode in the box (/goal), the objective set as the goal with no message of its own (the engine gives the
+ * objective as the user's message marked as a goal), Replace current goal? when it works toward another, Resume paused
+ * goal? on opening one whose goal is paused, a complete goal cleared, and Sent as goal under the message marked as a
+ * goal. The goals are made up in Codex's shape.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,15 +44,16 @@ function setup(goal, answers = {}) {
 }
 const goal = (status, objective = 'Make every test pass') => ({ status, objective, actions: [] });
 
-test('in a conversation with no message yet the goal goes as /goal <objective> first, then is set active', async () => {
+test('in a conversation with no message yet the goal is set active and no message is sent for it', async () => {
   const { panel, conv, chat } = setup(null);
   try {
     panel.fromPage({ type: 'ready' });
     await settle();
     assert.equal(panel.posted.filter((m) => m.type === 'caps').pop().goal, true);
     panel.fromPage({ type: 'setGoal', objective: 'Ship the parser' });
-    await until(() => conv.calls.length >= 2);
-    assert.deepEqual(conv.calls, [['send', '/goal Ship the parser'], ['setGoal', { objective: 'Ship the parser', status: 'active' }]]);
+    await until(() => conv.calls.length >= 1);
+    await settle();
+    assert.deepEqual(conv.calls, [['setGoal', { objective: 'Ship the parser', status: 'active' }]]);
   } finally { chat.dispose(); }
 });
 
@@ -102,13 +103,13 @@ test('opening a conversation whose goal is paused asks Resume paused goal? once;
 
 test('the page has goal mode with Codex\'s words, sends its words as the goal, and marks a message that set one', () => {
   assert.equal(T.GOAL_PLACEHOLDER, 'Describe your goal, define measurable outcomes for best results');
-  assert.equal(T.sentAsGoal('/goal Ship the parser'), true);
-  assert.equal(T.sentAsGoal('/goal'), false);
-  assert.equal(T.sentAsGoal('Set a /goal later'), false);
+  assert.equal(T.GOAL_SENT, 'Sent as goal');
+  assert.equal(T.sentAsGoal, undefined, 'whether a message set the goal is the engine\'s to say, not its words');
   assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.page && it\.name === 'goal' && caps\.goal\) \{/);
   assert.match(PAGE, /if \(goalMode\) input\.placeholder = T\.GOAL_PLACEHOLDER;/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setGoal', objective \}\);/);
-  assert.match(PAGE, /entry\.goalMark = el\('div', 'sent-goal', T\.GOAL_SENT\);/);
+  assert.match(PAGE, /const on = AGENT === 'Codex' && item\.goal === true;/);
+  assert.match(PAGE, /entry\.goalMark\.append\(icon\('target'\), el\('span', null, T\.GOAL_SENT\)\);/);
 });
 
 test('the goal bar\'s Edit opens the page\'s Edit goal box with the objective, whose Save sets it without asking', async () => {

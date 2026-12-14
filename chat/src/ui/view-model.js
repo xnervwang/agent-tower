@@ -1215,6 +1215,8 @@ function reduce(s, ev, now) {
       if (typeof ev.messageId === 'string' && ev.messageId) item.messageId = ev.messageId;
       /* Codex's request for a code review (/review), which its page marks. */
       if (ev.review === true) item.review = true;
+      /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
+      if (ev.goal === true) item.goal = true;
       const shown = attachmentsOf(ev.attachments);
       if (shown.length) item.attachments = shown;
       /* A message that comes before its turn starts, as Codex sends it, belongs to the turn that starts next. */
