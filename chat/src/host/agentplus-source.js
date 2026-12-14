@@ -148,6 +148,9 @@ function emitter() {
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
  *   openHere(sessionId)  Promise<boolean>: open it in this window
  *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
+ *   sidebarFront()     optional: the conversation the sidebar shows while it is on the screen, or ''. With it, the one in
+ *                      front while no tab is active is that one; without it, the one of the latest focus report, which
+ *                      a closed tab or a hidden sidebar leaves behind
  *   prefill(sessionId, text, deadline)  optional, and needed for the 'prefill' feature: Promise<{ outcome, reason? }>;
  *                      puts `text` in its message box without sending it, answering by `deadline`, a Date.now() value
  *   trusted()          whether the workspace is trusted
@@ -170,6 +173,11 @@ function createAgentPlusSource(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   /* The session of the latest focus report; cleared once a tab that is not ours comes to the front. */
   let front = '';
+  /* The conversation in front while no tab is active. */
+  const tablessFront = () => {
+    if (typeof deps.sidebarFront !== 'function') return front;
+    try { return String(deps.sidebarFront() || ''); } catch (_) { return ''; }
+  };
   const deliveries = new Map();
   const canPrefill = typeof deps.prefill === 'function';
 
@@ -257,7 +265,7 @@ function createAgentPlusSource(deps) {
       const tab = activeTab();
       if (tab && isChatTab(tab)) return sessionOfUri(tab.input.uri) === sessionId;
       if (tab) return false;
-      return front === sessionId;
+      return tablessFront() === sessionId;
     },
 
     /* The ones open here, and stopped ones with a plan file (deps.stoppedWithPlans): Agent Plus keeps those whose plans
@@ -396,7 +404,7 @@ function createAgentPlusSource(deps) {
     tabsChanged(tab) { if (tab && !isChatTab(tab)) front = ''; },
     refocus() {
       const tab = activeTab();
-      const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : front;
+      const id = isChatTab(tab) ? sessionOfUri(tab.input.uri) : tab ? '' : tablessFront();
       if (id && ownsId(id)) focused.fire({ sessionId: id });
     },
     changed() { changed.fire(); },

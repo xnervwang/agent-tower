@@ -1651,6 +1651,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentPlusSource({
     manager,
+    sidebarFront: () => sidebar.visibleOne(),
     isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
