@@ -4306,7 +4306,7 @@ button.ctx-compact {
   font-weight: 600;
   color: var(--vscode-foreground);
 }
-.map-close {
+.map-close, .map-back {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4319,7 +4319,7 @@ button.ctx-compact {
   color: inherit;
   cursor: pointer;
 }
-.map-close:hover {
+.map-close:hover, .map-back:hover {
   background: var(--vscode-toolbar-hoverBackground, var(--pill-hover));
 }
 .map-body {
@@ -4398,8 +4398,55 @@ button.ctx-compact {
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
-.map-card[data-item] {
+.map-card[data-item], .map-card[data-detail], .map-card[data-session] {
   cursor: pointer;
+}
+/* The envelope after a Codex sub-agent's name while it has a reply nobody has read, as Codex Plus draws it. */
+.map-env {
+  flex-shrink: 0;
+  line-height: 1;
+}
+/* A subagent's details, which take the list's place in the dialog (a Claude Code or OpenCode conversation's). */
+.map-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 600px;
+  padding: 0 8px 8px 0;
+}
+/* Flush with the details' left edge: the room left of the first part is what the clip hides. */
+.map-sub > .map-meta {
+  margin-left: -0.9em;
+  font-size: 0.92em;
+}
+.map-sub-now {
+  overflow-wrap: anywhere;
+}
+.map-sub-label {
+  margin-right: 6px;
+  color: var(--vscode-descriptionForeground);
+}
+.map-sub-fold {
+  align-self: stretch;
+}
+.map-tools {
+  margin: 4px 0 0;
+  padding-left: 1.6em;
+  font-size: 0.92em;
+}
+.map-tool {
+  overflow-wrap: anywhere;
+}
+.map-tool.state-error .map-tool-name {
+  color: var(--vscode-errorForeground);
+}
+.map-tool-name {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.map-tool-sum {
+  color: var(--vscode-descriptionForeground);
 }
 .map-line {
   display: flex;

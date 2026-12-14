@@ -103,3 +103,25 @@ test("the new dots, the pill's two new colours and the opened card use the theme
     assert.doesNotMatch(rule(sel), /#[0-9a-f]{3,8}\b|rgba?\(/i, `${sel} writes no colour of its own`);
   }
 });
+
+/* The part of subItem() that draws a Codex conversation's sub-agent cards. */
+const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
+const CODEX_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
+
+test("a Codex conversation's sub-agents are drawn as Codex Plus draws them: SUB-AGENTS, an envelope while unread, no Stop, and a click opens one in a tab", () => {
+  assert.match(PAGE, /const SUBS_LABEL = AGENT === 'Codex' \? 'Sub-agents' : 'Subagents';/);
+  assert.match(PAGE, /mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)/);
+  assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUB-AGENTS');
+  assert.match(PAGE, /const SUBS_NOTE = AGENT === 'Codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "Codex Plus's words");
+  assert.ok(CODEX_CARD.length > 0);
+  assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(el\('span', 'map-env', \(agentMap && agentMap\.envelope\) \|\| '\\u\{1F4E9\}'\)\);/,
+    'the envelope after the name, the one the panel sent for the theme');
+  assert.match(CODEX_CARD, /e\.unseen \? UNSEEN_NOTE : ''/);
+  assert.match(PAGE, /const UNSEEN_NOTE = 'Has a reply you have not read\.';/);
+  assert.doesNotMatch(CODEX_CARD, /withStop|stopButton/, 'no Stop: Codex Plus draws none');
+  assert.match(CODEX_CARD, /if \(e\.source\) \{\n\s+c\.dataset\.source = e\.source;\n\s+c\.dataset\.session = e\.id;\n\s+\} else if \(row\) c\.dataset\.item = row;/);
+  assert.match(PAGE, /if \(card && card\.dataset\.session\) \{\n\s+bgEl\.open = false;\n\s+api\.postMessage\(\{ type: 'openConversation', sourceId: card\.dataset\.source \|\| '', sessionId: card\.dataset\.session \}\);/,
+    'a click closes the map and opens the sub-agent in a tab');
+  assert.match(CSS, /\.map-card\[data-item\], \.map-card\[data-detail\], \.map-card\[data-session\] \{\n\s+cursor: pointer;/);
+  assert.match(CSS, /\.map-env \{\n\s+flex-shrink: 0;\n\s+line-height: 1;/);
+});
