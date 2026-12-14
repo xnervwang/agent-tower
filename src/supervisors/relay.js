@@ -292,7 +292,7 @@ function create(deps) {
     try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
     if (latest && typed.typedForOthers(deps.dir, latest.text, now())) {
       return { at: last, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
-        + 'from its Answer view, a supervisor\'s message or a handoff' };
+        + 'from its Answer view' };
     }
     return { at: last, why: '' };
   };
