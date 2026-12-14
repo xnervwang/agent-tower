@@ -30,7 +30,8 @@
  *   plans          the work plan plugin's data folder in that agent's home (Claude Code's configuration folder,
  *                  Codex's CODEX_HOME), as planDirFor() picks it
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
- *                  answer to a form is refused
+ *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
+ *                  as it takes what the user types in its box meanwhile, as Claude Code Plus types it in
  *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
  *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
@@ -98,6 +99,8 @@ const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
+const { supervisorOf } = require('../ui/view-model');
+const { isNotice } = require('../notices');
 const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
@@ -411,13 +414,15 @@ function createEngineSource(agent, deps) {
     } catch (_) { return ''; }
   };
 
-  async function deliver(sessionId, text) {
+  /* `answer`: the user's own answer from the Answer view (deliverAnswer), not a message, a supervisor's word or a notice. */
+  async function deliver(sessionId, text, { answer = false } = {}) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const message = !!messages && isMessage(String(text));
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
-    const busy = busyReason(snapshotOf(sessionId), agent.engine);
+    const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorOf(String(text)) && !isNotice(String(text));
+    const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
        so it waits in the message box for the user to send it, as Claude Code holds such a message. */
@@ -638,7 +643,7 @@ function createEngineSource(agent, deps) {
       return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId)),
-    deliverAnswer: (sessionId, text) => deliver(sessionId, text).then(({ waiting, ...r }) => r),
+    deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),
     listSessions: (args) => listSessions(args).catch((e) => { log(`listing failed: ${(e && e.message) || e}`); return { sessions: [], cursor: null }; }),
     runSessionAction: (action, ids, args) => runSessionAction(action, ids, args).catch((e) => ({ results: (ids || []).map((id) => ({ sessionId: id, outcome: 'failed', reason: String((e && e.message) || e) })) })),
   };

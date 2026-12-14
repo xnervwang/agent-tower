@@ -15,6 +15,7 @@ const os = require('os');
 const path = require('path');
 const { crossSessionInbound, settingsFiles } = require('../../src/host/peer-inbound');
 const { registerAll } = require('../../src/host/engine-source');
+const supervisorLine = require('../../src/shared/supervisor-line');
 
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
 const CX = '01a20000-0000-7000-8000-00000000c0d1';
@@ -109,5 +110,16 @@ test('the setting is Claude Code\'s: a Codex conversation is not asked about it'
   const t = source({ inbound: 'refuse' });
   await t.cx.deliverAnswer(CX, MESSAGE);
   assert.deepEqual(t.asked, []);
+  t.dispose();
+});
+
+test('a Claude Code conversation waiting for an approval takes the user\'s own answer, and still no other conversation\'s message', async () => {
+  const t = source({ inbound: '', activity: 'waiting' });
+  t.snaps.set(CC, { ...t.snaps.get(CC), waitingFor: { kind: 'permission', tool: 'Write' } });
+  assert.deepEqual([await t.cc.deliverAnswer(CC, 'Yes, weekly.'), t.sent], [{ outcome: 'submitted' }, [[CC, 'Yes, weekly.']]]);
+  const r = await t.cc.deliverAnswer(CC, MESSAGE);
+  assert.deepEqual([r.outcome, r.reason], ['notReceived', 'it is waiting in its window for the user to approve Write']);
+  const supervised = await t.cc.deliverAnswer(CC, `${supervisorLine.firstLine({ title: 'Boss', key: `codex:${CX}` })}\nCarry on.`);
+  assert.equal(supervised.outcome, 'notReceived', 'nor a supervisor\'s word');
   t.dispose();
 });
