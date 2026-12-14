@@ -37,7 +37,7 @@ sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (AGENT, SELF_ENV, data_dir, note_suggestion, read_title, request_retitle, title_fault,  # noqa: E402
-                       title_plan, title_rule, utc_minute)
+                       title_plan, title_rule, utc_minute, utf8_output)
 
 SAID = {
     "done": "Renamed: the conversation is now titled %(title)r.",
@@ -87,6 +87,7 @@ def suggest(session, directory, lines):
 
 
 def main():
+    utf8_output()
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
     if any(f not in FLAGS for f in flags):
         print(USAGE)

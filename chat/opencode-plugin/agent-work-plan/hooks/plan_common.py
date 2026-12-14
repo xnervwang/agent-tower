@@ -618,6 +618,15 @@ def read_payload():
     return json.loads(sys.stdin.buffer.read().decode("utf-8"))
 
 
+def utf8_output():
+    """Writes standard output and standard error in UTF-8 from now on, as the agent reads them. Python on Windows encodes
+    a pipe in the console's code page, and a title, a row or a message outside it fails to print. A stream that cannot
+    be reconfigured, such as the one hook_runner gives a script, is left as it is."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 """How a plan's rows are walked.
 
 The file is hand-edited, so anything can appear where a list of rows is expected; a walk that trusted it would raise on
