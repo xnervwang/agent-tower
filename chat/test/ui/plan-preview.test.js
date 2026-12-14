@@ -182,3 +182,130 @@ test("a link to a file in the plan's tab opens the file at its line, through the
   assert.equal(vscode.rec.commands.length, before);
   chat.dispose();
 });
+
+test("the plan's call is one row on the chat page, the plan's title opening its tab, as the new look draws it", () => {
+  const P = require('../../media/chat.js');
+  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.deepEqual(P.planRowTitle('# Add CSV export\n\nSteps'), { title: 'Add CSV export', whole: 'Add CSV export' });
+  assert.equal(P.planRowTitle('\n  # Plan: Add   CSV export #\n').title, 'Add CSV export', 'blank lines, "Plan:", runs of spaces and closing hashes go');
+  assert.equal(P.planRowTitle('# Implementation plan - Faster sync').title, 'Faster sync');
+  for (const plain of ['## A second level', 'Words first\n# Later', '# Plan', '# Context:', '# Overview', "# Claude's plan", '# ---', '']) {
+    assert.equal(P.planRowTitle(plain).title, '', `no title for ${JSON.stringify(plain)}`);
+  }
+  const long = `# ${'word '.repeat(30).trim()}`;
+  const { title, whole } = P.planRowTitle(long);
+  assert.ok(title.endsWith('…') && [...title].length <= P.PLAN_ROW_MAX && whole === 'word '.repeat(30).trim(), 'cut at a word, the whole title kept for the tip');
+  assert.match(CHAT, /if \(style === 'plan' && NEW_LOOK\) \{ entry\.planHidden = true; entry\.el = el\('div', 'plan-card tl'\); entry\.el\.hidden = true; return; \}/,
+    'the plan the engine puts beside its call takes no room of its own');
+  assert.match(CHAT, /if \(NEW_LOOK\) \{ paintAskLine\(entry, req, decided\); return; \}/, 'nor does it show in its request');
+  assert.match(CHAT, /if \(!plan\.trim\(\) && !file\) return \{ name: 'Plan mode', summary: '', planLink: null \};/, 'a call whose plan is not known is "Plan mode"');
+  assert.match(CHAT, /if \(title\) return \{ name: 'Claude’s plan', summary: title, planLink: \{ to: 'tab', tip: title === whole \? '' : whole \} \};/);
+  assert.match(CHAT, /return \{ name: 'Claude’s plan', summary: name, planLink: name \? \{ to: 'file', path: file, tip: file \} : null \};/, "without a title, the file's name, which opens the file");
+  assert.match(CHAT, /const ask = \[\.\.\.nodes\.values\(\)\]\.find\(\(e\) => e\.item && e\.item\.kind === 'permission' && e\.item\.toolItem === item\.id && e\.item\.request\);/,
+    "the plan from the call's request, which the engine gives it with");
+  assert.match(CHAT, /if \(typeof req\.plan === 'string' && call && call\.item && call\.item\.kind === 'tool' && entry\.planRowFor !== req\.plan\) \{ entry\.planRowFor = req\.plan; fill\(call, call\.item\); \}/,
+    'the row drawn again once its request brings the plan');
+  assert.match(CHAT, /const shown = !decided && !rowed && !!plan\.trim\(\) && \(!!title \|\| !!file\);/, 'a request whose call has no row keeps the line itself');
+  assert.match(CHAT, /const planLink = target\.closest\('\.plan-link'\);\n\s*if \(planLink && planLink\.dataset\.item\) \{\n\s*e\.preventDefault\(\);\n\s*api\.postMessage\(\{ type: 'showPlan', item: planLink\.dataset\.item \}\);/);
+  assert.match(CSS, /\.md a\.file-link, \.tool-summary\.file-link, \.plan-link \{\n\s*color: var\(--vscode-textLink-foreground\);/, 'the title in the colour of a link');
+});
+
+/* A plan call and its request as Claude Code's engine gives them: the call with no input of its own, the request with
+   the plan and the plan's file. */
+function planCall(chat, toolId, requestId, plan = PLAN, file = '/home/u/.claude/plans/csv.md') {
+  chat.dispatch({ type: 'toolCall', id: toolId, name: 'ExitPlanMode', input: {}, at: 1001 });
+  chat.dispatch({ type: 'permission', requestId, toolId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan, path: file, choices: CHOICES } });
+  return chat.state.items.find((x) => x.kind === 'tool' && x.toolId === toolId).id;
+}
+
+test("the plan's row opens its tab again with the focus, the open request's comments in it; an answered plan's words only", async () => {
+  const { vscode, tabs, panel, chat } = setupPreview();
+  await settle();
+  chat.dispatch({ type: 'turnStart', turnId: 't1', at: 1000 });
+  const row = planCall(chat, 'toolu_1', 'r1');
+  await settle();
+  assert.equal(tabs.length, 1, 'the request opens its tab');
+  tabs[0].fromPage({ type: 'ready' });
+  panel.fromPage({ type: 'planNote', requestId: 'r1', selectedText: 'Step one', comment: 'Do it last', start: 34, end: 42 });
+  /* Closed, then the row pressed: a new tab, with the focus, the comment still on it. */
+  tabs[0].dispose();
+  panel.fromPage({ type: 'showPlan', item: row });
+  assert.equal(tabs.length, 2);
+  const again = tabs[1];
+  assert.deepEqual([again.title, again.show], ['Add CSV export to the report…', { viewColumn: -2, preserveFocus: false }]);
+  again.fromPage({ type: 'ready' });
+  await settle();
+  assert.deepEqual(again.posted.pop(), { type: 'plan', text: PLAN, enabled: true, inPlace: false, notes: [{ id: 'n1', selectedText: 'Step one', comment: 'Do it last', start: 34, end: 42 }] });
+  /* Open already: brought to the front, with the focus. */
+  const revealed = again.revealed;
+  panel.fromPage({ type: 'showPlan', item: row });
+  assert.equal(tabs.length, 2, 'no other tab');
+  assert.equal(again.revealed, revealed + 1);
+  /* Answered No: the row shows the plan's words, with no banner and no comments. */
+  chat.dispatch({ type: 'permissionSettled', requestId: 'r1', decision: 'deny' });
+  panel.fromPage({ type: 'showPlan', item: row });
+  assert.deepEqual(again.posted.pop(), { type: 'plan', text: PLAN, enabled: false, inPlace: false, notes: [] });
+  /* A row naming another plan file while a plan request is open opens that file; one that names nothing does nothing. */
+  const next = planCall(chat, 'toolu_2', 'r2', '# Second plan\n\nOne step.\n', '/home/u/.claude/plans/second.md');
+  await settle();
+  vscode.Range = class { constructor(...a) { this.at = a; } };
+  chat.resolveFile = async (ref) => ref;
+  panel.fromPage({ type: 'showPlan', item: row });
+  await settle();
+  assert.ok(vscode.rec.commands.some((c) => c[0] === 'vscode.open' && c[1].path === '/home/u/.claude/plans/csv.md'), "the older plan's file in the editor");
+  panel.fromPage({ type: 'showPlan', item: next });
+  assert.equal(again.posted.pop().text, '# Second plan\n\nOne step.\n', "the open request's own row shows its plan");
+  const sent = again.posted.length;
+  panel.fromPage({ type: 'showPlan', item: 'nothing' });
+  assert.equal(again.posted.length, sent);
+  chat.dispose();
+});
+
+test("the comments the chat page kept go back to its panel when the window is loaded again and the request is still open", async () => {
+  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(CHAT, /keep\(\{ planNotes: Object\.fromEntries\(\[\.\.\.planNotes\]\.slice\(-PLAN_NOTES_KEPT\)\) \}\);/, "kept in the page's saved state as the host gives them");
+  assert.match(CHAT, /if \(!planNotes\.has\(id\) && Array\.isArray\(back\) && back\.length\) api\.postMessage\(\{ type: 'planNotesKept', requestId: id, notes: back \}\);/);
+  const V = require('../../media/view-state.js');
+  const saved = V.put({}, 'c1', { planNotes: { r1: [{ id: 'n1', selectedText: 'a', comment: 'b', start: 0, end: 1 }] } }, 'Claude Code');
+  assert.deepEqual(V.own(saved, 'c1', 'Claude Code').planNotes, { r1: [{ id: 'n1', selectedText: 'a', comment: 'b', start: 0, end: 1 }] }, "the page's saved state keeps them for its conversation");
+  const { tabs, panel, chat } = setupPreview();
+  await settle();
+  chat.dispatch({ type: 'turnStart', turnId: 't1', at: 1000 });
+  planCall(chat, 'toolu_1', 'r1');
+  await settle();
+  tabs[0].fromPage({ type: 'ready' });
+  await settle();
+  const kept = [{ id: 'n7', selectedText: 'Step one', comment: 'Do it last', start: 34, end: 42 }, { id: 'n8', selectedText: '', comment: 'no words', start: 0, end: 1 }];
+  panel.posted.length = 0;
+  panel.fromPage({ type: 'planNotesKept', requestId: 'r1', notes: kept });
+  const back = [{ id: 'n1', selectedText: 'Step one', comment: 'Do it last', start: 34, end: 42 }];
+  assert.deepEqual(panel.posted.filter((m) => m.type === 'planNotes').map(({ now, ...m }) => m), [{ type: 'planNotes', requestId: 'r1', notes: back }], 'taken as a new comment is, the one with no words left out');
+  assert.deepEqual(tabs[0].posted.pop(), { type: 'notes', notes: back });
+  /* Once the panel has comments of its own, or for a request no longer open, the page's are not taken. */
+  panel.posted.length = 0;
+  panel.fromPage({ type: 'planNotesKept', requestId: 'r1', notes: kept });
+  chat.dispatch({ type: 'permissionSettled', requestId: 'r1', decision: 'deny' });
+  panel.fromPage({ type: 'planNotesKept', requestId: 'r1', notes: kept });
+  assert.deepEqual(panel.posted.filter((m) => m.type === 'planNotes').map((m) => m.notes.length), [0], 'only the answer clearing them');
+  chat.dispose();
+});
+
+test("a plan kept with comments lists them on its call's row, as the new look reads them back", () => {
+  const P = require('../../media/chat.js');
+  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: 'Keep it\nshort' }];
+  const two = [{ quote: 'Step one', comment: 'Do it last' }, { quote: 'the cache', comment: 'Keep it\nshort' }];
+  assert.deepEqual(P.planFeedbackParts(P.planFeedback('Smaller steps', notes)), { said: 'Smaller steps', comments: two }, 'what keep planning sends, read back');
+  assert.deepEqual(P.planFeedbackParts(P.planFeedback('', notes)), { said: '', comments: two }, 'comments only');
+  assert.deepEqual(P.planFeedbackParts(`User chose to stay in plan mode and continue planning\n\n${P.planFeedback('', notes.slice(0, 1))}`),
+    { said: 'User chose to stay in plan mode and continue planning', comments: two.slice(0, 1) }, "after the program's own sentence");
+  assert.deepEqual(P.planFeedbackParts('Only words'), { said: 'Only words', comments: [] });
+  assert.match(CHAT, /const fed = own && 'planLink' in own && declined && item\.outcome === 'kept' \? P\.planFeedbackParts\(declined\.reason \|\| item\.result \|\| ''\) : null;/);
+  assert.match(CHAT, /const feedback = fed && fed\.comments\.length \? \{ said: declined\.reason \? fed\.said : '', comments: fed\.comments \} : null;/, "the program's own sentence is not shown");
+  assert.match(CHAT, /else if \(feedback\) showPlanFeedback\(entry, feedback\);/);
+  assert.match(CHAT, /list\.append\(el\('div', 'plan-notes-title', `Comments \(\$\{parts\.comments\.length\}\)`\)/);
+  assert.match(CHAT, /`“\$\{quote\.length > 80 \? `\$\{quote\.slice\(0, 80\)\.join\(''\)\.trimEnd\(\)\}…` : c\.quote\}”`/, 'each quote in curly quotes, cut to 80 characters');
+  assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--vscode-font-family\);/);
+});

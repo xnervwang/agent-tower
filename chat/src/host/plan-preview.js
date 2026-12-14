@@ -9,7 +9,9 @@
  * "Claude’s Plan", cut to 30 characters. Its text takes comments as the plan card's does (media/plan-notes.js); the
  * comments are the conversation's, which ChatPanel (src/ui/chat-panel.js) keeps and gives to the chat page and to this
  * tab after each change. Answered with an allow, the tab closes; answered otherwise, it stays with its comments off and
- * its banner gone, the room it took kept; the conversation's next plan request takes the tab over.
+ * its banner gone, the room it took kept; the conversation's next plan request takes the tab over. The plan's row on
+ * the chat page opens the tab again, or brings it to the front, with the focus: with comments while the request is
+ * open, else with the plan's words only (view()).
  *
  * The page is media/plan-preview.js, with Find in plan. Messages in: plan { text, enabled, inPlace, notes }, notes
  * { notes }. Messages out: ready, planNote { selectedText, comment, start, end }, openFile { path, line, col }, which
@@ -65,20 +67,33 @@ class PlanPreview {
     this.state = null;
   }
 
-  /* Shows request `requestId`'s plan with comments taken: in the tab it has, or in a new one beside the conversation. */
-  show(requestId, plan, notes = []) {
-    this.requestId = String(requestId || '');
-    this.state = { type: 'plan', text: String(plan || ''), enabled: true, inPlace: false, notes };
-    const title = cut(titleOf(plan));
+  /* Shows request `requestId`'s plan with comments taken: in the tab it has, or in a new one beside the conversation.
+     `focus`, as the plan's row on the chat page asks, brings the tab to the front with the focus; else the conversation
+     keeps it. */
+  show(requestId, plan, notes = [], { focus = false } = {}) {
+    this.open(String(requestId || ''), { type: 'plan', text: String(plan || ''), enabled: true, inPlace: false, notes }, focus);
+  }
+
+  /* Shows a plan whose request is no longer open, as the plan's row opens it: its words only, no banner and no
+     comments, with the focus. */
+  view(plan) {
+    this.open('', { type: 'plan', text: String(plan || ''), enabled: false, inPlace: false, notes: [] }, true);
+  }
+
+  open(requestId, state, focus) {
+    this.requestId = requestId;
+    this.state = state;
+    const title = cut(titleOf(state.text));
     if (this.panel) {
       this.panel.title = title;
-      if (!this.panel.visible) this.panel.reveal(undefined, true);
+      if (focus) this.panel.reveal(this.panel.viewColumn, false);
+      else if (!this.panel.visible) this.panel.reveal(undefined, true);
       this.post(this.state);
       return;
     }
     const { vscode } = this;
     const roots = [vscode.Uri.joinPath(this.extensionUri, 'media'), ...Object.values(this.dirs).filter(Boolean)];
-    const panel = vscode.window.createWebviewPanel(VIEW_TYPE, title, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+    const panel = vscode.window.createWebviewPanel(VIEW_TYPE, title, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: !focus },
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: roots });
     this.panel = panel;
     this.ready = false;
