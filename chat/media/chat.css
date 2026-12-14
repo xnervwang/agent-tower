@@ -1500,16 +1500,25 @@ body.vscode-high-contrast .exit-code {
   display: none;
 }
 /* An answered request is one row: what was asked, the answer, and View diff. The answer's dot sits in the gap before
-   it, and a strip as wide as the gap just left of the row's text (30px in, right of the row's own dot and line) is cut
-   away, so a line that starts with the answer shows no dot, and no line ends with one. */
+   it, and a strip as wide as the gap just left of the row's text (--perm-in, the row's own left padding, right of its
+   dot and line) is cut away, so a line that starts with the answer shows no dot, and no line ends with one. */
 .permission.settled {
   --perm-gap: 12px;
+  --perm-in: 30px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--perm-gap);
-  clip-path: polygon(-50px -50px, calc(30px - var(--perm-gap)) -50px, calc(30px - var(--perm-gap)) calc(100% + 50px),
-    30px calc(100% + 50px), 30px -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
+  clip-path: polygon(-50px -50px, calc(var(--perm-in) - var(--perm-gap)) -50px, calc(var(--perm-in) - var(--perm-gap)) calc(100% + 50px),
+    var(--perm-in) calc(100% + 50px), var(--perm-in) -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
+}
+/* Where the rows start 20px in (Claude Code's and OpenCode's pages) or at the edge (Codex's), the strip moves with
+   them: else it cuts off the first letter of "Permission". */
+body:not([data-agent="Codex"]) .permission.settled {
+  --perm-in: 20px;
+}
+body.cx-tl #log .permission.settled {
+  --perm-in: 0px;
 }
 .permission.settled > .meta {
   float: none;

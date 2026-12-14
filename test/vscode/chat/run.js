@@ -2028,6 +2028,15 @@ async function main() {
             if (!wrapped.length) console.log(`  note  no answered request wraps in the narrow log at 11c (${JSON.stringify(permWrap)}), so its dot there is not checked`);
             else check(wrapped.every((x) => Math.abs(x.fromStart) <= 1 && x.dot === 'absolute' && Math.abs(x.dotWidth - x.gap) <= 0.5 && x.cut),
               'in a narrow log an answered request that wraps starts its next line with the answer, with no dot in front of it', wrapped);
+            /* The strip an answered request cuts away lies in its left padding, clear of its first word. */
+            const permIn = await chat.evaluate(() => [...document.querySelectorAll('#log .permission.settled')].map((p) => {
+              const s = getComputedStyle(p), t = p.querySelector('.perm-title');
+              return { pad: parseFloat(s.paddingLeft), strip: parseFloat(s.getPropertyValue('--perm-in')),
+                word: t && t.getClientRects().length ? Math.round(t.getBoundingClientRect().left - p.getBoundingClientRect().left) : null, title: t ? t.textContent.slice(0, 30) : '' };
+            }));
+            if (!permIn.length) console.log('  note  no answered request in the log at 11c, so where its cut strip lies is not checked');
+            else check(permIn.every((x) => x.pad === x.strip && (x.word === null || x.word >= x.strip)),
+              "an answered request's cut strip lies in its left padding, so the first letter of its title shows", permIn);
             await shot('11c-selection', { features: ['selection button', 'pinned message in a narrow log'],
               expect: 'The editor is split: colours.txt on the right with line 2 selected. In the chat, the row of buttons under the message box has a pill "1 line selected" with a selection icon, and the box holds a chip "Selection colours.txt:2" with a × button. In a narrow chat the pill and the mode pill may be cut short with an ellipsis, such as "1 line s…", and the row stays one row, some buttons showing only their icons or left out. If a copy of your message is pinned at the top of the log, it shows no time, as the messages in the log show none. Where an answered permission row too long for the log shows, it goes on with "Allowed once" at the start of the next line, with no dot in front of it and none at the end of the line above; the pinned copy may cover part of it.',
               part: '#workbench\\.parts\\.editor' });
