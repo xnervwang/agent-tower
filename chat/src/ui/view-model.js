@@ -296,9 +296,11 @@ function meterOf(prev, ev) {
   const compactAt = n(ev.compactAt) ? ev.compactAt : null;
   const reasoning = n(ev.reasoning);
   const t = ev.totals && typeof ev.totals === 'object' ? ev.totals : null;
-  if (compactAt == null && reasoning == null && !t) return prev;
+  const from = windowFromOf(ev.contextWindowFrom);
+  if (compactAt == null && reasoning == null && !t && !from) return prev;
   const was = prev || {};
   return {
+    windowFrom: from || was.windowFrom || null,
     compactAt: compactAt != null ? compactAt : was.compactAt || null,
     compactSource: compactAt != null ? (ev.compactSource === 'limit' || ev.compactSource === 'window' ? ev.compactSource : '') : was.compactSource || '',
     reasoning: reasoning != null ? reasoning : was.reasoning != null ? was.reasoning : null,
@@ -306,6 +308,14 @@ function meterOf(prev, ev) {
       reasoning: count(t.reasoning), total: count(t.total) } : was.totals || null,
     lastCall: { input: count(ev.input), cacheRead: count(ev.cacheRead), cacheWrite: count(ev.cacheWrite), output: count(ev.output) },
   };
+}
+
+/* Where the window a usage event reports comes from (Codex's contextWindowFrom): { kind: 'setting' | 'config' |
+   'default', value, asked?, file? }, or null. */
+function windowFromOf(f) {
+  if (!f || typeof f !== 'object' || !['setting', 'config', 'default'].includes(f.kind)) return null;
+  const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+  return { kind: f.kind, value: n(f.value), ...(n(f.asked) ? { asked: n(f.asked) } : {}), ...(typeof f.file === 'string' && f.file ? { file: f.file.slice(0, 1024) } : {}) };
 }
 
 const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -1613,6 +1623,7 @@ function head(s) {
     contextDetail: s.contextDetail || null,
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
+    windowFrom: s.meter ? s.meter.windowFrom || null : null,
     reasoning: s.meter ? s.meter.reasoning : null,
     totals: s.meter ? s.meter.totals : null,
     lastCall: s.meter ? s.meter.lastCall : null,
