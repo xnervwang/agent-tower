@@ -587,7 +587,7 @@ test('files for @ are ranked by name, then path, then letters in order; excludes
   assert.equal(calls, 2);
 });
 
-test("the selection is the last one made in a file editor still shown; the tracker listens to VS Code only while it has listeners of its own", async () => {
+test("the selection is the one in the file editor active last, while it is shown; the tracker listens to VS Code's selections only while it has listeners of its own", async () => {
   const sel = (a, b, c, d) => ({ start: { line: a, character: b }, end: { line: c, character: d }, isEmpty: a === c && b === d });
   const doc = { uri: { scheme: 'file', fsPath: '/w/src/a.js' }, getText: () => 'line three\nline four\n' };
   const editor = { document: doc, selection: sel(2, 0, 4, 0) };
@@ -595,13 +595,14 @@ test("the selection is the last one made in a file editor still shown; the track
   let hooked = 0;
   const vscode = {
     window: {
+      activeTextEditor: editor,
       visibleTextEditors: [editor],
       onDidChangeTextEditorSelection: (fn) => { onSel = fn; hooked += 1; return { dispose() { onSel = null; } }; },
       onDidChangeVisibleTextEditors: () => ({ dispose() {} }),
     },
   };
   const tracker = createSelectionTracker({ vscode, settleMs: 1 });
-  assert.equal(tracker.describe(), null, 'nothing before a panel listens');
+  assert.equal(hooked, 0, 'no listener on the selections before a panel listens');
   let heard = 0;
   const sub = tracker.onDidChange(() => { heard += 1; });
   assert.equal(hooked, 1);

@@ -1940,8 +1940,17 @@ async function main() {
             // 3j. A selection in an editor: the page offers it, and it goes with the message.
             const gapBeforeSplit = await logGap();
             const colours = path.join(p.folder, 'colours.txt');
+            /* Opened beside the chat without the focus, the editor was never active, so, as in the Claude Code panel,
+               neither its file nor its selection goes with a message; once the user is in it, both do. */
+            await call('const aside = await vscode.window.showTextDocument(vscode.Uri.file(arg), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }); aside.selection = new vscode.Selection(1, 0, 1, 33); return true;', colours);
+            await sleep(2000);
+            const pillAside = await chat.evaluate(() => { const c = document.getElementById('ctxPill'), b = document.getElementById('addSelection');
+              const said = (x) => (x && !x.hidden ? `${x.textContent} ${x.title}` : '');
+              return { pill: said(c), button: said(b) }; });
+            check(!/colours/.test(pillAside.pill) && !/colours/.test(pillAside.button),
+              'an editor opened beside the chat without the focus gives the message neither its file nor its selection', pillAside);
             await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(${JSON.stringify(colours)}));
-              const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
+              const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false });
               ed.selection = new vscode.Selection(1, 0, 1, 33); return true;`);
             /* The button may name the file before the selection's lines reach the page. */
             const selLabel = await until(() => chat.evaluate(() => { const b = document.getElementById('addSelection'); return b && !b.hidden && /:\d/.test(b.textContent) ? b.textContent : ''; }), 15000)

@@ -353,12 +353,15 @@ test('what the editor offers a message: the selection and the file of the editor
   assert.equal(tracker.lastEditor(), b);
   window.visibleTextEditors = [a];
   for (const fn of listeners.vis) fn();
-  assert.deepEqual(tracker.context(), { selection: null, file: { path: '/ws/a.js', name: 'a.js', label: 'a.js', key: '/ws/a.js' } }, 'once b.js is hidden, its file and selection are no longer offered, and the visible a.js is');
-  /* Opened beside the chat tab without taking the focus: no editor became active, and the new one is in front. */
+  assert.deepEqual(tracker.context(), { selection: null, file: null }, 'once b.js is hidden, its file and selection are no longer offered, nor the visible a.js that was not active since');
+  assert.equal(tracker.lastEditor(), a, 'the way back from the chat tab goes to the visible a.js');
+  /* Opened beside the chat tab without taking the focus: no editor became active, so nothing goes with a message, as
+     in the Claude Code panel; the way back goes to the new one. */
   const c = editor('/ws/c.js', empty);
   window.visibleTextEditors = [a, c];
   for (const fn of listeners.vis) fn();
-  assert.equal(tracker.context().file.path, '/ws/c.js');
+  assert.equal(tracker.context().file, null);
+  assert.equal(tracker.lastEditor(), c);
   off.dispose();
 });
 
