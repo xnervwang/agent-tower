@@ -549,6 +549,9 @@ function start(context, log, gate, channel, core) {
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
     notify: (text) => { Promise.resolve(noticeTime.info(vscode, text)).catch(() => {}); },
+    changed: (id, model) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.id === id && typeof c.modelChanged === 'function') c.modelChanged(model); },
+    remember: () => { const c = vscode.workspace.getConfiguration(brand.prefix); return { model: c.get('rememberModelPerConversation', true) !== false, effort: c.get('rememberEffortPerConversation', true) !== false }; },
+    section: brand.prefix,
     language: () => languageOf(String(vscode.workspace.getConfiguration(brand.prefix).get('supervisorBadgeLanguage') || 'auto'), vscode.env.language),
     log,
   });
@@ -2422,6 +2425,9 @@ function start(context, log, gate, channel, core) {
   /* The notices already sent are kept in this extension's global storage, so a reload does not send them again. */
   const unwatched = createUnwatched({
     dir: () => workplan.planDir(),
+    planDir: (id) => planDirOf(id),
+    engineOf: (id) => backend.engineOf(id) || 'opencode',
+    sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     store: () => path.join(context.globalStorageUri.fsPath, 'unwatched-waits'),
     ids: () => manager.ids().filter((id) => manager.panelOf(id)),
     snapshot: (id) => manager.snapshot(id),

@@ -17,7 +17,10 @@
  *   - no turn runs, and its last message or reply came at least IDLE_MS ago;
  *   - nothing of its own runs: no background command or subagent OpenCode reports, and, where they can be seen
  *     (Linux), no detached command and no `opencode run` it started (src/host/detached.js, counted by its chat page).
- *     Elsewhere those two are not checked, and the first notice says that this system does not show them.
+ *     Elsewhere those two are not checked, and the first notice says that this system does not show them. A Claude
+ *     Code conversation's engine lists what it waits for in its pending event (background commands, detached ones too,
+ *     monitors, subagents, claude --bg and claude -p jobs, scheduled prompts and wake-ups), and a list with anything in
+ *     it counts as watching, as Claude Code itself starts a turn when one of them ends or fires.
  * The lead is told of each such row once, then again at each of the AGAIN_MS marks after that first notice. A reminder
  * that comes due while a turn runs, or before the conversation has been idle IDLE_MS, waits for the first later check
  * that finds it idle that long. The fourth notice is the last. A row's record, and its schedule with it, is dropped once
@@ -75,12 +78,18 @@ function waitingOutside(nodes, prefix = '', out = []) {
  * notice, that `platform` does not show detached commands.
  */
 function noticeLine(c, { seesDetached = true, platform = process.platform } = {}) {
-  const name = `${c.title ? `"${c.title}"` : 'a conversation'} (${ownId.current()}:${c.id})`;
+  const name = `${c.title ? `"${c.title}"` : 'a conversation'} (${c.sourceId || ownId.current()}:${c.id})`;
   const waits = WAITS_ON[c.row.waitingOn] || WAITS_ON.other;
   if (c.told) {
     return `- ${name} is still idle, since ${clockOf(c.since)}, and row ${c.row.num} "${clip(c.row.title)}" still waits on ${waits}, `
       + `with nothing of its own running to wake it. You were told ${hoursAgo(c.now - c.told)} ago.`
       + (c.last ? ' This is the last notice about this row.' : '');
+  }
+  /* A Claude Code conversation's own engine lists all it waits for (its pending event), in Claude Code Plus's words. */
+  if (c.engine === 'claude') {
+    return `- ${name} has been idle for ${minutes(c.now - c.since)} minutes, since ${clockOf(c.since)}, and row ${c.row.num} of its plan, `
+      + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. It runs no background command, claude --bg or `
+      + 'claude -p job, subagent, scheduled prompt or alarm that would wake it.';
   }
   const seen = seesDetached ? 'background command, subagent, opencode run or detached command' : 'background command or subagent';
   const unseen = seesDetached ? ''
@@ -99,11 +108,18 @@ const noticeText = (lines) => HEAD + lines.join('\n') + TAIL;
 /* When the conversation last had a message or a reply, from its snapshot `s`. The window's own lastActiveAt starts when the
    conversation opens here, so it stands in only when neither is known. */
 const idleSince = (s) => Math.max(Number(s.lastReplyAt) || 0, Number(s.lastUserAt) || 0) || Number(s.lastActiveAt) || 0;
-const watchedOf = (s) => s.activity === 'background' || (Array.isArray(s.background) && s.background.length > 0) || Number(s.detached) > 0;
+/* Something of its own is watching: background work OpenCode or Claude Code reports, a detached command, or anything a
+   Claude Code conversation's pending event lists (commands, monitors, subagents and claude --bg or -p jobs, scheduled
+   prompts and wake-ups; session-manager.js `waits`). */
+const watchedOf = (s) => s.activity === 'background' || (Array.isArray(s.background) && s.background.length > 0) || Number(s.detached) > 0
+  || Number(s.waits) > 0;
 
 /*
  * deps:
- *   dir()           the plans folder
+ *   dir()           the plans folder, which holds each conversation's <id>.steward.json
+ *   planDir(id)     optional: the folder of that conversation's own plan, its agent's (dir() otherwise)
+ *   engineOf(id)    optional: 'opencode', 'claude' or 'codex'
+ *   sourceOf(id)    optional: the source id Agent Tower lists it under, for the notice (this extension's otherwise)
  *   store()         the folder of the records, in this extension's global storage
  *   ids()           the conversations this window shows
  *   snapshot(id)    session-manager's snapshot, or null
@@ -146,8 +162,10 @@ function createUnwatched(deps) {
       writeAtomic(recordFile(id), JSON.stringify({ format: FORMAT, lead: leadKey, rows }));
     } catch (e) { log(`saving the unwatched waits of ${id} failed: ${(e && e.message) || e}`); }
   }
+  const ask = (name, id) => { try { return typeof deps[name] === 'function' ? String(deps[name](id) || '') : ''; } catch (_) { return ''; } };
   const readPlan = (id) => {
-    try { const p = JSON.parse(fs.readFileSync(path.join(deps.dir(), `${id}.json`), 'utf8')); return p && typeof p === 'object' ? p : null; } catch (_) { return null; }
+    const dir = ask('planDir', id) || deps.dir();
+    try { const p = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')); return p && typeof p === 'object' ? p : null; } catch (_) { return null; }
   };
 
   /*
@@ -193,7 +211,8 @@ function createUnwatched(deps) {
       try { title = String(deps.title(id) || ''); } catch (_) { /* none */ }
       if (title === NO_TITLE) title = '';
       if (!byLead.has(leadKey)) byLead.set(leadKey, { lead, items: [] });
-      for (const d of due) byLead.get(leadKey).items.push({ rec, d, line: noticeLine({ id, title, row: d.row, since, now: t, told: d.told, last: d.last }, { seesDetached: sees(), platform }) });
+      const of = { engine: ask('engineOf', id), sourceId: ask('sourceOf', id) };
+      for (const d of due) byLead.get(leadKey).items.push({ rec, d, line: noticeLine({ id, title, row: d.row, since, now: t, told: d.told, last: d.last, ...of }, { seesDetached: sees(), platform }) });
     }
     const out = [];
     for (const [leadKey, { lead, items }] of byLead) {
