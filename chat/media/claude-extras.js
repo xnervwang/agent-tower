@@ -1902,14 +1902,15 @@
           cancel.disabled = !!m.busy;
           acts.append(save, cancel);
         } else {
-          const edit = button('cl-action primary', 'Edit', () => { if (m.file) { m.editing = m.file.content.replace(/\r\n/g, '\n'); paintDialog(); } });
+          /* The question before a delete takes the place of the main answer, as the panel's does. */
+          const edit = button(m.confirm ? 'cl-action' : 'cl-action primary', 'Edit', () => { if (m.file) { m.editing = m.file.content.replace(/\r\n/g, '\n'); paintDialog(); } });
           edit.disabled = m.file === null || !m.file.editable || !!m.busy;
           const open = button('cl-action', 'Open in editor', () => { change('memoryOpen', { row: m.row }).then(() => {}, (err) => { if (dialog && dialog.memory === m) { m.error = messageLine(err); paintDialog(); } }); });
           open.disabled = !!m.busy;
           acts.append(edit, open);
           if (m.file !== null && m.row.deletable !== false) {
             if (!m.confirm) {
-              const del = button('cl-action removes', 'Delete', () => { m.confirm = true; paintDialog(); });
+              const del = button('cl-action', 'Delete', () => { m.confirm = true; paintDialog(); });
               del.disabled = !!m.busy;
               acts.append(del);
             } else {
@@ -2143,7 +2144,7 @@
       const acts = el('div', 'cl-memory-actions cl-hook-actions');
       acts.append(button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h)));
       if (editing) {
-        if (!h.confirm) acts.append(button('cl-action removes', 'Remove', () => { if (!h.busy) { h.confirm = true; paintDialog(); } }));
+        if (!h.confirm) acts.append(button('cl-action', 'Remove', () => { if (!h.busy) { h.confirm = true; paintDialog(); } }));
         else {
           const ask = el('div', 'cl-confirm-row');
           const text = `Remove this hook from ${String(editing.sourceBadge || SOURCE_LOWER[editing.source] || editing.source).toLowerCase()} settings?`;
@@ -2164,7 +2165,11 @@
       const r = h.row;
       const out = [stepHead(`${bidiSafe(r.event)} hook`, () => { Object.assign(h, { view: 'list', row: null }); paintDialog(); })];
       if (r.disabled) out.push(el('div', 'cl-rule-banner', 'Disabled: this hook will not run this session.'));
-      if (r.readOnly) out.push(el('p', 'cl-help', bidiSafe(r.readOnly)));
+      if (r.readOnly) {
+        const ro = el('div', 'cl-rule-banner locked cl-hook-readonly');
+        ro.append(icon('lock'), el('span', null, bidiSafe(r.readOnly)));
+        out.push(ro);
+      }
       out.push(el('div', 'cl-hook-content-label', bidiSafe(r.contentLabel || '')), el('pre', 'cl-hook-content', bidiSafe(r.commandText || '')));
       const dl = el('dl', 'cl-rows');
       const add = (k, v) => dl.append(el('dt', 'cl-label', k), el('dd', 'cl-value', v));

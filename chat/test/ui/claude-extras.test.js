@@ -1105,8 +1105,12 @@ test('a memory is read on its own page, edited and saved with its line breaks, a
   p.answer({ ok: true, data: { content: 'one\r\ntwo\r\nthree\r\n', version: 'v2' } });
   await settle();
   assert.equal(byClass(p.box(), 'cl-done').textContent, 'Memory saved');
-  byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Delete').fire('click');
+  const del = byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').find((b) => b.textContent === 'Delete');
+  assert.equal(del.className, 'cl-action', 'a plain answer until its question is asked');
+  del.fire('click');
   assert.equal(byClass(p.box(), 'cl-confirm-text').textContent, 'Delete style? This cannot be undone.');
+  assert.deepEqual(byClass(p.box(), 'cl-memory-actions').querySelectorAll('button').map((b) => [b.textContent, b.className]),
+    [['Edit', 'cl-action'], ['Open in editor', 'cl-action'], ['Delete memory', 'cl-action removes'], ['Cancel', 'cl-action']], 'the question takes the place of the main answer');
   byClass(p.box(), 'cl-confirm-row').querySelectorAll('button')[0].fire('click');
   assert.deepEqual(({ ...p.ops().slice(-1)[0], seq: 0 }), { type: 'claudeOp', seq: 0, kind: 'memoryDelete', row: MEMORY.memories[0], version: 'v2' });
   p.answer({ ok: true, data: { ...MEMORY, memories: [MEMORY.memories[1]] } });
@@ -1204,7 +1208,8 @@ test('a hook is added with Save to, its event and type, edited, removed after th
   /* A plugin's hook: its page, read-only. */
   p.box().querySelectorAll('.cl-hook-row')[1].fire('click');
   assert.equal(byClass(p.box(), 'cl-step-title').textContent, 'PreToolUse hook');
-  assert.ok(texts(p.box(), 'cl-help').includes('Defined by the p plugin; change it in the plugin.'));
+  const ro = byClass(p.box(), 'cl-hook-readonly');
+  assert.deepEqual([ro.textContent, !!ro.querySelector('.codicon-lock')], ['Defined by the p plugin; change it in the plugin.', true], 'in a box with a lock, as the panel says it');
   assert.deepEqual(p.box().querySelectorAll('dt').map((x) => x.textContent), ['Matcher', 'Type', 'Source', 'Plugin']);
   byClass(p.box(), 'cl-step-back').fire('click');
   /* Add: Save to, the event, a type and its fields. */

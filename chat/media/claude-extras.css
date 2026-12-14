@@ -967,6 +967,17 @@ button.cl-skill-state:hover:not(:disabled) {
   border-color: var(--at-hairline-strong);
   background: var(--at-fill);
 }
+/* Why a hook can only be read, with a lock before it, as the panel's hook page says it. */
+.cl-hook-readonly {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cl-hook-readonly > .codicon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--at-ink-quiet);
+}
 .cl-rule-empty {
   margin: 4px 0 12px;
 }
