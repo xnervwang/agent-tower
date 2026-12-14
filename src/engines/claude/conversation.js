@@ -331,6 +331,9 @@ function contextOf(u) {
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
+ *   trust()          optional: how the folder's trust has the program start, read at each start (trust.js startOf()):
+ *                    { sources, env, workspaceTrust? }, the setting sources it reads (launch.js argsFor()), the variables
+ *                    added to its environment, and the initialize field for a folder trusted for its session only
  *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
@@ -520,26 +523,11 @@ function createConversation(opts) {
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
     mapper.startTurn('');
     const aborting = current && current.aborting;
-    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error: errorOf({ result: message }) }) });
-  };
-
-  /*
-   * A subagent the program runs in the background goes on after the turn that started it has ended, and its messages
-   * are not a turn of the conversation's: as in Claude Code's own panel, the turn is over once its result has come, and
-   * the subagent shows as work left running (its `subagent` events). The mapper begins a turn for any message with
-   * content while none runs; one it begins for a subagent's message is ended again at once, unseen, by a result that
-   * costs nothing.
-   */
-  const feedMessage = (msg) => {
-    const outside = !!msg.parent_tool_use_id && !mapper.turnId && !current;
-    const evs = mapper.feed(msg);
-    const opened = mapper.turnId;
-    if (!outside || !opened) return evs;
-    const cost = mapper.state.costSoFar;
-    const closing = mapper.feed({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, stop_reason: 'end_turn', total_cost_usd: cost || 0, usage: {}, modelUsage: {} });
-    mapper.state.costSoFar = cost;
-    return evs.filter((ev) => !(ev.type === 'turnStart' && ev.turnId === opened))
-      .concat(closing.filter((ev) => ev.type !== 'usage' && !(ev.type === 'turnEnd' && ev.turnId === opened)));
+    /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
+       signing in. */
+    const said = errorOf({ result: message });
+    const error = said.kind === 'unavailable' ? { kind: 'exited', message } : said;
+    emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
@@ -761,9 +749,12 @@ function createConversation(opts) {
     }
     const bypassOk = allowBypass();
     if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk });
+    /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
+    let trust = null;
+    try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
     if (thinkingOff) args.push('--thinking=disabled');
-    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
+    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -827,7 +818,7 @@ function createConversation(opts) {
             return;
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = feedMessage(msg).map(savedModel);
+          const evs = mapper.feed(msg).map(savedModel);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           const echo = evs.find((ev) => ev.type === 'userMessage');
           for (const e of mine) emit(shownMessage(e, echo && echo.at));
@@ -838,7 +829,8 @@ function createConversation(opts) {
       if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
       /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
       if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
-      proto.request('initialize', { hooks: null, ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
+      proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+        ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
@@ -1063,7 +1055,10 @@ function createConversation(opts) {
       out.push({ id: 'effort', name: 'Effort', value, values: value ? values : [{ value: '', name: EFFORT_UNSET }, ...values] });
     }
     /* Before the program has said, the mode its settings start it in. */
-    const shown = mode || initMode || settingsMode(cwd, sessions.homeOf(here())) || 'default';
+    /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     const offered = MODES.filter((m) => m !== 'bypassPermissions' || shown === m || allowBypass());
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });

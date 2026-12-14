@@ -58,6 +58,7 @@ function scripted(script, { initialize = {}, refuse = [] } = {}) {
     });
     c.stdin.on('finish', () => { c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', 0, null)); });
     c.kill = () => { c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', null, 'SIGTERM')); };
+    api.exit = (code) => { c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', code, null)); };
     starts.push(api);
     Promise.resolve().then(() => script(api)).catch(() => {});
     return c;
@@ -94,6 +95,26 @@ module.exports = async ({ eq, tmp, root }) => {
     const end = evs.filter((e) => e.type === 'turnEnd').pop();
     eq([end && end.reason, end && end.error && end.error.kind, /no-such-claude/.test(end && end.error && end.error.message)], ['error', 'notStarted', true],
       'a program that cannot start ends the turn as notStarted, with what went wrong, not as an unavailable model');
+    c.dispose();
+  }
+
+  /* A program that stops while a turn runs. */
+  {
+    const fake = scripted(async (api) => {
+      const user = await api.next((x) => x.type === 'user');
+      api.out({ type: 'system', subtype: 'init', session_id: SID, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd });
+      api.out({ type: 'user', message: user.message, session_id: SID, uuid: user.uuid, isReplay: true });
+      api.out({ type: 'system', subtype: 'status', status: 'requesting', session_id: SID });
+      api.exit(143);
+    });
+    const c = C.createConversation({ ctx: { env, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }] },
+      cwd, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null });
+    const evs = [];
+    c.on((ev) => evs.push(ev));
+    await withTimeout(c.send('Hello.'), 5000, 'a turn whose program stops');
+    const end = evs.filter((e) => e.type === 'turnEnd').pop();
+    eq([end && end.reason, end && end.error], ['error', { kind: 'exited', message: 'Claude Code exited with code 143.' }],
+      'a program that stops while a turn runs ends the turn as exited, with the code, not as an unavailable model');
     c.dispose();
   }
 
