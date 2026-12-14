@@ -224,8 +224,8 @@
   }
 
   /* A Claude Code conversation's permission modes as Claude Code's panel names them, each with the line it puts under
-     its name, in the engine's order; Bypass permissions only while it is the mode, as the panel lists it only where it
-     can be chosen. `values` are the mode option's values ({ value, name }). */
+     its name, in the engine's order. The engine lists Bypass permissions only where it can be chosen: while the setting
+     that allows it is on, or while it is the mode. `values` are the mode option's values ({ value, name }). */
   const CLAUDE_MODES = Object.freeze({
     default: ['Manual', 'Asks before edits and most commands'],
     acceptEdits: ['Accept edits', 'Edits and deletes project files without asking'],
@@ -234,8 +234,8 @@
     dontAsk: ['Don\u2019t ask', 'Denies actions that need approval'],
     bypassPermissions: ['Bypass permissions', 'Runs even dangerous commands without asking'],
   });
-  function claudeModes(values, current) {
-    return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string' && (v.value !== 'bypassPermissions' || v.value === current))
+  function claudeModes(values) {
+    return (Array.isArray(values) ? values : []).filter((v) => v && typeof v.value === 'string')
       .map((v) => (CLAUDE_MODES[v.value] ? { value: v.value, name: CLAUDE_MODES[v.value][0], description: CLAUDE_MODES[v.value][1] } : { ...v }));
   }
 

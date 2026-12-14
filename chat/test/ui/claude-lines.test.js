@@ -110,16 +110,19 @@ test('a message a hook blocked shows as the user\'s message before the warning, 
   assert.equal(s.items.filter((it) => it.kind === 'user').length, 1, 'one the program showed already is not drawn twice');
 });
 
-test("a Claude Code conversation's modes are Claude Code's four, each with its line, Bypass permissions only while it is the mode", () => {
+test("a Claude Code conversation's modes are named as Claude Code names them, each with its line, Bypass permissions whenever the engine lists it", () => {
   const C = require('../../media/composer.js');
-  const values = ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((value) => ({ value, name: value }));
+  const values = ['default', 'acceptEdits', 'plan', 'auto'].map((value) => ({ value, name: value }));
   assert.deepEqual(C.claudeModes(values, 'default').map((m) => `${m.name}: ${m.description}`), [
     'Manual: Asks before edits and most commands',
     'Accept edits: Edits and deletes project files without asking',
     'Plan: Explores and presents a plan before editing',
     'Auto: Runs what it judges lower-risk, blocks the rest, rarely asks',
   ]);
-  assert.equal(C.claudeModes(values, 'bypassPermissions').pop().name, 'Bypass permissions');
+  const allowed = [...values, { value: 'bypassPermissions', name: 'bypassPermissions' }];
+  assert.deepEqual(C.claudeModes(allowed, 'default').map((m) => m.value), ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'],
+    'listed while it is not the mode, so the menu and Shift+Tab reach it and come back to it');
+  assert.equal(C.claudeModes(allowed, 'bypassPermissions').pop().name, 'Bypass permissions');
   assert.deepEqual(C.claudeModes([{ value: 'other', name: 'Other mode' }], 'other'), [{ value: 'other', name: 'Other mode' }], 'a mode it does not know keeps its name');
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
