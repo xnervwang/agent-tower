@@ -5451,7 +5451,7 @@
     showReplyForks();
     paintEarlier();
     paintImplement();
-    if (C.inTurnOf(h) !== inTurn) { inTurn = C.inTurnOf(h); drawMap(); }
+    if (C.inTurnOf(h) !== inTurn || (inTurn && !agentMap)) { inTurn = C.inTurnOf(h); drawMap(); }
     renderBackground(h.background);
     chimeFor(h);
     renderStatus();
