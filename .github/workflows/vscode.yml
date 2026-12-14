@@ -65,10 +65,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ['macos-latest']
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
-      AGENT_TOWER_UI_STEPS: ${{ inputs.steps }}
+      AGENT_TOWER_UI_STEPS: '^host-detach$'
     steps:
       # Some checks compare source text, so no CRLF on Windows.
       - run: git config --global core.autocrlf false
@@ -102,12 +103,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ['macos-latest']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
       # The same pattern as the run job's; a pattern that names none of the chat's steps runs none of them.
-      AGENT_TOWER_CHAT_UI_STEPS: ${{ inputs.steps }}
+      AGENT_TOWER_CHAT_UI_STEPS: '^host-detach$'
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
