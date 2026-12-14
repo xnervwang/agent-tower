@@ -2725,6 +2725,12 @@ body.vscode-high-contrast .input-marks .mention {
 #input::placeholder {
   color: var(--vscode-input-placeholderForeground);
   white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+/* The placeholder stays on one line, so the box would scroll sideways where it is wider than a narrow box. */
+#input {
+  overflow-x: hidden;
 }
 #tools {
   display: flex;
@@ -4236,6 +4242,16 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   padding: 6px 10px 6px 12px;
   border-radius: 10px;
 }
+/* A word longer than the log is wide breaks rather than pushing the log sideways. */
+.md {
+  overflow-wrap: break-word;
+}
+/* In a narrow log, as in a side bar, a turn's figures wrap rather than run past the log's edge. */
+@container (max-width: 480px) {
+  .tl > .meta.with-figures .figures {
+    white-space: normal;
+  }
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {
@@ -4296,14 +4312,15 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   font-size: var(--small);
   color: var(--faint);
 }
+/* In the log's right margin, under the rail and above the bottom bar, where no text runs, so that it covers none at
+   any width of the page. */
 #toBottom {
-  position: absolute;
-  top: -44px;
-  left: 50%;
+  position: fixed;
+  right: calc(var(--sb, 0px) + 2px);
+  bottom: calc(var(--float-h, 0px) + 8px);
   z-index: 5;
-  width: 32px;
-  height: 32px;
-  transform: translateX(-50%);
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
