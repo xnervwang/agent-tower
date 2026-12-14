@@ -3025,9 +3025,12 @@
         entry.endLine.firstChild.hidden = footer !== 'Success';
         put(entry.endWords, footer);
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
-        const made = O.generatedImage(item.name, item.state, result) || viewed;
-        if (made !== (entry.made || '')) {
+        const made = O.generatedImage(item.name, item.state, result, item.display) || viewed;
+        /* An image Codex could not make says why in its place, as Codex's own page does. */
+        const failed = made ? '' : O.imageFailure(item.name, item.state, result);
+        if (made !== (entry.made || '') || failed !== (entry.madeFailed || '')) {
           entry.made = made;
+          entry.madeFailed = failed;
           entry.madeBox.replaceChildren();
           if (made) {
             const img = el('img');
@@ -3035,10 +3038,10 @@
             img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
-          }
+          } else if (failed) entry.madeBox.append(el('div', 'image-failed', failed));
         }
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
-        entry.madeBox.hidden = !made;
+        entry.madeBox.hidden = !made && !failed;
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
@@ -6386,6 +6389,8 @@
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
       if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.body && typeof e.rendered === 'string') scheduleRender(e);
+      /* So do a call's image and the images its row looked at, which a replay may have drawn before the caps came. */
+      if (imagesWere !== caps.replyImages) for (const e of nodes.values()) if (e.madeBox && e.item && e.made) { e.made = null; fill(e, e.item); }
       paintRing();
       renderAttachments();
       if (lastModels) applyModels(lastModels);

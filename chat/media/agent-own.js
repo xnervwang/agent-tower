@@ -211,11 +211,23 @@
   /* The image a call made, by the path its result gives first: Codex's image generation saves the image and names its
      path ('' for any other call, one still running or failed, or a result that names no image file). */
   const IMAGE_FILE = /^(?:\/|[A-Za-z]:[\\/]|file:\/\/).+\.(?:png|jpe?g|gif|webp)$/i;
-  function generatedImage(name, state, result) {
+  function generatedImage(name, state, result, display) {
     if (String(name || '') !== 'imageGeneration' || state !== 'done') return '';
+    /* The image as Codex gives it (toolResult.display.image): its inline data, or the file it saved. */
+    const shown = display && typeof display === 'object' && display.image && typeof display.image === 'object' ? display.image : null;
+    if (shown && typeof shown.url === 'string' && /^data:image\/(?:png|jpeg|gif|webp)[;,]/i.test(shown.url)) return shown.url;
+    if (shown && typeof shown.path === 'string' && IMAGE_FILE.test(shown.path)) return shown.path;
     const first = String(result || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
     return IMAGE_FILE.test(first) ? first : '';
   }
+  /* Why an image Codex was to make is not there, as the engine words it after the file it was to be saved to, the
+     words of Codex's own page (src/engines/codex/items.js imageFailureOf), or '' for any other call. */
+  function imageFailure(name, state, result) {
+    if (String(name || '') !== 'imageGeneration' || state !== 'error') return '';
+    const lines = String(result || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length > 1 && IMAGE_FILE.test(lines[0])) lines.shift();
+    return lines[0] || 'Image generation failed';
+  }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, otherStyle, planHead, reviewLine, MAX_CHOICES };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES };
 }));

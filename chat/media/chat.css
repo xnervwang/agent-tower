@@ -2136,6 +2136,12 @@ button.rewind .codicon {
   border-radius: 6px;
   cursor: zoom-in;
 }
+/* An image Codex could not make: its words in its place. */
+.tool-image .image-failed {
+  margin: 4px 0;
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
 /* Until it loads, its box (.image-loading) stands in its place. */
 .md img.reply-image[hidden] {
   display: none;
