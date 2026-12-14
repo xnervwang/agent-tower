@@ -2269,10 +2269,15 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => link.tabsChanged(activeTab())));
   subs.push(vscode.window.tabGroups.onDidChangeTabs(() => noteRename()));
   const agentTower = { accepted: false, code: 'pending', reason: '' };
+  /* For Agent Tower's own window tests (AGENT_TOWER_CHAT_TEST_CONTROL with AGENT_TOWER_CHAT_TEST_SOURCES_OFF): these
+     pages register none of their sources when they start, so that the tests' stand-ins hold the ids from the first,
+     also after a reload; the test handle's start() registers them. */
+  const sourcesOff = !!process.env.AGENT_TOWER_CHAT_TEST_CONTROL && !!process.env.AGENT_TOWER_CHAT_TEST_SOURCES_OFF;
   const registered = ap.register(link.source, { log, core }).then((r) => {
     Object.assign(agentTower, { accepted: r.accepted, code: r.code, reason: r.reason });
     if (r.registration) {
-      if (running) running.registration = r.registration; else r.registration.dispose();
+      /* A registration that comes after the source was given up (openCodeSource.dispose() below) goes again at once. */
+      if (running && !running.sourcesOff) running.registration = r.registration; else r.registration.dispose();
       link.refocus();
       planBar.attach(r.core);
       links.attach(r.core);
@@ -2345,7 +2350,7 @@ function start(context, log, gate, channel, core) {
     if (was) { try { was.dispose(); } catch (_) { /* gone */ } }
     return true;
   };
-  startEngineSources();
+  if (!sourcesOff) startEngineSources();
   subs.push({ dispose: stopEngineSources });
   /* The Claude Code conversations the session list keeps are kept from Claude Code's transcript cleanup too
      (src/host/claude-keep.js). */
@@ -2362,7 +2367,7 @@ function start(context, log, gate, channel, core) {
     shows: (id) => [...chats].some((c) => c.conversation && c.conversation.id === id), log }));
   /* The Python environments of this window's folders, for the programs the Claude Code engine starts. */
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
-  running = { manager, backend, registration: null };
+  running = { manager, backend, registration: null, sourcesOff };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
@@ -2386,11 +2391,12 @@ function start(context, log, gate, channel, core) {
       openCodeSource: {
         dispose: () => {
           const r = running && running.registration;
-          if (running) running.registration = null;
+          if (running) { running.registration = null; running.sourcesOff = true; }
           if (r) { try { r.dispose(); } catch (_) { /* gone */ } }
           return true;
         },
         start: () => {
+          if (running) running.sourcesOff = false;
           if (!running || running.registration || !core) return !!(running && running.registration);
           let r = null;
           try { r = core.registerSource(link.source); } catch (e) { log(`registering again failed: ${(e && e.message) || e}`); }
