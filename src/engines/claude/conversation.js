@@ -1263,6 +1263,20 @@ function createConversation(opts) {
     keepRewound({ at, before });
     if (proc && proc !== ending) conv.stop();
   };
+  /*
+   * Has the program put the files back as they were before the user's message `messageId`, from its checkpoints of
+   * them (its rewind_files request), or with `dryRun` only say what that would change. Resolves with the program's
+   * answer (rewind.js says what it holds). A program that does not run is started first, without a message: it reads
+   * the checkpoints from the transcript and its file-history folder. A rewind, not a dry run, is refused while a turn
+   * runs, whose edits it would cross.
+   */
+  conv.rewindFiles = async (messageId, { dryRun = false } = {}) => {
+    if (!SESSION_ID.test(String(messageId || ''))) throw new Error('Not a message of this conversation.');
+    if (!dryRun && current) throw Object.assign(new Error('Stop the turn that runs before rewinding the code.'), { code: 'busy' });
+    await conv.start();
+    if (!proto || proto.closed) throw Object.assign(new Error('Claude Code is not running.'), { code: 'closed' });
+    return proto.request('rewind_files', { user_message_id: messageId, ...(dryRun ? { dry_run: true } : {}) });
+  };
 
   /*
    * Renames the conversation as Claude Code's own rename does: through the program when it runs, else with a
