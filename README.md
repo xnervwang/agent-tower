@@ -1,12 +1,12 @@
 # Agent Tower
 
-The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. You can also use Agent Tower on its own to run OpenCode, Claude Code and Codex conversations in editor tabs or the sidebar through its chat pages.
+Agent Tower is a standalone VS Code extension that runs Claude Code, Codex and OpenCode conversations in its own chat pages, in editor tabs or in the sidebar. The Conversations sidebar lists conversations for all three agents in the current workspace, and the Work plan view shows the plan of the conversation in front and the state of each row. When a conversation needs you, Agent Tower shows a notification and the status bar shows how many conversations need you.
 
 ![The Agent Tower sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 
 ## Install
 
-- Install [Claude Code Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.claude-code-plus), [Codex Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.codex-plus) or [OpenCode Agent Plus](https://marketplace.visualstudio.com/items?itemName=xnervwang.opencode-agent-plus); VS Code installs Agent Tower with it. For the chat pages alone, install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower).
+- Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower).
 - Agent Tower needs VS Code 1.96 or later. Over Remote-SSH, install it on the remote, and the extension that uses it if you have one.
 - Then click **Agent Tower - Conversations** in the activity bar: [Getting started](docs/getting-started.md).
 
