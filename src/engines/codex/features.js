@@ -68,6 +68,8 @@ module.exports = [
   require('./subagents'),
   /* The end of a sub-agent a stop interrupted after its parent's turn was over, which Codex reports no item of. */
   require('./subagent-stop'),
+  /* The commands each open conversation's sub-agents run, as background work of the conversation itself. */
+  require('./subagent-work'),
   /* A name for a conversation added from elsewhere with none, as Codex's page names one it adds to its list. */
   require('./added-title'),
   /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
