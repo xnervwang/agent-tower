@@ -127,7 +127,7 @@
  *
  * compose({ refs, draft }) puts @ references or a draft into the message box, after any text already there, and
  * focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
- * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok } back). draftMessage(text, ms)
+ * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
@@ -1298,12 +1298,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 
+  /* Resolves to true, 'noBox' when the page has no message box (as draftMessage), false, or null with no answer. */
   prefill(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `p${++this.prefillSeq}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (ok) => { clearTimeout(timer); this.prefills.delete(id); resolve(ok === true); });
+      this.prefills.set(id, (ok) => { clearTimeout(timer); this.prefills.delete(id); resolve(ok === true || ok === 'noBox' ? ok : false); });
       const msg = { type: 'prefill', id, text };
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
@@ -1736,7 +1737,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'prefilled': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true);
+        if (done) done(msg.ok === true ? true : msg.noBox === true ? 'noBox' : false);
         break;
       }
       case 'messageDrafted': {

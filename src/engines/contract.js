@@ -272,7 +272,9 @@
  *                              named conversation runs them in, `listed` whether Codex's status list has it (Codex's
  *                              MCP list shows only those). No server's env or headers. A conversation whose thread
  *                              the app-server has not loaded (one started with no folder has none) has the window's
- *                              servers, with no state of its own.
+ *                              servers, with no state of its own. A server that fails to start for a conversation gives
+ *                              that conversation no event, as on Codex's page: these lists (`startup`) are where it
+ *                              shows.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
@@ -851,7 +853,9 @@
  *                    it (the first message of the conversation that started it, cut to 60 characters): Codex's page
  *                    heads a subagent its parent no longer lists (its last turn stopped or failed) with `ownTitle`, then
  *                    its dot and `nickname` (src/engines/codex/subagent-open.js). A page with no message box for a
- *                    subagent whose readOnly() is not '' takes no message drafted from elsewhere either.
+ *                    subagent whose readOnly() is not '' takes no message drafted from elsewhere either, nor a prefill
+ *                    (the work plan's pen, a supervisor's suggested answer): each is not received, the reason saying
+ *                    that its chat page shows no message box for it.
  *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
