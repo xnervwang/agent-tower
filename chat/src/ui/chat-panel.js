@@ -1360,7 +1360,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'info':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
-          (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
+          (rows) => this.post({ type: 'info', rows: this.titled((Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) }))) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
         break;
       /* The work plan's line of the information box, for the box over the context ring. */
@@ -1573,6 +1573,14 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (fsApi && typeof fsApi.writeFile === 'function') await fsApi.writeFile(uri, Buffer.from(text, 'utf8'));
     else await fs.promises.writeFile(uri.fsPath, text, 'utf8');
     return true;
+  }
+
+  /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
+  titled(rows) {
+    if (rows.some((r) => r.label === 'Title')) return rows;
+    let title = '';
+    try { title = String(vm.head(this.state).title || (this.conversation && this.conversation.title) || '').trim(); } catch (_) { title = ''; }
+    return title ? [{ label: 'Title', value: title }, ...rows] : rows;
   }
 
   /* Download image in the page's larger view of a reply's image: saves the image it shows (a data: URL, checked to be

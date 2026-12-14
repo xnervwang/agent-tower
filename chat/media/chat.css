@@ -2336,7 +2336,7 @@ body.vscode-light .rail-btn {
   right: calc(var(--sb, 0px) + 36px);
   top: 8px;
   z-index: 7;
-  width: min(360px, calc(100% - 60px));
+  width: min(280px, calc(100% - 60px));
   max-height: calc(100% - 16px - var(--float-h, var(--fade)) + var(--fade));
   box-sizing: border-box;
   display: flex;
