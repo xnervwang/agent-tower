@@ -72,7 +72,7 @@ const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
-const { filesHead, mentionsOf } = require('./mapper');
+const { filesHead, mentionsOf, requestOf } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 
 /* The approval modes of Codex's own panel, with its words. */
@@ -349,7 +349,7 @@ function createConversation(opts) {
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
   const readFile = opts.readFile || readSmall;
-  let title = String(thread.name || review.previewTitle(thread.preview) || '').split('\n')[0];
+  let title = String(thread.name || requestOf(review.previewTitle(thread.preview)) || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
      questions Codex left in a reply (asksOpen). */
   let turnStatus = 'idle';
