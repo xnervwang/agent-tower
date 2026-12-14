@@ -583,7 +583,7 @@
      head's, or where it has none those of the agent's own account (head.contextDetail):
        remaining      the share of the context left until the agent compacts on its own when it says where, else of
                       the whole window
-       model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
+       model, figures the head line: the model the agent's account names, else the page's, and "41.2k / 400.0k tokens (10%)"
        bar            what fills the window by category, free space left out: { label, width (% of the window), color }
        rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free };
                       both of the window the agent's account names, when it names one
@@ -606,7 +606,9 @@
     const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
     const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && num(c.tokens));
     const used = num(head.contextUsed) || num(d.used);
-    const window = num(head.contextWindow) || num(d.window) || cats.reduce((a, c) => a + c.tokens, 0);
+    /* The window the agent's own account names (Claude Code's answer, which may be less than the model's), as Claude
+       Code's panel heads its box, else the model's. */
+    const window = num(d.window) || num(head.contextWindow) || cats.reduce((a, c) => a + c.tokens, 0);
     const at = num(d.autoCompactAt);
     const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
     const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
@@ -631,7 +633,7 @@
     const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
     const busy = !!head.status && head.status !== 'idle';
     return {
-      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
+      remaining, model: typeof d.model === 'string' && d.model ? d.model : head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
       cost: head.costText ? `Cost so far: ${head.costText}` : '',
       compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
     };

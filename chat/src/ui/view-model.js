@@ -59,7 +59,8 @@
  * `memoryFiles` the instruction files it read and `agents` the custom agents it describes to the model, with their sizes
  * in tokens. Claude Code gives all of these in its answer to the get_context_usage control request, which the panel
  * asks for when the box over the context ring opens. Each event replaces the one before, and head().contextDetail carries it
- * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents }, zeros and empty lists for what it left out), or null. A
+ * ({ used, window, autoCompactAt, categories, parts, memoryFiles, agents, and `model`, the model it counts for, when it
+ * names one }, zeros and empty lists for what it left out), or null. A
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  *
  * head() also gives what an agent says with its usage events beyond those counts, as Codex does, each from the latest
@@ -399,7 +400,8 @@ function contextDetailOf(ev) {
   const parts = (Array.isArray(ev.parts) ? ev.parts : [])
     .filter((p) => p && typeof p.label === 'string' && p.label.trim() && n(p.tokens)).slice(0, CONTEXT_ROWS)
     .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents };
+  const model = typeof ev.model === 'string' ? oneLine(ev.model.trim(), 200) : '';
+  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents, ...(model ? { model } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
 /* What still holds of the agent's account once the context changed under it: the point where it compacts. */
