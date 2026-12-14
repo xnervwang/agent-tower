@@ -72,3 +72,21 @@ jobs:
             process.exit(exe.test(p) && v.status === 0 && started ? 0 : 1);
           })();
           JS
+
+  # The page's unit tests that fail on Windows, with their assertions in full.
+  chat-detail:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install the page libraries
+        run: npm ci --ignore-scripts
+      - name: The three chat unit tests
+        shell: bash
+        run: |
+          export HOME="$RUNNER_TEMP/home" USERPROFILE="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          node --test --test-reporter=spec chat/test/ui/codex-turn.test.js chat/test/ui/image-view.test.js chat/test/ui/reply-links.test.js
