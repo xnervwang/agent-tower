@@ -15,15 +15,34 @@ const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const WORDS = 'Reply with only the word sidebar.';
 
-/* t: { page, call, ext, check, shot, until, sleep, frameWith, chatUris } */
+/* t: { page, call, ext, check, shot, until, sleep, chatUris } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, frameWith, chatUris } = t;
+  const { page, call, ext, check, shot, until, sleep, chatUris } = t;
   const state = () => ext('return api.test.sidebar();');
   const snapshot = (id) => ext('return api.test.snapshot(arg);', id);
   const where = await state();
   check(!!where && VIEWS.includes(where.viewId), 'the chat pages have a sidebar view', where);
   if (!where || !VIEWS.includes(where.viewId)) return;
   const part = PARTS[where.viewId];
+  /* The frame of the view's own page that has `selector`, other than `not`: the one whose webview lies over the view's
+     part of the window. Chat tabs in the editor area have pages with the same elements, among them the tabs Agent
+     Tower opens again a moment after the window opens when VS Code did not restore them (src/host/tab-record.js). */
+  const inView = (selector, ms, not = null) => until(async () => {
+    const area = await page.locator(part).first().boundingBox().catch(() => null);
+    if (!area) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (fr === not || !(await fr.$(selector))) continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width
+          && b.y + b.height / 2 >= area.y && b.y + b.height / 2 <= area.y + area.height) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
 
   // S1. A conversation started in the sidebar, with no tab open beside it.
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
@@ -31,7 +50,7 @@ async function run(t) {
   check(!!id, 'New Conversation in the Sidebar starts a conversation in the sidebar', await state());
   if (!id) return;
   check(!(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${id}`)), 'and opens no chat tab for it', await chatUris());
-  const f = await frameWith(page, '#input', 30000);
+  const f = await inView('#input', 30000);
   check(!!f, "the sidebar shows the conversation's chat page");
   if (!f) return;
   await f.fill('#input', WORDS);
@@ -53,7 +72,7 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   check(!!await until(async () => (((await state()) || {}).current === '' && !(await snapshot(id))) || null, 10000),
     "Close the Sidebar's Conversation closes it in this window", { sidebar: await state(), snapshot: await snapshot(id) });
-  const empty = await frameWith(page, '#start', 10000);
+  const empty = await inView('#start', 10000);
   check(!!empty, 'the sidebar shows its home page with a message box that starts a conversation');
   await shot('sidebar-02-empty', { features: ['sidebar chat'], part,
     expect: 'The side bar shows the chat view with no conversation, as Codex\'s sidebar home looks: at the top a dim "Chats" heading over up to three conversations, each a title with its time on the right, and a dim "View all (N)" link under them; at the bottom a rounded message box with the placeholder "Do anything" and a round send button with an up arrow in the theme\'s button colour. The title bar has a plus button and no close button.' });
@@ -63,7 +82,7 @@ async function run(t) {
   const box = (fr) => fr.evaluate(() => (document.getElementById('input') || {}).value);
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
   const first = await until(async () => { const s = (await state()) || {}; return s.current && s.current !== id ? s.current : null; }, 20000);
-  const fa = first ? await frameWith(page, '#input', 30000) : null;
+  const fa = first ? await inView('#input', 30000) : null;
   check(!!fa, 'another conversation starts in the sidebar', await state());
   if (!fa) return;
   await fa.fill('#input', 'Reply with only the word first.');
@@ -74,7 +93,7 @@ async function run(t) {
   await sleep(1000);
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
   const second = await until(async () => { const s = (await state()) || {}; return s.current && s.current !== first ? s.current : null; }, 20000);
-  const fb = second ? await until(async () => { const fr = await frameWith(page, '#input', 2000); return fr && fr !== fa ? fr : null; }, 30000) : null;
+  const fb = second ? await inView('#input', 30000, fa) : null;
   check(!!fb, 'a third conversation takes the sidebar', await state());
   if (!fb) return;
   await sleep(1500);
@@ -82,13 +101,13 @@ async function run(t) {
   await fb.fill('#input', 'kept for the second');
   await sleep(1000);
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
-  const home = await frameWith(page, '#homeInput', 15000);
+  const home = await inView('#homeInput', 15000);
   const row = home ? await until(async () => { const r = home.locator('.home-row', { hasText: 'first' }).first(); return (await r.count()) ? r : null; }, 15000) : null;
   check(!!row, 'the home page lists the first conversation', home ? await home.evaluate(() => document.body.innerText) : null);
   if (!row) return;
   await row.click();
   check(!!await until(async () => (((await state()) || {}).current === first) || null, 20000), 'a click on its row shows it in the sidebar again', await state());
-  const fa2 = await until(async () => { const fr = await frameWith(page, '#input', 2000); return fr && (await box(fr)) !== undefined ? fr : null; }, 30000);
+  const fa2 = await inView('#input', 30000);
   await sleep(1500);
   check(!!fa2 && (await box(fa2)) === 'kept for the first', 'with its own draft back in its box, and not the draft of the conversation shown in between', fa2 ? await box(fa2) : null);
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
