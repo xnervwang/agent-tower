@@ -225,7 +225,14 @@ function planLine(got, used) {
   const since = got.sinceCompaction ? 'since the last compaction' : got.whole ? 'since the conversation began' : 'in the last 64 MB of the rollout';
   const pct = used ? Math.round((100 * tokens) / used) : 0;
   const share = used ? `, ${pct ? `${pct}%` : 'under 1%'} of the ${num(used)} in context` : '';
-  return `added ${got.count} time${got.count === 1 ? '' : 's'} ${since}: ${num(got.chars)} characters, about ${num(tokens)} tokens${share}`;
+  return `injected ${got.count} time${got.count === 1 ? '' : 's'} ${since}: ${num(got.chars)} characters, about ${num(tokens)} tokens${share}`;
+}
+
+/* The effort of the last turn rollout `file` names one for, or ''. */
+function lastEffort(file) {
+  const turns = [...rolloutFigures(file).values()];
+  for (let i = turns.length - 1; i >= 0; i--) if (turns[i] && turns[i].effort) return turns[i].effort;
+  return '';
 }
 
 function rolloutFile(file) {
@@ -421,7 +428,8 @@ function create(api) {
           rows.push({ label: 'Rollout', value: named || 'not written yet' });
           if (file) { try { rows.push({ label: 'On disk', value: sizeText(fs.statSync(file).size) }); } catch (_) { /* gone */ } }
           const model = String(conv.getModel() || '').replace(/^codex\//, '');
-          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || '';
+          /* Without an effort Codex gives for the model, the one its last turn ran with. */
+          const effort = ((conv.options() || []).find((o) => o && o.id === 'effort') || {}).value || lastEffort(file);
           if (model) rows.push({ label: 'Model', value: [model, effort].filter(Boolean).join(' ') });
           const live = usage.get(conv.id);
           const u = live || restored.get(conv.id) || rolloutFigures(file).last;

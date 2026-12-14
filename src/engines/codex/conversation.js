@@ -66,7 +66,7 @@
 const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
-const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
+const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
 const review = require('./review-init');
@@ -1217,7 +1217,7 @@ function createConversation(opts) {
       };
       if (method === 'item/commandExecution/requestApproval' || method === 'execCommandApproval') {
         const legacy = method === 'execCommandApproval';
-        const command = legacy ? (Array.isArray(p.command) ? p.command.join(' ') : String(p.command || '')) : String(p.command || '');
+        const command = legacy ? (Array.isArray(p.command) ? p.command.join(' ') : String(p.command || '')) : approvalCommandOf(p);
         const network = !legacy && p.networkApprovalContext;
         /* The choices Codex offers, its rules among them; respondPermission() takes their ids. */
         const choices = legacy ? null : commandChoicesOf(p);
