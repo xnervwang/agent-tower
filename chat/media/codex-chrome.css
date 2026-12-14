@@ -416,40 +416,16 @@ body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
   font-weight: 600;
 }
 
-/* The effort as Codex's slider: its name, the model under it, a stop per effort on one track. */
-.model-effort-box.cx-effort {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 8px 12px 10px;
-}
-.cx-effort-head {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-/* Reset to default in the head's top right corner, as on Codex's slider. */
-.cx-effort-reset {
-  position: absolute;
-  top: -2px;
-  right: -6px;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* The effort as Codex's slider, in the first view of the model popup (the "Model popup" part below): the head, then
+   the track in its room. */
+.cx-mp-simple > .model-effort-box.cx-effort {
+  display: block;
+  margin: 0;
   padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  color: var(--vscode-descriptionForeground);
-  cursor: pointer;
+  border: 0;
 }
-.cx-effort-reset:hover, .cx-effort-reset:focus-visible {
-  background: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
+.cx-mp-simple > .model-effort-box[hidden] {
+  display: none;
 }
 /* The mark of a sub-agent (codex-dots.js), its parts outlined in white, on a dark theme in its family's dark tone. In
    the head 4px before the name with its middle on the name's, as Codex's; on a line of the timeline in the middle of
@@ -478,26 +454,15 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
   --cx-dot-line: var(--cx-dot-ring);
 }
 /* The effort's name as Codex's slider heads it: 14px, medium, in the theme's chart blue mixed with white (with black
-   on a light theme); the model under it at 11px in the text colour at 65%. */
+   on a light theme). On Codex's default slider the head is the pair in one line, the model and, dimmer, its effort. */
 .cx-effort-name {
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   color: var(--cx-effort-tint);
 }
-/* On Codex's default slider the head is the pair in one line, the model and, dimmer, its effort. */
-.cx-effort-head.cx-effort-pair {
-  flex-direction: row;
-  justify-content: center;
-  min-height: 20px;
-}
 .cx-effort-pair-effort {
   color: var(--vscode-descriptionForeground);
-}
-.cx-effort-model {
-  font-size: 11px;
-  line-height: 1.33333;
-  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
 }
 /* Codex's track: 24px, a faint fill of the text colour with a hairline inside, no focus ring of its own (the knob shows
    where the arrow keys are); its stops 4px ticks, those under the fill lighter, and the effort a white 28px knob. */
@@ -660,3 +625,340 @@ body[data-agent="Codex"] {
 body[data-agent="Codex"][data-cx-place="tab"] {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
+/* ---- Model popup: start ---- The model popup of a conversation's page (#modelMenu) and of the sidebar's home page
+   (#homePop), as Codex's composer draws it on both (codex-chrome.js pickerShell); the home page embeds this part of
+   the file in its own style (chat/src/host/chat-sidebar.js). The box: 254px wide, round, of the input's colour at 90%
+   over a blur, with a hairline ring drawn twice, as Codex's, and a soft shadow; placed by the page next to its button. */
+#modelMenu.cx-mp-box, .home-pop.cx-mp-box {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 254px;
+  min-width: 0;
+  max-width: calc(100vw - 14px);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent),
+    0 8px 16px -4px rgb(0 0 0 / 0.12);
+  color: var(--vscode-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+}
+#modelMenu.cx-mp-box[hidden], .home-pop.cx-mp-box[hidden] {
+  display: none;
+}
+/* What a page's own model list has besides the two views stays out of it. */
+#modelMenu.cx-mp-box > :not(.cx-mp) {
+  display: none;
+}
+/* The two views: one in the flow, the other laid over it; the box takes the height of the one in front, and changes
+   it as Codex's does (0.32s), the views fading (0.2s) and sliding 10px as they go, toward the button and away from it;
+   nothing moves until the box is drawn where it opens, nor while the system asks for less motion. */
+.cx-mp {
+  position: relative;
+  overflow: clip;
+}
+.cx-mp[data-ready="true"] {
+  transition: height 0.32s cubic-bezier(0.19, 1, 0.22, 1);
+}
+.cx-mp-track {
+  position: relative;
+  width: 100%;
+  overflow: clip;
+}
+.cx-mp-track + .cx-mp-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.cx-mp-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 4px;
+}
+.cx-mp-top, .cx-mp-slide, .cx-mp-list-motion {
+  opacity: 1;
+  translate: 0;
+}
+.cx-mp[data-ready="true"] :is(.cx-mp-top, .cx-mp-slide, .cx-mp-list-motion) {
+  transition: opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1), translate 0.32s cubic-bezier(0.19, 1, 0.22, 1);
+}
+.cx-mp-track[data-active="false"] :is(.cx-mp-top, .cx-mp-slide, .cx-mp-list-motion) {
+  opacity: 0;
+}
+.cx-mp-track[data-active="false"] :is(.cx-mp-top, .cx-mp-slide) {
+  translate: 0 10px;
+}
+.cx-mp-track[data-active="false"] .cx-mp-list-motion {
+  translate: 0 -10px;
+}
+[data-cx-side="top"] .cx-mp-track[data-active="false"] :is(.cx-mp-top, .cx-mp-slide) {
+  translate: 0 -10px;
+}
+[data-cx-side="top"] .cx-mp-track[data-active="false"] .cx-mp-list-motion {
+  translate: 0 10px;
+}
+.cx-mp[data-ready="true"] .cx-mp-track[data-active="true"] :is(.cx-mp-top, .cx-mp-list-motion) {
+  transition-delay: 40ms;
+}
+.cx-mp[data-ready="true"] .cx-mp-track[data-active="true"] .cx-mp-slide {
+  transition-delay: 56ms;
+}
+.cx-mp[data-ready="true"] .cx-mp-track[data-active="false"] .cx-mp-top {
+  transition-delay: 16ms;
+}
+[data-cx-side="top"] .cx-mp[data-ready="true"] .cx-mp-track[data-active="true"] .cx-mp-top {
+  transition-delay: 56ms;
+}
+[data-cx-side="top"] .cx-mp[data-ready="true"] .cx-mp-track[data-active="false"] .cx-mp-top {
+  transition-delay: 0s;
+}
+[data-cx-side="top"] .cx-mp[data-ready="true"] .cx-mp-track[data-active="true"] .cx-mp-slide {
+  transition-delay: 40ms;
+}
+[data-cx-side="top"] .cx-mp[data-ready="true"] .cx-mp-track[data-active="false"] .cx-mp-slide {
+  transition-delay: 16ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-mp, .cx-mp :is(.cx-mp-top, .cx-mp-slide, .cx-mp-list-motion) {
+    transition: none !important;
+  }
+}
+/* The slider's head: at least 36px; while the choice is explicit 32px either side of the "Select model" button, which
+   holds the effort's name (20px) over the model (11px, the text colour at 65%) with the arrow after it; on the default
+   slider 8px either side and 16px before the button, whose pair and arrow are in one line. The button's face takes the
+   list's hover colour under the mouse and the focus; Reset to default is a 32px button in the head's top right corner
+   with a 26px face. */
+.cx-mp-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 8px;
+}
+.cx-mp-top::before {
+  content: "";
+  flex: none;
+  width: 16px;
+}
+.cx-mp-top[data-explicit="true"] {
+  padding: 0 32px;
+}
+.cx-mp-top[data-explicit="true"]::before {
+  display: none;
+}
+.cx-mp-toggle {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+.cx-mp-toggle-in {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.cx-mp-toggle:hover .cx-mp-toggle-in, .cx-mp-toggle:focus .cx-mp-toggle-in {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-mp-top[data-explicit="true"] .cx-mp-toggle-in {
+  display: grid;
+  grid-template-rows: 20px 14.6667px;
+  grid-template-columns: minmax(16px, 1fr) minmax(0, auto) minmax(16px, 1fr);
+  gap: 0;
+}
+.cx-mp-top[data-explicit="true"] .cx-mp-effort {
+  grid-area: 1 / 1 / 2 / -1;
+  text-align: center;
+}
+.cx-mp-top[data-explicit="true"] .cx-mp-model {
+  grid-area: 2 / 2;
+  justify-self: center;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 14.6667px;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
+}
+.cx-mp-top[data-explicit="true"] .cx-mp-chev {
+  grid-area: 2 / 3;
+  align-self: center;
+}
+.cx-mp-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-mp-effort {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.cx-mp-model + .cx-mp-effort {
+  margin-left: 2px;
+}
+.cx-mp-chev {
+  display: flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.cx-mp-chev svg {
+  width: 12px;
+  height: 12px;
+}
+.cx-mp-reset {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  outline: none;
+}
+.cx-mp-reset-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.cx-mp-reset:hover, .cx-mp-reset:focus {
+  background: none;
+  color: var(--vscode-descriptionForeground);
+}
+.cx-mp-reset:hover .cx-mp-reset-in, .cx-mp-reset:focus .cx-mp-reset-in {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-mp-reset svg, .cx-mp-reset .codicon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+/* The track in Codex's room round it: 6px over and under the 28px row, 8px at its ends, the 24px track in the row's
+   middle. */
+.cx-mp-slide {
+  padding: 6px 8px;
+}
+.cx-mp-slide > .cx-effort-track, .cx-mp-slide > .home-effort-track {
+  margin: 2px 0;
+}
+/* While the slider has the focus, as it has when the box opens, its knob has a 2px ring of the focus colour, as Codex's. */
+.cx-mp-slide .cx-effort-track:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track:focus .home-effort-stop.current {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
+/* The list: as long as it needs up to 316px (less where the page has no room for that), then it scrolls; the heading
+   and each row 12px words with 4px over and under and 8px at the sides, round, the row under the mouse or the keys in
+   the list's hover colour; Default's line under its name at 11px in the description colour; the row in use with a
+   check at its end. */
+.cx-mp-list-motion {
+  display: flex;
+  flex-direction: column;
+  max-height: min(316px, calc(var(--cx-mp-room, 316px) - 4px));
+  margin: 0 -4px -4px;
+}
+/* Its scrollbar the thin one, in the text colour at 30%, as Codex's list has it. */
+.cx-mp-list {
+  padding: 0 4px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--vscode-foreground) 30%, transparent) transparent;
+}
+.cx-mp-heading, .cx-mp-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 17.1429px;
+  color: var(--vscode-descriptionForeground);
+}
+.cx-mp-row, .cx-mp-list .menu-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 12px;
+  line-height: 17.1429px;
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+.cx-mp-row:focus, .cx-mp-list .menu-item:focus {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-mp-row-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cx-mp-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-mp-row-line {
+  font-size: 11px;
+  line-height: 14.6667px;
+  color: var(--vscode-descriptionForeground);
+  white-space: normal;
+}
+.cx-mp-check {
+  display: flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* ---- Model popup: end ---- */

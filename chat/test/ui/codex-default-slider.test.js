@@ -53,8 +53,9 @@ test('the model\'s own efforts otherwise: a model picked from the list, a pair o
 test('a conversation\'s page draws the pair in one line on the default slider, and a stop of another model goes to it', () => {
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /: sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: e\.value, picked: picked === true, efforts: e\.values\.map\(\(v\) => v\.value\) \}\);/);
-  assert.match(own, /const top = el\('div', `cx-effort-head\$\{s\.kind === 'default' \? ' cx-effort-pair' : ''\}`\);/);
-  assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', `cx-effort-pair-effort\$\{max \? ' cx-max' : ''\}`, ` \$\{effortName\(e\.value\)\}`\)\);/);
+  assert.match(own, /const pair = s\.kind === 'default';\n\s+const \{ top, toggle \} = pickerHead\(document, \{\n\s+pair,/);
+  assert.match(own, /effort: \{ text: effortName\(e\.value\), cls: pair \? `cx-effort-pair-effort\$\{max \? ' cx-max' : ''\}` : /);
+  assert.match(own, /model: pair \? shortName\(defaults\.names\[current\] \|\| current\) : modelName \|\| '',/);
   assert.match(own, /const said = s\.kind === 'default' \? s\.stops\[at\]\.name : /);
   assert.match(own, /const place = apart\.on \? all : at \+ 1;/);
   assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{place\} of \$\{all\}\. Use Left and Right arrow keys to adjust power`\);/);
@@ -62,13 +63,16 @@ test('a conversation\'s page draws the pair in one line on the default slider, a
   assert.match(own, /if \(picked === null && defaults\.set\.length\) picked = !defaults\.set\.includes\(`\$\{current\}:\$\{e\.value\}`\);/,
     'explicit from the first opening when the model and effort are no pair of the set, as Codex\'s composer keeps it');
   const css = read('media', 'codex-chrome.css');
-  assert.match(css, /\.cx-effort-head\.cx-effort-pair \{\n\s+flex-direction: row;/);
+  /* The pair in one line: the head's button a row, 16px before it to balance its arrow. */
+  assert.match(css, /\.cx-mp-top::before \{\n\s+content: "";\n\s+flex: none;\n\s+width: 16px;/);
+  assert.match(css, /\.cx-mp-toggle-in \{[^}]*display: flex;\n\s+align-items: center;\n\s+gap: 2px;/);
 });
 
 test('the sidebar\'s home page draws the same slider, "5.6 Sol Light ›" over the set\'s pairs, a stop of another model running it', () => {
   const own = read('media', 'codex-home.js');
   assert.match(own, /const s = CH\.sliderOf\(\{ set, names, model: H\.model, effort: H\.effort, picked: explicit, efforts \}\);/);
-  assert.match(own, /if \(s\.kind === 'default'\) sub\.append\(node\('span', 'home-pair-model', CH\.shortName\(names\[slug\] \|\| slug\)\), node\('span', 'home-pair-effort', ` \$\{CH\.effortName\(H\.effort\)\}`\), ' ›'\);/);
+  assert.match(own, /effort: \{ text: CH\.effortName\(H\.effort\), cls: pair \? 'home-pair-effort' : /);
+  assert.match(own, /model: pair \? CH\.shortName\(names\[slug\] \|\| slug\) : CH\.modelShort\(H\.model, known\),/, 'the same head as a conversation\'s page (pickerHead)');
   assert.match(own, /if \(H\.explicit === null && set\.length\) H\.explicit = !set\.includes\(`\$\{slug\}:\$\{H\.effort\}`\);/);
   assert.match(own, /H\.model = model;\n\s+H\.effort = stop\.effort;/);
   assert.match(own, /H\.picked = false;\n\s+H\.explicit = false;/, 'Reset to default makes the choice the default one again');

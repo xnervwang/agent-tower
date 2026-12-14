@@ -192,9 +192,9 @@ test('a stop that is neither Ultra nor Persistent: Codex\'s white knob on its 24
   const track = rule(CSS, '.cx-effort-track');
   assert.match(track, /height: 24px;\s*margin: 0;\s*border-radius: 12px;\s*background: color-mix\(in srgb, var\(--vscode-foreground\) 10%, transparent\);\s*box-shadow: inset 0 0 0 0\.5px color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\);/);
   assert.match(rule(CSS, '.cx-effort-track:focus, .cx-effort-track:focus-visible'), /outline: none;/, 'no ring of its own, as Codex\'s');
-  assert.match(own, /const escape = \(k\) => \{\n\s+if \(k\.key !== 'Escape' \|\| k\.isComposing\) return false;\n\s+const m = \$\('model'\);\n\s+if \(!m \|\| m\.hidden\) return false;[\s\S]*?m\.click\(\);/, 'Escape on the slider closes the popup through the model button, as from anywhere in Codex\'s');
-  assert.match(own, /track\.addEventListener\('keydown', \(k\) => \{\n\s+if \(escape\(k\)\) return;/);
-  assert.match(own, /b\.addEventListener\('keydown', escape\);/, 'and on Persistent\'s button');
+  /* Escape from anywhere in the popup, the slider and Persistent's button too, is the popup's (codex-gap9-menu). */
+  assert.match(own, /if \(e\.key === 'Escape'\) \{\n\s+e\.preventDefault\(\);\n\s+e\.stopImmediatePropagation\(\);\n\s+close\(true\);/, 'Escape closes the popup, as from anywhere in Codex\'s');
+  assert.match(own, /track\.addEventListener\('keydown', \(k\) => \{\n\s+if \(k\.key !== 'ArrowLeft' && k\.key !== 'ArrowRight'\) return;/);
   assert.match(rule(CSS, '.cx-effort-fill'), /left: 0;[\s\S]*border-radius: 12px;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop'), /width: 4px;\s*height: 4px;[\s\S]*background: color-mix\(in srgb, var\(--vscode-descriptionForeground\) 50%, transparent\);\s*opacity: 1;/);
   assert.match(rule(CSS, '.model-effort-box.cx-effort .cx-effort-stop.filled'), /background: rgb\(255 255 255 \/ 0\.3\);/);
@@ -217,19 +217,18 @@ test('the effort\'s name at 14px in the chart blue\'s tint, the model under it a
   assert.match(rule(CSS, '.cx-effort-name'), /font-size: 14px;\s*line-height: 20px;\s*font-weight: 500;\s*color: var\(--cx-effort-tint\);/);
   assert.match(rule(CSS, 'body[data-agent="Codex"]'), /--cx-effort-tint: color-mix\(in srgb, var\(--cx-chart-blue\) 25%, white\);/, 'blue mixed with white');
   assert.match(CSS, /body\.vscode-light\[data-agent="Codex"\], body\.vscode-high-contrast-light\[data-agent="Codex"\] \{[^}]*--cx-effort-tint: color-mix\(in srgb, var\(--cx-chart-blue\) 68%, black\);/, 'with black on a light theme');
-  assert.match(rule(CSS, '.cx-effort-model'), /font-size: 11px;\s*line-height: 1\.33333;\s*color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/);
+  /* The model under it, in the head both pages share (the model popup's part of the file). */
+  assert.match(rule(CSS, '.cx-mp-top[data-explicit="true"] .cx-mp-model'), /font-size: 11px;\s*line-height: 14\.6667px;\s*font-weight: 400;\s*color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/);
+  assert.match(rule(CSS, '\n.cx-mp-chev'), /width: 12px;\s*height: 12px;\s*color: var\(--vscode-descriptionForeground\);/, 'the arrow in the description colour');
   assert.match(rule(CSS, '.cx-effort-name.cx-max, .cx-effort-pair-effort.cx-max'), /color: var\(--cx-chart-purple\);/, 'Ultra\'s purple still over the blue');
   const html = homeHtml();
   assert.match(html, /\.home-effort-name \{ font-size: 14px; line-height: 20px; font-weight: 500; color: var\(--home-effort-tint\); \}/);
   assert.match(html, /--home-effort-tint: color-mix\(in srgb, var\(--home-chart-blue\) 25%, white\);/);
   assert.match(html, /body\.vscode-light, body\.vscode-high-contrast-light \{[^}]*--home-effort-tint: color-mix\(in srgb, var\(--home-chart-blue\) 68%, black\);/);
-  assert.match(html, /\.home-effort-model \{[^}]*padding: 0 0 0 12px;[^}]*font-size: 11px; line-height: 1\.33333; color: color-mix\(in srgb, var\(--vscode-foreground\) 65%, transparent\);/, 'its words centred with the arrow after them');
-  assert.match(html, /\.home-effort-model \.home-glyph \{ width: 12px; padding-top: 0; color: var\(--vscode-descriptionForeground\); \}/, 'the arrow in the description colour');
-  assert.match(read('media', 'codex-home.js'), /sub\.append\(CH\.modelShort\(H\.model, known\), svg\('chevron'\)\);/);
+  assert.match(html, /\.cx-mp-top\[data-explicit="true"\] \.cx-mp-model \{/, 'the home page has the same head');
   /* The home page's box, as Codex's: 254px wide, round, of the input's colour. */
-  assert.match(html, /\.home-pop\.home-model \{ width: 230px; padding: 10px 12px; border: none; border-radius: 16px; background: color-mix\(in srgb, var\(--vscode-input-background\) 90%, transparent\);/);
-  assert.match(html, /\.home-effort-head \{[^}]*margin-bottom: 12px; \}/);
-  assert.match(html, /\.home-reset \{ position: absolute; top: -6px; right: -8px; width: 32px; height: 32px;[^}]*border-radius: 8px;/);
+  assert.match(html, /#modelMenu\.cx-mp-box, \.home-pop\.cx-mp-box \{[^}]*width: 254px;[^}]*border-radius: 16px;[^}]*background: color-mix\(in srgb, var\(--vscode-input-background\) 90%, transparent\);/);
+  assert.match(html, /\.cx-mp-reset \{[^}]*top: 0;\n\s+right: 0;[^}]*width: 32px;\n\s+height: 32px;[^}]*border-radius: 8px;/);
 });
 
 test('the home page\'s MCP list as Codex\'s: two lines a server, 42px apart, dimmed to half', () => {

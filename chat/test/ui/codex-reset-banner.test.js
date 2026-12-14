@@ -50,8 +50,9 @@ test('the box has the button while the choice is explicit: a model and effort ou
   assert.equal(CH.resetShown(set, { model: 'codex/gpt-5.6-sol', effort: 'low', picked: true }), true, 'unless the model was picked from the list');
   assert.equal(CH.resetShown([], { model: 'codex/gpt-5.5', effort: 'high' }), false);
   const own = read('media', 'codex-chrome.js');
-  assert.match(own, /const reset = resetButton\(e\);\n\s+if \(reset\) top\.append\(reset\);/, 'in the head of the slider');
-  assert.match(own, /b\.setAttribute\('aria-label', RESET_WORDS\);\n\s+b\.append\(icon\('discard'\)\);\n\s+tip\(b, \[RESET_WORDS\]\);/, 'a ↺ named Reset to default');
+  assert.match(own, /reset: resetButton\(e\),\n\s+\}\);/, 'in the head of the slider');
+  assert.match(own, /if \(reset\) \{ reset\.classList\.add\('cx-mp-reset'\); top\.append\(reset\); \}/, 'in its top right corner');
+  assert.match(own, /b\.setAttribute\('aria-label', RESET_WORDS\);[\s\S]{0,240}face\.innerHTML = RESET_MARK;\n\s+b\.append\(face\);\n\s+tip\(b, \[RESET_WORDS\]\);/, 'a ↺ named Reset to default');
   assert.match(own, /picked = false;\n\s+goTo\(t\.model, t\.effort\);/, 'to the pair it goes to');
   assert.match(own, /if \(slugOf\(modelNow\(\)\) !== model\) api\.postMessage\(\{ type: 'setModel', id: `codex\/\$\{model\}` \}\);/, 'the model first');
   assert.match(own, /if \(e\.value !== r\.effort && e\.values\.some\(\(v\) => v && v\.value === r\.effort\)\) api\.postMessage\(\{ type: 'setOption', id: 'effort', value: r\.effort \}\);/, 'then its effort');
