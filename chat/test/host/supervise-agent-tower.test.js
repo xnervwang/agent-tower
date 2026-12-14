@@ -10,10 +10,9 @@
  * the supervisor checks (src/host/supervise.js), its session manager, reply file and steward module, and the plugin's
  * supervise-tool.py with the shared Python it carries. Claude Code and Codex are stand-ins, each listing 'supervise'
  * and keeping a record of its conversations' supervise_* calls, which its madeRequest looks up field by field.
- * confirmRequest() is the real one, from Agent Tower's src/confirm-request.js. The test plays the Claude Code Plus
- * window, which is not in this repository: it takes each request, asks the supervisor's agent through confirmRequest()
- * when the caller is not a Claude Code conversation (a Claude Code caller's transcript check is taken as passed), and
- * delivers the message with deliver().
+ * confirmRequest() is the real one, from Agent Tower's src/confirm-request.js, and so are the supervisors service and
+ * its relay (src/supervisors/service.js, relay.js), which take each request, ask the supervisor's agent through
+ * confirmRequest(), a Claude Code supervisor's too, change the supervisor's list, and deliver the message.
  *
  * The core is the Agent Tower these pages are part of (the folder above chat/). The tests are skipped without Python 3.
  */
@@ -41,6 +40,7 @@ const vm = require('../../src/ui/view-model');
 const ROOT = path.join(__dirname, '..', '..');
 const CORE = path.join(ROOT, '..');
 const confirm = require(path.join(CORE, 'src', 'confirm-request.js'));
+const service = require(path.join(CORE, 'src', 'supervisors', 'service.js'));
 const python = PYTHONS.find(([cmd, ...pre]) => cp.spawnSync(cmd, [...pre, '-c', 'import sys; assert sys.version_info >= (3, 7)'], { windowsHide: true }).status === 0) || null;
 const SKIP = !python && 'no Python 3.7 or later';
 const HOOKS = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
@@ -54,6 +54,8 @@ const CX1 = 'codex:0199e000-1111-7222-8333-444455556666';
 const CC1 = '44444444-0000-4000-8000-444444444444';
 const OC1 = 'ses_0000000000LOOKEDAFTER1';
 const OC2 = 'ses_0000000000LOOKEDAFTER2';
+/* A conversation on no supervisor's list. */
+const OC3 = 'ses_0000000000LOOKEDAFTER3';
 const TITLES = { [OC_KEY]: 'OpenCode supervisor', [CX_SUP]: 'Codex supervisor', [CC_SUP]: 'Claude Code supervisor' };
 const CELLS = [
   { name: 'OpenCode supervisor of a Codex conversation', sup: OC_KEY, key: CX1, title: 'Port the parser', other: CC1 },
@@ -65,9 +67,11 @@ const REPLIES = { [CX1]: 'The parser is ported.', [CC1]: 'Two tests were flaky; 
 const TOOLS = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead', 'hand-over': 'supervise_hand_over' };
 const NAMES = { relay: ['to', 'action', 'asked'], manage: ['op', 'key', 'value'], 'take-lead': ['key', 'ask'], 'hand-over': ['key'] };
 const DEFAULTS = { relay: { action: 'send', asked: false }, manage: { key: '', value: '' }, 'take-lead': { ask: false }, 'hand-over': {} };
-const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
-const NO_RECORD = "the supervisor's agent has no record of that call.";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/* What Agent Tower's relay says of a request whose call the supervisor's agent does not confirm. */
+const NOT_CONFIRMED = (label) => `${label} does not confirm that this conversation itself ran supervise_relay with these parameters in the 5 minutes `
+  + 'before the request; only its own call counts, and its extension has to be one that confirms requests';
+/* confirmRequest()'s arguments as the relay passed them, without `at`, and its answer. */
+const asked = (x) => x && [...x.args.slice(0, 4), Object.fromEntries(Object.entries(x.args[4] || {}).filter(([k]) => k !== 'at')), x.yes];
 const split = (key) => { const i = key.indexOf(':'); return i < 0 ? ['claude-code', key] : [key.slice(0, i), key.slice(i + 1)]; };
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -119,7 +123,6 @@ async function machine(t) {
   const plans = path.join(root, 'plans');
   const config = path.join(root, 'claude');
   const data = supervisorsFolder(home);
-  const relayDir = path.join(data, 'relay');
   const codexPlans = path.join(root, 'codex-plans');
   for (const d of [home, plans, codexPlans]) fs.mkdirSync(d, { recursive: true });
   /* As at activation (src/host/source-id.js): the shared folder names the id the chat pages register OpenCode under. */
@@ -136,8 +139,7 @@ async function machine(t) {
     if (c.key.includes(':')) e.paths[c.key] = planOf(c.key);
     table.leads[c.key] = { lead: c.sup, term: 1, at: 1, why: 'first' };
   });
-  const writeTable = () => fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table));
-  writeTable();
+  fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table));
   /* What the stand-ins' conversations last said: a Claude Code transcript, a Codex reply file. */
   const project = path.join(config, 'projects', '-work');
   fs.mkdirSync(project, { recursive: true });
@@ -148,8 +150,9 @@ async function machine(t) {
   fs.writeFileSync(planOf(CX1).replace(/\.json$/, '.reply.json'), JSON.stringify({ format: 1, at: Date.now(), lastUserAt: 1, said: [{ text: 'Port the parser, please.', at: 1 }], reply: REPLIES[CX1] }));
 
   /* This extension: the supervisor and the two conversations looked after, open in this window. */
-  const convs = { [OC_SUP]: conversation('Looking.'), [OC1]: conversation('The docs pass is done.'), [OC2]: conversation('CI is green again.') };
-  const titles = { [OC_SUP]: 'OpenCode supervisor', [OC1]: 'Docs pass', [OC2]: 'Fix CI' };
+  const convs = { [OC_SUP]: conversation('Looking.'), [OC1]: conversation('The docs pass is done.'), [OC2]: conversation('CI is green again.'),
+    [OC3]: conversation('The notes are written.') };
+  const titles = { [OC_SUP]: 'OpenCode supervisor', [OC1]: 'Docs pass', [OC2]: 'Fix CI', [OC3]: 'Write the notes' };
   const manager = createSessionManager({ makeConversation: ({ id }) => convs[id], info: (id) => ({ title: titles[id], cwd: '/w', status: 'idle' }), isLooking: () => false });
   /* The extension's clock, which a test sets back to make a call older than it is. */
   const clock = { skew: 0 };
@@ -172,71 +175,42 @@ async function machine(t) {
   let n = 0;
   const deliver = ({ sourceId, sessionId, text }) => registry.get(sourceId).deliverAnswer(sessionId, text, { deliveryId: `d${++n}` });
 
-  /* stewardsOf() as Agent Tower gives it to this extension's steward module, read from the supervisors' table. */
-  const stewardsOf = (sourceId, sessionId) => {
-    const key = sourceId === 'claude-code' ? sessionId : `${sourceId}:${sessionId}`;
-    const lead = (table.leads[key] || {}).lead;
-    return Object.entries(table.stewards).filter(([, e]) => e.manages.includes(key))
-      .map(([s, e]) => ({ sourceId: split(s)[0], sessionId: split(s)[1], title: e.title, lead: s === lead, open: true }))
-      .sort((a, b) => Number(b.lead) - Number(a.lead));
-  };
+  /* Agent Tower's supervisors service over the table (src/supervisors/service.js, relay.js), as a window runs it
+     (src/supervisors/window.js): every conversation is open and the user has just typed in each; it acts for the three
+     supervisors, confirms each request with the real confirmRequest(), recorded with its answer, and delivers through the
+     sources. Only refresh() and take() run, so that it sends no notices of its own. Its keys follow the OpenCode id the
+     shared folder names. */
+  const sharedBefore = process.env.AGENT_WORK_PLAN_HOME;
+  process.env.AGENT_WORK_PLAN_HOME = home;
+  const sessions = [OC_KEY, CX_SUP, CC_SUP, ...CELLS.map((c) => c.key), `opencode:${OC3}`].map((key) => ({ key,
+    title: TITLES[key] || (CELLS.find((c) => c.key === key) || {}).title || titles[split(key)[1]] || key,
+    cwd: '/w', activity: 'stopped', running: true, open: true, lastUserAt: Date.now(), lastActiveAt: Date.now(), plan: key.includes(':') ? planOf(key) : '' }));
+  const taker = { on: true, busy: false, checked: [] };
+  const svc = service.create({ dir: data, pid: process.pid, now: () => Date.now(), sessions: () => sessions, actsFor: (k) => [OC_KEY, CX_SUP, CC_SUP].includes(k),
+    deliver: (k, text) => { const [sourceId, sessionId] = split(k); return deliver({ sourceId, sessionId, text }); },
+    rename: async () => ({ outcome: 'done', reason: '' }), close: async () => ({ outcome: 'closed', reason: '' }),
+    resume: async () => ({ outcome: 'opened', reason: '', opened: true }), open: async () => ({ outcome: 'submitted', reason: '' }),
+    setModel: async () => ({ outcome: 'set', reason: '' }), draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [],
+    confirm: async (...a) => { const yes = await confirmRequest(...a); taker.checked.push({ how: 'confirmRequest', yes, args: a }); return yes; } });
+
+  /* stewardsOf() as Agent Tower gives it to this extension's steward module, from the service. */
+  const stewardsOf = (sourceId, sessionId) => svc.stewardsOf(sourceId === 'claude-code' ? sessionId : `${sourceId}:${sessionId}`)
+    .map((s) => ({ sourceId: split(s.key)[0], sessionId: split(s.key)[1], title: s.title, lead: s.lead, open: true }));
   const moved = new Set();
   const stewards = createStewards({ dir: () => plans, ids: () => manager.ids(), title: (id) => titles[id] || '', pollMs: 60000, watch: () => ({ close() {} }) });
   stewards.attach({ features: ['stewardList', 'stewardLead', 'deliver'], stewardsOf, onDidChangeStewards: (fn) => { moved.add(fn); return { dispose: () => moved.delete(fn) }; }, deliver });
-  const stewardsMoved = () => { for (const fn of [...moved]) fn(); };
+  const changed = svc.onDidChange(() => { for (const fn of [...moved]) fn(); });
 
-  /* In place of the Claude Code Plus window that takes the requests. */
-  const taker = { on: true, busy: false, seen: [], checked: [] };
-  const carry = async (r) => {
-    const kind = KIND[r.action];
-    let how = 'transcript', yes = true;
-    if (!(typeof r.caller === 'string' && UUID.test(r.caller))) {
-      const [sourceId, sessionId] = split(String(r.caller || ''));
-      const { tool, text, ...rest } = r.call || {};
-      how = 'confirmRequest';
-      yes = await confirmRequest(sourceId, sessionId, kind, text, Object.assign(rest, { at: r.at, via: r.via }));
-    }
-    taker.checked.push({ action: r.action, how, yes });
-    if (!yes) return { outcome: 'refused', reason: NO_RECORD };
-    if (r.action === 'send') {
-      const body = `${supervisorLine.firstLine({ title: TITLES[r.caller], key: r.caller })}\n${r.text}`;
-      if (!r.to.includes(':')) { cc.typed.push([r.to, body]); return { outcome: 'submitted', reason: '' }; }
-      const [sourceId, sessionId] = split(r.to);
-      const got = await deliver({ sourceId, sessionId, text: body });
-      return { outcome: got.outcome, reason: got.reason || '' };
-    }
-    if (r.action === 'take') {
-      const key = Object.keys(table.stewards[r.caller].names).find((k) => table.stewards[r.caller].names[k] === r.to) || r.to;
-      if (!table.stewards[r.caller].manages.includes(key)) table.stewards[r.caller].manages.push(key);
-      writeTable();
-      stewardsMoved();
-      return { outcome: 'submitted', reason: 'Ticked.' };
-    }
-    return { outcome: 'submitted', reason: r.action === 'all' ? 'Turned on.' : '' };
-  };
   const pump = async () => {
     if (!taker.on || taker.busy) return;
     taker.busy = true;
-    try {
-      let names = [];
-      try { names = fs.readdirSync(relayDir); } catch (_) { return; }
-      for (const nm of names) {
-        const m = /^([0-9a-f-]{36})\.v4\.json$/.exec(nm);
-        if (!m) continue;
-        const held = path.join(relayDir, `${m[1]}.taken-${process.pid}`);
-        try { fs.renameSync(path.join(relayDir, nm), held); } catch (_) { continue; }
-        const r = JSON.parse(fs.readFileSync(held, 'utf8'));
-        taker.seen.push(r);
-        const answer = await carry(r);
-        const out = path.join(relayDir, `${m[1]}.result.json`);
-        fs.writeFileSync(`${out}.tmp`, JSON.stringify(answer));
-        fs.renameSync(`${out}.tmp`, out);
-        fs.unlinkSync(held);
-      }
-    } finally { taker.busy = false; }
+    try { svc.refresh(); await svc.take(); } finally { taker.busy = false; }
   };
-  const timer = setInterval(() => { pump().catch(() => {}); }, 30);
-  t.after(() => { clearInterval(timer); checks.dispose(); replies.dispose && replies.dispose(); stewards.dispose(); });
+  const timer = setInterval(() => { pump().catch(() => {}); }, 100);
+  t.after(() => {
+    clearInterval(timer); changed.dispose(); svc.dispose(); checks.dispose(); replies.dispose && replies.dispose(); stewards.dispose();
+    if (sharedBefore === undefined) delete process.env.AGENT_WORK_PLAN_HOME; else process.env.AGENT_WORK_PLAN_HOME = sharedBefore;
+  });
 
   /* Runs the plugin's supervise-tool.py as the OpenCode supervisor's tools do. */
   const tool = (asked) => new Promise((resolve) => {
@@ -262,7 +236,7 @@ got = FN[kind](*args, **kw)
 print(json.dumps({"outcome": got.get("outcome"), "said": S.describe(got, kind), "ok": S.succeeded(got, kind)}))`;
   const request = (kind, args, kw) => py(REQUEST, [JSON.stringify([kind, args, kw])]);
   const peek = (caller, key) => py('import peeking as P\nprint(json.dumps(P.peek(sys.argv[1], sys.argv[2])))', [caller, key]);
-  return { plans, data, relayDir, table, convs, manager, oc, cc, codex, checks, clock, taker, state, stewards, deliver, tool, request, peek };
+  return { plans, data, convs, manager, oc, cc, codex, checks, clock, taker, svc, state, stewards, deliver, tool, request, peek };
 }
 
 const last = (conv) => vm.reduceAll(conv.events).items.filter((i) => i.kind === 'user').pop();
@@ -270,12 +244,12 @@ const last = (conv) => vm.reduceAll(conv.events).items.filter((i) => i.kind === 
 /* ---------- an OpenCode supervisor ---------- */
 
 for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
-  test(`${c.name}: Claude Code Plus's notice reaches the OpenCode supervisor through deliver(), even when its tools run without asking, and is not the user's`, { skip: SKIP }, async (t) => {
+  test(`${c.name}: Agent Tower's notice reaches the OpenCode supervisor through deliver(), even when its tools run without asking, and is not the user's`, { skip: SKIP }, async (t) => {
     const m = await machine(t);
     m.state.bypass = true;
     await m.convs[OC_SUP].send('Keep an eye on them.');
     const before = m.manager.snapshot(OC_SUP).lastUserAt;
-    const text = `Supervisor notice from Claude Code Plus, not a message from the user: "${c.title}" is waiting for you.`;
+    const text = `Supervisor notice from Agent Tower, not a message from the user: "${c.title}" is waiting for you.`;
     const got = await m.deliver({ sourceId: 'opencode', sessionId: OC_SUP, text });
     const s = m.manager.snapshot(OC_SUP);
     assert.deepEqual([got.outcome, m.convs[OC_SUP].sent.slice(-1), s.lastUserAt, s.lastTurnByUser, vm.head(vm.reduceAll(m.convs[OC_SUP].events)).byMessage],
@@ -292,10 +266,10 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     const off = await m.tool({ kind: 'relay', to: c.key, text: 'Run the tests!' });
     const elsewhere = await m.tool({ kind: 'relay', to: c.other, text: said });
     const typed = c.key.includes(':') ? m.codex.typed : m.cc.typed;
-    const first = m.taker.seen[1];
-    assert.deepEqual([first.caller, first.via, first.call], [OC_KEY, 'tool', { tool: 'supervise_relay', text: said, to: c.key, action: 'send', asked: false }]);
-    assert.deepEqual([none, ok, off, elsewhere], [`Not sent: ${NO_RECORD}`, "Sent: it reached the conversation as the user's message.",
-      `Not sent: ${NO_RECORD}`, `Not sent: ${NO_RECORD}`]);
+    assert.deepEqual(asked(m.taker.checked[1]), ['opencode', OC_SUP, 'relay', said, { to: c.key, action: 'send', asked: false, via: 'tool' }, true],
+      'the relay asks the supervisor\'s own source about the call as the tool made it');
+    assert.deepEqual([none, ok, off, elsewhere], [`Not sent: ${NOT_CONFIRMED('OpenCode')}`, "Sent: it reached the conversation as the user's message.",
+      `Not sent: ${NOT_CONFIRMED('OpenCode')}`, `Not sent: ${NOT_CONFIRMED('OpenCode')}`]);
     assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', false], ['confirmRequest', true], ['confirmRequest', false], ['confirmRequest', false]]);
     assert.deepEqual(typed, [[split(c.key)[1], `Sent by the supervisor "OpenCode supervisor" (${OC_KEY}) for the user:\n${said}`]],
       'passed on once, its first line naming the supervisor by its opencode key');
@@ -307,7 +281,7 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     m.clock.skew = -(CALL_BEFORE_MS + 5000);
     m.convs[OC_SUP].call('supervise_relay', { to: c.key, text: 'Old words.' });
     m.clock.skew = 0;
-    assert.equal(await m.tool({ kind: 'relay', to: c.key, text: 'Old words.' }), `Not sent: ${NO_RECORD}`);
+    assert.equal(await m.tool({ kind: 'relay', to: c.key, text: 'Old words.' }), `Not sent: ${NOT_CONFIRMED('OpenCode')}`);
     assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', false]]);
   });
 
@@ -320,11 +294,12 @@ for (const c of CELLS.filter((x) => x.sup === OC_KEY)) {
     m.convs[OC_SUP].call('supervise_manage', { op: 'all', value: 'on' });
     const took = await m.tool({ kind: 'manage', op: 'take', key: ` ${c.title} ` });
     const all = await m.tool({ kind: 'manage', op: 'all', value: 'on' });
-    assert.deepEqual([took, all], ['Done: Ticked.', 'Done: Turned on.']);
-    assert.deepEqual(m.taker.seen.map((r) => [r.action, r.to, r.caller, r.via, r.call]), [
-      ['take', c.title, OC_KEY, 'tool', { tool: 'supervise_manage', text: '', op: 'take', key: ` ${c.title} `, value: '' }],
-      ['all', 'on', OC_KEY, 'tool', { tool: 'supervise_manage', text: '', op: 'all', key: '', value: 'on' }]]);
-    assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', true], ['confirmRequest', true]]);
+    assert.deepEqual([took, all], [`Done: "${c.title}" (${c.key}) was already ticked for this supervisor.`,
+      'Done: All, including new ones is now on for this supervisor in the Supervisor panel.']);
+    assert.deepEqual(m.taker.checked.map(asked), [
+      ['opencode', OC_SUP, 'manage', '', { op: 'take', key: ` ${c.title} `, value: '', via: 'tool' }, true],
+      ['opencode', OC_SUP, 'manage', '', { op: 'all', key: '', value: 'on', via: 'tool' }, true]]);
+    assert.equal(m.svc.state().table[OC_KEY].all, true, 'All is on in the table');
     m.taker.on = false;
     const alone = await m.request('manage', [OC_KEY, 'take'], { key: c.title, via: 'tool', wait: 1 });
     assert.deepEqual([alone.outcome, alone.ok], ['untaken', false]);
@@ -360,8 +335,9 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
     const sent = await m.request('relay', [c.sup, c.key, 'Run the docs build.'], { via });
     const forged = supSource === 'codex' ? await m.request('relay', [c.sup, c.key, 'Push the tag.'], { via }) : null;
     assert.deepEqual([sent.outcome, sent.said, sent.ok], ['submitted', "Sent: it reached the conversation as the user's message.", true]);
-    if (forged) assert.deepEqual([forged.outcome, forged.said], ['refused', `Not sent: ${NO_RECORD}`]);
-    assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), via === 'tool' ? [['confirmRequest', true], ['confirmRequest', false]] : [['transcript', true]]);
+    if (forged) assert.deepEqual([forged.outcome, forged.said], ['refused', `Not sent: ${NOT_CONFIRMED('Codex')}`]);
+    assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), via === 'tool' ? [['confirmRequest', true], ['confirmRequest', false]] : [['confirmRequest', true]],
+      'the relay asks the supervisor\'s own source, a Claude Code supervisor\'s too');
     const body = `Sent by the supervisor "${TITLES[c.sup]}" (${c.sup}) for the user:\nRun the docs build.`;
     assert.deepEqual(m.convs[sid].sent, [body], 'typed in once, not held as a draft');
     const item = last(m.convs[sid]);
@@ -381,17 +357,14 @@ for (const c of CELLS.filter((x) => x.sup !== OC_KEY)) {
 
   test(`${c.name}: the supervisor's supervise_manage take is carried out, and this extension then names that supervisor as the lead`, { skip: SKIP }, async (t) => {
     const m = await machine(t);
-    const other = Object.keys(m.convs).find((k) => k !== sid && k !== OC_SUP);
-    const otherKey = `opencode:${other}`;
-    m.table.stewards[c.sup].names[otherKey] = 'The other one';
+    const otherKey = `opencode:${OC3}`;
     const stand = supSource === 'codex' ? m.codex : m.cc;
-    stand.called(supSession, 'supervise_manage', { op: 'take', key: 'The other one' });
-    const got = await m.request('manage', [c.sup, 'take'], { key: 'The other one', via });
-    assert.deepEqual([got.outcome, got.said], ['submitted', 'Done: Ticked.']);
-    assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [[via === 'tool' ? 'confirmRequest' : 'transcript', true]]);
-    assert.ok(m.table.stewards[c.sup].manages.includes(otherKey));
-    m.table.leads[otherKey] = { lead: c.sup, term: 1, at: 1, why: 'first' };
+    stand.called(supSession, 'supervise_manage', { op: 'take', key: 'Write the notes' });
+    const got = await m.request('manage', [c.sup, 'take'], { key: 'Write the notes', via });
+    assert.deepEqual([got.outcome, got.said], ['submitted', `Done: "Write the notes" (${otherKey}) is now ticked for this supervisor in the Supervisor panel.`]);
+    assert.deepEqual(m.taker.checked.map((x) => [x.how, x.yes]), [['confirmRequest', true]]);
+    assert.deepEqual(m.svc.stewardsOf(otherKey), [{ key: c.sup, title: TITLES[c.sup], lead: true }], 'on its list, and with no other supervisor it leads it');
     m.stewards.refresh();
-    assert.deepEqual(readLead(m.plans, other), { sourceId: supSource, sessionId: supSession, title: TITLES[c.sup], open: true });
+    assert.deepEqual(readLead(m.plans, OC3), { sourceId: supSource, sessionId: supSession, title: TITLES[c.sup], open: true });
   });
 }

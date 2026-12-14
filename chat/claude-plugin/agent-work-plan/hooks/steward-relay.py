@@ -89,10 +89,9 @@ closed Agent Tower deletes it from disk after a grace period. Use it for one-off
 made temporary from here.
 --windows prints the open windows and their folders.
 
---resume opens a conversation that no window shows, in an editor tab of the VS Code window whose first folder is the one
-Claude Code keeps the conversation under, since Claude Code finds a window's stored conversations only there, and then
-sends it the message, if one is given. It is not done while a window shows the conversation or another process runs it;
-it says which. Only its lead resumes a conversation; one with no lead any steward may resume, and then leads it. A
+--resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
+sends it the message, if one is given. It is not done while a window shows the conversation; it says so. Only its lead
+resumes a conversation; one with no lead any steward may resume, and then leads it. A
 conversation opened with --open or --resume is ticked for this steward in the Supervisor panel; the printed answer
 mentions the tick.
 
@@ -119,30 +118,10 @@ conversation leaves its group and is unpinned. It can still be opened and run, a
 list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if
 all were archived.
 
---transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks the window showing
-this steward to move up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A
-here-document can supply one session id or key per line. The window moves the conversations on this steward's list that
-this steward leads or that have no lead. It skips the target itself and other stewards. If another steward leads a
-conversation, the script prints which one. The window unticks the moved conversations for this steward and ticks them
-for the target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward
-that acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the
-target becomes a steward, it leaves all lists it was on. With "All, including new ones" on, the moved conversations stay
-off this steward's list until the user turns the switch off and on again or this steward takes one back with --take.
-"New conversations" does not add them back either. The window requires a request the user typed in this steward's
-conversation no more than 30 minutes before the command. By default it uses the latest message typed there by the user;
---said-at selects the request by the time steward-peek.py --said <this steward's session id> prints for it. The window
-skips notices and messages from other sessions that arrive after the user's request. Only that request
-can authorize the move. The script prints the user's message, one "Moved: ..." or "Not moved: ...: <reason>" line per
-conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved. Claude
-Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
-line saying this steward handed it over at the user's request.
-
---transfer <target> --auto <session id or key> moves one conversation on this steward's "byNew" list (steward_table.py)
-to a target that is already a steward, without the user's request. It reads the reason from standard input and sends it
-with the request (`auto`, `text`); it takes no --said-at. The script refuses before writing a request when the
-conversation is not on that list, when the target is not a steward or when no reason is given. The window checks again.
-The target's first message to the moved conversation starts with a line saying that this steward moved it on its own
-judgment, and why.
+--transfer <target session id> <session id or key> [...] [--said-at <time>], and --transfer <target> --auto <session id
+or key> with a reason on standard input, ask to move conversations to another steward. Agent Tower refuses both: it
+does not move conversations from one supervisor to another, and the script prints its reason. The user unticks them in
+this steward's Supervisor panel and ticks them in the other's.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Tower's Answer view as a draft for the question on that row,
@@ -189,9 +168,8 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import claude_data  # noqa: E402
 from plan_path import SESSION_NAME, listed  # noqa: E402
-from plan_common import epoch, note_suggestion, open_tail, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
+from plan_common import epoch, note_suggestion, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 import supervising  # noqa: E402
@@ -207,7 +185,6 @@ RESUME_WAIT_SECONDS = 110
 # Up to 5 seconds until a window's next pass takes the request, up to 6.5 more to find the steward's call, and about
 # 40 for Agent Tower's deliver() to settle; its closeConversation() takes about 30.
 OTHER_WAIT_SECONDS = 55
-TAIL_BYTES = 256 * 1024
 SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If '
              "they agree, rename it with --rename %s --said-at <the time of their message>.")
 
@@ -257,8 +234,6 @@ DRAFT_NOT = {
 HANDED = ("Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave "
           "the rest to the supervisor.")
 NOT_HANDED = " Say in your reply where it seems to belong, so the user decides."
-HEAD_BYTES = 64 * 1024
-CWD = re.compile(r'"cwd":"((?:[^"\\]|\\.)*)"')
 
 
 windows = steward_table.open_windows
@@ -289,84 +264,7 @@ def window_lines(found):
         or ["No open VS Code window with Agent Tower was found."]
 
 
-def claude_dir():
-    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-
-
-def filed_under(name, folder):
-    """Whether Claude Code keeps the conversations of `folder` in `name`, a folder under projects/. Claude Code names
-    that folder by turning every character but a letter or digit into a hyphen, and past 200 characters it adds a hash
-    of its own."""
-    fold = (lambda t: t.lower()) if sys.platform in ("win32", "darwin") else (lambda t: t)
-    want, name = fold(re.sub(r"[^a-zA-Z0-9]", "-", folder or "")), fold(name or "")
-    if not want or not name:
-        return False
-    return name == want if len(want) <= 200 else name.startswith(want[:200] + "-")
-
-
-def cwds(text):
-    out = []
-    for m in CWD.finditer(text):
-        try:
-            out.append(json.loads('"%s"' % m.group(1)))
-        except ValueError:
-            pass
-    return out
-
-
-def started_in(path):
-    """The folder a conversation belongs to. Its records carry cwd values, and this returns the first one Claude Code
-    would keep under the projects/ folder holding the transcript. A conversation resumed in another folder is
-    copied there with its old records."""
-    name = os.path.basename(os.path.dirname(path))
-    try:
-        with open(path, "rb") as fh:
-            head = cwds(fh.read(HEAD_BYTES).decode("utf-8", "replace"))
-    except OSError:
-        return ""
-    hit = next((c for c in head if filed_under(name, c)), "")
-    tail = None if hit else open_tail(path)
-    if tail is not None and tail.size > HEAD_BYTES:
-        hit = next((c for line in tail.lines(TAIL_BYTES) for c in reversed(cwds(line)) if filed_under(name, c)), "")
-    return hit or (head[0] if head else "")
-
-
-def opens_here(path, w):
-    """Whether Claude Code in window `w` finds the transcript at `path`: only under its first folder, or the home folder
-    for a window with none."""
-    folders = listed(w.get("folders"))
-    first = folders[0] if folders else os.path.expanduser("~")
-    name = os.path.basename(os.path.dirname(path))
-    return filed_under(name, first) or filed_under(name, os.path.realpath(first))
-
-
 stewards_table = steward_table.read
-manages = steward_table.manages
-
-
-def resume_check(data, sid, table, found):
-    """(lines to print saying why the conversation cannot be opened, or [], the folder it was started in). `table` and
-    `found` are what the command read of the supervisors' table and the open windows."""
-    showing = [w for w in found if shows(w, sid)]
-    if showing:
-        # A steward that observes it was told so before this check.
-        managed = manages(table, os.environ.get("CLAUDE_CODE_SESSION_ID", "").lower(), sid)
-        return ['Not done: it is already open in the VS Code window "%s"; a plain send reaches it there%s.'
-                % (showing[0].get("name") or "(untitled)",
-                   "" if managed else " once the user ticks it for this supervisor in the Supervisor panel")], ""
-    import peeking
-    path = peeking.transcript(sid, [cwd for _, _, cwd in peeking.records_of(sid)])
-    if not path:
-        return ["Not done: no conversation with that session id was found under %s." % os.path.join(claude_dir(), "projects")], ""
-    cwd = started_in(path)
-    if not cwd:
-        return ["Not done: its transcript does not say which folder it was started in."], ""
-    if not any(opens_here(path, w) for w in found):
-        return (["Not done: no open VS Code window has its folder, %s, as its first folder, and Claude Code opens a stored "
-                 "conversation only in such a window; in any other it would start a new, empty one. Ask the user to open "
-                 "that folder in a window (as its first folder). The open windows:" % cwd]
-                + ["  " + line for line in window_lines(found)]), cwd
-    return [], cwd
 
 
 def handoff_check(data, me, table):
@@ -380,15 +278,6 @@ def handoff_check(data, me, table):
     if not any(shows(w, lead) for w in windows(data)):
         return "Not done: its lead supervisor is not open in a VS Code window." + NOT_HANDED, lead
     return "", lead
-
-
-def taken_by(directory, rid):
-    """The pid of the window that took request `rid`, read from the request's new file name, or ""."""
-    try:
-        names = os.listdir(directory)
-    except OSError:
-        return ""
-    return next((n.rsplit("-", 1)[1] for n in names if n.startswith(rid + ".") and ".taken-" in n), "")
 
 
 def made_room(r):
@@ -418,12 +307,11 @@ def input_given():
         return False
 
 
-def resume_said(r, name, text, other=False):
-    """What a resume's answer says, and whether it was all done. For another agent's conversation (`other`), it names no
-    window or tab, because Agent Tower and that agent's extension choose them."""
+def resume_said(r, text):
+    """What a resume's answer says, and whether it was all done. It names no window or tab, because Agent Tower and the
+    conversation's source choose them."""
     outcome, reason = r.get("outcome", ""), r.get("reason") or r.get("outcome", "")
-    where = "a VS Code window" if other else 'the VS Code window "%s"' % name if name else "a VS Code window"
-    place = "in %s" % where if other else "in an editor tab in %s" % where
+    place = "in a VS Code window"
     ticked = ticked_said(r)
     if outcome == "submitted":
         return ("Opened: the conversation was opened %s%s%s" % (place, (
@@ -878,27 +766,16 @@ def main(argv):
         print("Not done: no conversation was named.")
         return 1
     data, sup = folders(rest[1] if len(rest) > 1 else "")
-    # While Agent Tower keeps the table, its windows open and close a Claude Code conversation through the conversation's
-    # source, as they do another agent's, and confirm every request with the caller's own extension.
-    agent_tower = bool(claude_data.kept_by_agent_tower())
     if action in SHARED:
         return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
     target = target if opening else "" if handing else steward_table.managed_id(target)
     table = stewards_table(sup)
-    cwd, found = "", []
     if not opening and not handing:
         refused = not_lead(table, me, target)
         if refused:
             print("Not done: %s" % refused)
             return 1
-    # Agent Tower finds the window that can open another agent's conversation.
-    if resuming and not other and not agent_tower:
-        found = windows(sup)
-        said, cwd = resume_check(sup, target, table, found)
-        if said:
-            print("\n".join(said))
-            return 1
-    elif handing:
+    if handing:
         said, target = handoff_check(sup, me, table)
         if said:
             print(said)
@@ -910,7 +787,8 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if drafting:
         request["row"] = row
-    if (other or agent_tower) and action in ("--close", "--resume"):
+    # Agent Tower closes and opens a conversation of any agent through its source, and finds the window for it.
+    if action in ("--close", "--resume"):
         request["source"] = steward_table.parse(target)[0]
     if confirmed:
         request["confirmed"] = True
@@ -921,8 +799,7 @@ def main(argv):
     directory = os.path.join(sup, RELAY_DIR)
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
-    deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening
-                              else OTHER_WAIT_SECONDS if other or agent_tower else WAIT_SECONDS)
+    deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening else OTHER_WAIT_SECONDS)
     while time.time() < deadline:
         if os.path.exists(result):
             try:
@@ -938,10 +815,7 @@ def main(argv):
             outcome = r.get("outcome", "")
             reason = r.get("reason") or ""
             if resuming:
-                # `found` was read before the wait, so a window opened during it is looked for again.
-                named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
-                name = "" if other or agent_tower else named(found) or named(windows(sup))
-                line, done = resume_said(r, name, text, other or agent_tower)
+                line, done = resume_said(r, text)
                 print(line)
                 return 0 if done else 1
             if handing:
@@ -980,32 +854,17 @@ def main(argv):
                   "open ones.")
         elif other or drafting:
             print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(sup, me))
-        elif agent_tower:
+        elif handing:
+            print("Not done: no VS Code window showing this conversation took the request. Agent Tower carries out a hand-off "
+                  "in the window that shows the conversation handing it off." + NOT_HANDED)
+        else:
             print("Not done: no VS Code window showing this supervisor conversation took the request. Agent Tower carries "
                   "out a supervisor's requests in the window that shows it.")
-        elif resuming:
-            print("Not done: no VS Code window whose first folder is its folder, %s, took the request. The open windows:" % cwd)
-            for line in window_lines(windows(sup)):
-                print("  " + line)
-        elif handing:
-            print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(sup, target)
-                  + NOT_HANDED)
-        else:
-            older = old_build(sup, target)
-            print("Not done: no VS Code window that shows that conversation took the request."
-                  + (older or " If no window has it open, --resume opens it."))
     except OSError:
-        if resuming and (other or agent_tower):
+        if resuming:
             print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Tower is "
                   "opening the conversation; a long one can take a few minutes to load, and %s. Check later with "
                   "steward-peek.py %s whether it is open." % ("the message is sent once it has" if text else "nothing more is needed", target))
-        elif resuming:
-            taker = taken_by(directory, rid)
-            name = next((w.get("name") or "(untitled)" for w in windows(sup) if str(w.get("pid")) == taker), "")
-            print('Still opening: %s took the request and is opening the conversation; a long one can take a few minutes '
-                  "to load, and %s. Check later with --windows that a window shows it."
-                  % ('the VS Code window "%s"' % name if name else "a VS Code window",
-                     "the message is typed into it once it has" if text else "nothing more is needed"))
         else:
             print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1

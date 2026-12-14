@@ -10,9 +10,9 @@
  * agents' extensions do, each listing
  * 'supervise' and keeping a record of its conversations' supervise_* tool calls, which its madeRequest looks up field
  * by field. The shared Python runs as each agent's plugin carries it (shared/plugin/hooks/supervising.py, peeking.py),
- * and the test plays the Claude Code Plus window, which is not in this repository: it takes each request from the relay
- * folder, asks the supervisor's agent through confirmRequest() when the caller is not a Claude Code conversation (a
- * Claude Code caller's transcript check is not modelled here), and sends notices and passed-on messages with deliver().
+ * and Agent Tower's supervisors service (src/supervisors/service.js, relay.js) takes each request from the relay folder,
+ * with the core's own confirmRequest(), which asks the supervisor's agent, a Claude Code supervisor's too, and deliver().
+ * The test runs the service's refresh() and take() only, so that it sends no notices of its own.
  *
  * For each pairing: a notice reaches the supervisor's agent alone, a message passed on is confirmed and a forged one is
  * not, peek() reads the conversation's latest reply, and a change of the supervisor's list goes through.
@@ -27,7 +27,6 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 const CX = 'codex:0199d000-1111-7222-8333-444455556666', OC = 'opencode-plus:ses_SupervisorOpen1', CC = S(1);
 const CC1 = S(4), OC1 = 'opencode-plus:ses_LookedAfter01', CX1 = 'codex:0199e000-1111-7222-8333-444455556666', CC2 = S(5);
 const CX2 = 'codex:0199f000-1111-7222-8333-444455556666';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TITLES = { [CX]: 'Codex supervisor', [OC]: 'OpenCode supervisor', [CC]: 'Claude Code supervisor' };
 /* One pairing each: the supervisor, the conversation, its title, and another conversation the same supervisor leads. */
 const CELLS = [
@@ -47,8 +46,6 @@ const NAMES = { relay: ['to', 'action', 'asked'], manage: ['op', 'key', 'value']
 const DEFAULTS = { relay: { action: 'send', asked: false }, manage: { key: '', value: '' }, 'take-lead': { ask: false }, 'hand-over': {} };
 const NO_TEXT = ['manage', 'take-lead'];
 const FIVE_MINUTES = 5 * 60e3;
-const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
-const NO_RECORD = 'the supervisor\'s agent has no record of that call.';
 
 const split = (key) => { const i = key.indexOf(':'); return i < 0 ? ['claude-code', key] : [key.slice(0, i), key.slice(i + 1)]; };
 const plugin = (key) => ({ 'claude-code': 'claude', codex: 'codex', 'opencode-plus': 'opencode' })[split(key)[0]];
@@ -84,6 +81,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the supervisors across agents were not run'); return; }
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
+  const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const shared = path.join(root, 'shared', 'plugin');
   const hooksOf = {};
   for (const name of ['claude', 'codex', 'opencode']) {
@@ -96,11 +94,13 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
     hooksOf[name] = dir;
   }
 
-  /* Claude Code's plugin data folder, which the scripts are also told holds the supervisors' table (AGENT_TOWER_SUPERVISORS):
-     each supervisor leads the conversations of its pairings. */
+  /* Claude Code's plugin data folder, for the Claude Code conversations' transcripts, and the supervisors' table in a
+     folder of its own, which the scripts are told with AGENT_TOWER_SUPERVISORS: each supervisor leads the conversations
+     of its pairings. */
   const config = tmp('cross-config');
-  const data = claudeData(config);
-  const relayDir = path.join(data, 'relay');
+  claudeData(config);
+  const dir = tmp('cross-supervisors');
+  const relayDir = path.join(dir, 'relay');
   const plans = tmp('cross-plans');
   const planOf = (key) => path.join(plans, `${split(key)[1]}.json`);
   const table = { version: 5, stewards: {}, leads: {}, tickets: {} };
@@ -111,7 +111,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
     if (c.key.includes(':')) e.paths[c.key] = planOf(c.key);
     table.leads[c.key] = { lead: c.sup, term: 1, at: 1, why: 'first' };
   });
-  fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table));
+  fs.writeFileSync(path.join(dir, 'stewards.json'), JSON.stringify(table));
   /* What each conversation last said: a Claude Code conversation in its transcript, another agent's in the reply file
      next to its plan path, before the plan exists. */
   const project = path.join(config, 'projects', '-work');
@@ -128,7 +128,7 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
     }
   }
 
-  const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25 } });
+  const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, supervisors: false } });
   const sessionsOf = (id) => [...new Set([CX, OC, CC, ...CELLS.map((c) => c.key)].filter((k) => split(k)[0] === id).map((k) => split(k)[1]))];
   const agents = { 'claude-code': agent('claude-code', 'Claude Code', sessionsOf('claude-code')), codex: agent('codex', 'Codex', sessionsOf('codex')),
     'opencode-plus': agent('opencode-plus', 'OpenCode', sessionsOf('opencode-plus')) };
@@ -137,56 +137,32 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   const typedCount = () => Object.fromEntries(Object.entries(agents).map(([id, a]) => [id, a.typed.length]));
 
   /*
-   * The Claude Code Plus window this test stands in for: it takes each <id>.v4.json by renaming it, checks a caller
-   * with a bare id by its transcript (taken as confirmed here) and any other through confirmRequest(), and answers in
-   * <id>.result.json. A send it confirmed to
-   * another agent's conversation goes through deliver() after the supervisor's first line.
+   * Agent Tower's supervisors service over that table, as a window runs it (src/supervisors/window.js): the session
+   * table names every conversation open, the user having typed in each just now, and the service acts for the three
+   * supervisors. Its confirm() is the core's confirmRequest(), recorded with its answer, and its deliver() the core's.
    */
-  const taker = { on: true, busy: false, seen: [], checked: [] };
-  const carry = async (r) => {
-    const kind = KIND[r.action];
-    let how = 'transcript', yes = true;
-    if (!(typeof r.caller === 'string' && UUID.test(r.caller))) {
-      const [sourceId, sessionId] = split(String(r.caller || ''));
-      const { tool, text, ...rest } = r.call || {};
-      how = 'confirmRequest';
-      yes = await b.api.confirmRequest(sourceId, sessionId, kind, text, Object.assign(rest, { at: r.at, via: r.via }));
-    }
-    taker.checked.push({ action: r.action, how, yes });
-    if (!yes) return { outcome: 'refused', reason: NO_RECORD };
-    if (r.action === 'send' && r.to.includes(':')) {
-      const [sourceId, sessionId] = split(r.to);
-      const got = await b.api.deliver({ sourceId, sessionId, text: `${line.firstLine({ title: TITLES[r.caller], key: r.caller })}\n${r.text}` });
-      return { outcome: got.outcome, reason: got.reason };
-    }
-    return { outcome: 'submitted', reason: r.action === 'take' ? 'Ticked.' : r.action === 'all' ? 'Turned on.' : '' };
-  };
+  const confirmed = [];
+  const sessions = [CX, OC, CC, ...CELLS.map((c) => c.key)].map((key) => ({ key, title: TITLES[key] || (CELLS.find((c) => c.key === key) || {}).title || key,
+    cwd: '/', activity: 'stopped', running: true, open: true, lastUserAt: Date.now(), lastActiveAt: Date.now(), plan: key.includes(':') ? planOf(key) : '' }));
+  const target = (key) => { const [sourceId, sessionId] = split(key); return { sourceId, sessionId }; };
+  const svc = service.create({ dir, pid: process.pid, now: () => Date.now(), sessions: () => sessions, actsFor: (k) => [CX, OC, CC].includes(k),
+    deliver: (k, text) => b.api.deliver(Object.assign(target(k), { text })),
+    rename: async () => ({ outcome: 'done', reason: '' }), close: async () => ({ outcome: 'closed', reason: '' }),
+    resume: async () => ({ outcome: 'opened', reason: '', opened: true }), open: async () => ({ outcome: 'submitted', reason: '' }),
+    setModel: async () => ({ outcome: 'set', reason: '' }), draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [],
+    confirm: async (...a) => { const yes = await b.api.confirmRequest(...a); confirmed.push({ to: a.slice(0, 4), details: a[4], yes }); return yes; } });
+  const taker = { on: true, busy: false };
   const pump = async () => {
     if (!taker.on || taker.busy) return;
     taker.busy = true;
-    try {
-      let names = [];
-      try { names = fs.readdirSync(relayDir); } catch (_) { return; }
-      for (const n of names) {
-        const m = /^([0-9a-f-]{36})\.v4\.json$/.exec(n);
-        if (!m) continue;
-        const held = path.join(relayDir, `${m[1]}.taken-${process.pid}`);
-        try { fs.renameSync(path.join(relayDir, n), held); } catch (_) { continue; }
-        let r = null;
-        try { r = JSON.parse(fs.readFileSync(held, 'utf8')); } catch (_) { /* answered as unreadable */ }
-        taker.seen.push(r);
-        const answer = r ? await carry(r) : { outcome: 'refused', reason: 'the request could not be read.' };
-        const out = path.join(relayDir, `${m[1]}.result.json`);
-        fs.writeFileSync(`${out}.tmp`, JSON.stringify(answer));
-        fs.renameSync(`${out}.tmp`, out);
-        fs.unlinkSync(held);
-      }
-    } finally { taker.busy = false; }
+    try { svc.refresh(); await svc.take(); } finally { taker.busy = false; }
   };
   const timer = setInterval(() => { pump().catch(() => {}); }, 30);
+  /* What the relay passed confirmRequest(): the caller's ids, the kind and the text, and the details less `at`. */
+  const asConfirmed = (c) => c && [...c.to, Object.fromEntries(Object.entries(c.details || {}).filter(([k]) => k !== 'at')), c.yes];
 
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home, AGENT_TOWER_SUPERVISORS: data };
-  /* The shared Python in `name`'s plugin, run without blocking the stand-in window above. */
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home, AGENT_TOWER_SUPERVISORS: dir };
+  /* The shared Python in `name`'s plugin, run without blocking the service above. */
   const pyLater = (name, code, args = []) => new Promise((resolve) => {
     const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[name])})\n${code}`, ...args], { env });
     let out = '', err = '';
@@ -204,26 +180,28 @@ for kind, args, kw in json.loads(sys.argv[1]):
     out.append({"outcome": got.get("outcome"), "reason": got.get("reason"), "said": S.describe(got, kind), "ok": S.succeeded(got, kind)})
 print(json.dumps(out))`;
   const ask = async (sup, steps) => {
-    const from = taker.seen.length, checkedFrom = taker.checked.length;
+    const from = confirmed.length;
     const got = await pyLater(plugin(sup), REQUESTS, [JSON.stringify(steps)]);
-    return { got, seen: taker.seen.slice(from), checked: taker.checked.slice(checkedFrom) };
+    return { got, confirmed: confirmed.slice(from).map(asConfirmed) };
   };
-  const leftover = () => { try { return fs.readdirSync(relayDir).filter((n) => !/\.tmp$/.test(n)); } catch (_) { return []; } };
+  const leftover = () => { try { return fs.readdirSync(relayDir).filter((n) => /\.v4\.json$|\.taken-|\.doing-/.test(n)); } catch (_) { return []; } };
 
   try {
-    /* ── Notices: Claude Code Plus's deliver() to a supervisor outside Claude Code ── */
+    /* ── Notices: Agent Tower's deliver() to a supervisor outside Claude Code ── */
     for (const c of CELLS.filter((x) => x.sup !== CC)) {
       const [sourceId, sessionId] = split(c.sup);
       const before = typedCount();
-      const text = `Supervisor notice from Claude Code Plus, not a message from the user: "${c.title}" is waiting for you.`;
+      const text = `Supervisor notice from Agent Tower, not a message from the user: "${c.title}" is waiting for you.`;
       const got = await b.api.deliver({ sourceId, sessionId, text });
       const after = typedCount();
       eq([got.outcome, agents[sourceId].typed.slice(before[sourceId]), Object.keys(agents).filter((id) => id !== sourceId).every((id) => after[id] === before[id])],
         ['submitted', [[sessionId, text]], true],
-        `${c.name}: Claude Code Plus's notice goes through deliver() to the supervisor's own agent word for word, and nothing goes to the other agents' extensions`);
+        `${c.name}: a notice goes through deliver() to the supervisor's own agent word for word, and nothing goes to the other agents' extensions`);
     }
 
     /* ── Passing a message on, and forged requests ── */
+    const refusedFor = (label) => `${label} does not confirm that this conversation itself ran supervise_relay with these parameters in the 5 minutes `
+      + 'before the request; only its own call counts, and its extension has to be one that confirms requests';
     for (const c of CELLS.filter((x) => x.sup !== CC)) {
       const [sourceId, sessionId] = split(c.sup);
       const sup = agents[sourceId];
@@ -243,41 +221,37 @@ print(json.dumps(out))`;
       ]);
       const after = typedCount();
       const sent = run.got[0] || {};
-      const other = c.key.includes(':');
-      eq([sent.outcome, sent.said, sent.ok, run.seen[0] && [run.seen[0].caller, run.seen[0].steward, run.seen[0].via, run.seen[0].call, run.seen[0].to], run.checked[0],
-        sup.asked.slice(asked)[0]],
-      ['submitted', 'Sent: it reached the conversation as the user\'s message.', true,
-        [c.sup, c.sup, 'tool', { tool: 'supervise_relay', text: asText, to: c.key, action: 'send', asked: false }, c.key],
-        { action: 'send', how: 'confirmRequest', yes: true }, [sessionId, 'relay']],
-      `${c.name}: request_relay names the supervisor's key as caller, with via tool and the call as given; the window confirms it through confirmRequest() with the supervisor's agent, and the function returns its answer`);
-      if (other) {
-        const typed = agents[keySource].typed.slice(before[keySource]);
-        eq([typed, line.senderOf(typed[0] && typed[0][1])],
-          [[[keySession, `Sent by the supervisor "${TITLES[c.sup]}" (${c.sup}) for the user:\n${asText}`]], { key: c.sup, title: TITLES[c.sup], sourceId, sessionId }],
-          `${c.name}: the message passed on reaches the conversation through deliver(), its first line naming the supervisor by its ${sourceId} key`);
-      }
+      eq([sent.outcome, sent.said, sent.ok, run.confirmed[0], sup.asked.slice(asked)[0]],
+        ['submitted', 'Sent: it reached the conversation as the user\'s message.', true,
+          [sourceId, sessionId, 'relay', asText, { to: c.key, action: 'send', asked: false, via: 'tool' }, true], [sessionId, 'relay']],
+        `${c.name}: request_relay writes the supervisor's key as caller, with via tool and the call as given; Agent Tower's relay confirms it through confirmRequest() with the supervisor's agent, carries it out, and the function returns its answer`);
+      const typed = agents[keySource].typed.slice(before[keySource]);
+      eq([typed, line.senderOf(typed[0] && typed[0][1])],
+        [[[keySession, `Sent by the supervisor "${TITLES[c.sup]}" (${c.sup}) for the user:\n${asText}`]], { key: c.sup, title: TITLES[c.sup], sourceId, sessionId }],
+        `${c.name}: the message passed on reaches the conversation through deliver(), its first line naming the supervisor by its ${sourceId} key`);
       const forged = [none.got[0]].concat(run.got.slice(1)).map((r) => r && [r.outcome, r.reason, r.ok]);
-      const checks = [none.checked[0]].concat(run.checked.slice(1));
+      const checks = [none.confirmed[0]].concat(run.confirmed.slice(1)).map((x) => x && x[x.length - 1]);
       eq([forged, checks, Object.keys(agents).filter((id) => id !== keySource).every((id) => after[id] === before[id]),
         agents[keySource].typed.length - before[keySource]],
-      [Array(4).fill(['refused', NO_RECORD, false]), Array(4).fill({ action: 'send', how: 'confirmRequest', yes: false }), true, other ? 1 : 0],
+      [Array(4).fill(['refused', refusedFor(sourceId === 'codex' ? 'Codex' : 'OpenCode'), false]), Array(4).fill(false), true, 1],
       `${c.name}: a request with no such call in the record, with a text one character off, to another conversation, or of a call more than 5 minutes old is not confirmed, so it is refused and nothing is passed on`);
     }
     {
-      /* A Claude Code supervisor: its own agent is never asked, and a key in the claude-code:<id> form is the bare id. */
+      /* A Claude Code supervisor: its own agent confirms the call as any other does, and a key in the claude-code:<id>
+         form is the bare id. */
       const c = CELLS.find((x) => x.sup === CC);
       const [keySource, keySession] = split(c.key);
+      const cc = agents['claude-code'];
+      cc.called(CC, 'supervise_relay', { text: 'Run the tests.', to: c.key });
+      cc.called(CC, 'supervise_relay', { text: 'And the writer.', to: c.key });
       const before = typedCount();
-      const asked = agents['claude-code'].asked.length;
       const run = await ask(c.sup, [['relay', [c.sup, c.key, 'Run the tests.'], { via: 'command' }],
         ['relay', [`claude-code:${c.sup}`, c.key, 'And the writer.'], { via: 'command' }]]);
-      eq([run.got.map((r) => [r.outcome, r.said, r.ok]), run.seen.map((r) => [r.caller, r.steward, r.via, r.call]), run.checked,
-        agents['claude-code'].asked.length - asked],
-      [Array(2).fill(['submitted', 'Sent: it reached the conversation as the user\'s message.', true]),
-        [[CC, CC, 'command', { tool: 'supervise_relay', text: 'Run the tests.', to: c.key, action: 'send', asked: false }],
-          [CC, CC, 'command', { tool: 'supervise_relay', text: 'And the writer.', to: c.key, action: 'send', asked: false }]],
-        Array(2).fill({ action: 'send', how: 'transcript', yes: true }), 0],
-      `${c.name}: request_relay with via command names the bare session id as caller, also when given as claude-code:<id>, so the window checks it by the transcript and asks no extension through confirmRequest()`);
+      eq([run.got.map((r) => [r.outcome, r.said, r.ok]), run.confirmed],
+        [Array(2).fill(['submitted', 'Sent: it reached the conversation as the user\'s message.', true]),
+          [['claude-code', CC, 'relay', 'Run the tests.', { to: c.key, action: 'send', asked: false, via: 'command' }, true],
+            ['claude-code', CC, 'relay', 'And the writer.', { to: c.key, action: 'send', asked: false, via: 'command' }, true]]],
+        `${c.name}: request_relay with via command names the bare session id as caller, also when given as claude-code:<id>, and Agent Tower confirms it with Claude Code's own source through confirmRequest()`);
       const typed = agents[keySource].typed.slice(before[keySource]);
       eq([typed, Object.keys(agents).filter((id) => id !== keySource).every((id) => typedCount()[id] === before[id])],
         [[[keySession, `Sent by the supervisor "${TITLES[CC]}" (${CC}) for the user:\nRun the tests.`],
@@ -302,30 +276,32 @@ print(json.dumps(out))`;
     }
 
     /* ── The supervisor's list ── */
+    const switched = new Set();
     for (const c of CELLS) {
       const [sourceId, sessionId] = split(c.sup);
       const via = sourceId === 'claude-code' ? 'command' : 'tool';
       agents[sourceId].called(sessionId, 'supervise_manage', { op: 'take', key: ` ${c.title} ` });
       agents[sourceId].called(sessionId, 'supervise_manage', { op: 'all', value: 'on' });
       const run = await ask(c.sup, [['manage', [c.sup, 'take'], { key: ` ${c.title} `, via }], ['manage', [c.sup, 'all'], { value: 'on', via }]]);
-      eq([run.got.map((r) => [r.outcome, r.said, r.ok]), run.seen.map((r) => [r.action, r.to, r.caller, r.via, r.call]), run.checked],
-        [[['submitted', 'Done: Ticked.', true], ['submitted', 'Done: Turned on.', true]],
-          [['take', c.title, c.sup, via, { tool: 'supervise_manage', text: '', op: 'take', key: ` ${c.title} `, value: '' }],
-            ['all', 'on', c.sup, via, { tool: 'supervise_manage', text: '', op: 'all', key: '', value: 'on' }]],
-          Array(2).fill(null).map((_, i) => ({ action: i ? 'all' : 'take', how: via === 'tool' ? 'confirmRequest' : 'transcript', yes: true }))],
-        `${c.name}: request_manage take and all on succeed: the window takes them with the call as given and ${via === 'tool'
-          ? 'confirms them with the supervisor\'s agent' : 'checks them by the transcript'}`);
+      const all = switched.has(c.sup) ? 'All, including new ones was already on.' : 'All, including new ones is now on for this supervisor in the Supervisor panel.';
+      switched.add(c.sup);
+      eq([run.got.map((r) => [r.outcome, r.said, r.ok]), run.confirmed],
+        [[['submitted', `Done: "${c.title}" (${c.key}) was already ticked for this supervisor.`, true], ['submitted', `Done: ${all}`, true]],
+          [[sourceId, sessionId, 'manage', '', { op: 'take', key: ` ${c.title} `, value: '', via }, true],
+            [sourceId, sessionId, 'manage', '', { op: 'all', key: '', value: 'on', via }, true]]],
+        `${c.name}: request_manage take and all on go through: Agent Tower's relay confirms the call as given with the supervisor's agent, finds the conversation by its title and turns All on`);
       taker.on = false;
       const alone = await ask(c.sup, [['manage', [c.sup, 'take'], { key: c.title, via, wait: 1 }]]);
       taker.on = true;
       const r = alone.got[0] || {};
-      eq([r.outcome, r.reason, r.ok, alone.seen.length, leftover()],
+      eq([r.outcome, r.reason, r.ok, alone.confirmed.length, leftover()],
         ['untaken', 'no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries out a '
           + 'supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.', false, 0, []],
         `${c.name}: with no window to take it, the request is withdrawn, saying the supervisor has to be open in a VS Code window`);
     }
   } finally {
     clearInterval(timer);
+    svc.dispose();
     b.close();
   }
 };
