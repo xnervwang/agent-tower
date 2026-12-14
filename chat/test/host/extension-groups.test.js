@@ -44,20 +44,21 @@ test('lockEditorGroups: off, a new conversation opens in the first group; on, be
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri, viewType, opts) => {
     opened.push(opts.viewColumn);
-    if (opts.viewColumn !== vscode.ViewColumn.Beside) return;
-    /* As VS Code does: a new group to the right, active, with the tab in it. */
-    for (const g of control.groups) g.isActive = false;
-    const g = { viewColumn: 2, tabs: [], activeTab: null, isActive: true };
+    /* As VS Code does: the tab goes into the group named, or into a new one to the right for Beside, which is then active. */
+    let g = control.groups.find((x) => x.viewColumn === opts.viewColumn);
+    if (opts.viewColumn === vscode.ViewColumn.Beside) { g = { viewColumn: control.groups.length + 1, tabs: [], activeTab: null, isActive: false }; control.groups.push(g); }
+    if (!g) return;
+    for (const x of control.groups) x.isActive = x === g;
     g.tabs.push({ label: 'chat', input: new vscode.TabInputCustom(uri, viewType), isActive: true, group: g });
-    g.activeTab = g.tabs[0];
-    control.groups.push(g);
+    g.activeTab = g.tabs[g.tabs.length - 1];
   };
   const locks = () => control.state.commands.filter(([c]) => c === 'workbench.action.lockEditorGroup').length;
   await control.state.handlers['agentTower.chat.newConversation']();
   assert.deepStrictEqual([opened.pop(), locks()], [1, 0], 'off by default: into the first group, beside the file, and no lock');
+  control.groups[0].tabs = control.groups[0].tabs.filter((t) => !(t.input instanceof vscode.TabInputCustom));
   control.setConfig('agentTower.chat.lockEditorGroups', true);
   await control.state.handlers['agentTower.chat.newConversation']();
   assert.deepStrictEqual([opened.pop(), locks()], [vscode.ViewColumn.Beside, 1], 'on: a new group beside the file, locked');
   await control.state.handlers['agentTower.chat.newConversation']();
-  assert.deepStrictEqual([opened.pop(), locks()], [2, 1], 'the next one joins that group of chats, which is locked already');
+  assert.deepStrictEqual([opened.pop(), locks()], [2, 2], 'the next one joins that group of chats, locked again, which leaves a locked group locked');
 });

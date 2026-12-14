@@ -11,9 +11,9 @@
  *
  * placeChat() (agentTower.chat.lockEditorGroups, agentTower.chat.openSessionsInActiveGroup): a conversation picked in a
  * list with openSessionsInActiveGroup on goes into the active group. Otherwise, with lockEditorGroups on, it goes into a
- * group that holds chat tabs alone, else into an empty group, else into a new group beside the active one; a group it
- * makes its own that way is locked once the tab is in it, so that files open in the others. With lockEditorGroups off,
- * chatColumn() decides and nothing is locked. Returns { viewColumn, lock }.
+ * group that holds chat tabs alone, else into an empty group, else into a new group beside the active one, and that
+ * group is locked once the tab is in it, so that files open in the others. With lockEditorGroups off, chatColumn()
+ * decides and nothing is locked. Returns { viewColumn, lock }.
  */
 function groupsOf(vscode, isChatTab) {
   return vscode.window.tabGroups.all.map((g) => {
@@ -40,7 +40,7 @@ function placeChat(vscode, isChatTab, { lock = true, fromList = false, inActiveG
   const groups = groupsOf(vscode, isChatTab);
   const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
   const own = pick((g) => g.chats > 0 && g.other === 0);
-  if (own) return { viewColumn: own, lock: false };
+  if (own) return { viewColumn: own, lock: true };
   const empty = pick((g) => g.chats === 0 && g.other === 0);
   if (empty) return { viewColumn: empty, lock: true };
   return { viewColumn: vscode.ViewColumn.Beside, lock: true };

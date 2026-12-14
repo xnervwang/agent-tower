@@ -39,8 +39,8 @@ test('lockEditorGroups off: placeChat goes where chatColumn does and locks nothi
   assert.deepEqual(placeChat(windowWith([1, [file, chat]], [2, [file], true]), isChat, { lock: false, fromList: true }), { viewColumn: 1, lock: false });
 });
 
-test('lockEditorGroups on: a group of chat tabs alone, else an empty group, else a new group beside, and only a group it takes is locked', () => {
-  assert.deepEqual(placeChat(windowWith([1, [file]], [2, [chat]]), isChat, { lock: true }), { viewColumn: 2, lock: false }, 'a group of chats takes it as it is');
+test('lockEditorGroups on: a group of chat tabs alone, else an empty group, else a new group beside, and the group is locked', () => {
+  assert.deepEqual(placeChat(windowWith([1, [file]], [2, [chat]]), isChat, { lock: true }), { viewColumn: 2, lock: true }, 'a group of chats takes it');
   assert.deepEqual(placeChat(windowWith([1, [], true]), isChat, { lock: true }), { viewColumn: 1, lock: true }, 'an empty window: its group, locked');
   assert.deepEqual(placeChat(windowWith([1, [file]], [2, [], true]), isChat, { lock: true }), { viewColumn: 2, lock: true });
   assert.deepEqual(placeChat(windowWith([1, [file, chat], true]), isChat, { lock: true }), { viewColumn: -2, lock: true }, 'a chat among files does not count: a new group beside');
@@ -51,6 +51,6 @@ test('openSessionsInActiveGroup: a conversation picked in a list goes into the a
   const w = windowWith([1, [chat]], [2, [file], true]);
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
   assert.deepEqual(placeChat(w, isChat, { lock: false, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
-  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: false, inActiveGroup: true }), { viewColumn: 1, lock: false });
-  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: 1, lock: false });
+  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: false, inActiveGroup: true }), { viewColumn: 1, lock: true });
+  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: 1, lock: true });
 });
