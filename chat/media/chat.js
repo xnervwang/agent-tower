@@ -5031,6 +5031,8 @@
       row.dataset.queued = it.id;
       const busy = claudeBusy.get(it.id) || '';
       if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
+      /* Queued is said once, under the last of the messages queued together. */
+      if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';
       const box = el('div', 'user-box');
       const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
       box.append(el('div', 'bubble', words));

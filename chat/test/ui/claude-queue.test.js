@@ -121,11 +121,13 @@ test('the page draws each queued message as your message\'s box with Queued, and
   for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", '`${label}. Claude may stop what it’s doing.`',
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", "el('div', 'msg user queued-msg')", "el('span', 'queued-state', busy ? CLAUDE_BUSY[busy] : 'Queued')",
     "api.postMessage({ type: 'claudeQueue', action, id: it.id })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
-    'if (q.sendNow && i === q.items.length - 1) {', "m.type === 'claudeQueueSettled'"]) {
+    'if (q.sendNow && i === q.items.length - 1) {', "m.type === 'claudeQueueSettled'",
+    "if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';"]) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /\.queued-msg:hover \.queued-actions, \.queued-actions:focus-within \{\n\s*opacity: 1;/);
-  assert.match(CSS, /\.queued-msg\[data-can-change\]:hover \.queued-state/);
+  assert.match(CSS, /\.queued-msg\[data-said-below\] \.queued-state, \.queued-msg\[data-can-change\]:hover \.queued-state/);
+  assert.match(CSS, /\.queued-msg \.user-box \{[^}]*border-top-style: dashed;[^}]*border-bottom-style: dashed;/);
   assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });

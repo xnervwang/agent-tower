@@ -2743,13 +2743,17 @@ body.vscode-light .rail-btn {
   text-overflow: ellipsis;
 }
 /* A message Claude Code's program keeps queued (chat.js claudeQueueRows), as Claude Code's own page draws one: your
-   message's box with Queued at its top right, which hover or the focus turns into Remove from queue, Edit and Send now;
-   a button pressed puts what it does in Queued's place until the program answers. */
+   message's box, its border dashed, with Queued at the top right of the last one, which hover or the focus turns into
+   Remove from queue, Edit and Send now; a button pressed puts what it does in Queued's place until the program
+   answers. */
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
 }
 .queued-msg .user-box {
   padding-right: 64px;
+  border-top-style: dashed;
+  border-right-style: dashed;
+  border-bottom-style: dashed;
 }
 .queued-msg .bubble {
   max-height: 7.5em;
@@ -2776,7 +2780,7 @@ body.vscode-light .rail-btn {
 .queued-msg:hover .queued-actions, .queued-actions:focus-within {
   opacity: 1;
 }
-.queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
+.queued-msg[data-said-below] .queued-state, .queued-msg[data-can-change]:hover .queued-state, .queued-msg[data-can-change]:focus-within .queued-state, .queued-msg[data-busy] .queued-actions {
   opacity: 0;
 }
 .queued-msg[data-busy] .queued-actions {
