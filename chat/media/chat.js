@@ -6743,7 +6743,8 @@
 
   /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
      asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
-     extension builds the page anew once the conversation opens here. */
+     extension builds the page anew once the conversation opens here. With `error` the banner is the red row Codex's
+     own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). */
   let heldBar = null;
   let childNote = '';
   function applyReadOnly(m) {
@@ -6759,13 +6760,17 @@
       document.body.insertBefore(heldBar, $('middle'));
     }
     heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
+    const failed = m.error === true;
+    heldBar.classList.toggle('held-error', failed);
+    heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
     const retry = heldBar.querySelector('.held-retry');
     retry.hidden = m.retry !== true;
     retry.disabled = m.busy === true;
+    retry.classList.toggle('secondary', !failed);
     document.body.classList.add('read-only');
     form.inert = true;
     form.setAttribute('aria-disabled', 'true');
-    form.title = m.child === true ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
+    form.title = m.child === true || failed ? String(m.text || '') : 'This conversation is open elsewhere, so this tab only shows its history.';
     /* A sub-agent's box says why it sends nothing, in its place for the words. */
     childNote = m.child === true ? String(m.text || '') : '';
     placeholder();

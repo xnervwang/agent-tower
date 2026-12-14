@@ -12,10 +12,12 @@
  * the conversation is picked in a list again. One that another program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
  * history under a banner that says where it is open, and opens it on its own once that program lets it go
- * (onReleased) or when the banner's Retry is pressed.
+ * (onReleased) or when the banner's Retry is pressed. A Codex conversation that failed to open otherwise shows the row
+ * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js).
  */
 const vscode = require('vscode');
 const { sessionOfUri, nameOfUri } = require('./agenttower-source');
+const resumeFailed = require('./resume-failed');
 
 /* The name a tab gets before its conversation has a title. */
 const NO_TITLE = 'New conversation';
@@ -68,11 +70,12 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   onDidChangeLook(fn, sessionId)
  *                            optional: fires when the label or icon for the same state changes (the colour theme, the
  *                            conversation's plan)
- *   heldPage(panel, { sessionId, engine, banner, retry })
+ *   heldPage(panel, { sessionId, engine, banner, retry, history })
  *                            optional: puts into `panel` the history of a conversation another program has open, with
- *                            `banner` ({ text, retry, busy }) above it and a message box that sends nothing; `retry()`
- *                            opens it again. Returns { banner(next), refresh(), dispose() }, refresh reading the
- *                            history again, or null when the conversation's engine cannot read it unopened
+ *                            `banner` ({ text, retry, busy, error? }) above it and a message box that sends nothing;
+ *                            `retry()` opens it again; with `history` false no history is read. Returns
+ *                            { banner(next), refresh(), dispose() }, refresh reading the history again, or null when
+ *                            the conversation's engine cannot read it unopened
  *   onReleased(sessionId, fn)
  *                            optional: fn() once the program that had the conversation open lets it go; returns
  *                            something with dispose()
@@ -192,6 +195,7 @@ class ChatEditorProvider {
     if (!tabs) this.failed.set(id, (tabs = new Set()));
     tabs.add(tab);
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
+    if (this.resumeFailed(id, tab, r)) return;
     this.dropView(tab);
     this.dropReleased(tab);
     tab.panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
@@ -223,6 +227,30 @@ class ChatEditorProvider {
     if (!tab.released && this.deps.onReleased) {
       try { tab.released = this.deps.onReleased(id, () => this.retry(id, tab)) || null; } catch (_) { tab.released = null; }
     }
+    return true;
+  }
+
+  /* A Codex conversation that did not open, in a tab that says so as Codex's own page does; false when it is not one or
+     there is no such page. */
+  resumeFailed(id, tab, r) {
+    let engine = r.engine || '';
+    try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
+    const banner = resumeFailed.bannerOf(r, engine);
+    if (!banner) return false;
+    this.dropReleased(tab);
+    if (tab.view) {
+      try { tab.view.banner(banner); } catch (e) { this.log(`showing why ${id} did not open failed: ${(e && e.message) || e}`); }
+    } else {
+      if (!this.deps.heldPage) return false;
+      let view = null;
+      try { view = this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), history: false }) || null; } catch (e) {
+        this.log(`showing why ${id} did not open failed: ${(e && e.stack) || e}`);
+        view = null;
+      }
+      if (!view) return false;
+      tab.view = view;
+    }
+    this.titleHeld(id, tab);
     return true;
   }
 
