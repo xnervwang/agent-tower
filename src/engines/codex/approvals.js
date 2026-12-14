@@ -158,10 +158,24 @@ const REVIEW_WORDS = {
 };
 const REVIEW_STATUS = { inProgress: 'running', approved: 'done', denied: 'failed', timedOut: 'failed', aborted: 'failed' };
 
+/* A command or a file change automatic review denied, as Codex's panel titles its row: the denial in its words, then
+   what was denied; '' for another action. */
+function declinedTitle(a) {
+  const action = a && typeof a === 'object' ? a : {};
+  if (action.type === 'command' || action.type === 'execve') return `Command declined by auto-review: ${actionText(action)}`;
+  if (action.type === 'applyPatch') {
+    const files = Array.isArray(action.files) ? action.files : [];
+    return files.length === 1 ? `File change declined by auto-review: ${files[0]}` : `File change declined by auto-review: ${files.length} files`;
+  }
+  return '';
+}
+
 /*
  * The row of one automatic review: { id, title, text, status, detail }, `title` how it went, `text` the action, the
  * sentence that says what the outcome means, and the reviewer's rationale, which Codex's panel shows when the row is
- * opened, and `detail` Codex's own account of it. One review keeps one row (its reviewId), from its start to its end.
+ * opened, and `detail` Codex's own account of it. One review keeps one row (its reviewId), from its start to its end. A
+ * denied command or file change is titled as Codex's panel titles it, "Command declined by auto-review: <command>", its
+ * text the reason under "Why it was denied".
  */
 function reviewOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
@@ -169,9 +183,10 @@ function reviewOf(method, p) {
   const done = /completed$/.test(String(method));
   const status = done ? String(r.status || 'approved') : 'inProgress';
   const key = status === 'denied' && HIGH_RISK.has(String(r.riskLevel || '')) ? 'deniedHigh' : REVIEW_WORDS[status] ? status : done ? 'approved' : 'inProgress';
-  const [title, sentence] = REVIEW_WORDS[key];
   const rationale = done && typeof r.rationale === 'string' ? r.rationale.trim() : '';
-  const text = [actionText(params.action), sentence, rationale].filter(Boolean).join('\n');
+  const declined = status === 'denied' ? declinedTitle(params.action) : '';
+  const [title, sentence] = declined ? [declined, ''] : REVIEW_WORDS[key];
+  const text = declined ? ['Why it was denied', rationale || 'No denial reason was provided'].join('\n') : [actionText(params.action), sentence, rationale].filter(Boolean).join('\n');
   return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title, text, status: REVIEW_STATUS[status] || 'done',
     detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null } };
 }
@@ -189,7 +204,7 @@ function bufferingOf(p) {
 /* Approvals by hand after which Codex's panel suggests Approve for me, and its words. */
 const NUDGE_AFTER = 3;
 const NUDGE_TITLE = 'Want fewer approval prompts?';
-const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it works. Choose Approve for me in the approval mode menu.';
+const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.';
 
 /*
  * The suggestion of Approve for me in one conversation: note(decision, mode) counts an allowing answer given while the
@@ -316,4 +331,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, endedByReviewOf, blockedText, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };
+module.exports = { create, mcpApprovalOf, urlRequestOf, stopOf, endedByReviewOf, blockedText, declinedTitle, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };

@@ -119,10 +119,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await conv.send('denied');
       const rows = evs.filter((e) => e.type === 'other' && /^item\/autoApprovalReview\//.test(e.kind));
       const last = rows[rows.length - 1];
-      eq(rows.map((e) => [e.id, e.title, e.status]), [['autoReview:rv-1', 'Auto-reviewing', 'running'], ['autoReview:rv-1', 'Auto-review denied high risk', 'failed']],
-        'a review is one row, its title saying how it went in the words of Codex\'s panel');
-      eq(last && last.text, "/bin/bash -lc 'rm -rf /tmp/cache'\nThis action wasn’t approved because it was assessed as high risk\nDeleting files outside the workspace was not asked for.",
-        'its text names the action, says what the outcome means and gives the reviewer\'s rationale');
+      eq(rows.map((e) => [e.id, e.title, e.status]), [['autoReview:rv-1', 'Auto-reviewing', 'running'], ['autoReview:rv-1', "Command declined by auto-review: /bin/bash -lc 'rm -rf /tmp/cache'", 'failed']],
+        'a review is one row; a denied command is titled as Codex\'s panel titles it');
+      eq(last && last.text, 'Why it was denied\nDeleting files outside the workspace was not asked for.', 'its text gives the reviewer\'s rationale under Codex\'s panel\'s heading');
       eq(conv.deniedReviews().map((d) => [d.reviewId, d.riskLevel]), [['rv-1', 'high']], 'the conversation keeps the denied action');
       eq(await conv.approveDenied('rv-1'), true, 'approving it for a retry resolves');
       const turnId = (evs.find((e) => e.type === 'turnStart') || {}).turnId;
@@ -192,8 +191,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([
         a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'approved' }, action: { type: 'applyPatch', files: ['/w/a.txt'], cwd: '/w' } }).title,
         a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'denied', riskLevel: 'low' }, action: { type: 'networkAccess', host: 'x.io', target: 'https://x.io', port: 443, protocol: 'https' } }).title,
+        a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'denied', riskLevel: 'high' }, action: { type: 'mcpToolCall', server: 'ledger', toolName: 'delete_rows' } }).title,
         a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'timedOut' }, action: { type: 'mcpToolCall', server: 'ledger', toolName: 'delete_rows' } }).title,
-      ], ['Auto-review approved', 'Auto-review denied', 'Auto-review timed out'], 'each outcome has its own title');
+        a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'denied' }, action: { type: 'applyPatch', files: ['/w/a.txt'], cwd: '/w' } }).title,
+      ], ['Auto-review approved', 'Auto-review denied', 'Auto-review denied high risk', 'Auto-review timed out', 'File change declined by auto-review: /w/a.txt'], 'each outcome has its own title');
       eq([
         a.actionText({ type: 'applyPatch', files: ['/w/a.txt', '/w/b.txt'] }),
         a.actionText({ type: 'networkAccess', target: 'https://x.io' }),
