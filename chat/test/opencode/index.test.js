@@ -211,12 +211,15 @@ test('OpenCode exiting mid-turn ends it with an error; the next message starts i
 });
 
 test('the process stops once no conversation has been open for idleStopMs', async (t) => {
-  const { oc, agents } = setup(t, 'v1-run.jsonl', V1, { idleStopMs: 30 });
+  /* Long enough for the process to start and the conversation to open on a slow machine: the time counts from the
+     start, before the conversation is open. */
+  const IDLE = 1000;
+  const { oc, agents } = setup(t, 'v1-run.jsonl', V1, { idleStopMs: IDLE });
   const s = await oc.createSession(CWD);
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, IDLE + 100));
   assert.equal(agents[0].child.exitCode, null, 'an open conversation keeps it');
   s.dispose();
-  await new Promise((r) => setTimeout(r, 80));
+  for (const end = Date.now() + IDLE + 5000; agents[0].child.exitCode === null && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
   assert.notEqual(agents[0].child.exitCode, null);
   assert.equal(oc.info(), null);
 });
