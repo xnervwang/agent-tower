@@ -937,7 +937,7 @@ function start(context, log, gate, channel, core) {
       if (ev && ev.type === 'turnStart' && typeof ev.modelId === 'string' && ev.modelId) follow(ev.modelId);
       if (ev && ev.type === 'turnEnd') models.list().then(() => follow(conv.modelName), () => {});
       if (conv.engine === 'claude' && ev && ev.type === 'toolResult' && !(Number(ev.at) > 0 && Number(ev.at) < listenedAt)) {
-        claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || '')).catch((e) => log(`Claude Code trust: ${e.message}`));
+        claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
     panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });

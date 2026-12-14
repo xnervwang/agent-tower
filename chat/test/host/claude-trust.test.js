@@ -94,3 +94,16 @@ test('a message without a folder means the conversation\'s; the home folder, oth
   assert.equal(await bad.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(bad.dir) }, bad.dir), false, 'a config that cannot be read is not overwritten');
   assert.equal(fs.readFileSync(bad.conf, 'utf8'), '{ not json');
 });
+
+test('a conversation that says and marks its folder\'s trust is asked and marks it, and nothing is written for it', async () => {
+  const { t, dir, conf, shown, sent } = setup();
+  const before = fs.readFileSync(conf, 'utf8');
+  const calls = [];
+  const conv = { folderTrust: async () => { calls.push('folderTrust'); return { directory: dir, key: dir, trusted: false }; },
+    trustFolder: async () => { calls.push('trustFolder'); return { directory: dir, key: dir, trusted: true, written: true }; } };
+  assert.equal(await t.heard('ses_c', { type: 'toolResult', id: 'toolu_3', content: FAILED(dir) }, dir, conv), true);
+  assert.deepEqual([calls, shown.length, fs.readFileSync(conf, 'utf8') === before, sent.length], [['folderTrust', 'trustFolder'], 1, true, 1]);
+  const trusted = { folderTrust: async () => ({ directory: dir, key: dir, trusted: true }), trustFolder: async () => { throw new Error('not asked'); } };
+  assert.equal(await t.heard('ses_c', { type: 'toolResult', id: 'toolu_4', content: FAILED(dir) }, dir, trusted), true, 'one the engine says is trusted is not asked about');
+  assert.equal(shown.length, 1);
+});
