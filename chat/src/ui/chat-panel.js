@@ -606,6 +606,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${rows('session-row.css')}">
 <link rel="stylesheet" href="${media('history-list.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
+<link rel="stylesheet" href="${media('codex-chrome.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -658,6 +659,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-composer.js')}"></script>
+<script src="${media('codex-chrome.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 ${md}

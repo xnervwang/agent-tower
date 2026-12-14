@@ -17,8 +17,9 @@
 const vscode = require('vscode');
 const { sessionOfUri, nameOfUri } = require('./agenttower-source');
 
-/* The name a tab gets before its conversation has a title. */
+/* The name a tab gets before its conversation has a title; a Codex conversation's is Codex's own tab's. */
 const NO_TITLE = 'New conversation';
+const CODEX_NO_TITLE = 'Codex';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const BUSY_PAGE = 'This conversation is open in another VS Code window, which may have lost its connection. '
@@ -166,8 +167,11 @@ class ChatEditorProvider {
         const kept = this.known(id) || tab.uriTitle;
         if (kept) s = { ...s, title: kept };
       }
-      let label = s.title;
-      try { if (this.deps.label) label = this.deps.label(s) || s.title; } catch (_) { label = s.title; }
+      let codex = false;
+      try { codex = !s.named && s.title === NO_TITLE && !!this.deps.engineOf && this.deps.engineOf(id) === 'codex'; } catch (_) { codex = false; }
+      const named = codex ? { ...s, title: CODEX_NO_TITLE } : s;
+      let label = named.title;
+      try { if (this.deps.label) label = this.deps.label(named) || named.title; } catch (_) { label = named.title; }
       if (label && panel.title !== label) panel.title = label;
       let next;
       try { next = this.deps.iconFor ? this.deps.iconFor(s.activity, s) : undefined; } catch (_) { next = undefined; }

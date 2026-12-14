@@ -1,0 +1,616 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Codex conversation's page has around its log and message box, as Codex's own page has it:
+ *
+ *   the header     the conversation's title, which opens Recent chats, then Chat actions (Rename, Copy › Copy deeplink /
+ *                  Copy as Markdown / Copy working directory, Archive), Recent chats, Settings (Codex settings, Keyboard
+ *                  shortcuts) and New chat
+ *   a reply's …    Branch in new chat and Hook stats; the copies are the header's
+ *   the meter      a click compacts the conversation; the box it opens on hover is Codex's: the model and the share in
+ *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
+ *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
+ *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
+ *                  with its question and Learn more, Work locally over the box, the IDE context switch's two-line hover,
+ *                  the model named as "5.5 Medium" with the effort on a slider, Ctrl+Shift+M for the model popup
+ *   the info box   Thread first, before the title
+ *   slash menu     Compact says how full the context is, Branch chat and MCP open their own lists
+ *
+ * The host's side is chat/src/host/codex-chrome.js. The page loads this file as window.CodexChrome; chat.js creates it
+ * for a Codex page only and calls it where it draws these. The logic that needs no DOM is exported for the tests.
+ */
+(function (root, factory) {
+  const node = typeof module === 'object' && module.exports;
+  /* The page loads this file before Agent Tower's kit and the ring's file, whose formats it uses: it reads them when
+     it first needs them. */
+  const api = factory(node ? () => require('./kit.js') : () => root.agentTowerKit, node ? () => require('./context-ring.js') : () => root.ChatRing);
+  if (node) module.exports = api;
+  else root.CodexChrome = api;
+}(typeof self !== 'undefined' ? self : this, (kitOf, ringOf) => {
+  const kfmt = (n) => { const k = kitOf(); return k && typeof k.kfmt === 'function' ? k.kfmt(n) : String(Math.round(n)); };
+  const pct = (n, of) => { const k = kitOf(); return k && typeof k.pct === 'function' ? k.pct(n, of) : ''; };
+  const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
+
+  /* Codex's names for its efforts, as its composer writes them after the model. */
+  const EFFORT_NAMES = Object.freeze({ none: 'None', minimal: 'Minimal', low: 'Light', medium: 'Medium', high: 'High', xhigh: 'Extra High',
+    max: 'Max', ultra: 'Ultra', persistent: 'Persistent' });
+  const effortName = (v) => EFFORT_NAMES[String(v || '').toLowerCase()] || (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1) : '');
+
+  /* The model as Codex's composer names it: a GPT model by its number ("5.5" for gpt-5.5), another model Codex lists by
+     its name, and one Codex does not list (configured in config.toml) as Custom. */
+  function modelShort(id, known) {
+    const bare = String(id || '').split('/').pop();
+    const gpt = /^(?:[a-z0-9-]+\.)?gpt-(.+)$/i.exec(bare);
+    if (!known) return bare ? 'Custom' : '';
+    if (gpt) return gpt[1];
+    return (known && known.name) || bare;
+  }
+  /* The model pill's two words: the model, then the effort's name ('' without one). */
+  const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+
+  /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
+  const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
+
+  /*
+   * The box over the meter, for a head (view-model.js head()) with a compaction point and a window; null without them,
+   * where the page keeps its own box. `effort` is the conversation's effort ('' for none), `plan` what the work plan has
+   * added to the context in the information box's words, `compact` whether a click on the meter compacts.
+   *   { who, figures, share, mark, rows: [{ kind: 'row' | 'note' | 'head' | 'plan' | 'foot', name?, value?, share?, dim?, text? }] }
+   */
+  function meterModel(h, { effort = '', plan = '', compact = false } = {}) {
+    const at = h ? num(h.compactAt) : 0;
+    const window = h ? num(h.contextWindow) : 0;
+    if (!at || !window) return null;
+    const used = num(h.contextUsed);
+    const share = Math.max(0, Math.min(100, (100 * used) / window));
+    const model = h.model ? h.model.short || h.model.name || h.model.id || '' : '';
+    const rows = [{ kind: 'row', name: 'Context window', value: kfmt(window) }];
+    const ring = ringOf();
+    const from = ring && typeof ring.windowNote === 'function' ? ring.windowNote(h.windowFrom, model) : '';
+    if (from) rows.push({ kind: 'note', text: from });
+    const free = Math.max(0, window - used);
+    rows.push({ kind: 'row', name: 'In context', value: kfmt(used), share: pct(used, window) },
+      { kind: 'row', name: 'Free', value: kfmt(free), share: pct(free, window), dim: true },
+      { kind: 'row', name: 'Auto-compact at', value: kfmt(at), share: pct(at, window) },
+      { kind: 'note', text: [used < at ? `${kfmt(at - used)} to go` : 'reached', sourceOf(h.compactSource)].filter(Boolean).join(' · ') });
+    const t = h.totals;
+    if (t && typeof t === 'object') {
+      rows.push({ kind: 'head', text: 'This conversation' }, { kind: 'row', name: 'Input', value: kfmt(num(t.input)) },
+        { kind: 'row', name: 'Cached input', value: kfmt(num(t.cacheRead)), dim: true }, { kind: 'row', name: 'Output', value: kfmt(num(t.output)) },
+        { kind: 'row', name: 'Reasoning', value: kfmt(num(t.reasoning)), dim: true }, { kind: 'row', name: 'Total', value: kfmt(num(t.total)) });
+    }
+    if (typeof plan === 'string' && plan.trim()) rows.push({ kind: 'plan', text: `Work plan: ${plan.trim()}` });
+    if (compact) rows.push({ kind: 'foot', text: 'Click to compact now.' });
+    return {
+      who: [model, typeof effort === 'string' ? effort : ''].filter(Boolean).join(' '),
+      figures: `${kfmt(used)} / ${kfmt(window)} tokens (${Math.round(share)}%)`,
+      share,
+      mark: Math.min(100, (100 * at) / window),
+      rows,
+    };
+  }
+
+  /* What a click on the meter does: compact while no turn runs, else say why it does not. */
+  const COMPACT_BUSY = 'Compact is disabled while a chat is in progress';
+  const meterClick = (status) => (status === 'idle' ? 'compact' : 'busy');
+
+  /* The information box's rows as Codex's own box has them: the conversation's id first, named Thread, then the rest. */
+  function infoRows(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.label === 'string');
+    const thread = list.find((r) => r.label === 'Session' || r.label === 'Thread');
+    if (!thread) return list;
+    return [{ ...thread, label: 'Thread' }, ...list.filter((r) => r !== thread)];
+  }
+
+  /* The rows of a reply's … menu, from the page's (media/chat.js copyMenuRows): Branch in new chat, while the
+     conversation can branch, greyed while this reply cannot; and Hook stats when the turn ran hooks. */
+  function replyRows(rows, { branch = false, branchable = false } = {}) {
+    const out = [];
+    if (branch) out.push({ id: 'branch', label: 'Branch in new chat', title: 'A new conversation with everything up to this reply', icon: 'repo-forked', disabled: !branchable });
+    for (const r of Array.isArray(rows) ? rows : []) if (r && r.id === 'hooks') out.push(r);
+    return out;
+  }
+
+  /* The header's Chat actions: Rename and Archive where the page has those commands, and the copies. */
+  function chatActions({ rename = false, archive = false, cwd = false, link = true } = {}) {
+    const copy = [
+      ...(link ? [{ id: 'deeplink', label: 'Copy deeplink', icon: 'copy' }] : []),
+      { id: 'markdown', label: 'Copy as Markdown', icon: 'copy' },
+      ...(cwd ? [{ id: 'cwd', label: 'Copy working directory', icon: 'copy' }] : []),
+    ];
+    return [
+      ...(rename ? [{ id: 'rename', label: 'Rename', icon: 'edit' }] : []),
+      { id: 'copy', label: 'Copy', icon: 'copy', sub: copy },
+      ...(archive ? [{ id: 'archive', label: 'Archive', icon: 'archive' }] : []),
+    ];
+  }
+  const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
+
+  /* The message box's placeholder, as Codex's composer has it. */
+  function placeholderOf({ plan = false, goal = false, started = false } = {}) {
+    if (goal) return 'Describe your goal, define measurable outcomes for best results';
+    if (plan) return 'Describe your task to generate a plan…';
+    return started ? 'Ask for follow-up changes' : 'Ask Codex anything. @ to use plugins or mention files';
+  }
+
+  /* The approval mode's menu from the mode select's options ({ value, name, description }), the one in use first lit,
+     with the icon of each as Codex's menu draws it, and the button's word: the mode's name, Custom for config.toml's. */
+  const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'settings-gear' });
+  function approvalRows(options, current) {
+    return (Array.isArray(options) ? options : []).filter((o) => o && o.value).map((o) => ({
+      value: o.value, name: String(o.name || o.value), description: String(o.description || ''), icon: MODE_ICONS[o.value] || 'circle-outline',
+      current: o.value === current, warn: o.value === 'full-access',
+    }));
+  }
+  const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
+  const APPROVAL_TITLE = 'How should Codex actions be approved?';
+  const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
+  const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
+
+  /* The slash menu's description of /compact, with how full the context is when that is known. */
+  const compactDescription = (share) => (typeof share === 'number' && isFinite(share) ? `Compact this chat's context (${Math.round(share)}% full)` : "Compact this chat's context");
+  /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat and MCP. */
+  const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP' });
+
+  /* ---------- the page ---------- */
+
+  function create(deps) {
+    const { api, el, icon } = deps;
+    if (typeof document !== 'object' || !document || !document.body) return null;
+    document.body.classList.add('cx-chrome');
+    const $ = (id) => document.getElementById(id);
+    const has = (name) => (deps.hostCommands() || []).some((c) => c && c.name === name);
+
+    /* ---- popups: one open at a time, with at most one submenu ---- */
+    let pop = null;
+    function closePop(refocus) {
+      if (!pop) return;
+      const was = pop;
+      pop = null;
+      for (const box of was.boxes) box.remove();
+      if (was.anchor) was.anchor.setAttribute('aria-expanded', 'false');
+      if (refocus && was.anchor && was.anchor.isConnected) was.anchor.focus({ preventScroll: true });
+    }
+    /* Closes the open submenu; returns the row it opened from. */
+    function closeSub() {
+      if (!pop || pop.boxes.length < 2) return null;
+      pop.boxes.pop().remove();
+      const open = pop.boxes[0].querySelector('.cx-pop-item.open');
+      if (open) open.classList.remove('open');
+      return open;
+    }
+    function menuBox(rows, onPick, cls) {
+      const box = el('div', `cx-pop${cls ? ` ${cls}` : ''}`);
+      box.setAttribute('role', 'menu');
+      for (const r of rows) {
+        if (r.kind === 'title') { box.append(r.el); continue; }
+        const b = el('button', `cx-pop-item${r.warn ? ' warn' : ''}${r.current ? ' current' : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        if (r.disabled) b.disabled = true;
+        if (r.title) b.title = r.title;
+        const words = el('span', 'cx-pop-words');
+        words.append(el('span', 'cx-pop-name', r.label));
+        if (r.description) words.append(el('span', 'cx-pop-desc', r.description));
+        b.append(icon(r.icon || 'blank'), words);
+        if (r.sub) b.append(icon('chevron-right'));
+        else if (r.current) b.append(icon('check'));
+        b._row = r;
+        b.addEventListener('click', (e) => { e.stopPropagation(); if (!r.disabled) onPick(r, b); });
+        if (r.sub) b.addEventListener('mouseenter', () => onPick(r, b, true));
+        else b.addEventListener('mouseenter', () => { if (pop && pop.boxes[0] === box) closeSub(); });
+        box.append(b);
+      }
+      /* Up and Down move along the rows; Right opens a row's submenu and Left closes it again. */
+      box.addEventListener('keydown', (e) => {
+        const items = [...box.querySelectorAll('.cx-pop-item:not(:disabled)')];
+        const cur = document.activeElement;
+        const i = items.indexOf(cur);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+          if (next) next.focus({ preventScroll: true });
+        } else if (e.key === 'ArrowRight' && cur && cur._row && cur._row.sub) {
+          e.preventDefault();
+          onPick(cur._row, cur);
+        } else if (e.key === 'ArrowLeft' && pop && pop.boxes[1] === box) {
+          e.preventDefault();
+          const open = closeSub();
+          if (open) open.focus({ preventScroll: true });
+        }
+      });
+      return box;
+    }
+    /* Puts `box` under `anchor`, its right edge at the anchor's when `right`, inside the window. */
+    function place(box, anchor, { right = true, above = false } = {}) {
+      document.body.append(box);
+      const a = anchor.getBoundingClientRect();
+      const w = box.offsetWidth, hgt = box.offsetHeight;
+      const left = right ? a.right - w : a.left;
+      box.style.left = `${Math.max(8, Math.min(left, window.innerWidth - w - 8))}px`;
+      const top = above ? a.top - hgt - 6 : a.bottom + 6;
+      box.style.top = `${Math.max(8, Math.min(top, window.innerHeight - hgt - 8))}px`;
+    }
+    /* A submenu beside its row, to the row's left when the menu is at the right edge, as Codex's Copy submenu opens. */
+    function placeSide(box, row) {
+      document.body.append(box);
+      const r = row.getBoundingClientRect();
+      const w = box.offsetWidth, hgt = box.offsetHeight;
+      let left = r.left - w - 6;
+      if (left < 8) left = Math.min(r.right + 6, window.innerWidth - w - 8);
+      box.style.left = `${Math.max(8, left)}px`;
+      box.style.top = `${Math.max(8, Math.min(r.top - 4, window.innerHeight - hgt - 8))}px`;
+    }
+    function openPop(anchor, rows, onPick, opts = {}) {
+      const again = pop && pop.anchor === anchor;
+      closePop(false);
+      if (again && !opts.force) return;
+      const pick = (r, row, hover) => {
+        if (r.sub) {
+          if (row.classList.contains('open') && pop.boxes.length > 1) {
+            if (!hover) { const first = pop.boxes[1].querySelector('.cx-pop-item:not(:disabled)'); if (first) first.focus({ preventScroll: true }); }
+            return;
+          }
+          closeSub();
+          row.classList.add('open');
+          const sub = menuBox(r.sub, (s) => { closePop(true); onPick(s); }, 'cx-sub');
+          placeSide(sub, row);
+          pop.boxes.push(sub);
+          if (!hover) { const first = sub.querySelector('.cx-pop-item:not(:disabled)'); if (first) first.focus({ preventScroll: true }); }
+          return;
+        }
+        closePop(true);
+        onPick(r);
+      };
+      const box = menuBox(rows, pick, opts.cls || '');
+      pop = { anchor, boxes: [box] };
+      place(box, anchor, opts);
+      anchor.setAttribute('aria-expanded', 'true');
+      const first = box.querySelector('.cx-pop-item:not(:disabled)');
+      if (first && opts.focus !== false) first.focus({ preventScroll: true });
+    }
+    document.addEventListener('mousedown', (e) => {
+      if (pop && !pop.boxes.some((b) => b.contains(e.target)) && !(pop.anchor && pop.anchor.contains(e.target))) closePop(false);
+    }, true);
+    /* Esc closes the popup before the page takes it to stop a turn. */
+    document.addEventListener('keydown', (e) => {
+      if (pop && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); closePop(true); }
+    }, true);
+    window.addEventListener('resize', () => closePop(false));
+
+    /* ---- the hover boxes drawn in place of a native tooltip ---- */
+    let tipBox = null;
+    let tipTimer = 0;
+    function hideTip() { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } }
+    function tip(target, lines) {
+      target.removeAttribute('title');
+      target.addEventListener('mouseenter', () => {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => {
+          hideTip();
+          const words = typeof lines === 'function' ? lines() : lines;
+          if (!words || !words.length) return;
+          tipBox = el('div', 'cx-tip');
+          tipBox.setAttribute('role', 'tooltip');
+          words.forEach((w, i) => tipBox.append(el('div', i ? 'cx-tip-sub' : 'cx-tip-main', w)));
+          place(tipBox, target, { right: false, above: true });
+        }, 300);
+      });
+      target.addEventListener('mouseleave', hideTip);
+      target.addEventListener('mousedown', hideTip);
+    }
+
+    /* ---- the header ---- */
+    const bar = el('div', 'cx-head');
+    bar.id = 'cxHead';
+    const titleBtn = el('button', 'cx-head-title');
+    titleBtn.type = 'button';
+    titleBtn.setAttribute('aria-haspopup', 'dialog');
+    const acts = el('div', 'cx-head-acts');
+    const headBtn = (name, label, act) => {
+      const b = el('button', `cx-head-btn cx-${act}`);
+      b.type = 'button';
+      b.dataset.act = act;
+      b.setAttribute('aria-label', label);
+      b.append(icon(name));
+      tip(b, [label]);
+      return b;
+    };
+    const moreBtn = headBtn('ellipsis', 'Chat actions', 'actions');
+    moreBtn.setAttribute('aria-haspopup', 'menu');
+    const recentBtn = headBtn('history', 'Recent chats', 'recent');
+    recentBtn.setAttribute('aria-haspopup', 'dialog');
+    const gearBtn = headBtn('settings-gear', 'Settings', 'settings');
+    gearBtn.setAttribute('aria-haspopup', 'menu');
+    const newBtn = headBtn('edit', 'New chat', 'new');
+    acts.append(moreBtn, recentBtn, gearBtn, newBtn);
+    bar.append(titleBtn, acts);
+    const middle = $('middle');
+    if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
+    tip(titleBtn, ['Recent chats']);
+
+    const page = (name) => api.postMessage({ type: 'pageCommand', name });
+    /* The history list closes itself on a press outside it, before the click on the title or the button that would
+       open it again: whether it was open is read at the press, in a listener the list's own (media/history-list.js,
+       loaded after this file) comes after. */
+    let recentWasOpen = false;
+    const listOpen = () => !!(window.ChatHistory && typeof window.ChatHistory.isOpen === 'function' && window.ChatHistory.isOpen());
+    document.addEventListener('pointerdown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.cx-head-title, .cx-recent')) recentWasOpen = listOpen();
+    }, true);
+    function openRecent(e) {
+      closePop(false);
+      const H = window.ChatHistory;
+      if (!H) { page('history'); return; }
+      const was = e && e.detail > 0 ? recentWasOpen : listOpen();
+      recentWasOpen = false;
+      if (was) { if (listOpen()) H.close(); return; }
+      H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
+    }
+    titleBtn.addEventListener('click', openRecent);
+    recentBtn.addEventListener('click', openRecent);
+    moreBtn.addEventListener('click', () => {
+      const caps = deps.caps();
+      openPop(moreBtn, chatActions({ rename: has('rename'), archive: has('archive'), cwd: caps.cwd === true }), (r) => {
+        if (r.id === 'rename') page('rename');
+        else if (r.id === 'archive') page('archive');
+        else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
+        else if (r.id === 'markdown') { api.postMessage({ type: 'copy', text: deps.markdown() }); deps.showNote('Copied'); }
+        else if (r.id === 'cwd') { api.postMessage({ type: 'copyCwd' }); deps.showNote('Copied'); }
+      });
+    });
+    gearBtn.addEventListener('click', () => openPop(gearBtn, SETTINGS_ROWS, (r) => {
+      if (r.id === 'settings') page('settings');
+      else if (r.id === 'shortcuts') api.postMessage({ type: 'cxChromeShortcuts' });
+    }));
+    newBtn.addEventListener('click', () => page('new'));
+
+    /* ---- Work locally, over the message box ---- */
+    const where = el('div', 'cx-where');
+    const whereBtn = el('button', 'cx-where-btn');
+    whereBtn.type = 'button';
+    whereBtn.setAttribute('aria-haspopup', 'menu');
+    whereBtn.append(icon('device-desktop'), el('span', '', 'Work locally'));
+    where.append(whereBtn);
+    if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
+    const LOCAL = el('div', 'cx-pop-title', 'Continue in');
+    whereBtn.addEventListener('click', () => openPop(whereBtn, [{ kind: 'title', el: LOCAL }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true }], () => {}, { right: false, above: true }));
+
+    /* ---- the approval mode's menu, in place of the select ---- */
+    const modeSel = $('mode');
+    const modeBtn = el('button', 'cx-mode');
+    modeBtn.type = 'button';
+    modeBtn.setAttribute('aria-haspopup', 'menu');
+    modeBtn.hidden = true;
+    const attach = $('attach');
+    if (attach && attach.parentNode) attach.parentNode.insertBefore(modeBtn, attach.nextSibling);
+    function modeOptions() {
+      return modeSel ? [...modeSel.options].map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' })) : [];
+    }
+    function paintMode() {
+      if (!modeSel) return;
+      const list = modeOptions();
+      modeBtn.hidden = modeSel.hidden || !list.length;
+      const now = list.find((o) => o.value === modeSel.value);
+      modeBtn.textContent = approvalWord(now ? now.name : '');
+      modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
+      modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
+    }
+    modeBtn.addEventListener('click', () => {
+      const learn = el('button', 'cx-pop-learn', 'Learn more');
+      learn.type = 'button';
+      learn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'codexOpenUrl', url: APPROVAL_LEARN }); });
+      const head = el('div', 'cx-pop-title');
+      head.append(el('span', '', APPROVAL_TITLE), learn);
+      const rows = approvalRows(modeOptions(), modeSel.value).map((r) => ({ ...r, id: r.value, label: r.name }));
+      openPop(modeBtn, [{ kind: 'title', el: head }, ...rows], (r) => {
+        if (!modeSel || r.value === modeSel.value) return;
+        modeSel.value = r.value;
+        modeSel.dispatchEvent(new Event('change'));
+        paintMode();
+      }, { right: false, above: true, cls: 'cx-modes' });
+    });
+
+    /* ---- the switches and the model pill ---- */
+    const planBtn = $('planToggle');
+    const ideBtn = $('ideCtx');
+    if (ideBtn) tip(ideBtn, IDE_HOVER);
+    if (planBtn && planBtn.firstElementChild) planBtn.firstElementChild.className = 'codicon codicon-lightbulb';
+    /* Called after chat.js has drawn its toolbar: the plan switch shows only while plan mode is on, as Codex's does. */
+    function paint() {
+      /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
+      if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
+      if (ideBtn) ideBtn.removeAttribute('title');
+      paintMode();
+      const h = deps.head();
+      const title = (h && h.title) || '';
+      if (titleBtn.textContent !== title) titleBtn.textContent = title;
+      /* While a turn runs, Recent chats turns into a spinner, as on Codex's page. */
+      const busy = !!h && h.status !== 'idle';
+      const ic = recentBtn.querySelector('.codicon');
+      const cls = busy ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
+      if (ic && ic.className !== cls) ic.className = cls;
+    }
+    /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
+    function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
+      if (loading || !current) return;
+      const w = modelWords(current, known, effort && effort.value);
+      const name = btn.querySelector('.model-name');
+      const eff = btn.querySelector('.model-effort');
+      if (name) name.textContent = w.model;
+      if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
+      else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
+    }
+    /* The effort in the model popup as Codex's slider: the effort's name, the model under it, one stop per effort. */
+    function paintEffort(box, e, modelName) {
+      if (!e || !Array.isArray(e.values) || !e.values.length) return false;
+      const at = Math.max(0, e.values.findIndex((v) => v.value === e.value));
+      const top = el('div', 'cx-effort-head');
+      top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      const track = el('div', 'cx-effort-track');
+      track.setAttribute('role', 'slider');
+      track.setAttribute('aria-valuemin', '1');
+      track.setAttribute('aria-valuemax', String(e.values.length));
+      track.setAttribute('aria-valuenow', String(at + 1));
+      track.setAttribute('aria-label', `${modelName ? `${modelName} ` : ''}${effortName(e.value)}, ${at + 1} of ${e.values.length}. Use Left and Right arrow keys to adjust power`);
+      track.tabIndex = 0;
+      const fill = el('span', 'cx-effort-fill');
+      fill.style.width = e.values.length > 1 ? `${(100 * at) / (e.values.length - 1)}%` : '100%';
+      track.append(fill);
+      e.values.forEach((v, i) => {
+        const b = el('button', `effort-step cx-effort-stop${i === at ? ' current' : ''}`);
+        b.type = 'button';
+        b.dataset.effort = v.value;
+        b.title = effortName(v.value);
+        b.style.left = e.values.length > 1 ? `${(100 * i) / (e.values.length - 1)}%` : '50%';
+        track.append(b);
+      });
+      track.addEventListener('keydown', (k) => {
+        if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
+        k.preventDefault();
+        const next = e.values[Math.max(0, Math.min(e.values.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))];
+        if (next && next.value !== e.value) api.postMessage({ type: 'setOption', id: 'effort', value: next.value });
+      });
+      box.classList.add('cx-effort');
+      box.replaceChildren(top, track);
+      return true;
+    }
+    /* Ctrl+Shift+M opens the model popup, as on Codex's page. */
+    document.addEventListener('keydown', (e) => {
+      if (e.key && e.key.toLowerCase() === 'm' && e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        const m = $('model');
+        if (m && !m.hidden) { e.preventDefault(); m.click(); }
+      }
+    });
+
+    /* ---- the meter ---- */
+    function fillCtxBox(box, plan) {
+      const h = deps.head();
+      const m = meterModel(h, { effort: deps.effort(), plan, compact: deps.caps().compact === true });
+      box.classList.toggle('cx-meter', !!m);
+      if (!m) return false;
+      const out = [];
+      const top = el('div', 'cx-meter-top');
+      top.append(el('span', 'cx-meter-who', m.who), el('span', 'cx-meter-figures', m.figures));
+      out.push(top);
+      const track = el('div', 'cx-meter-track');
+      track.setAttribute('aria-hidden', 'true');
+      const fill = el('span', 'cx-meter-fill');
+      fill.style.width = `${m.share.toFixed(2)}%`;
+      const mark = el('span', 'cx-meter-mark');
+      mark.style.left = `calc(${m.mark.toFixed(2)}% - 1px)`;
+      track.append(fill, mark);
+      out.push(track);
+      for (const r of m.rows) {
+        if (r.kind === 'row') {
+          const row = el('div', `cx-meter-row${r.dim ? ' dim' : ''}`);
+          row.append(el('span', 'cx-meter-name', r.name), el('span', 'cx-meter-value', r.value), el('span', 'cx-meter-share', r.share || ''));
+          out.push(row);
+        } else out.push(el('div', `cx-meter-${r.kind}`, r.text));
+      }
+      box.replaceChildren(...out);
+      return true;
+    }
+    /* A click on the meter compacts, as on Codex's page; the box still opens on hover. True when it took the click. */
+    function ringClick(e) {
+      if (deps.caps().compact !== true) return false;
+      e.stopPropagation();
+      deps.closeCtxBox();
+      const h = deps.head();
+      if (meterClick(h ? h.status : 'idle') === 'busy') { deps.showNote(COMPACT_BUSY); return true; }
+      api.postMessage({ type: 'compact' });
+      return true;
+    }
+
+    /* ---- the slash menu's lists ---- */
+    let mcpSeq = 0;
+    let mcpAnchor = null;
+    function slashRow(it, row) {
+      if (it.name === 'compact') {
+        const h = deps.head();
+        const share = h && num(h.contextWindow) && typeof h.contextUsed === 'number' ? (100 * h.contextUsed) / h.contextWindow : null;
+        const d = row.querySelector('.menu-desc');
+        if (d) d.textContent = compactDescription(share);
+      }
+      if (SUBMENUS[it.name] && it.page) row.append(icon('chevron-right'));
+    }
+    /* Branch chat and MCP open their own lists over the message box, as the slash menu closes; true when the pick was
+       one of them. */
+    function slashPick(it) {
+      if (!it || !it.page || !SUBMENUS[it.name]) return false;
+      const anchor = deps.form;
+      if (it.name === 'fork') {
+        openPop(anchor, [{ id: 'branch', label: 'Branch chat', description: 'Branch this chat in the current workspace', icon: 'repo-forked' }], () => page('fork'), { right: false, above: true, force: true });
+        return true;
+      }
+      mcpAnchor = anchor;
+      const loading = [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
+      openPop(anchor, loading, () => {}, { right: false, above: true, force: true, focus: false });
+      api.postMessage({ type: 'cxChromeMcp', seq: ++mcpSeq });
+      return true;
+    }
+    function showMcp(m) {
+      if (m.seq !== mcpSeq || !mcpAnchor || !mcpAnchor.isConnected) return;
+      const list = Array.isArray(m.servers) ? m.servers : [];
+      const rows = m.error ? [{ id: 'error', label: 'Unable to load MCP status', description: m.error, icon: 'error', disabled: true }]
+        : !list.length ? [{ id: 'empty', label: 'No MCP servers configured', icon: 'server', disabled: true }]
+          : list.map((s) => ({ id: s.name, label: s.name, description: [s.state, s.how].filter(Boolean).join(' · '), icon: 'server' }));
+      rows.push({ id: 'open', label: 'Show MCP server status', icon: 'output' });
+      openPop(mcpAnchor, rows, (r) => { if (r.id !== 'error' && r.id !== 'empty') page('mcp'); }, { right: false, above: true, force: true });
+    }
+
+    /* ---- what the host sends ---- */
+    function onMessage(m) {
+      if (m.type === 'cxChromeCopied') deps.showNote('Copied');
+      else if (m.type === 'cxChromePicked') {
+        const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string' && p) : [];
+        if (paths.length) api.postMessage({ type: 'dropFiles', paths });
+        for (const img of Array.isArray(m.images) ? m.images : []) addImage(img);
+      } else if (m.type === 'cxChromeMcp') showMcp(m);
+    }
+    /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
+    function addImage(img) {
+      const m = img && typeof img.dataUrl === 'string' ? /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(img.dataUrl) : null;
+      if (!m || typeof deps.addImageFile !== 'function') return;
+      let bin = '';
+      try { bin = atob(m[2]); } catch (_) { return; }
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      deps.addImageFile(new File([bytes], String(img.name || 'image').slice(0, 200), { type: m[1] }));
+    }
+
+    /* A reply's … menu as chat.js filled it (copyMenuRows), made Codex's: Branch in new chat, then Hook stats. */
+    function replyMenu(box, opts) {
+      const rows = [...box.querySelectorAll('.menu-item')];
+      const keep = replyRows(rows.map((b) => ({ id: b.dataset.copy })), opts);
+      const out = [];
+      for (const r of keep) {
+        if (r.id !== 'branch') { const b = rows.find((x) => x.dataset.copy === r.id); if (b) out.push(b); continue; }
+        const b = el('button', 'menu-item');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.dataset.copy = 'branch';
+        b.title = r.title;
+        b.disabled = !!r.disabled;
+        b.append(icon(r.icon), el('span', 'menu-name', r.label));
+        out.push(b);
+      }
+      box.replaceChildren(...out);
+    }
+
+    return {
+      paint, paintModel, paintEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      placeholder: (o) => placeholderOf(o),
+      pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')),
+      onMessage,
+      closePopups: () => closePop(false),
+    };
+  }
+
+  return { EFFORT_NAMES, effortName, modelShort, modelWords, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS,
+    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, compactDescription, SUBMENUS, create };
+}));
