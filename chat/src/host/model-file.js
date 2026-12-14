@@ -27,8 +27,10 @@
  * conversation may report only later: a turn that runs keeps the old model's efforts until it ends, and one run in the
  * conversation host reports each of the change's steps as it gets there. Until the conversation reports them, the file
  * keeps saying that, with the change, as Codex's own extension keeps the settings it set for a conversation until Codex
- * reports others. What it reports counts as the user's own pick, and the change goes, once it reported the change's
- * model and effort before, once a turn has started since, or when it names a model the change neither set nor left.
+ * reports others. Codex reports each step of the change again once it has taken it, so the conversation may report a
+ * step it passed through after it reported the change's model and effort. What it reports counts as the user's own pick,
+ * and the change goes, once a turn has started since, when it names a model the change neither set nor left, or when,
+ * after it reported the change's model and effort, it reports a model and effort the change did not pass through.
  *
  * Written when a conversation opens here, when its model or effort changes and when a turn ends, through a temporary
  * file, and only when something other than writtenAt differs. Deleting the conversation deletes it (src/workplan
@@ -101,8 +103,8 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
 function createModelFiles(deps) {
   const now = deps.now || Date.now;
   /* What a supervisor's change made here set for each conversation's next message, when it set an effort: { model,
-     effort, from, change, reported, started }, `reported` once the conversation has reported them, `started` once a
-     turn has started since. */
+     effort, from, change, steps, reported, started }, `steps` the models and efforts the conversation reported on the
+     change's way there, `reported` once it has reported them, `started` once a turn has started since. */
   const nexts = new Map();
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const models = (current) => { try { return deps.models(current) || []; } catch (_) { return []; } };
@@ -174,18 +176,23 @@ function createModelFiles(deps) {
   /* Writes the file of conversation `id`, open here as `conv`. With `change` (an object, or null for none) the file
      records that change; `over` replaces fields of what the conversation reports now. */
   function write(id, conv, change, over) {
-    const cur = Object.assign(currentOf(conv), over || null);
+    const reported = currentOf(conv);
+    const cur = Object.assign({}, reported, over || null);
+    const step = (m, e) => `${m}\n${e}`;
     let kept = change;
     const next = nexts.get(id);
     if (change !== undefined) {
       const set = !!over && typeof over.effort === 'string' && !!over.effort;
-      if (change && typeof change === 'object' && set) nexts.set(id, { model: cur.model, effort: cur.effort, from: change.from || {}, change, reported: false, started: false });
-      else nexts.delete(id);
+      const from = (change && change.from) || {};
+      if (change && typeof change === 'object' && set) {
+        nexts.set(id, { model: cur.model, effort: cur.effort, from, change, reported: false, started: false,
+          steps: new Set([step(from.model, from.effort), step(cur.model, from.effort), step(reported.model, reported.effort)]) });
+      } else nexts.delete(id);
     } else if (next) {
-      const from = next.from || {};
+      const from = next.from || {}, now_ = step(cur.model, cur.effort);
       if (cur.model === next.model && cur.effort === next.effort) { next.reported = true; kept = next.change; }
-      else if (next.reported || next.started || (cur.model !== next.model && cur.model !== from.model)) nexts.delete(id);
-      else { cur.model = next.model; cur.effort = next.effort; kept = next.change; }
+      else if (next.started || (cur.model !== next.model && cur.model !== from.model) || (next.reported && !next.steps.has(now_))) nexts.delete(id);
+      else { if (!next.reported) next.steps.add(now_); cur.model = next.model; cur.effort = next.effort; kept = next.change; }
     }
     const rec = recordOf(id, cur, kept);
     if (rec.change && rec.change.told === false) {

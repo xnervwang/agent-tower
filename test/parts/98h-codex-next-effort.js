@@ -8,9 +8,10 @@
  * (chat/src/host/set-model.js), and the model file says so with the change (chat/src/host/model-file.js), as Codex's
  * own extension keeps the settings it set until Codex reports others: with a Codex conversation run in the conversation
  * host, whose window reports each step of the change after the call returns, the file keeps the effort set and the
- * change while the conversation still reports the effort before; it keeps them once the conversation reports them, at
- * the turn's end and at the next message's start; and the change goes when the user picks another effort after that,
- * or another model before it.
+ * change while the conversation still reports the effort before; it keeps them once the conversation reports them,
+ * when Codex reports the change's steps again (thread/settings/updated of each), at the turn's end and at the next
+ * message's start; and the change goes when the user picks another effort after that, an effort the change did not pass
+ * through before a turn starts, or another model before the conversation reports the change.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,16 +22,16 @@ const LEAD = 'codex:01a20000-0000-7000-8000-0000000006b2';
 module.exports = async ({ eq, root, tmp, wait }) => {
   const { createSetModel } = require(path.join(root, 'chat', 'src', 'host', 'set-model.js'));
   const { createModelFiles } = require(path.join(root, 'chat', 'src', 'host', 'model-file.js'));
-  const M1 = { id: 'codex/gpt-a', invokeId: 'gpt-a', name: 'GPT A', efforts: ['low', 'high'] };
-  const M2 = { id: 'codex/gpt-b', invokeId: 'gpt-b', name: 'GPT B', efforts: ['low', 'high'] };
-  const M3 = { id: 'codex/gpt-c', invokeId: 'gpt-c', name: 'GPT C', efforts: ['low', 'high'] };
+  const M1 = { id: 'codex/gpt-a', invokeId: 'gpt-a', name: 'GPT A', efforts: ['low', 'medium', 'high'] };
+  const M2 = { id: 'codex/gpt-b', invokeId: 'gpt-b', name: 'GPT B', efforts: ['low', 'medium', 'high'] };
+  const M3 = { id: 'codex/gpt-c', invokeId: 'gpt-c', name: 'GPT C', efforts: ['low', 'medium', 'high'] };
   /* A conversation of the conversation host as a window sees it: a call returns before the event that reports it, which
      comes when flush() lets it. */
   const conversation = () => {
     const listeners = new Set(), queued = [];
     const c = {
       modelName: M1.id, effort: 'high',
-      options() { return [{ id: 'effort', value: this.effort, values: [{ value: 'low' }, { value: 'high' }] }]; },
+      options() { return [{ id: 'effort', value: this.effort, values: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }] }]; },
       emit(ev) { for (const fn of [...listeners]) fn(ev); },
       later(fn) { queued.push(fn); },
       flush() { const fn = queued.shift(); if (fn) fn(); },
@@ -68,6 +69,15 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     t.conv.flush();
     await settle();
     eq(t.file(), ['gpt-b', 'low', true], 'and once the conversation reports the effort set');
+    /* Codex tells of each update it took: the model with the effort before, then the effort set. */
+    t.conv.effort = 'high';
+    t.conv.emit({ type: 'options', options: t.conv.options() });
+    await settle();
+    eq(t.file(), ['gpt-b', 'low', true], 'Codex reporting a step of the change again is not the user\'s pick');
+    t.conv.effort = 'low';
+    t.conv.emit({ type: 'options', options: t.conv.options() });
+    await settle();
+    eq(t.file(), ['gpt-b', 'low', true], 'nor is it reporting the change\'s effort again');
     t.entry.state = 'stopped';
     t.conv.emit({ type: 'turnEnd', turnId: 'turn-1', reason: 'endTurn', at: 1 });
     await settle();
@@ -80,6 +90,20 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     await t.conv.setOption('effort', 'high');
     await settle();
     eq(t.file(), ['gpt-b', 'high', false], 'the change goes when the user picks another effort');
+    t.stop();
+  }
+
+  /* ── The user picks an effort the change did not pass through, before the next message ── */
+  {
+    const t = setup('effort');
+    await t.s.setModel(CX, { model: 'gpt-b', effort: 'low', by: { key: LEAD, title: 'Lead' } });
+    t.conv.flush();
+    t.conv.flush();
+    await settle();
+    eq(t.file(), ['gpt-b', 'low', true], 'the change is reported');
+    await t.conv.setOption('effort', 'medium');
+    await settle();
+    eq(t.file(), ['gpt-b', 'medium', false], 'an effort the change did not pass through is the user\'s own pick, and the change goes');
     t.stop();
   }
 
