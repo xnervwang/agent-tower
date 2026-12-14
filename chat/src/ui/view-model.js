@@ -1146,23 +1146,24 @@ function peerSender(text, from, fromSession) {
  * it: a message from another conversation as a user item with its sender; a scheduled prompt as a user item with
  * `wakeup` and `fired`, what fired it, which leaves whose turn it is as it was; a subagent's report as an aside, its
  * label naming the subagent and its text the report; a background task's end as an info line. The turn's own line
- * saying the agent began it (`own`) gives way to what follows it when that is the latest item: the task's line takes
- * its words, and it is hidden before anything else, so the turn shows one row for what began it. A second message of
- * the same origin in the turn adds a row of its own.
+ * saying the agent began it (`own`) gives way to what follows it when that is the latest item and has its origin, or
+ * any origin when the line names none: the task's line takes its words, origin and time, and the line is hidden before
+ * anything else, so the turn shows one row for what began it. A second message in the turn adds a row of its own.
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];
-  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && last.origin === ev.origin ? last : null;
+  /* The turn's own line gives way to a message of its origin, and the line that names none to a message of any. */
+  const own = s.turn && last && last.kind === 'notice' && last.own === true && last.turn === turn && (!last.origin || last.origin === ev.origin) ? last : null;
   /* Rows that come before any turn belong to the turn that starts next; `by` says whose that turn is. */
   const placed = (r, by) => (s.turn ? r.s : { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by } });
   const keptBy = s.loose ? s.loose.by : '';
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
-    if (own) return { ...replace(s, own.id, { text: line, own: false }), lastAt: at };
+    if (own) return { ...replace(s, own.id, { text: line, own: false, origin: ev.origin, at }), lastAt: at };
     return placed(append({ ...s, lastAt: at }, { kind: 'notice', turn, at, level: 'info', text: line, unsolicited: true, origin: ev.origin }), keptBy);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
@@ -1202,7 +1203,7 @@ function reduce(s, ev, now) {
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
           const origin = typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
-          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, ...(origin ? { origin, own: true } : {}) }).s;
+          s = append(s, { kind: 'notice', turn: s.turn.id, at, level: 'info', text: ownTurnNote(s.engine, origin), unsolicited: true, own: true, ...(origin ? { origin } : {}) }).s;
         }
       }
       return s;

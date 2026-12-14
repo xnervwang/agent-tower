@@ -51,6 +51,23 @@ test('two tasks that ended in one turn are two lines', () => {
   assert.ok(lines(s).every((l) => !/started this turn on its own/.test(l)), 'the turn\'s own line gave way to the first');
 });
 
+test('the line of a turn begun for no named reason gives way to the first message that says one, with its time', () => {
+  const s = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true },
+    { type: 'userMessage', text: notice('a1', 'Agent "Count to three" finished'), at: T0 + 9000, synthetic: true, origin: 'task-notification' },
+    { type: 'userMessage', text: notice('b1', 'Background command "Sleep twenty" completed (exit code 0)'), at: T0 + 9500, synthetic: true, origin: 'task-notification' },
+  ]);
+  assert.deepEqual(lines(s), ['Agent "Count to three" finished', 'Background command "Sleep twenty" completed (exit code 0)']);
+  assert.deepEqual([s.items[0].origin, s.items[0].at, s.items[0].own], ['task-notification', T0 + 9000, false], 'it takes the message\'s origin and time');
+  const peer = run('claude', [
+    { type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true },
+    { type: 'userMessage', text: 'Ship it.', at: T0, synthetic: true, origin: 'peer', from: 'Release desk' },
+  ]);
+  assert.deepEqual([lines(peer), shown(peer).map((i) => i.kind)], [[], ['user']], 'a message from another conversation hides it');
+  const oc = run('opencode', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true }, { type: 'text', delta: 'Done.' }]);
+  assert.deepEqual(lines(oc), ['OpenCode started this turn on its own, for a background subagent or command.'], 'with nothing that says why, it stays');
+});
+
 test('a task\'s end told in a message nobody marked still carries its origin, for the page\'s time', () => {
   const s = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0 }, { type: 'userMessage', text: NOTICE, at: T0 }]);
   const line = s.items.find((i) => i.kind === 'notice');
@@ -67,7 +84,7 @@ test('the turn\'s own line names the origin while no message has come, and the a
   assert.deepEqual(lines(plain), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.']);
   const oc = run('opencode', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true }]);
   assert.deepEqual(lines(oc), ['OpenCode started this turn on its own, for a background subagent or command.']);
-  assert.deepEqual([oc.items[0].origin, oc.items[0].own], [undefined, undefined], 'a line with no origin is not one the page dates');
+  assert.deepEqual([oc.items[0].origin, oc.items[0].own], [undefined, true], 'a line with no origin is not one the page dates');
   const other = run('claude', [{ type: 'turnStart', turnId: 'r1', at: T0, unsolicited: true, origin: 'something-else' }]);
   assert.deepEqual(lines(other), ['Claude Code started this turn on its own, for a background task or a scheduled prompt.'], 'an origin it does not know is the plain line');
 });
