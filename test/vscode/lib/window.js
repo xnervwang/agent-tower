@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { assertIsolated } = require('../../lib/real-home');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 const SECRETS = ['--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
@@ -34,15 +35,18 @@ async function until(test, ms, every = 250) {
 }
 
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
-   trust. */
-async function open({ exe, profile, env, playwright, log, dev = [], trust = false, args: more = [] }) {
+   trust. An `env` that leaves the home folder, or Claude Code's or Codex's folder, in the real home folder is refused
+   before anything starts (test/lib/real-home.js). */
+async function open({ exe, profile, env = process.env, playwright, log, dev = [], trust = false, args: more = [] }) {
+  const childEnv = { ...env, AGENT_TOWER_UI_CONTROL: profile.control };
+  assertIsolated(childEnv);
   fs.mkdirSync(profile.control, { recursive: true });
   for (const n of fs.readdirSync(profile.control)) if (/^host-\d+\.json$/.test(n)) fs.rmSync(path.join(profile.control, n), { force: true });
   const portFile = path.join(profile.user, 'DevToolsActivePort');
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...more];
-  const proc = spawn(exe, args, { env: { ...env, AGENT_TOWER_UI_CONTROL: profile.control }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, args, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);
