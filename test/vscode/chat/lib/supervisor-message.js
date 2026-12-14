@@ -47,10 +47,13 @@ async function run(t) {
   /* The supervisor is an OpenCode conversation, so its key on the first line is opencode:<session id>. */
   const signed = (id, title, lines) => `Sent by the supervisor "${title}" (${id}) for the user:\n${lines.join('\n')}`;
 
-  /* Opens a new conversation in one editor group across the window: its page and its session id. */
+  /* Opens a new conversation in one editor group across the window: its page and its session id. A new chat tab opens in
+     a group of its own beside the editor (agentTower.chat.lockEditorGroups), so the groups are joined again after it. */
   const fresh = async () => {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     await sleep(1500);
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await sleep(500);
     const f = await frameWith(page, '#input', 30000);
     const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
     return { f, id };
