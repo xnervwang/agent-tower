@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/claude_data.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/claude_data.py; sync-shared.js copies it, so edit it there.
 
 """Where the work plan plugin keeps Claude Code's plans, and where the supervisors' table is.
 

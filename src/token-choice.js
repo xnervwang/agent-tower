@@ -23,7 +23,7 @@ const EARLIER_KEYS = ['agentTower.hadDependents', 'agentTower.toldAlone', 'agent
   'agentTower.webviewLimitAsked', 'agentTower.updateOffered'];
 const COMMAND = 'agentTower.chooseTokenMode';
 /* The handbook chapter on what each mode adds, which the first-install notice's Learn More opens. */
-const TOKEN_COSTS = 'https://github.com/xnervwang/vscode-agent-tower/blob/main/docs/token-costs.md';
+const TOKEN_COSTS = 'https://github.com/xnervwang/agent-tower/blob/main/docs/token-costs.md';
 const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';

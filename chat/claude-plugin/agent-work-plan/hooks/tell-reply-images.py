@@ -2,7 +2,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/tell-reply-images.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/tell-reply-images.py; sync-shared.js copies it, so edit it there.
 
 """Tell the model that the panel shows images in its replies, and how to link one.
 

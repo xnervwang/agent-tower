@@ -1,7 +1,7 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-tower shared/build/sync-shared.js; sync-shared.js copies it, so edit it there.
+// Source: agent-tower shared/build/sync-shared.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
@@ -17,7 +17,7 @@
  *   node build/sync-shared.js           copy every listed file from Agent Tower and rewrite shared.json
  *   node build/sync-shared.js --check   compare only; exit 1 if a copy is not what shared.json records
  *
- * Agent Tower is read from AGENT_WORK_PLAN_DIR, or from vscode-agent-tower beside this repository. When it is there, the
+ * Agent Tower is read from AGENT_WORK_PLAN_DIR, or from agent-tower beside this repository. When it is there, the
  * command runs Agent Tower's own copy of this script rather than this one, so a copy left by an earlier sync never
  * applies rules the source has since changed.
  */
@@ -28,13 +28,13 @@ const path = require('path');
 
 const MANIFEST = 'shared.json';
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const coreDir = (root) => process.env.AGENT_WORK_PLAN_DIR || path.join(root, '..', 'vscode-agent-tower');
+const coreDir = (root) => process.env.AGENT_WORK_PLAN_DIR || path.join(root, '..', 'agent-tower');
 const readManifest = (root) => JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8'));
 /** The line every shared file carries, naming its source; a copy is byte for byte the source, so it carries it too. */
-const sourceLine = (from) => `Source: vscode-agent-tower ${from}; sync-shared.js copies it, so edit it there.`;
+const sourceLine = (from) => `Source: agent-tower ${from}; sync-shared.js copies it, so edit it there.`;
 /* Whether `text` names `from` as its source. Only the start of the line counts, so a file still carrying the line in an
    earlier wording is recognised. */
-const namesSource = (text, from) => new RegExp(`Source: vscode-agent-tower ${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[;,]`).test(text);
+const namesSource = (text, from) => new RegExp(`Source: agent-tower ${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[;,]`).test(text);
 
 function writeAtomic(file, data, mode) {
   const tmp = `${file}.${process.pid}.sync`;

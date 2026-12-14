@@ -4,7 +4,7 @@ description: Load when you need to list or message other conversations on this m
 version: 1.0.0
 tags: [conversation, message, agent-tower]
 ---
-<!-- Source: vscode-agent-tower shared/plugin/skills/messages/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: agent-tower shared/plugin/skills/messages/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Message another conversation
 

@@ -1048,7 +1048,7 @@ test('set_title writes a retitle request for its own session, answers with what 
   try {
     const tool = f.tool('set_title');
     assert.match(tool.description, /\n## When to rename\n/, "the shared retitle skill is the tool's description");
-    assert.doesNotMatch(tool.description, /## How to rename|^---|Source: vscode-agent-tower/m, 'without its frontmatter, source line and calling section');
+    assert.doesNotMatch(tool.description, /## How to rename|^---|Source: agent-tower/m, 'without its frontmatter, source line and calling section');
     assert.deepEqual([tool.input.required, Object.keys(tool.input.properties), tool.options], [['title'], ['title', 'asked', 'suggest'], { codemode: false }]);
     assert.deepEqual([tool.input.properties.asked.type, tool.input.properties.suggest.type], ['boolean', 'boolean']);
     assert.match(tool.input.properties.title.description, /at most 32 wide, a CJK character counting 2/);
@@ -1213,7 +1213,7 @@ function main(p) { console.log(JSON.stringify({ hookSpecificOutput: { hookEventN
   const text = fs.readFileSync(file, 'utf8');
   assert.deepEqual([skill.id, skill.name, skill.path, f.liveSkills().length], ['skill-search', 'skill-search', file, 1], 'added at setup');
   assert.equal(skill.description, /^description: (.+)$/m.exec(text)[1]);
-  assert.ok(!skill.content.includes('---') && !skill.content.includes('Source: vscode-agent-tower') && text.includes(skill.content),
+  assert.ok(!skill.content.includes('---') && !skill.content.includes('Source: agent-tower') && text.includes(skill.content),
     'its text is the file without the frontmatter and the source line');
   const on = prompt(SID, 'msg_1', 'hello');
   await f.hooks.prompt(on);

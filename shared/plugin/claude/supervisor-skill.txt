@@ -1,4 +1,4 @@
-# Source: vscode-agent-tower shared/plugin/claude/supervisor-skill.txt; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/claude/supervisor-skill.txt; sync-shared.js copies it, so edit it there.
 # What Claude Code puts in each {{name}} line of shared/plugin/skills/supervisor/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 

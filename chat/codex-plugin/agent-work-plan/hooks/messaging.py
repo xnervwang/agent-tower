@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/messaging.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/messaging.py; sync-shared.js copies it, so edit it there.
 
 """Messages between conversations through Agent Tower, as its docs/protocol.md describes them: the first line Agent Tower
 puts before a message, the requests a conversation writes, and the count of messages each pair has sent in a row.

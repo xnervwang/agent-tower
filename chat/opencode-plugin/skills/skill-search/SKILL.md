@@ -4,7 +4,7 @@ description: Load when a note in this conversation gives the skill search comman
 version: 1.0.0
 tags: [skills, search, agent-tower]
 ---
-<!-- Source: vscode-agent-tower shared/plugin/skills/skill-search/SKILL.md; sync-shared.js copies it, so edit it there. -->
+<!-- Source: agent-tower shared/plugin/skills/skill-search/SKILL.md; sync-shared.js copies it, so edit it there. -->
 
 # Skill search
 

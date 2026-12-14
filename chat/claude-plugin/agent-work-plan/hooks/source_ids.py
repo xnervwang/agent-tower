@@ -1,7 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: vscode-agent-tower shared/plugin/hooks/source_ids.py; sync-shared.js copies it, so edit it there.
+# Source: agent-tower shared/plugin/hooks/source_ids.py; sync-shared.js copies it, so edit it there.
 
 """Resolve the source id for OpenCode conversations (Agent Tower's docs/protocol.md, "Source ids").
 
