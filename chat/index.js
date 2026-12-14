@@ -48,7 +48,7 @@
  *   src/host/messages.js          whether a conversation open here made the request to message another one
  *   src/host/unsent.js            messages a window kept when it closed, sent once the conversation opens again
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
- *   src/host/claude-settings.js   the settings the Claude Code engine reads: its notices about the work left running
+ *   src/host/left-running-notices.js  the settings the Claude Code engine reads: its notices about the work left running
  *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
  *
  * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
