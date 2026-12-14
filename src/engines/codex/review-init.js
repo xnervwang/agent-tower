@@ -83,18 +83,26 @@ function gitAt(dir) {
   if (st.isDirectory()) return fs.existsSync(path.join(g, 'HEAD'));
   try { return /^gitdir:/.test(fs.readFileSync(g, 'utf8')); } catch (_) { return false; }
 }
-/* Whether folder `cwd` is in a git repository, read once for each folder. */
+/* Whether folder `cwd` is in a git repository at time `now`. An answer is kept a few seconds, as the page asks for the
+   commands each time it draws them; after that the folder is looked at again, since an engine runs for hours and a
+   folder can become a repository (git init, a clone) or stop being one meanwhile, and Codex's panel offers /review
+   as the folder is. */
+const REPO_KEPT_MS = 5000;
+const REPOS_KEPT = 200;
 const repos = new Map();
-function inRepository(cwd) {
+function inRepository(cwd, now = Date.now()) {
   const start = String(cwd || '');
   if (!start) return false;
-  if (repos.has(start)) return repos.get(start);
+  const had = repos.get(start);
+  if (had && now - had.at >= 0 && now - had.at < REPO_KEPT_MS) return had.found;
   let found = false;
   for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
     if (gitAt(dir)) { found = true; break; }
     if (path.dirname(dir) === dir) break;
   }
-  repos.set(start, found);
+  repos.delete(start);
+  repos.set(start, { found, at: now });
+  while (repos.size > REPOS_KEPT) repos.delete(repos.keys().next().value);
   return found;
 }
 
