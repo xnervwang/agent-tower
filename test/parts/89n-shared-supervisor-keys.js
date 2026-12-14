@@ -117,18 +117,21 @@ print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
 
   /* ── File names and the data directory ── */
   {
+    /* os.path.join puts the system's separator after a folder given with forward slashes, and on Windows
+       os.path.expanduser reads USERPROFILE rather than HOME. */
+    const pyJoin = (...parts) => parts.join(path.sep);
     const got = py(`
 import os, steward_table as t
 names = [t.file_name(k) for k in json.loads(sys.argv[1])]
 os.environ["CLAUDE_CONFIG_DIR"] = sys.argv[2]
 mine = t.claude_data_dir()
 del os.environ["CLAUDE_CONFIG_DIR"]
-os.environ["HOME"] = sys.argv[3]
+os.environ["HOME"] = os.environ["USERPROFILE"] = sys.argv[3]
 print(json.dumps([names, mine, t.claude_data_dir()]))`,
     [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/config/here', '/home/someone']);
     eq(got, [['codex__abc', 'opencode-plus__ses_SuperVisor01', LEAD, LEAD, '', '', '', ''],
-      path.join('/config/here', 'plugins', 'data', claudeData.names.earlier),
-      path.join('/home/someone', '.claude', 'plugins', 'data', claudeData.names.earlier)],
+      pyJoin('/config/here', 'plugins', 'data', claudeData.names.earlier),
+      pyJoin('/home/someone', '.claude', 'plugins', 'data', claudeData.names.earlier)],
     'file_name() leaves a bare id as it is, in lower case, makes the colon of any other key "__", and gives nothing for what is not a key; '
       + 'claude_data_dir() is Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR, or ~/.claude without it');
   }
