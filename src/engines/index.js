@@ -182,9 +182,9 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     rewindStage: (id, messageId, opts) => (opts ? routed(id, 'rewindStage', messageId, opts) : routed(id, 'rewindStage', messageId)),
     rewindCheck: (id, messageId, opts) => (opts ? routed(id, 'rewindCheck', messageId, opts) : routed(id, 'rewindCheck', messageId)),
     /* Resolves what the engine's commit does: undefined, or the conversation it goes on in, which is then the same
-       engine's. */
-    rewindCommit: async (id) => {
-      const r = await routed(id, 'rewindCommit');
+       engine's. `opts` ({ mode }) goes to the engine only when given. */
+    rewindCommit: async (id, opts) => {
+      const r = await (opts ? routed(id, 'rewindCommit', opts) : routed(id, 'rewindCommit'));
       if (r && typeof r === 'object' && typeof r.id === 'string' && r.id) tag(await whose(id), r);
       return r;
     },

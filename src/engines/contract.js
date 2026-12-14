@@ -178,28 +178,43 @@
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
- *                              back as they were before that message once the new conversation is made; without it the
- *                              files stay as they are
+ *                              back as they were before that message, and makes the new conversation only once that
+ *                              worked (it rejects otherwise); the new one then carries `codeRewind: { skippedLinks,
+ *                              text }`, the files the engine left alone and its line on that, which the page shows as a
+ *                              warning when skippedLinks is above 0. Without it the files stay as they are
  *   rewindModes(id)            optional: what a rewind of the conversation can take back, an array of 'both' (the code
  *                              and the conversation), 'code' (the files only; the conversation stays) and
  *                              'conversation' (the messages only; the files stay), or a Promise of one. An engine
  *                              without it that canRewind() rewinds the conversation only, as ['conversation']. OpenCode's
  *                              is ['both'].
- *   rewindStage(id, messageId, { mode }), rewindCommit(id), rewindClear(id)   optional, with canRewind(): rewinds the
- *                              conversation to before a typed message, taking back what `mode` (one of rewindModes(),
- *                              'conversation' when not given) names. Staging resolves { messageId, tracked, files:
- *                              [{ file, status, additions, deletions, patch }], restored?, forks?, conversationOnly? }: `files`
- *                              the files the rewind puts back, `tracked` false where the engine keeps no copies of the
- *                              folder's files (then only the conversation goes back), `restored` true when staging has
- *                              already put them back (OpenCode's does; Claude Code's only works out what commit will
- *                              do), `forks` true when commit will go on in a new conversation (below), and for
- *                              'conversation' `files` empty with `conversationOnly: true`. Commit carries
- *                              it out: 'both' and 'conversation' remove the messages, 'code' leaves them and puts the
- *                              files back. It resolves undefined when the conversation goes on in place, or { id, cwd? }
- *                              when the engine goes on in a new conversation instead (Claude Code's panel forks the
- *                              conversation and keeps the old one as it was), which the page then opens. Clear undoes
- *                              the staging, putting back what staging restored. Each rejects when it cannot; an EngineError
- *                              'unsupported' for a mode the conversation does not take. Codex's options also take
+ *   rewindStage(id, messageId, { mode }), rewindCommit(id, { mode }?), rewindClear(id)   optional, with canRewind():
+ *                              rewinds the conversation to before a typed message, taking back what `mode` (one of
+ *                              rewindModes(), 'conversation' when not given) names. Staging resolves { messageId,
+ *                              tracked, files: [{ file, status, additions, deletions, patch }], insertions?, deletions?,
+ *                              modes?, error?, restored?, forks?, conversationOnly? }: `files` the files the rewind
+ *                              lists, a status of 'added', 'deleted' or 'modified' saying what it does to the file, and
+ *                              'skipped' (one it will not write: a link, a second hard link, a file whose folder moved)
+ *                              or 'unknown' (one whose copy it cannot read) one it leaves as it is; `insertions` and
+ *                              `deletions` the lines it adds and removes across the files it changes; `modes` the modes
+ *                              commit can then take (Claude Code's: the code ones only where files differ from the
+ *                              engine's copy); `error` the engine's reason for having no copy of the files; `tracked`
+ *                              false where the engine keeps no copies of the folder's files (then only the conversation
+ *                              goes back); `restored` true when staging has already put them back (OpenCode's does;
+ *                              Claude Code's only works out what commit will do, which can take a few seconds when the
+ *                              conversation's program has to start first); `forks` true when commit will go on in a new
+ *                              conversation (below); and for 'conversation' `files` empty with `conversationOnly: true`.
+ *                              Commit carries it out, in its `mode` when given (one of the staging's `modes`): 'both'
+ *                              and 'conversation' remove the messages, 'code' leaves them and puts the files back. It
+ *                              resolves undefined when the conversation goes on in place, or { id, cwd?, warning? } when
+ *                              the engine goes on in a new conversation instead (Claude Code's panel forks the
+ *                              conversation and keeps the old one as it was), which the page then opens, showing
+ *                              `warning` (files left alone) as a warning. Clear undoes the staging, putting back what
+ *                              staging restored. Each rejects when it cannot, with words the page shows as they are; an
+ *                              EngineError 'unsupported' for a mode the conversation does not take, 'busy' for putting
+ *                              files back while a turn runs, 'rewindFailed' when the engine could not put them back.
+ *                              Once the files are back the engine sends the conversation an other event of kind
+ *                              'codeRewind' whose title is its line on it, which the page draws as a line.
+ *                              Codex's options also take
  *                              `scope: 'turn'`, the Undo on a turn's change card: that turn's files only, not those of
  *                              the turns after it, `messageId` then either the user message the turn answered or the
  *                              turn's id (the change card's `turnId`); and `reapply: true` with 'code', its Reapply,

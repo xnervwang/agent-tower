@@ -24,6 +24,7 @@ const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks
 
 test('a local command is a line and a blocked message a warning, each in its own style', () => {
   assert.equal(O.otherStyle({ otherKind: 'localCommand' }), 'line');
+  assert.equal(O.otherStyle({ otherKind: 'codeRewind' }), 'line', 'so is the engine\'s line once a rewind put the code back');
   assert.equal(O.otherStyle({ otherKind: 'promptBlocked' }), 'blocked');
   assert.deepEqual(O.blockedPrompt({ text: BLOCKED, title: 'A UserPromptSubmit hook blocked this message: The message names a key' }),
     { reason: 'The message names a key', source: 'UserPromptSubmit · ~/.claude/hooks/no-secrets.sh' });

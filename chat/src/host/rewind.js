@@ -32,8 +32,11 @@ function messageOf(target, users) {
   return matches.length === 1 ? matches[0].id : '';
 }
 
-/* What staging does to each file, by the status it reports. */
-const STATUS = Object.freeze({ deleted: 'removed', added: 'restored', modified: 'changed back' });
+/* What the rewind does to each file, by the status the engine reports: 'skipped' is a file it will not write (a link,
+   a second hard link, a file whose folder moved since), 'unknown' one whose copy it cannot read. */
+const STATUS = Object.freeze({ deleted: 'removed', added: 'restored', modified: 'changed back', skipped: 'left as it is', unknown: 'cannot be restored' });
+/* Statuses of files the rewind lists but does not change. */
+const UNCHANGED = new Set(['skipped', 'unknown']);
 
 /*
  * The confirmation of a staged rewind. `staged.conversationOnly` is set by an engine whose rewind takes back the
@@ -92,32 +95,48 @@ function shownPath(file, cwd) {
 }
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
-/* The lines a staging that puts files back is described with, as Claude Code's panel writes them under its choices. */
+/* The lines a staging that puts files back is described with, as Claude Code's panel writes them under its choices:
+   the staging's own totals when it gives them (the lines of the files it changes), else the files' lines added up. A
+   file it lists but leaves as it is says why after its path. */
 function fileLines(staged, cwd) {
   const files = staged && Array.isArray(staged.files) ? staged.files : [];
   if (!files.length) return ['No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'];
-  const removed = files.reduce((n, f) => n + (Number(f.deletions) || 0), 0);
-  const added = files.reduce((n, f) => n + (Number(f.additions) || 0), 0);
+  const total = (key, per) => (Number.isFinite(staged[key]) ? staged[key]
+    : files.reduce((n, f) => n + (UNCHANGED.has(f.status) ? 0 : Number(f[per]) || 0), 0));
+  const removed = total('deletions', 'deletions');
+  const added = total('insertions', 'additions');
   const lines = [`${plural(removed, 'line')} will be removed and ${plural(added, 'line')} will be added across ${plural(files.length, 'file')}:`];
-  for (const f of files.slice(0, 20)) lines.push(`  ${shownPath(f.file, cwd)}`);
+  for (const f of files.slice(0, 20)) lines.push(`  ${shownPath(f.file, cwd)}${UNCHANGED.has(f.status) ? ` (${STATUS[f.status]})` : ''}`);
   if (files.length > 20) lines.push(`  and ${files.length - 20} more`);
   lines.push(`${files.length === 1 ? 'This file is' : 'These files are'} replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.`);
   return lines;
 }
 
+/* Whether a staging of mode 'code' or 'both' lets commit put files back: by the modes it says commit can take when it
+   gives them (Claude Code's), else by whether it lists a file. */
+function putsBack(staged) {
+  if (!staged || staged.tracked === false) return false;
+  if (Array.isArray(staged.modes)) return staged.modes.some(touchesCode);
+  return Array.isArray(staged.files) && staged.files.length > 0;
+}
+
 /*
  * The confirmation of a rewind with a choice (an engine whose rewindModes() has more than one): { message, detail,
  * buttons }, `buttons` [{ mode, label }] in Claude Code's order. `staged` is the staging of the first choice that puts
- * files back, or null when it failed with `error` (a message) or there was none to stage: the choices that put files
- * back are then left out, as they are when it found no file to put back. `subject` is the message rewound to.
+ * files back, or null when it failed with `error` (the engine's words) or there was none to stage. The choices are
+ * those of the staging's `modes` when it gives them; otherwise the ones that put files back are left out when it
+ * failed or found no file to put back. The program's reason for having no copy of the files (`staged.error`) is said.
+ * `subject` is the message rewound to.
  */
 function choiceConfirmation({ modes, staged = null, error = '', cwd = '', subject = '' } = {}) {
-  const codeOk = !!staged && staged.tracked !== false && Array.isArray(staged.files) && staged.files.length > 0;
-  const choices = choicesOf(modes, { forks: !!(staged && staged.forks) }).filter((c) => !touchesCode(c.mode) || codeOk);
+  const codeOk = putsBack(staged);
+  const can = staged && Array.isArray(staged.modes) ? new Set(staged.modes) : null;
+  const choices = choicesOf(modes, { forks: !!(staged && staged.forks) }).filter((c) => (can ? can.has(c.mode) : !touchesCode(c.mode) || codeOk));
   const lines = [];
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   for (const c of choices) lines.push(`${c.label}: ${c.description}`);
-  if (error) lines.push('', error);
+  const why = error || (staged && typeof staged.error === 'string' ? staged.error : '');
+  if (why) lines.push('', why);
   if (codeOk) lines.push('', ...fileLines(staged, cwd));
   return { message: 'Rewind', detail: lines.join('\n'), buttons: choices.map((c) => ({ mode: c.mode, label: c.label })) };
 }
@@ -131,13 +150,13 @@ function codeConfirmation(staged, { fork = false, cwd = '', subject = '' } = {})
   const lines = [];
   if (subject) lines.push(subject.length > 200 ? `${subject.slice(0, 199)}\u2026` : subject, '');
   if (fork) lines.push('A new forked session will be created after rewinding.', '');
-  const files = staged && Array.isArray(staged.files) ? staged.files : [];
+  if (staged && typeof staged.error === 'string' && staged.error) lines.push(staged.error, '');
   lines.push(...fileLines(staged, cwd));
-  const can = !!staged && staged.tracked !== false && (files.length > 0 || fork);
+  const can = !!staged && staged.tracked !== false && (fork || putsBack(staged));
   return { message: fork ? 'Fork and rewind' : 'Rewind code', detail: lines.join('\n'), button: can ? (fork ? 'Fork and rewind' : 'Rewind') : '' };
 }
 
-/* What the page says once the files are back, as Claude Code's panel says it. */
-const CODE_DONE = 'Code rewind successful';
+/* What Claude Code's panel shows while it works out which files a rewind puts back. */
+const CHECKING = 'Checking code changes\u2026';
 
-module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, codeConfirmation, fileLines, shownPath, touchesCode, CHOICES, CODE_DONE };
+module.exports = { messageOf, confirmation, choicesOf, choiceConfirmation, codeConfirmation, fileLines, shownPath, touchesCode, putsBack, CHOICES, CHECKING, STATUS };

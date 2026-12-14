@@ -8,7 +8,8 @@
  * conversation, Conversation only and Code only (AGENT_TOWER_CHAT_FAKE_REWIND): the page is told the modes, Rewind code
  * to here puts the files back and keeps the messages, the choice of what goes back confirms with the files listed and
  * carries out the one picked, Cancel changes nothing, Fork session and rewind code opens a copy with the files back,
- * and a message with nothing to put back is offered the conversation alone.
+ * and a message with nothing to put back is offered the conversation alone. The engine's line once the code went back
+ * is a row of the conversation, and a file it leaves alone (a link) is listed as such and said in a warning.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -58,15 +59,18 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   await until(() => (caps().rewindModes || []).length === 3);
   assert.deepStrictEqual([caps().rewind, caps().rewindModes, caps().codeRewind], [true, ['both', 'conversation', 'code'], 'menu'], 'the page hears what the engine can take back');
 
-  /* The user messages the page shows, from what it was sent: a reset replaces them, an update adds or changes rows. */
-  const chatItems = () => {
+  /* The rows the page shows, from what it was sent: a reset replaces them, an update adds or changes rows. */
+  const rowsOf = (p) => {
     const rows = [];
-    for (const m of panel.webview.posted) {
+    for (const m of p.webview.posted) {
       if (m.type === 'reset') rows.splice(0, rows.length, ...m.items);
       else if (m.type === 'update') for (const it of m.items) { const i = rows.findIndex((r) => r.id === it.id); if (i >= 0) rows[i] = it; else rows.push(it); }
     }
-    return rows.filter((r) => r.kind === 'user');
+    return rows;
   };
+  const chatItems = () => rowsOf(panel).filter((r) => r.kind === 'user');
+  /* The engine's lines on code that went back. */
+  const codeLines = () => rowsOf(panel).filter((r) => r.kind === 'other' && r.otherKind === 'codeRewind').map((r) => r.title);
   const say = async (text) => {
     const before = chatItems().length;
     panel.fromPage({ type: 'send', text });
@@ -91,7 +95,6 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   wrote('Say: second');
   const second = () => chatItems().find((u) => u.text === 'Say: second');
   const said = () => control.state.said[control.state.said.length - 1];
-  const notes = () => panel.webview.posted.filter((m) => m.type === 'note').map((m) => m.text);
 
   /* Rewind code to here. */
   control.state.answers = [['Rewind code', 'Rewind']];
@@ -99,9 +102,10 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   await until(() => fs.readFileSync(file, 'utf8') === 'old\n');
   assert.deepStrictEqual([said().message, said().buttons], ['Rewind code', ['Rewind']]);
   assert.match(said().options.detail, /across 1 file:\n {2}rewound\/a\.txt\nThis file is replaced or deleted/);
-  await until(() => notes().includes('Code rewind successful'));
-  assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().map((u) => u.text), notes().pop()], ['old\n', ['Say: first', 'Say: second'], 'Code rewind successful'],
-    'the file is back and the conversation keeps both messages');
+  await until(() => codeLines().length === 1);
+  assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().map((u) => u.text), codeLines()], ['old\n', ['Say: first', 'Say: second'], ['Code rewind successful']],
+    'the file is back, the conversation keeps both messages, and has the engine\'s line on it');
+  assert.ok(!panel.webview.posted.some((m) => m.type === 'note' && /Code rewind/.test(m.text)), 'which the page does not say again');
 
   /* The choice, cancelled. */
   fs.writeFileSync(file, 'new\n');
@@ -144,5 +148,25 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   await until(() => chatItems().length === 2);
   assert.deepStrictEqual([said().buttons, said().options.detail], [['Rewind'], 'Conversation only: This message and the later ones will be removed. The code will be unchanged.']);
   assert.deepStrictEqual(chatItems().map((u) => u.text), ['Say: first', 'Say: third']);
+
+  /* A link among the files: listed as left as it is, left alone, and said in the engine's words. */
+  await say('Say: fifth');
+  const link = path.join(work, 'link.txt');
+  fs.symlinkSync(file, link);
+  const db = readDb();
+  const fifth = db.sessions[id].events.filter((e) => e.type === 'userMessage' && e.text === 'Say: fifth').pop().messageId;
+  db.sessions[id].writes = [{ msg: fifth, file, before: 'old\n' }, { msg: fifth, file: link, before: null }];
+  fs.writeFileSync(DB, JSON.stringify(db));
+  fs.writeFileSync(file, 'new\n');
+  control.state.answers = [['Fork and rewind', 'Fork and rewind']];
+  const before = opened.length;
+  panel.fromPage({ type: 'forkFrom', itemId: chatItems().find((u) => u.text === 'Say: fifth').id, code: true });
+  await until(() => opened.length > before && control.state.said.some((x) => x.kind === 'warning' && /^Code rewind completed, but 1 file was skipped: /.test(x.message)));
+  assert.match(control.state.said.filter((x) => x.message === 'Fork and rewind').pop().options.detail, /across 2 files:\n {2}rewound\/a\.txt\n {2}rewound\/link\.txt \(left as it is\)\n/);
+  assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), fs.lstatSync(link).isSymbolicLink()], ['old\n', true], 'the file is back and the link left alone');
+  assert.ok(control.state.said.some((x) => x.kind === 'warning' && /^Code rewind completed, but 1 file was skipped: the tracked path is \(or became\) a link/.test(x.message)),
+    'the engine\'s line on the file it left alone is a warning');
+  await until(() => /skipped/.test(codeLines().pop() || ''));
+  assert.match(codeLines().pop(), /^Code rewind completed, but 1 file was skipped/, 'and the line this conversation gets');
   extension.deactivate();
 });

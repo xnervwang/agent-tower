@@ -240,6 +240,12 @@ function start(context, log, gate, channel, core) {
     if (told.length > 50) told.shift();
     Promise.resolve(noticeTime.info(vscode, text)).catch(() => {});
   };
+  /* The same as a warning. */
+  const warn = (text) => {
+    told.push(String(text));
+    if (told.length > 50) told.shift();
+    Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {});
+  };
   /* The same with buttons; resolves with the one chosen, or undefined. */
   const ask = (text, ...buttons) => {
     told.push(String(text));
@@ -1059,12 +1065,13 @@ function start(context, log, gate, channel, core) {
      conversation, which opens in a tab of its own with that message in its box; from a reply's Fork from here
      (`target.branch`) the box stays empty, as the copy is meant to go on from that reply. Fork session and rewind
      code (`target.code`) also puts the files back as they were before the message, once the user has confirmed the
-     files that a staging of mode 'code' lists (src/host/rewind.js codeConfirmation). */
+     files that a staging of mode 'code' lists (src/host/rewind.js codeConfirmation); the engine's line on files it
+     left alone (the copy's `codeRewind`) is then shown as a warning, as Claude Code's panel shows it. */
   async function forkFromMessage(id, target) {
     const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
     if (!mid) throw new Error(`Cannot fork here: ${engineLabel(id)}'s copy of the conversation does not have this message.`);
     if (target.code === true) {
-      const staged = await backend.rewindStage(id, mid, { mode: 'code' }).catch((e) => { throw new Error(`Couldn\u2019t rewind code: ${(e && e.message) || e}`); });
+      const staged = await checkingCode(backend.rewindStage(id, mid, { mode: 'code' }));
       await backend.rewindClear(id).catch((e) => log(`clearing the staged rewind of ${id}: ${(e && e.message) || e}`));
       const ask = rewinding.codeConfirmation(staged, { fork: true, cwd: cwdOfConversation(id) });
       if (!ask.button) { await showModal('warning', ask.message, ask.detail); return null; }
@@ -1074,7 +1081,10 @@ function start(context, log, gate, channel, core) {
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}${target.code === true ? ', its files put back' : ''}`);
-    return openSession(f.id);
+    const opened = await openSession(f.id);
+    const skipped = target.code === true && f.codeRewind && typeof f.codeRewind === 'object' ? f.codeRewind : null;
+    if (skipped && Number(skipped.skippedLinks) > 0 && typeof skipped.text === 'string' && skipped.text) warn(skipped.text);
+    return opened;
   }
 
   async function branchThrough(id, conv, turnId) {
@@ -1090,6 +1100,21 @@ function start(context, log, gate, channel, core) {
   const cwdOfConversation = (id) => {
     const e = manager.get(id);
     return String((e && e.conversation && e.conversation.cwd) || (manager.snapshot(id) || {}).cwd || '');
+  };
+  /* `staging`, a staging of the code, with Claude Code's panel's Checking code changes… shown while it takes longer
+     than a moment (an engine may have to start the conversation's program first). Resolves or rejects as it does. */
+  const CHECKING_AFTER_MS = 300;
+  const checkingCode = (staging) => {
+    let settled = false;
+    const quiet = staging.then(() => { settled = true; }, () => { settled = true; });
+    if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
+      setTimeout(() => {
+        if (settled) return;
+        told.push(rewinding.CHECKING);
+        Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: rewinding.CHECKING }, () => quiet)).catch(() => {});
+      }, CHECKING_AFTER_MS);
+    }
+    return staging;
   };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
   const showModal = (kind, message, detail, ...buttons) => {
@@ -1136,13 +1161,15 @@ function start(context, log, gate, channel, core) {
   }
 
   /* The choice of what goes back, from a staging of the first mode that puts files back (`staged` when made already):
-     the files it lists, and the choices that put none back left out when it lists none or fails. Picking another mode
-     than the one staged stages that one before committing. */
+     the files it lists, and the choices it says commit can take (src/host/rewind.js choiceConfirmation); a staging
+     that fails leaves the conversation alone to choose, with the engine's words. Picking another mode than the one
+     staged commits that one when the staging offers it, as Claude Code's engine takes it, and stages it first
+     otherwise. */
   async function rewindChoosing(id, e, chat, target, mid, modes, staged = null) {
     const codeMode = modes.find(rewinding.touchesCode) || '';
     let error = '';
     if (codeMode && !staged) {
-      try { staged = await backend.rewindStage(id, mid, { mode: codeMode }); } catch (err) { error = `Couldn\u2019t check the code changes: ${(err && err.message) || err}`; }
+      try { staged = await checkingCode(backend.rewindStage(id, mid, { mode: codeMode })); } catch (err) { error = String((err && err.message) || err); }
     }
     const ask = rewinding.choiceConfirmation({ modes, staged, error, cwd: cwdOfConversation(id) });
     const clear = () => (staged ? backend.rewindClear(id).catch((err) => log(`clearing the staged rewind of ${id}: ${(err && err.message) || err}`)) : Promise.resolve());
@@ -1151,6 +1178,7 @@ function start(context, log, gate, channel, core) {
     const pick = await showModal('warning', ask.message, ask.detail, ...(one ? [REWIND] : ask.buttons.map((b) => b.label)));
     const chosen = one ? (pick === REWIND ? ask.buttons[0] : null) : ask.buttons.find((b) => b.label === pick) || null;
     if (!chosen) { await clear(); log(`rewind of ${id} cancelled`); return false; }
+    if (staged && chosen.mode !== codeMode && Array.isArray(staged.modes) && staged.modes.includes(chosen.mode)) return rewound(id, e, chat, target, mid, chosen.mode, staged, true);
     if (!staged || chosen.mode !== codeMode) {
       await clear();
       staged = await backend.rewindStage(id, mid, { mode: chosen.mode });
@@ -1161,7 +1189,7 @@ function start(context, log, gate, channel, core) {
   /* Rewind code to here: the files go back as they were before the message, once the user has seen which; the
      conversation stays. */
   async function rewindCode(id, e, chat, target, mid) {
-    const staged = await backend.rewindStage(id, mid, { mode: 'code' }).catch((err) => { throw new Error(`Couldn\u2019t rewind code: ${(err && err.message) || err}`); });
+    const staged = await checkingCode(backend.rewindStage(id, mid, { mode: 'code' }));
     const ask = rewinding.codeConfirmation(staged, { cwd: cwdOfConversation(id) });
     const pick = ask.button ? await showModal('warning', ask.message, ask.detail, ask.button) : await showModal('info', ask.message, ask.detail);
     if (!ask.button || pick !== ask.button) {
@@ -1172,28 +1200,27 @@ function start(context, log, gate, channel, core) {
   }
 
   /* Carries out the staged rewind and shows what is left: the conversation redrawn with the message back in the box,
-     or for 'code' the conversation as it was and Claude Code's line that the code went back. An engine that goes on in
-     a new conversation (commit gives its id) has that one open in place of this one, its message in the box. */
-  async function rewound(id, e, chat, target, mid, mode, staged) {
-    const r = await backend.rewindCommit(id);
-    const putBack = rewinding.touchesCode(mode) && staged && staged.restored !== true && staged.files.length > 0;
+     or for 'code' the conversation as it was, which the engine gives Claude Code's line that the code went back. An
+     engine that goes on in a new conversation (commit gives its id) has that one open in place of this one, its
+     message in the box, and its word on files it left alone (`warning`) shown as a warning, as Claude Code's panel
+     shows it. `named` commits in `mode` rather than the mode staged. */
+  async function rewound(id, e, chat, target, mid, mode, staged, named = false) {
+    const r = await (named ? backend.rewindCommit(id, { mode }) : backend.rewindCommit(id));
     if (r && typeof r === 'object' && typeof r.id === 'string' && r.id && r.id !== id) {
       if (r.cwd) folders.set(r.id, r.cwd);
       if (mode !== 'code' && target.text) drafts.set(r.id, target.text);
       log(`rewound ${id} to before ${mid} (${mode}); it goes on as ${r.id}`);
       const inSidebar = sidebar.current() === id;
       if ((await openSession(r.id, inSidebar ? 'sidebar' : 'tab')) && !inSidebar) await closeShown(id);
-      if (putBack) tell(rewinding.CODE_DONE);
+      if (typeof r.warning === 'string' && r.warning) warn(r.warning);
       return true;
     }
     if (mode === 'code') {
       log(`rewound the code of ${id} to before ${mid}`);
-      chat.post({ type: 'note', text: rewinding.CODE_DONE });
       return true;
     }
     const events = await e.conversation.reload();
     chat.rewindView(target.itemId, historyFor(events).events, target.text);
-    if (putBack) chat.post({ type: 'note', text: rewinding.CODE_DONE });
     log(`rewound ${id} to before ${mid} (${mode})`);
     return true;
   }
