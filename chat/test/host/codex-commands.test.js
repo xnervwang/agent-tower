@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { COMMANDS, accountLinks, mcpText } = require('../../src/host/codex-commands');
+const { COMMANDS, accountLinks, mcpText, nextTier } = require('../../src/host/codex-commands');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
@@ -24,7 +24,8 @@ test('the commands are in package.json, in the Command Palette of a trusted work
     assert.ok(PKG.contributes.commands.some((c) => c.command === id && c.category === 'Agent Tower'), id);
     assert.ok(PKG.contributes.menus.commandPalette.some((c) => c.command === id && c.when === 'isWorkspaceTrusted'), id);
   }
-  assert.deepEqual(Object.values(COMMANDS).map((id) => PKG.contributes.commands.find((c) => c.command === id).title), ['Codex Settings', 'Open Codex config.toml', 'Log Out of Codex']);
+  assert.deepEqual(Object.values(COMMANDS).map((id) => PKG.contributes.commands.find((c) => c.command === id).title),
+    ['Codex Settings', 'Open Codex config.toml', 'Log Out of Codex', 'Cycle Codex Speed']);
 });
 
 test('a Codex tab has /settings and /mcp, the extension registers the commands, and Show MCP Servers lists Codex\'s', () => {
@@ -49,4 +50,10 @@ test('Show MCP Servers writes config.toml\'s servers, then the plugins\', each w
   assert.match(lines[0], /^Codex MCP servers \(Plan it\), /);
   assert.deepEqual(lines.slice(2, 7), ['In config.toml:', '  echo  Connected · 1 tool  echo-mcp --stdio', '', 'From plugins:', '  work_plan  Not started  from wp@m']);
   assert.match(mcpText([], {}), /In config\.toml:\n {2}\(none\)/);
+});
+
+test('Cycle Codex Speed goes Standard, then each speed, then Standard again', () => {
+  const tiers = [{ id: 'fast' }, { id: 'ultrafast' }];
+  assert.deepEqual([null, 'fast', 'ultrafast'].map((selected) => nextTier({ tiers, selected })), ['fast', 'ultrafast', null]);
+  assert.equal(nextTier({ tiers, selected: 'gone' }), null, 'a speed no longer offered goes to standard');
 });

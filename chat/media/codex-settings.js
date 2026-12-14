@@ -19,7 +19,45 @@
     { id: 'mcp', label: 'MCP servers', icon: 'server', subtitle: 'Connect external tools and data sources' },
     { id: 'hooks', label: 'Hooks', icon: 'zap', subtitle: 'Manage lifecycle hooks from config and enabled plugins' },
     { id: 'plugins', label: 'Plugins', icon: 'extensions', subtitle: 'Turn the plugins of Codex\'s local marketplaces on or off' },
+    { id: 'usage', label: 'Usage & billing', icon: 'graph', subtitle: 'What your ChatGPT plan has left, its credits and its usage resets' },
   ]);
+
+  /* When a limit resets, as Codex's Usage & billing says it. */
+  function resetsIn(at, now = Date.now()) {
+    if (!(Number(at) > 0)) return '';
+    const mins = Math.floor((at - now) / 60000);
+    if (mins <= 0) return 'Resets now';
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    if (d >= 1) return `Resets in ${d}d ${h}h`;
+    if (h >= 1) return `Resets in ${h}h ${m}m`;
+    return `Resets in ${m}m`;
+  }
+
+  /* The plan as Codex's page names it: ChatGPT Free, Go, Plus or Pro, else the name the engine gives. */
+  function planTitle(signIn) {
+    const si = signIn || {};
+    const name = si.planName || (si.plan ? String(si.plan).charAt(0).toUpperCase() + String(si.plan).slice(1) : '');
+    return name ? `ChatGPT ${name}` : 'ChatGPT';
+  }
+
+  /* 52340000 as "52.3M", 123456 as "123.5K". */
+  function tokens(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e9) return `${(v / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
+    if (v >= 1e6) return `${(v / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    if (v >= 1e3) return `${(v / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+    return String(Math.round(v));
+  }
+
+  /* A spend limit's use: "$12.50 of $100 used" for dollars, "120 of 500 credits used" for credits. */
+  function spendText(cap) {
+    if (!cap) return '';
+    if (cap.unlimited) return 'Unlimited';
+    const f = (v) => (cap.unit === 'usd' ? `$${Number(v || 0).toFixed(2).replace(/\.00$/, '')}` : String(v == null ? 0 : v));
+    return `${f(cap.used)} of ${f(cap.limit)}${cap.unit === 'usd' ? '' : ' credits'} used`;
+  }
 
   /* Codex's hook events by the names its settings page gives them. */
   const EVENTS = Object.freeze({
@@ -100,7 +138,17 @@
     const vsapi = win.acquireVsCodeApi();
     const nav = doc.getElementById('nav');
     const main = doc.getElementById('main');
-    const state = { section: 'configuration', target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null };
+    const state = { section: 'configuration', target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,
+      confirming: '', resetKeys: {} };
+    /* The key of one attempt to use reset `id`, the same for a retry of it. */
+    const keyOf = (id) => {
+      if (!state.resetKeys[id]) {
+        let k = '';
+        try { k = win.crypto.randomUUID(); } catch (_) { k = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`; }
+        state.resetKeys[id] = k;
+      }
+      return state.resetKeys[id];
+    };
 
     const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const icon = (name) => { const i = el('i', `codicon codicon-${name}`); i.setAttribute('aria-hidden', 'true'); return i; };
@@ -278,6 +326,71 @@
         for (const w of Array.isArray(d.warnings) ? d.warnings : []) out.push(el('div', 'row-desc warn', w));
         return out;
       },
+      usage(d) {
+        if (d.why) return [el('div', 'muted', d.why)];
+        const out = [];
+        const now = Date.now();
+        const plans = (Array.isArray(d.links) ? d.links : []).find((l) => l && l.id === 'plans' && l.url);
+        /* Plan limits: what each window has left and when it resets. */
+        out.push(group('Plan limits'));
+        if (d.reached || d.usageAllowed === false) out.push(el('div', 'notice', d.reached ? `Limit reached: ${d.reached}` : 'The plan\'s usage is used up'));
+        const sections = new Set();
+        for (const l of Array.isArray(d.limits) ? d.limits : []) {
+          if (l.section && !sections.has(l.section)) { sections.add(l.section); out.push(el('div', 'row-desc group-desc', l.section)); }
+          const left = Math.max(0, Math.min(100, Math.round(Number(l.remainingPercent) || 0)));
+          const bar = el('div', 'bar');
+          const fill = el('div', `bar-fill${left <= 20 ? ' low' : ''}`);
+          fill.style.width = `${left}%`;
+          bar.append(fill);
+          bar.setAttribute('role', 'img');
+          bar.setAttribute('aria-label', `${l.label}: ${left}% left`);
+          out.push(row(l.label, [bar, el('div', 'row-desc', [`${left}% left`, resetsIn(l.resetsAt, now)].filter(Boolean).join(' · '))]));
+        }
+        if (!(Array.isArray(d.limits) && d.limits.length)) out.push(el('div', 'muted', 'Codex reported no limits for this plan'));
+        const shared = el('div', 'row-desc group-desc', 'Shared across all of ChatGPT and Codex.');
+        if (plans) shared.append(' For more usage, ', button('link', 'upgrade your plan', () => send({ type: 'openPlans', url: plans.url })), '.');
+        out.push(shared);
+        /* Your plan, the credits and the spend limit. */
+        out.push(group('Your plan'));
+        const si = d.signIn || {};
+        out.push(row(planTitle(si), [si.email, si.workspace ? `Workspace: ${si.workspace}` : null].filter(Boolean),
+          plans ? button('secondary', 'View plans', () => send({ type: 'openPlans', url: plans.url })) : null));
+        if (d.credits) out.push(row('Credits', d.credits.unlimited ? 'Unlimited' : `${d.credits.balance == null ? '0' : d.credits.balance} left`));
+        if (d.spendCap) out.push(row('Spend limit', [spendText(d.spendCap), resetsIn(d.spendCap.resetsAt, now)].filter(Boolean).join(' · ')));
+        /* Usage limit resets. */
+        const r = d.resets;
+        if (r) {
+          out.push(group('Usage limit resets', el('span', 'count', `Available ${Number(r.available) || 0}`)));
+          out.push(el('div', 'row-desc group-desc', 'Use a reset to restore your 5-hour limit, weekly limit, or both'));
+          const list = Array.isArray(r.credits) ? r.credits.filter((c) => c && c.status !== 'redeemed' && c.status !== 'expired') : null;
+          const use = (id) => {
+            const confirming = state.confirming === (id || '*');
+            return button(confirming ? 'danger' : 'secondary', confirming ? 'Confirm' : 'Use reset', () => {
+              if (!confirming) { state.confirming = id || '*'; draw(); return; }
+              state.confirming = '';
+              send({ type: 'useReset', ...(id ? { creditId: id } : {}), key: keyOf(id || '*') });
+            });
+          };
+          if (list && list.length) {
+            for (const c of list) {
+              const expires = c.expiresAt ? `Expires ${new Date(c.expiresAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}` : null;
+              out.push(row(c.title || 'Usage reset', [c.description || null, expires].filter(Boolean), use(c.id)));
+            }
+          } else if (!list && Number(r.available) > 0) out.push(row('Usage reset', `${r.available} available`, use('')));
+          else out.push(el('div', 'muted', 'No resets available'));
+        }
+        /* Codex's token counts. */
+        const t = d.tokens;
+        if (t) {
+          out.push(group('Token usage'));
+          out.push(row('Today', tokens(t.today)), row('In all', tokens(t.lifetime)));
+          if (t.peakDaily) out.push(row('Busiest day', tokens(t.peakDaily)));
+          if (t.currentStreakDays || t.longestStreakDays) out.push(row('Days in a row', `${t.currentStreakDays || 0} now, ${t.longestStreakDays || 0} at most`));
+          const days = (Array.isArray(t.daily) ? t.daily : []).slice(-7).reverse();
+          if (days.length) out.push(row('Last days', days.map((x) => `${x.date}: ${tokens(x.tokens)}`)));
+        }
+        return out;
+      },
       plugins(d) {
         const list = Array.isArray(d.plugins) ? d.plugins.filter((p) => p && p.id) : [];
         const out = [];
@@ -319,6 +432,8 @@
         if (m.section === state.section) draw();
       } else if (m.type === 'notice') {
         state.notice[m.section] = { text: String(m.text || ''), ok: m.ok === true };
+        /* A use of a reset that got an answer is over; a new one gets a new key. */
+        if (m.section === 'usage' && typeof m.key === 'string') state.resetKeys = Object.fromEntries(Object.entries(state.resetKeys).filter(([, k]) => k !== m.key));
         if (m.section === state.section) draw();
       }
     });
@@ -327,5 +442,6 @@
     send({ type: 'ready' });
   }
 
-  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown, run };
+  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
+    resetsIn, planTitle, tokens, spendText, run };
 }));

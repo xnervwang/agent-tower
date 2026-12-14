@@ -1,0 +1,182 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The chat pages' side of what only a ChatGPT sign-in has in Codex, replayed against the Codex engine and the stand-in
+ * app-server with test/fake-codex/chatgpt.js (the shapes of Codex 0.177's protocol): the speeds as slash commands and
+ * Speed rows, switched on and off again; Persistent mode; the banner of a retiring model (chat/src/host/codex-composer.js);
+ * Usage & billing in the Codex Settings tab with Use reset and View plans (chat/src/host/codex-settings-panel.js); Cycle
+ * Codex Speed (chat/src/host/codex-commands.js); and what is left of them once Codex is signed out. Nothing here signs
+ * in or reaches ChatGPT.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
+  const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const host = path.join(root, 'chat', 'src', 'host');
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'chatgpt.js');
+  const composerPart = require(path.join(host, 'codex-composer.js'));
+  const panelPart = require(path.join(host, 'codex-settings-panel.js'));
+  const commandsPart = require(path.join(host, 'codex-commands.js'));
+  const log = path.join(tmp('codex-chatgpt-ui-log'), 'log.jsonl');
+  const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    .filter((r) => r.method === method).map((r) => r.params);
+  const until = async (ok, what, ms = 10000) => {
+    const end = Date.now() + ms;
+    while (!ok()) { if (Date.now() > end) throw new Error(`gave up waiting for ${what}`); await wait(10); }
+  };
+
+  /* A Pro sign-in, as test/parts/96y-codex-chatgpt.js replays it. */
+  const T0 = Date.now();
+  const main = { limitId: 'codex', limitName: null, planType: 'pro', rateLimitReachedType: null, spendControlReached: null, individualLimit: null,
+    credits: { hasCredits: true, unlimited: false, balance: '125.50' },
+    primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: Math.floor(T0 / 1000) + 7200 }, secondary: { usedPercent: 7, windowDurationMins: 10080, resetsAt: Math.floor(T0 / 1000) + 400000 } };
+  const resets = { availableCount: 1, credits: [
+    { id: 'rc-1', resetType: 'codexRateLimits', status: 'available', grantedAt: 1797000000, expiresAt: 1798000000, title: 'Weekly reset', description: 'Restores your 5-hour and weekly limits' }] };
+  const efforts = (...names) => names.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
+  const models = [
+    { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', description: '', hidden: false, isDefault: true, inputModalities: ['text', 'image'],
+      defaultReasoningEffort: 'medium', supportedReasoningEfforts: efforts('low', 'medium', 'high'),
+      serviceTiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' }, { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }],
+      defaultServiceTier: 'fast', upgrade: 'gpt-next',
+      upgradeInfo: { model: 'gpt-next', upgradeCopy: null, modelLink: null, migrationMarkdown: null, retirementAt: Math.floor(T0 / 1000) + 30 * 86400 } },
+    { id: 'gpt-next', model: 'gpt-next', displayName: 'GPT Next', description: '', hidden: false, isDefault: false, inputModalities: ['text'],
+      defaultReasoningEffort: 'medium', supportedReasoningEfforts: efforts('low', 'medium', 'high', 'persistent'), serviceTiers: [], defaultServiceTier: null, upgrade: null, upgradeInfo: null },
+  ];
+  const state = {
+    account: { account: { type: 'chatgpt', email: 'someone@example.com', planType: 'pro', workspaceName: null }, requiresOpenaiAuth: true, userId: 'user-1' },
+    rateLimits: { accountId: 'acct-1', rateLimits: main, rateLimitsByLimitId: { codex: main }, ordinaryUsageAllowed: true, rateLimitResetCredits: resets, rateLimitUpsell: null },
+    usage: { summary: { lifetimeTokens: 52340000, peakDailyTokens: 900000, currentStreakDays: 3, longestStreakDays: 9, longestRunningTurnSec: 1200 },
+      dailyUsageBuckets: [{ startDate: '2026-12-13', tokens: 123456 }] },
+    models,
+    config: { model: 'gpt-test' },
+  };
+  const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_CHATGPT_STATE: JSON.stringify(state) } }], env: process.env });
+
+  const asked = [];
+  const answers = { warning: undefined, pick: undefined };
+  const opened = [];
+  const infos = [];
+  const registered = new Map();
+  const vscode = {
+    Uri: { file: (p) => ({ fsPath: p }), parse: (u) => ({ toString: () => u }), joinPath: (b, ...parts) => ({ fsPath: path.join(b.fsPath, ...parts) }) },
+    ViewColumn: { Active: -1 },
+    ThemeIcon: class { constructor(id) { this.id = id; } },
+    env: { openExternal: async (u) => { opened.push(u.toString()); return true; } },
+    window: {
+      showWarningMessage: async (text, opts, ...buttons) => { asked.push({ text, buttons }); return answers.warning; },
+      showQuickPick: async (items) => { asked.push({ pick: items.map((i) => i.model) }); return answers.pick; },
+      showInformationMessage: async (t) => { infos.push(t); },
+      showErrorMessage: async (t) => { infos.push(`error: ${t}`); },
+    },
+    commands: { registerCommand: (id, fn) => { registered.set(id, fn); return { dispose: () => registered.delete(id) }; } },
+  };
+
+  let conv = null;
+  try {
+    conv = await engine.createSession('/w');
+    const page = [];
+    let commandsChanged = 0;
+    const composer = composerPart.createCodexComposer({ conversation: conv, engine: () => engine, post: (m) => page.push(m), vscode, onCommands: () => { commandsChanged++; } });
+    const lastOf = (type) => [...page].reverse().find((m) => m.type === type);
+    const names = () => composer.pageCommands().map((c) => c.name);
+
+    await section('the speeds, Persistent mode and the banner on a Codex page', async () => {
+      composer.onMessage({ type: 'codexReady' });
+      await until(() => lastOf('codexSpeeds') && lastOf('codexUpgrade') !== undefined, 'what the sign-in offers');
+      eq(lastOf('codexSpeeds'), { type: 'codexSpeeds', available: true, selected: 'fast', tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' },
+        { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }] }, 'the Speed rows get each speed, the one in use marked');
+      eq([commandsChanged > 0, names().filter((n) => ['fast', 'ultrafast', 'persistent'].includes(n))], [true, ['fast', 'ultrafast', 'persistent']],
+        'the page is given /fast, /ultrafast and /persistent once they are read');
+      eq(composer.pageCommands().find((c) => c.name === 'fast').description, 'Turn off Fast and return to standard speed', 'the speed in use says how to turn it off');
+      const up = lastOf('codexUpgrade').upgrade;
+      eq([up && up.modelName, up && up.replacement.displayName, up && up.hasRetired, up && up.retirementAt > T0], ['GPT Test', 'GPT Next', false, true],
+        'the banner names the retiring model and what the conversation switches to');
+
+      await composer.run('ultrafast');
+      eq([sent('config/batchWrite').pop().edits[0], sent('thread/settings/update').pop()], [{ keyPath: 'service_tier', value: 'ultrafast', mergeStrategy: 'upsert' },
+        { threadId: conv.id, serviceTier: 'ultrafast' }], '/ultrafast writes config.toml and gives it to the open conversation');
+      await until(() => lastOf('codexSpeeds').selected === 'ultrafast', 'the speeds read again');
+      await composer.run('ultrafast');
+      eq(sent('config/batchWrite').pop().edits[0].value, 'default', 'the same command again goes back to standard speed');
+      composer.onMessage({ type: 'codexSpeed', tier: 'fast' });
+      await until(() => lastOf('codexSpeeds').selected === 'fast', 'the Speed row');
+      eq(sent('config/batchWrite').pop().edits[0].value, 'fast', 'a Speed row sets its speed');
+
+      await composer.run('persistent');
+      eq([conv.getModel().replace(/^codex\//, ''), (conv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
+        '/persistent puts the conversation on the only model with the persistent effort, on that effort');
+      await until(() => lastOf('codexUpgrade') && lastOf('codexUpgrade').upgrade === null, 'the banner read again for the new model');
+      eq(lastOf('codexUpgrade').upgrade, null, 'and a model with no replacement has no banner');
+    });
+
+    await section('Usage & billing in the Codex Settings tab', async () => {
+      const posted = [];
+      const panels = [];
+      vscode.window.createWebviewPanel = (viewType, title) => {
+        const listeners = [];
+        const p = { viewType, title, webview: { html: '', cspSource: 'x', asWebviewUri: (u) => `webview:${u.fsPath}`, postMessage: async (m) => { posted.push(m); return true; },
+          onDidReceiveMessage: (fn) => { listeners.push(fn); return { dispose() {} }; } }, reveal() {}, onDidDispose: () => ({ dispose() {} }), dispose() {},
+        say: (m) => Promise.all(listeners.map((fn) => fn(m))) };
+        panels.push(p);
+        return p;
+      };
+      const last = (type, pred = () => true) => [...posted].reverse().find((m) => m.type === type && pred(m));
+      const settings = panelPart.createCodexSettings({ vscode, extensionUri: { fsPath: path.join(root, 'chat') }, engine: () => engine, channels: () => ['Test'],
+        conversation: (id) => (id === conv.id ? { title: 'Plan it', cwd: '/w', channel: 'Test' } : null), folder: () => '/w', openConfig: async () => {} });
+      const p = settings.open({ sessionId: conv.id, section: 'usage' });
+      await p.say({ type: 'ready' });
+      const u = last('section', (m) => m.section === 'usage').data;
+      eq([u.why, u.signIn.planName, u.credits.balance, u.resets.available, u.resets.credits.map((c) => c.id), u.limits.map((l) => l.label), u.links.map((l) => l.url)],
+        ['', 'Pro', '125.50', 1, ['rc-1'], ['5 hour limit', 'Weekly limit'], ['https://chatgpt.com/pricing/']],
+        'Usage & billing reads the plan, its limits, the credits and the resets');
+      await p.say({ type: 'useReset', creditId: 'rc-1', key: 'attempt-0001' });
+      const spent = sent('account/rateLimitResetCredit/consume').pop();
+      eq([spent.creditId, spent.idempotencyKey, last('notice').text, last('notice').ok], ['rc-1', 'attempt-0001', 'Usage limits reset', true],
+        'Use reset spends that reset with the key the page gave, and says so');
+      eq(last('section', (m) => m.section === 'usage').data.resets.available, 0, 'and the section is read again');
+      await p.say({ type: 'useReset', creditId: 'rc-1', key: 'attempt-0001' });
+      eq(last('notice').text, 'That usage reset was used already', 'a retry with the same key spends nothing more');
+      await p.say({ type: 'useReset', key: 'bad key!' });
+      eq(sent('account/rateLimitResetCredit/consume').length, 2, 'a key the page did not make sends nothing');
+      await p.say({ type: 'openPlans', url: 'https://chatgpt.com/pricing/' });
+      await p.say({ type: 'openPlans', url: 'https://example.com/' });
+      eq(opened, ['https://chatgpt.com/pricing/'], 'View plans opens ChatGPT\'s plans and nothing else');
+      settings.dispose();
+    });
+
+    await section('Cycle Codex Speed', async () => {
+      const cmds = commandsPart.createCodexCommands({ vscode, extensionUri: { fsPath: path.join(root, 'chat') }, folder: () => '/w', front: () => conv.id, tell: (t) => infos.push(t),
+        conversation: (id) => (id === conv.id ? conv : null),
+        backend: { engines: () => [{ id: 'codex', channels: () => [{ name: 'Test' }] }], engine: (id) => (id === 'codex' ? engine : null), engineOf: (id) => (id === conv.id ? 'codex' : '') } });
+      const subs = cmds.register();
+      const cycle = registered.get(commandsPart.COMMANDS.cycleSpeed);
+      eq([await cycle(), infos.slice(-1)[0]], [false, 'Codex offers no other speed for gpt-next.'], 'for the tab in front, whose model has no other speed, it says so');
+      const st = await engine.serviceTiers({ channel: 'Test' });
+      const seen = [];
+      for (let i = 0; i < 3; i++) seen.push(await cycle({ channel: 'Test' }));
+      eq([st.selected, seen], ['fast', ['ultrafast', null, 'fast']], 'from Fast it goes Ultrafast, Standard and Fast again');
+      eq(infos.slice(-1)[0], 'Codex speed: Fast. Its conversations use it from their next turn.', 'and says which speed is on');
+      for (const s of subs) s.dispose();
+    });
+
+    await section('once Codex is signed out', async () => {
+      await engine.signOut({ sessionId: conv.id });
+      await until(() => lastOf('codexSpeeds') && lastOf('codexSpeeds').available === false, 'the speeds read again', 15000);
+      eq(names().filter((n) => ['fast', 'ultrafast'].includes(n)), [], 'the speeds\' commands are gone');
+      const u = await engine.usageAndBilling({ sessionId: conv.id });
+      eq(u.why, 'Not signed in to Codex', 'and Usage & billing only says why');
+    });
+    composer.dispose();
+  } finally {
+    if (conv) { try { conv.dispose(); } catch (_) { /* gone */ } }
+    await engine.dispose();
+  }
+};

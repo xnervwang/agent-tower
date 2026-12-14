@@ -16,13 +16,18 @@
  *   Hooks             the hooks of config.toml, the project and the plugins, each with its switch, and Trust for one
  *                     that is new or changed since it was trusted (after asking: a hook runs outside the sandbox)
  *   Plugins           the plugins of Codex's local marketplaces, each with its switch
+ *   Usage & billing   with a ChatGPT sign-in, the plan's limits with what is left and when each resets, the plan with View
+ *                     plans, the credits and the gateway's spend limit, the usage resets with Use reset (asked twice on
+ *                     the page, then spent once: the page gives the key a retry of that one attempt uses again) and
+ *                     Codex's token counts; else the one line saying why there is none. Read again when the account
+ *                     changes.
  *
  * The tab is for one Codex: the one of the conversation it was opened from, or a channel's. With more than one channel
  * the page lets the user pick one. One tab at most; opening it again brings it to the front for the Codex asked for.
  *
  * Page messages: ready, read { section }, channel { name }, setMcp { name, enabled }, setHook { key, enabled },
  * trustHooks { keys }, setPlugin { id, enabled }, saveInstructions { contents }, setMemories { enabled?,
- * fromToolAssisted? }, resetMemories, openConfig, openFile { path }. The host posts: target { channels, channel,
+ * fromToolAssisted? }, resetMemories, openConfig, openFile { path }, useReset { creditId?, key }, openPlans { url }. The host posts: target { channels, channel,
  * conversation, home }, section { section, data } or { section, error }, and notice { section, text } after a write
  * that did not take.
  */
@@ -31,7 +36,12 @@ const crypto = require('crypto');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
-const SECTIONS = Object.freeze(['configuration', 'personalization', 'mcp', 'hooks', 'plugins']);
+const SECTIONS = Object.freeze(['configuration', 'personalization', 'mcp', 'hooks', 'plugins', 'usage']);
+/* What each outcome of useLimitReset says, as Codex's page says the first. */
+const RESET_WORDS = Object.freeze({ reset: 'Usage limits reset', nothingToReset: 'Nothing to reset: none of the limits has been used',
+  noCredit: 'No usage reset is available', alreadyRedeemed: 'That usage reset was used already' });
+/* Where View plans may go. */
+const PLANS = /^https:\/\/chatgpt\.com\//;
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
 const TRUST = 'Trust';
 const DELETE = 'Delete';
@@ -129,6 +139,8 @@ function createCodexSettings(deps) {
         const names = {};
         for (const x of (p && Array.isArray(p.plugins) ? p.plugins : [])) if (x && x.id) names[x.id] = x.displayName || x.name || x.id;
         data = { ...h, pluginNames: names };
+      } else if (name === 'usage') {
+        data = await e.usageAndBilling(o);
       } else data = await e.pluginList(o);
       post({ type: 'section', section: name, data });
     } catch (err) {
@@ -215,6 +227,23 @@ function createCodexSettings(deps) {
         await Promise.resolve(deps.openConfig(where())).catch((err) => post({ type: 'notice', section: 'configuration', text: messageOf(err) }));
         await read('configuration');
         break;
+      case 'useReset': {
+        const key = str(msg.key, 100);
+        if (!/^[A-Za-z0-9_-]{8,100}$/.test(key)) break;
+        const creditId = str(msg.creditId, 200);
+        let outcome = '';
+        const ok = await write('usage', async (e, o) => {
+          const r = await e.useLimitReset({ ...o, ...(creditId ? { creditId } : {}), idempotencyKey: key });
+          outcome = str(r && r.outcome, 40);
+        });
+        if (ok) post({ type: 'notice', section: 'usage', text: RESET_WORDS[outcome] || `Codex answered ${outcome || 'nothing'}`, ok: outcome === 'reset', key });
+        break;
+      }
+      case 'openPlans': {
+        const url = str(msg.url, 400);
+        if (PLANS.test(url)) await Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch(() => {});
+        break;
+      }
       case 'openFile': {
         const file = str(msg.path, 4096);
         if (!file || !path.isAbsolute(file)) break;
@@ -226,6 +255,8 @@ function createCodexSettings(deps) {
     }
   }
 
+  let offAccount = null;
+  let usageReading = false;
   function follow() {
     if (off) return;
     const e = engine();
@@ -236,7 +267,21 @@ function createCodexSettings(deps) {
         if (panel && name && name === section) read(name);
       });
     } catch (_) { off = null; }
+    /* The account's usage, credits or sign-in changed: Usage & billing is read again while it shows. */
+    try {
+      if (typeof e.onDidChangeAccountInfo === 'function') {
+        offAccount = e.onDidChangeAccountInfo(() => {
+          if (!panel || section !== 'usage' || usageReading) return;
+          usageReading = true;
+          read('usage').finally(() => { usageReading = false; });
+        });
+      }
+    } catch (_) { offAccount = null; }
   }
+  const unfollow = () => {
+    if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
+    if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
+  };
 
   function html(webview) {
     const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, 'media', name));
@@ -286,7 +331,7 @@ function createCodexSettings(deps) {
       panel.webview.onDidReceiveMessage((msg) => onMessage(msg).catch((err) => log(`Codex Settings: ${messageOf(err)}`)));
       panel.onDidDispose(() => {
         panel = null;
-        if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
+        unfollow();
       });
       post({ type: 'show', section });
       follow();
@@ -296,11 +341,11 @@ function createCodexSettings(deps) {
     onMessage,
     get panel() { return panel; },
     dispose() {
-      if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
+      unfollow();
       if (panel) { try { panel.dispose(); } catch (_) { /* gone */ } }
       panel = null;
     },
   };
 }
 
-module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE };
+module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS };

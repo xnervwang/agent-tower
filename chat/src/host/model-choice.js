@@ -123,11 +123,11 @@ function withModelChoice(inner, deps) {
      the conversation now, and stopping what it left running; Codex's approval policy and sandbox, carrying out the plan
      plan mode proposed, Branch in new chat, and what its agent map reads and does (src/host/codex-map.js): its goal and
      its changes, the commands that left it and stopping one, and removing its wake-up; Codex's queue and its buttons,
-     Edit message, setting, pausing, resuming and clearing the goal, and a sub-agent's parent and why it takes no
-     messages. Absent when the engine's conversation has none. */
+     Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
+     messages, and Persistent mode. Absent when the engine's conversation has none. */
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
     'stopDetached', 'removeWakeup', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
-    'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly']) {
+    'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
   return facade;

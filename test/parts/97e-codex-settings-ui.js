@@ -208,8 +208,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const subs = cmds.register();
       const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
       const names = Object.values(commandsPart.COMMANDS);
-      eq([names.filter((k) => registered.has(k)).length, names.filter((k) => pkg.contributes.commands.some((c) => c.command === k)).length], [3, 3],
-        'the three commands are registered under the names package.json gives them');
+      eq([names.filter((k) => registered.has(k)).length, names.filter((k) => pkg.contributes.commands.some((c) => c.command === k)).length], [names.length, names.length],
+        'the commands are registered under the names package.json gives them');
       const cfg = path.join(home, 'config.toml');
       if (fs.existsSync(cfg)) fs.renameSync(cfg, `${cfg}.moved`);
       await registered.get(commandsPart.COMMANDS.openConfig)();

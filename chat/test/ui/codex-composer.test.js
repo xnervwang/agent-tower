@@ -128,3 +128,50 @@ test('a page without the part sends no mentions', async () => {
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(sent.pop(), ['Draw $imagegen']);
 });
+
+test('Persistent is named as Codex names it, and a retiring model\'s banner says when', () => {
+  const opts = CX.namedOptions([{ id: 'effort', value: 'persistent', values: [{ value: 'low', name: 'low' }, { value: 'persistent', name: 'persistent' }] }, { id: 'mode', values: [] }]);
+  assert.deepEqual(opts[0].values.map((v) => v.name), ['low', 'Persistent']);
+  assert.deepEqual(opts[1], { id: 'mode', values: [] });
+  const now = new Date(2026, 11, 13).getTime();
+  const u = { modelName: 'GPT Test', retirementAt: null, hasRetired: false };
+  assert.equal(CX.upgradeTitle(u, now), 'GPT Test is retiring');
+  assert.equal(CX.upgradeTitle({ ...u, retirementAt: new Date(2027, 0, 12).getTime() }, now), 'GPT Test retires on January 12, 2027');
+  assert.equal(CX.upgradeTitle({ ...u, retirementAt: now - 1 }, now), 'GPT Test was retired');
+  assert.equal(CX.upgradeTitle({ ...u, hasRetired: true }, now), 'GPT Test was retired');
+});
+
+test('a suggestion card says Connect, Install or Enable, then Continue as Codex\'s does', () => {
+  assert.deepEqual(CX.suggestionWords({ kind: 'connector', action: 'install', name: 'Linear' }),
+    { open: 'Connect', after: "Click Continue when you're done connecting Linear", title: 'Codex suggests connecting Linear' });
+  assert.equal(CX.suggestionWords({ kind: 'plugin', action: 'install', name: 'Figma' }).after, "Click Continue when you're done installing the Figma plugin");
+  assert.equal(CX.suggestionWords({ kind: 'plugin', action: 'enable', name: 'Figma' }).open, 'Enable');
+});
+
+test('chat.js gives the part the Speed rows, the effort names and the suggestion card', () => {
+  assert.match(PAGE, /applyOptions\(CX \? CX\.namedOptions\(m\.options\) : m\.options\);/);
+  assert.match(PAGE, /if \(CX\) actions\.push\(\.\.\.CX\.speedRows\(modelRow\)\);/);
+  assert.match(PAGE, /\} else if \(row\.dataset\.action === 'speed'\) \{\n\s*api\.postMessage\(\{ type: 'codexSpeed', tier: row\.dataset\.tier \|\| '' \}\);/);
+  assert.match(PAGE, /if \(CX && item\.suggestion\) \{ CX\.createSuggestion\(entry, item\); break; \}/);
+  assert.match(PAGE, /if \(entry\.suggestionCard\) \{ CX\.fillSuggestion\(entry, item\); break; \}/);
+});
+
+test('a question\'s suggestion stays on its row, its fields checked', () => {
+  const vm = require('../../src/ui/view-model');
+  let s = vm.initialState();
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 });
+  s = vm.reduce(s, { type: 'question', requestId: 'q1', message: 'Connect Linear?', schema: { type: 'object', properties: {} },
+    suggestion: { kind: 'connector', action: 'install', id: 'linear', name: 'Linear', reason: 'To read the issue', installUrl: 'https://chatgpt.com/apps/linear' } });
+  s = vm.reduce(s, { type: 'question', requestId: 'q2', message: 'Install?', schema: { type: 'object', properties: {} },
+    suggestion: { kind: 'tool', action: 'install', name: 'X', installUrl: 'javascript:alert(1)' } });
+  const qs = s.items.filter((it) => it.kind === 'question');
+  assert.deepEqual(qs[0].suggestion, { kind: 'connector', action: 'install', id: 'linear', name: 'Linear', reason: 'To read the issue', installUrl: 'https://chatgpt.com/apps/linear' });
+  assert.equal(qs[1].suggestion, undefined, 'one of a kind Codex does not suggest stays an ordinary question');
+});
+
+test('the conversation wrapper passes Persistent mode through', async () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const inner = { on: () => () => {}, setModel: async () => {}, usePersistent: async (m) => `on ${m || 'its own'}` };
+  const conv = withModelChoice(inner, { needsChoice: false, choose: async () => null, tell: () => {} });
+  assert.equal(await conv.usePersistent('gpt-next'), 'on gpt-next');
+});

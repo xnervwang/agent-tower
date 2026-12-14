@@ -723,6 +723,16 @@ function attachmentsOf(list) {
       ...(urlOf(a) ? { url: urlOf(a) } : {}) }));
 }
 
+/* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
+   page draws the question as a suggestion card. Null for anything else. */
+function suggestionOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const str = (x, max = 400) => (typeof x === 'string' ? x.slice(0, max) : '');
+  if (!['connector', 'plugin'].includes(v.kind) || !['install', 'enable'].includes(v.action) || !str(v.name)) return null;
+  const url = /^https:\/\//i.test(str(v.installUrl, 2000)) ? str(v.installUrl, 2000) : '';
+  return { kind: v.kind, action: v.action, id: str(v.id), name: str(v.name, 200), reason: str(v.reason, 2000), ...(url ? { installUrl: url } : {}) };
+}
+
 function subagentOf(ev) {
   const a = ev && ev.subagent;
   return a && typeof a.childId === 'string' ? { childId: a.childId, title: String(a.title || '') } : null;
@@ -1318,6 +1328,7 @@ function reduce(s, ev, now) {
         fields: formFields(ev.schema), decision: settled, ...answer, ...questionWait(ev),
         ...(call ? { toolId: ev.toolId, summary: call.summary || '' } : {}),
         ...(subagentOf(ev) ? { subagent: subagentOf(ev) } : {}),
+        ...(suggestionOf(ev.suggestion) ? { suggestion: suggestionOf(ev.suggestion) } : {}),
       });
       s = call ? replace(r.s, callId, { questionItem: r.id }) : r.s;
       if (settled) return s;
