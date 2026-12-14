@@ -5,9 +5,11 @@
 'use strict';
 /*
  * What the right side of a proposed change under review shows of each change left to decide (diff-review.js), as
- * Claude Code's own diff shows it: a bar under the change, a comment thread of the controller CONTROLLER that says how
- * many lines it adds, removes or changes, with Accept this change and Reject this change in its title (package.json,
- * comments/commentThread/title), and a mark down the left of its lines. A thread's contextValue is `change:<key>`.
+ * Claude Code's own diff shows it: a bar under the change, a comment thread of the controller CONTROLLER titled
+ * "Accept or reject change N of M" that says how many lines it adds, removes or changes, with Accept this change and
+ * Reject this change in its title (package.json, comments/commentThread/title), and a mark down the left of its lines.
+ * The first change left is open and the others start folded; once one is decided, the next one opens. A thread's
+ * contextValue is `change:<key>`.
  *
  * `reviews()` lists { uri, review } for the diffs under review now, whose documents have the scheme `scheme`; refresh()
  * draws them again, as it does when the visible editors change. Where VS Code has no comments API, only the marks are drawn.
@@ -39,21 +41,25 @@ function createChangeBars(vscode, { reviews, scheme = '' }) {
     const had = threads.get(k) || new Map();
     const next = new Map();
     const ctl = left && left.length ? controllerOf() : controller;
-    for (const c of left || []) {
+    const folds = vscode.CommentThreadCollapsibleState;
+    (left || []).forEach((c, i) => {
       let t = had.get(c.key);
       if (t) {
         t.range = range(barLineOf(c));
       } else if (ctl) {
         t = ctl.createCommentThread(uri, range(barLineOf(c)), [commentOf(c)]);
         t.canReply = false;
-        t.label = ' ';
         if (vscode.CommentThreadState) t.state = vscode.CommentThreadState.Resolved;
-        if (vscode.CommentThreadCollapsibleState) t.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
+        if (folds) t.collapsibleState = i === 0 ? folds.Expanded : folds.Collapsed;
       }
-      if (!t) continue;
+      if (!t) return;
+      /* The change that became the first one left opens. */
+      if (i === 0 && !t.first && had.has(c.key) && folds) t.collapsibleState = folds.Expanded;
+      t.first = i === 0;
+      t.label = `Accept or reject change ${i + 1} of ${left.length}`;
       t.contextValue = `${PREFIX}${c.key}`;
       next.set(c.key, t);
-    }
+    });
     for (const [key, t] of had) if (!next.has(key)) t.dispose();
     if (next.size) threads.set(k, next); else threads.delete(k);
   }

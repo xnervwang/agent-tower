@@ -85,7 +85,7 @@ function withEditors(vscode) {
     Range,
     CommentMode: { Preview: 1 },
     CommentThreadState: { Resolved: 1 },
-    CommentThreadCollapsibleState: { Expanded: 1 },
+    CommentThreadCollapsibleState: { Collapsed: 0, Expanded: 1 },
     comments: {
       createCommentController(id, label) {
         return {
@@ -130,6 +130,8 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
     assert.deepEqual(vscode.rec.commands.filter((c) => c[0] === 'setContext' && c[1] === REVIEW_DIFFS_KEY).pop()[2], [uri.path]);
     assert.deepEqual(ui.live().map((t) => [t.range.startLine, t.comments[0].label, t.comments[0].author.name, t.canReply]),
       [[1, '1 line changed', 'Claude', false], [6, '2 lines in place of 1', 'Claude', false], [8, '1 line added', 'Claude', false]]);
+    assert.deepEqual(ui.live().map((t) => [t.label, t.collapsibleState]),
+      [['Accept or reject change 1 of 3', 1], ['Accept or reject change 2 of 3', 0], ['Accept or reject change 3 of 3', 0]], 'the first one open, the others folded');
     /* The bar's Reject this change hands over its thread. */
     ui.editor.document = { uri };
     const bar = ui.live()[1];
@@ -137,10 +139,15 @@ test('a Claude Code edit\'s diff gets a bar under each change; rejecting one sho
     assert.equal(doc(uri), 'a\nB\nc\nd\ne\nf\ng\nh\n', 'the right side shows the file\'s line again');
     assert.deepEqual(ui.live().map((t) => t.comments[0].label), ['1 line changed', '1 line added']);
     assert.deepEqual(ui.decorations.pop(), [[1, 1], [7, 7]], 'the marks follow the changes left');
-    /* Accept Change at Cursor, on the last change's line. */
+    assert.deepEqual(ui.live().map((t) => [t.label, t.collapsibleState]), [['Accept or reject change 1 of 2', 1], ['Accept or reject change 2 of 2', 0]]);
+    /* Accept Change at Cursor, on the first change's line: the next one opens. */
+    ui.editor.selection = { active: { line: 1 } };
+    assert.equal(decideChange(null, true), '');
+    assert.deepEqual(ui.live().map((t) => [t.comments[0].label, t.label, t.collapsibleState]), [['1 line added', 'Accept or reject change 1 of 1', 1]]);
     ui.editor.selection = { active: { line: 7 } };
     assert.equal(decideChange(null, true), '');
-    assert.deepEqual(ui.live().map((t) => t.comments[0].label), ['1 line changed']);
+    assert.deepEqual(ui.live().length, 0, 'every change decided');
+    assert.equal(ui.status.pop(), 'All reviewed. To apply, choose Yes in the chat or Allow Once.');
     ui.editor.selection = { active: { line: 3 } };
     assert.equal(decideChange(null, true), 'No change at the cursor.');
     assert.equal(ui.status.pop(), 'No change at the cursor.');
