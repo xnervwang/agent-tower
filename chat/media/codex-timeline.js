@@ -1397,8 +1397,10 @@
         entry.el.prepend(entry.cxAskedQa);
         entry.el.prepend(entry.cxAskedRow);
       }
+      /* The answers the question came with, else those this page sent with its form (chat.js keeps their words once it
+         sent them); a form drawn again for a question answered before holds none. */
       const values = item.answer && typeof item.answer === 'object' ? item.answer
-        : item.decision === 'answered' && typeof entry.values === 'function' ? entry.values() : null;
+        : item.decision === 'answered' && entry.answerText && typeof entry.values === 'function' ? entry.values() : null;
       const list = askedAnswers(item, values);
       put(entry.cxAskedLabel, askedWords(list.length));
       entry.cxAskedRow.hidden = false;

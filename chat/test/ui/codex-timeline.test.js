@@ -584,10 +584,15 @@ test("a question Codex asked, once answered, is one folded row of the turn's wor
   assert.deepEqual(pair.children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a cx-asked-none', 'No answer provided']], 'the question, and No answer provided');
   /* Answered through its form: the option picked. */
   const answered = { ...skipped, decision: 'answered', action: 'accept' };
-  const two = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({ color: 'Blue' }), item: answered };
+  const two = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({ color: 'Blue' }), answerText: 'Colour: Blue', item: answered };
   page.paintRequest(two, answered);
   findIn(two.el, /\bcx-asked-row\b/).listeners.click[0]({ stopPropagation: () => {} });
   assert.deepEqual(findIn(two.el, /\bcx-asked-qa\b/).children[0].children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q], ['cx-asked-a', 'Blue']]);
+  /* Reopened, answered before with answers its history does not give: the question alone, not No answer provided. */
+  const again = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}), item: answered };
+  page.paintRequest(again, answered);
+  findIn(again.el, /\bcx-asked-row\b/).listeners.click[0]({ stopPropagation: () => {} });
+  assert.deepEqual(findIn(again.el, /\bcx-asked-qa\b/).children[0].children.map((c) => [c.className, c.textContent]), [['cx-asked-q', Q]]);
   /* While it waits, no row. */
   const open = { el: mk('div', 'question'), cancel: mk('button'), actions: mk('div'), submit: mk('button'), values: () => ({}), item: asked([]) };
   page.paintRequest(open, open.item);
