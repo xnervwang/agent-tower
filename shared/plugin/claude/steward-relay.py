@@ -47,10 +47,10 @@
     python3 steward-relay.py --model <session id or key> <model or ''> [--effort <effort>] --said-at <time>
         [<plugin data directory>]
 
-Run from the steward conversation: its session id comes from CLAUDE_CODE_SESSION_ID. Claude Code Plus types the
-message into that conversation's input in the VS Code window that has it open and sends it, so it arrives as the
-user's own message, approvals included, after a first line naming this steward. The window first looks for this
-command in the steward's transcript, so give the message in a here-document as above.
+Run from the steward conversation: its session id comes from CLAUDE_CODE_SESSION_ID. Agent Tower delivers the
+message to that conversation, so it arrives as the user's own message, approvals included, after a first line naming
+this steward. Agent Tower first has the steward's own extension confirm that it ran this command, so give the message
+in a here-document as above.
 
 Of the stewards that manage a conversation, only its lead acts on it: sends it messages, renames, closes, resumes or
 archives it. The others observe it. Each request carries the conversation's current lead term from stewards.json
@@ -131,7 +131,7 @@ off this steward's list until the user turns the switch off and on again or this
 "New conversations" does not add them back either. The window requires a request the user typed in this steward's
 conversation no more than 30 minutes before the command. By default it uses the latest message typed there by the user;
 --said-at selects the request by the time steward-peek.py --said <this steward's session id> prints for it. The window
-skips Claude Code Plus notices and messages from other sessions that arrive after the user's request. Only that request
+skips notices and messages from other sessions that arrive after the user's request. Only that request
 can authorize the move. The script prints the user's message, one "Moved: ..." or "Not moved: ...: <reason>" line per
 conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved. Claude
 Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
@@ -165,14 +165,13 @@ for the user to approve a tool or answer a question. For --close, it closes the 
 that shows it. --resume applies only when no VS Code window shows the conversation, and Agent Tower opens it in a window
 whose session list includes it. A rename, close or resume request carries "source", the key's source id.
 
-While Claude Code Plus is not installed, Agent Tower keeps the supervisors' table (steward_table.supervisors_dir(), with
-its relay folder and window entries), and the VS Code window that shows the steward carries out every request through
+Agent Tower keeps the supervisors' table (steward_table.supervisors_dir(), with its relay folder and window entries), and the VS Code window that shows the steward carries out every request through
 the conversations' sources, a Claude Code conversation's included. Each request this script writes then carries the
 caller, "command" as `via` and the call (stamped()), and that window has the steward's own extension confirm the call
 through Agent Tower's confirmRequest() instead of reading the steward's transcript.
 
 A plain message, --rename, --take, --drop, --all, --new, --take-lead, --hand-over and --model go through the shared
-functions in supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the
+functions in supervising.py, which the supervisor tools of Codex and OpenCode call too. They make the
 checks above, write the request with the caller's key, "command" as `via` and the call as given, and wait for the
 window's answer.
 This script prints what supervising.describe() says of it.
@@ -199,7 +198,7 @@ import supervising  # noqa: E402
 from supervising import (DROPPED, RELAY_DIR, SAID, TICKED, end, not_lead, old_build, plan_of, shows, soon_note,  # noqa: E402
                          title, write_request)
 
-# Claude Code Plus stops taking a request after 60 seconds; the answer panel waits up to 15 seconds for a send.
+# Agent Tower stops taking a request after 60 seconds (src/supervisors/relay.js MAX_AGE_MS).
 WAIT_SECONDS = 40
 OPEN_WAIT_SECONDS = 50
 # A resume waits for a tab to show the conversation (30 seconds), for a long one to load (up to 3 minutes) and then for
@@ -287,7 +286,7 @@ def stamped(request, me, text, **fields):
 def window_lines(found):
     """The open windows and their folders, one line each, as --windows prints them."""
     return ["%s: %s" % (w.get("name") or "(untitled)", ", ".join(w.get("folders") or []) or "(no folder)") for w in found] \
-        or ["No open VS Code window with Claude Code Plus was found."]
+        or ["No open VS Code window with Agent Tower was found."]
 
 
 def claude_dir():
@@ -428,7 +427,7 @@ def resume_said(r, name, text, other=False):
     ticked = ticked_said(r)
     if outcome == "submitted":
         return ("Opened: the conversation was opened %s%s%s" % (place, (
-            ", and the message was typed into its input and sent as the user's message." if text else "."), ticked)), True
+            ", and the message was sent as the user's message." if text else "."), ticked)), True
     if r.get("opened") is True:
         if outcome == "uncertain":
             return "Opened %s, but it is unclear whether the message was sent: %s.%s" % (place, reason, ticked), False

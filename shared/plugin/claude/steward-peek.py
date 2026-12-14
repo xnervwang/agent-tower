@@ -17,7 +17,7 @@ wrote after the user's last message, without tool calls, tool output or thinking
 typed into it, also while a turn ran, and not messages from other sessions or notices, nor a message another
 conversation sent through Agent Tower, whose first line says so (messaging.is_message). A message a steward sent there
 is marked with the steward's name: one sent for the user, and a lead's hand-over note or a new lead's first message,
-whose first line Claude Code Plus writes (peeking.LEAD_LINE). A steward checks a handoff against them. Read-only.
+whose first line Agent Tower writes (peeking.LEAD_LINE). A steward checks a handoff against them. Read-only.
 
 For another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from
 Agent Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.

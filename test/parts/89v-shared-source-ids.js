@@ -103,11 +103,11 @@ print(json.dumps([sorted(table), e["manages"], e["names"], e["paths"], e["since"
   t.managed_id("${OLD}"), t.steward_key("${OLD_SUP}"), t.file_name("${OLD}"), t.label_of("${NEW}"), t.allowed("${NEW}"), t.is_other("${NEW}")]))`;
     const before = py(read, home(), {}, hooks, [d]);
     eq(before, [[S(1), OLD_SUP].sort(), [OLD], { [OLD]: 'Old form' }, { [OLD]: '/plans/ses_Managed07.json' }, { [OLD]: 5 }, LEAD, LEAD, 3, OLD_SUP,
-      [`${OLD_SUP} ${OLD}`], `"Written before" (${OLD_SUP})`, OLD, OLD_SUP, 'opencode-plus__ses_Managed07', 'OpenCode Agent Plus', true, true],
+      [`${OLD_SUP} ${OLD}`], `"Written before" (${OLD_SUP})`, OLD, OLD_SUP, 'opencode-plus__ses_Managed07', 'OpenCode', true, true],
     'before the move the table reads every key with the earlier id; one written with the new id is the same conversation, and of two entries for one supervisor the one under the key in use is kept');
     const after = py(read, home(SWITCHED), {}, hooks, [d]);
     eq(after, [[S(1), NEW_SUP].sort(), [NEW], { [NEW]: 'Old form' }, { [NEW]: '/plans/ses_Managed07.json' }, { [NEW]: 5 }, LEAD, LEAD, 3, NEW_SUP,
-      [`${NEW_SUP} ${NEW}`], `"Written after" (${NEW_SUP})`, NEW, NEW_SUP, 'opencode__ses_Managed07', 'OpenCode Agent Plus', true, true],
+      [`${NEW_SUP} ${NEW}`], `"Written after" (${NEW_SUP})`, NEW, NEW_SUP, 'opencode__ses_Managed07', 'OpenCode', true, true],
     'after it, the same table reads every key with the new id, and the entry written after the move is kept');
   }
 

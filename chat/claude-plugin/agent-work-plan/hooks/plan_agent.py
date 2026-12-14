@@ -14,9 +14,8 @@ import claude_data
 
 
 def _host():
-    """What plugin-host.json beside this file says: the extension that installed the plugin, when it is not Claude Code
-    Plus. Agent Tower ships the file with its copy of the plugin; Claude Code Plus's copy has none. {} when it is missing
-    or does not parse."""
+    """What plugin-host.json beside this file says: the extension that installed the plugin. Agent Tower ships the
+    file with its copy of the plugin. {} when it is missing or does not parse."""
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugin-host.json"), encoding="utf-8") as fh:
             got = json.load(fh)

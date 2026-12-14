@@ -21,7 +21,7 @@ module.exports = async ({ eq, root }) => {
     'The title started out generic or as a placeholder', 'clearly turned to different work', 'sums up the conversation\'s work as a whole',
     'at most 32 wide', 'Leave a user-set title in place', '24 hours', 'within the past 30 minutes, ask the user in your reply before renaming',
     '--suggest-title <session id>', 'Suggest the title to the user once in your reply', '--said-at "<time>"', 'steward-peek.py --said <your own session id>',
-    'only the width limit of 32 applies', 'OpenCode Agent Plus conversation'];
+    'only the width limit of 32 applies', 'OpenCode conversation'];
   eq([!!renaming.trim(), want.filter((x) => !renaming.includes(x)), /at most 200 characters/.test(steward), /It refuses `--rename`/.test(steward)], [true, [], false, false],
     'the supervisor skill\'s Renaming subsection says when to consider a rename and for what reasons, to ask the user within 30 minutes '
       + 'of the last one, to suggest rather than rename the user\'s title, and how to use --said-at');

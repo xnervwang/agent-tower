@@ -104,13 +104,13 @@ print(json.dumps([P.peek("${CX}", k["M"]), P.peek("${CX}", k["M"], said=True), P
       `  Sent by the supervisor "Codex supervisor" (${CX}) for the user:`, '  Run it again on Windows.'],
     'with said, the user\'s messages, a Codex supervisor\'s message marked with its key and title');
     eq([peeked[2].split('\n'), peeked[3].split('\n')], [[
-      'source: Codex Plus', 'title: "Port the parser"; who set it is not recorded.', 'state: working', 'plan:', '  (no work plan)', 'latest reply:', 'The reader is ported.'],
+      'source: Codex', 'title: "Port the parser"; who set it is not recorded.', 'state: working', 'plan:', '  (no work plan)', 'latest reply:', 'The reader is ported.'],
     ['2026-12-01 11:00:00 UTC:', '  Port the reader next.',
       `2026-12-01 11:02:00 UTC (sent by the supervisor ${LEAD}, not typed by the user there):`, `  Sent by the supervisor (${LEAD}) for the user:`, '  And the writer.']],
     'a Codex conversation is read from the reply file beside where the table records its plan, though the plan is not written yet: its state from '
       + 'the attention files, its reply, and the user\'s messages without the one another conversation sent');
     eq([peeked[4].split('\n').slice(0, 5), peeked[5], peeked[6]],
-      [['source: OpenCode Agent Plus', 'title: "Docs pass"; who set it is not recorded.', 'state: idle, or not open in any window', 'plan:', '  (no work plan)'],
+      [['source: OpenCode', 'title: "Docs pass"; who set it is not recorded.', 'state: idle, or not open in any window', 'plan:', '  (no work plan)'],
         'Not done: nothing here is neither a Claude Code session id nor a key "<source id>:<session id>".', true],
       'an OpenCode conversation with no reply file yet says so, a string that is not a key is refused, and a session id in upper case reads as in lower case');
     const printed = [run('claude', 'steward-peek.py', [M, data]), run('claude', 'steward-peek.py', ['--said', M]), run('claude', 'steward-peek.py', [CXM, data]),
@@ -204,10 +204,10 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
     const codex = run('codex', 'steward.py', ['--key', CX]);
     const cxWant = [
       `- "Fix the build" (${M}): observer (lead: "Release supervisor"); not running; doing: Fix the test; 1 question for the user`,
-      `- "Port the parser" (${CXM}, Codex Plus): lead; working`,
-      `- "Docs pass" (${OCM}, OpenCode Agent Plus): lead; idle, or not open in any window`];
-    eq([codex.code, codex.out.startsWith('You are the supervisor of 3 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex Plus, '
-      + '1 OpenCode Agent Plus); follow the supervisor skill. You lead 2 of them and observe 1. A message you pass on with supervise_relay to a conversation you '
+      `- "Port the parser" (${CXM}, Codex): lead; working`,
+      `- "Docs pass" (${OCM}, OpenCode): lead; idle, or not open in any window`];
+    eq([codex.code, codex.out.startsWith('You are the supervisor of 3 conversations the user picked for you in the Supervisor panel (1 Claude Code, 1 Codex, '
+      + '1 OpenCode); follow the supervisor skill. You lead 2 of them and observe 1. A message you pass on with supervise_relay to a conversation you '
       + 'lead is the user\'s own message there'), lines(codex.out), codex.out.includes('\nFrom here you pass on messages and renames only; closing, opening and resuming '
       + 'a conversation are left to supervisors in Claude Code. While one of these conversations outside Claude Code waits at a prompt'),
     /steward-relay|--close|--resume|hookSpecificOutput/.test(codex.out), fs.existsSync(path.join(data, 'codex__019a-Thread1.steward-seen'))],
@@ -237,9 +237,9 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
     fs.writeFileSync(of.opencode.skill, '---\nname: supervisor\n---\nSecond version.\n');
     opencode.push(run('opencode', 'steward.py', ['--key', OC]));
     eq([opencode[0].code, opencode[0].out, /\nThe supervisor skill has changed since your previous turn \(it is now version [0-9a-f]{8}\): read it again/.test(opencode[1].out)],
-      [0, 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode Agent Plus); follow the supervisor skill. '
+      [0, 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 OpenCode); follow the supervisor skill. '
         + 'A message you pass on with supervise_relay to a conversation you lead is the user\'s own message there, approvals included. Do not ask the user to say it there '
-        + `themselves. Where they stand now:\n- "Review docs" (${OCM2}, OpenCode Agent Plus): lead; idle, or not open in any window\n`
+        + `themselves. Where they stand now:\n- "Review docs" (${OCM2}, OpenCode): lead; idle, or not open in any window\n`
         + 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in Claude Code. While one of these '
         + 'conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the user to answer that prompt '
         + 'in that window; nobody else can.', true],
@@ -262,7 +262,7 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
   {
     writeTable({ [M]: { lead: CX, term: 4, at: 1, why: 'takeover' } });
     const codexManaged = run('codex', 'steward.py', ['--key', CXM]);
-    eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Claude Code Plus and Agent Tower: `
+    eq([codexManaged.out.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Agent Tower: `
       + 'it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. Each such message starts with the line '
       + '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`.'),
     codexManaged.out.includes('Do not send it status messages'), codexManaged.out.endsWith('do not start background work for it here: say in your reply where it seems to belong, so the user decides.'),
@@ -272,8 +272,8 @@ print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]])
       + 'what it was told is kept under its key\'s file name');
     const claudeManaged = run('claude', 'steward.py', [data], JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }));
     const said = JSON.parse(claudeManaged.out).hookSpecificOutput.additionalContext;
-    eq([said.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Claude Code Plus: it reads your work plan and `
-      + 'latest reply, and speaks for the user by typing messages here'), said.includes('(<source id>:<session id>)'), /--handoff/.test(said),
+    eq([said.startsWith(`Your lead supervisor is "Codex supervisor" (${CX}). It watches this conversation for the user through Agent Tower: it reads your work plan and `
+      + 'latest reply, and speaks for the user by sending messages here'), said.includes('(<source id>:<session id>)'), /--handoff/.test(said),
     said.endsWith('say in your reply where it seems to belong, so the user decides.')],
     [true, true, false, true],
     'a Claude Code conversation led by a Codex supervisor is told so, with no hand-off, which only a Claude Code lead receives');

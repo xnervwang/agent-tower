@@ -108,7 +108,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const open = await relay(LEAD, ['--resume', CX], { input: text, answer: () => ({ outcome: 'refused', reason: 'a VS Code window shows it already; a plain send reaches it there' }) });
     const req = sent.asked[0] || {};
     eq([sent.code, sent.out, [req.action, req.to, req.source, req.text, req.term]],
-      [0, 'Opened: the conversation was opened in a VS Code window, and the message was typed into its input and sent as the user\'s message.',
+      [0, 'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.',
         ['resume', CX, 'codex', text, 3]],
       '--resume of a Codex conversation writes its request without looking for a Claude Code transcript, and says it was opened and the message sent');
     eq([bare.code, bare.out, (bare.asked[0] || {}).text], [0, 'Opened: the conversation was opened in a VS Code window.', ''],
