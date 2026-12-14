@@ -8,9 +8,11 @@
  * src/host/codex-files.js): a reply's file links with the file's icon and "(line N)", opened in the conversation's own
  * editor group as a tab of their own, a folder link that opens nothing, inline code that is no link; reply images up to
  * 200px side by side and their larger view (Close image preview, no Previous on the first, no "2 of 3", no zoom keys);
- * images turned off as "[Image]"; a message that set a goal shown as its objective; the selection's token left out of
- * the message; a long paste sent as a file of its own; no Resume paused goal? and no line on a turn Codex starts for its
- * goal. The other agents' pages keep their own ways.
+ * images turned off as "[Image]"; an image at a relative path as an empty 96px square; a message that set a goal shown
+ * as its objective; what went with a message above it, its pictures and then a pill per file and selection; a
+ * selection the editor adds as a card in the message box rather than a token; a long paste sent as a file of its own,
+ * kept in the conversation's own folder and deleted with the conversation; no Resume paused goal? and no line on a turn
+ * Codex starts for its goal. The other agents' pages keep their own ways.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,7 +35,7 @@ const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `tower-codex-msg-${n
 
 /* Just enough of the DOM for create(): elements with classes, attributes, children, text and listeners. */
 class FakeEl {
-  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {}; this._text = ''; this.className = ''; this.parent = null; }
+  constructor(tag) { this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {}; this._text = ''; this.className = ''; this.parent = null; this.dataset = {}; }
   get classList() {
     const self = this;
     const list = () => self.className.split(/\s+/).filter(Boolean);
@@ -46,6 +48,8 @@ class FakeEl {
   append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } }
   replaceChildren(...kids) { this.children = []; this._text = ''; this.append(...kids); }
   after(node) { const i = this.parent.children.indexOf(this); node.parent = this.parent; this.parent.children.splice(i + 1, 0, node); }
+  before(node) { if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1); const i = this.parent.children.indexOf(this); node.parent = this.parent; this.parent.children.splice(i, 0, node); }
+  get nextElementSibling() { if (!this.parent) return null; return this.parent.children[this.parent.children.indexOf(this) + 1] || null; }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
   click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {} }); }
   all() { return [this, ...this.children.flatMap((c) => c.all())]; }
@@ -160,6 +164,81 @@ test('a Codex reply\'s images are at most 200px, side by side, and turned off ar
     'a relative one too; a web image stays a link');
 });
 
+test('a Codex reply\'s image at a relative path is an empty 96px square with an image\'s icon that a click does nothing to', () => {
+  assert.deepEqual(['artifacts/small-chart.png', 'chart.png', 'data:image/bmp;base64,AA', '/w/a.png', 'file:///w/a.png', 'C:\\w\\a.png', 'https://example.com/a.png',
+    '//example.com/a.png', 'data:image/png;base64,AA', ''].map(M.imageBlankFor), [true, true, true, false, false, false, false, false, false, false]);
+  const cm = M.create({ el, icon });
+  const b = cm.imageBlank('relative chart', '');
+  assert.deepEqual([b.tagName, b.className, b.type, b.disabled, b.getAttribute('aria-label'), b.title, b.children[0].className],
+    ['BUTTON', 'cx-image-blank', 'button', true, 'relative chart', undefined, 'codicon codicon-file-media']);
+  assert.equal(cm.imageBlank('', 'Chart').getAttribute('aria-label'), 'Image unavailable', 'with no alt text, Codex\'s words');
+  assert.equal(cm.imageBlank('', 'Chart').title, 'Chart', 'the image\'s own title to hover');
+  assert.match(PAGE, /if \(kind === 'link' && CM && CM\.imageBlankFor\(src\)\) \{ img\.replaceWith\(CM\.imageBlank\(img\.alt, img\.getAttribute\('title'\)\)\); continue; \}\n\s*if \(kind === 'link'\) \{/,
+    'before a link is made of it; a web image stays a link');
+  const rule = CSS.slice(CSS.indexOf('body[data-agent="Codex"] .md button.cx-image-blank {'), CSS.indexOf('}', CSS.indexOf('body[data-agent="Codex"] .md button.cx-image-blank {')));
+  assert.match(rule, /min-width: 96px;\n\s*min-height: 96px;/);
+  assert.match(rule, /margin: 12px 0;[\s\S]*border-radius: 8px;[\s\S]*background: var\(--vscode-list-hoverBackground,[\s\S]*cursor: default;\n\s*opacity: 1;/);
+});
+
+test('what went with a Codex message stands above it: its pictures, then a pill per file and selection with its lines', () => {
+  const cm = M.create({ el, icon });
+  const entry = { el: el('div', 'msg user') };
+  entry.box = el('div', 'user-box');
+  entry.att = el('div', 'user-att');
+  entry.box.append(el('div', 'fold'), entry.att);
+  entry.el.append(entry.box, el('div', 'user-actions'));
+  const card = (a) => el('span', `att-card att-${a.kind}`, a.name);
+  const list = [{ kind: 'selection', name: 'budget.py:2-3', path: '/w/budget.py' }, { kind: 'image', name: 'Image', url: 'data:image/png;base64,AA' }, { kind: 'file', name: 'notes.md', path: '/w/notes.md' }];
+  cm.userAttachments(entry, list, card);
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['user-att cx-att', 'user-box', 'user-actions'], 'above the message\'s box');
+  assert.deepEqual(entry.att.children.map((c) => c.className), ['cx-att-pics', 'cx-att-pills'], 'its pictures first');
+  assert.deepEqual(entry.att.children[0].children.map((c) => c.textContent), ['Image']);
+  const [sel, file] = entry.att.children[1].children;
+  assert.equal(sel.className, 'att-card att-selection cx-pill opens');
+  assert.deepEqual([sel.children[0].className, sel.textContent, sel.dataset.path, sel.dataset.line, sel.title],
+    ['codicon codicon-python', 'budget.py2-3', '/w/budget.py', '2', '/w/budget.py'], 'the file\'s icon, its name, then its lines; a click opens it at its first');
+  assert.deepEqual(sel.children[1].children.map((c) => [c.className, c.textContent]), [['cx-pill-name', 'budget.py'], ['cx-pill-lines', '2-3']]);
+  assert.deepEqual([file.className, file.textContent, file.dataset.line], ['att-card att-file cx-pill opens', 'notes.md', undefined]);
+  cm.userAttachments(entry, list.slice(1, 2), card);
+  assert.deepEqual([entry.el.children.length, entry.att.children.map((c) => c.className)], [3, ['cx-att-pics']], 'drawn again in place');
+  assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, item\.attachments \|\| \[\], attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.\(item\.attachments \|\| \[\]\)\.map\(attachmentEl\)\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-att\.cx-att \{\n\s*display: flex;\n\s*flex-direction: column;\n\s*align-items: flex-start;\n\s*gap: 8px;\n\s*margin: 0 0 8px;/);
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/);
+});
+
+test('a selection the editor adds to a Codex message box is a card, not a token, and goes as the message\'s range', () => {
+  let drawn = 0;
+  const cm = M.create({ el, icon, render: () => { drawn++; } });
+  assert.deepEqual(M.resourceParts({ path: '/w/budget.py', name: 'budget.py', startLine: 2, endLine: 3 }), { name: 'budget.py', lines: '2-3', type: 'PY', path: '/w/budget.py', line: 2 });
+  assert.equal(M.resourceParts({ path: '/w/a.js', startLine: 4, endLine: 4 }).lines, '4', 'one line');
+  const sel = { token: '@budget.py#L2-3', path: '/w/budget.py', rel: 'budget.py', name: 'budget.py', startLine: 2, endLine: 3 };
+  const whole = { token: '@notes.md', path: '/w/notes.md', rel: 'notes.md', name: 'notes.md' };
+  assert.deepEqual(cm.takeRanges([sel, whole]), [whole], 'a whole file stays a token in the words');
+  assert.equal(cm.hasCards(), true);
+  assert.ok(drawn >= 1);
+  cm.takeRanges([sel]);
+  assert.deepEqual(cm.rangeFiles(), [{ path: '/w/budget.py', name: 'budget.py', startLine: 2, endLine: 3 }], 'once');
+  const card = cm.rangeChips()[0];
+  assert.equal(card.className, 'att-card cx-res');
+  assert.deepEqual(card.children.map((c) => c.className), ['cx-res-icon', 'cx-res-words', 'cx-res-remove']);
+  assert.deepEqual([card.children[0].children[0].className, card.children[1].children.map((c) => c.textContent)], ['codicon codicon-python', ['budget.py', 'PY \u00b7 2-3']]);
+  assert.equal(card.children[2].getAttribute('aria-label'), 'Remove budget.py');
+  card.children[2].click();
+  assert.deepEqual([cm.rangeFiles(), cm.hasCards()], [[], false], '\u00d7 takes it out');
+  cm.takeRanges([sel]);
+  cm.sent();
+  assert.deepEqual(cm.rangeFiles(), [], 'gone with the message');
+  const mine = cm.resourceCard({ path: '/w/a.py', name: 'a.py', startLine: 1, endLine: 9 }, 'sel:7');
+  assert.equal(mine.children[2].dataset.remove, 'sel:7', 'a selection of the page\'s own is taken out by the page');
+  assert.match(PAGE, /const inline = CM && !m\.draft \? CM\.takeRanges\(refs\) : refs;\n[\s\S]{0,200}if \(inline\.length && !m\.draft\) \{[\s\S]{0,160}C\.insertRefs\(text, at, inline\);/);
+  assert.match(PAGE, /attachEl\.replaceChildren\(\.\.\.\(CM \? CM\.rangeChips\(\) : \[\]\), \.\.\.chips, \.\.\.\(CM \? CM\.pasteChips\(\) : \[\]\)\);/);
+  assert.match(PAGE, /if \(CM\) \{ chips\.push\(CM\.resourceCard\(sel, `sel:\$\{sel\.id\}`\)\); continue; \}/);
+  assert.match(PAGE, /\.\.\.\(CM \? CM\.rangeFiles\(\) : \[\]\)\];/);
+  assert.match(PAGE, /\|\| \(!!CM && CM\.hasCards\(\)\);/);
+  assert.match(CSS, /body\[data-agent="Codex"\] #attachments \.att-chip\.att-image \{[^}]*width: 122px;\n\s*height: 122px;/, 'a picture in the box is a 122px square');
+  assert.match(CSS, /body\[data-agent="Codex"\] #attachments \.att-card\.cx-res \{[^}]*padding: 6px 24px 6px 6px;[^}]*border-radius: 10px;/);
+});
+
 test('the larger view of a Codex image has Close image preview, no Previous on the first, no count and no zoom keys', () => {
   assert.deepEqual(M.viewerArrows(0, 3), { prev: false, next: true, count: '' });
   assert.deepEqual(M.viewerArrows(1, 3), { prev: true, next: true, count: '' });
@@ -259,21 +338,114 @@ test('a long Codex paste goes as a file of its own, with a card and Show in text
   assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/);
 });
 
-test('the extension writes a long paste under $CODEX_HOME/attachments and removes only such a folder', async () => {
+const THREAD = '01a20000-0000-7000-8000-00000000aa01';
+test('the extension writes a long paste in the conversation\'s own folder and removes only what it made', async () => {
   const home = tmp('home');
-  const env = { CODEX_HOME: path.join(home, 'codex') };
-  const f = await files.writePaste('hello\nworld', { env, home });
+  const codexHome = path.join(home, 'codex');
+  const env = { CODEX_HOME: codexHome };
+  const own = path.join(codexHome, 'scratch', '-w-app-caf--', THREAD);
+  assert.equal(files.conversationFolder(codexHome, '/w/app.caf\u00e9\u{1F600}', THREAD), own, 'named as the work plan plugin names it, a dash a character');
+  assert.equal(files.conversationFolder(codexHome, '', THREAD), path.join(codexHome, 'scratch', '-', THREAD));
+  assert.equal(files.conversationFolder(codexHome, '/w', 'ses_1'), '', 'not a Codex conversation\'s id');
+  const chat = { conversation: { id: THREAD, cwd: '/w/app.caf\u00e9\u{1F600}' } };
+  const dir = files.pastesFolderOf(chat, { env, home });
+  assert.equal(dir, path.join(own, 'attachments'));
+  assert.equal(files.pastesFolderOf({ conversation: { id: '', cwd: '/w' } }, { env, home }), '', 'no id yet, no folder');
+  const f = await files.writePaste('hello\nworld', dir);
   assert.equal(f.name, 'Pasted text.txt');
-  assert.equal(path.dirname(path.dirname(f.path)), path.join(home, 'codex', 'attachments'));
+  assert.equal(path.dirname(path.dirname(f.path)), dir);
   assert.equal(fs.readFileSync(f.path, 'utf8'), 'hello\nworld');
   const other = path.join(home, 'keep.txt');
   fs.writeFileSync(other, 'x');
   assert.equal(await files.dropPaste(other, { env, home }), false, 'not one it made');
   assert.equal(fs.existsSync(other), true);
+  const stray = path.join(codexHome, 'attachments', '6f9619ff-8b86-4011-b42d-00c04fc964ff', 'Pasted text.txt');
+  fs.mkdirSync(path.dirname(stray), { recursive: true });
+  fs.writeFileSync(stray, 'x');
+  assert.equal(await files.dropPaste(stray, { env, home }), false, 'nor one outside a conversation\'s folder');
   assert.equal(await files.dropPaste(f.path, { env, home }), true);
-  assert.equal(fs.existsSync(path.dirname(f.path)), false);
-  await assert.rejects(files.writePaste('', { env, home }));
-  assert.equal(files.attachmentsRoot({}, '/h'), path.join('/h', '.codex', 'attachments'));
+  assert.equal(fs.existsSync(own), false, 'the conversation\'s folder goes once nothing is left in it');
+  await assert.rejects(files.writePaste('', dir));
+  await assert.rejects(files.writePaste('words', ''), /no folder of its own/);
+  assert.equal(files.codexHomeOf({}, '/h'), path.join('/h', '.codex'));
+});
+
+test('deleting a conversation removes the pastes in each of its own folders and leaves the rest', async () => {
+  const codexHome = path.join(tmp('del'), 'codex');
+  const a = await files.writePaste('one', path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'attachments'));
+  const b = await files.writePaste('two', path.join(files.conversationFolder(codexHome, '/w/moved', THREAD), 'attachments'));
+  const theirs = path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'chart.png');
+  fs.writeFileSync(theirs, 'png');
+  const odd = path.join(files.conversationFolder(codexHome, '/w/app', THREAD), 'attachments', '6f9619ff-8b86-4011-b42d-00c04fc964ff');
+  fs.mkdirSync(odd, { recursive: true });
+  fs.writeFileSync(path.join(odd, 'notes.md'), 'x');
+  const other = await files.writePaste('three', path.join(files.conversationFolder(codexHome, '/w/app', '01a20000-0000-7000-8000-00000000aa02'), 'attachments'));
+  const gone = await files.dropConversation(THREAD, codexHome);
+  assert.deepEqual(gone.sort(), [path.dirname(a.path), path.dirname(b.path)].sort());
+  assert.deepEqual([fs.existsSync(a.path), fs.existsSync(b.path), fs.existsSync(theirs), fs.existsSync(odd), fs.existsSync(other.path)], [false, false, true, true, true],
+    'what the model kept there, a folder holding anything but a paste, and another conversation\'s paste stay');
+  assert.equal(fs.existsSync(files.conversationFolder(codexHome, '/w/moved', THREAD)), false, 'a folder left empty goes');
+  assert.deepEqual(await files.dropConversation('ses_x', codexHome), []);
+  assert.deepEqual(await files.dropConversation(THREAD, path.join(codexHome, 'none')), []);
+});
+
+test('a Codex chat panel writes a long paste where its conversation keeps its own files, and keeps none without an id', async () => {
+  const home = tmp('panel');
+  const codexHome = path.join(home, 'codex');
+  const was = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = codexHome;
+  const make = (id) => {
+    const panel = createFakePanel();
+    const conversation = createFakeConversation({ turns: [] });
+    conversation.engine = 'codex';
+    conversation.id = id;
+    conversation.cwd = '/w/app';
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+    panel.fromPage({ type: 'ready' });
+    return { panel, chat };
+  };
+  const one = make(THREAD);
+  const none = make('');
+  try {
+    one.panel.fromPage({ type: 'pasteFile', id: 'paste1', text: 'x'.repeat(6000) });
+    none.panel.fromPage({ type: 'pasteFile', id: 'paste1', text: 'y'.repeat(6000) });
+    await until(() => one.panel.posted.some((m) => m.type === 'pastedFile') && none.panel.posted.some((m) => m.type === 'pastedFile'));
+    const got = one.panel.posted.find((m) => m.type === 'pastedFile');
+    assert.equal(path.dirname(path.dirname(got.path)), path.join(codexHome, 'scratch', '-w-app', THREAD, 'attachments'));
+    assert.equal(fs.readFileSync(got.path, 'utf8').length, 6000);
+    const refused = none.panel.posted.find((m) => m.type === 'pastedFile');
+    assert.match(refused.error, /no folder of its own/, 'the page keeps the words in its box');
+    assert.equal(fs.existsSync(path.join(codexHome, 'attachments')), false, 'nothing under Codex\'s own attachments folder');
+  } finally {
+    one.chat.dispose(); none.chat.dispose();
+    if (was === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = was;
+  }
+});
+
+test('deleting a Codex conversation, an ordinary or a temporary one, deletes its pastes with it', async () => {
+  const { createEngineSource, AGENTS } = require('../../src/host/engine-source');
+  const home = tmp('source');
+  const codexHome = path.join(home, '.codex');
+  const ID = THREAD, TEMP = '01a20000-0000-7000-8000-00000000aa03', KID = '01a20000-0000-7000-8000-00000000aa04';
+  const pastes = {};
+  for (const id of [ID, TEMP, KID]) pastes[id] = await files.writePaste('words', path.join(files.conversationFolder(codexHome, '/w/app', id), 'attachments'));
+  const deleted = [];
+  const engine = { deleteTemporary: async (id) => { deleted.push(['temporary', id]); return { sessionId: id, outcome: 'done', reason: '', children: [KID] }; } };
+  const made = createEngineSource(AGENTS.find((a) => a.engine === 'codex'), {
+    vscode: { workspace: { isTrusted: true }, window: { tabGroups: { activeTabGroup: null, onDidChangeTabs: () => ({ dispose() {} }) } } },
+    backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex', deleteSession: async (id) => { deleted.push(['delete', id]); },
+      engine: () => engine },
+    manager: { has: () => false, snapshot: () => null, list: () => [], onDidChange: () => ({ dispose() {} }) },
+    temporary: () => ({ supported: () => true, registered: (id) => id === TEMP }),
+    folders: () => [], log: () => {}, env: {}, home,
+  });
+  try {
+    const r1 = await made.source.runSessionAction('delete', [ID], {});
+    const r2 = await made.source.runSessionAction('delete', [TEMP], { temporary: true });
+    assert.deepEqual([r1.results[0].outcome, r2.results[0].outcome], ['done', 'done']);
+    assert.deepEqual(deleted, [['delete', ID], ['temporary', TEMP]]);
+    assert.deepEqual([ID, TEMP, KID].map((id) => fs.existsSync(pastes[id].path)), [false, false, false], 'its pastes and its sub-agents\' are gone');
+  } finally { made.dispose(); }
 });
 
 test('a Codex conversation does not ask Resume paused goal?, opening with one paused or when the model pauses it', async () => {

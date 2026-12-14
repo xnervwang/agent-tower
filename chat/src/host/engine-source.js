@@ -104,6 +104,7 @@ const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
+const { dropConversation: dropCodexPastes } = require('./codex-files');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -392,6 +393,10 @@ function createEngineSource(agent, deps) {
   };
 
   const planDir = () => planDirFor(agent, { env, home });
+  /* A deleted Codex conversation's long pastes, which its page wrote in the conversation's own folder (codex-files.js). */
+  const dropPastes = (id) => dropCodexPastes(id, agent.home(env, home)).then((gone) => {
+    if (gone.length) log(`deleted the ${gone.length === 1 ? 'paste' : `${gone.length} pastes`} of ${id}`);
+  }, (e) => log(`could not delete the pastes of ${id}: ${(e && e.message) || e}`));
   /* The goal the conversation open here knows (its goal() of src/engines/codex/goals.js), or null. */
   const goalHere = (id) => {
     try {
@@ -561,6 +566,7 @@ function createEngineSource(agent, deps) {
       /* Claude Code's engine deletes the plan files with the conversation, as it does for any it deletes. */
       for (const x of agent.engine === 'codex' ? [id, ...(Array.isArray(r.children) ? r.children : [])] : []) {
         try { removeThreadPlan(String(x), planDir()); } catch (err) { log(`could not delete the plan files of ${x}: ${(err && err.message) || err}`); }
+        await dropPastes(String(x));
       }
       if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }
     }
@@ -609,6 +615,7 @@ function createEngineSource(agent, deps) {
             const gone = removeThreadPlan(id, planDir());
             if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
           } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
+          await dropPastes(id);
         }
         return { sessionId: id, outcome: 'done', reason: '' };
       }
