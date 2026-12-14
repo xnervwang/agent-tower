@@ -61,6 +61,7 @@ const brand = require('./src/brand');
 const paths = require('./src/paths');
 const { createLocks, windowToken } = require('./src/host/locks');
 const { createSessionManager } = require('./src/host/session-manager');
+const { newFolder, NO_FOLDER_OK } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { chatColumn } = require('./src/host/chat-group');
 const { createBackend } = require('./src/host/backend');
@@ -1391,7 +1392,7 @@ function start(context, log, gate, channel, core) {
     if (temp) opts.temporary = true;
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
-    const making = backend.createSession(folder(), opts);
+    const making = backend.createSession(newFolder(engine, vscode.workspace.workspaceFolders, os.homedir()), opts);
     if (typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
       Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] || AGENTS.opencode} conversation` },
         () => making.catch(() => null))).catch(() => {});
@@ -1400,7 +1401,7 @@ function start(context, log, gate, channel, core) {
       usedEngine(engine, e);
       /* Codex starts no conversation without a folder; its own page says so in these words. */
       if (e && (e.noFolder === true || /Please open a folder or workspace to continue/.test(String(e.message || '')))) {
-        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, 'OK')).catch(() => {});
+        Promise.resolve(vscode.window.showErrorMessage('Unable to send message', { modal: true, detail: 'Please open a folder or workspace to continue' }, NO_FOLDER_OK)).catch(() => {});
         return '';
       }
       fail('A new conversation could not be started', e);
