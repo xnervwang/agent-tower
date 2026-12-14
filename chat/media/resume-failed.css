@@ -3,10 +3,11 @@
    All rights reserved. */
 
 /* The red block of a Codex conversation that did not open (resume-failed.js), as Codex's own page draws it: floating
-   over the top of the page and its header, in the middle, as wide as its words; round corners, the theme's error colour
-   at 16% over the editor's background, a line of it at 80% round the edge and a soft shadow; the words a pale tint of
-   it (in a dark theme the error colour at 25% over white, as Codex's pale red), the icon, both lines in one medium
-   weight, a small round-cornered Retry and a round close button after it. The colours are the theme's. */
+   over the top of the page and its header, in the middle, as wide as its words; round corners, a red over the editor's
+   background, a darker line of it round the edge and a light shadow; the words a tint of it, the icon, both lines in one
+   medium weight, a small round-cornered Retry with an edge of the theme's words at 8%, and a round close button after
+   it. The red is the theme's editor error colour, not its error colour: in a dark theme the block is that red at 16%
+   over the editor's background, its edge the red at 84% over black and its words the red at 25% over white. */
 .held-bar.held-error {
   position: fixed;
   top: 8px;
@@ -22,33 +23,21 @@
   padding: 8px 12px;
   border-radius: 12px;
   background: var(--vscode-inputValidation-errorBackground, var(--pill));
-  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, var(--vscode-editor-background));
-  border-color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-editor-background));
-  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, var(--vscode-foreground));
-  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+  background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));
+  border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);
+  color: color-mix(in srgb, var(--vscode-editorError-foreground) 25%, white);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);
   font-size: 14px;
   line-height: 21px;
 }
-body.vscode-dark .held-bar.held-error {
-  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
-}
-/* In a light theme and in both high contrast themes Codex's page takes its red from the theme's editor error colour,
-   not from its error colour: the block is that red at 8% over the editor's background (16% in the dark high contrast
-   theme), its edge the red at 84% over black, its words the red at 52% over black (at 75% over white in the dark high
-   contrast theme), its shadow a light one whatever the theme, and Retry's edge the theme's words at 8%. */
+/* In a light theme and in the light high contrast one the red is 8% over the editor's background and the words the red
+   at 52% over black; in the dark high contrast theme the words are the red at 75% over white. */
 body.vscode-light .held-bar.held-error,
-body.vscode-high-contrast .held-bar.held-error {
+body.vscode-high-contrast-light .held-bar.held-error {
   background: color-mix(in srgb, var(--vscode-editorError-foreground) 8%, var(--vscode-editor-background));
-  border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);
   color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);
-  box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);
-}
-body.vscode-light .held-bar.held-error .held-retry,
-body.vscode-high-contrast .held-bar.held-error .held-retry {
-  border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
 }
 body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error {
-  background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));
   color: color-mix(in srgb, var(--vscode-editorError-foreground) 75%, white);
 }
 .held-bar.held-error > .codicon {
@@ -71,6 +60,7 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error 
   height: 24px;
   margin-left: 8px;
   padding: 0 8px;
+  border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
   font-size: 11px;
   line-height: 16px;
