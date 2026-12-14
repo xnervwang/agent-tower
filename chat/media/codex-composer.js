@@ -6,7 +6,8 @@
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
- * banner of a retiring model and the card of a connector or plugin Codex suggests. The host's side is
+ * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
+ * of a server's Action required card, which opens its page first. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
@@ -175,6 +176,12 @@
     const open = sg && sg.action === 'enable' ? 'Enable' : sg && sg.kind === 'plugin' ? 'Install' : 'Connect';
     const after = sg && sg.kind === 'plugin' ? `Click Continue when you're done installing the ${name} plugin` : `Click Continue when you're done connecting ${name}`;
     return { open, after, title: sg && sg.kind === 'plugin' ? `Codex suggests the ${name} plugin` : `Codex suggests connecting ${name}` };
+  }
+
+  /* An address a server's Action required card may open: an https URL with nothing around it, else ''. */
+  function httpsUrl(u) {
+    const t = typeof u === 'string' ? u.trim() : '';
+    return /^https:\/\/[^\s]+$/i.test(t) && t.length <= 4096 ? t : '';
   }
 
   /* ---------- the page part ---------- */
@@ -353,6 +360,23 @@
       if (!decided && !entry.sent) { entry.submit.disabled = false; entry.cancel.disabled = false; }
     }
 
+    /* ---- a server's Action required card ---- */
+
+    /* Open link on a card that carries the page to open (`request.url`), pressed the first time: the page asks the host
+       to open the address in the browser, and the button becomes Continue, whose press answers, as Codex's panel does.
+       True when the press opened the page, and so is not the answer. */
+    function openFirst(entry, decision) {
+      const req = entry && entry.item && entry.item.request;
+      if (!req || !req.url || decision !== 'open' || entry.urlOpened) return false;
+      entry.urlOpened = true;
+      const url = httpsUrl(req.url);
+      if (url) api.postMessage({ type: 'codexOpenUrl', url });
+      else deps.showNote('Codex asked to open an address that is not https; it was not opened.');
+      const b = (entry.decide || []).find((x) => x.dataset.decision === 'open');
+      if (b) { b.textContent = 'Continue'; b.title = 'Go on once you are done on the page'; }
+      return true;
+    }
+
     /* ---- the /status box ---- */
 
     let statusBox = null;
@@ -504,6 +528,7 @@
       namedOptions,
       createSuggestion,
       fillSuggestion,
+      openFirst,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -543,5 +568,5 @@
   }
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, create };
+    upgradeTitle, suggestionWords, httpsUrl, create };
 }));

@@ -369,6 +369,12 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
       if (msg.type === 'codexPlugins') { listPlugins(seq); return true; }
       if (msg.type === 'codexFeedback') { feedback(msg); return true; }
+      /* Open link of a server's Action required card: only an https page goes to the browser. */
+      if (msg.type === 'codexOpenUrl') {
+        const url = typeof msg.url === 'string' ? msg.url.trim() : '';
+        if (/^https:\/\/\S+$/i.test(url) && url.length <= 4096) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((err) => log(`open ${url}: ${messageOf(err)}`));
+        return true;
+      }
       if (msg.type === 'codexSpeed') {
         const tier = typeof msg.tier === 'string' && msg.tier ? msg.tier : null;
         if (!tier || (speeds && Array.isArray(speeds.tiers) && speeds.tiers.some((t) => t.id === tier))) setSpeed(tier);

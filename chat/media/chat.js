@@ -4849,6 +4849,8 @@
      that the message box can take it back. */
   function answer(entry, decision) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
+    /* A Codex server's Action required card opens its page first (codex-composer.js). */
+    if (CX && CX.openFirst(entry, decision)) return;
     entry.sent = true;
     for (const b of entry.decide) b.disabled = true;
     const message = decision === 'deny' && !entry.denyBox.hidden ? P.denyWords(entry.denyBox.value) : '';
