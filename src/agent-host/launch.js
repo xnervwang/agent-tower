@@ -9,10 +9,20 @@
  * output appended to run/<host>/host.log. Over Remote-SSH the extension host runs on the remote machine, and so does
  * the host.
  *
- * On Windows `detached` is what lets the host outlive the window: libuv puts every other child of a Node process, here
- * the window's extension host, in a Job Object of its own that ends them when that process exits, and leaves a
- * detached one out of it. windowsHide gives the host no window. The chat window test's host-detach step checks there
- * that the host goes on after the window has closed.
+ * On Windows `detached` is what lets the host outlive the window. libuv puts every child a Node process starts without
+ * `detached` in a Job Object of that process's own. The Job Object ends those children when the process exits.
+ * libuv leaves a detached child out of it. The Job Object also lets its members' own children start outside it.
+ * In a desktop window the extension host's exit therefore does not end the host. The chat window test's host-detach
+ * step checks that the host goes on after the window has closed. Over Remote-SSH, VS Code's server forks the window's
+ * extension host, so the extension host is in the server's Job Object. The extension host starts the host detached,
+ * so the host is in neither Job Object and goes on when the server exits. test/parts/98-agent-host.js checks this
+ * with stand-ins for the server and the extension host. windowsHide gives the host no window.
+ *
+ * Windows' OpenSSH server leaves an SSH session's processes running when the session ends, whether the client goes
+ * away or sshd's own processes for that session are ended (OpenSSH for Windows 8.1, 9.5 and 10.4). So the host, its
+ * runners and their programs go on when a Remote-SSH connection drops and answer on their pipes. Starting the host
+ * through WMI's Win32_Process.Create puts it outside every Job Object, but this is not needed. WMI refuses the call
+ * ("Access denied") when the user is logged on over SSH and is not an administrator.
  *
  * The host gets this window's environment without the variables that tie a process to this extension host
  * (context.js windowEnv), plus what node.js says its Node needs.
