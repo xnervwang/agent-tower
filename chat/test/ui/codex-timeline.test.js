@@ -830,14 +830,14 @@ test("a running turn's live line says Thinking, then what it is on, and its word
   const think = () => log.children.find((c) => /\bcx-think-line\b/.test(c.className));
   const group = () => log.children.find((c) => /\bcx-group-line\b/.test(c.className));
   paint();
-  assert.equal(think(), undefined, 'nothing at once');
-  t = 1100;
-  paint();
-  assert.ok(think(), 'a second on, the line');
+  assert.ok(think(), 'at once, with your message');
   assert.equal(findIn(think(), /cx-line-label/).textContent, 'Starting chat', "the conversation's first turn says Starting chat first");
   assert.ok(findIn(think(), /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
   assert.equal(log.children[log.children.length - 1], think(), 'at the end of the log');
-  t = 1600;
+  t = 300;
+  paint();
+  assert.equal(findIn(think(), /cx-line-label/).textContent, 'Starting chat', 'for about half a second');
+  t = 500;
   paint();
   assert.equal(findIn(think(), /cx-line-label/).textContent, 'Thinking', 'then Thinking');
   assert.ok(!findIn(think(), /cx-slot/).classList.contains('cx-handoff'), 'in its place, with no handoff');
@@ -971,16 +971,70 @@ test("a later turn says Thinking the moment it starts, with no time of its own, 
   assert.ok(think, 'at once once the turn has started (its turnStart)');
   assert.equal(findIn(think, /cx-line-label/).textContent, 'Thinking');
   assert.ok(findIn(think, /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
-  /* The conversation's first turn still comes a second after it starts, saying Starting chat. */
-  let u = 0;
-  const first = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }]), { head: () => ({ status: 'working' }), now: () => u });
-  first.paint();
-  u = 900;
-  first.paint();
-  assert.equal(first.line(/\bcx-think-line\b/), undefined, 'not yet on the first turn');
-  u = 1100;
+  /* The conversation's first turn says Starting chat in its place. */
+  const first = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }]), { head: () => ({ status: 'working' }), now: () => 100 });
   first.paint();
   assert.equal(findIn(first.line(/\bcx-think-line\b/), /cx-line-label/).textContent, 'Starting chat');
+});
+
+test("a conversation's first message says Starting chat the moment it shows, until its turn is in progress and 450 ms have passed, then Thinking, as Codex's page says it with the message while it creates the chat", () => {
+  let t = 1000;
+  let evs = [{ type: 'userMessage', text: 'First.', at: 1000 }];
+  const state = () => vm.reduceAll(evs, codex(), 1000);
+  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  const label = (log) => { const l = log.line(/\bcx-think-line\b/); return l ? findIn(l, /cx-line-label/).textContent : null; };
+  f.paint();
+  assert.equal(vm.head(state()).status, 'idle', 'the message waits for its turn');
+  assert.equal(label(f), 'Starting chat', 'with the message, its turn not started yet');
+  assert.ok(findIn(f.line(/\bcx-think-line\b/), /cx-line-label/).classList.contains('cx-shimmer'), 'shimmering');
+  t = 1040;
+  evs = [...evs, { type: 'turnStart', turnId: 't1', at: 1040 }];
+  f.paint();
+  assert.equal(label(f), 'Starting chat', 'its turn started');
+  t = 1300;
+  f.paint();
+  assert.equal(label(f), 'Starting chat', 'for 450 ms from the message');
+  /* The log drawn again meanwhile keeps the time from the message. */
+  const again = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  again.paint();
+  assert.equal(label(again), 'Starting chat', 'drawn again, still Starting chat');
+  t = 1460;
+  f.paint();
+  again.paint();
+  assert.deepEqual([label(f), label(again)], ['Thinking', 'Thinking'], 'then Thinking in its place, in both');
+  t = 2000;
+  const late = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => t });
+  late.paint();
+  assert.equal(label(late), 'Thinking', 'a log first drawn later says Thinking at once');
+  /* A turn slow to start: Starting chat until it is in progress, then Thinking at once. */
+  t = 5000;
+  let slow = [{ type: 'userMessage', text: 'First.', at: 5000 }];
+  const sState = () => vm.reduceAll(slow, codex(), 1000);
+  const s = fakeLog(() => sState().items, { head: () => vm.head(sState()), now: () => t });
+  s.paint();
+  t = 7000;
+  s.paint();
+  assert.equal(label(s), 'Starting chat', 'two seconds on, the turn not started');
+  slow = [...slow, { type: 'turnStart', turnId: 't1', at: 7000 }];
+  s.paint();
+  assert.equal(label(s), 'Thinking', 'started, Thinking at once');
+  /* A message whose turn ended before it began, with no error, stays the log's last row: not for good. */
+  t = 9000;
+  const stopped = [{ type: 'userMessage', text: 'First.', at: 9000 }, { type: 'turnEnd', reason: 'aborted', at: 9010 }];
+  const st = () => vm.reduceAll(stopped, codex(), 1000);
+  const k = fakeLog(() => st().items, { head: () => vm.head(st()), now: () => t });
+  k.paint();
+  assert.equal(label(k), 'Starting chat', 'the page cannot tell it from one waiting');
+  t = 9000 + 60000;
+  k.paint();
+  assert.equal(label(k), null, 'a minute on, the line goes');
+  /* A later message waiting for its turn has no line (Codex's page shows Thinking once that turn is in progress). */
+  const later = fakeLog(() => itemsOf([{ type: 'userMessage', text: 'First.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'Done.', at: 2 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3 }, { type: 'userMessage', text: 'Again.', at: 5000 }]), { head: () => ({ status: 'idle' }), now: () => 5010 });
+  later.paint();
+  assert.equal(label(later), null);
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.doesNotMatch(SRC, /FIRST_WAIT_MS/, 'no wait of its own before the line');
 });
 
 test("a row of images looked at has Codex's page's icon, a photo over a tilted card, for one image and several alike, drawn by this page", () => {
@@ -1048,6 +1102,124 @@ test("a gallery folds and unfolds in 0.2 s, and while its turn runs each image c
   assert.match(CSS, /@property --cx-viewed \{\n  syntax: '<number>';\n  inherits: true;\n  initial-value: 1;/);
   assert.match(CSS, /mask-image: radial-gradient\(circle farthest-corner at top left,/, 'from its top left');
   assert.match(CSS, /mask-image: linear-gradient\(to bottom, #000 calc\(var\(--cx-tip\) - 18%\), transparent var\(--cx-tip\)\);/, 'the line growing down');
+});
+
+test("a gallery's count rolls as it grows while its turn runs, the plural's ending growing in, as Codex's page rolls it; drawn after its turn or where motion is reduced it simply stands", () => {
+  const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
+  let evs = [{ type: 'userMessage', text: 'Look.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, ...view('v1', 'a.png', 2)];
+  let status = 'working';
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status }), now: () => 50 });
+  const row = (n) => [...f.rows.values()].find((r) => r.item.toolId === n);
+  const show = (log) => { for (const r of log.entries()) if (r.madeBox) r.madeBox.hidden = false; };
+  show(f);
+  f.paint();
+  const name = () => row('v1').name;
+  assert.deepEqual([name().textContent, name().children.length], ['Viewed an image', 0], 'one image: the words as they are');
+  evs = [...evs, ...view('v2', 'b.png', 4)];
+  show(f);
+  f.paint();
+  assert.equal(name().textContent, 'Viewed 2 images');
+  assert.deepEqual(name().children.map((c) => c.className), ['cx-count-lead', 'cx-num', 'cx-count-rest', 'cx-ending cx-arrive'],
+    'the count in a box of its own, then the words the row said and the ending, growing in');
+  const num = name().children[1];
+  assert.equal(num.getAttribute('aria-label'), '2', 'the box read out as the count');
+  const two = num.children[0];
+  assert.deepEqual([two.className, two.getAttribute('data-from'), two.getAttribute('data-word'), two.textContent], ['cx-place', 'an', 'true', '2'], 'the first count comes in where "an" was');
+  assert.deepEqual([name().children[0].textContent, name().children[2].textContent, name().children[3].textContent], ['Viewed ', ' image', 's']);
+  const ending = name().children[3];
+  evs = [...evs, ...view('v3', 'c.png', 6)];
+  show(f);
+  f.paint();
+  assert.equal(name().textContent, 'Viewed 3 images');
+  const three = name().children[1].children[0];
+  assert.deepEqual([three.getAttribute('data-from'), three.getAttribute('data-word'), three.textContent], ['2', null, '3'], 'a digit rolls from the one before it');
+  assert.equal(name().children[3], ending, 'the ending stays as it came, not growing again');
+  /* chat.js writes the row's name again: the words are put back as they stood, nothing moving. */
+  name().textContent = 'Viewed';
+  f.page.paintTool(row('v1'), row('v1').item);
+  assert.equal(name().textContent, 'Viewed 3 images');
+  assert.deepEqual([name().children[1].children[0].getAttribute('data-from'), name().children[3].className], [null, 'cx-ending'], 'drawn again, no digit moving nor the ending');
+  /* To ten: a place of its own grows for the new digit, the 3 rolls to 0. */
+  evs = [...evs, ...[4, 5, 6, 7, 8, 9, 10].flatMap((i) => view(`v${i}`, `p${i}.png`, 6 + i * 2))];
+  show(f);
+  f.paint();
+  assert.equal(name().textContent, 'Viewed 10 images');
+  assert.deepEqual(name().children[1].children.map((p) => [p.getAttribute('data-from'), p.textContent]), [['', '1'], ['3', '0']]);
+  /* Drawn after its turn, as when reopened: nothing moves. */
+  status = 'idle';
+  evs = [...evs, { type: 'text', delta: 'Done.', at: 40 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 41 }];
+  const again = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  show(again);
+  again.paint();
+  const head = [...again.rows.values()].find((r) => r.el.classList.contains('cx-gallery'));
+  assert.equal(head.name.textContent, 'Viewed 10 images');
+  assert.ok(!findIn(head.name, /\bcx-arrive\b/) && head.name.children[1].children.every((p) => p.getAttribute('data-from') == null), 'reopened, nothing moves');
+  /* Where motion is reduced, the words simply change. */
+  let still = [{ type: 'userMessage', text: 'Look.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, ...view('w1', 'a.png', 2)];
+  const r = fakeLog(() => itemsOf(still), { head: () => ({ status: 'working' }), now: () => 50 });
+  const was = global.window;
+  global.window = { matchMedia: () => ({ matches: true }) };
+  try {
+    show(r);
+    r.paint();
+    still = [...still, ...view('w2', 'b.png', 4)];
+    show(r);
+    r.paint();
+    const first = [...r.rows.values()].find((x) => x.item.toolId === 'w1');
+    assert.deepEqual([first.name.textContent, first.name.children.length], ['Viewed 2 images', 0]);
+  } finally { if (was === undefined) delete global.window; else global.window = was; }
+  assert.match(CSS, /body\.cx-tl #log \.cx-num \{\n  display: inline-block;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;/, 'digits of even width');
+  assert.match(CSS, /\.cx-place\[data-from\] \{\n    animation: cx-soften 0\.2s ease-in-out;/, 'blurring as they cross');
+  assert.match(CSS, /\.cx-place\[data-from\] \.cx-digit \{\n    animation: cx-digit-in 0\.3s ease-out;/, 'the new digit coming in over 0.3 s');
+  assert.match(CSS, /\.cx-place\[data-from\]::before \{\n    content: attr\(data-from\);\n    position: absolute;\n    inset-inline-start: 0;\n    opacity: 0;\n    animation: cx-digit-out 0\.15s ease-in-out;/, 'the old leaving in 0.15 s');
+  assert.match(CSS, /inline-size: 1ch;\n    animation: cx-narrow 0\.15s cubic-bezier\(0\.19, 1, 0\.22, 1\), cx-soften 0\.2s ease-in-out;/, 'the word narrowing to a digit');
+  assert.match(CSS, /\.cx-ending\.cx-arrive \{\n    animation: cx-ending-grow 0\.15s cubic-bezier\(0\.19, 1, 0\.22, 1\), cx-ending-fade 0\.15s ease 0\.15s backwards;/, 'the ending growing, then fading in');
+  assert.match(CSS, /@keyframes cx-digit-in \{\n  0% \{ opacity: 0; translate: 0 0\.46em; \}\n  65% \{ opacity: 1; translate: 0 -0\.055em; \}/);
+  assert.match(CSS, /@keyframes cx-digit-out \{\n  0% \{ opacity: 1; \}\n  100% \{ translate: 0 -0\.37em; scale: 0\.7; \}/);
+  assert.match(CSS, /@keyframes cx-ending-grow \{\n  0% \{ font-size: 0; \}/);
+});
+
+test("each image of a gallery stands in a frame as Codex's page frames it: a 1px border in the text's colour at 12%, the side bar's background, 10px corners, the image's own 8px", () => {
+  assert.match(CSS, /body\.cx-tl #log \.cx-gallery-strip > \.md\.tool-image \{\n  flex: none;\n  margin: 0;\n  max-width: min\(20rem, 100%\);\n  overflow: clip;\n  border: 1px solid color-mix\(in oklab, var\(--vscode-foreground\) 12%, transparent\);\n  border-radius: 10px;\n  background-color: var\(--vscode-sideBar-background\);/);
+  assert.match(CSS, /\.cx-gallery-strip > \.md\.tool-image\.viewed img\.reply-image \{\n  display: block;\n  max-width: 100%;\n  max-height: 80px;\n  margin: 0;\n  border-radius: 8px;\n  object-fit: cover;/);
+  assert.match(CSS, /\.cx-gallery-disc\.cx-reveal \.cx-gallery-strip > \.md\.tool-image \{\n  --cx-edge:/, 'the frame comes in as a whole');
+  assert.match(CSS, /\.cx-gallery-line::before \{[^}]*border-left: 1px solid color-mix\(in oklab, var\(--vscode-foreground\) 8%, transparent\);/, "the line down the gallery's left in the text's colour at 8%");
+});
+
+test("an image takes no room until it has loaded and one that could not load none at all, nor a gallery before its first image has, as Codex's page keeps them out of the way", () => {
+  const view = (id, file, at) => [{ type: 'toolCall', id, name: 'read', input: { path: file }, at }, done(id, at + 1)];
+  const evs = [{ type: 'userMessage', text: 'Look.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, ...view('v1', 'a.png', 2), ...view('v2', 'b.png', 4), ...view('v3', 'c.png', 6)];
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status: 'working' }), now: () => 50 });
+  const row = (n) => [...f.rows.values()].find((r) => r.item.toolId === n);
+  f.entries();
+  const picture = (box) => { const img = { complete: false, naturalWidth: 0, on: {}, addEventListener(t, fn) { this.on[t] = fn; } }; box.querySelector = (sel) => (sel === 'img' ? img : null); return img; };
+  const one = picture(row('v1').madeBox);
+  /* The second's picture could not be had: chat.js put a blank in its place. */
+  const blank = fakeEl('span');
+  blank.className = 'image-blank';
+  row('v2').madeBox.querySelector = (sel) => (sel === '.image-blank' ? blank : null);
+  for (const n of ['v1', 'v2', 'v3']) row(n).madeBox.hidden = true;
+  row('v1').madeBox.hidden = false;
+  row('v2').madeBox.hidden = false;
+  f.paint();
+  const disc = findIn(row('v1').el, /\bcx-gallery-disc\b/);
+  assert.ok(!row('v1').madeBox.classList.contains('cx-ready') && !disc.classList.contains('cx-ready'), 'while its picture loads, neither the image nor the gallery takes room');
+  assert.ok(!('error' in one.on), 'a picture that fails is not taken as loaded');
+  assert.ok(!row('v2').madeBox.classList.contains('cx-ready'), 'nor one chat.js could not get');
+  /* chat.js draws the first picture again: the new one is waited for, the old one no longer. */
+  const again = picture(row('v1').madeBox);
+  f.paint();
+  one.on.load();
+  assert.ok(!row('v1').madeBox.classList.contains('cx-ready'), 'the picture it replaced loading counts for nothing');
+  again.on.load();
+  assert.ok(row('v1').madeBox.classList.contains('cx-ready') && disc.classList.contains('cx-ready'), 'once loaded it takes its room, and the gallery its own');
+  /* A box with words in place of its picture (images turned off) shows them. */
+  row('v3').madeBox.hidden = false;
+  f.paint();
+  assert.ok(row('v3').madeBox.classList.contains('cx-ready'));
+  assert.match(CSS, /body\.cx-tl #log \.cx-gallery-strip > \.md\.tool-image:not\(\.cx-ready\) \{\n  position: absolute;\n  visibility: hidden;/, 'an image not loaded takes no room');
+  assert.match(CSS, /\.cx-gallery-disc:not\(\.cx-ready\) \{\n  height: 1lh;\n  margin-top: -1lh;/, 'nor the gallery before its first');
+  assert.match(CSS, /\.cx-gallery-disc:not\(\.cx-ready\) \.cx-gallery-line,/, 'its line not drawn before it');
 });
 
 test("a running group's line that changes its icon swaps it as Codex's page does: the old one fades out over the new one as that fades in", () => {
@@ -1149,7 +1321,7 @@ test("the images a turn looked at are one gallery after the group they came in, 
   assert.equal(stopped, true, "and goes no further, so chat.js does not open the row's input and result");
   assert.match(CSS, /body\.cx-tl #log \.tool\.cx-gallery-more \{\n  display: none !important;/);
   assert.match(CSS, /\.cx-gallery-strip \{\n  display: flex;\n  align-items: flex-start;\n  gap: 4px;/, '4px apart');
-  assert.match(CSS, /max-height: 80px;\n  margin: 0;\n  border-radius: 12px;/, 'at most 80px high, with round corners');
+  assert.match(CSS, /max-height: 80px;\n  margin: 0;\n  border-radius: 8px;/, 'at most 80px high, with round corners');
   assert.match(CSS, /\.cx-gallery-line \{\n  position: relative;\n  min-width: 0;\n  margin: 12px 0 0 7px;/, '12px under the row');
 });
 
