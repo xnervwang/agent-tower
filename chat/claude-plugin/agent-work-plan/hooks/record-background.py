@@ -9,8 +9,8 @@
 From 2.1.326 the Stop and SubagentStop hooks get background_tasks, the work registered in the session that is running or
 waiting to run (background commands, subagents, monitors, workflows), and session_crons, the timers that will wake it.
 This keeps both in <session id>.tasks beside the plan, with the time and the claude process's pid, and removes the file
-when both are empty. Claude Code Plus counts the work in it while that process runs (src/background.js). Work that
-ends wakes the conversation, and that turn's Stop writes the file again, so it stays current while the process runs.
+when both are empty. Work that ends wakes the conversation, and that turn's Stop writes the file again, so it stays
+current while the process runs.
 A build that does not send the fields leaves no file.
 
 It must print nothing and exit 0: a Stop hook that prints a decision, or exits with status 2, keeps the turn from
