@@ -210,11 +210,15 @@ function connectHost(options = {}) {
     fireSessions({});
   });
 
-  /* Sends the channels again when the user changes them. */
+  /* Sends the channels again when the user changes them, and an engine's own settings (Codex's codexSettings) when
+     they change: the host keeps those of the latest configure, so without it a conversation started after a change
+     would get the values the window had when it connected. */
   const subs = [];
+  const reconfigure = () => { if (client.connected) client.request('configure', configuration()).catch(() => {}); };
   for (const ctx of Object.values(contexts)) {
-    if (ctx && typeof ctx.onDidChangeChannels === 'function') {
-      try { subs.push(ctx.onDidChangeChannels(() => { if (client.connected) client.request('configure', configuration()).catch(() => {}); })); } catch (_) { /* no settings */ }
+    for (const on of ['onDidChangeChannels', 'onDidChangeSettings']) {
+      if (!ctx || typeof ctx[on] !== 'function') continue;
+      try { subs.push(ctx[on](reconfigure)); } catch (_) { /* no settings */ }
     }
   }
 

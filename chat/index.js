@@ -66,7 +66,7 @@ const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
 const { engineOfModel } = require('../src/engines/index');
 const takeOverSetting = require('../src/take-over');
-const { codexSettings } = require('./src/host/codex-settings');
+const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice } = require('./src/host/model-choice');
@@ -276,10 +276,32 @@ function start(context, log, gate, channel, core) {
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: engineContext('claude', 'Claude Code'),
-        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode) },
+        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
       },
     }),
   });
+  /* A change of agentTower.chat.codex.contextWindow applies to the Codex conversations started or opened afterwards: an
+     open one keeps the window Codex loaded it with until Codex loads it again (src/engines/codex/context-window.js).
+     One notice for each change, after the typing stops, and only when an open conversation keeps another window. */
+  let windowTold = null;
+  subs.push({ dispose: () => { if (windowTold) clearTimeout(windowTold); } });
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!e.affectsConfiguration(`${brand.prefix}.codex.contextWindow`)) return;
+    if (windowTold) clearTimeout(windowTold);
+    windowTold = setTimeout(() => {
+      windowTold = null;
+      const codex = backend.engine('codex');
+      if (!codex || typeof codex.contextWindowsKept !== 'function') return;
+      Promise.resolve(codex.contextWindowsKept(codexSettings(vscode).contextWindow || {})).then((kept) => {
+        const list = Array.isArray(kept) ? kept : [];
+        if (!list.length) return;
+        const one = list.length === 1, it = one ? 'it' : 'they', them = one ? 'it' : 'them';
+        const named = list.slice(0, 3).map((k) => `"${String((k && k.title) || 'New conversation').slice(0, 60)}"`);
+        const names = list.length > 3 ? `${named.join(', ')} and ${list.length - 3} more` : named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
+        tell(`Agent Tower: ${names} ${one ? 'keeps' : 'keep'} the context window Codex loaded ${them} with; the new one applies once ${it} ${one ? 'is' : 'are'} opened again${inHost ? ` after the background conversation host has closed ${them}` : ''}.`);
+      }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
+    }, 1200);
+  }));
   /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
   if (core && typeof core.offerStatus === 'function') {
     try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }

@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * Tests for src/host/codex-settings.js: the settings the Codex engine reads, and the token mode and Restricted Mode
- * deciding whether wake-ups and detached-command notices start turns.
+ * Tests for src/host/codex-settings.js: the settings the Codex engine reads, the token mode and Restricted Mode
+ * deciding whether wake-ups and detached-command notices start turns, and the changes that make the window send them
+ * to the conversation host again.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fake = require('./fake-vscode');
-const { codexSettings, KEYS } = require('../../src/host/codex-settings');
+const { codexSettings, onDidChangeSettings, KEYS } = require('../../src/host/codex-settings');
 const tokenMode = require('../../src/shared/token-mode');
 
 const make = (config = {}, trusted = true) => {
@@ -54,4 +55,21 @@ test('each is the token mode\'s switch for its feature on these pages, and a set
 test('in Restricted Mode neither starts a turn', () => {
   assert.deepEqual(pair(codexSettings(make({}, false))), [false, false]);
   assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom' }, false))), [false, false]);
+});
+
+test('a change of any of them is heard, and nothing else', () => {
+  const { vscode, control } = fake.create();
+  let heard = 0;
+  const sub = onDidChangeSettings(vscode, () => { heard++; });
+  for (const key of ['agentTower.chat.codex.contextWindow', 'agentTower.chat.codex.skillsListBudget', 'agentTower.chat.codex.disabledSkills',
+    KEYS.wakeUps, KEYS.detachedEndNotices, tokenMode.SETTING]) control.setConfig(key, 'x');
+  assert.equal(heard, 6, 'each of the settings codexSettings() reads, and the token mode');
+  control.setConfig('agentTower.chat.codex.channels', []);
+  control.setConfig('agentTower.chat.fontSize', 14);
+  assert.equal(heard, 6, 'not the channels, which are sent again on their own, nor a setting the engine does not read');
+  control.grantTrust();
+  assert.equal(heard, 7, 'trusting the workspace changes whether wake-ups and notices run');
+  sub.dispose();
+  control.setConfig('agentTower.chat.codex.contextWindow', {});
+  assert.equal(heard, 7, 'nothing once disposed');
 });
