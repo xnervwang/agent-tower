@@ -7,8 +7,9 @@
  * The conversation host (src/agent-host/): its event ring, leases and handshake; a host with the fake engine of
  * test/fake-host-engine.js and windows that reach it through remote.js, in temporary folders: a conversation started,
  * answered, left with a permission request open while no window shows it, caught up after its connection drops, closed
- * when idle only once nothing is pending, the host stopped and a second one refused; the runner holding a program; and
- * a copy installed by install.js started apart from this process with launch.js, driving the chat's fake backend.
+ * when idle only once nothing is pending, the host stopped and a second one refused; the runner holding a program; a
+ * host that a stand-in extension host starts with launch.js going on after the stand-in server that forked it exits;
+ * and a copy installed by install.js started apart from this process with launch.js, driving the chat's fake backend.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -398,6 +399,40 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       "apart from the window: detached, which on Windows keeps it out of the job that ends the extension host's own children with it, with no window and no input, and not waited for");
     eq([o.env && o.env.PATH, o.env && o.env.VSCODE_PID, o.env && o.env.ELECTRON_RUN_AS_NODE], ['the-path', undefined, '1'],
       "with the window's environment less the extension host's own variables, and what its Node needs");
+  }
+
+  /* ── The host outlives the server whose extension host started it ── */
+  {
+    /* A stand-in of VS Code's server forks a stand-in extension host, as the server does, and exits once that one has
+       started a stand-in host through launch(). On Windows the fork is in the Job Object libuv ends the server's
+       children with, so the server's exit ends the extension host there. */
+    const { processAlive } = H('files.js');
+    const td = dirs(tmp('launch-tree'));
+    fs.mkdirSync(td.base, { recursive: true });
+    const hostJs = path.join(td.base, 'stand-in-host.js');
+    const extJs = path.join(td.base, 'stand-in-extension-host.js');
+    const serverJs = path.join(td.base, 'stand-in-server.js');
+    const pidsJson = path.join(td.base, 'pids.json');
+    fs.writeFileSync(hostJs, 'setInterval(() => {}, 1000);\n');
+    fs.writeFileSync(extJs, `
+      const { launch } = require(${JSON.stringify(path.join(root, 'src', 'agent-host', 'launch.js'))});
+      const { dirs } = require(${JSON.stringify(path.join(root, 'src', 'agent-host', 'dirs.js'))});
+      const host = launch({ main: ${JSON.stringify(hostJs)}, d: dirs(${JSON.stringify(td.base)}), node: { command: process.execPath, env: {} } });
+      process.send({ host, ext: process.pid });
+      setInterval(() => {}, 1000);\n`);
+    fs.writeFileSync(serverJs, `
+      const c = require('child_process').fork(${JSON.stringify(extJs)}, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      c.on('message', (m) => { require('fs').writeFileSync(${JSON.stringify(pidsJson)}, JSON.stringify(m)); process.exit(0); });\n`);
+    const server = cp.spawnSync(process.execPath, [serverJs], { stdio: 'ignore', timeout: 20000 });
+    let p = {};
+    try { p = JSON.parse(fs.readFileSync(pidsJson, 'utf8')); } catch (_) { p = {}; }
+    if (process.platform === 'win32') {
+      await until(() => !processAlive(p.ext), 5000);
+      eq(processAlive(p.ext), false, "on Windows the server's exit ends the extension host it forked, as VS Code's does");
+    }
+    await wait(500);
+    eq([server.status, p.host > 0, processAlive(p.host)], [0, true, true], 'the host the extension host started goes on after the server that started the extension host has exited');
+    for (const pid of [p.ext, p.host]) if (pid > 0) { try { process.kill(pid); } catch (_) { /* gone */ } }
   }
 
   /* ── The runner ── */
