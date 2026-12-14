@@ -504,6 +504,18 @@
         "title": "Deny",
         "category": "Agent Tower",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.chat.reviewSessionChanges",
+        "title": "Review Session Changes",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.refreshSessionChanges",
+        "title": "Show Latest Changes",
+        "category": "Agent Tower",
+        "icon": "$(refresh)",
+        "enablement": "resource in agentTower.chat.oldChangesTabs"
       }
     ],
     "viewsContainers": {
@@ -831,6 +843,14 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.reviewSessionChanges",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.refreshSessionChanges",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.newConversation",
           "when": "isWorkspaceTrusted"
         },
@@ -1042,6 +1062,11 @@
           "command": "agentTower.chat.diffDeny",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
           "group": "navigation@3"
+        },
+        {
+          "command": "agentTower.chat.refreshSessionChanges",
+          "when": "resource in agentTower.chat.changesTabs",
+          "group": "navigation@-30"
         },
         {
           "command": "agentTower.chat.renameConversation",

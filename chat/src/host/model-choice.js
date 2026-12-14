@@ -125,13 +125,15 @@ function withModelChoice(inner, deps) {
      its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, Persistent mode, stopping every command it left running, and the actions automatic review denied and
-     approving one for a retry. Absent when the engine's conversation has none. */
+     approving one for a retry; Claude Code's session changes, prompt cache, Status, Sandbox and Skills dialogs and auto
+     mode's offer and cards (src/engines/claude/extras.js). Absent when the engine's conversation has none. */
   /* A Claude Code conversation's program, started before the first message (its start()). */
   if ((inner.engine || '') === 'claude' && typeof inner.start === 'function') facade.startProgram = () => inner.start();
   for (const name of ['info', 'compact', 'stopBackground', 'policy', 'implementPlan', 'forkThrough', 'goal', 'onGoal', 'detached',
     'stopDetached', 'removeWakeup', 'subagents', 'workLeft', 'queued', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
     'setGoal', 'pauseGoal', 'resumeGoal', 'clearGoal', 'parent', 'readOnly', 'usePersistent', 'stopAllBackground', 'deniedReviews',
-    'approveDenied']) {
+    'approveDenied', 'sessionChanges', 'readSessionChanges', 'sessionChangeText', 'promptCache', 'statusInfo', 'sandboxInfo', 'skillsInfo',
+    'autoMode', 'answerAutoDefault', 'respondDialog']) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   }
   return facade;

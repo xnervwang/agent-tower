@@ -348,7 +348,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(PAGE, /P\.keysAnswer\(document\.activeElement, input, performance\.now\(\) - typedAt, !!menu\)\) \{\n\s*const entry = openPermission\(\);/, 'the number keys');
   assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
   const note = /function noteAsks\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
+  assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question' \|\| e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
   assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}, 100\);/,
     'a moment later, and not out of another text field, an open list or box, or a page without the focus');

@@ -190,5 +190,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Allow Once** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Allow in This Project** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
 | **Deny** | no | The title bar of the diff a permission request opens | [Chat pages](chat.md#commands) |
+| **Review Session Changes** | yes | | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
+| **Show Latest Changes** | no | The title bar of a Claude Code conversation's changes | [Chat pages](chat.md#what-a-claude-code-conversation-shows) |
 
 You see the commands marked "yes" whose rows link to [Chat pages](chat.md#commands) in the Command Palette only in a trusted workspace, with `Agent Tower: ` before each title. It lists the other commands marked "yes" in every window, with or without an extension that uses Agent Tower.

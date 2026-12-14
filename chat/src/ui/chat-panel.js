@@ -497,6 +497,9 @@ class ChatPanel {
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
        takes, and the mentions a message carries. */
     this.codexComposer = opts.codexComposer && typeof opts.codexComposer.onMessage === 'function' ? opts.codexComposer : null;
+    /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
+       (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
+    this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -619,6 +622,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
+<link rel="stylesheet" href="${media('claude-extras.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -677,6 +681,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 <script src="${media('codex-timeline.js')}"></script>
+<script src="${media('claude-extras.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -727,6 +732,9 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
+      try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
+    }
     /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it. A paused one is not asked
        about, here or when the page opens: Codex's panel leaves it paused, with Resume on its bar. */
     if (ev && ev.type === 'goal') {
@@ -1879,6 +1887,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
+        if (this.claudeExtras) this.claudeExtras.onMessage(msg);
         break;
     }
   }
