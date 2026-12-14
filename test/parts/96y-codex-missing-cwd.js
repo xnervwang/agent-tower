@@ -84,6 +84,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
+  await section('the list gives the folder a conversation went on in', async () => {
+    const { cur, from } = places('cwd-list');
+    const { engine } = engineOf('cwd-list-engine', { [ID(7)]: from }, { FAKE_CODEX_LIST_RECORDED: '1' });
+    try {
+      const row = async () => (await engine.listSessions()).find((r) => r.id === ID(7)) || {};
+      eq((await row()).cwd, from, 'before it is opened, Codex\'s list has the folder it was recorded in');
+      const conv = await engine.session(ID(7), { folders: [cur] });
+      eq((await row()).cwd, cur, 'once it goes on in the window\'s folder, its row says so, though Codex\'s list still has the old one');
+      conv.dispose();
+      eq((await row()).cwd, cur, 'and after it is closed, read from Codex\'s thread/read');
+    } finally { await engine.dispose(); }
+  });
+
   await section('opened in a Codex that lacks thread/settings/update', async () => {
     const { cur, from } = places('cwd-old');
     const { engine, sent } = engineOf('cwd-old-engine', { [ID(2)]: from }, { FAKE_CODEX_NO_CWD_SETTINGS: '1' });
