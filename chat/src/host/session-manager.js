@@ -10,9 +10,9 @@
  * titles and times. A lock (src/host/locks.js), when given, keeps a conversation to one window: each window runs its
  * own OpenCode process, and two of them driving one session would talk over each other.
  *
- * Messages from another conversation, and the notices and hand-offs a supervisor gets (src/notices.js), are not the
- * user's: each leaves lastUserAt alone, and a turn that had such a message and none from the user ends with
- * lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or with Claude Code's
+ * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
+ * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
+ * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or with Claude Code's
  * message that a background task ended, counts as the user's. A message that comes before its turnStart, as Codex
  * sends it, counts in that turn.
  */
@@ -27,6 +27,8 @@ const OWN_KINDS = new Set(['detached', 'worker', 'session']);
 /* How many ended claude --bg sessions and background subagents with a report a conversation keeps for its map. */
 const MAX_ENDED = 20;
 const MAX_TEXT = 4000;
+/* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
+const WAKEUP_HEAD = '[Wake-up set in this conversation:';
 
 const validId = (id) => typeof id === 'string' && SESSION_ID.test(id);
 const text = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -235,7 +237,9 @@ function createSessionManager(deps) {
         /* Claude Code's word to the model that a background task ended: the turn it starts stays the user's. */
         if (taskNoticeOf(ev.text)) { e.lastActiveAt = at; break; }
         const peer = senderOf(ev.text);
-        const notice = !peer && !supervisorOf(ev.text) && isNotice(ev.text);
+        /* A wake-up's message is its timer's: the turn it starts is nobody's, as one a notice starts (Codex Plus). */
+        const woke = typeof ev.text === 'string' && ev.text.startsWith(WAKEUP_HEAD);
+        const notice = !peer && (woke || (!supervisorOf(ev.text) && isNotice(ev.text)));
         if (peer || notice) e.turnPeer = true;
         else { e.lastUserAt = at; e.turnUser = true; }
         e.lastActiveAt = at;
