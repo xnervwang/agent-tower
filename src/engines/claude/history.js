@@ -144,6 +144,16 @@ function baseModel(m) {
   return String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?(?=claude-)/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/@.*$/, '');
 }
 
+/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, as Claude Code Plus
+   names a reply's model: the program writes no mark in the names it records or reports (on Bedrock the long context
+   is a request header), so whether a reply came from the 1M model is a fact about the pick. Another model stays as it
+   is. */
+function withMillionMark(m, pick) {
+  const name = String(m || ''), p = String(pick || '');
+  if (!/\[1m\]$/i.test(p) || /\[1m\]$/i.test(name) || !baseModel(name) || baseModel(name) !== baseModel(p)) return name;
+  return `${name}[1m]`;
+}
+
 /* A model call's tokens, priced in input tokens. */
 function weightOf(u) {
   if (!u || typeof u !== 'object') return 0;
@@ -884,5 +894,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, activeBranch, costSoFar, originOf, shownText, imagesOf, baseModel, withMillionMark, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

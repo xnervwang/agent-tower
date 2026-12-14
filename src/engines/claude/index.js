@@ -38,8 +38,13 @@
  * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
  * the one it began in, whichever of them exists: `claude --resume` finds a transcript by its id in any project folder.
  *
- * The replay (history.js) gives each turn's context share. A turn run here reports the context window of its model,
- * which is kept in the engine's storage folder by model; a replayed turn of that model gets it.
+ * The replay (history.js) gives each turn's context share. The context window of a model is kept in the engine's
+ * storage folder by model, as the program reports it: with each turn run here, and in its get_usage answer, which has
+ * the window of each model the session used and which Claude Code's extension asks for as the program starts and after
+ * each turn (account.js asks for it the same way), so that a conversation run elsewhere has its models' windows once its
+ * program has started here. A replayed turn of that model gets it, and one of a model named with the [1m] mark, the
+ * pick's included (conversation.js), a million; a conversation whose newest reply had none gets it once it is known
+ * (conversation.js windowsChanged).
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
@@ -117,6 +122,8 @@ const replyFigures = require('./reply-figures');
 const LIST_MAX = 200;
 const MODELS_FILE = 'claude-models.json';
 const WINDOWS_FILE = 'claude-windows.json';
+/* The window of a model named with the [1m] mark. */
+const WINDOW_LONG = 1000000;
 const ALIASES = Object.freeze([
   { value: 'default', displayName: 'Default', description: 'The model the program picks', supportsEffort: true },
   { value: 'opus', displayName: 'Opus', supportsEffort: true },
@@ -166,7 +173,8 @@ function createEngine(ctx = {}) {
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
   const followers = new Map();
   /* The engine's part of Account & usage (account.js). */
-  const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []) });
+  const account =createAccount({ channels, env, extraRows: (id) => (followers.has(id) ? followers.get(id).rows() : []),
+    onReport: (conv, session) => learnWindows(session.model_usage) });
   /* The editor's tools the programs get, answered by a window (ide-tools.js). */
   const editor = createEditorTools({ log });
   /* The Python environments the windows found for their folders (python-env.js). */
@@ -233,31 +241,42 @@ function createEngine(ctx = {}) {
     try { const d = JSON.parse(fs.readFileSync(windowsFile, 'utf8')); windows = d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch (_) { windows = {}; }
     return windows;
   };
+  /* True when that changes what is kept. */
   const keepWindow = (model, size) => {
     const base = baseModel(model);
-    if (!windowsFile || !base || !(size > 0) || readWindows()[base] === size) return;
+    if (!windowsFile || !base || !(size > 0) || readWindows()[base] === size) return false;
     windows = { ...readWindows(), [base]: size };
     try {
       fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
       writeAtomic(windowsFile, JSON.stringify(windows));
     } catch (e) { log(`the context windows could not be kept: ${e.message}`); }
+    return true;
   };
-  /* A reply's figures handed over from a replay with no window, with the one kept for its model, as withWindows() gives
-     it to the usage event the page shows. */
+  /* Each conversation open here that showed its newest reply's context with no window gets it once it is known. */
+  const windowsLearned = () => {
+    for (const c of open.values()) { try { if (typeof c.windowsChanged === 'function') c.windowsChanged(); } catch (_) { /* its next replay has it */ } }
+  };
+  /* A reply's figures handed over from a replay with no window, with the one kept for its model, as windowFor() gives
+     it to the usage event the page shows; a window taken from the [1m] mark of the pick is not kept, as Claude Code
+     Plus keeps no share of a window it did not have reported. */
   const withWindow = (f) => {
     if (!f || f.contextWindow > 0 || !f.model) return f;
     const w = Number(readWindows()[baseModel(f.model)]);
     return w > 0 ? { ...f, contextWindow: w } : f;
   };
-  /* The replay's usage events without a context window get the one kept for the model of their turn. */
-  const withWindows = (events) => {
-    if (!Array.isArray(events)) return events;
-    let model = '';
-    for (const ev of events) {
-      if (ev && ev.type === 'turnStart') model = typeof ev.modelId === 'string' ? ev.modelId.replace(`${PROVIDER}/`, '') : '';
-      if (ev && ev.type === 'usage' && !ev.contextWindow && model) { const w = Number(readWindows()[baseModel(model)]); if (w > 0) ev.contextWindow = w; }
-    }
-    return events;
+  /* The context window of a replayed turn's model: a million for one named with the [1m] mark, else the one kept for
+     it, else 0. */
+  const windowFor = (model) => {
+    if (/\[1m\]$/i.test(String(model || ''))) return WINDOW_LONG;
+    const w = Number(readWindows()[baseModel(model)]);
+    return w > 0 ? w : 0;
+  };
+  /* Keeps the windows of the models a program's get_usage answer names (its session's model_usage). */
+  const learnWindows = (usage) => {
+    if (!usage || typeof usage !== 'object') return;
+    let changed = false;
+    for (const [name, u] of Object.entries(usage)) if (u && typeof u === 'object' && keepWindow(name, Number(u.contextWindow) || 0)) changed = true;
+    if (changed) windowsLearned();
   };
 
   const program = async () => {
@@ -302,6 +321,7 @@ function createEngine(ctx = {}) {
       onMode: (m) => { if (choices.get(c.id).mode) choices.set(c.id, { mode: m }); },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
       figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f)) },
+      windowOf: windowFor,
     });
     open.set(c.id, c);
     extras.attach(c, { transcript: () => fileOf(c.id, c.cwd) });
@@ -316,7 +336,7 @@ function createEngine(ctx = {}) {
     Object.defineProperty(c, 'lastUserAt', { get: () => typedAt.get(c) || 0, set: (v) => { sentAt = Math.max(sentAt, Number(v) || 0); }, enumerable: true, configurable: true });
     Object.defineProperty(c, 'lastActiveAt', { get: () => Math.max(since, sentAt, Number(c.lastReplyAt) || 0), enumerable: true, configurable: true });
     /* What is chosen for the conversation is kept for its next start. */
-    const setModel = c.setModel, setOption = c.setOption, history = c.history, reload = c.reload, info = c.info, options = c.options, send = c.send;
+    const setModel = c.setModel, setOption = c.setOption, info = c.info, options = c.options, send = c.send;
     /* A new conversation is named after its first message, as conversation.js names it, before its program starts: its
        words, without the line that names a supervisor or a conversation that sent it (sessions.js wordsOf). */
     c.send = (text, extra) => {
@@ -345,8 +365,6 @@ function createEngine(ctx = {}) {
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames])];
-    c.history = async (...a) => withWindows(await history(...a));
-    c.reload = async (...a) => withWindows(await reload(...a));
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -356,13 +374,17 @@ function createEngine(ctx = {}) {
   };
   /* The engine's listeners on a conversation, and Account & usage's: `first` while no turn has started in it yet. */
   const attach = (c, first) => {
-    /* The context window a turn reports is its model's, which the program names in its answer to initialize. */
+    /* The context window a turn reports is its model's, which the program names in its answer to initialize; a usage
+       event outside any turn is a replayed one's (conversation.js windowsChanged). */
+    let inTurn = c.status === 'working';
     c.on((ev) => {
-      if (ev.type !== 'usage' || !(ev.contextWindow > 0)) return;
+      if (ev.type === 'turnStart') inTurn = true;
+      else if (ev.type === 'turnEnd') inTurn = false;
+      if (ev.type !== 'usage' || !inTurn || !(ev.contextWindow > 0)) return;
       const chosen = modelName(c.getModel());
       const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
       const m = info && Array.isArray(info.models) ? info.models.find((x) => x && x.value === chosen) : null;
-      keepWindow((m && m.resolvedModel) || chosen, ev.contextWindow);
+      if (keepWindow((m && m.resolvedModel) || chosen, ev.contextWindow)) windowsLearned();
     });
     let noted = false;
     c.on((ev) => { if (ev.type === 'title') { const kept = [...summaries.keys()].find((f) => f.endsWith(`${c.id}.jsonl`)); if (kept) summaries.delete(kept); } });

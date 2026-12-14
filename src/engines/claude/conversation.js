@@ -87,8 +87,12 @@
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
  *
->>>>NEW
-
+ * A turn names the model the program runs it on, and a replayed turn the model its replies name, either with the [1m]
+ * mark of the model the conversation runs on when it is that model (history.js withMillionMark): the one chosen here,
+ * else the one the program says it applies, else the one Claude Code's settings start it with. A replayed turn's usage
+ * event without a context window gets the one `windowOf` gives for its model; when the newest one still has none and
+ * the engine learns that window later (windowsChanged()), a usage event outside any turn gives it.
+ *
  * As a turn run here ends, the figures under its reply go to `figures` (keepFigure()): the uuid of the turn's last reply,
  * the context and window its usage reports, what the turn cost, and the conversation's cost so far, which is what the
  * transcript had when the program started and what each turn here cost since, as a page adds them up. The history is
@@ -114,6 +118,7 @@ const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
+const { withMillionMark } = require('./history');
 
 const INIT_TIMEOUT_MS = 60000;
 /* How many times a new conversation asks the program for a title, and how long the program has to answer. */
@@ -308,6 +313,19 @@ function settingsMode(cwd, home) {
   return '';
 }
 
+/* The model Claude Code starts a conversation in folder `cwd` with when none is passed: ANTHROPIC_MODEL in `env`, else
+   the `model` of the settings settingsMode() reads, in its order; '' when none names one. */
+function settingsModel(cwd, home, env = {}) {
+  if (typeof env.ANTHROPIC_MODEL === 'string' && env.ANTHROPIC_MODEL.trim()) return env.ANTHROPIC_MODEL.trim();
+  const files = [cwd && path.join(cwd, '.claude', 'settings.local.json'), cwd && path.join(cwd, '.claude', 'settings.json'), home && path.join(home, 'settings.json')];
+  for (const file of files.filter(Boolean)) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { continue; }
+    if (d && typeof d === 'object' && typeof d.model === 'string' && d.model.trim()) return d.model.trim();
+  }
+  return '';
+}
+
 /* The work plan plugin's count of its notes in a transcript (chat/src/claude-workplan/injections.js planCategory), read
    when the context is asked for. A copy of the engine that does not carry that file adds no category for it. */
 const planCounter = () => require('../../../chat/src/claude-workplan/injections').planCategory;
@@ -378,6 +396,8 @@ function contextOf(u) {
  *                    `file`, a category contextUsage() adds; else planCounter()'s, when that file is there
  *   figures          optional: { of(), keep(f) } of reply-figures.js for the conversation: of() gives the replies kept,
  *                    a Map by uuid, and keep(f) keeps one, { id, contextUsed, contextWindow, costUsd, turnCostUsd }
+ *   windowOf(model)  optional: the context window of `model` the engine knows, 0 when it knows none; it fills the
+ *                    replayed usage events that have none
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
@@ -457,6 +477,44 @@ function createConversation(opts) {
   /* The figures of each reply (opts.figures): the replies kept, and keeping one. */
   const keptFigures = () => { try { return opts.figures && typeof opts.figures.of === 'function' ? opts.figures.of() : null; } catch (_) { return null; } };
   const keepFigure = (f) => { try { if (opts.figures && typeof opts.figures.keep === 'function') opts.figures.keep(f); } catch (_) { /* not kept */ } };
+  /* The model the conversation runs on, as its name carries the [1m] mark: the one chosen here, else the one the
+     program applies, else the one its settings start it with (a folder Claude Code does not trust has its own unread). */
+  const pickNow = () => {
+    if (model) return model;
+    if (appliedName) return appliedName;
+    let projectOk = true;
+    try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
+    return settingsModel(projectOk ? cwd : '', sessions.homeOf(here()), here());
+  };
+  /* A turnStart's model with the [1m] mark of `pick`, pickNow() unless given, when it is that model. */
+  const markModel = (ev, pick) => {
+    if (!ev || ev.type !== 'turnStart' || typeof ev.modelId !== 'string' || !ev.modelId) return ev;
+    const name = modelName(ev.modelId);
+    const marked = withMillionMark(name, modelName(pick === undefined ? pickNow() : pick));
+    if (marked !== name) ev.modelId = `${PROVIDER}/${marked}`;
+    return ev;
+  };
+  const windowOf = (m) => { try { return typeof opts.windowOf === 'function' ? Number(opts.windowOf(m)) || 0 : 0; } catch (_) { return 0; } };
+  /* The newest replayed turn that shows its context with no window: { model, contextUsed }, until a turn begins. */
+  let unwindowed = null;
+  /* Replayed events with their turns' models marked and their usage events given the windows windowOf() knows; with
+     `whole`, the replay of the conversation up to now, whose newest context with no window is kept in `unwindowed`. */
+  const ownReplay = (events, whole) => {
+    if (!Array.isArray(events)) return events;
+    let turnModel = '', last = null;
+    const pick = pickNow();
+    for (const ev of events) {
+      if (!ev) continue;
+      if (ev.type === 'turnStart') { markModel(ev, pick); turnModel = modelName(ev.modelId || ''); last = null; }
+      else if (ev.type === 'turnEnd') turnModel = '';
+      else if (ev.type === 'usage' && turnModel) {
+        if (!(ev.contextWindow > 0)) { const w = windowOf(turnModel); if (w > 0) ev.contextWindow = w; }
+        if (ev.contextUsed > 0) last = { model: turnModel, contextUsed: ev.contextUsed, contextWindow: ev.contextWindow || 0 };
+      }
+    }
+    if (whole) unwindowed = last && !last.contextWindow ? { model: last.model, contextUsed: last.contextUsed } : null;
+    return events;
+  };
   /* The reply of the turn the program runs: the mapper's id of that turn and the uuids of its last main assistant
      message, one of the <synthetic> model apart; and the conversation's cost so far, as a page adds it up. */
   let reply = { turn: '', id: '', synthetic: '' };
@@ -539,6 +597,7 @@ function createConversation(opts) {
 
   const emit = (ev) => {
     if (!ev) return;
+    if (ev.type === 'turnStart') { markModel(ev); unwindowed = null; }
     if (ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
     if (ev.type === 'turnEnd') { noteKnown(); if (modelCommand) { modelCommand = false; afterModelCommand(); } }
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
@@ -1325,6 +1384,7 @@ function createConversation(opts) {
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
     const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepFigure } : {}) };
     return Promise.resolve(file ? sessions.historyOf(file, { ...(opts || {}), ...ends(), ...kept }) : []).then((events) => {
+      ownReplay(events, whole && !current);
       if (whole && file) {
         if (size >= 0) known = Math.max(known, size);
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
@@ -1396,12 +1456,15 @@ function createConversation(opts) {
         && added.has(String(ev.turnId).replace(/^turn-/, '')));
       if (from < 0) return 0;
       let turns = 0;
-      for (const ev of list.slice(from)) {
+      const given = ownReplay(list.slice(from), false);
+      for (const ev of given) {
         if (ev && ev.type === 'turnStart') turns++;
         if (ev && ev.type === 'userMessage' && !ev.synthetic && ev.at) conv.lastUserAt = Math.max(conv.lastUserAt, ev.at);
         if (ev && ev.type === 'turnEnd' && ev.at) conv.lastReplyAt = Math.max(conv.lastReplyAt, ev.at);
         if (ev && ev.type !== 'earlierHistory') emit(ev);
       }
+      /* Its turns are the newest now: whether the last of them shows its context with no window. */
+      if (!current) ownReplay(given, true);
       /* A turn the other process did not finish, killed in the middle, ends here as stopped. */
       if (current && current.sent && !inbox.size) emit({ type: 'turnEnd', turnId: current.turnId, reason: 'aborted', at: now() });
       return turns;
@@ -1518,6 +1581,16 @@ function createConversation(opts) {
   conv.reuse = () => { disposed = false; };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
+  /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
+     turn that showed its context with no window has it now, in a usage event outside any turn. */
+  conv.windowsChanged = () => {
+    if (!unwindowed || current) return;
+    const w = windowOf(unwindowed.model);
+    if (!(w > 0)) return;
+    const u = unwindowed;
+    unwindowed = null;
+    emit({ type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: u.contextUsed, contextWindow: w });
+  };
   /* The program's get_usage answer: under `session`, the session's cost (total_cost_usd), time in API calls and in all
      (total_api_duration_ms, total_duration_ms), lines added and removed, and each model's figures (model_usage); null
      when no process runs or it does not answer. */
@@ -1615,4 +1688,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
