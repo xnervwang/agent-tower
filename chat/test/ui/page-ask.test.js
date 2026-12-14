@@ -74,5 +74,12 @@ test('a Claude Code conversation without a title is "Claude Code" on its tab', (
 });
 
 test('a Claude Code fork is named after the conversation, with " (fork)"', () => {
-  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(f\.id, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+  assert.match(HOST, /const from = backend\.engineOf\(id\) === 'claude' && [^\n]* \? plainTitle\(titleOf\(id\)\) : '';\n\s*if \(from\) await renameConversation\(f\.id, \/ \\\(fork\\\)\$\/\.test\(from\) \? from : `\$\{from\} \(fork\)`\)/);
+});
+
+test('a Claude Code fork from the first message is a new conversation, left untitled as the panel leaves it', () => {
+  const fork = /async function forkFromMessage\(id, target, chat = null\) \{([\s\S]*?)\n  \}\n/.exec(HOST)[1];
+  assert.match(fork, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
+    'no " (fork)" name for the copy made from before the first message');
+  assert.ok(fork.indexOf('firstMessage(id, mid, target)') < fork.indexOf('renameConversation('), 'decided before the copy is named');
 });

@@ -1143,8 +1143,10 @@ function start(context, log, gate, channel, core) {
     if (f.cwd) folders.set(f.id, f.cwd);
     if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}${target.code === true ? ', its files put back' : ''}`);
-    /* A Claude Code copy is named as the Claude Code panel names it, the conversation's title and " (fork)". */
-    const from = backend.engineOf(id) === 'claude' ? plainTitle(titleOf(id)) : '';
+    /* A Claude Code copy is named as the Claude Code panel names it, the conversation's title and " (fork)". From the
+       first message the panel starts a new conversation instead, untitled ("Claude Code" on its tab), so that one is
+       left unnamed. */
+    const from = backend.engineOf(id) === 'claude' && !(await firstMessage(id, mid, target)) ? plainTitle(titleOf(id)) : '';
     if (from) await renameConversation(f.id, / \(fork\)$/.test(from) ? from : `${from} (fork)`).catch((e) => log(`naming the fork ${f.id}: ${(e && e.message) || e}`));
     const opened = await openSession(f.id);
     const skipped = target.code === true && f.codeRewind && typeof f.codeRewind === 'object' ? f.codeRewind : null;
