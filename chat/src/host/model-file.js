@@ -23,6 +23,12 @@
  * `change` is the latest change a supervisor asked for. It stays while the model and effort are the ones it set and
  * goes once the user picks others. A change made while no window showed the conversation also has `told: false` until
  * the window that next shows the conversation has told the user.
+ * A change made here that sets an effort is the model and effort the conversation's next message uses, which the
+ * conversation may report only later: a turn that runs keeps the old model's efforts until it ends, and one run in the
+ * conversation host reports each of the change's steps as it gets there. Until the conversation reports them, the file
+ * keeps saying that, with the change, as Codex's own extension keeps the settings it set for a conversation until Codex
+ * reports others. What it reports counts as the user's own pick, and the change goes, once it reported the change's
+ * model and effort before, once a turn has started since, or when it names a model the change neither set nor left.
  *
  * Written when a conversation opens here, when its model or effort changes and when a turn ends, through a temporary
  * file, and only when something other than writtenAt differs. Deleting the conversation deletes it (src/workplan
@@ -94,6 +100,10 @@ const body = (rec) => JSON.stringify(Object.assign({}, rec, { writtenAt: 0 }));
  */
 function createModelFiles(deps) {
   const now = deps.now || Date.now;
+  /* What a supervisor's change made here set for each conversation's next message, when it set an effort: { model,
+     effort, from, change, reported, started }, `reported` once the conversation has reported them, `started` once a
+     turn has started since. */
+  const nexts = new Map();
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const models = (current) => { try { return deps.models(current) || []; } catch (_) { return []; } };
   const asOf = (id) => {
@@ -164,7 +174,20 @@ function createModelFiles(deps) {
   /* Writes the file of conversation `id`, open here as `conv`. With `change` (an object, or null for none) the file
      records that change; `over` replaces fields of what the conversation reports now. */
   function write(id, conv, change, over) {
-    const rec = recordOf(id, Object.assign(currentOf(conv), over || null), change);
+    const cur = Object.assign(currentOf(conv), over || null);
+    let kept = change;
+    const next = nexts.get(id);
+    if (change !== undefined) {
+      const set = !!over && typeof over.effort === 'string' && !!over.effort;
+      if (change && typeof change === 'object' && set) nexts.set(id, { model: cur.model, effort: cur.effort, from: change.from || {}, change, reported: false, started: false });
+      else nexts.delete(id);
+    } else if (next) {
+      const from = next.from || {};
+      if (cur.model === next.model && cur.effort === next.effort) { next.reported = true; kept = next.change; }
+      else if (next.reported || next.started || (cur.model !== next.model && cur.model !== from.model)) nexts.delete(id);
+      else { cur.model = next.model; cur.effort = next.effort; kept = next.change; }
+    }
+    const rec = recordOf(id, cur, kept);
     if (rec.change && rec.change.told === false) {
       const { told, ...rest } = rec.change;
       rec.change = rest;
@@ -195,12 +218,15 @@ function createModelFiles(deps) {
     let off = null;
     try {
       off = conv && typeof conv.on === 'function' ? conv.on((ev) => {
+        /* The next message has gone: what the conversation reports from now on is what it uses. */
+        if (ev && ev.type === 'turnStart' && nexts.has(id)) nexts.get(id).started = true;
         if (ev && (ev.type === 'ui.model' || ev.type === 'options' || ev.type === 'turnEnd')) soon();
       }) : null;
     } catch (_) { off = null; }
     write(id, conv);
     return () => {
       if (due) { clearTimeout(due); due = null; }
+      nexts.delete(id);
       try { if (typeof off === 'function') off(); else if (off && off.dispose) off.dispose(); } catch (_) { /* gone */ }
     };
   }

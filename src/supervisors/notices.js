@@ -22,7 +22,11 @@
  *              lead only, once per stop
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
- * away. A conversation first seen on a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
+ * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
+ * later than the last pass that counted the conversation working or running background work, for one that does not
+ * work now, says it ran, and counts as that turn's end, as Codex's own extension tells of each turn's end
+ * (turn/completed) whenever it came. A conversation first seen on
+ * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
  * place sends its notices. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
@@ -30,9 +34,10 @@
  *
  * deps:
  *   dir                the folder of the supervisors' table
- *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, plan, open }],
- *                      `activity` one of working, background, waiting, stopped; `plan` the plan file, `open` whether a
- *                      window shows the conversation
+ *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, endedAt, plan, open }],
+ *                      `activity` one of working, background, waiting, stopped; `endedAt` when its latest turn ended as
+ *                      far as this place knows, 0 when it does not; `plan` the plan file, `open` whether a window shows
+ *                      the conversation
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
@@ -125,6 +130,10 @@ function create(deps) {
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
   const states = new Map(), leftAt = new Map(), stoppedAt = new Map();
   const pending = new Map(), sentAt = new Map(), told = new Map();
+  /* Each conversation's endedAt as the last pass had it, and when a pass last counted it working or running background
+     work. */
+  let endedSeen = new Map();
+  const busyAt = new Map();
   let first = true;
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
@@ -153,20 +162,32 @@ function create(deps) {
     try { writeAtomic(path.join(deps.dir, GIVEN_FILE), JSON.stringify(given) + '\n'); } catch (_) { /* given again */ }
   };
 
-  /* Each conversation's state, with a turn's end counted once it has held for STABLE_MS. */
+  /* Each conversation's state, with a turn's end counted once it has held for STABLE_MS. `ran` holds the conversations
+     whose turn started and ended since the last pass, which counted as working then. */
   const settled = (list, at) => {
-    const after = new Map();
+    const after = new Map(), ran = new Set(), ends = new Map();
     for (const c of list) {
-      const was = states.get(c.key);
+      let was = states.get(c.key);
       let state = c.running === false ? 'stopped' : c.activity;
+      const ended = Number(c.endedAt) || 0, before = endedSeen.get(c.key);
+      ends.set(c.key, Math.max(ended, before || 0));
+      /* A stop is timed from the turn's end: one that has not held for STABLE_MS yet keeps the conversation working until
+         the next pass. Background work left running counts at once, as it does after a turn seen working. */
+      if (was !== undefined && was !== 'working' && (state === 'stopped' || state === 'background') && before !== undefined && ended > before && ended > (busyAt.get(c.key) || 0)) {
+        if (state === 'background' || at - ended >= STABLE_MS) ran.add(c.key);
+        else { was = 'working'; leftAt.set(c.key, ended); }
+      }
       if (BUSY.has(was) && !BUSY.has(state) && state !== 'waiting') {
         if (!leftAt.has(c.key)) leftAt.set(c.key, at);
         if (at - leftAt.get(c.key) < STABLE_MS) state = was;
         else leftAt.delete(c.key);
       } else leftAt.delete(c.key);
       after.set(c.key, state);
+      if (BUSY.has(state)) busyAt.set(c.key, at);
     }
-    return after;
+    for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
+    endedSeen = ends;
+    return { after, ran };
   };
 
   /* One pass: works out what changed and sends the notices that are due. Resolves to the supervisors it sent to. */
@@ -176,7 +197,7 @@ function create(deps) {
     let list = [];
     try { list = (deps.sessions() || []).filter((c) => c && c.key); } catch (_) { list = []; }
     const byKey = new Map(list.map((c) => [c.key, c]));
-    const after = settled(list, at);
+    const { after, ran } = settled(list, at);
     const plans = new Map();
     const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
@@ -186,7 +207,7 @@ function create(deps) {
       const waited = plan(s).awaits;
       const out = [];
       for (const k of t[s].manages) {
-        const was = states.get(k), cur = after.get(k), c = byKey.get(k);
+        const was = ran.has(k) ? 'working' : states.get(k), cur = after.get(k), c = byKey.get(k);
         if (!c) continue;
         const lead = leadOf(k) === s;
         if (!first && was !== undefined && was !== cur) {

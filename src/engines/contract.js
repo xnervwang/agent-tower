@@ -450,7 +450,9 @@
  *                    carries `hookRuns`, the hook runs that finished in the turn in order: [{ id, eventName, source,
  *                    status: 'completed' | 'blocked' | 'failed' | 'stopped', statusMessage (null without one), entries:
  *                    [{ kind: 'warning' | 'stop' | 'feedback' | 'context' | 'error', text }], durationMs }]; a replayed one
- *                    has none, as Codex keeps no hook runs.
+ *                    has none, as Codex keeps no hook runs. A turn that ran names itself (`turnId`); the turnEnd a
+ *                    refused send resolves with has '', and only the first is a turn's end to the conversation host's
+ *                    supervisor notices (src/supervisors/turn-ends.js).
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -634,7 +636,10 @@
  *   runsUnasked      optional: true when the conversation runs tools without asking first (Claude Code's
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
- *                    to one that answers true or null goes into its message box unsent, for the user to send.
+ *                    to one that answers true or null goes into its message box unsent, for the user to send. A Codex
+ *                    conversation with no message yet (lastUserAt and lastReplyAt 0, no message among its events, title
+ *                    '' and not in Codex's list) takes no message from another conversation, as Codex keeps no thread
+ *                    of it yet (src/agent-host/codex-deliver.js unstarted).
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to

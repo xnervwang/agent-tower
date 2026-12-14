@@ -104,6 +104,7 @@ const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
+const codexDeliver = require('../../../src/agent-host/codex-deliver');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -455,6 +456,9 @@ function createEngineSource(agent, deps) {
     if (!trusted()) return { outcome: 'notReceived', reason: 'the workspace is not trusted' };
     if (!mine(sessionId) || !(await loaded(sessionId))) return { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
     const message = !!messages && isMessage(String(text));
+    /* A Codex conversation that has had no message yet takes none from another conversation, as Codex's own extension's new tab. */
+    const snap = message ? snapshotOf(sessionId) : null;
+    if (snap && codexDeliver.unstarted(agent.engine, snap, () => lastRows.some((r) => String(r.id) === sessionId))) return { outcome: 'notReceived', reason: codexDeliver.NOT_OPEN };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
     const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
