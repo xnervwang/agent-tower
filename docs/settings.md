@@ -134,6 +134,9 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | **Toggle Focus View** | yes, with a chat tab in front | Ctrl+Alt+F in a chat tab; the **Focus** button under the message box | [Chat pages](chat.md#commands) |
 | **Connect a Model Provider** | yes | `Connect a provider…` in a chat tab's model list | [Chat pages](chat.md#commands) |
 | **Sign In to Claude Code or Codex** | yes | | [Chat pages](chat.md#commands) |
+| **Codex Settings** | yes | `/settings` in a Codex conversation; **Settings** in Codex's part of Account & usage in the session list | [Chat pages](chat.md#commands) |
+| **Open Codex config.toml** | yes | **Open config.toml** in Codex Settings | [Chat pages](chat.md#commands) |
+| **Log Out of Codex** | yes | **Log out** in Codex's part of Account & usage, while Codex is signed in | [Chat pages](chat.md#commands) |
 | **Focus the Message Box** | yes | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in an editor | [Chat pages](chat.md#commands) |
 | **Back to the Editor** | no | Cmd+Esc (the Windows key with Esc, Super+Esc on Linux) in a chat tab | [Chat pages](chat.md#commands) |
 | **Insert @-Mention Reference** | yes, with an editor open | Alt+K in an editor | [Chat pages](chat.md#commands) |

@@ -93,6 +93,11 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | The context ring | The share of the window in use is written beside it. Hover over it for the window, where Codex compacts, and this conversation's tokens; click it to keep that box open, with **Compact now** in it. It is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
 | The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started |
 | The goal bar above the message box | The conversation's goal: `Pursuing goal`, `Paused goal`, `Goal stalled`, `Goal limited` or `Goal achieved`, its objective, and the time spent on it, or while a goal with a token budget runs, the tokens used of it. Its buttons clear, pause or resume the goal, and edit it, which asks for the objective with the current one filled in |
+| `$` in the message box | A list of the skills Codex has on, each with where it comes from: Built-in, From a plugin, Project or Local file. A skill you pick is written as `$<name>` and goes with the message |
+| **Plugins** in the **+** menu | The plugins Codex loads. Picking one writes `@<name>` and mentions the plugin in the message |
+| `/status` | The conversation's ID, the context left and the account's rate limits with their reset times, as Codex's `/status` shows them. Rate limits are only there with a ChatGPT sign-in |
+| `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. **Submit** asks once more, then sends the report and this conversation to OpenAI. **Save locally…** keeps the same report in a ZIP file and sends nothing |
+| `/settings`, `/mcp` | Open Codex Settings, and list Codex's MCP servers in an output channel |
 
 With `agentTower.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
@@ -189,12 +194,15 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from the models of every agent |
 | **Connect a Model Provider** | Runs OpenCode's sign-in, `opencode auth login`, in a terminal |
 | **Sign In to Claude Code or Codex** | [Sign in](#sign-in) |
+| **Codex Settings** | Opens Codex's own settings in a tab: config.toml, Codex instructions (AGENTS.md) and memories, MCP servers, hooks and plugins. A change is written to Codex's own configuration, so it also holds in Codex's panel and terminal |
+| **Open Codex config.toml** | Opens Codex's config.toml in the editor, creating it empty when it does not exist |
+| **Log Out of Codex** | Signs Codex out of its account after asking **Log out?** |
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
 | **Download Python for Work Plans** | Downloads Python from python.org for the work plans of OpenCode and Claude Code conversations |
 | **Look for Python Again for Work Plans** | Looks again for the Python that the work plans of OpenCode and Claude Code conversations run on, after you install one |
-| **Show MCP Servers** | Shows the output of `opencode mcp list` |
+| **Show MCP Servers** | Shows the output of `opencode mcp list`, or, when the chat tab in front is a Codex conversation, Codex's MCP servers and their state |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel |
 | **Stop Background Conversations** | Stops the conversations running in the background, after asking: [Conversations in the background](#conversations-in-the-background) |
 | **Restart Background Host** | Restarts the background process with the newest Agent Tower installed, while OpenCode keeps running: [Conversations in the background](#conversations-in-the-background) |

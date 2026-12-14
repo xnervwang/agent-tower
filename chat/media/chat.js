@@ -1107,8 +1107,14 @@
   const selections = [];
   let picked = [];
   let attSeq = 0;
-  /* The open list under the input: { kind: 'slash' | 'at', items, index, token, loading? }. */
+  /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus', items, index, token, loading? }. */
   let menu = null;
+  /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
+     (codex-composer.js), drawn in the same list as / and @. */
+  const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote,
+    images: () => caps.images, attachImages: () => attachFile.click(),
+    refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } } }) : null;
+  if (CX) attachBtn.title = 'Add images and plugins';
   let fileSeq = 0;
   let fileTimer = 0;
   let noteTimer = 0;
@@ -5138,7 +5144,13 @@
     renderAttachments();
     input.focus();
   });
-  attachBtn.addEventListener('click', () => attachFile.click());
+  /* On a Codex page "+" opens its menu, as Codex's own page does: images, then the plugins to mention. */
+  attachBtn.addEventListener('mousedown', (e) => { if (CX) e.preventDefault(); });
+  attachBtn.addEventListener('click', () => {
+    if (!CX) { attachFile.click(); return; }
+    input.focus();
+    if (menu && menu.kind === 'plus') closeMenu(); else openPlus();
+  });
   attachFile.addEventListener('change', () => {
     [...(attachFile.files || [])].filter((f) => /^image\//.test(f.type)).forEach(addImageFile);
     attachFile.value = '';
@@ -5214,6 +5226,13 @@
 
   /* ---------- the / and @ lists ---------- */
 
+  function openPlus() {
+    const got = CX.plusMenu();
+    const index = menu && menu.kind === 'plus' ? Math.min(menu.index, Math.max(0, got.items.length - 1)) : 0;
+    menu = { kind: 'plus', items: got.items, index, token: { start: input.selectionStart, end: input.selectionEnd, query: '' }, loading: got.loading };
+    renderMenu();
+  }
+
   function closeMenu() {
     menu = null;
     clearTimeout(fileTimer);
@@ -5257,7 +5276,8 @@
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name. */
     const grouped = menu.kind === 'slash' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
-    menu.items.forEach((it, i) => {
+    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) rows.push(...CX.rows(menu));
+    else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
@@ -5295,6 +5315,16 @@
       renderMenu();
       return;
     }
+    const dollar = CX ? CX.dollarToken(text, caret) : null;
+    if (dollar) {
+      const got = CX.skillMenu(dollar);
+      if (!got.items.length && !got.loading && !got.error) { closeMenu(); return; }
+      const keep = menu && menu.kind === 'skill' && menu.items[menu.index];
+      const index = keep ? Math.max(0, got.items.findIndex((x) => x.name === keep.name)) : 0;
+      menu = { kind: 'skill', items: got.items, index, token: dollar, loading: got.loading, error: got.error };
+      renderMenu();
+      return;
+    }
     const at = caps.files ? C.atToken(text, caret) : null;
     if (at) {
       if (!menu || menu.kind !== 'at') menu = { kind: 'at', items: [], index: 0, token: at, loading: true };
@@ -5311,6 +5341,18 @@
   function accept(i) {
     const it = menu && menu.items[i];
     if (!it) return;
+    if (CX && (menu.kind === 'skill' || menu.kind === 'plus')) {
+      const put = CX.accept(menu, it, input.value);
+      closeMenu();
+      if (put) {
+        input.value = put.text;
+        input.setSelectionRange(put.caret, put.caret);
+        saveDraft();
+        paintSend();
+      }
+      input.focus();
+      return;
+    }
     let r;
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands)) {
@@ -5378,7 +5420,8 @@
   let marksKey = '';
   function paintMarks() {
     const text = input.value;
-    const ranges = picked.length ? C.mentionRanges(text, picked) : [];
+    const marked = CX ? [...picked, ...CX.marks()] : picked;
+    const ranges = marked.length ? C.mentionRanges(text, marked) : [];
     const key = ranges.length ? `${text}\n${ranges.map((r) => `${r.start}-${r.end}`).join(',')}` : '';
     if (key !== marksKey) {
       marksKey = key;
@@ -5441,6 +5484,8 @@
     if (ranges.length) msg.ranges = ranges;
     if (auto) msg.context = { kind: auto.kind, key: auto.key };
     if (selections.length) msg.selections = selections.map((s) => ({ path: s.path, name: s.name, text: s.text, startLine: s.startLine, endLine: s.endLine }));
+    const mentions = CX ? CX.take(text) : [];
+    if (mentions.length) msg.mentions = mentions;
     api.postMessage(msg);
     input.value = '';
     images.length = 0;
@@ -5841,6 +5886,7 @@
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
+    if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */

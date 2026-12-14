@@ -186,6 +186,7 @@ const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 /* How often the agent map asks an engine in the conversation host for its goal and wake-ups again, besides when they
    change. */
 const MAP_ASK_MS = 5000;
+const codexMentions = require('../host/codex-composer').mentionsOf;
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -405,6 +406,9 @@ class ChatPanel {
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
+    /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
+       takes, and the mentions a message carries. */
+    this.codexComposer = opts.codexComposer && typeof opts.codexComposer.onMessage === 'function' ? opts.codexComposer : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -508,6 +512,7 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce)}
 ${icons}<link rel="stylesheet" href="${media('chat.css')}">
+<link rel="stylesheet" href="${media('codex-composer.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}">
 <div id="middle">
@@ -559,6 +564,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('codex-composer.js')}"></script>
 <script src="${media('page-extras.js')}"></script>
 <script src="${media('goal-bar.js')}"></script>
 ${md}
@@ -1209,6 +1215,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     const out = {};
     if (images.length) out.images = images;
     if (files.length) out.files = files.slice(0, MAX_FILES);
+    const mentions = this.codexComposer ? codexMentions(msg.mentions) : [];
+    if (mentions.length) out.mentions = mentions;
     return out;
   }
 
@@ -1569,6 +1577,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       }
       default:
+        if (this.codexComposer) this.codexComposer.onMessage(msg);
         break;
     }
   }

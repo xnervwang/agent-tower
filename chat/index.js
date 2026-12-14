@@ -117,6 +117,8 @@ const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
+const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexCommands } = require('./src/host/codex-commands');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
@@ -634,6 +636,8 @@ function start(context, log, gate, channel, core) {
     /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
     const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
+    /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
+    const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -652,6 +656,10 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        if (cxComposer) {
+          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
+            { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
+        }
         return list;
       },
       runPageCommand: (name, text) => {
@@ -662,7 +670,9 @@ function start(context, log, gate, channel, core) {
         if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
-        if (name === 'mcp') return showMcp();
+        if (name === 'mcp') return showMcp(entry.id);
+        if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
+        if (cxComposer && name === 'settings') return vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: entry.id });
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
@@ -708,6 +718,7 @@ function start(context, log, gate, channel, core) {
       /* Codex's Branch in new chat: the copy through a reply's turn, named as Codex's panel names it. */
       branch: typeof conv.forkThrough === 'function' ? (turnId) => branchThrough(entry.id, conv, turnId) : undefined,
       ideContext,
+      codexComposer: cxComposer || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
@@ -757,7 +768,7 @@ function start(context, log, gate, channel, core) {
       if (ev && ev.type === 'turnStart' && typeof ev.modelId === 'string' && ev.modelId) follow(ev.modelId);
       if (ev && ev.type === 'turnEnd') models.list().then(() => follow(conv.modelName), () => {});
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); chats.delete(chat); links.settingChanged(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); });
     return chat;
   }
 
@@ -1600,10 +1611,24 @@ function start(context, log, gate, channel, core) {
   const fixes = registerFixActions({ vscode, enabled: () => cfg().get('showFixActions') !== false && vscode.workspace.isTrusted !== false });
   if (fixes) subs.push(fixes);
 
-  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. */
+  /* Codex Settings, Codex's config.toml and its log out (src/host/codex-commands.js). */
+  const codexCommands = createCodexCommands({ vscode, backend, conversation: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
+    front: () => conversationOf(undefined) || frontId, folder: () => folderPaths()[0] || '', extensionUri: context.extensionUri, log, tell });
+  subs.push(...codexCommands.register());
+
+  /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
+     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
   let mcpChannel = null;
-  async function showMcp() {
+  async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
+    const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
+    if (of && backend.engineOf(of) === 'codex') {
+      const listed = await codexCommands.mcpText(of);
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
     let text;
     try { text = await backend.mcpList(); } catch (e) { text = `opencode mcp list failed: ${(e && e.message) || e}`; }
     mcpChannel.clear();

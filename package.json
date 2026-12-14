@@ -345,6 +345,21 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.openCodexSettings",
+        "title": "Codex Settings",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openCodexConfig",
+        "title": "Open Codex config.toml",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.logOutOfCodex",
+        "title": "Log Out of Codex",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.focusInput",
         "title": "Focus the Message Box",
         "category": "Agent Tower"
@@ -784,6 +799,18 @@
         },
         {
           "command": "agentTower.chat.signIn",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openCodexSettings",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openCodexConfig",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.logOutOfCodex",
           "when": "isWorkspaceTrusted"
         }
       ],
