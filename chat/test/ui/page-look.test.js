@@ -95,7 +95,7 @@ test("an open edit request shows the call's change in the card, and names the fi
 });
 
 test('the model pill names the model and the effort, and the effort is picked under the models in the same popup', () => {
-  assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` · \$\{effort\.name\}`\)\] : \[\]\)\);/);
+  assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` · \$\{effort\.name\}`\)\] : \[\]\),/);
   assert.match(PAGE, /optionSels\.effort\.hidden = true;/, 'the drop-down list beside the pill is gone');
   assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setOption', id: 'effort', value: b\.dataset\.effort \}\);/);
@@ -133,7 +133,7 @@ test('the empty page stays put while a list opens over the message box, and its 
 });
 
 test('the / and @ lists show the letters typed so far in bold', () => {
-  assert.match(PAGE, /row\.append\(matchName\('\/', it\.name, menu\.token\.query\), /);
+  assert.match(PAGE, /row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), /);
   assert.match(PAGE, /box\.append\(`\$\{lead\}\$\{n\.slice\(0, at\)\}`, el\('b', 'menu-match', n\.slice\(at, at \+ q\.length\)\), n\.slice\(at \+ q\.length\)\);/);
   assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
 });

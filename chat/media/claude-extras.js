@@ -372,6 +372,26 @@
   const PENDING_READS = 30;
   const STATUS_WORDS = Object.freeze({ kept: 'Not loaded', failed: 'Failed to load', disabled: 'Disabled' });
   const BUILTIN_ATTENTION = 'Built-in, needs attention';
+  /* The groups of the Built-in tab, in the panel's order, by the category the program gives a built-in plugin (one it
+     does not know goes in Other). */
+  const BUILTIN_GROUPS = Object.freeze({ interface: 'Interface', commands: 'Commands', 'model-input': 'What Claude sees', 'skills-and-agents': 'Skills and agents',
+    notices: 'Notices', background: 'Background', security: 'Security', other: 'Other' });
+  /* A plugin's version as the panel writes it among its facts: none when the program does not know it or it does not
+     read as one, "version" and the first 7 characters of a commit, "v" before one that starts with a number. */
+  function versionText(v) {
+    const s = typeof v === 'string' ? v : '';
+    if (!s || s === 'unknown' || !/^[\w.+-]{1,40}$/.test(s)) return '';
+    if (/^(?=\d*[a-f])[0-9a-f]{12}(-[0-9a-f]{8})?$/.test(s)) return `version ${s.slice(0, 7)}`;
+    return /^\d+\.\d/.test(s) ? `v${s}` : `version ${s}`;
+  }
+  /* Whether the panel names a plugin's scope among its facts: one installed for you, this project or this folder, or
+     by the organization (unless it keeps it on), from a marketplace that has something to install; not one of
+     another project. */
+  function scopeShown(p, otherProject) {
+    const at = p.id.lastIndexOf('@');
+    if (at < 0 || NOT_UNINSTALLED.includes(p.id.slice(at + 1)) || otherProject || !SCOPES[p.scope]) return false;
+    return !(p.scope === 'managed' && p.enabled === true);
+  }
 
   /* ---------- where an available plugin comes from, as the panel links it ---------- */
 
@@ -436,6 +456,14 @@
   function marketRepo(cfg, name, href) {
     const repo = cfg.source === 'github' ? (OWNER_REPO.exec(cfg.repo) || [])[0] : cfg.source === 'git' ? (GITHUB_URL.exec(cfg.url) || [])[1] : undefined;
     return repo && href === `https://github.com/${repo}/tree/main/plugins/${name}` ? repo : undefined;
+  }
+  const MARKET_KINDS = Object.freeze({ github: 'GitHub', git: 'Git', url: 'URL', directory: 'Directory', file: 'File', npm: 'npm' });
+  /* A marketplace's source as the panel's Marketplaces tab names it, from its row of listPlugins() ({ source, path }):
+     "Directory: <path>" and the like, or '' for a kind it does not name. */
+  function marketSource(m) {
+    const where = String(m.path || '');
+    const kind = Object.prototype.hasOwnProperty.call(MARKET_KINDS, m.source) ? MARKET_KINDS[m.source] : '';
+    return kind && where ? `${kind}: ${where}` : '';
   }
   /* A count of installs as the panel writes it. */
   function installsText(n) {
@@ -509,13 +537,17 @@
         uninstallable: WRITE_SCOPES.includes(p.scope) && at > 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && !other,
         removable: WRITE_SCOPES.includes(p.scope) && at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)),
         otherProject: other,
-        from: [p.marketplace && !p.builtin ? `from ${bidiSafe(p.marketplace)}` : '', p.version ? `v${bidiSafe(String(p.version).replace(/^v/, ''))}` : '', SCOPES[p.scope] && p.scope !== 'managed' ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        from: [at >= 0 && !NOT_UNINSTALLED.includes(p.id.slice(at + 1)) && p.marketplace ? `from ${bidiSafe(p.marketplace)}` : '', versionText(p.version),
+          scopeShown(p, other) ? SCOPES[p.scope] : ''].filter(Boolean).join(' · '),
+        group: Object.prototype.hasOwnProperty.call(BUILTIN_GROUPS, p.category) ? p.category : 'other',
         meta: lock ? PLUGIN_LOCKS[lock] : '', summary: bidiSafe(p.summary || ''),
         state, kept, statusText, dot: state === 'kept' || state === 'failed' || attention || (enabled && noteLines.length > 0),
         errors, errorDetails, errorLines: errors.map((e, i) => errorLine(e, errorDetails[i])), noteLines, servers };
     };
     const installed = rows.filter((p) => !p.builtin).filter((p) => hit(p.name, p.displayName, p.marketplace, p.summary)).map(row);
-    const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row);
+    const builtin = rows.filter((p) => p.builtin).filter((p) => hit(p.name, p.displayName, p.summary)).map(row).sort((a, b) => a.name.localeCompare(b.name));
+    /* The Built-in tab as the panel groups it: by the program's category, in the panel's order of groups, by name. */
+    const builtinGroups = Object.entries(BUILTIN_GROUPS).map(([key, title]) => ({ title, rows: builtin.filter((r) => r.group === key) })).filter((g) => g.rows.length > 0);
     /* As the panel lists them above the installed ones: the built-in plugins that are on, or that the organization
        keeps off, and failed to load. */
     const attention = q ? [] : builtin.filter((r) => r.errors.length > 0 && (r.enabled || r.lock === 'off'));
@@ -526,12 +558,22 @@
         count: Number.isFinite(p.installCount) ? p.installCount : 0, installs: Number.isFinite(p.installCount) && p.installCount > 0 ? `${installsText(p.installCount)} installs` : '',
         ...availableSource(p, markets) }))
       .sort((a, b) => b.count - a.count);
-    const marketplaces = markets.filter((m) => m && m.name).filter((m) => hit(m.name, m.path))
-      .map((m) => ({ name: bidiSafe(m.name), source: bidiSafe([m.source, m.path].filter(Boolean).join(' · ')) }));
+    const marketplaces = markets.filter((m) => m && m.name)
+      .map((m) => {
+        const cfg = marketConfig(m);
+        const href = marketLink(cfg, undefined) || '';
+        const source = bidiSafe(marketSource(m));
+        const cut = source.indexOf(' ') + 1;
+        /* Removing a marketplace uninstalls its plugins, so the one Agent Tower's work plan plugin comes from is kept,
+           as that plugin is. */
+        const keeps = rows.some((p) => p && p.workPlan && (p.marketplace === m.name || String(p.id || '').endsWith(`@${m.name}`)));
+        return { id: String(m.name), name: bidiSafe(m.name), source, official: cfg.source === 'github' && cfg.repo === OFFICIAL_MARKET, keeps,
+          ...(href && cut > 0 ? { prefix: source.slice(0, cut), link: { href: bidiSafe(href), text: source.slice(cut) } } : {}) };
+      });
     const all = rows.map(row);
     const pending = live instanceof Map ? [...live].filter(([k, v]) => k.startsWith('plugin:') && v && v.status === 'pending').length
       : all.reduce((n, r) => n + r.servers.filter((s) => s.status === 'pending').length, 0);
-    return { installed, attention, builtin, available, marketplaces, pending,
+    return { installed, attention, builtin, builtinGroups, available, marketplaces, pending,
       counts: { plugins: rows.filter((p) => !p.builtin).length, builtin: rows.filter((p) => p.builtin).length, marketplaces: markets.length } };
   }
   /* The mark the panel puts before a box's title, from its title, message and the labels of its answers: 'failed' where
@@ -544,6 +586,16 @@
     if (ORG_DECIDES.test(`${title} ${message}`)) return 'locked';
     return has(/^(Copy error|Copied|Try again)$/) && !String(title || '').endsWith("isn't loaded") ? 'failed' : '';
   }
+  /* A box's buttons as the panel's box draws them: its answers then the one that closes it, [{ label, primary, removes }].
+     The answer marked primary is the main one, or the first when none is marked either way, and the close button is when
+     no answer is; one that is not the main one and deletes, removes or uninstalls something is drawn as such. */
+  function boxButtons(actions, closeLabel = 'Cancel') {
+    const marked = actions.some((a) => a.primary !== undefined);
+    const main = (a, i) => (a.primary !== undefined ? a.primary === true : !marked && i === 0);
+    const out = actions.map((a, i) => ({ label: a.label, primary: main(a, i) }));
+    out.push({ label: closeLabel, primary: !out.some((a) => a.primary) });
+    return out.map((a) => ({ ...a, removes: !a.primary && /^(Delete|Remove|Uninstall)\b/.test(a.label) }));
+  }
   /*
    * The box a row's load errors open (`row` as pluginTabs() gives it): { title, message, buttons: [{ label, primary,
    * step }], copy }, `step` 'disable', 'uninstall' or 'copy', and `copy` the errors as Copy error copies them.
@@ -551,11 +603,16 @@
   function loadFailedBox(row) {
     const first = row.errors.length ? errorText(row.errors[0], row.errorDetails[0]) : undefined;
     const more = row.errors.length - 1;
+    /* A marketplace that is added but cannot be used: added again, or removed, from here. */
+    const lost = row.errorDetails[0] && row.errorDetails[0].type === 'marketplace-not-found' && row.errorDetails[0].registrationHidden !== undefined;
+    const market = row.id.lastIndexOf('@') > 0 ? row.id.slice(row.id.lastIndexOf('@') + 1) : '';
     return {
       title: row.kept ? `${row.name} isn't loaded` : `${row.name} couldn't be loaded`,
       message: first === undefined ? 'Copy the error to see why.' : more > 0 ? `${first} Copy the error to see ${more} more ${more === 1 ? 'problem' : 'problems'}.` : first,
       buttons: [
-        ...(row.enabled && !row.lock ? [{ label: 'Disable', primary: !row.kept, step: 'disable' }] : []),
+        ...(lost ? [{ label: 'Add marketplace again', primary: true, step: 'add-market' },
+          ...(row.workPlan ? [] : [{ label: 'Remove marketplace', primary: false, step: 'remove-market', market }])] : []),
+        ...(row.enabled && !row.lock ? [{ label: 'Disable', primary: !lost && !row.kept, step: 'disable' }] : []),
         ...(!row.kept && row.removable ? [{ label: 'Uninstall', primary: false, step: 'uninstall' }] : []),
         { label: 'Copy error', step: 'copy' },
       ],
@@ -565,6 +622,17 @@
 
   /* A plugin id's name, as the panel names a plugin in its sentences. */
   const pluginName = (id) => { const s = String(id || ''); const at = s.lastIndexOf('@'); return at > 0 ? s.slice(0, at) : s; };
+  /* The question before marketplace `name` is removed, from the names of the plugins installed from it (`read` false when
+     the list could not be read): { title, message, detail, buttons }. */
+  function removeMarketBox(name, plugins, read = true) {
+    const n = plugins.length;
+    const list = [...new Set(plugins)].sort((a, b) => a.localeCompare(b));
+    const names = list.map((x) => `"${x}"`);
+    const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
+    let message = n === 0 ? 'None of its plugins are installed.' : `This usually also uninstalls ${n === 1 ? 'its installed plugin' : `its ${n} installed plugins`}, ${said}, and deletes what ${n === 1 ? 'it' : 'they'} saved.`;
+    if (!read) message = `The list of installed plugins couldn't be read. Removing this marketplace usually also uninstalls ${n === 0 ? 'any of its installed plugins' : `its installed plugins, including ${said},`} and deletes what they saved.`;
+    return { title: 'Remove this marketplace?', message, detail: [name], buttons: [{ label: 'Remove', primary: false, step: 'remove' }] };
+  }
   const quoted = (ids) => { const q = ids.map((x) => `"${pluginName(x)}"`); return q.length > 1 ? `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}` : q[0] || ''; };
   /* The engine's words for a failure: the panel's title and message on the first line, the program's after it. */
   function failureWords(message) {
@@ -652,9 +720,283 @@
     return { kind: 'saved-data', title: `Uninstall ${pluginName(row.id)}?`, message: dataRow.dataSize && dataRow.dataSize.human ? `It has ${dataRow.dataSize.human} of saved data.` : 'It may have saved data.' };
   }
 
-  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026' });
-  const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…' });
-  const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:' });
+  /* ---------- the Permission rules dialog, as Claude Code's panel lists them ---------- */
+
+  const RULE_BEHAVIORS = Object.freeze(['allow', 'ask', 'deny']);
+  const RULE_TITLES = Object.freeze({ allow: 'Allow', ask: 'Ask', deny: 'Deny' });
+  /* Where an added rule is saved, as the panel's Save for names the three files, with what it says of each on hover. */
+  const RULE_DESTINATIONS = Object.freeze([
+    { value: 'localSettings', label: 'this project (just you)', title: 'Saves to .claude/settings.local.json (gitignored)' },
+    { value: 'userSettings', label: 'all projects', title: 'Saves to ~/.claude/settings.json' },
+    { value: 'projectSettings', label: 'this project (shared)', title: 'Saves to .claude/settings.json (shared with team)' },
+  ]);
+  /* Where a rule comes from, as the panel says it under the rule. */
+  function ruleOrigin(r) {
+    const from = `From ${bidiSafe(r.sourceLabel || r.source)}`;
+    if (r.notInEffect) return `${from} (not in effect)`;
+    if (r.offIn) return `${from} (off in ${r.offIn} mode)`;
+    return r.source === 'cliArg' ? `${from} (this session only)` : from;
+  }
+  /* A rule the panel shows without the program's reading of it: an allow rule of Bash with the command alone. */
+  function plainBash(r) {
+    const e = r.description && r.description.emphasis;
+    return r.behavior === 'allow' && typeof e === 'string' && e === e.trim() && !e.includes('*') && r.description.suffix === undefined && r.rule === `Bash(${e})`;
+  }
+  const readingOf = (x) => (x && typeof x === 'object' && typeof x.prefix === 'string'
+    ? { prefix: bidiSafe(x.prefix), ...(typeof x.emphasis === 'string' ? { emphasis: bidiSafe(x.emphasis) } : {}), ...(typeof x.suffix === 'string' ? { suffix: bidiSafe(x.suffix) } : {}) } : null);
+  /*
+   * The Permission rules dialog from permissionRulesInfo() and the permission mode now: { banners, empty, hint, leftOut,
+   * sections: [{ behavior, title, lines }], workspace: { title, rows } }. A section's lines are a heading for each
+   * source ({ kind: 'source', text, readOnly }) and the rules under it ({ kind: 'rule', rule, text, description, offIn,
+   * notInEffect, removable }); the allow rules auto mode leaves off go into Allow after the last rule of their source.
+   */
+  function permissionView(info, mode) {
+    const d = info && typeof info === 'object' ? info : {};
+    const canEdit = d.canEdit === true;
+    const offIn = mode === 'plan' ? 'plan' : 'auto';
+    const by = { allow: [], ask: [], deny: [] };
+    for (const r of Array.isArray(d.rules) ? d.rules : []) if (r && by[r.behavior]) by[r.behavior].push({ ...r });
+    for (const r of Array.isArray(d.offInAutoMode) ? d.offInAutoMode : []) {
+      if (!r) continue;
+      const at = by.allow.map((x) => x.source).lastIndexOf(r.source);
+      by.allow.splice(at === -1 ? by.allow.length : at + 1, 0, { ...r, offIn });
+    }
+    const dirs = (Array.isArray(d.workspaceDirectories) ? d.workspaceDirectories : []).filter((x) => x && typeof x.path === 'string');
+    const notInEffect = RULE_BEHAVIORS.some((b) => by[b].some((r) => r.notInEffect));
+    const banners = (Array.isArray(d.errors) ? d.errors : []).map((e) => ({ text: `Settings file failed to load: ${bidiSafe((e && e.file) || 'unknown')} \u2014 ${bidiSafe(e && e.message)}. Its settings, including permission rules, are not in effect.`, warn: true }));
+    if (notInEffect) banners.push({ text: 'Enterprise managed settings allow only managed permission rules. Rules from other settings files are shown below but are not in effect.', locked: true });
+    else if (d.managedOnly) banners.push({ text: 'Enterprise managed settings allow only managed permission rules.', locked: true });
+    const empty = RULE_BEHAVIORS.every((b) => by[b].length === 0) && dirs.length === 0;
+    const leftOut = mode === 'auto' && !d.offInAutoMode;
+    const sections = RULE_BEHAVIORS.filter((b) => by[b].length > 0 || canEdit).map((b) => {
+      const lines = [];
+      by[b].forEach((r, i) => {
+        if (i === 0 || by[b][i - 1].source !== r.source) {
+          lines.push({ kind: 'source', text: ruleOrigin({ ...r, notInEffect: false, offIn: undefined }), readOnly: canEdit && r.source !== 'policySettings' ? bidiSafe(r.readOnly || '') : '', locked: r.source === 'policySettings' });
+        }
+        lines.push({ kind: 'rule', rule: r, text: bidiSafe(r.rule), description: plainBash(r) ? null : readingOf(r.description), offIn: r.offIn || '', notInEffect: r.notInEffect === true,
+          removable: canEdit && r.removable === true, origin: ruleOrigin(r) });
+      });
+      const count = by[b].length;
+      return { behavior: b, title: count ? `${RULE_TITLES[b]} (${count})` : RULE_TITLES[b], lines };
+    });
+    return { banners, empty, leftOut, canEdit,
+      emptyText: empty ? (leftOut ? 'This list leaves out allow rules that are off in auto mode.' : 'No permission rules are saved.') : '',
+      hint: empty && !d.managedOnly ? `Choosing \u201cYes, allow\u201d when Claude asks to run a command saves a rule here${canEdit ? ', or add one below' : ''}.` : '',
+      sections,
+      workspace: { title: `Workspace (${dirs.length + 1})`, rows: [{ text: bidiSafe(d.originalCwd || ''), from: 'Original working directory' },
+        ...dirs.map((x) => ({ text: bidiSafe(x.path), from: `From ${bidiSafe(x.sourceLabel || x.source)}` }))] } };
+  }
+
+  /* ---------- the Memory dialog, as Claude Code's panel lists what Claude remembers ---------- */
+
+  /* How long ago a memory was changed, as the panel says it. */
+  function memoryAgo(ms, now = Date.now()) {
+    const days = Math.max(0, Math.floor((now - ms) / 86400000));
+    if (days === 0) return 'today';
+    if (days === 1) return 'yesterday';
+    if (days < 14) return `${days} days ago`;
+    if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+    if (days < 365) return `${Math.floor(days / 30)} months ago`;
+    const years = Math.floor(days / 365);
+    return years === 1 ? '1 year ago' : `${years} years ago`;
+  }
+  /* A folder as the panel names it when it does not exist yet. */
+  const memoryFolderName = (row) => (row.kind === 'auto' ? 'The auto-memory folder' : row.kind === 'team' ? 'The team memory folder'
+    : `The memory folder \u201c${bidiSafe(String(row.path || '').split(/[/\\]/).filter(Boolean).pop() || '')}\u201d`);
+  /*
+   * The Memory dialog's page from memoryInfo(): its Memory page ('memory'), with the Auto-memory and Auto-dream switches,
+   * the way to its Instructions page, the memories and the memory folders, or its Instructions page ('instructions')
+   * with the CLAUDE.md files. { rows: [{ kind: 'toggle' | 'instructions' | 'memory' | 'folder' | 'link' | 'file', ... }],
+   * empty }, `empty` the line the Memory page shows where it lists no memory.
+   */
+  function memoryView(info, page = 'memory', now = Date.now()) {
+    const d = info && typeof info === 'object' ? info : {};
+    const files = Array.isArray(d.files) ? d.files : [];
+    if (page === 'instructions') {
+      return { rows: files.map((f) => ({ kind: 'file', row: f, label: bidiSafe(f.label), description: bidiSafe(f.shownDescription || f.description || '') })), empty: '' };
+    }
+    const am = d.autoMemory && typeof d.autoMemory === 'object' ? d.autoMemory : {};
+    const ad = d.autoDream && typeof d.autoDream === 'object' ? d.autoDream : {};
+    const rows = [{ kind: 'toggle', setting: 'autoMemoryEnabled', label: 'Auto-memory', enabled: am.enabled === true, toggleable: am.toggleable === true, status: bidiSafe(am.status || ''),
+      detail: 'Lets Claude keep notes between sessions. Sets the default for all projects.' }];
+    if (ad.shown === true) rows.push({ kind: 'toggle', setting: 'autoDreamEnabled', label: 'Auto-dream', enabled: ad.enabled === true, toggleable: ad.toggleable === true, status: bidiSafe(ad.status || ''), detail: bidiSafe(ad.detail || '') });
+    if (files.length) rows.push({ kind: 'instructions', label: 'Instructions', description: 'Edit CLAUDE.md files' });
+    const memories = Array.isArray(d.memories) ? d.memories : null;
+    for (const m of memories || []) {
+      rows.push({ kind: 'memory', row: m, label: bidiSafe(m.name), meta: [bidiSafe(m.type || ''), Number.isFinite(m.modifiedMs) ? memoryAgo(m.modifiedMs, now) : ''].filter(Boolean).join(' \u00b7 '),
+        description: m.description ? bidiSafe(m.description) : '' });
+    }
+    const folders = Array.isArray(d.folders) ? d.folders : [];
+    for (const f of folders) rows.push({ kind: 'folder', row: f, label: bidiSafe(f.label), description: bidiSafe(f.description || '') });
+    if (d.chatMemory && typeof d.chatMemory.url === 'string') rows.push({ kind: 'link', row: d.chatMemory, label: bidiSafe(d.chatMemory.label || ''), description: bidiSafe(d.chatMemory.description || '') });
+    let empty = '';
+    if (am.folderState === 'moved') empty = 'This project\u2019s memories moved to a Claude account, so Claude isn\u2019t using this memory folder. See Settings on claude.ai, or /memory in a terminal.';
+    else if (am.enabled === false && folders.length === 0 && !(memories && memories.length)) empty = 'Saved memories are kept while auto-memory is off.';
+    else if (memories && memories.length === 0) empty = 'No memories saved for this project yet';
+    return { rows, empty };
+  }
+  /* A memory's text with what it hides spelled out, and whether it hid anything: controls and invisible characters, as
+     \u{X}, but line breaks and tabs. */
+  function memoryShown(text) {
+    const t = String(text || '').replace(/^\ufeff/, '');
+    const shown = t.replace(/(?![\n\t])[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) => `\\u{${c.codePointAt(0).toString(16).toUpperCase()}}`);
+    return { text: shown, hidden: shown !== t };
+  }
+
+  /* ---------- the Hooks dialog, as Claude Code's panel lists, shows and edits hooks ---------- */
+
+  const HOOKS_DOCS = 'https://code.claude.com/docs/en/hooks';
+  const HOOK_TYPES = Object.freeze([
+    { value: 'command', label: 'Command', description: 'Runs a shell command' },
+    { value: 'prompt', label: 'Prompt', description: 'Asks a model to evaluate a prompt' },
+    { value: 'agent', label: 'Agent', description: 'Runs an agent to verify something' },
+    { value: 'http', label: 'HTTP', description: 'Posts the hook input to a URL' },
+    { value: 'mcp_tool', label: 'MCP tool', description: 'Calls a tool on a configured MCP server' },
+  ]);
+  const HOOK_SAVE_TO = Object.freeze([
+    { value: 'localSettings', label: 'Local', description: 'Private to you in this project (.claude/settings.local.json)' },
+    { value: 'userSettings', label: 'User', description: 'Available in all your projects (~/.claude/settings.json)' },
+    { value: 'projectSettings', label: 'Project', description: 'Shared via .claude/settings.json in this project' },
+  ]);
+  /* Each type's fields and the ones all types have, as the panel's form asks for them. */
+  const HOOK_FIELDS = Object.freeze({
+    command: [{ key: 'command', label: 'Command', kind: 'textarea', required: true }, { key: 'args', label: 'Arguments (JSON array, optional; no shell when set)', kind: 'json', json: 'array' },
+      { key: 'shell', label: 'Shell', kind: 'text', choices: [{ value: '', label: 'Default', description: 'bash where available, PowerShell on Windows without Git Bash' }, { value: 'bash', label: 'bash' }, { value: 'powershell', label: 'PowerShell' }] },
+      { key: 'async', label: 'Run in background', kind: 'check' }],
+    prompt: [{ key: 'prompt', label: 'Prompt', kind: 'textarea', required: true }, { key: 'model', label: 'Model (optional)', kind: 'text' },
+      { key: 'continueOnBlock', label: 'Keep going when this prompt blocks, instead of ending the turn', kind: 'check' }],
+    agent: [{ key: 'prompt', label: 'Prompt', kind: 'textarea', required: true }, { key: 'model', label: 'Model (optional)', kind: 'text' }],
+    http: [{ key: 'url', label: 'URL', kind: 'text', required: true, placeholder: 'https://example.com/hook' },
+      { key: 'headers', label: 'Headers (Header-Name: value, one per line; stored values are kept unless you retype them)', kind: 'headerLines' },
+      { key: 'allowedEnvVars', label: 'Environment variables allowed in headers (one per line)', kind: 'lines' }],
+    mcp_tool: [{ key: 'server', label: 'MCP server', kind: 'text', required: true }, { key: 'tool', label: 'Tool', kind: 'text', required: true },
+      { key: 'input', label: 'Input (JSON object, optional)', kind: 'json', json: 'object' }],
+  });
+  const HOOK_COMMON = Object.freeze([{ key: 'if', label: 'Only when the tool call matches (optional)', kind: 'text', placeholder: 'Bash(git *)' },
+    { key: 'timeout', label: 'Timeout in seconds (optional)', kind: 'number' }, { key: 'statusMessage', label: 'Status message while running (optional)', kind: 'text' }]);
+  const HOOK_KEYS = new Set(['type', ...Object.values(HOOK_FIELDS).flatMap((f) => f.map((x) => x.key)), ...HOOK_COMMON.map((x) => x.key)]);
+  /* The events whose hooks the program runs only when their tool call matches the hook's "if"; on any other the panel
+     leaves the field out, unless the hook has one already, which it shows with a warning. */
+  const IF_EVENTS = Object.freeze(['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'PermissionDenied', 'PreSkillShellCommand']);
+  /* For the form of `event` editing `config` (none for a new hook): whether the event takes "if", and whether the field
+     is left out. */
+  function hookIf(event, config) {
+    const takes = IF_EVENTS.includes(event);
+    return { takes, dropped: !takes && !(plainObject(config) && config.if) };
+  }
+  const hookType = (t) => (HOOK_TYPES.some((x) => x.value === t) ? t : 'command');
+  const plainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  /* A field's text in the form from a hook's value. */
+  function hookFieldText(spec, v) {
+    switch (spec.kind) {
+      case 'check': return v === true ? 'true' : '';
+      case 'number': return typeof v === 'number' ? String(v) : '';
+      case 'lines': return Array.isArray(v) ? v.filter((x) => typeof x === 'string').join('\n') : '';
+      case 'headerLines': return plainObject(v) ? Object.keys(v).map((n) => `${n}: `).join('\n') : '';
+      case 'json': return v !== undefined && v !== null && typeof v === 'object' ? JSON.stringify(v, null, spec.json === 'object' ? 2 : 0) : '';
+      default: return typeof v === 'string' ? v : '';
+    }
+  }
+  /* A field's value from its text: { ok, value } or { ok: false, error } in the panel's words. */
+  function hookFieldValue(spec, text) {
+    if (spec.kind === 'check') return { ok: true, value: text === 'true' ? true : undefined };
+    if (String(text).trim() === '') return spec.required ? { ok: false, error: `${spec.label} is required.` } : { ok: true, value: undefined };
+    const bare = spec.label.replace(/ \(.*\)$/, '');
+    switch (spec.kind) {
+      case 'number': { const n = Number(text); return Number.isFinite(n) && n > 0 ? { ok: true, value: n } : { ok: false, error: `${bare} must be a number above 0.` }; }
+      case 'lines': return { ok: true, value: text.split('\n').map((x) => x.trim()).filter((x) => x !== '') };
+      case 'headerLines': {
+        const out = {};
+        const lines = text.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          const at = line.indexOf(':');
+          if (at <= 0) return { ok: false, error: `Headers must be "Header-Name: value" (line ${i + 1}).` };
+          const name = line.slice(0, at).trim();
+          if (['__proto__', 'constructor', 'prototype'].includes(name)) return { ok: false, error: `Header name ${name} is not allowed.` };
+          out[name] = line.slice(at + 1).trim();
+        }
+        return { ok: true, value: out };
+      }
+      case 'json': {
+        const bad = { ok: false, error: `${bare} must be a JSON ${spec.json}.` };
+        try {
+          const v = JSON.parse(text);
+          return (spec.json === 'array' ? Array.isArray(v) && v.every((x) => typeof x === 'string') : plainObject(v)) ? { ok: true, value: v } : bad;
+        } catch (_) { return bad; }
+      }
+      default: return { ok: true, value: text };
+    }
+  }
+  /* The form's first values: from the hook being edited ({ source, event, matcher, config }) or for a new one. */
+  function hookFormOf(initial, catalog) {
+    const config = initial && plainObject(initial.config) ? initial.config : {};
+    const type = hookType(config.type);
+    const fields = {};
+    for (const spec of [...HOOK_FIELDS[type], ...HOOK_COMMON]) fields[spec.key] = hookFieldText(spec, config[spec.key]);
+    return { source: (initial && initial.source) || 'localSettings', event: (initial && initial.event) || (catalog[0] && catalog[0].name) || 'PreToolUse',
+      matcher: (initial && initial.matcher) || '', type, fields };
+  }
+  /* The hook the form describes: { ok, hook } or { ok: false, error, key }; keys of the edited hook the form does not show
+     are kept, and headers not typed again are left out, so that the program keeps the values it stores. */
+  function hookOf(form, config) {
+    const hook = {};
+    if (plainObject(config) && config.type === form.type) for (const [k, v] of Object.entries(config)) if (!HOOK_KEYS.has(k)) hook[k] = v;
+    hook.type = form.type;
+    for (const spec of [...HOOK_FIELDS[form.type], ...HOOK_COMMON]) {
+      const text = form.fields[spec.key] || '';
+      if (spec.kind === 'headerLines' && plainObject(config) && config.type === form.type) {
+        if (text === hookFieldText(spec, config[spec.key])) continue;
+        if (text.trim() === '') { hook[spec.key] = {}; continue; }
+      }
+      const r = hookFieldValue(spec, text);
+      if (!r.ok) return { ok: false, error: r.error, key: spec.key };
+      if (r.value !== undefined) hook[spec.key] = r.value;
+    }
+    return { ok: true, hook };
+  }
+  /*
+   * The Hooks dialog's list from hooksInfo(): { notices, groups: [{ event, summary, matchers: [{ matcher, rows }],
+   * hasMatchers }], empty, hint, canEdit }, the groups in the order of the events, each hook as
+   * { row, text, badge, disabled }, `badge` its source with its type and matcher as the panel writes them.
+   */
+  function hooksView(info) {
+    const d = info && typeof info === 'object' ? info : {};
+    const hooks = (Array.isArray(d.hooks) ? d.hooks : []).filter((h) => h && typeof h.event === 'string');
+    const events = Array.isArray(d.events) ? d.events : [];
+    const order = [...events.map((e) => e.name), ...hooks.map((h) => h.event)].filter((x, i, a) => a.indexOf(x) === i);
+    const meta = new Map(events.map((e) => [e.name, e]));
+    const groups = order.map((event) => {
+      const rows = hooks.filter((h) => h.event === event);
+      if (!rows.length) return null;
+      const byMatcher = new Map();
+      for (const h of rows) { const k = h.matcher || ''; if (!byMatcher.has(k)) byMatcher.set(k, []); byMatcher.get(k).push(h); }
+      const m = meta.get(event) || {};
+      const hasMatchers = typeof m.supportsMatcher === 'boolean' ? m.supportsMatcher : [...byMatcher.keys()].some((k) => k !== '');
+      const matchers = [...byMatcher].map(([matcher, list]) => ({ matcher, rows: list.map((h) => {
+        const type = HOOK_TYPES.find((x) => x.value === h.type);
+        const badge = [bidiSafe(h.sourceBadge || h.source), h.type !== 'command' ? (type ? type.label : bidiSafe(h.type)) : '', hasMatchers ? `Matcher: ${bidiSafe(matcher || '(all)')}` : ''].filter(Boolean).join(' \u00b7 ');
+        return { row: h, text: bidiSafe(h.displayText || h.commandText || ''), badge, disabled: h.disabled === true };
+      }) }));
+      return { event: bidiSafe(event), summary: typeof m.summary === 'string' ? bidiSafe(m.summary) : '', matchers, hasMatchers };
+    }).filter(Boolean);
+    const canEdit = d.canEdit === true;
+    const policy = d.policy && typeof d.policy === 'object' ? d.policy : {};
+    const locked = policy.disabledByPolicy || policy.managedOnly || policy.pluginOnly;
+    return { notices: (Array.isArray(d.notices) ? d.notices : []).filter((n) => typeof n === 'string' && n).map(bidiSafe), groups, canEdit,
+      empty: !hooks.length && !locked && !policy.allDisabled,
+      /* The panel's new look says how to change hooks only where they cannot be changed here. */
+      hint: !canEdit && !locked && (hooks.length > 0 || policy.allDisabled === true) ? 'To add or modify hooks, edit settings.json directly or ask Claude.' : '' };
+  }
+
+  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
+    hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory' });
+  const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…',
+    hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…' });
+  const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
+    hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '' });
   const INSTALL_CAUTION = "Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change.";
   const INSTALL_SCOPES = Object.freeze([
     { scope: 'user', label: 'Install for you', description: 'Available in all your projects' },
@@ -850,8 +1192,19 @@
       if (!dialog || e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
       e.stopPropagation();
+      /* As the panel's dialogs do: Esc on a page of one goes back to its list, on the list closes it. */
+      if (backInDialog()) { paintDialog(); return; }
       closeDialog();
     };
+    function backInDialog() {
+      const r = dialog.rules;
+      if (r && r.view !== 'list' && !r.busy) { r.view = 'list'; r.entry = null; r.error = ''; r.problem = ''; return true; }
+      const m = dialog.memory;
+      if (m && m.start && memoryBack(m)) return true;
+      const h = dialog.hooks;
+      if (h && h.view !== 'list' && !h.busy) { h.view = 'list'; h.row = null; h.error = ''; h.box = null; return true; }
+      return false;
+    }
     function closeDialog() {
       if (!dialog) return;
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
@@ -860,14 +1213,16 @@
       document.removeEventListener('keydown', onKey, true);
       if (deps.input) deps.input.focus();
     }
-    function openDialog(kind) {
+    function openDialog(kind, page) {
       if (!TITLES[kind]) return;
       closeDialog();
       const cover = el('div', 'cl-cover');
-      const box = el('div', 'cl-dialog-box');
+      const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : ''}`);
+      /* The Memory dialog opened at its Instructions page is the panel's Instructions dialog. */
+      const title = kind === 'memory' && page === 'instructions' ? 'Instructions' : TITLES[kind];
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', TITLES[kind]);
+      box.setAttribute('aria-label', title);
       box.tabIndex = -1;
       const head = el('div', 'cl-dialog-head');
       const x = el('button', 'cl-icon-btn');
@@ -876,7 +1231,12 @@
       x.setAttribute('aria-label', 'Close');
       x.append(icon('close'));
       x.addEventListener('click', closeDialog);
-      head.append(el('h2', 'cl-dialog-title', TITLES[kind]), x);
+      /* In place of the title, a page's back button and name (stepHead); beside the close button, what the page shown
+         puts in the title bar (the Hooks list's Add hook). */
+      const step = el('span', 'cl-dialog-step');
+      const titleEl = el('h2', 'cl-dialog-title', title);
+      const slot = el('span', 'cl-dialog-head-slot');
+      head.append(step, titleEl, slot, x);
       const content = el('div', 'cl-dialog-content');
       content.append(el('p', 'cl-dialog-message', LOADING[kind]));
       box.append(head, content);
@@ -884,7 +1244,7 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      dialog = { kind, seq: ++seq, cover, box, content, data: null, query: '', tab: 'plugins' };
+      dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}) };
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       post({ type: 'claudeDialog', kind, seq: dialog.seq });
@@ -944,6 +1304,15 @@
       b.type = 'button';
       if (onClick) b.addEventListener('click', onClick);
       return b;
+    };
+    /* A link to a web address, which the host opens. VS Code's webview ignores a click a script made, and the browser
+       would then load the address in place of the page, so every click is taken here; the chat page keeps a taken
+       click from reaching VS Code's own handler, which would open the address a second time. */
+    const webLink = (a, url) => {
+      a.href = url;
+      a.title = url;
+      a.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(url); });
+      return a;
     };
     const section = (title) => {
       const s = el('section', 'cl-section');
@@ -1168,6 +1537,720 @@
       return out;
     }
 
+    /* ---------- Permission rules ---------- */
+
+    /* The Save for the panel chose last, kept for the next rule added as the panel keeps it. */
+    const DESTINATION_KEY = 'agent-tower-claude-permission-destination';
+    const lastDestination = () => {
+      try { const v = window.localStorage.getItem(DESTINATION_KEY); if (RULE_DESTINATIONS.some((x) => x.value === v)) return v; } catch (_) { /* no storage */ }
+      return 'localSettings';
+    };
+    const keepDestination = (v) => { try { window.localStorage.setItem(DESTINATION_KEY, v); } catch (_) { /* no storage */ } };
+    /* The dialog's page beside its data: the list, the form that adds a rule, or the question before one is removed. */
+    const rules = () => dialog.rules || (dialog.rules = { view: 'list', behavior: '', entry: null, text: '', destination: lastDestination(), busy: false, error: '', problem: '', notes: [], said: '' });
+    function ruleDone(data, said, notes) {
+      const r = rules();
+      r.busy = false;
+      if (data && typeof data === 'object' && Array.isArray(data.rules)) dialog.data = data;
+      r.notes = [...notes, ...(data && data.pending && data.notice ? [String(data.notice)] : [])];
+      r.said = data && data.pending ? '' : said;
+      r.view = 'list';
+      r.entry = null;
+      r.text = '';
+      r.error = '';
+      paintDialog();
+    }
+    function ruleFailed(err) {
+      const r = rules();
+      r.busy = false;
+      r.error = String((err && err.message) || 'unknown error').split('\n')[0];
+      paintDialog();
+      post({ type: 'claudeDialog', kind: 'permissions', seq: dialog.seq, again: true });
+    }
+    function addRule() {
+      const r = rules();
+      if (r.busy) return;
+      const text = r.text.trim();
+      if (!text) { r.problem = 'Rule is required.'; paintDialog(); return; }
+      r.problem = '';
+      r.busy = true;
+      r.error = '';
+      keepDestination(r.destination);
+      const before = dialog.data && Array.isArray(dialog.data.offInAutoMode) ? dialog.data.offInAutoMode.length : Infinity;
+      paintDialog();
+      change('ruleAdd', { rules: [text], behavior: r.behavior, destination: r.destination }).then((data) => {
+        if (!dialog || dialog.kind !== 'permissions') return;
+        const warnings = (data && Array.isArray(data.warnings) ? data.warnings : []).map((w) => bidiSafe(w));
+        const off = r.behavior === 'allow' && data && Array.isArray(data.offInAutoMode) && data.offInAutoMode.length > before ? [`Off in ${deps.mode && deps.mode() === 'plan' ? 'plan' : 'auto'} mode`] : [];
+        ruleDone(data, ['Rule added', ...off, ...warnings].join('. '), warnings);
+      }, (err) => { if (dialog && dialog.kind === 'permissions') ruleFailed(err); });
+    }
+    function removeRule() {
+      const r = rules();
+      if (r.busy || !r.entry) return;
+      r.busy = true;
+      r.error = '';
+      paintDialog();
+      const e = r.entry;
+      change('ruleRemove', { rule: e.rule, behavior: e.behavior, source: e.source }).then((data) => {
+        if (dialog && dialog.kind === 'permissions') ruleDone(data, 'Rule removed', []);
+      }, (err) => { if (dialog && dialog.kind === 'permissions') ruleFailed(err); });
+    }
+    /* A rule's text and the program's reading of it (its emphasis in bold). */
+    function ruleWords(line, extra) {
+      const main = el('span', 'cl-rule-main');
+      main.append(el('span', 'cl-rule-text', line.text));
+      if (line.description) {
+        const p = el('span', 'cl-rule-desc', line.description.prefix);
+        if (line.description.emphasis !== undefined) p.append(el('strong', null, line.description.emphasis));
+        if (line.description.suffix !== undefined) p.append(document.createTextNode(line.description.suffix));
+        main.append(p);
+      }
+      for (const x of extra || []) main.append(x);
+      return main;
+    }
+    function drawPermissions(d) {
+      const r = rules();
+      const v = permissionView(d, typeof deps.mode === 'function' ? deps.mode() : '');
+      const out = [];
+      if (r.view === 'remove' && r.entry) {
+        const panel = el('div', 'cl-rule-panel');
+        panel.setAttribute('role', 'group');
+        panel.setAttribute('aria-label', `Remove ${r.entry.behavior} rule?`);
+        panel.append(el('h3', 'cl-rule-panel-title', `Remove ${r.entry.behavior} rule?`));
+        const line = { text: bidiSafe(r.entry.rule), description: plainBash(r.entry) ? null : readingOf(r.entry.description) };
+        const confirm = el('div', 'cl-rule-confirm');
+        confirm.append(ruleWords(line, [el('span', 'cl-rule-source', `From ${bidiSafe(r.entry.sourceLabel || r.entry.source)}`)]));
+        panel.append(confirm, el('p', 'cl-rule-note', 'The rule is deleted from its settings file and stops applying to this session once Claude Code has re-read its settings.'));
+        if (r.error) panel.append(statusLine(`Couldn’t remove the rule: ${bidiSafe(r.error)}`, 'cl-done warn'));
+        const acts = el('div', 'cl-rule-buttons');
+        acts.append(button('cl-action primary', r.busy ? 'Removing…' : 'Remove rule', () => removeRule()), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; paintDialog(); } }));
+        panel.append(acts);
+        out.push(panel);
+        return out;
+      }
+      if (r.view === 'add') {
+        const panel = el('div', 'cl-rule-panel');
+        panel.append(el('h3', 'cl-rule-panel-title', `Add ${RULE_TITLES[r.behavior].toLowerCase()} rule`));
+        const note = el('p', 'cl-rule-note', 'A permission rule is a tool name, optionally followed by a specifier in parentheses, e.g. ');
+        note.append(el('code', null, 'WebFetch'), document.createTextNode(' or '), el('code', null, 'Bash(ls *)'), document.createTextNode('.'));
+        panel.append(note);
+        const input = el('input', 'cl-input cl-rule-input');
+        input.type = 'text';
+        input.placeholder = 'Enter permission rule…';
+        input.setAttribute('aria-label', 'Permission rule');
+        input.value = r.text;
+        input.readOnly = r.busy;
+        if (r.problem) input.setAttribute('aria-invalid', 'true');
+        input.addEventListener('input', () => { r.text = input.value; if (r.problem) { r.problem = ''; } });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addRule(); } });
+        panel.append(input);
+        if (r.problem) panel.append(statusLine(r.problem, 'cl-done warn'));
+        const row = el('label', 'cl-rule-destination');
+        row.append(el('span', null, 'Save for'));
+        const select = el('select', 'cl-rule-select');
+        for (const o of RULE_DESTINATIONS) {
+          const opt = el('option', null, o.label);
+          opt.value = o.value;
+          opt.title = o.title;
+          if (o.value === r.destination) opt.selected = true;
+          select.append(opt);
+        }
+        select.value = r.destination;
+        select.disabled = r.busy;
+        select.addEventListener('change', () => { if (RULE_DESTINATIONS.some((x) => x.value === select.value)) r.destination = select.value; });
+        row.append(select);
+        panel.append(row);
+        if (r.error) panel.append(statusLine(`Couldn’t add the rule: ${bidiSafe(r.error)}`, 'cl-done warn'));
+        const acts = el('div', 'cl-rule-buttons');
+        acts.append(button('cl-action primary', r.busy ? 'Adding…' : 'Add rule', () => addRule()), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; r.problem = ''; paintDialog(); } }));
+        panel.append(acts);
+        out.push(panel, el('p', 'cl-rule-scope', 'Rules you add or remove here are written to the settings file you choose.'));
+        if (!r.busy && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-rule-input'); if (i && document.activeElement !== i) i.focus(); });
+        return out;
+      }
+      for (const b of v.banners) out.push(el('div', `cl-rule-banner${b.locked ? ' locked' : ''}`, b.text));
+      if (r.notes.length) {
+        const box = el('div', 'cl-rule-banner');
+        for (const n of r.notes) box.append(el('div', null, n));
+        out.push(box);
+      }
+      if (r.said) out.push(statusLine(r.said, 'cl-done quiet'));
+      if (v.empty) {
+        const e = el('div', 'cl-rule-empty');
+        e.append(el('p', null, v.emptyText));
+        if (v.hint) e.append(el('p', 'cl-help', v.hint));
+        out.push(e);
+      } else if (v.leftOut) out.push(el('p', 'cl-rule-note', 'This list leaves out allow rules that are off in auto mode.'));
+      for (const s of v.sections) {
+        const sec = el('div', 'cl-rule-section');
+        const head = el('div', 'cl-rule-heading');
+        const h = el('span', 'cl-rule-heading-text', s.title);
+        h.setAttribute('role', 'heading');
+        h.setAttribute('aria-level', '4');
+        head.append(h);
+        if (v.canEdit) {
+          const add = button('cl-text-btn cl-rule-add', null, () => { Object.assign(r, { view: 'add', behavior: s.behavior, text: '', error: '', problem: '', notes: [], said: '' }); paintDialog(); });
+          add.append(icon('add'), document.createTextNode('Add rule'));
+          add.setAttribute('aria-label', `Add rule to ${RULE_TITLES[s.behavior]}`);
+          head.append(add);
+        }
+        sec.append(head);
+        for (const line of s.lines) {
+          if (line.kind === 'source') {
+            const src = el('div', 'cl-rule-item source');
+            src.append(el('span', `cl-rule-source${line.locked ? ' locked' : ''}`, line.text));
+            if (line.readOnly) src.append(el('span', 'cl-rule-readonly', line.readOnly));
+            sec.append(src);
+            continue;
+          }
+          const item = el('div', `cl-rule-item${line.notInEffect || line.offIn ? ' off' : ''}`);
+          item.append(ruleWords(line, line.offIn ? [el('span', 'cl-rule-desc', `Off in ${line.offIn} mode`)] : []));
+          if (line.notInEffect) item.append(el('span', 'cl-rule-source', 'Not in effect'));
+          if (line.removable) {
+            const rm = button('cl-action cl-rule-remove', 'Remove', () => { Object.assign(r, { view: 'remove', entry: line.rule, error: '', notes: [], said: '' }); paintDialog(); });
+            rm.setAttribute('aria-label', `Remove ${s.behavior} rule ${line.text}`);
+            rm.setAttribute('aria-description', line.origin);
+            item.append(rm);
+          }
+          sec.append(item);
+        }
+        out.push(sec);
+      }
+      const ws = el('div', 'cl-rule-section');
+      const wh = el('div', 'cl-rule-heading');
+      const wt = el('span', 'cl-rule-heading-text', v.workspace.title);
+      wt.setAttribute('role', 'heading');
+      wt.setAttribute('aria-level', '4');
+      wh.append(wt);
+      ws.append(wh);
+      for (const row of v.workspace.rows) {
+        const item = el('div', 'cl-rule-item');
+        const main = el('span', 'cl-rule-main');
+        main.append(el('span', 'cl-rule-text', row.text), el('span', 'cl-rule-desc', row.from));
+        item.append(main);
+        ws.append(item);
+      }
+      out.push(ws);
+      return out;
+    }
+
+    /* ---------- Memory ---------- */
+
+    /* The dialog's page beside its data: the page it opened at and the one it shows, the memory open on its own page with
+       its text, the text being edited, what is being done, the question before a delete, and the lines it leaves. */
+    const mem = () => {
+      if (!dialog.memory) dialog.memory = { view: 'list' };
+      const m = dialog.memory;
+      if (!m.start) Object.assign(m, { start: m.view === 'instructions' ? 'instructions' : 'memory', page: m.view === 'instructions' ? 'instructions' : 'memory', row: null, file: null,
+        editing: null, busy: '', confirm: false, error: '', notice: '', said: '', setting: '' });
+      m.view = m.row ? 'detail' : m.page === m.start ? 'list' : m.page;
+      return m;
+    };
+    const messageLine = (err) => String((err && err.message) || err || 'unknown').replace(/[ \t]*[\t\v\f\n\r]+[ \t]*/g, ' ');
+    function readMemory(m, row) {
+      m.file = null;
+      m.error = '';
+      change('memoryRead', { row }).then((f) => {
+        if (!dialog || dialog.memory !== m || m.row !== row) return;
+        m.file = f && typeof f === 'object' ? { content: String(f.content || ''), version: f.version, editable: f.editable !== false } : null;
+        paintDialog();
+      }, (err) => { if (dialog && dialog.memory === m && m.row === row) { m.error = messageLine(err); paintDialog(); } });
+    }
+    function rereadMemory() { if (dialog) post({ type: 'claudeDialog', kind: 'memory', seq: dialog.seq, again: true }); }
+    function memoryPick(item) {
+      const m = mem();
+      m.error = '';
+      m.notice = '';
+      m.said = '';
+      if (item.kind === 'toggle') {
+        if (!item.toggleable || m.setting) return;
+        const want = !item.enabled;
+        m.setting = item.setting;
+        const key = item.setting === 'autoMemoryEnabled' ? 'autoMemory' : 'autoDream';
+        dialog.data = { ...dialog.data, [key]: { ...dialog.data[key], enabled: want } };
+        paintDialog();
+        change('memorySetting', { setting: item.setting, enabled: want }).then((data) => {
+          if (!dialog || dialog.memory !== m) return;
+          m.setting = '';
+          if (data && typeof data === 'object' && Array.isArray(data.files)) dialog.data = data;
+          m.notice = data && data.pending ? String(data.notice || '') : '';
+          paintDialog();
+        }, (err) => {
+          if (!dialog || dialog.memory !== m) return;
+          m.setting = '';
+          m.error = `The change may not be saved: ${messageLine(err)}`;
+          paintDialog();
+          rereadMemory();
+        });
+        return;
+      }
+      if (item.kind === 'instructions') { m.page = 'instructions'; paintDialog(); return; }
+      if (item.kind === 'memory') { m.row = item.row; m.editing = null; m.confirm = false; readMemory(m, item.row); paintDialog(); return; }
+      if (item.kind === 'link') { if (typeof deps.openLink === 'function') deps.openLink(item.row.url); return; }
+      if (item.kind === 'file') {
+        change('instructionsOpen', { row: item.row }).then(() => {}, (err) => { if (dialog && dialog.memory === m) { m.error = `Couldn’t open the file: ${messageLine(err)}`; paintDialog(); } });
+        return;
+      }
+      if (item.kind === 'folder') {
+        change('memoryFolderOpen', { row: item.row }).then((r) => {
+          if (!dialog || dialog.memory !== m || !r || !r.missing) return;
+          m.notice = `${memoryFolderName(item.row)} doesn’t exist yet. Claude creates it on first use.`;
+          m.said = m.notice;
+          paintDialog();
+        }, (err) => { if (dialog && dialog.memory === m) { m.error = messageLine(err); paintDialog(); } });
+      }
+    }
+    /* Back from a memory's own page, or from the Instructions page to the Memory page; false where there is no back. */
+    function memoryBack(m) {
+      if (m.busy) return true;
+      if (m.row) {
+        if (m.confirm) m.confirm = false;
+        else if (m.editing !== null) { m.editing = null; m.error = ''; }
+        else { m.row = null; m.file = null; m.error = ''; }
+        return true;
+      }
+      if (m.page !== m.start) { m.page = m.start; m.error = ''; m.notice = ''; return true; }
+      return false;
+    }
+    function saveMemory(m) {
+      if (!m.row || !m.file || m.editing === null || m.busy) return;
+      const original = m.file.content.replace(/\r\n/g, '\n');
+      if (m.editing === original) return;
+      const eol = /^[^\n]*\r\n/.test(m.file.content) ? '\r\n' : '\n';
+      m.busy = 'saving';
+      m.error = '';
+      paintDialog();
+      change('memoryWrite', { row: m.row, content: m.editing.replace(/\r?\n/g, eol), version: m.file.version }).then((f) => {
+        if (!dialog || dialog.memory !== m) return;
+        m.busy = '';
+        m.file = { content: String((f && f.content) || ''), version: f && f.version, editable: true };
+        m.editing = null;
+        m.said = 'Memory saved';
+        paintDialog();
+        rereadMemory();
+      }, (err) => { if (dialog && dialog.memory === m) { m.busy = ''; m.error = messageLine(err); paintDialog(); } });
+    }
+    function deleteMemory(m) {
+      if (!m.row || !m.file || m.busy) return;
+      m.busy = 'deleting';
+      m.error = '';
+      paintDialog();
+      change('memoryDelete', { row: m.row, version: m.file.version }).then((data) => {
+        if (!dialog || dialog.memory !== m) return;
+        m.busy = '';
+        m.row = null;
+        m.file = null;
+        m.confirm = false;
+        if (data && typeof data === 'object' && Array.isArray(data.files)) dialog.data = data;
+        m.error = data && data.indexError ? messageLine(data.indexError) : '';
+        m.said = 'Memory deleted';
+        paintDialog();
+      }, (err) => { if (dialog && dialog.memory === m) { m.busy = ''; m.error = messageLine(err); paintDialog(); } });
+    }
+    /* The step head of a page inside the dialog, in the title bar in place of the dialog's title as the panel's new look
+       puts it: a back button and the page's name. What it gives back stands where it was, hidden. */
+    function stepHead(title, onBack, disabled) {
+      const head = el('span', 'cl-step-head');
+      const back = button('cl-icon-btn cl-step-back', null, onBack);
+      back.setAttribute('aria-label', 'Back to list');
+      back.disabled = !!disabled;
+      back.append(icon('chevron-left'));
+      const h = el('h3', 'cl-step-title', title);
+      h.title = title;
+      head.append(back, h);
+      const mark = el('span', 'cl-step-mark');
+      mark.hidden = true;
+      if (dialog && dialog.step) { dialog.step.append(head); dialog.titleEl.hidden = true; return mark; }
+      return head;
+    }
+    function drawMemoryDetail(m) {
+      const out = [stepHead(bidiSafe(m.row.name), () => { memoryBack(m); paintDialog(); }, !!m.busy)];
+      const meta = [bidiSafe(m.row.type || ''), Number.isFinite(m.row.modifiedMs) ? memoryAgo(m.row.modifiedMs, at()) : ''].filter(Boolean).join(' · ');
+      if (meta) out.push(el('div', 'cl-memory-meta', meta));
+      const editing = m.editing !== null && m.file !== null;
+      if (m.error) {
+        const e = el('div', 'cl-dialog-message warn', `${m.error} `);
+        e.setAttribute('role', 'alert');
+        e.append(button('cl-text-btn', editing ? 'Reload and keep my edits' : 'Reload', () => { const keep = m.editing; m.error = ''; readMemory(m, m.row); m.editing = keep; paintDialog(); }));
+        out.push(e);
+      }
+      if (m.file === null && !m.error) out.push(el('p', 'cl-help', 'Loading…'));
+      if (editing) {
+        const area = el('textarea', 'cl-input cl-memory-text');
+        area.value = m.editing;
+        area.rows = 12;
+        area.spellcheck = false;
+        area.setAttribute('aria-label', `${bidiSafe(m.row.name)} text`);
+        area.disabled = !!m.busy;
+        area.addEventListener('input', () => { m.editing = area.value; const save = dialog && dialog.content.querySelector('.cl-memory-save'); if (save) save.disabled = m.editing === m.file.content.replace(/\r\n/g, '\n') || !!m.busy; });
+        out.push(area);
+      } else if (m.file !== null) {
+        const shown = memoryShown(m.file.content.replace(/\r\n/g, '\n'));
+        const pre = el('pre', 'cl-memory-text', shown.text);
+        pre.tabIndex = 0;
+        out.push(pre);
+        if (shown.hidden) out.push(el('p', 'cl-help warn', 'This memory contains hidden characters. They are spelled out above and kept in the file.'));
+        if (!m.file.editable) out.push(el('p', 'cl-help', 'This file is not plain text, so it can only be edited in the editor.'));
+      }
+      if (m.file !== null || m.error) {
+        const acts = el('div', 'cl-memory-actions');
+        if (editing) {
+          const save = button('cl-action primary cl-memory-save', m.busy === 'saving' ? 'Saving…' : 'Save', () => saveMemory(m));
+          save.disabled = !!m.busy || m.editing === m.file.content.replace(/\r\n/g, '\n');
+          const cancel = button('cl-action', 'Cancel', () => { memoryBack(m); paintDialog(); });
+          cancel.disabled = !!m.busy;
+          acts.append(save, cancel);
+        } else {
+          /* The question before a delete takes the place of the main answer, as the panel's does. */
+          const edit = button(m.confirm ? 'cl-action' : 'cl-action primary', 'Edit', () => { if (m.file) { m.editing = m.file.content.replace(/\r\n/g, '\n'); paintDialog(); } });
+          edit.disabled = m.file === null || !m.file.editable || !!m.busy;
+          const open = button('cl-action', 'Open in editor', () => { change('memoryOpen', { row: m.row }).then(() => {}, (err) => { if (dialog && dialog.memory === m) { m.error = messageLine(err); paintDialog(); } }); });
+          open.disabled = !!m.busy;
+          acts.append(edit, open);
+          if (m.file !== null && m.row.deletable !== false) {
+            if (!m.confirm) {
+              const del = button('cl-action', 'Delete', () => { m.confirm = true; paintDialog(); });
+              del.disabled = !!m.busy;
+              acts.append(del);
+            } else {
+              const ask = el('div', 'cl-confirm-row');
+              ask.setAttribute('role', 'group');
+              const text = `Delete ${bidiSafe(m.row.name)}? This cannot be undone.`;
+              ask.setAttribute('aria-label', text);
+              const yes = button('cl-action removes', m.busy === 'deleting' ? 'Deleting…' : 'Delete memory', () => deleteMemory(m));
+              const no = button('cl-action', 'Cancel', () => { m.confirm = false; paintDialog(); });
+              yes.disabled = !!m.busy;
+              no.disabled = !!m.busy;
+              ask.append(el('span', 'cl-confirm-text', text), yes, no);
+              acts.append(ask);
+            }
+          }
+        }
+        out.push(acts);
+      }
+      if (m.said) out.push(statusLine(m.said, 'cl-done quiet'));
+      return out;
+    }
+    function drawMemory(d) {
+      const m = mem();
+      if (m.row) return drawMemoryDetail(m);
+      const v = memoryView(d, m.page, at());
+      const out = [];
+      if (m.page !== m.start) out.push(stepHead(m.page === 'instructions' ? 'Instructions' : 'Memory', () => { memoryBack(m); paintDialog(); }));
+      const list = el('div', 'cl-memory-list');
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', m.page === 'instructions' ? 'Instructions' : 'Memory');
+      const option = (cls, item) => {
+        const b = button(`cl-memory-row ${cls}`, null, () => memoryPick(item));
+        b.setAttribute('role', 'option');
+        return b;
+      };
+      /* As the panel lays them out: a line under the switches, and one between the memories and the folders and links;
+         where there is no memory, the words that say so stand there instead. */
+      let before = '';
+      const emptyLine = () => el('p', 'cl-help cl-memory-empty', v.empty);
+      let emptyShown = !(m.page === 'memory' && v.empty);
+      const memories = v.rows.some((r) => r.kind === 'memory');
+      for (const item of v.rows) {
+        const group = item.kind === 'toggle' ? 'toggle' : item.kind === 'folder' || item.kind === 'link' ? 'other' : 'main';
+        if (group === 'other' && !emptyShown) { list.append(emptyLine()); emptyShown = true; }
+        if ((before === 'toggle' && group !== 'toggle') || (memories && group === 'other' && before && before !== 'other')) list.append(el('div', 'cl-memory-sep'));
+        before = group;
+        if (item.kind === 'toggle') {
+          /* The row picks as its switch does; a click on the switch is the switch's own. */
+          const b = el('div', `cl-memory-row toggle${item.toggleable ? '' : ' inert'}`);
+          b.setAttribute('role', 'option');
+          b.addEventListener('click', (e) => { if (e.target && typeof e.target.closest === 'function' && e.target.closest('.cl-switch')) return; memoryPick(item); });
+          if (item.toggleable) b.setAttribute('aria-checked', item.enabled ? 'true' : 'false');
+          else b.setAttribute('aria-disabled', 'true');
+          const words = el('span', 'cl-memory-words');
+          const label = el('span', 'cl-memory-label', item.label);
+          if (m.setting === item.setting) label.append(el('span', 'cl-plugin-busy', 'Saving…'));
+          words.append(label);
+          if (item.toggleable) {
+            if (item.detail) words.append(el('span', 'cl-memory-desc', item.detail));
+          } else words.append(el('span', `cl-memory-desc${/, set by /.test(item.status) ? ' locked' : ''}`, item.status));
+          b.append(words, switchOf({ on: item.enabled, label: item.label, locked: item.toggleable ? '' : item.status || 'locked', busy: !!m.setting, onToggle: item.toggleable ? () => memoryPick(item) : null }));
+          list.append(b);
+          continue;
+        }
+        const b = option(item.kind, item);
+        const words = el('span', 'cl-memory-words');
+        const head = el('span', 'cl-memory-head');
+        head.append(el('span', 'cl-memory-label', item.label));
+        /* The way to Instructions and an instruction file say where they lead beside their name; a memory says its
+           type and age there, and what it is about under it. */
+        const beside = item.kind === 'instructions' || item.kind === 'file';
+        if (item.meta) head.append(el('span', 'cl-memory-meta', item.meta));
+        if (beside && item.description) head.append(el('span', 'cl-memory-meta cl-memory-path', item.description));
+        words.append(head);
+        if (!beside && item.description) words.append(el('span', 'cl-memory-desc', item.description));
+        b.append(words);
+        if (m.page === 'memory') b.append(icon('chevron-right'));
+        list.append(b);
+      }
+      if (!emptyShown) list.append(emptyLine());
+      out.push(list);
+      if (m.error) { const e = el('div', 'cl-dialog-message warn', m.error); e.setAttribute('role', 'alert'); out.push(e); }
+      if (m.notice) out.push(statusLine(m.notice, 'cl-done warn'));
+      else if (m.said) out.push(statusLine(m.said, 'cl-done quiet'));
+      return out;
+    }
+
+    /* ---------- Hooks ---------- */
+
+    /* The dialog's page beside its data: the list, a hook's page (shown, or its form when it can be edited here), the
+       form that adds one, what is being done, and the lines and the box it leaves. */
+    const hk = () => dialog.hooks || (dialog.hooks = { view: 'list', row: null, hasMatchers: false, form: null, busy: false, error: '', problem: '', confirm: false, notice: '', said: '', box: null });
+    const SOURCE_LOWER = Object.freeze({ userSettings: 'user', projectSettings: 'project', localSettings: 'local' });
+    function hookSubmit(h) {
+      if (h.busy || !h.form) return;
+      const editing = h.view === 'edit' ? h.row : null;
+      const catalog = Array.isArray(dialog.data && dialog.data.eventCatalog) ? dialog.data.eventCatalog : [];
+      const original = editing && editing.editable ? editing.editable.config : undefined;
+      const made = hookOf(hookIf(h.form.event, original).dropped ? { ...h.form, fields: { ...h.form.fields, if: '' } } : h.form, original);
+      if (!made.ok) { h.error = made.error; h.problem = made.key; paintDialog(); return; }
+      const ev = catalog.find((e) => e.name === h.form.event);
+      const matcher = (ev && ev.supportsMatcher === true) || (editing && h.form.event === editing.event) ? h.form.matcher : '';
+      let edit;
+      if (editing) {
+        const before = hookOf(hookFormOf({ config: editing.editable.config }, catalog), editing.editable.config);
+        if (h.form.event === editing.event && matcher === editing.editable.matcher && before.ok && JSON.stringify(before.hook) === JSON.stringify(made.hook)) { h.view = 'list'; h.row = null; paintDialog(); return; }
+        edit = { op: 'replace', source: editing.source, event: h.form.event, matcher, hook: made.hook, target: { event: editing.event, matcher: editing.editable.matcher, hook: editing.editable.config } };
+      } else edit = { op: 'add', source: h.form.source, event: h.form.event, matcher, hook: made.hook };
+      hookEdit(h, edit);
+    }
+    function hookEdit(h, edit) {
+      h.busy = true;
+      h.error = '';
+      h.problem = '';
+      paintDialog();
+      change('hookEdit', { edit }).then((data) => {
+        if (!dialog || dialog.hooks !== h) return;
+        h.busy = false;
+        if (data && typeof data === 'object' && Array.isArray(data.hooks)) dialog.data = data;
+        h.notice = data && data.pending ? String(data.notice || '') : '';
+        h.said = data && data.pending ? '' : edit.op === 'remove' ? 'Hook removed' : 'Hook saved';
+        Object.assign(h, { view: 'list', row: null, form: null, confirm: false });
+        paintDialog();
+      }, (err) => {
+        if (!dialog || dialog.hooks !== h) return;
+        h.busy = false;
+        h.confirm = false;
+        const refusal = err && err.result && err.result.refusal;
+        if (refusal && typeof refusal.file === 'string') {
+          h.box = { title: 'Couldn’t change the settings file', message: String(err.message || '').split('\n')[0], detail: [bidiSafe(refusal.file)], closeLabel: 'Close',
+            actions: [{ label: 'Open settings file', primary: true, run: () => { h.box = null; paintDialog(); change('settingsFileOpen', { file: refusal.file }).catch(() => {}); } },
+              { label: 'Copy error', run: () => copyText(err.detail || err.message) }] };
+        } else h.error = String((err && err.message) || 'Couldn’t save the hook').split('\n')[0];
+        paintDialog();
+        post({ type: 'claudeDialog', kind: 'hooks', seq: dialog.seq, again: true });
+      });
+    }
+    /* A field of the form, as the panel draws each kind. */
+    function hookField(h, spec, value, onChange) {
+      const id = `cl-hook-field-${spec.key}`;
+      if (spec.kind === 'check') {
+        const row = el('label', 'cl-hook-check');
+        const box = el('input');
+        box.type = 'checkbox';
+        box.checked = value === 'true';
+        box.disabled = h.busy;
+        box.addEventListener('change', () => onChange(box.checked ? 'true' : ''));
+        row.append(box, document.createTextNode(spec.label));
+        return row;
+      }
+      if (spec.choices) return hookChoice(h, spec.label, spec.choices, value, (v) => { onChange(v); paintDialog(); }, id);
+      const field = el('div', 'cl-hook-field');
+      field.append(hookLabel(spec.label, id));
+      const multi = ['textarea', 'lines', 'headerLines', 'json'].includes(spec.kind);
+      const input = el(multi ? 'textarea' : 'input', `cl-input cl-hook-input${multi ? ' multi' : ''}`);
+      if (!multi) { input.type = 'text'; if (spec.kind === 'number') input.inputMode = 'numeric'; }
+      if (multi) input.rows = spec.kind === 'textarea' ? 3 : 2;
+      /* A field one can leave empty gives its example as one, as the panel's new look does. */
+      if (spec.placeholder) input.placeholder = spec.required ? spec.placeholder : `For example ${spec.placeholder}`;
+      input.spellcheck = false;
+      input.addEventListener('input', () => onChange(input.value));
+      input.id = id;
+      input.value = value;
+      input.disabled = h.busy;
+      if (h.problem === spec.key) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', `${id}-problem`); }
+      field.append(input);
+      if (h.problem === spec.key && h.error) { const p = statusLine(bidiSafe(h.error), 'cl-done warn'); p.id = `${id}-problem`; field.append(p); }
+      return field;
+    }
+    /* A choice as the panel's new look draws Save to, Event, Type and Shell: a list to pick from, and under it what the
+       one picked is. */
+    function hookChoice(h, label, options, value, onChange, id) {
+      const field = el('div', 'cl-hook-field');
+      const at = id || `cl-hook-choice-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+      const l = el('label', 'cl-hook-label', label);
+      l.htmlFor = at;
+      const select = el('select', 'cl-rule-select cl-hook-select');
+      select.id = at;
+      for (const o of options) { const opt = el('option', null, o.label); opt.value = o.value; if (o.value === value) opt.selected = true; select.append(opt); }
+      select.value = value;
+      select.disabled = h.busy;
+      select.addEventListener('change', () => { if (!h.busy && options.some((o) => o.value === select.value)) onChange(select.value); });
+      field.append(l, select);
+      const picked = options.find((o) => o.value === value);
+      if (picked && picked.description) {
+        const note = el('div', 'cl-hook-note', picked.description);
+        note.id = `${at}-note`;
+        select.setAttribute('aria-describedby', note.id);
+        field.append(note);
+      }
+      return field;
+    }
+    /* A field's name, its part in brackets quieter, as the panel's new look writes it. */
+    function hookLabel(text, id) {
+      const [, main, more] = /^(.*?)( \(.*\))?$/.exec(text) || [null, text, ''];
+      const l = el('label', 'cl-hook-label', main);
+      if (more) l.append(el('span', 'cl-hook-label-more', more));
+      l.htmlFor = id;
+      return l;
+    }
+    function drawHookForm(h) {
+      const d = dialog.data || {};
+      const catalog = Array.isArray(d.eventCatalog) ? d.eventCatalog : [];
+      const editing = h.view === 'edit' ? h.row : null;
+      if (!h.form) h.form = hookFormOf(editing ? { source: editing.source, event: editing.event, matcher: editing.editable.matcher, config: editing.editable.config } : null, catalog);
+      const f = h.form;
+      const set = (k, v) => { f[k] = v; if (k === 'type') { const next = hookFormOf({ config: { type: v } }, catalog); f.fields = { ...next.fields, ...Object.fromEntries(HOOK_COMMON.map((s) => [s.key, f.fields[s.key] || ''])) }; } paintDialog(); };
+      const out = [stepHead(editing ? 'Edit hook' : 'Add hook', () => { if (!h.busy) { Object.assign(h, { view: 'list', row: null, form: null, error: '', problem: '' }); paintDialog(); } }, h.busy)];
+      if (h.error && !h.problem) { const e = el('div', 'cl-dialog-message warn', bidiSafe(h.error)); e.setAttribute('role', 'alert'); out.push(e); }
+      if (editing && editing.disabled) out.push(el('div', 'cl-rule-banner', 'Disabled: this hook will not run this session.'));
+      if (!editing) out.push(hookChoice(h, 'Save to', HOOK_SAVE_TO, f.source, (v) => set('source', v)));
+      out.push(hookChoice(h, 'Event', catalog.map((e) => ({ value: e.name, label: bidiSafe(e.name), description: bidiSafe(e.summary || '') })), f.event, (v) => set('event', v), 'cl-hook-event'));
+      const ev = catalog.find((e) => e.name === f.event);
+      const cond = hookIf(f.event, editing ? editing.editable.config : undefined);
+      if ((ev && ev.supportsMatcher === true) || (editing && editing.editable.matcher)) {
+        out.push(hookField(h, { key: 'matcher', label: 'Matcher (leave empty to match everything)', kind: 'text', ...(cond.takes ? { placeholder: 'Bash' } : {}) }, f.matcher, (v) => { f.matcher = v; }));
+      }
+      out.push(hookChoice(h, 'Type', HOOK_TYPES, f.type, (v) => set('type', v)));
+      for (const spec of [...HOOK_FIELDS[f.type], ...HOOK_COMMON.filter((s) => !(cond.dropped && s.key === 'if'))]) {
+        const field = hookField(h, spec, f.fields[spec.key] || '', (v) => { f.fields[spec.key] = v; if (h.problem === spec.key) { h.problem = ''; h.error = ''; } });
+        if (spec.key === 'if' && !cond.takes) {
+          const warn = el('div', 'cl-rule-banner', `The hook doesn’t run on ${bidiSafe(f.event)} while this field is filled.`);
+          warn.setAttribute('role', 'alert');
+          warn.id = 'cl-hook-field-if-warning';
+          const input = field.querySelector('input');
+          if (input) input.setAttribute('aria-describedby', [warn.id, input.getAttribute('aria-describedby')].filter(Boolean).join(' '));
+          field.append(warn);
+        }
+        out.push(field);
+      }
+      const acts = el('div', 'cl-memory-actions cl-hook-actions');
+      acts.append(button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h)));
+      if (editing) {
+        if (!h.confirm) acts.append(button('cl-action', 'Remove', () => { if (!h.busy) { h.confirm = true; paintDialog(); } }));
+        else {
+          const ask = el('div', 'cl-confirm-row');
+          const text = `Remove this hook from ${String(editing.sourceBadge || SOURCE_LOWER[editing.source] || editing.source).toLowerCase()} settings?`;
+          ask.setAttribute('role', 'group');
+          ask.setAttribute('aria-label', text);
+          const yes = button('cl-action removes', h.busy ? 'Removing…' : 'Remove hook', () => { if (!h.busy) hookEdit(h, { op: 'remove', source: editing.source, event: editing.event, target: { event: editing.event, matcher: editing.editable.matcher, hook: editing.editable.config } }); });
+          const no = button('cl-action', 'Cancel', () => { if (!h.busy) { h.confirm = false; paintDialog(); } });
+          yes.disabled = h.busy;
+          no.disabled = h.busy;
+          ask.append(el('span', 'cl-confirm-text', text), yes, no);
+          acts.append(ask);
+        }
+      }
+      out.push(acts);
+      return out;
+    }
+    function drawHookDetail(h) {
+      const r = h.row;
+      const out = [stepHead(`${bidiSafe(r.event)} hook`, () => { Object.assign(h, { view: 'list', row: null }); paintDialog(); })];
+      if (r.disabled) out.push(el('div', 'cl-rule-banner', 'Disabled: this hook will not run this session.'));
+      if (r.readOnly) {
+        const ro = el('div', 'cl-rule-banner locked cl-hook-readonly');
+        ro.append(icon('lock'), el('span', null, bidiSafe(r.readOnly)));
+        out.push(ro);
+      }
+      out.push(el('div', 'cl-hook-content-label', bidiSafe(r.contentLabel || '')), el('pre', 'cl-hook-content', bidiSafe(r.commandText || '')));
+      const dl = el('dl', 'cl-rows');
+      const add = (k, v) => dl.append(el('dt', 'cl-label', k), el('dd', 'cl-value', v));
+      if (h.hasMatchers) add('Matcher', bidiSafe(r.matcher || '(all)'));
+      add('Type', bidiSafe(r.type || ''));
+      add('Source', bidiSafe(r.sourceLabel || r.source || ''));
+      if (r.pluginName !== undefined) add('Plugin', bidiSafe(r.pluginName));
+      if (r.condition !== undefined) add('If', bidiSafe(r.condition));
+      if (r.timeout !== undefined) add('Timeout', `${r.timeout}s`);
+      if (r.statusMessage) add('Status message', bidiSafe(r.statusMessage));
+      const flags = [r.runsOnce ? 'runs once' : '', r.runsInBackground ? 'runs in background' : ''].filter(Boolean);
+      if (flags.length) add('Flags', flags.join(', '));
+      out.push(dl);
+      return out;
+    }
+    function drawHooks(d) {
+      const h = hk();
+      let out;
+      if ((h.view === 'add' || h.view === 'edit') && Array.isArray(d.eventCatalog)) out = drawHookForm(h);
+      else if (h.view === 'detail' && h.row) out = drawHookDetail(h);
+      else {
+        const v = hooksView(d);
+        out = [];
+        for (const n of v.notices) out.push(el('div', 'cl-rule-banner', n));
+        if (h.notice) out.push(el('div', 'cl-rule-banner', h.notice));
+        if (h.said) out.push(statusLine(h.said, 'cl-done quiet'));
+        if (v.empty) {
+          const e = el('div', 'cl-rule-empty');
+          e.append(el('p', null, 'No hooks configured'), el('p', 'cl-help', 'Hooks run your commands, prompts, or HTTP calls in response to Claude Code events like tool calls and prompt submission.'));
+          out.push(e);
+        }
+        for (const g of v.groups) {
+          const sec = el('div', 'cl-hook-group');
+          const head = el('div', 'cl-hook-event');
+          const name = el('span', 'cl-hook-event-name', g.event);
+          name.setAttribute('role', 'heading');
+          name.setAttribute('aria-level', '4');
+          head.append(name);
+          if (g.summary) head.append(el('span', 'cl-hook-event-summary', g.summary));
+          sec.append(head);
+          for (const mg of g.matchers) {
+            for (const x of mg.rows) {
+              const b = button('cl-hook-row', null, () => {
+                Object.assign(h, { row: x.row, hasMatchers: g.hasMatchers, form: null, error: '', problem: '', confirm: false, notice: '', said: '',
+                  view: x.row.editableHere && x.row.editable && HOOK_TYPES.some((t) => t.value === x.row.type) && Array.isArray(d.eventCatalog) ? 'edit' : 'detail' });
+                paintDialog();
+              });
+              b.dataset.type = x.row.type || '';
+              const words = el('span', 'cl-hook-words');
+              const under = el('span', 'cl-hook-under');
+              if (x.disabled) under.append(el('span', 'cl-hook-disabled', 'Disabled'));
+              under.append(el('span', 'cl-hook-badge', x.badge));
+              words.append(el('span', 'cl-hook-text', x.text), under);
+              b.append(words, icon('chevron-right'));
+              sec.append(b);
+            }
+          }
+          out.push(sec);
+        }
+        /* Add hook in the title bar beside the list, as the panel has it, and under the words that say there is none. */
+        if (v.canEdit) {
+          const add = () => { Object.assign(h, { view: 'add', row: null, form: null, error: '', problem: '', notice: '', said: '' }); paintDialog(); };
+          if (v.groups.length && dialog.slot) {
+            const b = button('cl-text-btn cl-hook-add', null, add);
+            b.append(icon('add'), document.createTextNode('Add hook'));
+            dialog.slot.append(b);
+          } else out.push(button('cl-action cl-hook-add', 'Add hook', add));
+        }
+        const foot = el('div', 'cl-hook-foot');
+        if (v.hint) {
+          const p = el('p', 'cl-help', 'To add or modify hooks, edit ');
+          p.append(el('code', null, 'settings.json'), document.createTextNode(' directly or ask Claude.'));
+          foot.append(p);
+        }
+        foot.append(webLink(el('a', 'cl-link', 'Learn more about hooks'), HOOKS_DOCS));
+        out.push(foot);
+      }
+      if (h.box) out.push(drawBox({ ...h.box, actions: h.box.actions }, () => { h.box = null; paintDialog(); }));
+      return out;
+    }
+
     /* ---------- Plugins ---------- */
 
     /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
@@ -1216,9 +2299,60 @@
       p.box = { title: spec.title, message: spec.message, detail: [], closeLabel: 'Cancel',
         actions: spec.buttons.map((b) => ({ label: b.label, primary: b.primary, run: () => {
           p.box = null;
-          if (b.step === 'copy') { copyText(spec.copy); paintDialog(); } else if (b.step === 'disable') toggle(r, false); else uninstall(r);
+          if (b.step === 'copy') { copyText(spec.copy); paintDialog(); }
+          else if (b.step === 'add-market') { dialog.tab = 'marketplaces'; p.focusMarket = true; paintDialog(); }
+          else if (b.step === 'remove-market') removeMarket(b.market);
+          else if (b.step === 'disable') toggle(r, false);
+          else uninstall(r);
         } })) };
       paintDialog();
+    }
+    /* After a marketplace is added or removed: what the engine read back, then the plugins listed again with the other
+       marketplaces' (the ones it can install change with them). */
+    function marketChanged(data) {
+      afterChange(data);
+      if (dialog && dialog.kind === 'plugins') { dialog.loadingMore = true; post({ type: 'claudeDialog', kind: 'plugins', seq: dialog.seq, again: true }); }
+    }
+    /* A marketplace change that failed: the panel's words for it in a box, with the program's own to copy. */
+    function marketFailed(err) {
+      const w = failureWords(err && err.message);
+      plug().box = { title: w.title || 'Something went wrong.', message: w.message, detail: [], closeLabel: 'Close',
+        actions: [...(err && err.code === 'not_configured' ? [{ label: 'Refresh list', run: () => { plug().box = null; refreshList(); } }] : []),
+          { label: 'Copy error', run: () => copyText(err && err.message) }] };
+      paintDialog();
+    }
+    function addMarket() {
+      const p = plug();
+      const source = String(p.marketText || '').trim();
+      if (!source || p.adding) return;
+      p.adding = true;
+      paintDialog();
+      change('marketAdd', { source }).then((data) => { p.adding = false; p.marketText = ''; marketChanged(data); },
+        (err) => { p.adding = false; if (dialog && dialog.kind === 'plugins') marketFailed(err); });
+    }
+    /* As the panel does before removing a marketplace: reads which installed plugins come from it, then asks. */
+    function removeMarket(name) {
+      const p = plug();
+      if (!name || p.checkingMarket || p.removingMarket) return;
+      p.checkingMarket = name;
+      paintDialog();
+      const ask = (plugins, read) => {
+        if (!dialog || dialog.kind !== 'plugins') return;
+        p.checkingMarket = '';
+        const spec = removeMarketBox(name, plugins, read);
+        p.box = { ...spec, closeLabel: 'Cancel', actions: spec.buttons.map((b) => ({ label: b.label, primary: b.primary, run: () => removeMarketNow(name) })) };
+        paintDialog();
+      };
+      const namesOf = (rows) => (Array.isArray(rows) ? rows : []).filter((x) => x && x.marketplace === name && !x.builtin).map((x) => x.displayName || x.name || pluginName(x.id));
+      change('pluginList').then((data) => { listed(data); ask(namesOf(data && data.installed), true); }, () => ask(namesOf(dialog && dialog.data && dialog.data.installed), false));
+    }
+    function removeMarketNow(name) {
+      const p = plug();
+      p.box = null;
+      p.removingMarket = name;
+      paintDialog();
+      change('marketRemove', { name }).then((data) => { p.removingMarket = ''; marketChanged(data); },
+        (err) => { p.removingMarket = ''; if (dialog && dialog.kind === 'plugins') { marketFailed(err); refreshList(); } });
     }
     /* After a change: the list it read back, and the box that says the session could not load its plugins again. */
     function afterChange(data) {
@@ -1348,7 +2482,8 @@
         paintDialog();
       });
     }
-    function drawBox(b) {
+    /* A box over the dialog; `onClose` is what its last button does (the Plugins dialog's box goes by default). */
+    function drawBox(b, onClose = () => { plug().box = null; paintDialog(); }) {
       const cover = el('div', 'cl-subcover');
       const box = el('div', 'cl-subbox');
       box.setAttribute('role', 'alertdialog');
@@ -1363,10 +2498,14 @@
       box.append(title);
       for (const [i, line] of (b.detail || []).filter(Boolean).entries()) box.append(el('p', `cl-detail${i > 0 ? ' boxed' : ''}`, line));
       if (b.message) box.append(el('p', 'cl-submessage', b.message));
-      const actions = el('div', 'cl-subactions');
-      const anyPrimary = (b.actions || []).some((a) => a.primary !== undefined);
-      (b.actions || []).forEach((a, i) => actions.append(button(`cl-subbutton${a.primary === true || (!anyPrimary && i === 0) ? ' primary' : ''}`, a.label, () => a.run())));
-      actions.append(button(`cl-subbutton${(b.actions || []).some((a, i) => a.primary === true || (!anyPrimary && i === 0)) ? '' : ' primary'}`, b.closeLabel || 'Cancel', () => { plug().box = null; paintDialog(); }));
+      /* As the panel's box has them: a column of answers, side by side when there are two, the one that removes
+         something in red. */
+      const answers = boxButtons(b.actions || [], b.closeLabel || 'Cancel');
+      const actions = el('div', `cl-subactions${answers.length === 2 ? ' halves' : ''}`);
+      answers.forEach((a, i) => {
+        const run = i < (b.actions || []).length ? () => b.actions[i].run() : onClose;
+        actions.append(button(`cl-subbutton${a.primary ? ' primary' : ''}${a.removes ? ' removes' : ''}`, a.label, run));
+      });
       box.append(actions);
       cover.append(box);
       return cover;
@@ -1406,7 +2545,22 @@
         const again = dialog.content.querySelector('.cl-search');
         if (again) { again.focus(); try { again.setSelectionRange(keep, keep); } catch (_) { /* not a text box */ } }
       });
-      out.push(bar, search);
+      if (tab === 'marketplaces') {
+        /* As the panel's Marketplaces tab has it: a marketplace to add in place of the search. */
+        const form = el('div', 'cl-market-add');
+        const input = el('input', 'cl-input cl-search cl-market-input');
+        input.type = 'text';
+        input.placeholder = 'GitHub repo, URL, or path…';
+        input.setAttribute('aria-label', 'GitHub repo, URL, or path');
+        input.value = p.marketText || '';
+        const add = button('cl-action', p.adding ? 'Adding…' : 'Add', () => addMarket());
+        add.disabled = !String(p.marketText || '').trim() || !!p.adding;
+        input.addEventListener('input', () => { p.marketText = input.value; add.disabled = !input.value.trim() || !!p.adding; });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addMarket(); } });
+        form.append(input, add);
+        out.push(bar, form);
+        if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
+      } else out.push(bar, search);
       const busyAny = p.busy.size > 0 || !!p.restarting;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
@@ -1521,9 +2675,9 @@
           const repo = p.scopeFor === a.id ? '' : a.link.repo;
           const line = el('div', 'cl-plugin-from', `${repo ? 'GitHub:' : 'Source:'} `);
           const link = el('a', 'cl-link', `${repo || a.link.href}${repo && a.link.sha ? `\u00a0·\u00a0${a.link.sha}` : ''}`);
-          link.href = '#';
-          link.title = a.link.href;
-          link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(a.link.href); });
+          /* One link to the address itself, as the panel has it. */
+          webLink(link, a.link.href);
+          link.classList.add('cl-source-link');
           line.append(link);
           if (a.link.folder) line.append(document.createTextNode(` · ${a.link.folder}`));
           li.append(line);
@@ -1563,14 +2717,47 @@
         else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
         out.push(avail);
       } else if (tab === 'builtin') {
-        out.push(t.builtin.length ? list(t.builtin, pluginRow) : el('p', 'cl-help', 'No built-in plugins in this session'));
+        if (!t.builtinGroups.length) out.push(el('p', 'cl-help', 'No built-in plugins in this session'));
+        for (const g of t.builtinGroups) {
+          const sec = section(g.title);
+          sec.append(list(g.rows, pluginRow));
+          out.push(sec);
+        }
       } else {
         out.push(t.marketplaces.length ? list(t.marketplaces, (m) => {
           const li = el('li', 'cl-plugin');
-          li.append(el('span', 'cl-plugin-name', m.name));
-          if (m.source) li.append(el('div', 'cl-plugin-from', m.source));
+          li.dataset.marketplace = m.id;
+          const top = el('div', 'cl-plugin-top');
+          const name = el('span', 'cl-plugin-name', m.name);
+          if (m.official) {
+            const badge = el('span', 'cl-plugin-official');
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', 'Official Claude Code marketplace');
+            badge.title = 'Official Claude Code marketplace';
+            badge.append(icon('verified-filled'));
+            name.append(badge);
+          }
+          top.append(name);
+          if (!m.keeps) {
+            const rm = button('cl-icon-btn', null, () => removeMarket(m.id));
+            const checking = p.checkingMarket === m.id;
+            const removing = p.removingMarket === m.id;
+            rm.title = removing ? 'Removing…' : checking ? 'Checking installed plugins…' : 'Remove marketplace';
+            rm.setAttribute('aria-label', removing ? `Removing marketplace ${m.name}` : checking ? `Checking installed plugins for ${m.name}` : `Remove marketplace ${m.name}`);
+            rm.disabled = !!p.checkingMarket || !!p.removingMarket || busyAny;
+            rm.append(icon('trash'));
+            top.append(rm);
+          }
+          li.append(top);
+          if (m.source) {
+            const src = el('div', 'cl-market-source', m.link ? m.prefix : m.source);
+            if (m.link) {
+              src.append(webLink(el('a', 'cl-link cl-source-link', m.link.text), m.link.href));
+            }
+            li.append(src);
+          }
           return li;
-        }) : el('p', 'cl-help', 'No marketplaces added'));
+        }) : el('p', 'cl-help', 'No marketplaces configured. Add one above to discover plugins.'));
         if (d && d.marketplacesError) out.push(el('p', 'cl-help warn', d.marketplacesError));
       }
       if (d && d.error) out.unshift(el('p', 'cl-dialog-message warn', `${FAILED.plugins} ${d.error}`));
@@ -1580,12 +2767,18 @@
     function paintDialog() {
       if (!dialog) return;
       const { kind, data, error } = dialog;
+      if (dialog.slot) dialog.slot.replaceChildren();
+      if (dialog.step) { dialog.step.replaceChildren(); dialog.titleEl.hidden = false; }
       let parts;
-      if (error) parts = [el('p', 'cl-dialog-message warn', `${FAILED[kind]} ${String(error).replace(/^(Error: )+/, '')}`)];
+      /* As each panel's dialog says it: Hooks its sentence alone, Memory the reason alone, the others both. */
+      if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
       else if (!data) parts = [el('p', 'cl-dialog-message', LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'skills') parts = drawSkills(data);
+      else if (kind === 'permissions') parts = drawPermissions(data);
+      else if (kind === 'memory') parts = drawMemory(data);
+      else if (kind === 'hooks') parts = drawHooks(data);
       else parts = drawPlugins(data);
       const focused = document.activeElement;
       const keep = focused && focused.classList && focused.classList.contains('cl-input') ? { cls: 'cl-input', at: focused.selectionStart } : null;
@@ -1643,7 +2836,7 @@
           auto = m.auto && typeof m.auto === 'object' ? m.auto : null;
           if (m.answered === true) answering = false;
           paintOffer();
-        } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''));
+        } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''), typeof m.page === 'string' ? m.page : '');
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
       },
@@ -1661,5 +2854,6 @@
 
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
-    loadFailedBox, boxCaution, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
+    loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
+    memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));

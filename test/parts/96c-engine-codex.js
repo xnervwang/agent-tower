@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -174,7 +175,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     version: '9.9.9',
     openWaitMs: 3000,
   });
-  const requests = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const requests = () => readJsonLines(log);
   try {
     const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
     const events = [];
@@ -308,7 +309,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       await c2.send('hello');
       const onePid = c2._server.pid;
       await c2.setOption('channel', 'Two');
-      const twoLog = fs.readFileSync(logTwo, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      const twoLog = readJsonLines(logTwo);
       eq([c2._channel, c2.options().find((o) => o.id === 'channel').value, c2._server.pid !== onePid, twoLog.some((r) => r.method === 'thread/resume' && r.params.threadId === c2.id)],
         ['Two', 'Two', true, true], 'after a turn the conversation moves: the first channel\'s app-server lets it go and the other one resumes it');
       const there = await c2.send('hello');
@@ -409,7 +410,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         const c1 = await cfgEngine.createSession('/w', {});
         const old = await cfgEngine.session('01a2dddd-0000-7000-8000-0000000000c1', { cwd: '/w' });
         await cfgEngine.forkSession('01a2dddd-0000-7000-8000-0000000000c1');
-        const sent = fs.readFileSync(logCfg, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+        const sent = readJsonLines(logCfg);
         const skills = { max_context_tokens: 5000, config: [{ name: 'Mine:two', enabled: false }, { name: 'Plug:one', enabled: false }] };
         eq([sent.find((r) => r.method === 'thread/start').params.config, sent.find((r) => r.method === 'thread/resume').params.config, sent.find((r) => r.method === 'thread/fork').params.config],
           [{ model_context_window: 400000, skills }, { model_context_window: 2000000, skills }, { model_context_window: 2000000, skills, model_reasoning_effort: 'high' }],

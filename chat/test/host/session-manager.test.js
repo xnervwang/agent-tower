@@ -162,6 +162,15 @@ test('the snapshot gives the model the next message goes to before any message, 
   assert.strictEqual('model' in manager.snapshot(A), false, 'no model when reading it throws');
 });
 
+test('a changed model list is not activity of the conversation', async () => {
+  const { manager, made, changes } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
+  await manager.open(A);
+  changes.length = 0;
+  made[0].fire({ type: 'modelsChanged' });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 1234);
+  assert.deepStrictEqual(changes, []);
+});
+
 test('every turn counts as the user\'s, including one OpenCode begins on its own when background work ends', async () => {
   const { manager, made } = setup();
   await manager.open(A);
@@ -714,6 +723,26 @@ test('a background subagent that hands back a report stays with it; one without 
   const s = manager.snapshot(A);
   assert.deepStrictEqual([s.activity, s.background], ['stopped', []]);
   assert.deepStrictEqual(s.ended, [{ kind: 'subagent', id: 'toolu_1', title: 'Look for the bug', pid: 0, since: 110, status: 'done', summary: 'REPORT-OK\nThe bug is in parse().', endedAt: 130 }]);
+});
+
+test('a step a stopped subagent sends after its end does not start it again; an event of the subagent itself does', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  const step = { type: 'toolResult', id: 'toolu_b', content: 'User rejected tool use', isError: true, at: 141 };
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', at: 110 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'running', toolId: 'toolu_2', at: 111 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'stopped', toolId: 'toolu_1', summary: 'bg sleeper', at: 140 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', event: step });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'stopped', toolId: 'toolu_2', at: 142 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'running', toolId: 'toolu_2', event: { ...step, id: 'toolu_c' } });
+  let s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background, s.ended.map((b) => [b.id, b.status])], [[], [['toolu_1', 'stopped']]],
+    'with a report or without, the subagent stays ended');
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', at: 150 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', event: { ...step, id: 'toolu_d' } });
+  s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background.map((b) => b.id), 'ended' in s], [['toolu_1'], false], 'one started again runs, and its steps keep it running');
 });
 
 test('the prompts a conversation scheduled are kept from its pending events; other pending items are not, and an unchanged list is not announced', async () => {

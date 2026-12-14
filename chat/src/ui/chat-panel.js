@@ -163,6 +163,7 @@ const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 
@@ -320,12 +321,12 @@ const CONTEXT_FRESH_MS = 20000;
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents. null for no answer. */
+   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt,
+    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -542,6 +543,8 @@ class ChatPanel {
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
+    /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
+    this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
@@ -836,6 +839,19 @@ ${hl}<script src="${media('kit.js')}"></script>
   afterTrust(asked) {
     Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
+  /* Whether a message from elsewhere (another conversation, a supervisor) waits in the message box instead of starting
+     the program: while this page is shown or loaded and its folder is not trusted in this window, as Claude Code's panel
+     starts no session there and keeps a prompt it was opened with in the box. The page asks as it does for the user's
+     own message. A page neither loaded nor shown holds nothing: the engine starts the program with the user's settings
+     alone, and the page asks once it is opened. */
+  async holdsForTrust() {
+    if (this.disposed || !this.trustGate || this.trustState === 'trusted') return false;
+    if (!this.ready && !(this.panel && this.panel.visible)) return false;
+    if (this.trustState === 'declined') return true;
+    let known = 'trusted';
+    try { if (typeof this.trustGate.known === 'function') known = await this.trustGate.known(this.conversation); } catch (_) { known = 'trusted'; }
+    return known !== 'trusted';
+  }
 
   /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
      mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
@@ -906,6 +922,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      return;
+    }
+    /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
+       this tab and the others of the agent list the models again. */
+    if (ev && ev.type === 'modelsChanged') {
+      this.reloadModels();
+      if (this.modelsChanged) { try { this.modelsChanged(); } catch (_) { /* the other tabs keep theirs */ } }
       return;
     }
     if (ev && ev.type === 'commands') {
@@ -1025,10 +1048,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => this.mapExtra(name, fallback);
-    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const conv = this.conversation;
+    /* An OpenCode conversation that stops one subagent itself (stopsSubagents()) has its subagents stopped through it. */
+    const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
+    const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
+    const built = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+    /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
+    const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
@@ -1622,7 +1650,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     return out;
   }
 
-  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it. */
+  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it, marked
+     `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
     let ctx = null;
@@ -1632,10 +1661,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       let item = null;
       try { item = this.selection.current(); } catch (_) { item = null; }
       if (item && !files.some((x) => x.path === item.path && x.startLine === item.startLine && x.endLine === item.endLine && x.text !== undefined)) {
-        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine });
+        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine, opened: true });
       }
     } else if (want.kind === 'file' && ctx.file && ctx.file.key === want.key && !files.some((x) => x.path === ctx.file.path && x.text === undefined)) {
-      files.push({ path: ctx.file.path, name: ctx.file.name });
+      files.push({ path: ctx.file.path, name: ctx.file.name, opened: true });
     }
   }
 

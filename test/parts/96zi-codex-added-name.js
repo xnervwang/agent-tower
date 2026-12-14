@@ -18,6 +18,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 const ELSEWHERE = '01a2f100-0000-7000-8000-0000000000e1';
 const BLANK = '01a2f100-0000-7000-8000-0000000000e2';
@@ -37,7 +38,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   let rules = null;
   try { rules = require(path.join(dir, 'added-title.js')); } catch (e) { bad(`the rule of a name for a conversation added from elsewhere is not there: ${e.message.split('\n')[0]}`); }
   const log = path.join(tmp('codex-added-log'), 'requests.jsonl');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const named = () => requests().filter((r) => r.method === 'thread/name/set').map((r) => [r.params.threadId, r.params.name]);
   const reads = (id) => requests().filter((r) => r.method === 'thread/read' && r.params.threadId === id).length;
   const until = async (test, n = 400) => { for (let i = 0; i < n && !(await test()); i++) await wait(10); return test(); };

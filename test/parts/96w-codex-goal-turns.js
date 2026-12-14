@@ -12,6 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -68,7 +69,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const goalsFile = path.join(tmp('codex-goal-turns'), 'goals.json');
   fs.writeFileSync(goalsFile, '{}');
   const log = path.join(tmp('codex-goal-turns-log'), 'requests.jsonl');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_GOALS: goalsFile, FAKE_CODEX_LOG: log } }],
     env: process.env, pendingCheckMs: 600000 });
   try {

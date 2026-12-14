@@ -18,6 +18,8 @@
  *   gate(conv)      resolves to 'trusted' or 'declined'; 'trusted' for a conversation without folderTrust() (another
  *                   agent's, or an engine that does not tell), and when what Claude Code keeps cannot be read
  *   review(conv)    asks again, even after Don't trust; resolves as gate() does
+ *   known(conv)     without asking: 'trusted' as gate() would resolve without a box, 'declined' for this window's
+ *                   Don't trust, else 'ask'
  *   onTrusted(fn)   fn() whenever a folder becomes trusted in this window; returns a disposable
  */
 
@@ -94,12 +96,19 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
     return answers.get(keyOf(t)) || ask(conv, t);
   }
 
+  async function known(conv) {
+    const t = await read(conv);
+    if (!t) return 'trusted';
+    if (t.trusted === true && t.home !== true) return 'trusted';
+    return answers.get(keyOf(t)) || 'ask';
+  }
+
   function onTrusted(fn) {
     listeners.add(fn);
     return { dispose: () => listeners.delete(fn) };
   }
 
-  return { gate, review, onTrusted };
+  return { gate, review, known, onTrusted };
 }
 
 module.exports = { createTrustGate };

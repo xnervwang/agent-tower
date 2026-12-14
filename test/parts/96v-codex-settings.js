@@ -15,6 +15,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -30,7 +31,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { PLUGIN_ID, HOOK_KEY } = require(settingsFake);
 
   const log = path.join(tmp('codex-settings-log'), 'requests.jsonl');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
   const home = tmp('codex-settings-home');
   const stateFile = path.join(tmp('codex-settings-state'), 'config.json');

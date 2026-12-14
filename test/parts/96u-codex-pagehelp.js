@@ -12,6 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -23,7 +24,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const log = path.join(tmp('codex-pagehelp-log'), 'requests.jsonl');
   const state = path.join(tmp('codex-pagehelp-state'), 'state.json');
   const file = path.join(tmp('codex-pagehelp-fake'), 'fake.json');
-  const requests = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const requests = (method) => readJsonLines(log)
     .filter((r) => r.method === method).map((r) => r.params);
   const until = async (fn) => { for (let i = 0; i < 500 && !fn(); i++) await wait(10); return fn(); };
   const given = (d) => fs.writeFileSync(file, JSON.stringify(d));

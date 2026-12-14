@@ -96,7 +96,7 @@ const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
-const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile, claudeFiles, pickAndOpen } = require('./src/host/page-entries');
+const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { nthReply, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
@@ -124,7 +124,7 @@ const { createConversationLinks } = require('./src/host/conversation-links');
 const hookSettings = require('./src/shared/hook-settings');
 const tokenMode = require('./src/shared/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
-const { createOpenCodeDownload } = require('./src/host/opencode-download');
+const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
 const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
@@ -267,7 +267,15 @@ function start(context, log, gate, channel, core) {
   plan.start().catch((e) => log(`work plan: ${(e && e.message) || e}`));
 
   let backend = null;
-  const settings = createProviderConfig({ vscode, secrets: context.secrets, restart: (o) => backend.restart(plan.launch(o)), log });
+  let pathRead = null;
+  const settings = createProviderConfig({ vscode, secrets: context.secrets, restart: (o) => {
+    const r = backend.restart(plan.launch(o));
+    /* Another OpenCode named in the settings: the list and Account & usage say at once whether it can be read from. */
+    if (pathRead !== null && o.binaryPath !== pathRead) sessionListChanged();
+    pathRead = o.binaryPath;
+    return r;
+  }, log });
+  pathRead = settings.options().binaryPath;
   subs.push(settings);
   /* After a download the backend finds OpenCode on its next start; refound() then reads again what this window could
      not learn without it: whether Rename works, the version and the list. */
@@ -396,11 +404,15 @@ function start(context, log, gate, channel, core) {
     } else {
       tell(`OpenCode${found && found.version ? ` ${found.version.text}` : ''} is ready for new conversations.`);
     }
-    /* The OpenCode conversations whose tabs found no OpenCode open in them now. */
-    if (found) {
-      try { editor.reopenFailed((f) => f.code === 'notFound' && (!f.engine || f.engine === 'opencode')); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
+    /* The OpenCode conversations whose tabs found no OpenCode, or one too old, open in them now. */
+    if (found && !require('./src/opencode/server').tooOld(found.version)) {
+      try { editor.reopenFailed(reopensAfterDownload); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
     }
   }
+  /* A tab's failure that a downloaded OpenCode can end. */
+  const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
+  /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
+  const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
   const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel() });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
@@ -583,7 +595,9 @@ function start(context, log, gate, channel, core) {
      for download only once one is OpenCode's. */
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
-    wanted: () => codexUsed });
+    wanted: () => codexUsed,
+    /* The conversations already open then run the hooks from their next turn (src/host/codex-config-reload.js). */
+    onTrusted: require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }) });
   codexReady.wait = () => codexPlan.beforeConversation();
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
@@ -753,8 +767,13 @@ function start(context, log, gate, channel, core) {
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
-    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
-    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
+    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan; its
+       sub-agents with a reply nobody has read, from Agent Tower's session list. */
+    const subUnread = core && typeof core.unreadOf === 'function' ? {
+      of: (ids) => core.unreadOf('codex', ids),
+      onDidChange: (fn) => (core.sessionHistory && typeof core.sessionHistory.onDidChange === 'function' ? core.sessionHistory.onDidChange(fn) : { dispose() {} }),
+    } : null;
+    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null, unread: subUnread });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
     /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save
@@ -794,6 +813,10 @@ function start(context, log, gate, channel, core) {
       commandsStore: memo ? { get: (engine) => memo.get(`${COMMANDS_KEY}.${engine}`, []), set: (engine, list) => { Promise.resolve(memo.update(`${COMMANDS_KEY}.${engine}`, list)).catch(() => {}); } } : null,
       recent: () => recentConversations(conv.id),
       openRecent: (id) => openSession(id),
+      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      modelsChanged: () => {
+        for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
+      },
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
@@ -810,13 +833,10 @@ function start(context, log, gate, channel, core) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
-        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js). */
-        if (instructionsFile(engine, instructionsFolder())) list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
-        /* Claude Code's dialogs for these are its terminal's: here each opens the file they edit. */
-        if (engine === 'claude') {
-          list.push({ name: 'hooks', description: 'Open a Claude Code settings file to edit its hooks', icon: 'symbol-event', over: true },
-            { name: 'permissions', description: 'Open a Claude Code settings file to edit its permission rules', icon: 'shield', over: true },
-            { name: 'memory', description: 'Open a CLAUDE.md memory file', icon: 'book', over: true });
+        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
+           Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
+        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions'))) {
+          list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
         list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
@@ -842,12 +862,6 @@ function start(context, log, gate, channel, core) {
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
-        if (conv.engine === 'claude' && (name === 'hooks' || name === 'permissions' || name === 'memory')) {
-          const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-          const title = name === 'memory' ? 'Open a CLAUDE.md file' : `Open the settings file to edit its ${name === 'hooks' ? 'hooks' : 'permission rules'} in`;
-          return pickAndOpen(vscode, claudeFiles(name === 'memory' ? 'memory' : 'settings', home, instructionsFolder()), title)
-            .catch((e) => fail('The file could not be opened', e));
-        }
         if (name === 'copy') {
           const n = Math.max(1, parseInt(String(text || '').trim(), 10) || 1);
           const reply = nthReply(chat.state.items, n);
@@ -885,7 +899,8 @@ function start(context, log, gate, channel, core) {
       view,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
-      connectProvider: () => connectProvider(),
+      /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
+      connectProvider: (conv.engine || 'opencode') === 'opencode' ? () => connectProvider() : undefined,
       composer: composerSettings,
       permissionMode: {
         get: () => autoEdit.get(entry.id),
@@ -1628,8 +1643,11 @@ function start(context, log, gate, channel, core) {
         () => making.catch(() => null))).catch(() => {});
     }
     try { s = await making; } catch (e) {
+      /* Where OpenCode can be downloaded, the offer to download it is the one notification that it was not found. */
+      const offering = engine === 'opencode' && fetcher.willOffer(e);
       usedEngine(engine, e);
-      fail('A new conversation could not be started', e);
+      if (offering) log(`A new conversation could not be started: ${(e && e.message) || e}`);
+      else fail('A new conversation could not be started', e);
       return '';
     }
     usedEngine(engine);
@@ -1750,6 +1768,15 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     engineOf: (id) => backend.engineOf(id),
+    /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
+       download is published; the download then opens it (refound()), and the page leaves out the sentence that names
+       the download command. */
+    failAction: (id, f, r) => {
+      if (!f || !reopensAfterDownload(f) || !fetcher.available()) return null;
+      if (f.code === 'tooOld' && openCodeConfigured()) return null;
+      const { DOWNLOAD_HINT } = require('./src/opencode/server');
+      return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
+    },
     label: (s) => {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
@@ -2022,6 +2049,7 @@ function start(context, log, gate, channel, core) {
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
         return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
       tell, log, askHost: (method) => require('../src/agent-host/remote').askHost(method, { log }),
+      markStopped: () => require('../src/agent-host/remote').markStopped(), unmark: () => require('../src/agent-host/remote').unmarkStopped(),
     })),
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
@@ -2259,8 +2287,10 @@ function start(context, log, gate, channel, core) {
   /* What the conversation's engine stops itself (src/engines/contract.js stopBackground): `work.id` is the id of the
      background event, or the subagent event's childId. */
   async function stopEngineWork(id, conv, work) {
-    if (!conv || typeof conv.stopBackground !== 'function') return { ok: false, said: 'This cannot be stopped from here.' };
-    const r = await conv.stopBackground(work.id);
+    /* An OpenCode conversation stops one of its subagents with stopSubagent(), by the subagent's session id. */
+    const sub = work.kind === 'subagent' && conv && typeof conv.stopSubagent === 'function';
+    if (!conv || (!sub && typeof conv.stopBackground !== 'function')) return { ok: false, said: 'This cannot be stopped from here.' };
+    const r = await (sub ? conv.stopSubagent(work.id) : conv.stopBackground(work.id));
     log(`stop ${work.kind} ${work.id} of ${id}: ${r && r.ok ? 'stopped' : (r && r.said) || 'not stopped'}`);
     return r;
   }
@@ -2325,6 +2355,7 @@ function start(context, log, gate, channel, core) {
     providerName: (id) => PROVIDER_NAMES[id] || id,
     timeZone: () => timeZone,
     canDownload: () => require('./src/opencode/download').available(),
+    configuredOpenCode: openCodeConfigured,
     missingNoted: () => openCodeUsed,
     commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
@@ -2551,6 +2582,12 @@ function start(context, log, gate, channel, core) {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
+        /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel
+           holdsForTrust). */
+        trustHeld: (id) => {
+          const chat = [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id);
+          return chat && typeof chat.holdsForTrust === 'function' ? chat.holdsForTrust() : false;
+        },
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
@@ -2622,7 +2659,7 @@ function start(context, log, gate, channel, core) {
       temporary: (id) => { const t = temporaries.forId(id); return { supported: t.supported(), marked: temporaries.is(id), registered: t.registered(id) }; },
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => path.join(workplan.planDir(), 'client-time-zone.json'), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
-      backendInfo: () => backend.info(), usesHost: () => backend.usesHost, downloadOffered: () => fetcher.offered,
+      backendInfo: () => backend.info(), usesHost: () => backend.usesHost, hostStarts: () => backend.hostStarts(), downloadOffered: () => fetcher.offered,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),

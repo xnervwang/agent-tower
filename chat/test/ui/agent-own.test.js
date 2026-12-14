@@ -274,3 +274,18 @@ test('a supervisor notice or a hand-off is a folded aside naming who sent it, an
   const typed = run([{ type: 'userMessage', text: 'Supervisor notices are noisy today', at: 1 }]);
   assert.deepEqual([ofKind(typed, 'aside').length, ofKind(typed, 'user').length], [0, 1], 'a message that only mentions notices stays yours');
 });
+
+test('what the agent says after a Stop hook sent it on is another reply, and the hook\'s words are not drawn', () => {
+  const s = run([
+    { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'userMessage', text: 'reply with t2', at: 1 },
+    { type: 'text', delta: 't2', at: 2 },
+    { type: 'userMessage', text: 'Stop hook feedback: this conversation keeps no work plan.', synthetic: true, hook: true, origin: 'stop-hook', at: 3 },
+    { type: 'text', delta: '\n\nNothing to track here.', at: 4 },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 5 },
+  ]);
+  assert.deepEqual(ofKind(s, 'text').map((t) => t.text), ['t2', 'Nothing to track here.']);
+  assert.equal(ofKind(s, 'aside').length, 0);
+  const one = run([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'text', delta: 'a', at: 2 }, { type: 'text', delta: '\n\nb', at: 3 }]);
+  assert.deepEqual(ofKind(one, 'text').map((t) => t.text), ['a\n\nb'], 'without the hook the text goes on in the same reply');
+});

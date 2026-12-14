@@ -44,7 +44,7 @@ test('a folder contains itself and the folders below it, and not a folder whose 
   assert.equal(within('', '/w', 'linux'), false);
 });
 
-function setup(t, { service = null, pages = [], answers = {}, statuses = {}, refuse = '', http = false, clock = null } = {}) {
+function setup(t, { service = null, pages = [], answers = {}, statuses = {}, refuse = '', http = false, clock = null, found = () => ({ path: '/fake/opencode', version: { major: 2 } }) } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-index-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const state = path.join(root, 'state');
@@ -71,7 +71,7 @@ function setup(t, { service = null, pages = [], answers = {}, statuses = {}, ref
     const page = pages[u.searchParams.get('cursor') ? Number(u.searchParams.get('cursor')) : 0];
     return { status: 200, body: JSON.stringify(page || { data: [] }) };
   };
-  const index = createSessionIndex({ found: () => ({ path: '/fake/opencode', version: { major: 2 } }), paths: async () => ({ state, db }), execFile, request: http ? undefined : request, platform: 'linux', log: (m) => logs.push(m),
+  const index = createSessionIndex({ found, paths: async () => ({ state, db }), execFile, request: http ? undefined : request, platform: 'linux', log: (m) => logs.push(m),
     ...(clock ? { now: () => clock.at } : {}) });
   return { index, calls, requests, logs, ctl, db, state };
 }
@@ -116,6 +116,20 @@ test('an OpenCode older than 1.19.6 is not started for a private read: the read 
   assert.deepEqual([tooOld({ major: 1, minor: 19, patch: 5 }), tooOld({ major: 1, minor: 19, patch: 6 }), tooOld({ major: 2, minor: 0, patch: 0 }), tooOld(null),
     tooOld({ major: 0, minor: 0, patch: 0, text: '0.0.0' })],
     [true, false, false, false, false], 'only versions before 1.19.6 are too old; an unknown version and a 0.0.0 build are not');
+});
+
+test('rows read before OpenCode was changed for one too old are not given out: the list fails as too old until it is changed back', async (t) => {
+  let version = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
+  const { index, calls } = setup(t, { pages: [{ data: [row('ses_a', '/w/p', { created: 2 })], cursor: { next: null } }], found: () => ({ path: '/fake/opencode', version }) });
+  assert.deepEqual((await index.list({ folders: ['/w/p'] })).map((r) => r.id), ['ses_a']);
+  const read = calls.length;
+  version = { major: 1, minor: 10, patch: 0, text: '1.10.0' };
+  await assert.rejects(index.list({ folders: ['/w/p'] }), (e) => e.code === 'tooOld' && /OpenCode 1\.10\.0 is too old/.test(e.message));
+  await assert.rejects(index.stats(0, 1000, 'UTC'), (e) => e.code === 'tooOld');
+  assert.equal(calls.length, read, 'nothing is run for it');
+  version = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
+  assert.deepEqual((await index.list({ folders: ['/w/p'] })).map((r) => r.id), ['ses_a']);
+  assert.ok(calls.length > read, 'the list is read again, not taken from before');
 });
 
 test('the database is read again only after a write to it', async (t) => {
