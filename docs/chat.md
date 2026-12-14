@@ -328,6 +328,36 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | **Show Latest Changes** | In the title bar of a Claude Code conversation's changes, opens them again as they are now |
 | **Accept Change at Cursor**, **Reject Change at Cursor** | In the diff of a Claude Code request to edit a file, keeps the change at the cursor or puts the file's lines back in its place |
 
+## Limits
+
+When a chat tab's full title does not fit in the tab bar, VS Code cuts off the end of the title and the envelope that follows it and marks a reply you have not read. You can still see the envelope in the **Conversations** sidebar.
+
+### OpenCode
+
+- With OpenCode 1, a conversation has no work plan, and you cannot rename it, rewind it (take the conversation and the files it changed back to before one of your messages) or fork it from a message; Agent Tower tells you once that the work plan needs OpenCode 2.
+- Agent Tower can list OpenCode conversations starting with OpenCode 1.19.6. Starting with OpenCode 2.4.1, the model can ask you questions, which appear as forms. If your version is too old for a feature you need, update OpenCode.
+- **Download OpenCode 2.4.1** downloads only that version and is available only for macOS, Linux and Windows on x64 or arm64.
+- OpenCode marks its rewind interface as experimental, so rewinding a conversation may stop working after an OpenCode update. The confirmation says "Rewinding is experimental in OpenCode."
+- On Windows, start OpenCode's terminal interface with the project folder's full path on the command line. Without the full path, a chat tab opens the conversation even while the terminal interface has it open.
+- On Windows, conversations started by `opencode run` appear in the **Conversations** sidebar even when `agentTower.sessions.hideBackground` is on. On Linux and macOS, that setting hides them along with other [background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
+- With OpenCode 2, connecting Amazon Bedrock adds OpenCode's full Bedrock catalog to the model list, including models your account or Region cannot call. Choose one you have access to in your selected Region.
+
+### Reopening an OpenCode conversation
+
+Agent Tower reads a conversation back from OpenCode when you reopen it after using **Stop Background Conversations**. It also reads it back when you reopen it after the background process closed it because it was idle and no window had shown it for 30 minutes. With `agentTower.chat.runInBackground` off, this happens each time you reopen the conversation or reload the window (see [Conversations in the background](#conversations-in-the-background)). In these cases, the page shows fewer details:
+
+- Each reply's figures omit effort.
+- Permission requests you already answered no longer appear.
+- Each subagent call shows its prompt and result but omits the subagent's status line and steps.
+- A turn OpenCode started on its own appears as part of the preceding turn. There is no notice, and the two turns share one figures line.
+
+If OpenCode's export of the conversation fails or takes longer than 5 seconds, every message shows the time you reopened the conversation, and reply figures omit context and cost. If the background process still has the conversation open, you can close and reopen its tab and still see all the details, including the separate turns.
+
+### macOS and Windows
+
+- On macOS and Windows, the Agent map omits commands a conversation left running detached with `nohup` or `setsid` and any `claude -p` workers a Claude Code conversation started. The background pill in the row under the message box does not count these processes, and you must stop them from a terminal. On macOS, Linux and Windows, Agent Tower lists work the agent itself keeps running in the background and lets you stop it, including Claude Code's background tasks and commands Codex still runs after a turn.
+- On Windows, OpenCode and Claude Code do not receive the time zone note described in [Token costs](token-costs.md#what-each-feature-adds). The agent knows only the time on the machine it runs on. Tell the agent your time zone in a message if it matters.
+
 ## See also
 
 - [Conversations sidebar](conversations.md)

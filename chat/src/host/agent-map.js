@@ -53,8 +53,12 @@ const { dotOf } = require('./plan-asks');
 
 const TYPE = 'agentMap';
 /* OpenCode's session/cancel ends the turn of the session it names, and a subagent's session is not one this extension
-   opened over ACP, so one subagent cannot be stopped on its own: stopping the turn stops its subagents. */
+   opened over ACP, so session/cancel does not stop a subagent; an OpenCode whose conversation stops subagents itself
+   (stopsSubagents(), with session/close) has SUBAGENT_STOPS. */
 const STOP_BY_KIND = Object.freeze({ command: 'signal', detached: 'signal', run: 'signal', subagent: '' });
+/* What an OpenCode conversation with stopsSubagents() stops itself: a subagent, by its session id; the rest of its map
+   is stopped by signal where it can be. */
+const SUBAGENT_STOPS = Object.freeze({ subagent: 'id' });
 /* What a conversation whose engine stops its own work (Codex) can stop: a command Codex still runs after its turn, by
    its id (Codex gives no pid), and one that left Codex or a `codex exec`, by pid. */
 const ENGINE_STOPS = Object.freeze({ command: 'id', detached: 'pid', codexExec: 'pid' });
@@ -220,4 +224,4 @@ function find(map, key) {
   return null;
 }
 
-module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, GOAL_ACTIONS, TYPE };
+module.exports = { mapOf, NO_MAP, stopOf, find, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, SUBAGENT_STOPS, GOAL_ACTIONS, TYPE };

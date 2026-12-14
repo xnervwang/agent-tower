@@ -5433,7 +5433,7 @@
     : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
     + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 300 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
-  const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : 'Asks Codex to stop it.';
+  const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : AGENT === 'OpenCode' ? 'Asks OpenCode to stop it.' : 'Asks Codex to stop it.';
   const NO_STOP = {
     subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents.',
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',

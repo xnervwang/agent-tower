@@ -179,6 +179,10 @@
  *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
  *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
  *                              window has it; without it the engine reads its own settings
+ *   reloadUserConfig()         optional (Codex, a remote call): Promise of { reloaded: [channel], failed: [{ channel,
+ *                              error }] }: each app-server the engine has started reads config.toml again, so that the
+ *                              conversations it has loaded run the hooks trusted since from their next turn
+ *                              (src/engines/codex/config-reload.js)
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files

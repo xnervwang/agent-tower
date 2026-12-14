@@ -43,7 +43,7 @@ test('a pair of the default slider, the choice not explicit: the slider is the s
 test('the model\'s own efforts otherwise: a model picked from the list, a pair outside the set, or no set', () => {
   const picked = CH.sliderOf({ set: SET, names: NAMES, model: 'codex/gpt-5.6-sol', effort: 'low', picked: true, efforts: MODELS[2].efforts });
   assert.equal(picked.kind, 'model');
-  assert.deepEqual(picked.stops.map((x) => x.name), ['Light', 'Medium', 'High', 'Extra High', 'Max', 'Ultra']);
+  assert.deepEqual(picked.stops.map((x) => x.name), ['Light', 'Medium', 'High', 'Extra High', 'Ultra'], 'the efforts Codex\'s model controls offer, Max not among them');
   assert.equal(picked.at, 0);
   const outside = CH.sliderOf({ set: SET, names: NAMES, model: 'codex/gpt-5.5', effort: 'high', efforts: MODELS[0].efforts });
   assert.deepEqual([outside.kind, outside.at, outside.stops.length], ['model', 2, 4]);

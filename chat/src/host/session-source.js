@@ -126,6 +126,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   providerName(id) optional: a provider id's display name
  *   timeZone()       optional: the user's IANA time zone
  *   canDownload()    optional: whether OpenCode can be downloaded for this platform
+ *   configuredOpenCode()  optional: true when the path setting names the OpenCode to use
  *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
  *                    for a window where no OpenCode conversation has been started or opened
  *   commands         { download, logs }: the commands the notice's buttons run
@@ -170,7 +171,12 @@ function createSessionSource(deps) {
     if (e && e.code === 'tooOld') {
       /* The list asks again on every pass and gets the same answer until OpenCode is updated, so it is logged once. */
       if (old !== text || missing) { old = text; missing = false; log(text); retellAccount(); }
-      setNotice({ text: text.slice(0, 300), actions: logs });
+      /* The downloaded copy is used in place of a too-old one found on PATH, not of one the path setting names. */
+      let configured = false;
+      try { configured = typeof deps.configuredOpenCode === 'function' && deps.configuredOpenCode() === true; } catch (_) { configured = false; }
+      const can = !configured && !!(commands.download && deps.canDownload && deps.canDownload());
+      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
+      setNotice({ text: (can ? `${text} Or download it with the button here.` : text).slice(0, 300), actions: [...download, ...logs] });
       return true;
     }
     setNotice({ text: `Couldn't list OpenCode's conversations: ${text}`.slice(0, 300), actions: logs });
@@ -344,6 +350,8 @@ function createSessionSource(deps) {
 
   /* The OpenCode rows of Account & usage, built from the last reading. */
   function accountOf(sessionId) {
+    /* Figures read before OpenCode went missing or became too old are not shown as current. */
+    if (missing || old) return { rows: [stateRow()], bars: [], links: [] };
     const rows = [];
     const r = account.id === sessionId ? account.record : null;
     const here = sessionId && deps.manager.has(sessionId) ? deps.manager.snapshot(sessionId) : null;

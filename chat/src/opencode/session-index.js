@@ -320,6 +320,14 @@ function createSessionIndex(deps) {
 
   async function all({ fresh = false } = {}) {
     if (await store()) return (await readAll()).rows;
+    /* OpenCode can be changed for one too old to read the list from while rows read before are kept (the path setting
+       changed, or OpenCode was replaced in place): those rows, and another window's, are not given out then, and the
+       error is, as a read would give it. */
+    const found = await Promise.resolve().then(() => deps.found()).catch(() => null);
+    if (found) {
+      const server = require('./server');
+      if (server.tooOld(found.version)) { cache = null; throw server.tooOldError(found.version); }
+    }
     const s = await stamp();
     const theirs = theirRows(s);
     if (theirs) cache = { stamp: s, at: theirs.at, sig: theirs.sig, rows: theirs.rows.map(toRecord).filter(Boolean) };
