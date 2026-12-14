@@ -1530,7 +1530,7 @@
         },
         "agentTower.chat.lockEditorGroups": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "application",
           "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
         },

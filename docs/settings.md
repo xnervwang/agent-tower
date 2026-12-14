@@ -67,7 +67,7 @@ Every Agent Tower setting and command, with the chapter that explains it. In VS 
 | `agentTower.chat.infoButton` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.lowContextOutline` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.contextMeter` | `true` | [Chat pages](chat.md#settings) |
-| `agentTower.chat.lockEditorGroups` | `false` | [Chat pages](chat.md#open-a-conversation) |
+| `agentTower.chat.lockEditorGroups` | `true` | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | [Chat pages](chat.md#settings) |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | [Chat pages](chat.md#settings) |

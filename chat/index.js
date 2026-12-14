@@ -1173,7 +1173,7 @@ function start(context, log, gate, channel, core) {
        that tab is brought to the front rather than a second one opened beside it. */
     const tab = chatTabs(id)[0];
     const cfg = vscode.workspace.getConfiguration(brand.prefix);
-    const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', false) === true, fromList,
+    const place = tab ? null : placeChat(vscode, ap.isChatTab, { lock: cfg.get('lockEditorGroups', true) !== false, fromList,
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
       { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
