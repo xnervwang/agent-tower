@@ -42,8 +42,8 @@ body.cx-tl #log .tool.cx-call .tool-name {
 body.cx-tl #log .tool.cx-call .tool-summary {
   color: var(--muted);
 }
-/* In a group, an MCP call is named by its tool: the group's line names the server. */
-body.cx-tl #log .tool.cx-mcp.cx-in-group .tool-name {
+/* An MCP call is named by its tool, in a group or by itself, as Codex's page names it. */
+body.cx-tl #log .tool.cx-mcp .tool-name {
   display: none;
 }
 body.cx-tl #log .tool.cx-call:hover .tool-name,
@@ -404,6 +404,65 @@ body.cx-tl .question.cx-form .perm-actions > .q-submit {
   gap: 6px;
   padding: 3px 10px;
   border-radius: 999px;
+}
+/* A form waiting for its answer has a line in the log saying the server requests information; answered, the form is
+   one folded row saying it requested information, whose opening shows the server's words in grey and the answer under
+   them. */
+.cx-form-wait {
+  padding: 6px 0;
+  color: var(--muted);
+}
+body.cx-tl #log .question.cx-form-done {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
+  display: none !important;
+}
+.cx-form-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cx-form-row:hover {
+  color: var(--vscode-foreground);
+}
+.cx-form-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.cx-form-row .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  content: '\eab6';
+}
+.cx-form-row.open .chev::before {
+  content: '\eab4';
+}
+.cx-form-row:not(:hover):not(.open) .chev::before {
+  opacity: 0;
+}
+.cx-form-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 6px 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-form-asked {
+  color: var(--muted);
+}
+.cx-form-row[hidden],
+.cx-form-qa[hidden],
+.cx-form-asked[hidden] {
+  display: none;
 }
 
 /* A model changed between turns, or a request routed to another model: its words centred on a line across the log,
