@@ -303,7 +303,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     const alive = (pid) => !gone(pid);
     /* The host that holds the lock: a window may start one more that finds it there and leaves. */
     const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
-    const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n')
+    const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(root)).map((m) => Number(m[1]));
     const resets = [];
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog },

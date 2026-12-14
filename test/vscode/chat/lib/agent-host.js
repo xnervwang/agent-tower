@@ -30,7 +30,7 @@ function hostProcesses(base) {
     lines = String(r.stdout || '').split(/\r?\n/);
   } else {
     /* -ww: without a terminal ps cuts each line at 80 columns, before the folder. */
-    lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n');
+    lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n');
   }
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
