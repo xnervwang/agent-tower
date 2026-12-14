@@ -2752,6 +2752,13 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which
+         the fake backend does not make: whether a page took it. */
+      dispatchTo: (id, ev) => {
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id);
+        if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
+        return !!c;
+      },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

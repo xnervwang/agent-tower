@@ -164,6 +164,10 @@ const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const { PlanPreview } = require('../host/plan-preview');
+/* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
+const MAX_PLAN_NOTES = 50;
+const MAX_NOTE_WORDS = 2000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
@@ -593,6 +597,11 @@ class ChatPanel {
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
     this.found = { detached: [], runs: [], codexExec: [] };
+    /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
+       media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
+    this.planNotes = new Map();
+    this.planNoteSeq = 0;
+    this.planPreview = null;
     this.map = agentMap.NO_MAP;
     this.mapKey = '';
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
@@ -641,6 +650,8 @@ class ChatPanel {
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
     const iconDir = vscode.Uri.joinPath(this.extensionUri, ...CODICONS);
     const hlDir = vscode.Uri.joinPath(this.extensionUri, ...HIGHLIGHT);
+    /* The plan's tab draws the plan with the same markdown-it, highlight.js and icons. */
+    this.previewDirs = { mdDir, hlDir, iconDir };
     /* The history list draws its rows with the session list's row (src/page/session-row.js), beside the chat pages. */
     this.rowsDir = vscode.Uri.joinPath(this.extensionUri, '..', 'src', 'page');
     webview.options = {
@@ -814,6 +825,7 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
+<script src="${media('plan-notes.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>
 <script src="${media('history-list.js')}"></script>
@@ -972,6 +984,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
     if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
+    if (ev && ev.type === 'permission') this.previewPlan(ev);
+    if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
        Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
     if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
@@ -1084,6 +1098,65 @@ ${hl}<script src="${media('kit.js')}"></script>
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     return agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+  }
+
+  /* The item of this conversation's open plan request `requestId`, with its plan, or null. */
+  openPlanRequest(requestId) {
+    const it = requestId ? this.state.items.find((x) => x.kind === 'permission' && x.requestId === requestId) : null;
+    return it && !it.decision && it.request && typeof it.request.plan === 'string' ? it : null;
+  }
+
+  /* Adds a comment to the plan of open request `msg.requestId`, where its words are `msg.start` to `msg.end` of the
+     plan's text (media/plan-notes.js), and gives both pages the list. */
+  addPlanNote(msg) {
+    const requestId = String(msg.requestId || '');
+    if (!this.openPlanRequest(requestId)) return;
+    const start = Number(msg.start), end = Number(msg.end);
+    const selectedText = typeof msg.selectedText === 'string' ? msg.selectedText.trim().slice(0, MAX_NOTE_WORDS) : '';
+    const comment = typeof msg.comment === 'string' ? msg.comment.trim().slice(0, MAX_NOTE_WORDS) : '';
+    if (!selectedText || !comment || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return;
+    const list = this.planNotes.get(requestId) || [];
+    if (list.length >= MAX_PLAN_NOTES) return;
+    this.planNotes.set(requestId, [...list, { id: `n${++this.planNoteSeq}`, selectedText, comment, start, end }]);
+    this.postPlanNotes(requestId);
+  }
+
+  removePlanNote(requestId, id) {
+    const list = this.planNotes.get(requestId);
+    if (!list) return;
+    const left = list.filter((n) => n.id !== id);
+    if (left.length) this.planNotes.set(requestId, left); else this.planNotes.delete(requestId);
+    this.postPlanNotes(requestId);
+  }
+
+  /* The comments on request `requestId`, for the chat page and the plan's tab. */
+  postPlanNotes(requestId) {
+    const notes = this.planNotes.get(requestId) || [];
+    if (this.ready) this.post({ type: 'planNotes', requestId, notes });
+    if (this.planPreview) this.planPreview.notes(requestId, notes);
+  }
+
+  /* A plan request opens its plan in a tab of its own, as the Claude Code panel's new look does (src/host/plan-preview.js);
+     not on Codex's page, which draws Codex's own. Once the events of the moment are in, and only while it is still open. */
+  previewPlan(ev) {
+    const plan = ev.request && typeof ev.request.plan === 'string' ? ev.request.plan : '';
+    const win = this.vscode && this.vscode.window;
+    if (!plan.trim() || this.state.engine === 'codex' || !win || typeof win.createWebviewPanel !== 'function') return;
+    const requestId = String(ev.requestId || '');
+    setTimeout(() => {
+      if (this.disposed || !this.openPlanRequest(requestId)) return;
+      if (!this.planPreview) {
+        this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
+          onMessage: (m) => { if (m.type === 'planNote' || m.type === 'openLink') this.onMessage(m); } });
+      }
+      this.planPreview.show(requestId, plan, this.planNotes.get(requestId) || []);
+    }, 0);
+  }
+
+  /* Request `requestId` was answered: its comments go, and its plan's tab closes on an allow, or takes no more comments. */
+  planSettled(requestId, decision) {
+    if (this.planNotes.delete(requestId) && this.ready) this.post({ type: 'planNotes', requestId, notes: [] });
+    if (this.planPreview) this.planPreview.settle(requestId, typeof decision === 'string' && decision.startsWith('allow'));
   }
 
   /* Whether the conversation holds work a rewind in place would leave behind: its turn, or the work its background
@@ -1823,6 +1896,7 @@ ${hl}<script src="${media('kit.js')}"></script>
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postReadOnly();
         this.postParent();
@@ -2187,6 +2261,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (cwd) Promise.resolve(this.vscode.env.clipboard.writeText(cwd)).catch(() => {});
         break;
       }
+      /* A comment on the plan of an open plan request, from the chat page's plan card or from the plan's tab. */
+      case 'planNote':
+        this.addPlanNote(msg);
+        break;
+      case 'planNoteRemove':
+        this.removePlanNote(String(msg.requestId || ''), String(msg.id || ''));
+        break;
       case 'openLink': {
         const href = String(msg.href || '');
         if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
@@ -2481,6 +2562,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.detachedTimer = null;
     this.waiting = [];
     for (const done of [...this.prefills.values()]) done(false);
+    if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
     if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }
     for (const off of this.subs) {
       try {

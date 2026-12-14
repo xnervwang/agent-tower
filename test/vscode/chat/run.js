@@ -3178,6 +3178,7 @@ async function main() {
     if (!real && step('sidebar')) await require('./lib/sidebar').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });
     /* Last: it restarts the extension host. */
     if (!real && step('kept-state')) await require('./lib/kept-state').run({ page, call, ext, check, shot, until, sleep, hostUp: w.hostUp });
   } catch (e) {

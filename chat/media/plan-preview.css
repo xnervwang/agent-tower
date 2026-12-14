@@ -1,0 +1,58 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The plan's tab (media/plan-preview.js), as the Claude Code panel's plan preview: a page that scrolls, the banner over
+   the plan while comments are taken, and the comment's button and box over the text (chat.css .plan-note-*). */
+html, body.plan-preview {
+  height: auto;
+}
+body.plan-preview {
+  display: block;
+  padding: 0 24px 48px;
+  overflow: auto;
+}
+#banner {
+  max-width: 860px;
+  margin: 16px auto 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-focusBorder) 12%, transparent);
+}
+/* Comments off in place: the banner keeps its room. */
+#banner.kept {
+  visibility: hidden;
+}
+#banner .banner-hint {
+  margin-top: 2px;
+  font-size: var(--small);
+  opacity: 0.8;
+}
+#holder {
+  position: relative;
+  max-width: 860px;
+  margin: 0 auto;
+}
+#content {
+  line-height: 1.5;
+}
+#holder .plan-note-form {
+  position: relative;
+  margin-top: 12px;
+  padding: 8px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-focusBorder));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--page-bg));
+}
+#holder .plan-note-row {
+  align-items: flex-end;
+}
+#holder textarea.plan-note-input {
+  min-height: 3em;
+  resize: vertical;
+  font: inherit;
+}
+body.vscode-high-contrast #banner {
+  background: none;
+}
