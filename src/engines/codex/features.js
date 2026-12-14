@@ -69,4 +69,6 @@ module.exports = [
   require('./protocol-check'),
   /* What another Codex process changes in Codex's files, for the session list to read again. */
   require('./outside-changes'),
+  /* Actions automatic review denied, and approving one for a retry. */
+  require('./approvals'),
 ];

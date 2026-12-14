@@ -35,7 +35,10 @@
  * mode Codex reports for it. implementPlan() leaves plan mode and asks Codex to carry the plan out.
  *
  * Approval requests and questions from the app-server wait for
- * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere.
+ * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. Codex
+ * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request
+ * (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
+ * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once.
  *
  * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
  * the user's next message, which may come long after the turn: from the turn's end until then the conversation waits
@@ -61,6 +64,7 @@ const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf } = require('./mapper');
 const { commandChoicesOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel } = require('./native');
+const { mcpApprovalOf, createNudge } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -310,6 +314,8 @@ function createConversation(opts) {
   const listeners = new Set();
   const pending = new Map();
   const items = new Map();
+  /* Approvals given by hand, for the suggestion of Approve for me. */
+  const nudge = createNudge();
   let model = modelIdOf(opts.model || thread.model || '');
   let effort = String(opts.effort || thread.reasoningEffort || '');
   /* The approval settings Codex last reported for the conversation (as it started or was opened, or as its settings
@@ -1169,6 +1175,14 @@ function createConversation(opts) {
         return;
       }
       if (method === 'mcpServer/elicitation/request') {
+        /* Codex's own elicitation to approve an MCP tool's call, with nothing to fill in: a permission request with the
+           answers Codex keeps for the tool (once, this conversation, always), named as its hooks name the tool. */
+        const approval = mcpApprovalOf(p);
+        if (approval) {
+          add({ kind: 'permission', tool: approval.tool, choices: approval.choices, mcp: true, answerFor: approval.answerFor },
+            { type: 'permission', requestId: key, request: approval.request });
+          return;
+        }
         const form = p.mode !== 'url';
         const schema = form && p.requestedSchema && typeof p.requestedSchema === 'object' ? p.requestedSchema : { type: 'object', properties: {} };
         const message = [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
@@ -1192,6 +1206,10 @@ function createConversation(opts) {
     refreshWaiting();
     const choice = p.choices && p.choices.find((c) => c.id === decision);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
+    /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand, not those of
+       MCP tools. */
+    const suggest = p.mcp ? null : nudge.note(choice ? choice.decision : decision, mode);
+    if (suggest) emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
     return true;
   }
 

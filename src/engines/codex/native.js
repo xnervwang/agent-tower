@@ -129,23 +129,12 @@ function diffFiles(diff) {
 }
 
 const { diffTitleOf: diffTitle } = require('./items');
+const approvals = require('./approvals');
 
 const HOOK_STATUS = { completed: 'done', stopped: 'done', failed: 'failed', blocked: 'failed', running: 'running' };
 /* Output a hook gives on every turn: context it adds for the model, and a Stop hook's feedback, which Codex also
    gives as a hookPrompt item the page shows already. */
 const QUIET_HOOK_ENTRIES = new Set(['context', 'feedback']);
-
-const REVIEW_ACTION = {
-  command: (a) => a.command,
-  execve: (a) => [a.program, ...(Array.isArray(a.argv) ? a.argv.slice(1) : [])].join(' '),
-  writeStdin: () => 'input to a running command',
-  applyPatch: (a) => `edit ${(a.files || []).length === 1 ? a.files[0] : `${(a.files || []).length} files`}`,
-  networkAccess: (a) => `network access to ${a.host}${a.port ? `:${a.port}` : ''}`,
-  mcpToolCall: (a) => [a.server, a.tool].filter(Boolean).join(' '),
-  requestPermissions: () => 'more permissions',
-};
-const REVIEW_OUTCOME = { inProgress: 'running', approved: 'done', denied: 'failed', timedOut: 'failed', aborted: 'failed' };
-const reviewActionText = (a) => (a && REVIEW_ACTION[a.type] ? String(REVIEW_ACTION[a.type](a) || a.type) : words((a && a.type) || 'action'));
 
 /*
  * Turn-level notifications that show nothing: deltas and progress, and what other parts of the engine already handle
@@ -257,15 +246,11 @@ function createTracker() {
           text: entries.length ? clip(entries.map((e) => `${e.kind}: ${e.text}`).join('\n')) : undefined,
           detail: detailOf({ eventName: run.eventName, status: run.status, source: run.source, sourcePath: run.sourcePath, durationMs: run.durationMs }) })];
       }
+      /* As Codex's panel words a review: how it went, then the action, what the outcome means and the rationale. */
       case 'item/autoApprovalReview/started':
       case 'item/autoApprovalReview/completed': {
-        const r = p.review || {};
-        const done = method.endsWith('completed');
-        const outcome = done ? (r.status === 'approved' ? 'approved' : r.status ? words(r.status).toLowerCase() : 'done') : '';
-        const risk = r.riskLevel ? `, ${r.riskLevel} risk` : '';
-        return [other(method, `Auto-review of ${reviewActionText(p.action)}${outcome ? `: ${outcome}${risk}` : ''}`, at,
-          { id: `autoReview:${p.reviewId || p.targetItemId || turnId}`, status: done ? (REVIEW_OUTCOME[r.status] || 'done') : 'running',
-            text: r.rationale ? clip(r.rationale) : undefined, detail: detailOf({ action: p.action, review: r, decisionSource: p.decisionSource }) })];
+        const r = approvals.reviewOf(method, { ...p, turnId: p.turnId || turnId });
+        return [other(method, r.title, at, { id: r.id, status: r.status, text: clip(r.text), detail: detailOf(r.detail) })];
       }
       case 'autoApprovalReview/strictReviewRequired':
         return [other(method, 'Codex reviews every command in this turn before it runs', at, { id: `strictReview:${turnId}`, status: 'done' })];
@@ -286,9 +271,8 @@ function createTracker() {
         const id = `buffering:${turnId}`;
         if (!p.showBufferingUi && !warned.has(id)) return [];
         warned.add(id);
-        const why = (Array.isArray(p.reasons) ? p.reasons : []).join(', ');
-        return [other(method, `Codex holds ${p.model}'s reply for a safety check${why ? `: ${why}` : ''}`, at,
-          { id, status: p.showBufferingUi ? 'running' : 'done', detail: detailOf({ fasterModel: p.fasterModel, useCases: p.useCases }) })];
+        const b = approvals.bufferingOf(p);
+        return [other(method, b.title, at, { id, status: b.status, text: b.text, detail: detailOf(b.detail) })];
       }
       case 'warning':
       case 'guardianWarning':

@@ -1,0 +1,240 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Approvals Codex asks for through MCP elicitations, what its automatic review of an approval says, and the other
+ * notices of Codex's own panel around approvals, in that panel's words.
+ *
+ * Codex asks to approve an MCP tool's call with an elicitation of its own: mcpServer/elicitation/request whose
+ * `_meta.codex_approval_kind` is 'mcp_tool_call' and whose form has no fields. mcpApprovalOf() reads it as a permission
+ * request: headed by the server's name, asking Codex's question ("Allow the rates MCP server to run tool
+ * "delete_rows"?"), with the call's parameters, named as Codex's hooks name the tool (mcp__<server>__<tool>), and with
+ * the answers Codex takes for it: Allow once, Allow this conversation and Always allow as far as `_meta.persist` offers
+ * them, and Deny. Codex keeps an Always allow in its own settings, for later calls of that tool.
+ *
+ * reviewOf() is the row of one automatic review of an approval (item/autoApprovalReview/started and completed): its
+ * title says how the review went and its text what the action was, what that means, and the reviewer's rationale.
+ *
+ * bufferingOf() is the row of Codex holding a reply back for a safety check (model/safetyBuffering/updated).
+ *
+ * createNudge() counts the approvals the user gives by hand in one conversation in Ask for approval mode; on the third,
+ * as Codex's panel does, it suggests Approve for me, once per conversation.
+ *
+ * As a part of the engine (src/engines/codex/features.js), it keeps the actions automatic review denied in each open
+ * conversation, and gives each conversation deniedReviews() (the most recent first: [{ reviewId, action, rationale,
+ * riskLevel, at }]) and approveDenied(reviewId), which records the user's approval of that action as Codex's panel's
+ * Approve does (thread/approveGuardianDeniedAction): Codex lets the model retry the action once, still through
+ * automatic review, and runs nothing itself. It resolves with true, after an `other` row of kind
+ * autoReviewApproval says so, and rejects for a review it does not know.
+ */
+
+const lineOf = (s) => String(s == null ? '' : s).split('\n').map((l) => l.trim()).find(Boolean) || '';
+
+/* A server's name as Codex's panel heads its card: "connector_" left off, its first letter in capitals. */
+function serverLabel(name) {
+  const n = String(name || '').trim();
+  const bare = n.replace(/^connector[_-]/, '');
+  const shown = bare || n;
+  return shown ? shown[0].toUpperCase() + shown.slice(1) : 'Server';
+}
+
+/* A parameter's value as one line: a string as it is, anything else as JSON. */
+function valueText(v) {
+  if (typeof v === 'string') return v;
+  try { return JSON.stringify(v); } catch (_) { return String(v); }
+}
+
+/* The parameters of a call, as Codex lists them for display (tool_params_display), else from tool_params, each on a
+   line of its own: "count: 1". */
+function paramLines(meta) {
+  const shown = Array.isArray(meta.tool_params_display) ? meta.tool_params_display.filter((p) => p && p.name) : null;
+  if (shown && shown.length) return shown.map((p) => `${String(p.display_name || p.name)}: ${valueText(p.value)}`).join('\n');
+  const params = meta.tool_params && typeof meta.tool_params === 'object' && !Array.isArray(meta.tool_params) ? meta.tool_params : null;
+  return params ? Object.entries(params).map(([k, v]) => `${k}: ${valueText(v)}`).join('\n') : '';
+}
+
+/* The answers of an MCP tool call's approval, in the order of Codex's panel: Allow once, then what `persist` offers,
+   then Deny. `answer` is the elicitation's result Codex is sent. */
+const MCP_ALLOW_ONCE = Object.freeze({ id: 'accept', label: 'Allow once', decision: 'allowOnce', answer: Object.freeze({ action: 'accept', content: {}, _meta: null }) });
+const MCP_SESSION = Object.freeze({ id: 'session', label: 'Allow this conversation', description: 'Allow this tool without asking again in this conversation',
+  decision: 'allowSession', answer: Object.freeze({ action: 'accept', content: {}, _meta: Object.freeze({ persist: 'session' }) }) });
+const MCP_ALWAYS = Object.freeze({ id: 'always', label: 'Always allow', description: 'Codex adds this to its own settings, so later calls of this tool run without asking',
+  decision: 'allowSession', answer: Object.freeze({ action: 'accept', content: {}, _meta: Object.freeze({ persist: 'always' }) }) });
+const MCP_DENY = Object.freeze({ id: 'decline', label: 'Deny', decision: 'deny', answer: Object.freeze({ action: 'decline', content: null, _meta: null }) });
+
+/*
+ * An MCP server elicitation as an MCP tool call's approval, or null when it is not one: { tool, request, choices,
+ * answerFor(decision) }. `request` is the PermissionRequest the page draws (src/engines/contract.js), `choices` the
+ * answers with what Codex is sent for each, and answerFor() what a decision or a choice's id sends: allowSession is the
+ * conversation's answer where Codex offers it, else once; 'cancel' (the request ended unanswered) cancels the call.
+ */
+function mcpApprovalOf(p) {
+  const params = p && typeof p === 'object' ? p : {};
+  const meta = params._meta && typeof params._meta === 'object' ? params._meta : null;
+  if (!meta || meta.codex_approval_kind !== 'mcp_tool_call') return null;
+  const schema = params.requestedSchema && typeof params.requestedSchema === 'object' ? params.requestedSchema : {};
+  const fields = schema.properties && typeof schema.properties === 'object' ? Object.keys(schema.properties) : [];
+  if (fields.length || (Array.isArray(schema.required) && schema.required.length)) return null;
+  const server = String(params.serverName || '');
+  const name = String(meta.tool_name || '');
+  const persist = new Set(Array.isArray(meta.persist) ? meta.persist.map(String) : typeof meta.persist === 'string' ? [meta.persist] : []);
+  const choices = [MCP_ALLOW_ONCE, ...(persist.has('session') ? [MCP_SESSION] : []), ...(persist.has('always') ? [MCP_ALWAYS] : []), MCP_DENY];
+  const question = lineOf(params.message) || `Allow ${server || 'the server'} to run ${name || 'this tool'}?`;
+  const what = String(meta.tool_title || name || 'MCP tool call');
+  const details = paramLines(meta);
+  const request = { kind: 'other', tool: server && name ? `mcp__${server}__${name}` : name || 'mcp', summary: what, heading: serverLabel(server), title: question,
+    ...(details ? { detail: details } : {}), choices: choices.map((c) => ({ id: c.id, label: c.label, ...(c.description ? { description: c.description } : {}) })) };
+  const answerFor = (d) => {
+    const choice = choices.find((c) => c.id === d)
+      || (d === 'allowOnce' ? MCP_ALLOW_ONCE : d === 'allowSession' ? (choices.includes(MCP_SESSION) ? MCP_SESSION : MCP_ALLOW_ONCE) : null);
+    if (choice) return { ...choice.answer, content: choice.answer.content && { ...choice.answer.content }, _meta: choice.answer._meta && { ...choice.answer._meta } };
+    return d === 'cancel' ? { action: 'cancel', content: null, _meta: null } : { ...MCP_DENY.answer };
+  };
+  return { tool: request.tool, request, choices, answerFor };
+}
+
+/* What a reviewed action was, as Codex's panel sums it up on the review's row. */
+function actionText(a) {
+  const action = a && typeof a === 'object' ? a : {};
+  switch (action.type) {
+    case 'command': return String(action.command || 'Command');
+    case 'execve': return [action.program, ...(Array.isArray(action.argv) ? action.argv.slice(1) : [])].filter(Boolean).join(' ') || 'Command';
+    case 'applyPatch': {
+      const files = Array.isArray(action.files) ? action.files : [];
+      return files.length === 1 ? `Editing ${files[0]}` : files.length ? `Editing ${files.length} files` : 'Editing a file';
+    }
+    case 'mcpToolCall': return `MCP ${action.toolName || action.tool || 'tool'} on ${action.connectorName || action.server || 'its server'}`;
+    case 'networkAccess': return `Network access to ${action.target || [action.host, action.port].filter(Boolean).join(':') || 'the network'}`;
+    case 'requestPermissions': return action.reason ? `Permission request: ${action.reason}` : 'Permission request';
+    case 'writeStdin': return `Send input to process ${action.processId || ''}${action.stdin ? `: ${action.stdin}` : ''}`.trim();
+    default: return 'Request';
+  }
+}
+
+const HIGH_RISK = new Set(['high', 'critical']);
+/* Each outcome of a review in the words of Codex's panel: the row's title and the sentence under the action. */
+const REVIEW_WORDS = {
+  inProgress: ['Auto-reviewing', 'Checking whether this action can proceed'],
+  approved: ['Auto-review approved', 'This action was approved'],
+  denied: ['Auto-review denied', 'This action wasn’t approved'],
+  deniedHigh: ['Auto-review denied high risk', 'This action wasn’t approved because it was assessed as high risk'],
+  timedOut: ['Auto-review timed out', 'Auto-review couldn’t reach a decision in time'],
+  aborted: ['Auto-review stopped', 'Auto-review ended without a decision'],
+};
+const REVIEW_STATUS = { inProgress: 'running', approved: 'done', denied: 'failed', timedOut: 'failed', aborted: 'failed' };
+
+/*
+ * The row of one automatic review: { id, title, text, status, detail }, `title` how it went, `text` the action, the
+ * sentence that says what the outcome means, and the reviewer's rationale, which Codex's panel shows when the row is
+ * opened, and `detail` Codex's own account of it. One review keeps one row (its reviewId), from its start to its end.
+ */
+function reviewOf(method, p) {
+  const params = p && typeof p === 'object' ? p : {};
+  const r = params.review && typeof params.review === 'object' ? params.review : {};
+  const done = /completed$/.test(String(method));
+  const status = done ? String(r.status || 'approved') : 'inProgress';
+  const key = status === 'denied' && HIGH_RISK.has(String(r.riskLevel || '')) ? 'deniedHigh' : REVIEW_WORDS[status] ? status : done ? 'approved' : 'inProgress';
+  const [title, sentence] = REVIEW_WORDS[key];
+  const rationale = done && typeof r.rationale === 'string' ? r.rationale.trim() : '';
+  const text = [actionText(params.action), sentence, rationale].filter(Boolean).join('\n');
+  return { id: `autoReview:${params.reviewId || params.targetItemId || params.turnId || ''}`, title, text, status: REVIEW_STATUS[status] || 'done',
+    detail: { action: params.action || null, review: r, decisionSource: params.decisionSource || null } };
+}
+
+/* Codex holding a reply back for a safety check, as Codex's panel says it, with the faster model it may name. */
+const BUFFERING_TITLE = 'Giving this request a little extra thought';
+const BUFFERING_FASTER = 'If you’d rather not wait, retry with a faster model. It may be less capable of handling complex requests.';
+function bufferingOf(p) {
+  const params = p && typeof p === 'object' ? p : {};
+  const faster = typeof params.fasterModel === 'string' && params.fasterModel.trim() ? params.fasterModel.trim() : '';
+  return { title: BUFFERING_TITLE, ...(faster ? { text: `${BUFFERING_FASTER}\nFaster model: ${faster}` } : {}),
+    status: params.showBufferingUi ? 'running' : 'done', detail: { model: params.model || '', reasons: params.reasons || [], useCases: params.useCases || [], fasterModel: faster } };
+}
+
+/* Approvals by hand after which Codex's panel suggests Approve for me, and its words. */
+const NUDGE_AFTER = 3;
+const NUDGE_TITLE = 'Want fewer approval prompts?';
+const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it works. Choose Approve for me in the approval mode menu.';
+
+/*
+ * The suggestion of Approve for me in one conversation: note(decision, mode) counts an allowing answer given while the
+ * conversation is in Ask for approval mode and returns the row to show on the third, once; null otherwise.
+ */
+function createNudge() {
+  let count = 0;
+  let shown = false;
+  return {
+    note(decision, mode) {
+      if (shown || mode !== 'ask' || (decision !== 'allowOnce' && decision !== 'allowSession')) return null;
+      count++;
+      if (count < NUDGE_AFTER) return null;
+      shown = true;
+      return { kind: 'autoReviewNudge', title: NUDGE_TITLE, text: NUDGE_TEXT };
+    },
+  };
+}
+
+/* Denied reviews kept per conversation; the oldest are forgotten first. */
+const DENIED_KEPT = 20;
+const APPROVAL_TITLE = 'Approval recorded';
+const APPROVAL_TEXT = 'Records approval for this action and allows one retry. It does not run it.';
+
+/* Codex's own protocol writes its names in snake case: the app-server's camelCase keys of an action, and its
+   camelCase values of a kind (unifiedExec), as Codex reads them back. A command and its folder stay as they are. */
+const snake = (k) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const KEPT_VALUES = new Set(['command', 'cwd', 'program', 'argv', 'files', 'stdin', 'host', 'target', 'reason', 'server', 'toolName', 'toolTitle', 'connectorName', 'connectorId', 'processId', 'approvalId']);
+function snakeAction(a) {
+  const out = {};
+  for (const [k, v] of Object.entries(a && typeof a === 'object' ? a : {})) {
+    out[snake(k)] = typeof v === 'string' && !KEPT_VALUES.has(k) && /^[a-z]+[A-Z]/.test(v) ? snake(v) : v;
+  }
+  return out;
+}
+
+/* The event thread/approveGuardianDeniedAction takes for a denied review: Codex's own account of the assessment. */
+function deniedEvent(n) {
+  const r = n.review || {};
+  return { id: String(n.reviewId || ''), target_item_id: n.targetItemId == null ? null : String(n.targetItemId), turn_id: String(n.turnId || ''),
+    status: 'denied', risk_level: r.riskLevel || null, user_authorization: r.userAuthorization || null, rationale: r.rationale == null ? null : String(r.rationale),
+    action: snakeAction(n.action) };
+}
+
+function create(api) {
+  const denied = new Map();
+  const note = (id, n) => {
+    const list = (denied.get(id) || []).filter((x) => x.reviewId !== n.reviewId);
+    list.unshift({ reviewId: String(n.reviewId), n, at: Number(n.completedAtMs) || Date.now() });
+    denied.set(id, list.slice(0, DENIED_KEPT));
+  };
+  return {
+    onNotification(method, p) {
+      const id = String((p && p.threadId) || '');
+      if (!id) return;
+      if (method === 'item/autoApprovalReview/completed' && p.reviewId && p.review && p.review.status === 'denied') note(id, p);
+      else if (method === 'thread/deleted' || method === 'thread/closed') denied.delete(id);
+    },
+    conversation(conv) {
+      const id = String(conv.id);
+      return {
+        deniedReviews: () => (denied.get(id) || []).map((x) => ({ reviewId: x.reviewId, action: actionText(x.n.action), rationale: String((x.n.review || {}).rationale || ''),
+          riskLevel: String((x.n.review || {}).riskLevel || ''), at: x.at })),
+        async approveDenied(reviewId) {
+          const list = denied.get(id) || [];
+          const x = list.find((d) => d.reviewId === String(reviewId));
+          if (!x) throw new Error('Codex has no denied action of that review in this conversation.');
+          await conv._server.request('thread/approveGuardianDeniedAction', { threadId: id, event: deniedEvent(x.n) });
+          denied.set(id, list.filter((d) => d !== x));
+          if (typeof conv._emit === 'function') {
+            conv._emit({ type: 'other', kind: 'autoReviewApproval', title: APPROVAL_TITLE, text: `${actionText(x.n.action)}\n${APPROVAL_TEXT}`, id: `autoReviewApproval:${x.reviewId}`, status: 'done', at: Date.now() });
+          }
+          return true;
+        },
+      };
+    },
+    dispose() { denied.clear(); },
+  };
+}
+
+module.exports = { create, mcpApprovalOf, reviewOf, actionText, bufferingOf, createNudge, serverLabel, deniedEvent, NUDGE_AFTER, BUFFERING_TITLE, APPROVAL_TITLE };

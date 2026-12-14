@@ -1,0 +1,146 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
+ * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
+ * for the tool, a server's own form still a question, the suggestion of Approve for me after the third approval by
+ * hand, a review's row in the words of Codex's panel, and a denied action approved for a retry.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, bad, tmp, root, wait }) => {
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'approvals.js');
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const log = path.join(tmp('codex-approvals-log'), 'requests.jsonl');
+  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
+  const channel = { name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log } };
+  const until = async (fn) => { for (let i = 0; i < 500 && !fn(); i++) await wait(10); return fn(); };
+  const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
+  const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
+  const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
+
+  const engine = createEngine({ channels: () => [channel], env: process.env });
+  try {
+    await section('an MCP tool call to approve', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = conv.send('mcp-persist');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const ask = evs.find((e) => e.type === 'permission');
+      eq(ask && [ask.request.heading, ask.request.title, ask.request.tool, ask.request.detail, ask.request.choices.map((c) => c.label)],
+        ['Ledger', 'Allow the ledger MCP server to run tool "delete_rows"?', 'mcp__ledger__delete_rows', 'Rows: 2', ['Allow once', 'Allow this conversation', 'Always allow', 'Deny']],
+        'Codex asking to approve an MCP tool\'s call is a permission request headed by the server, asking Codex\'s question, with the call\'s parameters and the answers Codex keeps for the tool');
+      eq(evs.some((e) => e.type === 'question'), false, 'and not a form to fill in');
+      eq([conv.status, conv.waitingKind, conv.waitingTool], ['waiting', 'permission', 'mcp__ledger__delete_rows'], 'the conversation waits for a permission, named as Codex\'s hooks name the tool');
+      conv.respondPermission(ask.requestId, 'session');
+      await end;
+      eq(replyOf(evs), 'The tool call was {"action":"accept","content":{},"_meta":{"persist":"session"}}.', 'Allow this conversation tells Codex to keep the answer for the conversation');
+      eq(evs.find((e) => e.type === 'permissionSettled'), { type: 'permissionSettled', requestId: ask.requestId, decision: 'allowSession', choice: 'session' },
+        'and the request settles as allowed for the conversation');
+
+      evs.length = 0;
+      const again = conv.send('mcp-persist');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      conv.respondPermission(evs.find((e) => e.type === 'permission').requestId, 'always');
+      await again;
+      eq(replyOf(evs), 'The tool call was {"action":"accept","content":{},"_meta":{"persist":"always"}}.', 'Always allow tells Codex to keep it in its settings');
+
+      evs.length = 0;
+      const third = conv.send('mcp-persist');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      conv.respondPermission(evs.find((e) => e.type === 'permission').requestId, 'deny');
+      await third;
+      eq(replyOf(evs), 'The tool call was {"action":"decline","content":null,"_meta":null}.', 'a plain Deny declines the call');
+      conv.dispose();
+    });
+
+    await section('a server\'s own form', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = conv.send('mcp-form');
+      await until(() => evs.some((e) => e.type === 'question'));
+      const q = evs.find((e) => e.type === 'question');
+      eq([!!q, evs.some((e) => e.type === 'permission'), q && Object.keys(q.schema.properties)], [true, false, ['currency']], 'a form the server asks the user to fill in stays a question');
+      conv.respondQuestion(q.requestId, { action: 'accept', content: { currency: 'EUR' } });
+      await end;
+      eq(replyOf(evs), 'The form was {"action":"accept","content":{"currency":"EUR"},"_meta":null}.', 'and its answer reaches the server');
+      conv.dispose();
+    });
+
+    await section('the suggestion of Approve for me', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      const end = conv.send('three');
+      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      for (let i = 1; i <= 3; i++) {
+        await until(() => evs.filter((e) => e.type === 'permission').length >= i);
+        if (i < 3) eq(nudges().length, 0, `no suggestion after ${i} approval${i === 1 ? '' : 's'}`);
+        conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
+      }
+      await end;
+      eq(nudges().map((e) => e.title), ['Want fewer approval prompts?'], 'the third approval by hand in Ask for approval mode suggests Approve for me, as Codex\'s panel does');
+      evs.length = 0;
+      const more = conv.send('three');
+      for (let i = 1; i <= 3; i++) {
+        await until(() => evs.filter((e) => e.type === 'permission').length >= i);
+        conv.respondPermission(evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
+      }
+      await more;
+      eq(nudges().length, 0, 'once in a conversation');
+      conv.dispose();
+    });
+
+    await section('a review that denies an action', async () => {
+      const conv = await engine.createSession('/w');
+      const evs = watch(conv);
+      await conv.send('denied');
+      const rows = evs.filter((e) => e.type === 'other' && /^item\/autoApprovalReview\//.test(e.kind));
+      const last = rows[rows.length - 1];
+      eq(rows.map((e) => [e.id, e.title, e.status]), [['autoReview:rv-1', 'Auto-reviewing', 'running'], ['autoReview:rv-1', 'Auto-review denied high risk', 'failed']],
+        'a review is one row, its title saying how it went in the words of Codex\'s panel');
+      eq(last && last.text, "/bin/bash -lc 'rm -rf /tmp/cache'\nThis action wasn’t approved because it was assessed as high risk\nDeleting files outside the workspace was not asked for.",
+        'its text names the action, says what the outcome means and gives the reviewer\'s rationale');
+      eq(conv.deniedReviews().map((d) => [d.reviewId, d.riskLevel]), [['rv-1', 'high']], 'the conversation keeps the denied action');
+      eq(await conv.approveDenied('rv-1'), true, 'approving it for a retry resolves');
+      const turnId = (evs.find((e) => e.type === 'turnStart') || {}).turnId;
+      eq(sent('thread/approveGuardianDeniedAction').slice(-1)[0], { threadId: conv.id, event: { id: 'rv-1', target_item_id: 'call-1', turn_id: turnId,
+        status: 'denied', risk_level: 'high', user_authorization: 'low', rationale: 'Deleting files outside the workspace was not asked for.',
+        action: { type: 'command', source: 'unified_exec', command: "/bin/bash -lc 'rm -rf /tmp/cache'", cwd: '/w' } } },
+      'Codex is sent its own account of the assessment, in the snake case it reads back');
+      eq([evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewApproval').map((e) => e.title), conv.deniedReviews().length], [['Approval recorded'], 0],
+        'a row says the approval is recorded, and the action is no longer waiting for one');
+      let refused = '';
+      try { await conv.approveDenied('rv-1'); } catch (e) { refused = e.message; }
+      eq(!!refused, true, 'a review it no longer knows is refused');
+      conv.dispose();
+    });
+
+    await section('the words of a review and of a held reply', async () => {
+      const a = require(path.join(dir, 'approvals.js'));
+      eq([
+        a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'approved' }, action: { type: 'applyPatch', files: ['/w/a.txt'], cwd: '/w' } }).title,
+        a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'denied', riskLevel: 'low' }, action: { type: 'networkAccess', host: 'x.io', target: 'https://x.io', port: 443, protocol: 'https' } }).title,
+        a.reviewOf('item/autoApprovalReview/completed', { reviewId: 'r', review: { status: 'timedOut' }, action: { type: 'mcpToolCall', server: 'ledger', toolName: 'delete_rows' } }).title,
+      ], ['Auto-review approved', 'Auto-review denied', 'Auto-review timed out'], 'each outcome has its own title');
+      eq([
+        a.actionText({ type: 'applyPatch', files: ['/w/a.txt', '/w/b.txt'] }),
+        a.actionText({ type: 'networkAccess', target: 'https://x.io' }),
+        a.actionText({ type: 'mcpToolCall', server: 'ledger', toolName: 'delete_rows' }),
+        a.actionText({ type: 'requestPermissions', reason: 'Fetch the rates' }),
+      ], ['Editing 2 files', 'Network access to https://x.io', 'MCP delete_rows on ledger', 'Permission request: Fetch the rates'], 'and each action is summed up as Codex\'s panel sums it up');
+      eq(a.bufferingOf({ model: 'gpt-x', showBufferingUi: true, fasterModel: 'gpt-y', reasons: [], useCases: [] }).title, 'Giving this request a little extra thought',
+        'a reply held for a safety check is said as Codex\'s panel says it');
+      eq(a.mcpApprovalOf({ serverName: 'ledger', message: 'Fill this in', requestedSchema: { type: 'object', properties: { x: { type: 'string' } } }, _meta: { codex_approval_kind: 'mcp_tool_call' } }), null,
+        'an approval elicitation with fields to fill in is not taken for a plain approval');
+    });
+  } finally {
+    await engine.dispose();
+  }
+};
