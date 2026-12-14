@@ -463,6 +463,7 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.ok(PANEL.indexOf("media('claude-extras.js')") > 0 && PANEL.indexOf("media('claude-extras.js')") < PANEL.indexOf("media('chat.js')"), 'loaded before chat.js');
   assert.match(PANEL, /media\('claude-extras\.css'\)/);
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'only theme colours');
+  assert.match(CSS, /\.cl-cache-tip \{[^}]*pointer-events: none;/, 'the cache\'s words over the message box take no pointer, so they neither stay open nor block a click');
 });
 
 test('package.json has Review Session Changes and, on a changes tab\'s title bar, Show Latest Changes', () => {
