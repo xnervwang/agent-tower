@@ -38,7 +38,7 @@
   /* Codex's panel's words in its larger view of an image, and for an image turned off. */
   const CLOSE_IMAGE = 'Close image preview';
   const IMAGE_OFF = '[Image]';
-  /* The name of an image it cannot show with no alt text, and the codicon of its square. */
+  /* The name of an image it cannot show with no alt text, and the codicon its square falls back on. */
   const IMAGE_UNAVAILABLE = 'Image unavailable';
   const IMAGE_ICON = 'file-media';
   /* A paste this long goes with the message as a file, as in Codex's panel, under this name. */
@@ -233,8 +233,21 @@
       b.disabled = true;
       b.setAttribute('aria-label', String(alt || '') || IMAGE_UNAVAILABLE);
       if (title) b.title = String(title);
-      b.append(icon(IMAGE_ICON));
+      b.append(pictureIcon());
       return b;
+    }
+    /* A picture's outline, with a sun and a hill in it, 28px; the codicon of a picture file where there is no document. */
+    function pictureIcon() {
+      if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return icon(IMAGE_ICON);
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      for (const [k, v] of [['class', 'cx-image-icon'], ['viewBox', '0 0 24 24'], ['width', '28'], ['height', '28'], ['fill', 'none'], ['stroke', 'currentColor'],
+        ['stroke-width', '1.6'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+      const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); svg.appendChild(e); };
+      add('rect', { x: '3', y: '4.5', width: '18', height: '15', rx: '3' });
+      add('circle', { cx: '15.5', cy: '9.5', r: '1.8' });
+      add('path', { d: 'M3.5 16.5l4.3-4.3a1.6 1.6 0 0 1 2.3 0l6.8 6.8' });
+      return svg;
     }
     /* A pill for a file or selection that went with a message: the file's icon, its name and the selection's lines in
        grey. A click opens it at its first line (media/chat.js opens any .att-card with a data-path). */

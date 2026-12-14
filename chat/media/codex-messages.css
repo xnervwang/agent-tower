@@ -36,12 +36,11 @@ body[data-agent="Codex"] .md:not(.tool-image) img.reply-image {
   cursor: zoom-in;
 }
 /* An image at a relative path, which Codex's panel cannot show: a 96px square in the hover fill with an image's icon,
-   in the line of text it is in. It is a disabled button, so a click does nothing. */
+   in the line of text it is in, the text level with its icon. It is a disabled button, so a click does nothing. */
 body[data-agent="Codex"] .md button.cx-image-blank {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  vertical-align: top;
   box-sizing: border-box;
   min-width: 96px;
   min-height: 96px;
@@ -57,6 +56,10 @@ body[data-agent="Codex"] .md button.cx-image-blank {
 }
 body[data-agent="Codex"] .md button.cx-image-blank .codicon {
   font-size: 28px;
+}
+body[data-agent="Codex"] .md button.cx-image-blank .cx-image-icon {
+  display: block;
+  flex: 0 0 auto;
 }
 /* An image with agentTower.chat.replyImages off: "[Image]" in the text, dimmed. */
 body[data-agent="Codex"] .cx-image-off {
