@@ -101,7 +101,7 @@ const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
-const { supervisorOf } = require('../ui/view-model');
+const supervisorLine = require('../shared/supervisor-line');
 const { isNotice } = require('../notices');
 const { removeThreadPlan } = require('../workplan');
 
@@ -424,7 +424,7 @@ function createEngineSource(agent, deps) {
     const message = !!messages && isMessage(String(text));
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
-    const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorOf(String(text)) && !isNotice(String(text));
+    const own = answer && agent.engine === 'claude' && !isMessage(String(text)) && !supervisorLine.senderOf(String(text)) && !isNotice(String(text));
     const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Another conversation's message is not the user's: where tools run unasked nothing would stop what it asks for,
