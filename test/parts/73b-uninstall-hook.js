@@ -5,9 +5,8 @@
 'use strict';
 /*
  * The uninstall hook (src/uninstall.js): package.json names it and the package carries it; it loads in plain Node; and it
- * removes Agent Tower's work plan plugin from Codex only from the last copy on the machine, only while the switch record
- * gives the plugin to Agent Tower, and only when Codex holds the plugin, saying where the plans went or why nothing was
- * removed.
+ * removes Agent Tower's work plan plugin from Codex only from the last copy on the machine, and only when Codex holds the
+ * plugin, saying where the plans went or why nothing was removed.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -32,12 +31,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
   delete process.env.VSCODE_EXTENSIONS;
   try {
     const { run } = require(path.join(root, 'src', 'uninstall.js'));
-    const record = require(path.join(root, 'src', 'switch-record.js'));
     const ID = 'xnervwang.agent-tower';
 
-    /* An extensions folder holding this copy, marked for deletion as an editor marks the folder it is uninstalling, and a
-       switch record whose codex part is `state`. */
-    const setUp = (name, { state = 'agent-tower', marked = true, otherEditor = false } = {}) => {
+    /* An extensions folder holding this copy, marked for deletion as an editor marks the folder it is uninstalling. */
+    const setUp = (name, { marked = true, otherEditor = false } = {}) => {
       const base = tmp(name);
       const home = path.join(base, 'home');
       const exts = path.join(home, '.vscode-server', 'extensions');
@@ -48,7 +45,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       if (otherEditor) fs.mkdirSync(path.join(home, '.vscode-insiders', 'extensions', `${ID}-1.26.0`), { recursive: true });
       const agentTowerHome = path.join(home, '.agent-tower');
       fs.mkdirSync(agentTowerHome, { recursive: true });
-      if (state) fs.writeFileSync(path.join(agentTowerHome, record.FILE), JSON.stringify({ format: 1, parts: { codex: { state } } }));
       return { home, ext, agentTowerHome, env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
     };
     /* Stand-ins for the plugin's files and for Codex: what Codex holds, and what removing it answers. */
@@ -96,10 +92,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'another editor\'s copy keeps the plugin, and Codex is not started');
     eq(await leftAlone('uninstall-update', { marked: false }), ['other copies', false],
       'a copy its editor has not marked for deletion, as after an update, keeps the plugin');
-    eq(await leftAlone('uninstall-legacy', { state: 'legacy' }), ['legacy', false],
-      'while the switch record leaves Codex\'s plugin to Codex Plus, nothing is removed');
-    eq(await leftAlone('uninstall-no-record', { state: '' }), ['legacy', false],
-      'and so with no switch record at all');
     eq(await leftAlone('uninstall-gone', {}, []), ['not installed', false],
       'a plugin Codex no longer holds is left alone without starting Codex');
 
