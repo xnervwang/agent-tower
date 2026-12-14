@@ -115,6 +115,18 @@ test('the home folder is asked about once in each window, whatever the engine ke
   assert.deepEqual([await second.gate(b), two.asked.length], ['declined', 1], 'a new window asks again, even while the engine still accepts the folder');
 });
 
+test("a home folder Claude Code records is trusted without a box, as its own report says; this window's Trust folder is told again to an engine that forgot it", async () => {
+  const { vscode, asked } = boxes(['Trust folder']);
+  const gate = createTrustGate({ vscode });
+  const c = claudeConversation({ cwd: '/h', key: '/h' });
+  c.folderTrust = async () => ({ directory: '/h', root: '', key: '/h', trusted: true, accepted: false, home: true, file: '/h/.claude.json', dialog: DIALOG });
+  assert.deepEqual([await gate.gate(c), gate.basisOf(c), asked.length, c.marked], ['trusted', 'record', 0, 0]);
+  const d = claudeConversation();
+  assert.deepEqual([await gate.gate(d), gate.basisOf(d), d.marked], ['trusted', 'window', 1]);
+  const e = claudeConversation();
+  assert.deepEqual([await gate.known(e), e.marked, asked.length], ['trusted', 1, 1], 'an engine that holds no record: told again, not asked again');
+});
+
 test('the box names the repository the folder is part of from the trust the engine gives, when it gives no words', async () => {
   const { vscode, asked } = boxes(['Don’t trust']);
   const gate = createTrustGate({ vscode });

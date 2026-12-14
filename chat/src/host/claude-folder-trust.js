@@ -10,16 +10,25 @@
  * Trust folder calls the conversation's trustFolder(), which records it where Claude Code keeps it. Don't trust, or
  * closing the box, is kept for the window: a conversation in that folder starts nothing, and is not asked again until
  * review() asks once more (the page's Review trust) or the window is reloaded. One box at a time for each folder, as
- * conversations in the same folder wait for the same answer. Claude Code keeps no answer for the home folder, so its
- * panel asks about it in each new window: here too only this window's answer counts for it, whatever the engine kept
- * from another window's (its `accepted`). What a conversation's commands meet later in a folder Claude Code keeps no
- * answer for is src/host/claude-trust.js's.
+ * conversations in the same folder wait for the same answer.
+ *
+ * A folder is judged as Claude Code's panel judges it, for a new conversation and one opened again alike: trusted when
+ * Claude Code records it trusted (its `claude workspace-trust --json` counts a record of the home folder too), else by
+ * this window's answer, else asked about. Claude Code keeps no answer for the home folder, so its panel asks about one
+ * without a record in each new window: here too only this window's answer counts for it, not the engine's acceptance
+ * of another window's (`accepted`). The engine holds this window's Trust folder only while it runs (a home folder
+ * without a record) or while the record lasts, so a trusted answer is told to it again (trustFolder()) whenever it no
+ * longer holds the folder trusted, as after the conversation host restarted, and Claude Code's panel passes its answer
+ * with each session it starts. What a conversation's commands meet later in a folder Claude Code keeps no answer for
+ * is src/host/claude-trust.js's.
  *
  *   gate(conv)      resolves to 'trusted' or 'declined'; 'trusted' for a conversation without folderTrust() (another
  *                   agent's, or an engine that does not tell), and when what Claude Code keeps cannot be read
  *   review(conv)    asks again, even after Don't trust; resolves as gate() does
  *   known(conv)     without asking: 'trusted' as gate() would resolve without a box, 'declined' for this window's
- *                   Don't trust, else 'ask'
+ *                   Don't trust, else 'ask'; like gate() it tells the engine this window's Trust folder again
+ *   basisOf(conv)   why the conversation's folder was last found trusted: 'record' (Claude Code records it), 'window'
+ *                   (this window's answer), or '' (not found trusted, or nothing to read)
  *   onTrusted(fn)   fn() whenever a folder becomes trusted in this window; returns a disposable
  */
 
@@ -79,28 +88,49 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
     return p;
   }
 
-  async function gate(conv) {
+  /* Trusted by Claude Code's record, the home folder's included; not a home folder the engine accepted only because a
+     page trusted it, in this window or another. */
+  const recorded = (t) => t.trusted === true && !(t.home === true && t.accepted === true);
+  /* Why each conversation's folder was last found trusted (basisOf). */
+  const basis = new WeakMap();
+  /* This window's answer for conversation `conv`, whose engine says `t`: a Trust folder the engine no longer holds is
+     told to it again before the conversation goes on. */
+  async function answered(conv, t, answer) {
+    if (answer !== 'trusted') { basis.delete(conv); return answer; }
+    if (t.trusted !== true && typeof conv.trustFolder === 'function') {
+      try { await conv.trustFolder(); } catch (e) { say(`Claude Code was not told again that ${t.directory || keyOf(t)} is trusted: ${(e && e.message) || e}`); }
+    }
+    basis.set(conv, 'window');
+    return answer;
+  }
+  /* What Claude Code records, else this window's answer; undefined when neither tells. */
+  async function judge(conv) {
     const t = await read(conv);
-    if (!t) return 'trusted';
-    if (t.trusted === true && t.home !== true) return 'trusted';
+    if (!t) { basis.delete(conv); return { answer: 'trusted', t: null }; }
+    if (recorded(t)) { basis.set(conv, 'record'); return { answer: 'trusted', t }; }
     const had = answers.get(keyOf(t));
-    if (had) return had;
-    return ask(conv, t);
+    return { answer: had ? await answered(conv, t, had) : undefined, t };
+  }
+
+  async function gate(conv) {
+    const j = await judge(conv);
+    if (j.answer) return j.answer;
+    return ask(conv, j.t).then((a) => answered(conv, { ...j.t, trusted: true }, a));
   }
 
   async function review(conv) {
     const t = await read(conv);
     if (!t) return 'trusted';
-    if (t.trusted === true && t.home !== true) return 'trusted';
+    if (recorded(t)) { basis.set(conv, 'record'); return 'trusted'; }
     if (answers.get(keyOf(t)) === 'declined') answers.delete(keyOf(t));
-    return answers.get(keyOf(t)) || ask(conv, t);
+    const had = answers.get(keyOf(t));
+    if (had) return answered(conv, t, had);
+    return ask(conv, t).then((a) => answered(conv, { ...t, trusted: true }, a));
   }
 
   async function known(conv) {
-    const t = await read(conv);
-    if (!t) return 'trusted';
-    if (t.trusted === true && t.home !== true) return 'trusted';
-    return answers.get(keyOf(t)) || 'ask';
+    const j = await judge(conv);
+    return j.answer || 'ask';
   }
 
   function onTrusted(fn) {
@@ -108,7 +138,7 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
     return { dispose: () => listeners.delete(fn) };
   }
 
-  return { gate, review, known, onTrusted };
+  return { gate, review, known, basisOf: (conv) => (conv && basis.get(conv)) || '', onTrusted };
 }
 
 module.exports = { createTrustGate };
