@@ -381,7 +381,11 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
       await hc.history();
       await withTimeout(hc.send('hello'), 10000, 'the turn through the host');
       eq(X.FIELDS.concat(X.CALLS).map((n) => typeof hc[n]), X.FIELDS.concat(X.CALLS).map(() => 'function'), 'a window\'s copy of the conversation has its fields and calls');
-      eq([hc.sessionChanges(), hc.promptCache()], [null, null], 'its fields come with its snap: no changes and no cached call yet');
+      /* The files are counted SETTLE_MS after the conversation opens and after each turn, and the count reaches the window
+         with the next snap, so the field is either not counted yet or a count of no files. */
+      const sc = hc.sessionChanges();
+      eq([sc === null || (sc.count === 0 && sc.added === 0 && sc.removed === 0), hc.promptCache()], [true, null],
+        'its fields come with its snap: no files changed, whether counted yet or not, and no cached call yet');
       eq((await hc.readSessionChanges()).files, [], 'a call goes to the engine in the host and its answer comes back');
       eq(await hc.statusInfo(), { error: 'Unsupported: get_status' }, 'a program that does not answer get_status leaves the Status dialog with its error');
       const view = w.engine('claude');
