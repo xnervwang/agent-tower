@@ -81,7 +81,8 @@
  * the `sessionId`, and `nameOnly` says the title is only Claude Code's name for it. head().byMessage is true while the latest turn has such a
  * message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
  * chime when the turn ends. A turn the agent started by itself after background work carries on what it was asked to
- * do, so it ends with a chime for every agent; one a scheduled prompt started does not (below). head().quietEnd is true
+ * do, so it ends with a chime for every agent; one a scheduled prompt, another conversation's message or a subagent's
+ * report started (turnStart's `origin`, QUIET_ORIGINS) does not. head().quietEnd is true
  * once the latest turn answered with quiet replies only (QUIET), which the page hides and does not chime for. A message
  * that comes before its turnStart, as Codex sends it, belongs to the turn that starts next, and a turn it starts gets no
  * line saying the agent started it.
@@ -151,6 +152,9 @@ const ORIGIN_NOTES = Object.freeze({
   peer: (agent) => `${agent} started this turn on its own, for a message from another conversation.`,
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
 });
+/* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
+   prompt, another conversation's message and a subagent's report. One a background task's end began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : OWN_TURN_NOTES[engine] || OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -1271,7 +1275,9 @@ function originMessage(s, ev, at) {
   if (own) s = replace(s, own.id, { hidden: true, own: false });
   if (ev.origin === 'subagent-report') {
     const label = from ? `Report from “${from}”` : 'Report from a subagent';
-    return placed(append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin }), keptBy);
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label, text: clip(text.trim()), origin: ev.origin });
+    if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+    return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
@@ -1303,6 +1309,7 @@ function reduce(s, ev, now) {
       {
         const loose = s.loose;
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
+        if (QUIET_ORIGINS.includes(ev.origin) && s.turnBy !== 'user') s = { ...s, turnBy: 'message' };
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
         if (ev.unsolicited === true && !loose) {
