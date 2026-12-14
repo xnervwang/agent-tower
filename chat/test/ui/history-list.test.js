@@ -78,6 +78,14 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
   assert.match(PAGE, /send\(\{ type: 'historyReady' \}\);\n\}\(\)\);\s*$/, 'the host hears when the list\'s script has loaded');
 });
 
+test('the heading is never cut: where the counts do not fit beside it, they wrap to a line of their own', () => {
+  const rule = (sel) => (CSS.match(new RegExp(`^\\${sel} \\{([^}]*)\\}`, 'm')) || [])[1] || '';
+  assert.match(rule('.hl-head'), /flex-wrap: wrap;/);
+  assert.match(rule('.hl-title'), /flex: none;[^]*white-space: nowrap;/);
+  assert.doesNotMatch(rule('.hl-title'), /ellipsis|overflow: hidden/);
+  assert.match(rule('.hl-count'), /margin-left: auto;[^]*white-space: nowrap;/);
+});
+
 test('the box\'s look: theme colours only, the corners and the spaces of the chat pages', () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
   const colours = (rules.match(/#[0-9a-fA-F]{3,8}\b/g) || []);
