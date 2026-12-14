@@ -862,6 +862,22 @@ test('a Claude Code conversation opened again takes the work it left running fro
   assert.deepStrictEqual([codex.snapshot(A).activity, codex.snapshot(A).background], ['stopped', []], 'a Codex conversation is left as it was');
 });
 
+test('a Codex conversation opened again takes the background terminal its engine reported while the history was read, not one from its history', async () => {
+  const manager = createSessionManager({
+    info: async (id) => ({ id, cwd: '/w', status: 'idle' }),
+    makeConversation: async ({ id }) => {
+      const c = fakeConversation();
+      c.id = id; c.engine = 'codex';
+      c.saved = { events: [{ type: 'background', id: 'call_old', kind: 'shell', title: 'gone since', status: 'running', at: 11 }] };
+      c.sinceHistory = [{ type: 'background', id: 'exec-seed-1', kind: 'shell', title: 'sleep 600', status: 'running', at: 20 }];
+      return c;
+    },
+    now: () => 5000,
+  });
+  await manager.open(A);
+  assert.deepStrictEqual(manager.snapshot(A).background.map((b) => [b.id, b.kind]), [['exec-seed-1', 'command']]);
+});
+
 test("the host's own account of the work left running, where it gives one, is taken over the events it gave", async () => {
   const saved = { events: [{ type: 'background', id: 'call_old', kind: 'shell', title: 'gone since', status: 'running', at: 11 }] };
   const work = [{ type: 'background', id: 'detached:901:1', kind: 'detached', title: 'sleep 900', command: 'sleep 900', pid: 901, startedAt: 7, status: 'running', at: 12 },

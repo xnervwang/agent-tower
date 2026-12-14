@@ -418,15 +418,18 @@ function createSessionManager(deps) {
       e.infoInput = e.state === 'waiting' ? inputOfInfo(info) : '';
       /* Opened while it waits for the answer to a question its reply left (turnRunning false). */
       if (e.state === 'waiting' && (info.turnRunning === false || conversation.turnRunning === false)) e.afterTurn = true;
-      /* A Claude Code conversation opened again, as after a reload, while the conversation host kept it: no later event
-         repeats the work it left running, nor the claude --bg sessions and the subagents with a report that ended. The
-         host's own account of them (workLeft()) is taken where there is one, else the events it gave so far
-         (conversation.saved). */
-      if (conversation.engine === 'claude') {
+      /* A conversation opened again, as after a reload while the conversation host kept it: no later event repeats the
+         work it left running, nor the claude --bg sessions and the subagents with a report that ended. The host's own
+         account of them (workLeft()) is taken where there is one. Without it, a Claude Code conversation's comes from
+         the events it gave so far (conversation.saved); another's from what its engine sent while its history was read
+         (conversation.sinceHistory), as Codex sends the background terminals of a conversation it opens again. */
+      {
         let kept = null;
         try { kept = typeof conversation.workLeft === 'function' ? conversation.workLeft() : null; } catch (_) { kept = null; }
         const saved = conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
-        for (const ev of Array.isArray(kept) ? kept : saved) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
+        const since = Array.isArray(conversation.sinceHistory) ? conversation.sinceHistory : [];
+        const seed = Array.isArray(kept) ? kept : conversation.engine === 'claude' ? saved : since;
+        for (const ev of seed) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) onEvent(e, ev);
       }
       e.unsub = unsub;
       entries.set(id, e);

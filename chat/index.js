@@ -535,8 +535,12 @@ function start(context, log, gate, channel, core) {
       }
       autoEditing.guard(conv, { enabled: () => autoEdit.get(id), folder: () => conv.cwd || (folders.get(id) || ''),
         answer: (requestId) => saveEdited().then(() => conv.respond(requestId, 'allowOnce')), log });
-      events = [...events, ...took()];
+      const since = took();
+      events = [...events, ...since];
       conv.saved = historyFor(events);
+      /* What the engine sent while the history was read, such as the background terminals Codex reports for a
+         conversation it opens again, which the session manager takes in as they came (sinceHistory). */
+      conv.sinceHistory = since;
       conv.on(onAuth);
       replies.track(id, conv, events);
       retitles.track(id, conv, events);
