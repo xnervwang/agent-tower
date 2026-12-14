@@ -13,7 +13,8 @@
  * under a new uuid and joined to the new uuid of the record before it on the chain, and saying where it came from
  * (forkedFrom). The other records an assistant message was split into, and the tool results that answer it, come with
  * it; a compaction's preserved messages come with its boundary when they lie before that record. A trailing compaction
- * boundary is left out, and the last record is stamped with the time of the copy.
+ * boundary is left out, and the last record is stamped with the time of the copy, by which the conversation list puts
+ * the copy first; the time it had is handed back, for the copy's history to show the reply at its own time.
  *
  * Each copied message keeps its file checkpoint: its snapshot, with the later records' deltas the copy holds folded in
  * and those of the records after the copy's end taken out, under the message's new uuid, and the backup files it names
@@ -404,9 +405,11 @@ function anchorBefore(byUuid, before) {
  *   takesPlace   the copy takes the original's place (a rewind): it keeps the title, the plan name, the scheduled
  *                tasks and the worktree
  *   now, log     for checks
- * Resolves { id, file, rows, notice }: the copy's id and transcript, a Map of each copied record's uuid to its uuid in
- * the copy, and what Claude Code's panel says when the plan the copied records name could not be copied ('' else); null
- * when there is nothing before the message to copy. Rejects when the transcript has no record to copy.
+ * Resolves { id, file, rows, notice, times }: the copy's id and transcript, a Map of each copied record's uuid to its
+ * uuid in the copy, what Claude Code's panel says when the plan the copied records name could not be copied ('' else),
+ * and a Map of the uuid in the copy of the record stamped with the time of the copy to the time it has in the original,
+ * in ms (empty when that time is not one), for what shows the reply it ends (reply-figures.js); null when there is
+ * nothing before the message to copy. Rejects when the transcript has no record to copy.
  */
 async function writeCopy({ file, configDir, sourceId, before = '', at = '', title = '', custom = false, takesPlace = false, now = Date.now, log = () => {} }) {
   const all = await readRecords(file);
@@ -561,6 +564,8 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   }
   const leaf = written[written.length - 1];
   const leafId = leaf.uuid;
+  const stampedFrom = timeOf(shown[shown.length - 1]);
+  const times = new Map(Number.isNaN(stampedFrom) || stampedFrom <= 0 ? [] : [[leafId, stampedFrom]]);
   const ended = takesPlace ? endedIn(d) : null;
   const stop = tasksOf(written).filter((x) => (ended ? ended.has(x) : true));
   const tail = (attachment, extra = {}) => {
@@ -593,7 +598,7 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
     line({ type: 'worktree-state', sessionId: id, worktreeSession: { ...worktree, sessionId: id, enteredExisting: true } });
   }
   await fs.promises.writeFile(out, text, { flag: 'wx' });
-  return { id, file: out, rows, notice: plan.notice || '' };
+  return { id, file: out, rows, notice: plan.notice || '', times };
 }
 
 module.exports = { writeCopy, readRecords, chainOf, withSiblings, anchorBefore, FORK_TITLE, NO_PLAN, LINKED_PLANS };

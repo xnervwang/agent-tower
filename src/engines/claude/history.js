@@ -19,7 +19,8 @@
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
  * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
  * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
- * engine's.
+ * engine's. A copy's record that carries the time of the copy (fork.js) is replayed at the time it had in the original
+ * where one was kept for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
  *
  * The cost comes from the transcript's last cost-state record, which Claude Code writes as a session goes on and
  * restores on --resume: for each model it holds the cost so far and the tokens it was for, which give the model's price
@@ -105,6 +106,12 @@ const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type
 
 const parse = (l) => { try { return JSON.parse(l); } catch (_) { return null; } };
 const timeOf = (rec) => { const t = rec && Date.parse(rec.timestamp); return t > 0 ? t : 0; };
+/* The time kept for record `rec` in `figures` (historyOf), 0 when none was. */
+const keptTimeOf = (figures, rec) => {
+  if (!figures || !figures.size || !rec || typeof rec.uuid !== 'string') return 0;
+  const k = figures.get(rec.uuid.toLowerCase());
+  return k && typeof k.at === 'number' && k.at > 0 ? k.at : 0;
+};
 const contentOf = (rec) => (rec && rec.message ? rec.message.content : undefined);
 const hasToolResult = (rec) => Array.isArray(contentOf(rec)) && contentOf(rec).some((b) => b && b.type === 'tool_result');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -456,7 +463,8 @@ function upToRecord(records, upTo, through = '') {
  *   through   the uuid of a record: the replay stops after it (a copy of the whole conversation, made when that record
  *             was its last)
  *   figures   the replies kept here (reply-figures.js), a Map of uuid to { contextUsed, contextWindow, costUsd,
- *             turnCostUsd }, each null when not kept: the turns they end show those figures
+ *             turnCostUsd }, each null when not kept: the turns they end show those figures; with `at`, the record of
+ *             that uuid is replayed at that time instead of its own (one with no figure besides counts as not kept)
  *   onNewest  called with the newest turn's figures as worked out here, { id, contextUsed, contextWindow, costUsd,
  *             turnCostUsd, model }, `id` the uuid of its last reply, when none were kept for it and it has ended: its last
  *             model call asked for no tool and a cost-state record follows it. Its window is there only where it is known
@@ -624,7 +632,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const localLine = (ev, offset) => { if (!ev) return; if (!open) start(ev.at, offset, '', true); out.push(ev); };
 
   for (const { r, offset } of records) {
-    const at = timeOf(r) || lastAt;
+    const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
     if (r.type === 'system') {
       if (r.subtype === 'compact_boundary') {
         flushCompaction();
@@ -835,9 +843,11 @@ const costEvent = (costUsd) => ({ type: 'usage', input: 0, output: 0, cacheRead:
  * cost so far is less than what comes before it shows what comes before it.
  */
 function settle(out, ended, { total, newest, lead, from = null, until = null, figures, costAt, onNewest }) {
+  /* An entry kept only for its time has no figure. */
+  const figured = (k) => !!k && (k.contextUsed != null || k.costUsd != null || k.turnCostUsd != null);
   const keptOf = (t) => {
     if (!figures || !figures.size) return null;
-    for (let i = t.replies.length - 1; i >= 0; i--) { const k = figures.get(String(t.replies[i]).toLowerCase()); if (k) return k; }
+    for (let i = t.replies.length - 1; i >= 0; i--) { const k = figures.get(String(t.replies[i]).toLowerCase()); if (figured(k)) return k; }
     return null;
   };
   const ownOf = (t, k) => (k && typeof k.turnCostUsd === 'number' ? k.turnCostUsd : t.own);
@@ -937,9 +947,9 @@ async function subagentEvents(file, priced, seen = () => {}) {
 
 /*
  * The messages the user typed, first to last: [{ messageId, text, at }], read through the whole transcript, without
- * those of the branches a rewind left (activeBranch); `upTo` and `through` as historyOf()'s.
+ * those of the branches a rewind left (activeBranch); `upTo`, `through` and the times kept in `figures` as historyOf()'s.
  */
-async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
+async function userMessagesOf(file, { upTo = '', through = '', figures = null } = {}) {
   const typed = [];
   /* `through` may name a record that is not a typed message: the messages after its line are left out. */
   const last = through ? `"uuid":"${through}"` : '';
@@ -954,7 +964,7 @@ async function userMessagesOf(file, { upTo = '', through = '' } = {}) {
       typed.push({ r });
     });
   } catch (_) { /* gone */ }
-  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: timeOf(r) }));
+  const out = upToRecord(activeBranch(typed), upTo).map(({ r }) => ({ messageId: r.uuid || '', text: shownText(userText(contentOf(r))), at: keptTimeOf(figures, r) || timeOf(r) }));
   let at = 0;
   for (const m of out) { if (m.at) at = m.at; else m.at = at; }
   return out;

@@ -528,7 +528,8 @@ function createEngine(ctx = {}) {
    * whole conversation is copied as it is now: as far as a rewind no message has followed yet went back, else to its
    * last message. A copy from before the first message is a new conversation. The copy's title is the original's with
    * " (fork)" after it, or with `takesPlace`, for a copy that takes the original's place (a rewind), the original's
-   * own; it keeps the model, effort and mode chosen for the original, and the figures under the replies it copies.
+   * own; it keeps the model, effort and mode chosen for the original, and the figures under the replies it copies, with
+   * the time its last record had in the original, which its transcript gives as the time of the copy (reply-figures.js).
    * The copy's `copiedFrom` is { sessionId, records }: the original's id, and the uuid in the copy of each record it
    * copied, by the original's uuid, for what a page keeps by record (a bookmark under a turn named after its message);
    * its `copyNotice`, when there is one, is what Claude Code's panel says as a warning when the copy's plan could not be
@@ -556,7 +557,7 @@ function createEngine(ctx = {}) {
     let c;
     if (written) {
       sent.add(written.id);
-      figures.copy(id, written.id, written.rows);
+      figures.copy(id, written.id, written.rows, written.times);
       const cs = sessions.summarize(written.file);
       c = make(cwd, { sessionId: written.id, since: cs ? cs.lastActiveAt : 0, ...base });
       c.copiedFrom = { sessionId: id, records: Object.fromEntries(written.rows) };
@@ -839,7 +840,8 @@ function createEngine(ctx = {}) {
      * Rewinding to before a typed message, as Claude Code's panel does it. `mode`:
      *   'code'           the files go back to how they were before the message (rewind.js); the conversation stays
      *   'conversation'   a copy of the conversation that goes on from before the message takes its place: commit
-     *                    resolves { id, cwd } of the copy, the original is kept as it is, and the files stay
+     *                    resolves { id, cwd } of the copy, with its copiedFrom and copyNotice when it has them
+     *                    (copyOf), the original is kept as it is, and the files stay
      *   'both'           the files, then the copy
      *   none             the conversation itself goes back, its files staying, as before there were modes: the next start
      *                    goes on from the record before the message (conversation.js rewindTo), for a page that names no
@@ -903,7 +905,8 @@ function createEngine(ctx = {}) {
       if (mode === 'code') { changed({ sessionId: id }); return undefined; }
       const copy = await copyOf(id, place, { takesPlace: true });
       changed({});
-      return { id: copy.id, cwd: copy.cwd, ...(skipped ? { warning: rewind.doneText(skipped) } : {}) };
+      return { id: copy.id, cwd: copy.cwd, ...(copy.copiedFrom ? { copiedFrom: copy.copiedFrom } : {}), ...(copy.copyNotice ? { copyNotice: copy.copyNotice } : {}),
+        ...(skipped ? { warning: rewind.doneText(skipped) } : {}) };
     },
     rewindClear: async (id) => { staged.delete(id); },
     /* Keeps the model and effort a supervisor chose for a conversation, set when it next starts; false for an id that is
@@ -915,7 +918,7 @@ function createEngine(ctx = {}) {
     },
     userMessages: async (id) => {
       const file = fileOf(id);
-      return file ? sessions.userMessagesOf(file) : [];
+      return file ? sessions.userMessagesOf(file, { figures: figures.of([id]) }) : [];
     },
     listModels: async () => {
       const kept = readModels();
