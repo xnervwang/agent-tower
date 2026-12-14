@@ -384,14 +384,11 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   background: var(--vscode-menu-foreground, var(--vscode-foreground));
   cursor: pointer;
 }
+/* Show more stays in sight on a folded message, as on Claude Code Plus's, not only while the pointer is over it. */
 .msg.user .fold-more {
   position: absolute;
   right: 0;
   bottom: 0;
-  opacity: 0;
-}
-.msg.user:hover .fold-more, .msg.user .fold-more:focus-visible {
-  opacity: 1;
 }
 .msg.user .fold-less {
   margin-left: auto;
@@ -453,24 +450,36 @@ body.vscode-high-contrast .msg.user.supervisor .user-box, body.vscode-high-contr
   border-color: var(--vscode-contrastBorder, var(--sup));
   border-left-color: var(--sup);
 }
+/* The time, the badge and Open the supervisor on one line, as Claude Code Plus has them: the badge's name is cut short
+   with an ellipsis where the line is too narrow. */
 .msg.user.supervisor .meta {
   float: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 3px 8px;
   margin: 1px 0 4px;
   line-height: 19.5px;
 }
+.msg.user.supervisor .meta > * {
+  flex: none;
+}
+.msg.user.supervisor .meta > .sup-from {
+  flex: 0 1 auto;
+}
 .sup-from {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 3px 10px;
   min-width: 0;
   max-width: 100%;
 }
+.sup-from > button.sup-open {
+  flex: none;
+}
 .sup-badge {
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -593,6 +602,38 @@ body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contr
   gap: 3px 8px;
   margin: 1px 0 4px;
   line-height: 19.5px;
+}
+/* Its words fold to their first line, with › after them (chat.js paintPeerFold); open, › turns down. */
+.msg.user.peer.peer-shut .bubble {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.msg.user.peer.peer-shut .peer-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+button.peer-toggle {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 2px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  vertical-align: middle;
+  cursor: pointer;
+}
+button.peer-toggle .codicon {
+  font-size: 12px;
+  transition: transform 0.1s;
+}
+.msg.user.peer:not(.peer-shut) button.peer-toggle .codicon {
+  transform: rotate(90deg);
+}
+button.peer-toggle:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 .peer-from {
   min-width: 0;
@@ -1831,6 +1872,29 @@ body.vscode-high-contrast .exit-code {
 .notice > .time:has(+ .elapsed) {
   margin-right: 0;
 }
+/* A subagent's or a background command's end as the Claude Code panel draws it (chat.js noticeInto): upright, what it
+   was in the quiet colour, its name in the text's, and how it ended at the right. */
+.notice.level-info:has(> .task-line) {
+  display: flow-root;
+  font-style: normal;
+}
+.notice .task-kind {
+  margin-right: 4px;
+  font-weight: 500;
+}
+.notice .task-name {
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.notice .task-end {
+  float: right;
+  margin-left: 3px;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.notice .task-end.failed {
+  color: var(--vscode-errorForeground);
+}
 /* What a command the program ran itself said, grey as in Claude Code's panel. */
 .notice.level-local {
   color: var(--muted);
@@ -1838,6 +1902,15 @@ body.vscode-high-contrast .exit-code {
 }
 .notice.level-local.failed {
   color: var(--vscode-errorForeground);
+}
+/* Its inline code (chat.js codeSpans), as a reply's. */
+.notice.level-local code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
 }
 /* A message a hook blocked: a warning line, and under it the hook's event and script. */
 .notice.level-warning .blocked-head {
@@ -3420,7 +3493,11 @@ button.pill:hover, .pill:hover {
   background: var(--vscode-button-background);
 }
 .switch-track.on.ultracode {
-  background: var(--vscode-charts-orange, var(--vscode-button-background));
+  background: var(--vscode-charts-purple, #a855f7);
+}
+/* "· Ultracode" on the model pill while it is on, in Ultracode's colour as on the Claude Code panel's pill. */
+.model-ultracode {
+  color: var(--vscode-charts-purple, #a855f7);
 }
 .switch-thumb {
   position: absolute;
@@ -3859,6 +3936,11 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
   flex: none;
   color: var(--muted);
 }
+/* A switch in the command menu (Claude Code's Model section): its switch at the right of the row. */
+.menu-item.menu-switch .switch-track {
+  flex: none;
+  margin-left: auto;
+}
 .menu-item.active {
   background: var(--vscode-list-activeSelectionBackground);
   color: var(--vscode-list-activeSelectionForeground);
@@ -4245,7 +4327,7 @@ button.ctx-compact {
   font-weight: 600;
   color: var(--vscode-foreground);
 }
-.map-close {
+.map-close, .map-back {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4258,7 +4340,7 @@ button.ctx-compact {
   color: inherit;
   cursor: pointer;
 }
-.map-close:hover {
+.map-close:hover, .map-back:hover {
   background: var(--vscode-toolbar-hoverBackground, var(--pill-hover));
 }
 .map-body {
@@ -4337,8 +4419,55 @@ button.ctx-compact {
   border: 1px solid var(--edge);
   border-radius: 6px;
 }
-.map-card[data-item] {
+.map-card[data-item], .map-card[data-detail], .map-card[data-session] {
   cursor: pointer;
+}
+/* The envelope after a Codex sub-agent's name while it has a reply nobody has read, as Codex Plus draws it. */
+.map-env {
+  flex-shrink: 0;
+  line-height: 1;
+}
+/* A subagent's details, which take the list's place in the dialog (a Claude Code or OpenCode conversation's). */
+.map-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 600px;
+  padding: 0 8px 8px 0;
+}
+/* Flush with the details' left edge: the room left of the first part is what the clip hides. */
+.map-sub > .map-meta {
+  margin-left: -0.9em;
+  font-size: 0.92em;
+}
+.map-sub-now {
+  overflow-wrap: anywhere;
+}
+.map-sub-label {
+  margin-right: 6px;
+  color: var(--vscode-descriptionForeground);
+}
+.map-sub-fold {
+  align-self: stretch;
+}
+.map-tools {
+  margin: 4px 0 0;
+  padding-left: 1.6em;
+  font-size: 0.92em;
+}
+.map-tool {
+  overflow-wrap: anywhere;
+}
+.map-tool.state-error .map-tool-name {
+  color: var(--vscode-errorForeground);
+}
+.map-tool-name {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.map-tool-sum {
+  color: var(--vscode-descriptionForeground);
 }
 .map-line {
   display: flex;
@@ -5265,7 +5394,7 @@ details.reasoning.aside > summary .label {
   overflow-wrap: anywhere;
 }
 /* A Claude Code scheduled prompt (chat.js paintFired): its time on a line of its own above the prompt, a clock in front
-   and what fired it after, then the badge. */
+   and what fired it after, under the badge. */
 .msg.user.fired .meta {
   float: none;
   display: flex;
@@ -5284,8 +5413,17 @@ details.reasoning.aside > summary .label {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground);
 }
+/* Its badge on a line of its own at the top of the box, as Claude Code Plus heads it: the badge goes first, and an
+   empty item the width of the box ends that line. */
 .msg.user.fired .meta .wake-badge {
+  order: -2;
   margin-left: 0;
+}
+.msg.user.fired .meta:has(> .wake-badge)::before {
+  content: '';
+  order: -1;
+  flex-basis: 100%;
+  height: 0;
 }
 /* The badge on a message a scheduled wake-up sent. */
 .wake-badge {

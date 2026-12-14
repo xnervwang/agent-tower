@@ -6,7 +6,8 @@
 /*
  * The toolbar under the message box on a narrow page, as Codex's composer has it, on the sidebar's home page (src/host/
  * chat-sidebar.js, media/codex-home.js) and on a conversation's page (media/codex-chrome.js and .css): the approval
- * mode shows only its icon while the page is no wider than 494px, where Codex's composer footer is 440px; the model
+ * mode shows only its icon while the page is no wider than 494px on a conversation's page and 472px on the home page,
+ * where Codex's composer footer is 440px; the model
  * and IDE context show only theirs once the row has no room for their words; the approval mode's hover is "Change
  * permissions" and the model's "Select model" ("Select effort" while the choice is explicit) with Ctrl+Shift+M.
  */
@@ -36,11 +37,11 @@ test('the home page\'s model and IDE context each sit in a box that gives up its
   assert.match(html, /<span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool"/);
   assert.match(html, /<span class="home-fit-size" aria-hidden="true">IDE context<\/span>/, 'a hidden copy of the words keeps their room');
   assert.match(html, /#home\.codex #homeTools \{ flex-wrap: nowrap; \}/, 'one row, as Codex\'s');
-  assert.match(html, /\.home-fit \{ position: relative; display: flex; flex-direction: row-reverse; align-items: center; min-width: 26px; flex: 1 1 fit-content; \}/, 'the model takes the room left');
+  assert.match(html, /\.home-fit \{ position: relative; display: flex; flex-direction: row-reverse; align-items: center; min-width: 28px; flex: 1 1 fit-content; \}/, 'the model takes the room left');
   assert.match(html, /\.home-fit\.home-fit-natural \{ flex: 0 1 auto; \}/, 'IDE context keeps its own');
-  assert.match(html, /\.home-fit-slot \{ container: home-fit \/ inline-size; height: 26px; width: 1px; min-width: 0; flex: 1 1 auto; \}/);
+  assert.match(html, /\.home-fit-slot \{ container: home-fit \/ inline-size; height: 28px; width: 1px; min-width: 0; flex: 1 1 auto; \}/);
   assert.match(html, /@container home-fit \(width < 1px\) \{\n\s+\.home-tool \.home-words \{ display: none; \}\n\s+\.home-tool \.home-ico \{ display: inline-flex; \}/);
-  assert.match(html, /@media \(max-width: 494px\) \{\n\s+#homeMode \.home-ico \{ display: inline-flex; \}\n\s+#homeMode \.home-words \{ display: none; \}/, 'the approval mode by the page\'s width');
+  assert.match(html, /@media \(max-width: 472px\) \{\n\s+#homeMode \.home-ico \{ display: inline-flex; \}\n\s+#homeMode \.home-words \{ display: none; \}/, 'the approval mode by the page\'s width, where the footer of Codex\'s home page composer is 440px');
   for (const name of ['person', 'shield', 'warning', 'gear', 'gauge', 'code']) assert.ok(html.includes(`"${name}":"<svg`), `the ${name} icon`);
 });
 

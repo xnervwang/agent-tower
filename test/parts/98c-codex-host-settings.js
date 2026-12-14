@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, note, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
@@ -24,7 +25,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const base = tmp('codex-host-settings');
   const d = dirs(base);
   const log = path.join(base, 'requests.jsonl');
-  const starts = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+  const starts = () => readJsonLines(log)
     .filter((r) => r.method === 'thread/start').map((r) => r.params.config && r.params.config.model_context_window);
   const hostLog = [];
   const runners = createRunners({ d, node: process.execPath, log: (l) => hostLog.push(l) });

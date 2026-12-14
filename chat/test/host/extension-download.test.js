@@ -50,7 +50,7 @@ fs.writeFileSync(path.join(HOME, 'fake-backend.json'), JSON.stringify({ sessions
 let restored = null;
 
 let api;
-test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once and the list says how to install it', async () => {
+test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once, as the only notification, and the list says how to install it', async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
@@ -69,8 +69,12 @@ test('no OpenCode: nothing is said of it until an OpenCode conversation is start
   const offers = control.state.said.filter((s) => s.message.startsWith(OFFER));
   assert.strictEqual(offers.length, 1);
   assert.deepStrictEqual(offers[0].buttons, ['Download OpenCode']);
-  assert.ok(control.state.said.some((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.') && s.message.endsWith(DOWNLOAD_HINT)));
+  const notFound = () => control.state.said.filter((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.'));
+  assert.strictEqual(notFound().length, 0, 'the offer is the one notification that OpenCode was not found');
   assert.strictEqual(api.test.downloadOffered(), true);
+  assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
+  assert.ok(notFound().length === 1 && notFound()[0].message.endsWith(DOWNLOAD_HINT), 'once the offer was turned down, the next start says OpenCode was not found and names the download command');
+  assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 1, 'and offers no second download');
   assert.deepStrictEqual(fetched, [], 'dismissed: nothing fetched');
   assert.notStrictEqual(control.state.context['agentTower.chat.canRename'], true, 'no Rename entries without OpenCode');
 });
@@ -82,6 +86,9 @@ test('a restored tab of an OpenCode conversation says OpenCode was not found', a
   restored = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(tab.input.uri), restored);
   assert.match(restored.webview.html, /could not be opened: OpenCode was not found/);
+  assert.match(restored.webview.html, /<button id="failAction" type="button">Download OpenCode<\/button>/, 'with a button that downloads OpenCode');
+  assert.ok(!restored.webview.html.includes('Or run'), 'and no sentence naming the download command');
+  assert.strictEqual(restored.webview.options.enableScripts, true);
 });
 
 test('the command downloads OpenCode, and the list and a new conversation work without a reload', async () => {

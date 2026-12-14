@@ -157,9 +157,12 @@ test('a message includes what the page showed from the editor and the lines its 
   panel.fromPage({ type: 'send', text: 'two', context: { kind: 'file', key: '/w/b.js' } });
   panel.fromPage({ type: 'send', text: 'three', context: { kind: 'selection', key: '/w/a.js:9-9' } });
   panel.fromPage({ type: 'send', text: 'four', ranges: [{ path: '/w/c.js', name: 'c.js', startLine: 3, endLine: 5 }, { path: '/w/gone.js', name: 'gone.js', startLine: 1, endLine: 1 }, { path: 'rel.js', startLine: 1 }] });
+  panel.fromPage({ type: 'send', text: 'five', files: [{ path: '/w/b.js', name: 'b.js' }], context: { kind: 'file', key: '/w/b.js' } });
   await settle();
-  assert.deepEqual(conv.sent[0], ['one', { files: [{ path: '/w/a.js', name: 'a.js', text: 'line two', startLine: 2, endLine: 2 }] }]);
-  assert.deepEqual(conv.sent[1], ['two', { files: [{ path: '/w/b.js', name: 'b.js' }] }]);
+  assert.deepEqual(conv.sent[4], ['five', { files: [{ path: '/w/b.js', name: 'b.js' }] }], 'a file the user added as well as the editor goes as the user\'s, unmarked');
+  assert.deepEqual(conv.sent[0], ['one', { files: [{ path: '/w/a.js', name: 'a.js', text: 'line two', startLine: 2, endLine: 2, opened: true }] }],
+    'the editor\'s item is marked as going by itself');
+  assert.deepEqual(conv.sent[1], ['two', { files: [{ path: '/w/b.js', name: 'b.js', opened: true }] }]);
   assert.deepEqual(conv.sent[2], ['three'], 'the editor moved on: what the page showed is not there any more');
   assert.deepEqual(conv.sent[3], ['four', { files: [{ path: '/w/c.js', name: 'c.js', text: 'lines 3-5', startLine: 3, endLine: 5 }, { path: '/w/gone.js', name: 'gone.js' }] }],
     'lines that cannot be read are sent as the whole file, and a relative path is not sent');
@@ -261,6 +264,25 @@ test('Fork from here passes on the message it was picked at while idle; Connect 
   assert.equal(lists, before + 1);
   assert.deepEqual(posted(panel, 'models').pop().models.map((m) => m.id), ['opencode/big-pickle']);
   chat.dispose();
+});
+
+test('a changed model list of the agent is listed again in this tab and told to the others', async () => {
+  const conv = conversation();
+  let lists = 0, told = 0;
+  const { panel, chat } = panelFor(conv, { listModels: async () => { lists++; return lists > 1 ? [{ id: 'claude/claude-opus-5-5', name: 'Opus 5.5' }] : [{ id: 'claude/opus', name: 'opus' }]; },
+    modelsChanged: () => { told++; } });
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(lists, 1);
+  conv.fire({ type: 'modelsChanged' });
+  await settle();
+  assert.deepEqual([lists, told], [2, 1]);
+  assert.deepEqual(posted(panel, 'models').pop().models.map((m) => m.id), ['claude/claude-opus-5-5']);
+  assert.equal(chat.state.items.length, 0, 'it is not a row of the conversation');
+  chat.dispose();
+  const INDEX = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
+    "the core lists the models again in the agent's other tabs");
 });
 
 test('detached commands are looked for when the page loads, a turn ends and the agent map opens', async () => {

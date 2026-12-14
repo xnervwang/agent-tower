@@ -15,7 +15,8 @@
  * confirmRequest()): every request carries the caller, `via` and the call it came from, and the window acts on it only
  * once the source confirms that call, whatever agent the conversation is in. What only the user may ask for (a change
  * of the supervisor's own list, a rename the user asked for, a model change, an archive) also needs the user to have
- * typed in the asking conversation within SAID_MS of the request, by the time its source reports (deps.userAt).
+ * typed in the asking conversation within SAID_MS of the request, by the time its source reports (deps.userAt), and the
+ * latest message typed there not to be one Agent Tower typed for someone else (typed.js).
  *
  * The window then does what was asked through the core's own interface: deliver() for a message (signed with the line
  * that names the supervisor, src/supervisor-line.js), rename(), closeConversation(), resumeConversation(), a new
@@ -41,6 +42,7 @@ const { writeAtomic } = require('../files');
 const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
+const typed = require('./typed');
 const { withLock, writeLocked } = require('./lock');
 
 const RELAY_DIR = 'relay';
@@ -181,8 +183,9 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   gone(key)            'dead' or 'archived' for a supervisor that is gone, else false (the table's liveness)
  *   confirm(sourceId, sessionId, kind, text, details) -> Promise<boolean>, the core's confirmRequest()
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
+ *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
  *   titleOf(key)         its title, or ''
- *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
+ *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
  *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
@@ -269,20 +272,28 @@ function create(deps) {
     let yes = false;
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
-      const what = TOOL_OF[kind] || `${SCRIPT} ${FLAGS[action]}`;
+      /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
+      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
       return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; `
         + 'only its own call counts, and its extension has to be one that confirms requests' };
     }
     return { call: { id: `request ${details.at} ${table.textHash(JSON.stringify(c))}` } };
   };
 
-  /* '' when the user typed in conversation `asker` no more than SAID_MS before time `at`, else why not. */
+  /* '' when the user typed in conversation `asker` no more than SAID_MS before time `at`, else why not. The latest
+     message typed there does not count when Agent Tower typed it for someone else (typed.js). */
   const userSaid = (asker, at) => {
     let last = 0;
     try { last = Number(deps.userAt(asker)) || 0; } catch (_) { last = 0; }
     const label = keys.labelOf(asker) || 'its agent';
     if (!last) return { at: 0, why: `${label} reports no message the user typed in this supervisor conversation` };
     if (at - last > SAID_MS) return { at: last, why: `the latest message the user typed there, as ${label} reports it, is more than 30 minutes older than the request` };
+    let latest = null;
+    try { latest = deps.lastTyped ? deps.lastTyped(asker) : null; } catch (_) { latest = null; }
+    if (latest && typed.typedForOthers(deps.dir, latest.text, now())) {
+      return { at: last, why: 'the latest message there does not count: Agent Tower typed it into this conversation, as it does for an answer '
+        + 'from its Answer view' };
+    }
     return { at: last, why: '' };
   };
 
@@ -456,8 +467,10 @@ function create(deps) {
       const intro = !handoff && action !== 'hand-over' && entry && entry.intro && entry.lead === asker ? introLine(asker, entry.was, entry.intro, entry.reason) + '\n' : '';
       const body = action === 'hand-over' ? handLine(asker, entry.pending.to) + '\n' + text : intro + text;
       const signed = text && ['send', 'resume', 'open', 'hand-over'].includes(action) ? table.withFrom(asker, title, body) : text;
+      if (signed && ['send', 'resume', 'open', 'hand-over'].includes(action)) typed.noteTyped(deps.dir, signed, now());
       begin();
-      if (action === 'send') r = await deps.deliver(to, signed);
+      /* A message to a conversation no window shows opens it in one first, where its agent can do that (deps.deliver). */
+      if (action === 'send') r = await deps.deliver(to, signed, { show: true });
       else if (action === 'rename') {
         const got = await deps.rename(to, text, said.why || !(req.asked === true || Number(req.saidAt) > 0) ? { by: 'supervisor', steward: asker } : { by: 'user', steward: '' });
         r = got && got.outcome === 'done' ? { outcome: 'submitted', reason: '' } : got;
@@ -469,7 +482,7 @@ function create(deps) {
         const got = await deps.resume(to, signed) || {};
         r = got.outcome === 'opened' ? { outcome: 'submitted', reason: '', opened: true }
           : got.outcome === 'notOpened' ? { outcome: 'notReceived', reason: got.reason || '' }
-            : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
+            : got.outcome === 'alreadyOpen' ? { outcome: 'refused', reason: got.reason || 'a VS Code window already shows it; a plain send reaches it there while this supervisor leads it' }
               : Object.assign({}, got, { opened: got.opened === true });
       }
       else if (action === 'open') r = await deps.open(asker, to, signed, { temp: req.temp === true });
@@ -479,7 +492,9 @@ function create(deps) {
       else if (handoff) {
         const lead = leadNow(asker);
         const named = (t0[lead] && t0[lead].names && t0[lead].names[asker]) || (deps.titleOf && deps.titleOf(asker)) || '';
-        const d = await deps.notice(lead, handoffText(asker, named, text));
+        const handed = handoffText(asker, named, text);
+        typed.noteTyped(deps.dir, handed, now());
+        const d = await deps.notice(lead, handed);
         r = d && d.outcome === 'submitted' ? { outcome: 'submitted', reason: '', steward: lead, stewardTitle: (deps.titleOf && deps.titleOf(lead)) || '' }
           : { outcome: 'notReceived', reason: `its lead supervisor could not be reached${d && d.reason ? `: ${d.reason}` : ''}` };
       } else if (listing) r = deps.list(asker, action, to);

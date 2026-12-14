@@ -45,6 +45,8 @@ module.exports = [
   require('./pending'),
   require('./session-list'),
   require('./background'),
+  /* Everything a conversation left running, stopped at once when the user stops the background conversations. */
+  require('./stop-left'),
   require('./native'),
   /* A supervisor's model and effort for a conversation no window shows, set when one opens it. */
   require('./supervisor-choice'),
@@ -64,6 +66,12 @@ module.exports = [
   require('./subagent-open'),
   /* Each open conversation's sub-agents for its agent map, the finished ones too, with what each is doing. */
   require('./subagents'),
+  /* The end of a sub-agent a stop interrupted after its parent's turn was over, which Codex reports no item of. */
+  require('./subagent-stop'),
+  /* The commands each open conversation's sub-agents run, as background work of the conversation itself. */
+  require('./subagent-work'),
+  /* A name for a conversation added from elsewhere with none, as Codex's page names one it adds to its list. */
+  require('./added-title'),
   /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
      config.toml, signing out and feedback. */
   require('./settings'),
@@ -77,4 +85,6 @@ module.exports = [
   require('./approvals'),
   /* The tool a listed conversation open here waits for an approval of. */
   require('./waiting-tool'),
+  /* config.toml read again by the app-servers, so that their conversations run the hooks trusted elsewhere. */
+  require('./config-reload'),
 ];

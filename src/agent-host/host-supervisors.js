@@ -12,11 +12,17 @@
  * It acts for every supervisor whose agent runs in the host, whether or not a window shows it, so that a supervisor a
  * timer wakes with every window closed still moves the others on. What a request does here:
  *
- *   send, notices      the host's deliver(): not while the conversation waits for an approval or an answer
+ *   send, notices      the host's deliver(): not while the conversation waits for an approval or an answer. A supervisor's
+ *                      message to one no window shows has a window whose first folder is its folder show it first
  *   rename             the engine renames it
- *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the host lets go of it
- *   resume             the host opens it and hands it the message; a window whose first folder is its folder shows it
- *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way
+ *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
+ *                      on in the host, its turn and background work too, until the host lets go of it as of any
+ *                      conversation no window shows (host.js review)
+ *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
+ *                      message; a window whose first folder is its folder shows it. Refused only while a window shows
+ *                      it, naming that window
+ *   open               a new conversation of the supervisor's agent in `folder`, started in the host and shown the same way,
+ *                      only while a window has `folder` as its first folder
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -32,7 +38,9 @@ const path = require('path');
 const keys = require('../supervisors/keys');
 const service = require('../supervisors/service');
 const { createTurnEnds } = require('../supervisors/turn-ends');
+const { createLastTyped } = require('../supervisors/typed');
 const { sharedHome } = require('../files');
+const windowEntries = require('../../chat/src/shared/window-entries');
 
 const PASS_MS = 3000;
 const SETTLE_MS = 30000;
@@ -52,6 +60,8 @@ function createHostSupervisors(api, deps) {
   let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
   /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. */
   const ends = createTurnEnds({ onEvent: api.onEvent, now });
+  /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */
+  const typedLast = createLastTyped({ onEvent: api.onEvent });
 
   const parse = (k) => keys.parse(k);
   const hostKey = (k) => { const p = parse(k); return p ? api.hostKeyOf(p.sourceId, p.sessionId) : ''; };
@@ -60,6 +70,16 @@ function createHostSupervisors(api, deps) {
 
   /* Shows a conversation in a window whose first folder is `folder`; none is needed. */
   const show = (sourceId, sessionId, folder) => api.windowAction('openHere', { sourceId, sessionId, folder }, {}).catch(() => null);
+  /* What the windows write beside the table (src/supervisors/window.js): their names, folders and the conversations they
+     show. */
+  const entries = () => { try { return windowEntries.others(dir, { self: process.pid, now: now() }).filter((e) => e.drawn !== false); } catch (_) { return []; } };
+  const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(String(p || '')); } };
+  const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
+  const sameFolder = (a, b) => !!a && !!b && foldCase(realPath(a)) === foldCase(realPath(b));
+  /* Whether a window shows conversation `hk`: a chat page of it is attached, not only the host's record of it, which
+     stays when the user closes its tab. */
+  const shownNow = (hk) => { const r = api.record(hk); return !!r && r.attached > 0; };
+  const shownIn = (k) => { const e = entries().find((x) => Array.isArray(x.sessions) && x.sessions.includes(k)); return e && e.name ? String(e.name).slice(0, 200) : ''; };
 
   async function close(k, confirmed) {
     const hk = hostKey(k), p = parse(k);
@@ -69,23 +89,41 @@ function createHostSupervisors(api, deps) {
       return { outcome: 'busy', reason: r.state === 'waiting' ? 'it is waiting for the user' : r.state === 'background' ? 'its background work still runs' : 'it is at work' };
     }
     await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, { key: hk }).catch(() => null);
-    api.close(hk, { abort: confirmed === true });
     return { outcome: 'closed', reason: '' };
   }
 
+  /* A conversation the host has open whose tab the user closed is opened again in a window, as one the host does not
+     have open is. */
   async function resume(k, text) {
     const hk = hostKey(k), p = parse(k);
-    if (api.record(hk)) return { outcome: 'alreadyOpen', reason: '', opened: false };
-    let rec;
-    try { rec = await api.open(p.sessionId); } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
+    if (shownNow(hk)) {
+      const name = shownIn(k);
+      return { outcome: 'alreadyOpen', reason: name ? `it is already open in the VS Code window "${name}"; a plain send reaches it there while this supervisor leads it` : '', opened: false };
+    }
+    let key = hk;
+    if (!api.record(hk)) {
+      try { key = (await api.open(p.sessionId)).key; } catch (e) { return { outcome: 'notOpened', reason: String((e && e.message) || e).slice(0, 200), opened: false }; }
+    }
     const body = String(text || '');
     if (body) {
-      const d = await api.deliver(rec.key, body);
+      const d = await api.deliver(key, body);
       if (d.outcome !== 'submitted') return { outcome: 'notOpened', reason: `it opened, but the message was not received: ${d.reason || d.outcome}`, opened: true };
     }
     const row = rowOf(k);
-    show(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(rec.key) || {}).cwd || '');
+    show(p.sourceId, p.sessionId, (row && row.cwd) || (api.record(key) || {}).cwd || '');
     return { outcome: 'opened', reason: '', opened: true };
+  }
+
+  /* A supervisor's message to a conversation no window shows: a window whose first folder is its folder shows it first,
+     so that the user sees the message and its answer. */
+  async function deliver(k, text, { show: showIt = false } = {}) {
+    if (!ours(k)) return no('its agent does not run in the conversation host');
+    const hk = hostKey(k), p = parse(k), r = api.record(hk);
+    if (showIt && r && !(r.attached > 0)) {
+      const row = rowOf(k);
+      await show(p.sourceId, p.sessionId, (row && row.cwd) || r.cwd || '');
+    }
+    return api.deliver(hk, text);
   }
 
   async function open(asker, folder, text, { temp = false } = {}) {
@@ -95,6 +133,10 @@ function createHostSupervisors(api, deps) {
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
+    /* As Claude Code Plus does, a conversation is opened only where a window can show it. */
+    if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
+      return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
+    }
     let made;
     try { made = await api.create(folder, { engine }); } catch (e) { return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`); }
     const sourceId = api.sourceIdOf(made.engine || engine);
@@ -143,7 +185,9 @@ function createHostSupervisors(api, deps) {
       dir, pid: process.pid, now: deps.now, log: say,
       sessions: () => ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)),
       actsFor: (k) => running && ours(k),
-      deliver: (k, text) => (ours(k) ? api.deliver(hostKey(k), text) : Promise.resolve(no('its agent does not run in the conversation host'))),
+      lastTyped: (k) => typedLast.of(hostKey(k)),
+      arrivedAt: (k) => typedLast.arrivedAt(hostKey(k)),
+      deliver,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
       close, resume, open, draft, archive, setModel,
       confirm: (...a) => deps.checks.confirm(...a),
@@ -180,6 +224,8 @@ function createHostSupervisors(api, deps) {
   return {
     dir,
     service: () => svc,
+    /* For tests: what a supervisor's close and resume requests do here. */
+    requests: { close, resume },
     step,
     pass,
     running: () => running,
@@ -210,6 +256,7 @@ function createHostSupervisors(api, deps) {
       if (svc) svc.dispose();
       svc = null;
       ends.dispose();
+      typedLast.dispose();
       panel.dispose();
     },
   };

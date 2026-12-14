@@ -776,11 +776,11 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       'turnStart turn 5 begun by scheduled', 'turn 5: scheduled by schedule_wakeup', 'turnEnd turn 5'],
     'a finished task\'s notice, another conversation\'s message and a scheduled wake-up are not the user\'s: each is marked with what it is and begins a turn of its own, or goes into a turn still at work');
     eq(h.filter((e) => e.type === 'usage').map((e) => [e.contextUsed, e.contextWindow || 0, e.costUsd === undefined ? 'no cost' : e.costUsd]),
-      [[0, 0, 0.006358], [2045, 0, 0.00148], [1130, 1000000, 0.00067], [250002, 1000000, 0.050012], [2045, 0, 0.00148], [2045, 0, 'no cost']],
-      'each turn ends with the context of its last call, a window of a million for a model named [1m] or a context past 200k, and its calls priced as the last cost-state record prices that model; what the turns do not account for of its total comes first');
-    eq([h[0].type, Math.round(h.reduce((n, e) => n + (e.type === 'usage' && e.costUsd ? e.costUsd : 0), 0) * 1e6) / 1e6], ['usage', 0.06],
+      [[0, 0, 0.06], [2045, 0, 'no cost']],
+      'with nothing kept here only the newest turn has figures, the context of its last call, and the session\'s total before it, its model having no price');
+    eq([h[0].type, Math.round(h.reduce((n, e) => n + (e.type === 'usage' && e.costUsd ? e.costUsd : 0), 0) * 1e6) / 1e6], ['turnStart', 0.06],
       'so the replay\'s costs add up to the session\'s total');
-    const before = h.findIndex((e) => e.type === 'turnEnd');
+    const before = h.map((e) => e.type).lastIndexOf('turnEnd');
     eq(h[before - 1].type, 'usage', 'a turn\'s usage comes just before its end, as a running turn reports it');
     eq([(await S.userMessagesOf(path.join(dir, `${F}.jsonl`))).map((m) => m.text), typeof S.costSoFar === 'function' ? await S.costSoFar(path.join(dir, `${F}.jsonl`)) : 'no costSoFar'], [['One', 'Two'], 0.06],
       'the user\'s messages leave the others out, and the cost so far is the last cost-state record\'s');
@@ -1419,7 +1419,10 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     sub.dispose();
     await engine.dispose();
   }
-  await wait(300);
+  /* dispose() closes each program's input and kills one still running EXIT_WAIT_MS later, so the check waits for the
+     program's exit (stopped()) rather than a fixed time; the bound keeps a program that never ends from holding the
+     suite. */
+  await new Promise((resolve) => { const t = setTimeout(resolve, 10000); c.stopped().then(() => { clearTimeout(t); resolve(); }); });
   eq(c.running(), false, 'dispose() ends the engine\'s processes');
 
   /* A long transcript renamed long ago: the rename names it, though its tail holds only a later generated title or none */
@@ -1461,9 +1464,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq([await texts(), await texts({ upTo: u(5) }), (await H.userMessagesOf(branched)).map((m) => m.text)], [['ONE', 'FOUR'], ['ONE'], ['ONE', 'FOUR']],
       'a transcript a rewind branched replays the branch it went on with, and upTo ends the replay before that record');
     const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
-    eq([L.argsFor({ session: { fork: sid, id: u(99), at: u(2) } }).slice(-7), L.argsFor({ session: { resume: sid, at: u(2) } }).slice(-4)],
-      [['--resume', sid, '--fork-session', '--session-id', u(99), '--resume-session-at', u(2)], ['--resume', sid, '--resume-session-at', u(2)]],
-      'a copy from before a message and a rewind go on from the record before it');
+    eq([L.argsFor({ session: { id: u(99), at: u(2) } }).slice(-2), L.argsFor({ session: { resume: sid, at: u(2) } }).slice(-4)],
+      [['--session-id', u(99)], ['--resume', sid, '--resume-session-at', u(2)]],
+      'a rewind goes on from the record before the message; a new conversation has no record to go on from');
     const e9 = createEngine({ env, storageDir: tmp('claude-rewind-store'), channels: () => [channel('Fake')] });
     try {
       eq([e9.canForkBefore(), e9.canRewind()], [true, true], 'the engine can copy from before a message and rewind');
@@ -1473,8 +1476,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       await withTimeout(copy.send('THREE'), 20000, 'the copy from before TWO');
       const s = starts().slice(before).pop() || { args: [] };
       const at = s.args.indexOf('--resume');
-      eq([copy.id !== sid, copied, s.args.slice(at, at + 7)], [true, ['ONE'], ['--resume', sid, '--fork-session', '--session-id', copy.id, '--resume-session-at', u(2)]],
-        'a copy from before a message shows the history before it and starts as a fork that goes on from the record before it');
+      eq([copy.id !== sid, copied, s.args.slice(at, at + 2), s.args.includes('--fork-session'), s.args.includes('--resume-session-at')], [true, ['ONE'], ['--resume', copy.id], false, false],
+        'a copy from before a message shows the history before it and resumes a transcript of its own');
       eq(s.panel, copy.id, "the program is told, for the work plan plugin's hooks, which conversation the chat page shows: the copy's own id");
       const first = await e9.forkBefore(sid, u(1));
       eq([first.id !== sid, await shown(first)], [true, []], 'a copy from before the first message is a new conversation');
@@ -1509,9 +1512,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     fs.mkdirSync(path.join(proj, sid, 'subagents'), { recursive: true });
     const file = path.join(proj, `${sid}.jsonl`);
     fs.writeFileSync(file, [
-      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'First question' }] }, uuid: 'm1', timestamp: '2026-12-01T09:00:00.000Z', cwd }),
-      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'First answer' }] }, timestamp: '2026-12-01T09:00:05.000Z', cwd }),
-      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Second question' }] }, uuid: 'm2', timestamp: '2026-12-01T09:01:00.000Z', cwd }),
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'First question' }] }, uuid: 'm1', parentUuid: null, timestamp: '2026-12-01T09:00:00.000Z', cwd }),
+      JSON.stringify({ type: 'assistant', message: { model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'First answer' }] }, uuid: 'a1', parentUuid: 'm1', timestamp: '2026-12-01T09:00:05.000Z', cwd }),
+      JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Second question' }] }, uuid: 'm2', parentUuid: 'a1', timestamp: '2026-12-01T09:01:00.000Z', cwd }),
     ].join('\n'));
     const e4 = createEngine({ env, storageDir, channels: () => [channel('Fake')] });
     try {
@@ -1527,8 +1530,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const end = await withTimeout(copy.send('go on'), 20000, 'the copy');
       const s = starts().slice(before).pop() || { args: [] };
       const at = s.args.indexOf('--resume');
-      eq([copy.id !== sid, copied, end.reason, s.args.slice(at, at + 5)], [true, ['First question', 'Second question'], 'endTurn', ['--resume', sid, '--fork-session', '--session-id', copy.id]],
-        'a copy is a new conversation that shows the other\'s history and starts as a fork of it under its own id');
+      eq([copy.id !== sid, copied, end.reason, s.args.slice(at, at + 2), s.args.includes('--fork-session')], [true, ['First question', 'Second question'], 'endTurn', ['--resume', copy.id], false],
+        'a copy is a new conversation that shows the other\'s history and resumes a transcript of its own');
       const fresh = await e4.createSession(cwd, {});
       await fresh.rename('Before the first message');
       await withTimeout(fresh.send('hi'), 20000, 'the renamed new one');

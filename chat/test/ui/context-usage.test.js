@@ -53,7 +53,7 @@ function setup(contextUsage) {
 
 test('the answer becomes a context event: categories by name, the space left marked free, those not loaded left out, and the agents', () => {
   assert.deepEqual(contextEventOf(USAGE), {
-    type: 'context', used: 41200, window: 400000, autoCompactAt: 367000,
+    type: 'context', used: 41200, window: 400000, autoCompactAt: 367000, model: 'claude-opus-5-5',
     categories: [{ label: 'System prompt', tokens: 2382 }, { label: 'Messages', tokens: 3989 }, { label: 'Autocompact buffer', tokens: 33000 }, { label: 'Free space', tokens: 348266, free: true }],
     parts: [],
     memoryFiles: [{ path: '/w/CLAUDE.md', tokens: 190 }],
@@ -136,11 +136,15 @@ test('the page asks when the box opens, and the box has a Custom agents section 
   assert.match(PAGE, /sec\.append\(el\('span', 'ctx-section-name', 'Custom agents'\)\);\n\s*if \(agentHas\('agents'\)\) sec\.append\(el\('span', 'ctx-hint', '\/agents'\)\);/);
 });
 
-test('the shares of the categories are of the window the agent counts them in, when it is less than the model\'s', () => {
-  const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 1000000 } },
-    { type: 'usage', input: 2, output: 2, contextUsed: 22200 }, contextEventOf({ ...USAGE, totalTokens: 22200, maxTokens: 400000 })], vm.initialState(), 1);
+test('the head line and the shares of the categories are of the window the agent counts in, when it is less than the model\'s, and name its model', () => {
+  const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/global.anthropic.claude-opus-5-5', name: 'claude/global.anthropic.claude-opus-5-5', contextWindow: 1000000 } },
+    { type: 'usage', input: 2, output: 2, contextUsed: 22200 }, contextEventOf({ ...USAGE, model: 'global.anthropic.claude-opus-5-5', totalTokens: 22200, maxTokens: 400000 })], vm.initialState(), 1);
   const box = C.contextBox({ ...vm.head(s), status: 'idle' }, { kfmt: kit.kfmt, pct: kit.pct });
-  assert.equal(box.figures, '22.2k / 1.0M tokens (2%)', 'the head line keeps the model\'s window');
+  assert.equal(box.figures, '22.2k / 400.0k tokens (6%)', 'the head line names the window the agent counts in, as Claude Code\'s panel does');
+  assert.equal(box.remaining, '94% of context remaining until auto-compact.');
+  assert.equal(box.model, 'global.anthropic.claude-opus-5-5', 'the model the agent names, without the engine in front');
+  assert.equal(C.contextBox({ model: { id: 'claude/x', name: 'X 1' }, contextUsed: 10, contextWindow: 100 }).model, 'X 1', 'without an account of the agent\'s, the page\'s model');
+  assert.equal(C.contextBox({ model: { id: 'claude/x' }, contextUsed: 10, contextWindow: 100 }).figures, '10 / 100 tokens (10%)', 'and its window');
   const free = box.rows.find((r) => r.free);
   assert.deepEqual([free.tokens, free.pct], ['348.3k', '87.1%'], 'free space is a share of the 400k the categories fill');
   assert.equal(box.bar.find((b) => b.label === 'Autocompact buffer').width, 33000 / 400000 * 100);

@@ -293,6 +293,38 @@ test('the hooks are not offered for trust until the window starts or opens a Cod
   t.plan.dispose();
 });
 
+test('before a Codex conversation starts, the pass under way lists the hooks and their trust is asked and answered first', async () => {
+  let used = false;
+  const t = make({ wanted: () => used });
+  t.f.st.review = [HOOK(0), HOOK(1)];
+  const order = [];
+  const trust = t.f.e.trustPluginHooks;
+  t.f.e.trustPluginHooks = async (o) => { const r = await trust(o); order.push('trusted'); return r; };
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
+  const starting = t.plan.start();
+  used = true;
+  await t.plan.beforeConversation();
+  order.push('conversation starts');
+  assert.deepEqual([order, said(t, 'Trust the work plan hooks in Codex?').length, t.plan.planNotice()], [['trusted', 'conversation starts'], 1, null],
+    'the dialog comes and is answered before the conversation goes on, and the row above the plan is gone');
+  await t.plan.beforeConversation();
+  assert.equal(said(t, 'Trust the work plan hooks in Codex?').length, 1, 'with nothing waiting, the next conversation is asked nothing');
+  await starting;
+  t.plan.dispose();
+});
+
+test('before a Codex conversation starts, hooks the user did not trust are not asked about again', async () => {
+  const t = make();
+  t.f.st.review = [HOOK(0)];
+  await t.plan.start();
+  t.control.state.answers.push(['Trust the work plan hooks in Codex?', undefined]);
+  await t.plan.whenIdle();
+  await t.plan.beforeConversation();
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length,
+    (t.plan.planNotice() || {}).command], [1, 0, COMMANDS.trust], 'one dialog, no trust written, and the row above the plan offers the command');
+  t.plan.dispose();
+});
+
 test('the token mode and the chat\'s own settings decide config.json, Interface unloads the plugin, and Stop Loading leaves it unloaded', async () => {
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;

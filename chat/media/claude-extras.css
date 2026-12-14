@@ -624,26 +624,220 @@ button.cl-skill-state:hover:not(:disabled) {
   gap: 8px;
   margin-top: 12px;
 }
+/* The answers of a box as the panel draws them: each a whole row with its words in the middle and an edge, the main
+   one filled, one that removes something in red, two of them side by side. */
+.cl-subactions.halves {
+  flex-direction: row;
+}
+.cl-subactions.halves .cl-subbutton {
+  flex: 1;
+  min-width: 0;
+}
 .cl-subbutton {
+  box-sizing: border-box;
   width: 100%;
-  padding: 6px 8px;
-  text-align: left;
+  padding: 5px 8px;
+  border: 1px solid var(--at-quiet-button-border);
   border-radius: 4px;
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+  font: inherit;
+  text-align: center;
   cursor: pointer;
 }
 .cl-subbutton:hover {
-  background: var(--pill-hover);
+  background: var(--at-quiet-button-hover);
+}
+.cl-subbutton:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 .cl-subbutton.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  font-weight: 700;
+  border-color: var(--at-main-button-fill);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.cl-subbutton.primary:hover {
+  background: var(--at-main-button-hover);
+}
+.cl-subbutton.removes {
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.cl-subbutton.removes:hover {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 20%, transparent);
 }
 /* A menu floats over the dialog by its button (media/claude-extras.js placeMenus). */
 .cl-menu.floating {
   position: fixed;
   z-index: 1001;
   margin-top: 0;
+}
+
+/* A plugin row's status dot, load errors, notes and MCP servers, and an available one's installs, as Claude Code's
+   panel draws them. */
+.cl-plugin-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.cl-plugin-dot.enabled {
+  background: var(--vscode-editorWarning-foreground);
+  opacity: 1;
+}
+.cl-plugin-dot.failed {
+  background: var(--fail);
+  opacity: 1;
+}
+.cl-load-errors {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-load-error {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.cl-load-errors:hover .cl-load-error {
+  color: color-mix(in srgb, var(--vscode-errorForeground) 80%, var(--vscode-foreground));
+}
+.cl-load-errors:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+.cl-load-note {
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--vscode-editorWarning-foreground);
+  overflow-wrap: anywhere;
+}
+.cl-mcp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cl-mcp-label {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cl-mcp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+  background: var(--vscode-input-background);
+}
+.cl-mcp-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.cl-mcp-dot.connected {
+  background: var(--ok);
+  opacity: 1;
+}
+.cl-mcp-dot.failed {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  background: none;
+  opacity: 1;
+  color: var(--vscode-errorForeground);
+}
+.cl-mcp-dot.failed .codicon {
+  font-size: 11px;
+}
+.cl-mcp-dot.pending {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--vscode-editorWarning-foreground);
+  border-top-color: transparent;
+  background: none;
+  opacity: 1;
+  animation: spin 1s linear infinite;
+}
+.cl-mcp-dot.needs-auth {
+  background: var(--vscode-editorWarning-foreground);
+  opacity: 1;
+}
+.cl-mcp-state[data-state="failed"] {
+  color: var(--vscode-errorForeground);
+}
+.cl-mcp-state[data-state="needs-auth"] {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-plugin-side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.cl-plugin-installs {
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cl-plugin-official {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: var(--vscode-charts-orange, var(--vscode-editorWarning-foreground));
+}
+.cl-plugin-official .codicon {
+  font-size: 12px;
+}
+.cl-source-link {
+  text-decoration: underline;
+}
+/* A marketplace's source, in the words of the panel's Marketplaces tab. */
+.cl-market-source {
+  margin-top: 2px;
+  color: var(--at-ink-read);
+  overflow-wrap: anywhere;
+}
+
+/* The mark before a box's title, as the panel puts it there. */
+.cl-caution {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-caution.failed {
+  color: var(--vscode-errorForeground);
+}
+.cl-caution.locked {
+  color: var(--muted);
 }
 
 /* /rewind's list (claude-extras.js drawRewind): a narrower box of rows, each message on up to two lines with how long
@@ -696,4 +890,395 @@ button.cl-skill-state:hover:not(:disabled) {
   font-size: var(--small);
   color: var(--at-ink-quiet);
   white-space: nowrap;
+}
+
+/* The Hooks, Permission rules and Memory dialogs (claude-extras.js drawHooks, drawPermissions, drawMemory), as wide as
+   Claude Code's panel draws them. */
+.cl-dialog-box.cl-settings-box {
+  width: min(600px, calc(100vw - 32px));
+}
+.cl-dialog-box.cl-hooks-box {
+  width: min(600px, calc(100vw - 32px));
+}
+/* The content reaches 8px into the dialog's padding, so that a row's words line up with the title and its highlight
+   reaches past them, as the panel's do. */
+.cl-dialog-box.cl-settings-box .cl-dialog-content, .cl-dialog-box.cl-hooks-box .cl-dialog-content {
+  margin: 0 -8px;
+  padding: 0 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.cl-dialog-box .cl-memory-row, .cl-dialog-box .cl-hook-row {
+  width: calc(100% + 16px);
+  margin-right: -8px;
+  margin-left: -8px;
+}
+/* What a page puts in the title bar, before the close button. */
+.cl-dialog-head-slot {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+}
+.cl-dialog-head-slot:empty {
+  display: none;
+}
+.cl-dialog-head-slot .cl-text-btn, .cl-rule-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+/* A page inside a dialog: its back button and name, in the title bar in place of the dialog's title. */
+.cl-dialog-step:empty {
+  display: none;
+}
+.cl-dialog-step {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.cl-step-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cl-step-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: calc(var(--vscode-font-size, 13px) + 3px);
+  font-weight: 600;
+  color: var(--at-ink-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A line of warning above a list, and one the organization's settings decide. */
+.cl-rule-banner {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 10%, transparent);
+  color: var(--at-ink-read);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cl-rule-banner.locked {
+  border-color: var(--at-hairline-strong);
+  background: var(--at-fill);
+}
+/* A hook's page names each fact in a column as wide as its longest name, as the panel's does. */
+.cl-hooks-box .cl-rows {
+  grid-template-columns: auto 1fr;
+}
+/* Why a hook can only be read, with a lock before it, as the panel's hook page says it. */
+.cl-hook-readonly {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cl-hook-readonly > .codicon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--at-ink-quiet);
+}
+.cl-rule-empty {
+  margin: 4px 0 12px;
+}
+.cl-rule-empty p {
+  margin: 0 0 4px;
+}
+.cl-rule-section, .cl-hook-group {
+  margin: 0 0 12px;
+}
+.cl-rule-heading, .cl-hook-event {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.cl-rule-heading {
+  justify-content: space-between;
+}
+.cl-rule-heading-text, .cl-hook-event-name {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+.cl-hook-event-summary {
+  color: var(--at-ink-quiet);
+}
+.cl-rule-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.cl-action.cl-rule-remove {
+  padding: 1px 8px;
+}
+.cl-rule-item.source {
+  padding-top: 6px;
+}
+.cl-rule-item.off .cl-rule-main {
+  opacity: 0.6;
+}
+.cl-rule-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cl-rule-text {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.cl-rule-source, .cl-rule-readonly {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+  overflow-wrap: anywhere;
+}
+.cl-rule-desc, .cl-memory-meta, .cl-memory-desc {
+  color: var(--at-ink-quiet);
+  overflow-wrap: anywhere;
+}
+.cl-rule-source.locked, .cl-memory-desc.locked {
+  font-style: italic;
+}
+.cl-rule-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.cl-rule-panel-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.cl-rule-note, .cl-rule-scope {
+  margin: 0;
+  color: var(--at-ink-quiet);
+  line-height: 1.45;
+}
+.cl-rule-confirm {
+  padding: 6px 10px;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+}
+.cl-rule-destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-rule-select {
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-dropdown-border, var(--at-hairline-strong));
+  border-radius: 4px;
+  background: var(--vscode-dropdown-background, var(--at-fill-control));
+  color: var(--vscode-dropdown-foreground, var(--at-fg));
+  font: inherit;
+}
+.cl-rule-buttons, .cl-memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cl-action.removes {
+  border-color: color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.cl-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cl-confirm-text {
+  color: var(--at-ink-read);
+}
+/* The Memory dialog's rows: a switch, the way to Instructions, a memory, a folder. */
+.cl-memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.cl-memory-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-memory-row:hover, .cl-memory-row:focus-visible {
+  background: var(--at-fill-hover);
+  outline: none;
+}
+.cl-memory-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+}
+.cl-memory-row.toggle {
+  justify-content: space-between;
+  gap: 12px;
+}
+.cl-memory-row.inert {
+  cursor: default;
+}
+.cl-memory-row > .codicon, .cl-hook-row > .codicon {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+.cl-memory-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* A row's name and, beside it, where it leads or how old it is; what does not fit beside it goes under it, from the
+   left. */
+.cl-memory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+.cl-memory-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--at-hairline);
+}
+.cl-memory-empty {
+  margin: 10px 0;
+  text-align: center;
+}
+.cl-memory-label {
+  color: var(--at-ink-strong);
+  overflow-wrap: anywhere;
+}
+.cl-memory-text, .cl-hook-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 320px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+  font-family: var(--mono);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea.cl-memory-text {
+  resize: vertical;
+}
+/* The Hooks dialog's rows and its form. */
+.cl-hook-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cl-hook-row:hover, .cl-hook-row:focus-visible {
+  background: var(--at-fill-hover);
+  outline: none;
+}
+.cl-hook-row:focus-visible {
+  border-color: var(--vscode-focusBorder);
+}
+/* A hook's command, prompt or address in full, and under it where it comes from and what it matches. */
+.cl-hook-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cl-hook-text {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.cl-hook-under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cl-hook-disabled {
+  font-size: var(--small);
+  color: var(--vscode-editorWarning-foreground);
+}
+.cl-hook-badge {
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+.cl-hook-add {
+  margin: 0 0 12px;
+}
+.cl-hook-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cl-hook-foot p {
+  margin: 0;
+}
+.cl-hook-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.cl-hook-label {
+  color: var(--at-ink-read);
+}
+.cl-hook-label-more, .cl-hook-note, .cl-hook-content-label {
+  color: var(--at-ink-quiet);
+}
+.cl-hook-content-label {
+  font-size: var(--small);
+}
+.cl-hook-select, .cl-hook-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.cl-hook-input.multi {
+  font-family: var(--mono);
+  resize: vertical;
+}
+/* The form's buttons stay at the bottom of the dialog while the fields scroll. */
+.cl-hook-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 2px;
+  background: var(--at-raised);
+}
+.cl-hook-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
 }

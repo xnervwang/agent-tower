@@ -177,6 +177,34 @@ test('a conversation with stopBackground stops its background commands and subag
     [['command:0:bash_3', 'engine'], ['detached:777:', 'signal'], ['subagent:0:agent_9', 'engine']]);
 });
 
+test('an OpenCode conversation that stops one subagent itself has its subagents stopped through it, and its commands by signal', async () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
+  const path = require('path');
+  const open = (stops) => {
+    const asked = [];
+    const conv = { id: 'ses_parent', engine: 'opencode', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {}, options: () => [],
+      attachments: () => ({ images: true, files: true, selection: true }), dispose() {}, stopsSubagents: () => stops };
+    const panel = createFakePanel();
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(path.join(__dirname, '..', '..')), conversation: conv, listModels: async () => [], respond() {},
+      snapshot: () => snap({ background: [{ kind: 'command', id: 'call_1', title: 'sleep 60', pid: 4242, since: T0 }, { kind: 'subagent', id: 'ses_child', title: 'oc sleeper', since: T0 }] }),
+      stop: (work) => { asked.push([work.kind, work.id, work.stop]); return { ok: true, said: '' }; }, signals: true });
+    return { panel, chat, asked };
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  for (const [stops, want] of [[true, [['command:4242:call_1', 'signal'], ['subagent:0:ses_child', 'engine']]], [false, [['command:4242:call_1', 'signal'], ['subagent:0:ses_child', '']]]]) {
+    const { panel, chat, asked } = open(stops);
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    const m = panel.posted.filter((x) => x.type === 'agentMap').pop();
+    assert.deepEqual([...m.background, ...m.subagents].map((e) => [e.key, e.stop]), want, stops ? 'it stops subagents' : 'it cannot');
+    panel.fromPage({ type: 'stopWork', key: 'subagent:0:ses_child' });
+    await settle();
+    assert.deepEqual(asked, stops ? [['subagent', 'ses_child', 'engine']] : [], 'Stop on the subagent goes to the conversation by its session id');
+    chat.dispose();
+  }
+});
+
 test('find() looks up a codex exec, a wake-up and the goal too', () => {
   const m = mapOf(snap(), { codexExec: [{ pid: 920, command: 'codex exec x', startedAt: T0 }] }, { engine: true, goal: goal(), wakeups: [wakeup()] });
   assert.equal(find(m, 'codexExec:920:').pid, 920);
@@ -221,6 +249,8 @@ test('ended claude --bg sessions, a scheduled prompt or a subagent that ended wi
     { engine: BACKGROUND_STOPS });
   assert.deepEqual(sub.subagents, [{ key: 'subagent:0:toolu_1', kind: 'subagent', id: 'toolu_1', pid: 0, command: '', title: 'Look for the bug', startMs: T0, stop: '', ended: true,
     status: 'done', summary: 'REPORT-OK', endMs: T0 + 5 }], 'with its report, and nothing to stop');
+  const counted = mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_3', title: 'y', since: T0, status: 'done', summary: 'R', endedAt: T0 + 5, tokens: 12100 }] }));
+  assert.equal(counted.subagents[0].tokens, 12100, 'its tokens when the engine counted them');
   assert.equal(mapOf(snap({ ended: [{ kind: 'subagent', id: 'toolu_2', title: 'x', since: T0, status: 'done', summary: '' }] })), NO_MAP, 'one without a report is not kept');
   assert.equal(mapOf(snap({ scheduled: [{ id: 'x', label: 'no prompt' }] })), NO_MAP);
 });
@@ -236,4 +266,12 @@ test('a Codex conversation that lists its subagents shows them all, finished one
   assert.equal(mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: [] }), NO_MAP, 'none, nothing');
   assert.deepEqual(mapOf(snap({ background: [{ kind: 'subagent', id: 'thr_a', title: 'Newton', since: T0 }] }), null, { engine: true }).subagents.map((x) => x.id), ['thr_a'],
     'an engine that does not list them leaves the session manager\'s');
+});
+
+test("a Codex sub-agent says whether it has a reply nobody has read, and is Codex's to open in a tab, as Codex Plus has it", () => {
+  const list = [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0 + 1, unseen: true }, { id: 'thr_b', title: 'Kepler', dot: 'stopped', createdMs: T0 + 2, unseen: 'yes' }];
+  const m = mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: list });
+  assert.deepEqual(m.subagents.map((x) => [x.id, x.unseen, x.source]), [['thr_a', true, 'codex'], ['thr_b', false, 'codex']], 'only true is unseen');
+  assert.equal(mapOf(snap({ background: [{ kind: 'subagent', id: 'toolu_1', title: 'x', since: T0 }] })).subagents[0].source, undefined,
+    "a subagent of another engine's conversation has no tab of its own to open");
 });

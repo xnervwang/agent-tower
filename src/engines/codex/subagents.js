@@ -12,7 +12,8 @@
  * A sub-agent's `dot`:
  *   working     Codex reports it active
  *   waiting     active, and waiting for an approval or an answer
- *   background  idle, with a command it started still running outside Codex (the reading of /proc in
+ *   background  idle, with a command it started still running: one Codex runs for it after its turn
+ *               (src/engines/codex/subagent-work.js), or one outside Codex (the reading of /proc in
  *               src/engines/codex/background.js, which covers every conversation on the machine)
  *   stopped     otherwise
  * `lastActiveMs` is the later of when Codex last recorded something of it and when this window last saw its status
@@ -77,7 +78,8 @@ function create(api) {
   };
   const leftOf = (id) => {
     const bg = (api.features || []).find((f) => f && typeof f.leftRunningOf === 'function');
-    try { return !!(bg && bg.leftRunningOf(id)); } catch (_) { return false; }
+    const work = (api.features || []).find((f) => f && typeof f.hasWork === 'function');
+    try { return !!(bg && bg.leftRunningOf(id)) || !!(work && work.hasWork(id)); } catch (_) { return false; }
   };
 
   async function read(conv) {

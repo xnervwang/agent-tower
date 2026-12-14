@@ -52,6 +52,8 @@ const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanP
 /* True while the commands above can act: the workspace is trusted (package.json). */
 const CONTEXT = `${brand.prefix}.codexWorkPlan`;
 const EVERY_MS = 10 * 60 * 1000;
+/* How long a Codex conversation about to start waits for a pass under way before it starts (beforeConversation). */
+const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
 const TRUST_ROUNDS = 3;
 const HOOKS_SCHEME = 'agenttower-codex-hooks';
@@ -135,9 +137,12 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, env, home   for tests: in place of localOpener's, python-runtime's findPython, the environment, and
  *                        <home>/.agent-tower
+ *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
+ *                        the trust was written by another app-server than those of the open conversations
+ *                        (codex-config-reload.js)
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  env = process.env, home, wanted = () => true } = {}) {
+  env = process.env, home, wanted = () => true, onTrusted = () => {} } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log });
@@ -154,6 +159,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let keptOnce = false;
   let codexHome = '';
   let review = [];
+  /* Whether a pass has listed the hooks waiting for trust in this window. */
+  let listed = false;
   /* The other copies of the plugin Codex loaded at the last look, and config.toml as it was then: while it is
      unchanged, so is that answer. */
   let others = [];
@@ -168,6 +175,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const ask = (kind, text, ...rest) => (disposed ? Promise.resolve(undefined)
     : Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined));
   const tell = (text) => { ask('info', text); };
+  const trustedNow = () => {
+    const failed = (err) => say(`after the trust: ${msgOf(err)}`);
+    try { Promise.resolve(onTrusted()).catch(failed); } catch (err) { failed(err); }
+  };
   const sayOnce = (line) => { if (line !== lastSaid) { lastSaid = line; say(line); } };
   const cwds = () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
 
@@ -252,6 +263,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const st = await e.pluginHooks({ cwds: cwds() });
       review = st && Array.isArray(st.review) ? st.review : [];
     } catch (err) { say(`listing the hooks failed: ${msgOf(err)}`); review = []; }
+    listed = true;
     problems.trust = review.length ? NOT_TRUSTED : null;
   }
 
@@ -313,6 +325,23 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     offering = offering.then(() => trustFlow({ list })).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
   }
 
+  /*
+   * Before the window starts or opens a Codex conversation: the hooks waiting for trust are offered and the answer
+   * waited for. Codex settles which hooks a conversation runs as it starts or resumes it, so a trust given after that
+   * reaches only the conversations started later. Until a pass has listed the hooks, one under way is waited for up
+   * to PASS_WAIT_MS first.
+   */
+  async function beforeConversation() {
+    if (disposed || !trusted()) return;
+    if (running && !listed) {
+      let timer = null;
+      await Promise.race([running.catch(() => null), new Promise((r) => { timer = setTimeout(r, PASS_WAIT_MS); })]);
+      clearTimeout(timer);
+    }
+    offerTrust();
+    await offering;
+  }
+
   let hooksText = '';
   const hooksChanged = new vscode.EventEmitter();
   subs.push(hooksChanged);
@@ -346,6 +375,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       note();
       if (!hooks.length) {
         if (command) tell('Every work plan hook in Codex is trusted already.');
+        trustedNow();
         return true;
       }
       const n = hooks.length, mod = hooks.filter((h) => h.trustStatus === 'modified').length;
@@ -372,6 +402,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       review = [];
       problems.trust = null;
       note();
+      trustedNow();
       return true;
     }
     ask('warning', 'The work plan hooks kept changing while you were asked, so none was trusted. Try again.');
@@ -446,6 +477,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     sync,
     /* Offers the hooks waiting for trust, as a pass does, now that `wanted()` may say yes. */
     offerTrust,
+    beforeConversation,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,

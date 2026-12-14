@@ -57,13 +57,17 @@
  *                                events anew (after it restarted, or reloaded it for another window): its pages draw
  *                                it again from them
  *   usesHost                     whether the engines run in the conversation host
+ *   hostStarts()                 how many conversation hosts this window started (0 without the host)
  *   dispose()                    Promise; with the host, its conversations go on
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
- * waitingFor?: { kind, tool }, lastUserAt, lastReplyAt }, times in epoch milliseconds, and when the engine gives them kind,
- * parentId, branch, worktree, unseen, goal, elsewhere, processes, hover and leftRunning (see normInfo). The module is required on first use,
+ * waitingFor?: { kind, tool, input? }, lastUserAt, lastReplyAt }, times in epoch milliseconds, and when the engine gives
+ * them kind, parentId, branch, worktree, unseen, goal, elsewhere, processes, hover, leftRunning, named, namedAt and
+ * titleFrom (see normInfo). The module is required on first use,
  * not at activation.
  */
+const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
+
 const num = (v) => {
   const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -96,6 +100,9 @@ function normInfo(s) {
      (src/host/codex-titles.js). */
   if (s.named === true) out.named = true;
   if (num(s.namedAt)) out.namedAt = num(s.namedAt);
+  /* Where a Claude Code conversation's title came from ('custom', 'ai' or 'prompt', src/engines/claude/sessions.js),
+     for who gave it its title (src/host/claude-titles.js). */
+  if (typeof s.titleFrom === 'string' && s.titleFrom) out.titleFrom = s.titleFrom;
   if (s.goal && typeof s.goal === 'object' && typeof s.goal.status === 'string') out.goal = s.goal;
   if (Array.isArray(s.elsewhere) && s.elsewhere.length) out.elsewhere = s.elsewhere;
   /* How many processes have it open, when more than one (src/engines/claude/index.js). */
@@ -105,7 +112,13 @@ function normInfo(s) {
   /* What still runs for it: the hover's lines, and what one not open here left running (src/engines/contract.js). */
   if (Array.isArray(s.hover) && s.hover.length) out.hover = s.hover;
   if (s.leftRunning && typeof s.leftRunning === 'object') out.leftRunning = s.leftRunning;
-  if (out.status === 'waiting') out.waitingFor = s.waitingFor && s.waitingFor.kind === 'question' ? { kind: 'question', tool: '' } : { kind: 'permission', tool: String(tool) };
+  /* What it waits for, of the kinds src/wait-reason.js knows (a plan to review, a choice, ...); a permission keeps what
+     the call is about (`input`), which the engine gives for one it runs. */
+  if (out.status === 'waiting') {
+    const w = s.waitingFor && typeof s.waitingFor === 'object' ? s.waitingFor : {};
+    const kind = WAIT_KINDS.includes(w.kind) ? w.kind : 'permission';
+    out.waitingFor = kind === 'permission' ? { kind, tool: String(tool), ...(typeof w.input === 'string' && w.input ? { input: w.input } : {}) } : { kind, tool: '' };
+  }
   return out;
 }
 
@@ -190,6 +203,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     sessionStore: () => Promise.resolve().then(() => { const b = get(); return typeof b.sessionStore === 'function' ? b.sessionStore() : null; }).catch(() => null),
     dataPaths: () => call('dataPaths'),
     info: () => { try { return made && typeof made.info === 'function' ? made.info() || null : null; } catch (_) { return null; } },
+    /* How many conversation hosts this window started (0 without the host). */
+    hostStarts: () => { try { return made && typeof made.hostStarts === 'function' ? Number(made.hostStarts()) || 0 : 0; } catch (_) { return 0; } },
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
     /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },

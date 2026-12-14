@@ -61,9 +61,10 @@ test('with words in the box the / button still opens the commands', () => {
   assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: 0, token: \{ start: 0, end: 0, query: '' \}, moved: false \};/);
 });
 
-test("the line once the code went back: a dash, or a warning sign and its first words standing out", () => {
+test("the line once the code went back: no time, a dash, or a warning sign and its first words standing out", () => {
+  assert.match(PAGE, /const rewound = NEW_LOOK && item\.otherKind === 'codeRewind';\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);/);
   assert.match(PAGE, /const skipped = \/\^Code rewind completed\/\.exec\(said\);/);
-  assert.match(PAGE, /entry\.el\.replaceChildren\(skipped \? icon\('warning'\) : el\('span', 'cr-dash', '–'\), words\);/);
+  assert.match(PAGE, /entry\.el\.replaceChildren\(entry\.lineTime, skipped \? icon\('warning'\) : el\('span', 'cr-dash', '–'\), words\);/);
 });
 
 test('a Claude Code conversation without a title is "Claude Code" on its tab', () => {

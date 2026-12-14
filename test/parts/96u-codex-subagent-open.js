@@ -13,12 +13,14 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'subagent-open.js');
-  const { PARENT, CHILD, EARLIER } = require(extra);
+  const { PARENT, CHILD, EARLIER, FIRST } = require(extra);
+  const OWN = 'Spawn a sub-agent to verify the October totals, then wait f…';
   const { createEngine } = require(path.join(dir, 'index.js'));
   const until = async (fn) => { for (let i = 0; i < 500 && !fn(); i++) await wait(10); return fn(); };
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
@@ -28,7 +30,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const engineOf = (name) => {
     const log = path.join(tmp(name), 'requests.jsonl');
     const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log } }], env: process.env });
-    const sent = (method, id) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    const sent = (method, id) => readJsonLines(log)
       .filter((r) => r.method === method && (!id || (r.params && r.params.threadId === id)));
     return { engine, sent };
   };
@@ -40,8 +42,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(conv.id, CHILD, 'the sub-agent\'s conversation opens although Codex refuses to resume it on its own');
       eq(texts(await conv.history()), 'Totals verified: 46 rows.', 'it shows the sub-agent\'s history, read without loading it');
       eq(sent('thread/resume', PARENT).length, 0, 'the conversation that started it is not loaded behind the user\'s back');
-      eq(conv.parent(), { id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals' },
-        'it names the conversation that started it, with that one\'s title, and its own name from its agent path, as Codex\'s page heads its tab');
+      eq(conv.parent(), { id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals', nickname: 'Laplace', ownTitle: OWN },
+        'it names the conversation that started it, with that one\'s title, its own name from its agent path, its nickname, and its own title as Codex\'s page gives it');
+      eq([OWN.length, FIRST.startsWith(OWN.slice(0, -1)), OWN.endsWith('…')], [60, true, true],
+        'its own title is the first message of the conversation that started it, cut to 60 characters with an ellipsis, as Codex\'s page cuts a title');
       eq([typeof conv.readOnly(), conv.readOnly().length > 0], ['string', true], 'it says why its message box sends nothing');
       eq(['parent', 'readOnly'].every((k) => conv.remoteFields.includes(k)), true, 'and a window reads both through the conversation host');
       const evs = watch(conv);
@@ -61,7 +65,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([parent.parent(), parent.readOnly()], [null, ''], 'a conversation that is no sub-agent names no parent and takes messages');
       const child = await engine.session(CHILD);
       eq(sent('thread/resume', CHILD).length, 1, 'with its parent loaded here, the sub-agent is resumed');
-      eq([child.parent(), child.readOnly().length > 0], [{ id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals' }, true],
+      eq([child.parent(), child.readOnly().length > 0], [{ id: PARENT, title: 'Parent with a sub-agent', agentName: 'Verify totals', nickname: 'Laplace', ownTitle: OWN }, true],
         'it still names its parent and still takes no message of its own, as in Codex\'s own panel');
       const evs = watch(child);
       await parent.send('run-child');
@@ -76,7 +80,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const { engine, sent } = engineOf('subagent-earlier');
     try {
       const conv = await engine.session(EARLIER);
-      eq([conv.parent(), conv.readOnly()], [{ id: PARENT, title: 'Parent with a sub-agent' }, ''], 'it names its parent and takes messages of its own; with no agent path it has no name of its own');
+      eq([conv.parent(), conv.readOnly()], [{ id: PARENT, title: 'Parent with a sub-agent', nickname: 'Laplace', ownTitle: OWN }, ''],
+        'it names its parent and takes messages of its own; with no agent path its page is headed by its nickname');
       const end = await conv.send('Go on.');
       eq([end && end.reason, sent('turn/start', EARLIER).length], ['endTurn', 1], 'a message goes to it as to any conversation');
       conv.dispose();

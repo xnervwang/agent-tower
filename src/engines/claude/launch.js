@@ -45,20 +45,19 @@ const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/exte
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /*
- * The engine's arguments for one start. `session` is { resume } for a conversation that exists, { id } for a new one
- * with its id chosen here, or { fork, id } for a copy of `fork` under the new id; `at`, with resume or fork, is the
- * uuid of the record the conversation goes on from (--resume-session-at): a rewind, or a copy made from before a
- * message. `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
+ * The engine's arguments for one start. `session` is { resume } for a conversation that exists, or { id } for a new one
+ * with its id chosen here; `at`, with resume, is the uuid of the record the conversation goes on from
+ * (--resume-session-at): a rewind to before a message. A copy has a transcript of its own (fork.js) and is resumed.
+ * `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
  * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
  * `settingSources`, a list of user, project and local such as 'user', replaces the setting sources STREAM_ARGS names.
  */
 function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '' } = {}) {
   const sources = SOURCE_LIST.test(String(settingSources)) ? `--setting-sources=${settingSources}` : '';
   const args = STREAM_ARGS.map((a) => (sources && a.startsWith('--setting-sources=') ? sources : a));
-  if (session.fork && SESSION_ID.test(session.fork) && SESSION_ID.test(session.id || '')) args.push('--resume', session.fork, '--fork-session', '--session-id', session.id);
-  else if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
+  if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
   else if (session.id && SESSION_ID.test(session.id)) args.push('--session-id', session.id);
-  if ((session.fork || session.resume) && SESSION_ID.test(String(session.at || ''))) args.push('--resume-session-at', session.at);
+  if (session.resume && SESSION_ID.test(String(session.at || ''))) args.push('--resume-session-at', session.at);
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);

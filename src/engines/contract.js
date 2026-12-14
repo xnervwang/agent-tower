@@ -179,6 +179,10 @@
  *                              one they would get (0 for either: none given, Codex's own for the model), `reported` the
  *                              window Codex last reported (0 before any). `contextWindow` is the setting's value as the
  *                              window has it; without it the engine reads its own settings
+ *   reloadUserConfig()         optional (Codex, a remote call): Promise of { reloaded: [channel], failed: [{ channel,
+ *                              error }] }: each app-server the engine has started reads config.toml again, so that the
+ *                              conversations it has loaded run the hooks trusted since from their next turn
+ *                              (src/engines/codex/config-reload.js)
  *   forkBefore(id, messageId, opts)   optional, with canForkBefore(): a new conversation with the history before the
  *                              typed message `messageId` (a userMessage event's messageId); resolves to it, with id and
  *                              cwd. opts.code true (for an engine whose rewindModes() has 'code') also puts the files
@@ -260,10 +264,11 @@
  *                              source: { kind: 'builtIn' | 'plugin' | 'project' | 'admin' | 'local', label }, mention }],
  *                              errors: [{ path, message }] }: the skills Codex has on, for `$` in the message box;
  *                              `mention` is { kind: 'skill', name, path }. o.forceReload makes Codex look again.
- *     mcpServers(o)            { servers: [{ name, enabled, configured, pluginId, transport, command, args, url,
+ *     mcpServers(o)            { servers: [{ name, enabled, configured, listed, pluginId, transport, command, args, url,
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
- *                              named conversation runs them in. No server's env or headers.
+ *                              named conversation runs them in, `listed` whether Codex's status list has it (Codex's
+ *                              MCP list shows only those). No server's env or headers.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
@@ -558,7 +563,10 @@
  *                    of this conversation that started it, and `event` one text, reasoning, toolCall or toolResult
  *                    event of its own. `permission.subagent`, `question.subagent` and `toolCall.subagent` name the
  *                    subagent a request came from; Codex gives a subagent's approvals and questions to the open
- *                    conversation that started it.
+ *                    conversation that started it. `noLine`: an end the agent's own page draws no line for (Codex: a
+ *                    subagent a stop interrupted once its parent's turn was over, which Codex reports no item of;
+ *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
+ *                    ended.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
@@ -581,7 +589,16 @@
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
- *   foreground       Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
+ *                    Codex's are also the commands its subagents run, at any depth, during their turns and after
+ *                    (src/engines/codex/subagent-work.js): the `id` of one (`subagent:<thread>:<item>`) names no call of
+ *                    the conversation, and its `subagent` is { childId, title } of the subagent that runs it.
+ *   runningInTurn    how many commands the running turn runs now (`count`), sent each time that number changes and
+ *                    `count` 0 just before the turnEnd; the commands still running then come as `background` events.
+ *                    Nothing is drawn for it: the background pill's terminals (or commands) are the running ones of
+ *                    `background` and this count, from any agent that sends it. Codex's counts the turn's commands that
+ *                    run through its unified exec, from their item/started to their item/completed; its subagents'
+ *                    commands are `background` events from their start, so they are not in it.
+ *   foreground      Claude Code: tool call `toolId`, a command or a subagent, has run in the foreground for a few
  *                    seconds; until its toolResult the conversation's runInBackground(toolId) can move it to the
  *                    background. `toolId` may name a subagent's call.
  *   pending          everything the conversation still waits for once its turn is over, each a PendingItem, sent whole
@@ -644,8 +661,10 @@
  *   { type: 'commands', commands: Array<{ name: string, description: string }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number } |
- *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent } |
- *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number } |
+ *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent, noLine?: true } |
+ *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
+ *     subagent?: { childId: string, title: string } } |
+ *   { type: 'runningInTurn', count: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
  *   { type: 'queue', messageIds?: string[], items?: Array<{ id: string, text: string, attachments?: Attachment[], mine?: boolean }>, paused?: 'interrupted' } |
@@ -724,6 +743,10 @@
  *                    characters at most), asked for before the turn starts without waiting for the answer: Codex keeps
  *                    the name (thread/name/set), its rename notice gives the page a `title` event, and the row is
  *                    `named` from then on. A later message, and a conversation that had messages before, name nothing.
+ *                    A conversation that comes into the engine's sight from elsewhere with no name (Codex reports it
+ *                    started with words in it already, or a turn here spawns it as a sub-agent with a call that gives
+ *                    its prompt) is named by the same rule from its preview or that prompt, as Codex's page names one it
+ *                    adds to its list (src/engines/codex/added-title.js); a sub-agent's row keeps its nickname as title.
  *   options          returns [] when the agent offers no settings. Claude Code's has, besides its model, effort, mode
  *                    and channel, three switches of its own model menu, each with `name` and `description` and the
  *                    values 'on' and 'off': `ultracode` (Ultracode, for this conversation only) and `thinking`
@@ -775,9 +798,11 @@
  *                    bypassPermissions mode, Codex's never-ask approval with full access, OpenCode with its permission
  *                    prompts off), false when it asks, null while that is not known. A message from another conversation
  *                    to one that answers true or null goes into its message box unsent, for the user to send. A Codex
- *                    conversation with no message yet (lastUserAt and lastReplyAt 0, no message among its events, title
- *                    '' and not in Codex's list) takes no message from another conversation, as Codex keeps no thread
- *                    of it yet (src/agent-host/codex-deliver.js unstarted).
+ *                    conversation with no message yet takes no message from another conversation, as Codex keeps no
+ *                    thread of it yet (src/agent-host/codex-deliver.js unstarted): in a window, as its hasThread() says;
+ *                    in the conversation host, when lastUserAt and lastReplyAt are 0 and no message is among its events.
+ *   hasThread        optional (Codex): whether Codex keeps a thread of the conversation, one opened from Codex's records
+ *                    or one that has had a turn; false for a new one before its first message starts a turn.
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
@@ -810,7 +835,12 @@
  *   parent, readOnly optional (Codex, among its remoteFields): parent() is { id, title } of the conversation that started
  *                    this one when it is a subagent (`title` '' when not known), else null; with `agentName`, the
  *                    subagent's own name from its agent path ('Verify totals' for /root/verify_totals), which heads its
- *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there.
+ *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there;
+ *                    with `nickname`, the subagent's nickname, and with `ownTitle`, its own title as Codex's page gives
+ *                    it (the first message of the conversation that started it, cut to 60 characters): Codex's page
+ *                    heads a subagent its parent no longer lists (its last turn stopped or failed) with `ownTitle`, then
+ *                    its dot and `nickname` (src/engines/codex/subagent-open.js). A page with no message box for a
+ *                    subagent whose readOnly() is not '' takes no message drafted from elsewhere either.
  *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
@@ -821,11 +851,20 @@
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
  *                    events gave it: a `background` event's id, or a `subagent` event's childId. Promise of { ok, said },
  *                    `said` a sentence for the user when nothing was stopped. Claude Code's stops its commands,
- *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running.
- *   stopAllBackground optional (Codex, among its remoteCalls): stops every command the conversation left running at once,
- *                    as Codex's panel's "Stop all background terminals" does. Promise of { ok, said }, as stopBackground's.
+ *                    monitors, subagents and `claude --bg` sessions; Codex's the commands it left running and the ones
+ *                    its subagents run (thread/backgroundTerminals/terminate on the subagent's thread).
+ *   stopAllBackground optional (Codex, among its remoteCalls; OpenCode): stops every command the conversation left
+ *                    running at once, as Codex's panel's "Stop all background terminals" does; the conversation host
+ *                    calls it when its background conversations are stopped. Promise of { ok, said }, as
+ *                    stopBackground's. Codex's stops its subagents' commands too, with thread/backgroundTerminals/clean
+ *                    of each subagent that runs any, as the background pill counts them.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
+ *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,
+ *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of
+ *                    stopAllBackground() when its background conversations are stopped. Promise of { ok, said }, as
+ *                    stopBackground's.
  *   deniedReviews, approveDenied   optional (Codex, among its remoteCalls): deniedReviews() lists the actions automatic
  *                    review denied in this conversation, the most recent first, [{ reviewId, action, rationale,
  *                    riskLevel, at }]; approveDenied(reviewId) records the user's approval of one, as Codex's panel's
@@ -853,10 +892,12 @@
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   runsUnasked?(): boolean | null,
+ *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,
+ *   stopAllLeftRunning?(): Promise<{ ok: boolean, said: string }>,
  *   deniedReviews?(): Array<{ reviewId: string, action: string, rationale: string, riskLevel: string, at: number }>,
  *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,

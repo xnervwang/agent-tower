@@ -43,7 +43,7 @@ test('a pair of the default slider, the choice not explicit: the slider is the s
 test('the model\'s own efforts otherwise: a model picked from the list, a pair outside the set, or no set', () => {
   const picked = CH.sliderOf({ set: SET, names: NAMES, model: 'codex/gpt-5.6-sol', effort: 'low', picked: true, efforts: MODELS[2].efforts });
   assert.equal(picked.kind, 'model');
-  assert.deepEqual(picked.stops.map((x) => x.name), ['Light', 'Medium', 'High', 'Extra High', 'Max', 'Ultra']);
+  assert.deepEqual(picked.stops.map((x) => x.name), ['Light', 'Medium', 'High', 'Extra High', 'Ultra'], 'the efforts Codex\'s model controls offer, Max not among them');
   assert.equal(picked.at, 0);
   const outside = CH.sliderOf({ set: SET, names: NAMES, model: 'codex/gpt-5.5', effort: 'high', efforts: MODELS[0].efforts });
   assert.deepEqual([outside.kind, outside.at, outside.stops.length], ['model', 2, 4]);
@@ -54,9 +54,10 @@ test('a conversation\'s page draws the pair in one line on the default slider, a
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /: sliderOf\(\{ set: defaults\.set, names: defaults\.names, model: current, effort: e\.value, picked: picked === true, efforts: e\.values\.map\(\(v\) => v\.value\) \}\);/);
   assert.match(own, /const top = el\('div', `cx-effort-head\$\{s\.kind === 'default' \? ' cx-effort-pair' : ''\}`\);/);
-  assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', 'cx-effort-pair-effort', ` \$\{effortName\(e\.value\)\}`\)\);/);
+  assert.match(own, /pair\.append\(el\('span', 'cx-effort-pair-model', shortName\(defaults\.names\[current\] \|\| current\)\), el\('span', `cx-effort-pair-effort\$\{max \? ' cx-max' : ''\}`, ` \$\{effortName\(e\.value\)\}`\)\);/);
   assert.match(own, /const said = s\.kind === 'default' \? s\.stops\[at\]\.name : /);
-  assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{at \+ 1\} of \$\{n\}\. Use Left and Right arrow keys to adjust power`\);/);
+  assert.match(own, /const place = apart\.on \? all : at \+ 1;/);
+  assert.match(own, /track\.setAttribute\('aria-label', `\$\{said\}, \$\{place\} of \$\{all\}\. Use Left and Right arrow keys to adjust power`\);/);
   assert.match(own, /if \(stop\.model !== current\) \{ goTo\(stop\.model, stop\.effort\); return; \}/, 'another model\'s stop: that model, then that effort');
   assert.match(own, /if \(picked === null && defaults\.set\.length\) picked = !defaults\.set\.includes\(`\$\{current\}:\$\{e\.value\}`\);/,
     'explicit from the first opening when the model and effort are no pair of the set, as Codex\'s composer keeps it');

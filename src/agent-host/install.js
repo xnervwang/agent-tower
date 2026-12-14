@@ -19,6 +19,8 @@ const COPIED = Object.freeze([
   'package.json',
   'src/agent-host',
   'src/engines',
+  /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
+  'src/build-order.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',
@@ -46,6 +48,7 @@ const COPIED = Object.freeze([
   'chat/src/host/messages.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
+  'chat/src/host/approved-calls.js',
   'chat/src/host/claude-data.js',
   'chat/src/host/engine-source.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
@@ -55,6 +58,8 @@ const COPIED = Object.freeze([
   'chat/src/host/title-record.js',
   /* The model file a Codex conversation's change gets while no window shows it (host-model-change.js). */
   'chat/src/host/model-file.js',
+  /* What module-api.js requires to refuse a Claude Code conversation's model change while its pick would not stay with it. */
+  'chat/src/host/set-model.js',
   /* What engine-source.js and module-api.js require for the Codex conversations not open in a window, and what
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',
@@ -67,6 +72,11 @@ const COPIED = Object.freeze([
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
   'chat/media/codex-settings.js',
+  /* What the OpenCode engine requires to stop the commands a conversation left running (agent-stop.js stopSession). */
+  'chat/src/host/agent-stop.js',
+  'chat/src/host/agent-map.js',
+  'chat/src/host/plan-asks.js',
+  'chat/src/host/detached.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's
      context) the host loads beside the Claude engine. */
   'chat/src/claude-workplan',

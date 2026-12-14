@@ -13,21 +13,31 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
- *   - the Status, Sandbox, Skills and Plugins dialogs: /status, /sandbox, /skills and /plugin open them, and /rewind
- *     the page's list of your messages to go back to before one of (Rewind to before…), which needs nothing from here
- *     ('claudeOpenDialog'), and the page asks for what fills them ('claudeDialog' { kind, seq }), which comes back
- *     under the same seq. The plugins come in two answers: the installed ones and the marketplaces first, then the
- *     marketplaces' other plugins, which take Claude Code a while to list;
+ *   - the Hooks, Permission rules, Status, Sandbox, Skills, Memory and Plugins dialogs: /hooks, /permissions, /status,
+ *     /sandbox, /skills, /memory and /plugin open them, /instructions the Memory dialog at its Instructions page, and
+ *     /rewind the page's list of your messages to go back to before one of (Rewind to before…), which needs nothing from
+ *     here ('claudeOpenDialog' { kind, page }), and the page asks for what fills them ('claudeDialog' { kind, seq }),
+ *     which comes back under the same seq. The plugins come in two answers: the installed ones and the marketplaces
+ *     first, then the marketplaces' other plugins, which take Claude Code a while to list;
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
  *     a plugin installed for a scope, uninstalled with or without its data, turned on or off, listed with the size of one
- *     plugin's data, the programs told to load their plugins again, and this conversation's program restarted (the
- *     engine's installPlugin, uninstallPlugin, setPluginEnabled, listPlugins, reloadPlugins and the conversation's
- *     restartProgram); a sandbox setting (setSandboxSetting) and a skill's state (setSkillState). `data` is what the
- *     call read back; `error` is { message, code, failure } as the engine gave it;
+ *     plugin's data, a marketplace added or removed, the programs told to load their plugins again, and this
+ *     conversation's program restarted (the engine's installPlugin, uninstallPlugin, setPluginEnabled, listPlugins,
+ *     addMarketplace, removeMarketplace, reloadPlugins and the conversation's restartProgram); a sandbox setting
+ *     (setSandboxSetting) and a skill's state (setSkillState); a hook added, changed or removed (editHook), a permission
+ *     rule added or removed (addPermissionRules, removePermissionRule), a memory switch (setMemorySetting), a memory read,
+ *     written or deleted (readMemoryFile, writeMemoryFile, deleteMemoryFile), a memory or a CLAUDE.md shown in the
+ *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
+ *     hook edit's refusal names opened; and this conversation's MCP servers read again (mcpStatus), which the dialog
+ *     does while a plugin's server is connecting. After a CLAUDE.md is opened, the notice that the session reads it when
+ *     it starts offers Restart Claude, which saves the memory files opened from the dialog first. The plugin calls name
+ *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
+ *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
  *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
  */
+const fs = require('fs');
 const path = require('path');
 const noticeTime = require('../shared/notice-time');
 
@@ -45,10 +55,16 @@ const DIFF_BUDGET = 32 * 1024 * 1024;
 /* How many opened sets of changes keep their texts; an older tab says it is out of date. */
 const KEEP_SETS = 4;
 const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: ' because it isn’t text', unknown: ' because its earlier version wasn’t kept' });
+/* The dialogs' commands, in the order of the Customize part of Claude Code's command menu, with its words; `page` is the
+   page of the dialog a command opens at (Instructions is the Memory dialog's second). */
 const COMMANDS = Object.freeze([
+  { name: 'hooks', kind: 'hooks', call: 'hooksInfo', description: 'View and edit hooks', icon: 'symbol-event' },
+  { name: 'permissions', kind: 'permissions', call: 'permissionRulesInfo', description: 'View and edit permission rules', icon: 'law' },
   { name: 'status', kind: 'status', call: 'statusInfo', description: 'Show version, account, model, MCP servers, and setup warnings', icon: 'pulse' },
   { name: 'sandbox', kind: 'sandbox', call: 'sandboxInfo', description: "Show the sandbox's mode, exclusions and restrictions", icon: 'shield' },
   { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
+  { name: 'memory', kind: 'memory', call: 'memoryInfo', description: 'View and manage what Claude remembers about this project', icon: 'book' },
+  { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
   { name: 'plugin', kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
 ]);
@@ -97,9 +113,26 @@ function skippedLine(skipped) {
   return `Couldn’t compare ${path.basename(first.path)}${more}${why}.`;
 }
 const messageOf = (e) => String((e && e.message) || e || 'unknown').slice(0, MAX_ERROR);
-/* An error as the page gets it: its message, its code, and a plugin write's `failure`. */
-const errorFor = (e) => ({ message: messageOf(e), code: typeof (e && e.code) === 'string' ? e.code : '',
-  ...(e && e.failure && typeof e.failure === 'object' && !Array.isArray(e.failure) ? { failure: JSON.parse(JSON.stringify(e.failure)) } : {}) });
+/* The most of an error's `result` that goes to the page, as JSON. */
+const RESULT_MAX = 20000;
+/* A plain object's JSON copy at most `max` long, or undefined. */
+const plainOf = (v, max) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  try { const s = JSON.stringify(v); return s.length <= max ? JSON.parse(s) : undefined; } catch (_) { return undefined; }
+};
+/* An error as the page gets it: its message, its code, a plugin write's `failure`, and a settings edit's `detail` (the
+   program's own words) and `result` (a hook edit's refusal, naming the settings file). */
+const errorFor = (e) => {
+  const failure = plainOf(e && e.failure, RESULT_MAX);
+  const result = plainOf(e && e.result, RESULT_MAX);
+  return { message: messageOf(e), code: typeof (e && e.code) === 'string' ? e.code : '',
+    ...(failure ? { failure } : {}), ...(typeof (e && e.detail) === 'string' && e.detail ? { detail: e.detail.slice(0, MAX_ERROR) } : {}), ...(result ? { result } : {}) };
+};
+/* The files a hook edit's refusal may open: a settings file of Claude Code's. */
+const SETTINGS_FILE = /^settings(\.local)?\.json$/;
+/* How long a rule or a memory may be, as the engine takes them. */
+const RULE_MAX = 10000;
+const MEMORY_MAX = 1024 * 1024;
 const SCOPE_NAMES = Object.freeze(['user', 'project', 'local']);
 const str = (v, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -210,7 +243,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (tabs.length) Promise.resolve(groups.close(tabs, true)).catch(() => {});
   }
 
-  /* What fills dialog `kind` ('status', 'sandbox', 'skills' or 'plugins'), sent to the page under `seq`. */
+  /* What fills dialog `kind` ('status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions' or 'memory'), sent to the
+     page under `seq`. */
   async function fill(kind, seq, again = false) {
     const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
     if (kind === 'plugins') {
@@ -237,7 +271,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* One change of a dialog's, `kind` with the page's `m`: resolves to what it read back. */
   async function change(kind, m) {
     const e = eng();
-    const where = { cwd: conv.cwd || '', channel: channelNow() };
+    /* The conversation goes with each plugin call, so that the list read back has its program's MCP servers' statuses. */
+    const where = { cwd: conv.cwd || '', channel: channelNow(), conversation: conv.id };
     const id = str(m.id);
     const scope = SCOPE_NAMES.includes(m.scope) ? m.scope : undefined;
     const need = (name) => { if (!e || typeof e[name] !== 'function') throw Object.assign(new Error('Claude Code has not started yet.'), { code: 'unavailable' }); return e; };
@@ -248,13 +283,110 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'pluginEnable': return need('setPluginEnabled').setPluginEnabled({ id, enabled: m.enabled === true, ...(scope ? { scope } : {}), ...where });
       case 'pluginList': return need('listPlugins').listPlugins({ ...where, ...(id ? { dataSizeOf: id } : {}) });
       case 'pluginReload': return need('reloadPlugins').reloadPlugins();
+      case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...where });
+      case 'marketRemove': return need('removeMarketplace').removeMarketplace({ name: str(m.name, 200), ...where });
+      case 'mcpStatus': {
+        /* The servers alone (mcpStatus), which does not start the program; an engine without it gives them with Status. */
+        const r = has('mcpStatus') ? await conv.mcpStatus() : (own('statusInfo'), await conv.statusInfo());
+        if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
+        return { mcpServers: r.mcpServers };
+      }
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
       case 'skill': own('setSkillState'); return conv.setSkillState(str(m.name), str(m.state, 40));
+      case 'hookEdit': own('editHook'); return conv.editHook(m.edit && typeof m.edit === 'object' ? m.edit : {});
+      case 'ruleAdd': own('addPermissionRules');
+        return conv.addPermissionRules((Array.isArray(m.rules) ? m.rules : []).slice(0, 100).map((r) => str(r, RULE_MAX)), str(m.behavior, 10), str(m.destination, 40));
+      case 'ruleRemove': own('removePermissionRule'); return conv.removePermissionRule(str(m.rule, RULE_MAX), str(m.behavior, 10), str(m.source, 40));
+      case 'memorySetting': own('setMemorySetting'); return conv.setMemorySetting(str(m.setting, 40), m.enabled === true);
+      case 'memoryRead': own('readMemoryFile'); return conv.readMemoryFile(rowOf(m.row));
+      case 'memoryWrite': {
+        own('writeMemoryFile');
+        const row = rowOf(m.row);
+        const r = await conv.writeMemoryFile(row, str(m.content, MEMORY_MAX + 1), m.version);
+        if (isIndex(row)) restartNotice('its memory index', 'Restart Claude');
+        return r;
+      }
+      case 'memoryDelete': own('deleteMemoryFile'); return conv.deleteMemoryFile(rowOf(m.row), m.version);
+      case 'memoryOpen': {
+        /* A memory of the list: read first, which checks it is one the dialog lists, then shown in the editor. */
+        own('readMemoryFile');
+        const row = rowOf(m.row);
+        await conv.readMemoryFile(row);
+        await openMemory(row.path);
+        if (isIndex(row)) restartNotice('its memory index', 'After editing, restart Claude');
+        return { path: row.path };
+      }
+      case 'instructionsOpen': {
+        own('memoryFileToOpen');
+        const r = await conv.memoryFileToOpen(rowOf(m.row));
+        await openMemory(r.path);
+        restartNotice('instruction files', 'After editing, restart Claude');
+        return r;
+      }
+      case 'memoryFolderOpen': {
+        own('memoryFolderToOpen');
+        const r = await conv.memoryFolderToOpen(rowOf(m.row));
+        if (r && r.path && !r.missing) {
+          try { await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(r.path)); } catch (_) { throw new Error(`Couldn’t show ${r.path} in a file manager on this machine.`); }
+        }
+        return r;
+      }
+      case 'settingsFileOpen': {
+        const file = str(m.file, 4096);
+        if (!path.isAbsolute(file) || !SETTINGS_FILE.test(path.basename(file))) throw Object.assign(new Error('Not a settings file.'), { code: 'invalid' });
+        await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+        return true;
+      }
       default: throw Object.assign(new Error('Not a change this dialog makes.'), { code: 'invalid' });
     }
   }
-  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'restart', 'sandbox', 'skill']);
+  const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'mcpStatus',
+    'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
+    'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen']);
+  /* A row of the Memory dialog as the page sends it back: a copy of its plain fields. */
+  const rowOf = (row) => plainOf(row, RESULT_MAX) || {};
+  /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
+     keeps them): the ones Restart Claude saves first. */
+  const openedMemory = new Map();
+  /* A file as the panel tells one from another: a plain file of one link, by its device and inode. */
+  const identityOf = (p) => { try { const s = fs.lstatSync(p); return s.isFile() && s.nlink === 1 ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
+  async function openMemory(p) {
+    if (typeof p !== 'string' || !path.isAbsolute(p)) throw Object.assign(new Error(`${p} is not an absolute memory file path`), { code: 'invalid' });
+    const id = identityOf(p);
+    if (id) openedMemory.set(p, id);
+    await vscode.window.showTextDocument(vscode.Uri.file(p), { preview: false });
+  }
+  /* Saves the opened memory files the editor has changes of; one that is another file now is not saved, and says so. */
+  async function saveOpened() {
+    const kept = [];
+    const dropped = [];
+    for (const [p, id] of openedMemory) {
+      if (identityOf(p) === id) kept.push(p);
+      else { openedMemory.delete(p); dropped.push(p); }
+    }
+    const docs = (vscode.workspace && Array.isArray(vscode.workspace.textDocuments) ? vscode.workspace.textDocuments : [])
+      .filter((d) => d && d.isDirty && d.uri && d.uri.scheme === 'file');
+    const changed = [];
+    for (const d of docs) {
+      if (kept.includes(d.uri.fsPath)) { if (!(await d.save())) throw new Error(`${d.uri.fsPath} could not be saved`); }
+      else if (dropped.includes(d.uri.fsPath)) changed.push(d.uri.fsPath);
+    }
+    if (changed.length) throw new Error(`${changed.join(', ')} changed on disk after it was opened and was not saved`);
+  }
+  /* The memory index, which the session reads when it starts, as the other memories are not. */
+  const isIndex = (row) => row.name === 'MEMORY.md';
+  /* As Claude Code's panel does after an instruction file or the memory index is opened, and after the index is saved:
+     says the session reads it when it starts, and on Restart Claude saves the opened memory files and restarts the
+     program. */
+  function restartNotice(what, lead) {
+    Promise.resolve(noticeTime.info(vscode, `Claude reads ${what} when a session starts. ${lead} to apply changes to the current session.`, 'Restart Claude'))
+      .then(async (pick) => {
+        if (pick !== 'Restart Claude' || disposed) return;
+        try { await saveOpened(); } catch (e) { say({ type: 'note', text: `${messageOf(e)}, so Claude restarted with the file as last saved.` }); }
+        try { if (has('restartProgram')) await conv.restartProgram(); } catch (e) { say({ type: 'note', text: `Couldn’t restart Claude: ${messageOf(e)}` }); }
+      }, () => {});
+  }
   const channelNow = () => {
     const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'channel');
     return o ? String(o.value || '') : '';
@@ -270,7 +402,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     run(name) {
       const c = shown().find((x) => x.name === name);
       if (!c) return undefined;
-      say({ type: 'claudeOpenDialog', kind: c.kind });
+      say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;
     },
     onEvent(ev) {
@@ -294,7 +426,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeReview') { review().catch((e) => log(`opening the session's changes failed: ${messageOf(e)}`)); return true; }
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
-        if (['status', 'sandbox', 'skills', 'plugins'].includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true);
+        if (['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory'].includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true);
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {

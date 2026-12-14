@@ -430,9 +430,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();
     eq(lines2.filter((l) => l.startsWith('Token mode')), [`Token mode: All features (agentTower.tokenMode); ${CHAT_ON.replace('Adds', 'adds')}`,
-      `${IN_CLAUDE}their work plan plugin is Agent Tower's; work plan on, time-zone note on, conversation brief on, notices when a detached command stops on`,
       `${IN_CODEX}their work plan plugin is Agent Tower's; work plan on, time-zone note on, conversation brief on, wake-ups on, notices when a detached command stops on`],
-    'Show Status says it too, on a line of its own for Claude Code conversations and one for Codex conversations');
+    'Show Status says it too, on a line of its own for Codex conversations');
+    eq(lines2.some((l) => l.startsWith(IN_CLAUDE)), false, 'the line for Claude Code conversations is left to the Claude engine, which gives it with its own lines');
     a.close();
   }
   /* Show Status's line for Codex conversations. */

@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -110,7 +111,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const features = require(path.join(dir, 'features.js'));
   const account = { create: () => ({ engine: { accountInfo: () => ({ rows: [{ label: 'Sign-in', value: 'ChatGPT' }, { label: 'Email', value: 'someone@example.com' }, { label: 'Tokens today', value: '5' }] }) } }) };
   const log = path.join(tmp('codex-page-fake'), 'requests.jsonl');
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => readJsonLines(log);
   const rollout = path.join(tmp('codex-page-thread'), 'rollout-1.jsonl');
   const row = (type, payload) => JSON.stringify({ timestamp: '2026-12-01T10:00:00.000Z', type, payload });
   /* Every thread the stand-in reads names this one file as its rollout; each part below writes what it needs there. */
@@ -201,7 +202,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* A model Codex does not list has no effort among the conversation's options; the page shows the one Codex gives. */
   const modeLog = path.join(tmp('codex-page-mode-log'), 'requests.jsonl');
-  const starts = () => (fs.existsSync(modeLog) ? fs.readFileSync(modeLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((r) => r.method === 'thread/start');
+  const starts = () => readJsonLines(modeLog).filter((r) => r.method === 'thread/start');
   const efforts = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
     env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PAGE_ROLLOUT: rollout, FAKE_CODEX_PAGE_EFFORT: 'ultra', FAKE_CODEX_LOG: modeLog } }], env: process.env, storageDir: tmp('codex-page-mode') });
   try {

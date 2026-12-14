@@ -37,6 +37,52 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
 });
 
+test("a Claude Code pill says Ultracode while it is on, and the command menu's Model section has Thinking and Switch models with their switches", () => {
+  assert.match(PAGE, /const ultra = !loading && \(lastOptions \|\| \[\]\)\.some\(\(o\) => o && o\.id === 'ultracode' && o\.value === 'on'\);/);
+  assert.match(PAGE, /\.\.\.\(ultra \? \[el\('span', 'model-ultracode', ' · Ultracode'\)\] : \[\]\)/);
+  assert.match(CSS, /\.model-ultracode \{\n\s*color: var\(--vscode-charts-purple, #a855f7\);/);
+  assert.match(CSS, /\.switch-track\.on\.ultracode \{\n\s*background: var\(--vscode-charts-purple, #a855f7\);/, "Ultracode's switch in the same colour, as the panel's");
+  assert.match(PAGE, /const SLASH_SWITCHES = Object\.freeze\(\{ thinking: \{ name: 'thinking', icon: 'lightbulb' \}, switchModelsOnFlag: \{ name: 'switch-models', icon: 'arrow-swap' \} \}\);/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) \{\n\s*const model = list\.find\(\(c\) => c\.name === 'model'\);\n\s*if \(model\) model\.section = 'Model';\n\s*for \(const o of switchesNow\(\)\.filter\(\(x\) => SLASH_SWITCHES\[x\.id\]\)\) \{/);
+  assert.match(PAGE, /run: \(\) => api\.postMessage\(\{ type: 'setOption', id: o\.id, value: on \? 'off' : 'on' \}\) \}\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);
+  assert.match(PAGE, /else if \(menu\.kind === 'slash' && typeof it\.toggle === 'boolean'\) \{[\s\S]{0,500}row\.append\(icon\(it\.icon \|\| 'symbol-event'\), matchName\('', it\.label \|\| it\.name, menu\.token\.query\), track\);/);
+  assert.match(CSS, /\.menu-item\.menu-switch \.switch-track \{\n\s*flex: none;\n\s*margin-left: auto;/);
+  assert.match(PAGE, /return \[\.\.\.list\.filter\(\(c\) => !c\.section\), \.\.\.list\.filter\(\(c\) => c\.section\)\];/, "the section comes after the page's other commands");
+});
+
+test("what a command of the program's own said is a line with its time, its inline code drawn as code", () => {
+  const P = require('../../media/chat.js');
+  assert.deepEqual(P.codeSpans('Set model to `Haiku 4.5` and saved as your default for new sessions'),
+    [{ text: 'Set model to ', code: false }, { text: 'Haiku 4.5', code: true }, { text: ' and saved as your default for new sessions', code: false }]);
+  assert.deepEqual(P.codeSpans('a `b'), [{ text: 'a `b', code: false }], 'a backtick with no closing one stays');
+  assert.deepEqual(P.codeSpans(''), [{ text: '', code: false }]);
+  assert.match(PAGE, /entry\.lineTime = el\('span', 'time'\);\n\s*entry\.lineBody = el\('span', 'notice-text'\);\n\s*entry\.el\.append\(entry\.lineTime, entry\.lineBody\);/);
+  assert.match(PAGE, /const spans = \(text\) => P\.codeSpans\(text\)\.map\(\(p\) => \(p\.code \? el\('code', '', p\.text\) : document\.createTextNode\(p\.text\)\)\);/);
+  assert.match(PAGE, /if \(!rewound\) stampIn\(entry\.lineTime, item\);[\s\S]{0,900}\} else entry\.lineBody\.replaceChildren\(\.\.\.spans\(said\)\);/,
+    'its time, and its words with their inline code, unless it is the new look\'s line after a code rewind');
+  assert.match(CSS, /\.notice\.level-local code \{\n\s*font-family: var\(--mono\);/);
+});
+
+test('a model the model box switched to between turns is a line across the log naming it; a /model typed in a turn stays a line', () => {
+  const vm = require('../../src/ui/view-model');
+  const set = (id) => ({ type: 'other', kind: 'localCommand', id: `local:${id}`, title: 'Set model to us.anthropic.claude-sonnet-4-6',
+    text: 'Set model to `us.anthropic.claude-sonnet-4-6`', detail: { command: 'model', args: 'us.anthropic.claude-sonnet-4-6' }, status: 'done', at: 5 });
+  let s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2 }, set('a')], vm.initialState(), 5);
+  const between = s.items.find((it) => it.kind === 'other');
+  assert.equal(between.switchedTo, 'us.anthropic.claude-sonnet-4-6');
+  assert.equal(O.otherStyle(between), 'switch');
+  s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, set('b')], vm.initialState(), 5);
+  const typed = s.items.find((it) => it.kind === 'other');
+  assert.equal(typed.switchedTo, undefined);
+  assert.equal(O.otherStyle(typed), 'line');
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'day-line model-switch'\);\n\s*entry\.lineLabel = el\('span', 'day-label'\);\n\s*entry\.el\.append\(el\('span', 'day-wave'\), entry\.lineLabel, el\('span', 'day-wave'\)\);/);
+  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{\(known && listedName\(known\)\) \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
+  const C = require('../../media/composer.js');
+  assert.equal(C.modelWords('Sonnet', 'Sonnet 5.5 · Most efficient for simpler tasks').name, 'Sonnet 5.5');
+});
+
 test('the message a hook blocked goes back into the message box, once the page is up', async () => {
   const listeners = new Set();
   const conversation = { engine: 'claude', on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, send() {}, abort() {}, setModel: async () => {}, dispose() {},
@@ -128,7 +174,7 @@ test("a Claude Code conversation's modes are named as Claude Code names them, ea
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort in lower case", () => {
+test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
@@ -183,11 +229,11 @@ test("once a Claude Code conversation's program runs, the model it applies names
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
 });
 
-test("the effort on a Claude Code reply's figures is named as Claude Code names it, in lower case: extra high for xhigh", () => {
+test("the effort on a Claude Code reply's figures is the program's level as Claude Code Plus writes it, xhigh as it is", () => {
   const vm = require('../../src/ui/view-model');
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
     { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);
-  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 extra high');
+  assert.equal(s.items.find((it) => it.kind === 'figures').text, '2s · opus-5-5 xhigh');
 });
 
 test("the question card's own classes are put back after the row's class is written anew", () => {

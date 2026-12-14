@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
 const { createLocks } = require('../../src/host/locks');
-const { createSessionManager, subscribe, validId } = require('../../src/host/session-manager');
+const { createSessionManager, subscribe, historyFrom, validId } = require('../../src/host/session-manager');
 const line = require('../../src/shared/message-line');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
@@ -118,6 +118,42 @@ test('without locks a conversation opens all the same', async () => {
   assert.deepStrictEqual(manager.ids(), []);
 });
 
+test('historyFrom gives the events that come after the history answered, in their order, until they are taken', async () => {
+  const c = fakeConversation();
+  c.history = async () => [{ type: 'text', delta: 'w1' }];
+  const h = await historyFrom(c);
+  c.fire({ type: 'text', delta: ' w2' });
+  await new Promise((r) => setImmediate(r));
+  c.fire({ type: 'text', delta: ' w3' });
+  assert.deepStrictEqual(h.events, [{ type: 'text', delta: 'w1' }]);
+  assert.deepStrictEqual(h.took(), [{ type: 'text', delta: ' w2' }, { type: 'text', delta: ' w3' }]);
+  c.fire({ type: 'text', delta: ' w4' });
+  assert.deepStrictEqual(h.took(), [], 'and none once they were taken');
+});
+
+test('events that come while the info of a conversation being opened is read are taken, in their order', async () => {
+  const made = [];
+  const manager = createSessionManager({
+    info: async (id, conv) => {
+      conv.fire({ type: 'userMessage', text: 'Stream something', at: 100 });
+      conv.fire({ type: 'turnStart', turnId: 't1', at: 101 });
+      await new Promise((r) => setImmediate(r));
+      conv.fire({ type: 'text', delta: 'one' });
+      return { id, cwd: '/work/folder', status: 'idle' };
+    },
+    makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; made.push(c); return c; },
+    isLooking: () => false,
+    now: () => 5000,
+  });
+  const r = await manager.open(A);
+  assert.strictEqual(r.ok, true);
+  made[0].fire({ type: 'text', delta: ' two' });
+  const s = manager.snapshot(A);
+  assert.deepStrictEqual([s.activity, s.lastUserAt, s.title], ['working', 100, 'Stream something'], 'the turn the conversation started meanwhile is under way');
+  made[0].fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 200 });
+  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).lastReplyAt], ['stopped', 200]);
+});
+
 test('a turn sets the activity to working, a permission request to waiting with its tool, and a reply nobody has looked at is unseen', async () => {
   const { manager, made } = setup();
   await manager.open(A);
@@ -160,6 +196,15 @@ test('the snapshot gives the model the next message goes to before any message, 
   assert.strictEqual(manager.snapshot(A).lastActiveAt, 1234);
   Object.defineProperty(c, 'modelName', { get() { throw new Error('gone'); }, configurable: true });
   assert.strictEqual('model' in manager.snapshot(A), false, 'no model when reading it throws');
+});
+
+test('a changed model list is not activity of the conversation', async () => {
+  const { manager, made, changes } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
+  await manager.open(A);
+  changes.length = 0;
+  made[0].fire({ type: 'modelsChanged' });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 1234);
+  assert.deepStrictEqual(changes, []);
 });
 
 test('every turn counts as the user\'s, including one OpenCode begins on its own when background work ends', async () => {
@@ -714,6 +759,26 @@ test('a background subagent that hands back a report stays with it; one without 
   const s = manager.snapshot(A);
   assert.deepStrictEqual([s.activity, s.background], ['stopped', []]);
   assert.deepStrictEqual(s.ended, [{ kind: 'subagent', id: 'toolu_1', title: 'Look for the bug', pid: 0, since: 110, status: 'done', summary: 'REPORT-OK\nThe bug is in parse().', endedAt: 130 }]);
+});
+
+test('a step a stopped subagent sends after its end does not start it again; an event of the subagent itself does', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = made[0];
+  const step = { type: 'toolResult', id: 'toolu_b', content: 'User rejected tool use', isError: true, at: 141 };
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', at: 110 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'running', toolId: 'toolu_2', at: 111 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'stopped', toolId: 'toolu_1', summary: 'bg sleeper', at: 140 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', event: step });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'stopped', toolId: 'toolu_2', at: 142 });
+  c.fire({ type: 'subagent', childId: 'toolu_2', title: 'fg sleeper', status: 'running', toolId: 'toolu_2', event: { ...step, id: 'toolu_c' } });
+  let s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background, s.ended.map((b) => [b.id, b.status])], [[], [['toolu_1', 'stopped']]],
+    'with a report or without, the subagent stays ended');
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', at: 150 });
+  c.fire({ type: 'subagent', childId: 'toolu_1', title: 'bg sleeper', status: 'running', toolId: 'toolu_1', event: { ...step, id: 'toolu_d' } });
+  s = manager.snapshot(A);
+  assert.deepStrictEqual([s.background.map((b) => b.id), 'ended' in s], [['toolu_1'], false], 'one started again runs, and its steps keep it running');
 });
 
 test('the prompts a conversation scheduled are kept from its pending events; other pending items are not, and an unchanged list is not announced', async () => {

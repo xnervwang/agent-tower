@@ -58,6 +58,11 @@
  * them with it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops
  * them all.
  *
+ * While the turn runs, a `runningInTurn` event counts its unified exec commands (items of source unifiedExecStartup)
+ * started and not completed, each time that number changes, and gives 0 just before its turnEnd: no row is drawn for
+ * it, and the background pill adds it to the terminals it counts. The commands its sub-agents run are `background`
+ * events from their start (subagent-work.js), so they are not in it.
+ *
  * sendNotice(text) starts a turn the user did not ask for, to tell the model something an extension saw, such as a
  * detached command's end (src/engines/codex/background.js): its text is a `synthetic` userMessage that comes before the
  * turnStart, which is `unsolicited`, live and when the conversation is replayed. The page draws a turn that a message
@@ -77,6 +82,8 @@ const { refusal: folderRefusal } = require('./no-folder');
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
 const firstTitle = require('./first-title');
+const { stopChild } = require('./subagent-stop');
+const { effortAfterPick } = require('./effort-pick');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -376,6 +383,14 @@ function createConversation(opts) {
   const commands = new Map();
   const left = new Map();
   const gone = new Set();
+  /* The running turn's unified exec commands as the last runningInTurn event counted them. */
+  let inTurnSaid = 0;
+  function noteInTurn() {
+    const count = [...commands.values()].filter((c) => c.unified).length;
+    if (count === inTurnSaid) return;
+    inTurnSaid = count;
+    emit({ type: 'runningInTurn', count, at: now() });
+  }
   const noteGone = (key) => {
     gone.delete(key);
     gone.add(key);
@@ -457,6 +472,10 @@ function createConversation(opts) {
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
+  /* The commands this conversation's sub-agents run, which another part of the engine follows
+     (src/engines/codex/subagent-work.js): { list(), owns(id), stop(id), stopAll(), check() }, or null. The methods
+     backgroundWork, stopBackground, stopAllBackground and checkBackground take them in; abort() does not. */
+  let family = null;
   /* Whether the app-server keeps a pick of model and effort in the conversation's own settings: false once it has
      answered that it has no thread/settings/update. */
   let settingsKept = true;
@@ -536,6 +555,7 @@ function createConversation(opts) {
          stops them all. */
       const still = [...commands.values()];
       commands.clear();
+      noteInTurn();
       if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
       emit(ev);
       const done = waiters;
@@ -655,9 +675,10 @@ function createConversation(opts) {
   function noteCommand(method, p) {
     const item = p.item || {};
     const key = String(item.id || '');
-    if (method === 'item/completed') { commands.delete(key); noteGone(key); return; }
+    if (method === 'item/completed') { commands.delete(key); noteGone(key); noteInTurn(); return; }
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
-      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0 });
+      startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup' });
+    noteInTurn();
   }
 
   /* A question Codex answers by itself when nobody does (blocking false) leaves the conversation working. */
@@ -1195,8 +1216,9 @@ function createConversation(opts) {
   /*
    * The turns this conversation's sub-agents still run, at any depth, as Codex's panel stops them after a stop: each
    * sub-agent it knows of (`children`, from its turns' events) and each Codex lists as spawned under it (thread/list with
-   * ancestorThreadId, which gives descendants at any depth) whose status is active, gets turn/interrupt when its latest
-   * turn is in progress. A sub-agent listed and not active is left alone; one known and not listed is asked.
+   * ancestorThreadId, which gives descendants at any depth) whose status is active is stopped as that panel stops it:
+   * the commands it left running, then its turn when in progress (subagent-stop.js stopChild). A sub-agent listed and
+   * not active is left alone; one known and not listed is asked.
    */
   async function stopSubagents() {
     if (server.exited) return;
@@ -1215,15 +1237,7 @@ function createConversation(opts) {
       log(`codex thread/list of ${id}'s sub-agents: ${e.message}`);
     }
     const ids = new Set([...children.keys(), ...listed.keys()]);
-    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map(async (child) => {
-      try {
-        const r = await s.request('thread/turns/list', { threadId: child, limit: 1, itemsView: 'notLoaded' });
-        const last = r && Array.isArray(r.data) ? r.data[0] : null;
-        if (last && last.id && last.status === 'inProgress') await s.request('turn/interrupt', { threadId: child, turnId: String(last.id) });
-      } catch (e) {
-        log(`codex stop of sub-agent ${child}: ${e.message}`);
-      }
-    }));
+    await Promise.all([...ids].filter((c) => { const t = listed.get(c); return !t || !t.status || t.status.type === 'active'; }).map((child) => stopChild(s, child, log)));
   }
 
   /* A request this conversation does not know, such as a dynamic tool's call, is answered with JSON-RPC's
@@ -1577,13 +1591,15 @@ function createConversation(opts) {
     _isDisposed: () => disposed,
     send,
     abort,
+    /* The effort goes with the model as Codex's composer has it (effort-pick.js). */
     async setModel(m) {
       const was = model;
       model = modelIdOf(m);
       notePick(was);
-      const entry = (typeof opts.models === 'function' ? opts.models() : []).find((x) => x.id === model || x.model === model);
-      const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String(e.reasoningEffort)) : [];
-      if (effort && levels.length && !levels.includes(effort)) effort = String(entry.defaultReasoningEffort || levels[0]);
+      const entries = typeof opts.models === 'function' ? opts.models() : [];
+      const entryOf = (id) => entries.find((x) => x.id === id || x.model === id) || null;
+      const entry = entryOf(model);
+      if (entry && model !== was) effort = effortAfterPick({ from: entryOf(was), effort, to: entry });
       keepSettings();
       emit({ type: 'options', options: options() });
     },
@@ -1604,6 +1620,9 @@ function createConversation(opts) {
       if (!policy) return null;
       return mode === 'full-access';
     },
+    /* Whether Codex keeps a thread of the conversation: one opened from Codex's records, or one that has had a turn.
+       A new one has none until its first message starts a turn, as a new tab of Codex's own extension has none. */
+    hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
        profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. */
     policy() {
@@ -1638,16 +1657,24 @@ function createConversation(opts) {
       replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
       return replay.slice();
     },
-    checkBackground,
+    checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
     /* The commands Codex still runs after their turn, oldest first: { id (the call's item id), command, cwd,
-       processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }. */
-    backgroundWork: () => [...left.values()].sort((a, b) => a.startedMs - b.startedMs)
-      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) })),
+       processId (Codex's id for stopBackground), startedMs, pid (only where Codex gives one) }; and the commands its
+       sub-agents run, each also with `threadId` and `subagent` (its title). */
+    backgroundWork: () => [...left.values()]
+      .map((c) => ({ id: c.id, command: c.title, cwd: c.cwd, processId: c.processId, startedMs: c.startedMs, ...(c.pid ? { pid: c.pid } : {}) }))
+      .concat(family ? family.list() : []).sort((a, b) => a.startedMs - b.startedMs),
     /* Stops the command of backgroundWork() whose id is `itemId`: Promise of { ok, said }, `said` a sentence for the user
        when nothing was stopped. */
-    stopBackground,
+    stopBackground: (itemId) => (family && family.owns(itemId) ? family.stop(itemId) : stopBackground(itemId)),
     /* Stops every command of backgroundWork() at once: Promise of { ok, said }, as stopBackground's. */
-    stopAllBackground,
+    async stopAllBackground() {
+      const [own, kin] = await Promise.all([stopAllBackground(), family ? family.stopAll() : null]);
+      if (!kin) return own;
+      return { ok: own.ok && kin.ok, said: [own.said, kin.said].filter(Boolean).join(' ') };
+    },
+    /* For src/engines/codex/subagent-work.js: the commands of this conversation's sub-agents. */
+    _familyWork: (f) => { family = f && typeof f === 'object' ? f : null; },
     sendNotice,
     /* '' when a message can be sent, else the sentence it is refused with: Codex's words for a conversation started with
        no folder open, which its page says before it sends anything (no-folder.js). */

@@ -107,3 +107,21 @@ test('a sender known only by Claude Code\'s name for it goes by its conversation
   assert.match(PAGE, /const senderTitle = \(s\) => P\.senderName\(s, titleBy\) \|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
   assert.match(PAGE, /if \(k && !titleBy\.has\(k\) && titleOf\(c\.title\)\) titleBy\.set\(k, titleOf\(c\.title\)\);/, 'the titles come with the list, as the colours do');
 });
+
+test('a task\'s end with its parts is drawn as the Claude Code panel draws it: what it was, its name quoted, how it ended at the right', () => {
+  const doc = makeDoc();
+  const el = doc.createElement('div');
+  P.noticeInto(el, { kind: 'notice', text: 'Agent "Count Python files" finished', origin: 'task-notification', at: 5,
+    task: { kind: 'Agent', name: 'Count Python files', end: 'Finished', failed: false } }, (at) => `t${at}`);
+  assert.deepEqual(parts(el), ['time=t5', 'task-line=Agent“Count Python files”Finished']);
+  assert.deepEqual(parts(el.children[1]), ['task-kind=Agent', 'task-name=“Count Python files”', 'task-end=Finished']);
+  P.noticeInto(el, { kind: 'notice', text: 'x', origin: 'task-notification', at: 5, task: { kind: 'Command', name: 'Build it', end: 'Exit code 2', failed: true } }, (at) => `t${at}`);
+  assert.equal(el.children[1].children[2].className, 'task-end failed');
+  assert.match(CSS, /\.notice\.level-info:has\(> \.task-line\) \{\n\s*display: flow-root;\n\s*font-style: normal;/);
+  assert.match(CSS, /\.notice \.task-end \{\n\s*float: right;/);
+});
+
+test("a scheduled prompt's badge is on a line of its own at the top of its box, as Claude Code Plus heads it", () => {
+  assert.match(CSS, /\.msg\.user\.fired \.meta \.wake-badge \{\n\s*order: -2;\n\s*margin-left: 0;/);
+  assert.match(CSS, /\.msg\.user\.fired \.meta:has\(> \.wake-badge\)::before \{\n\s*content: '';\n\s*order: -1;\n\s*flex-basis: 100%;/);
+});

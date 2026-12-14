@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
+const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 
@@ -33,7 +34,9 @@ test("a Claude Code conversation's pill counts its work as Claude Code Plus does
   assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 bg (1 waiting)', 'one that waits on a permission prompt waits too');
   assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 bg done',
     'ended sessions are named when nothing else is');
-  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }] }), A), '1 agent done');
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }, { ended: true, status: 'stopped', summary: 'S' }] }), A), 'Agents',
+    "with only subagents that ended, finished or stopped, the pill says what Claude Code's own says");
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'stopped', summary: 'S' }], sessions: [session({ ended: true, state: 'done' })] }), A), '1 bg done');
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 
@@ -60,8 +63,12 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
   assert.deepEqual(C.sessionMeta(session({ needs: 'approve Write: notes.txt' }), ago), ['waiting for you', 'for 3m', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'stopped', endMs: 5, costUsd: 0.0557 }), ago), ['stopped', '3m ago', '$0.06', 'c00adc6b']);
   assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null }), () => 'now'), ['done', 'just now', 'c00adc6b'], 'no cost until it is known');
-  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'no cost yet', 'c00adc6b'],
-    'while the engine still waits for the cost, the card says so where the cost goes');
+  assert.deepEqual(C.sessionMeta(session({ ended: true, state: 'done', endMs: 5, costUsd: null, costPending: true }), ago), ['done', '3m ago', 'c00adc6b'],
+    'while the engine still waits for the cost, the card writes none, as Claude Code Plus does');
+  assert.deepEqual([C.spanText(26400), C.spanText(125000), C.spanText(3720000), C.spanText(-1)], ['26s', '2m05s', '1h02m', '']);
+  assert.deepEqual(C.endedSubagentMeta({ status: 'done', startMs: 1000, endMs: 30000, tokens: 12100 }), ['finished', '29s', '12.1k tokens'],
+    'a subagent that ended: how, how long it ran and its tokens, as Claude Code Plus writes them');
+  assert.deepEqual(C.endedSubagentMeta({ status: 'failed', startMs: 1000, endMs: 3000 }), ['failed', '2s'], 'no tokens when the engine did not count them');
   assert.deepEqual(C.sessionMeta(session({ tokens: 306, costPending: true }), ago), ['running', 'for 3m', '306 tokens', 'c00adc6b'], 'one that runs has no cost to wait for');
   assert.deepEqual(['working', 'blocked', 'done', 'stopped', 'failed', 'died'].map((s) => C.sessionDot(session({ state: s, ended: !['working', 'blocked'].includes(s) }))),
     ['working', 'timer', 'idle', 'failed', 'failed', 'failed']);
@@ -76,7 +83,7 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
 });
 
 test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and Codex and OpenCode keep theirs', () => {
-  const order = ["'map-agents', 'Subagents'", "'map-work', 'Background tasks'", "'map-detached', 'Detached commands'", "'map-scheduled', 'Scheduled prompts'",
+  const order = ["'map-agents', SUBS_LABEL", "'map-work', 'Background tasks'", "'map-detached', 'Detached commands'", "'map-scheduled', 'Scheduled prompts'",
     "'map-workers', 'sessions'", "'map-sessions', 'sessions'"];
   const at = order.map((s) => PAGE.indexOf(s));
   assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `in order: ${order.join(', ')}`);
@@ -84,22 +91,21 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.match(PAGE, /bgs\.slice\(\)\.reverse\(\)\.map\(sessionItem\), 'claude --bg'\)\);/, 'the sessions newest first');
   assert.match(PAGE, /\} else \{\n[\s\S]{0,600}?const work = \[\.\.\.listOf\(m\.detached\), \.\.\.listOf\(m\.background\)(?:\.filter\(\(e\) => !terminals\.includes\(e\)\))?, \.\.\.listOf\(m\.runs\), \.\.\.listOf\(m\.codexExec\)\];/,
     'the other agents keep Work left running, a Codex page with its Background processes apart');
-  assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT\);/);
+  assert.match(PAGE, /bgSum\.textContent = C\.mapSummary\(m, AGENT, inTurn\);/);
   assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: copy\.dataset\.copy \|\| '' \}\);/);
-  assert.match(PAGE, /if \(e\.ended\) \{[\s\S]{0,400}foldCard\('subagent'[\s\S]{0,120}String\(e\.summary \|\| ''\)\);/, 'a subagent that ended opens to its report');
+  assert.match(PAGE, /if \(e\.ended && e\.summary\) out\.push\(el\('pre', 'map-full', String\(e\.summary\)\)\);/, "a subagent that ended shows its report in its details");
   assert.match(PAGE, /for \(const meta of bgList\.querySelectorAll\('\.map-meta\[data-ticked\]'\)\) if \(typeof meta\.parts === 'function'\) metaParts\(meta, meta\.parts\(\)\);/,
     'the times on a session\'s, a scheduled prompt\'s and a sub-agent\'s card are written again while the map is open');
   assert.match(PAGE, /\(\) => C\.sessionMeta\(s, ago\)/);
   assert.match(PAGE, /\(\) => C\.scheduledMeta\(x, ago\)/);
-  assert.match(PAGE, /return e\.dot === 'stopped' \? c : withStop\(c, e\);/, 'a Codex sub-agent that has stopped has no Stop button');
   assert.match(CSS, /\.map-dot\.dot-failed \{\n\s+background: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.map-cmd \{[^}]*font-family: var\(--mono\);/);
 });
 
 test('with agentTower.chat.detachedCommands or backgroundSessions off the page leaves those out, and draws the map again when a setting changes', () => {
   assert.match(PAGE, /off\.includes\('detachedCommands'\) \? \['detached'\] : \[\]\), \.\.\.\(off\.includes\('backgroundSessions'\) \? \['sessions', 'workers'\] : \[\]\)/);
-  assert.match(PAGE, /const m = shownMap\(agentMap\);/);
+  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);/);
   assert.match(PAGE, /document\.body\.dataset\.off = [^\n]+\n[^\n]*\n\s+if \(agentMap\) drawMap\(\);/);
 });
 
@@ -135,4 +141,62 @@ test('the panel sends the map with the sections and the Stop of each entry, and 
   await settle();
   assert.deepEqual(stopped, ['c00adc6b', 'worker:5a0b', 'detached:777:1'], 'an ended session has nothing to stop');
   chat.dispose();
+});
+
+test('a Claude Code background command\'s card says how long it has run, ticking each second while the map is open; a subagent that ended says how and for how long', () => {
+  assert.match(PAGE, /const ran = AGENT === 'Claude Code' && e\.kind === 'command' && e\.startMs > 0;\n\s*const meta = ran \? tickedMeta\(\(\) => \[\.\.\.lead, C\.spanText\(Math\.max\(0, hostNow\(\) - e\.startMs\)\)\]\) : timedMeta\(lead, e\.startMs\);/,
+    "other agents' commands keep the time they started");
+  assert.match(PAGE, /const MAP_TICK_MS = 1000;/);
+  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : timedMeta\(\[\], e\.startMs\);/);
+});
+
+test("the pill's hover says what runs in Claude Code Plus's words", () => {
+  assert.match(PAGE, /working: 'Background work is running · Click to open the agent map',\n\s*timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' \};/);
+});
+
+/* The part of subItem() that draws a Claude Code or OpenCode conversation's cards, and the part that draws a Codex one's. */
+const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
+const OWN_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("if (AGENT !== 'Codex') {"), SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
+
+test("a Claude Code or OpenCode conversation's own card says Main agent and the model's name, as the Claude Code panel's does", () => {
+  assert.match(PAGE, /metaParts\(meta, \[\.\.\.\(AGENT !== 'Codex' \? \['Main agent'\] : \[\]\), \.\.\.\(bits\.length \? bits : \[ME_STATE\[me\.dot\] \|\| ''\]\)\]\);/);
+  assert.match(PAGE, /const model = AGENT !== 'Codex' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's keeps Codex Plus's");
+  assert.match(PAGE, /function mapModelName\(\) \{\n\s+const id = \(head && head\.model && head\.model\.id\) \|\| modelSel\.dataset\.current \|\| '';[\s\S]{0,160}return \(known && known\.name\) \|\| \(AGENT === 'OpenCode' \? id : P\.modelLabel\(id\)\);/,
+    'the model of the last reply, by the name the model button gives it');
+  assert.equal(P.modelLabel('global.anthropic.claude-opus-5-5'), 'Opus 5.5', 'not the raw id');
+});
+
+test("a Claude Code or OpenCode conversation's subagent card opens its details, where its Stop agent is, as on the Claude Code panel", () => {
+  assert.match(PAGE, /const SUBS_LABEL = AGENT === 'Codex' \? 'Sub-agents' : 'Subagents';/, 'the section is still Subagents');
+  assert.match(OWN_CARD, /c\.dataset\.detail = e\.key;\n\s+return c;/);
+  assert.doesNotMatch(OWN_CARD, /withStop|stopButton/, 'no Stop on the card');
+  assert.match(PAGE, /if \(card && card\.dataset\.detail\) \{ showDetail\(card\.dataset\.detail\); return; \}/);
+  assert.match(PAGE, /const shown = mapDetail \? subs\.find\(\(s\) => s\.key === mapDetail\) : null;\n\s+if \(shown\) \{/, 'the details take the list\'s place');
+  assert.match(PAGE, /if \(!e\.ended\) acts\.append\(stopButton\(e, 'Stop agent'\)\);/, 'Stop agent while it runs');
+  assert.match(PAGE, /if \(label !== 'Stop'\) b\.dataset\.busy = 'Stopping…';/);
+  assert.match(PAGE, /if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;\n\s+api\.postMessage\(\{ type: 'stopWork', key \}\);/, 'it says Stopping… and stops only that one, as Stop did');
+  assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : 'Working',/);
+  assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], true\)/, 'the prompt shows open, as on the Claude Code panel');
+  assert.match(PAGE, /subFold\(`\$\{e\.key\}:tools`, `Tool calls \(\$\{tools\.length\}\)`, \[list\], true\)/);
+  assert.match(PAGE, /const show = el\('button', 'map-act map-show', 'Show in conversation'\);/);
+  assert.match(PAGE, /const row = e\.target\.closest\('\.map-card, \.map-show'\);/, 'which shows its call in the conversation, as a click on the card did');
+});
+
+test('in a subagent\'s details Esc and the back button go back to the list, and the map opens again on its list', () => {
+  assert.match(PAGE, /if \(act === 'closeBox' && bgEl\.open && mapDetail\) \{ e\.preventDefault\(\); showDetail\(''\); \}\n\s+else if \(act === 'closeBox'\) \{/);
+  assert.match(PAGE, /if \(e\.target\.closest\('\.map-back'\)\) \{ showDetail\(''\); return; \}/);
+  assert.match(PAGE, /back\.append\(icon\('chevron-left'\)\);/);
+  assert.match(PAGE, /if \(mapDetail\) \{ mapDetail = ''; drawMap\(\); \}/);
+  assert.match(PAGE, /if \(mapDetail && !\(m && listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\)\)\) mapDetail = '';/, 'a subagent no longer listed gives way to the list');
+  assert.match(CSS, /\.map-close, \.map-back \{/, 'the back button looks like the close button');
+  assert.match(PAGE, /if \(bgEl\.open && !bgEl\.contains\(e\.target\) && !e\.composedPath\(\)\.includes\(bgEl\)\) bgEl\.open = false;/,
+    'a click that redraws the map (a card that opens its details, the back button) does not count as a click outside it, which closes it');
+});
+
+test("the prompt and kind of a subagent's call are read from its input, also when the view model cut it short", () => {
+  const input = JSON.stringify({ description: 'Look', prompt: 'Find the "tests"\nand list them', subagent_type: 'Explore', run_in_background: true }, null, 2);
+  assert.deepEqual(['prompt', 'subagent_type', 'run_in_background', 'model'].map((k) => P.inputField(input, k)), ['Find the "tests"\nand list them', 'Explore', true, '']);
+  const cut = `${input.slice(0, input.indexOf('and list'))}\n… (900 more characters)`;
+  assert.equal(P.inputField(cut, 'prompt'), 'Find the "tests"\n', 'what is left of a prompt cut short');
+  assert.deepEqual([P.inputField('', 'prompt'), P.inputField(null, 'prompt'), P.inputField('{"prompt": 5}', 'prompt')], ['', '', '']);
 });

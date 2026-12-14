@@ -6,8 +6,9 @@
 /*
  * The conversation host across hosts (src/agent-host/): a new host answers no conversation request before the runners
  * an earlier one left have stopped; a window of a newer build has the host hand over once no conversation is busy,
- * and starts the claimed build; a window of an older build does not; a host from before handing over is stopped once
- * idle; the restart command; an engine's accountInfo and each conversation's environment through the host; the
+ * and starts the claimed build; a window of an older build does not, nor one of the build installed earlier that loaded
+ * since; a window of a build installed later does, though it loaded before; a host from before handing over is stopped once
+ * idle; the restart command; after Stop Background Conversations, the window's own reads start no host; an engine's accountInfo and each conversation's environment through the host; the
  * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
  * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
  * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
@@ -31,14 +32,27 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* ── Which build is newer, and the claim ── */
   {
-    eq([handoff.newer({ build: 'b2', loadedAt: 200 }, { hostBuild: 'b1', hostBuildAt: 100 }), handoff.newer({ build: 'b1', loadedAt: 50 }, { hostBuild: 'b2', hostBuildAt: 100 }),
-      handoff.newer({ build: 'b1', loadedAt: 300 }, { hostBuild: 'b1', hostBuildAt: 100 }), handoff.newer({ build: '', loadedAt: 300 }, { hostBuild: 'b1', hostBuildAt: 0 })],
-    [true, false, false, false], 'a window is newer than the host when its build differs and it loaded after the host\'s windows; the same build or an unknown one never is');
+    const n = handoff.newer;
+    eq([n({ build: 'b2', at: 50, installed: 2000, version: '1.0.0' }, { build: 'b1', at: 100, installed: 1000, version: '1.1.0' }),
+      n({ build: 'b1', at: 900, installed: 1000, version: '1.1.0' }, { build: 'b2', at: 100, installed: 2000, version: '1.0.0' })],
+    [true, false], 'of two builds VS Code installed, the one installed later is newer, whichever window loaded last and whatever the versions');
+    eq([n({ build: 'b2', at: 50, version: '1.2.0' }, { build: 'b1', at: 100, installed: 1000, version: '1.1.0' }),
+      n({ build: 'b1', at: 900, installed: 1000, version: '1.1.0' }, { build: 'b2', at: 100, version: '1.2.0' })],
+    [true, false], 'with an install stamp on one side only, the higher version is newer, whichever window loaded last');
+    eq([n({ build: 'b2', at: 200, version: 't' }, { build: 'b1', at: 100, version: 't' }), n({ build: 'b1', at: 50, version: 't' }, { build: 'b2', at: 100, version: 't' }),
+      n({ build: 'b1', at: 300, installed: 3000 }, { build: 'b1', at: 100, installed: 1000 }), n({ build: '', at: 300, installed: 3000 }, { build: 'b1', at: 0 })],
+    [true, false, false, false], 'with neither telling two builds apart, the one whose window loaded later is newer; the same build or an unknown one never is');
     const cd = dirs(tmp('claim'));
-    eq([handoff.claim(cd, { build: 'b2', at: 200, main: '/m2' }), handoff.claim(cd, { build: 'b1', at: 100, main: '/m1' }), handoff.readClaim(cd)],
-      [true, false, { build: 'b2', at: 200, main: '/m2' }], 'a later window\'s claim stands, and an earlier window cannot claim over it');
-    eq([handoff.claimedMain(cd, { build: 'b1', loadedAt: 100 }, () => true), handoff.claimedMain(cd, { build: 'b1', loadedAt: 100 }, () => false), handoff.claimedMain(cd, { build: 'b2', loadedAt: 200 }, () => true)],
-      ['/m2', null, null], 'a window of an older build starts the claimed one when its copy is there; the claiming build starts its own');
+    eq([handoff.claim(cd, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }), handoff.claim(cd, { build: 'b1', at: 900, main: '/m1', installed: 1000, version: 't' }), handoff.readClaim(cd)],
+      [true, false, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }], 'the later install\'s claim stands, and a window of the earlier install, loaded since, cannot claim over it');
+    const mine = { build: 'b1', at: 900, installed: 1000, version: 't' };
+    eq([handoff.claimedMain(cd, mine, () => true), handoff.claimedMain(cd, mine, () => false), handoff.claimedMain(cd, { build: 'b2', at: 100, installed: 2000, version: 't' }, () => true)],
+      ['/m2', null, null], 'a window of an older build starts the claimed one when its copy is there, though it loaded later; the claiming build starts its own');
+    const old = dirs(tmp('claim-old'));
+    fs.mkdirSync(old.run, { recursive: true });
+    fs.writeFileSync(path.join(old.run, handoff.FILE), JSON.stringify({ build: 'b0', at: 5000, main: '/m0' }));
+    eq([handoff.claimedMain(old, { build: 'b1', at: 100, installed: 1000, version: '1.0.0' }, () => true), handoff.claim(old, { build: 'b1', at: 100, main: '/m1', installed: 1000, version: '1.0.0' })],
+      [null, true], 'a claim from before builds were compared, with no install stamp or version, gives way to a versioned build');
   }
 
   /* ── A host and its windows, of two builds ── */
@@ -59,10 +73,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const window = (build, loadedAt, over = {}) => remote.createBackend({ dirs: d, version: 't', build, loadedAt, reconnectMs: 100, connectMs: 5000, notice: (t) => notices.push(t),
     install: () => ({ main: path.join(base, `main-${build}.js`) }),
     start: () => {
-      const claimed = handoff.claimedMain(d, { build, loadedAt }, () => true);
+      const claimed = handoff.claimedMain(d, { build, at: loadedAt, installed: Number(over.installed) || 0, version: 't' }, () => true);
       const b = claimed ? path.basename(claimed).slice(5, -3) : build;
       starts.push(b);
-      makeHost({ build: b }).listen();
+      makeHost({ build: b, installed: claimed ? handoff.readClaim(d).installed : Number(over.installed) || 0 }).listen();
     },
     engines: { opencode: { channels: () => [], storageDir: base } }, ...over });
   const notices = [];
@@ -162,6 +176,94 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       `a conversation the newer window opens while the host hands over reads whole on the next host${got instanceof Error ? `: ${got.message}` : ''}`);
     await wq.dispose(); await wn.dispose();
     for (const h of hosts) if (!h.exited) await h.close();
+  }
+
+  /* Two builds VS Code installed: the one installed later keeps the host, whichever window loaded last. */
+  {
+    const NEW = 2000, OLD = 1000;
+    const from = hosts.length;
+    handoff.claim(d, { build: 'n1', at: 800, main: path.join(base, 'main-n1.js'), installed: NEW, version: 't' });
+    const hn = makeHost({ build: 'n1', installed: NEW });
+    await hn.listen();
+    const wn = window('n1', 800, { installed: NEW });
+    const cn = await wn.createSession(base, {});
+    await cn.history();
+    await cn.send('hello');
+    /* A window of the build installed before, loaded after every window of the host's build: an editor that still has
+       that build, reloaded. */
+    const told = notices.length;
+    const wo = window('o1', 900, { installed: OLD });
+    await wo.listSessions();
+    await wait(150);
+    const refused = await remote.askHost('yield', { d, params: { build: 'o1', loadedAt: 900, installed: OLD, version: 't' } }).catch((e) => e);
+    eq([hn.exited || false, handoff.readClaim(d).build, notices.length - told, refused && refused.refused], [false, 'n1', 0, 'notNewer'],
+      'a window of the build installed earlier, reloaded after the host\'s windows, leaves the host where it is and claims nothing, and the host refuses it');
+    eq(handoff.claimedMain(d, { build: 'o1', at: 900, installed: OLD, version: 't' }, () => true), path.join(base, 'main-n1.js'),
+      'when that window starts a host, it starts the build installed later');
+    /* A window of a build installed after the host's, loaded before any of the host's windows. */
+    const wl = window('n2', 50, { installed: 3000 });
+    await wl.listSessions();
+    const next = await until(() => hn.exited && starts[starts.length - 1] === 'n2' && hosts.slice(from).find((h) => h !== hn && h.instanceId), 5000);
+    eq([hn.exited || false, handoff.readClaim(d).build, starts[starts.length - 1]], [true, 'n2', 'n2'],
+      'a window of a build installed later takes the host over once it is quiet, though it loaded before the host\'s windows');
+    await wo.listSessions();
+    await wait(150);
+    eq([!!next, !!next && (next.exited || false)], [true, false], 'and the window of the earlier install leaves the next host running');
+    await wo.dispose(); await wn.dispose(); await wl.dispose();
+    for (const h of hosts) if (!h.exited) await h.close();
+  }
+
+  /* Stop Background Conversations: afterwards what the window reads by itself (its session list, the engine's program,
+     its import into the session list) starts no host and gives what it read last, also a read the stop cut off; a conversation started then starts the next host, which the window
+     lists from again. */
+  {
+    const sb = tmp('stopped');
+    const sd = dirs(sb);
+    const fs1 = createFakeEngine();
+    fs1.engine.remoteCalls = ['importSessions'];
+    fs1.engine.importSessions = async () => ({ archived: [], groups: [{ name: 'Kept', sessionIds: [] }], pinned: [], colors: {} });
+    /* A list the host is asked for while `held` is set waits until it is let go. */
+    const listAll = fs1.engine.listSessions;
+    let held = null;
+    let asked = 0;
+    fs1.engine.listSessions = async (...a) => { asked += 1; if (held) await held.promise; return listAll(...a); };
+    const made = [];
+    const host = () => {
+      const h = createHost({ d: sd, version: 't', log: () => {}, descendants: async () => 0,
+        makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fs1.engine }) }),
+        onExit: () => { h.exited = true; } });
+      made.push(h);
+      return h.listen();
+    };
+    const win = () => remote.createBackend({ dirs: sd, version: 't', build: '', reconnectMs: 100, connectMs: 5000, start: host,
+      engines: { opencode: { channels: () => [], storageDir: sb } } });
+    const ws = win();
+    const cs = await ws.createSession(sb, {});
+    await cs.history();
+    await cs.send('hello');
+    const listed = (await ws.listSessions()).map((r) => r.id);
+    const program = await ws.engine('opencode').program();
+    const imported = await ws.engine('opencode').importSessions({ folders: [] });
+    held = {};
+    held.promise = new Promise((r) => { held.release = r; });
+    const askedBefore = asked;
+    const cutOff = ws.listSessions().then((rows) => rows.map((r) => r.id), (e) => e.message);
+    await until(() => asked > askedBefore, 5000);
+    const stopped = await background.stopBackground({ confirm: async () => true, tell: () => {}, askHost: (m) => remote.askHost(m, { d: sd }) });
+    await until(() => made[0] && made[0].exited, 5000);
+    held.release();
+    held = null;
+    eq([asked > askedBefore, await cutOff, made.length], [true, listed, 1], 'a list read the host was still answering when it stopped gives what was read last, and starts no host');
+    const after = [(await ws.listSessions()).map((r) => r.id), await ws.engine('opencode').program(), await ws.engine('opencode').importSessions({ folders: [] }), made.length];
+    eq([stopped, !!(made[0] && made[0].exited), !!(imported && imported.groups.length), ...after], [true, true, true, listed, program, imported, 1],
+      "after Stop Background Conversations the window's session list, the engine's program and its import are read as they were last, and no host is started for them");
+    const other = win();
+    const c2 = await other.createSession(sb, {});
+    const seen = (await ws.listSessions()).map((r) => r.id);
+    eq([made.length, seen.includes(c2.id), seen.includes(cs.id)], [2, true, true],
+      'a conversation started afterwards starts the next host, and the window that saw the stop lists from it again');
+    await ws.dispose(); await other.dispose();
+    for (const h of made) if (!h.exited) await h.close();
   }
 
   /* ── An engine's Account & usage part through the host (backend.engine(id) in the chat pages) ── */
@@ -290,7 +392,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     fs.mkdirSync(chatHome, { recursive: true });
     const agentLog = path.join(rb, 'agent.log');
     const exe = path.join(rb, 'opencode');
-    fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
+    /* An empty module of this run that each stand-in loads, so that its command line names this run: another run of
+       the same checkout at the same time starts stand-ins of its own, which agents() leaves out. */
+    const mark = path.join(rb, 'this-run.js');
+    fs.writeFileSync(mark, '');
+    fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" --require "${mark}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
     const env = { ...process.env, FAKE_OPENCODE_LOG: agentLog, AGENT_TOWER_CHAT_TEST_BACKEND: '' };
     delete env.AGENT_TOWER_CHAT_TEST_BACKEND;
     const started = [];
@@ -304,7 +410,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     /* The host that holds the lock: a window may start one more that finds it there and leaves. */
     const holder = () => { try { const pid = JSON.parse(fs.readFileSync(path.join(rd.lock, 'instance.json'), 'utf8')).pid; return started.includes(pid) && alive(pid) ? pid : 0; } catch (_) { return 0; } };
     const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
-      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(root)).map((m) => Number(m[1]));
+      .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
     const resets = [];
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog },
       engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => ({ binaryPath: exe, root: chatHome, permissions: true }) } } });

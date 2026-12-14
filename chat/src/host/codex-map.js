@@ -28,9 +28,11 @@ const toOff = (d) => () => {
   try { if (typeof d === 'function') d(); else if (d && typeof d.dispose === 'function') d.dispose(); } catch (_) { /* gone */ }
 };
 
-/* `conversation` is the chat tab's Conversation, `engine` the Codex engine (backend.engine('codex')) or null. Null for
-   a conversation of another engine. */
-function codexMap({ conversation: conv, engine = null } = {}) {
+/* `conversation` is the chat tab's Conversation, `engine` the Codex engine (backend.engine('codex')) or null. `unread`,
+   when given, says which sub-agents have a reply nobody has read, as Codex Plus marks them with an envelope:
+   { of(ids) -> the ids of those, onDidChange(fn) -> { dispose } }, Agent Tower's session list's (src/host.js
+   unreadOf). Null for a conversation of another engine. */
+function codexMap({ conversation: conv, engine = null, unread = null } = {}) {
   if (!conv || conv.engine !== 'codex') return null;
   const id = String(conv.id || '');
   /* The engine names a conversation by its thread id, which the scan of /proc reads in lower case. */
@@ -47,10 +49,29 @@ function codexMap({ conversation: conv, engine = null } = {}) {
     return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
   }
 
+  /* The sub-agents the map last listed, and which of them it showed unread. */
+  let listed = [];
+  let shown = '';
+  const unreadNow = () => {
+    if (!listed.length || !unread || typeof unread.of !== 'function') return [];
+    try { const r = unread.of(listed); return Array.isArray(r) ? r : []; } catch (_) { return []; }
+  };
+
   const mapExtras = {
     engine: stopsCommands || stopsProcesses,
     goal: has(conv, 'goal') ? () => conv.goal() : undefined,
-    subagents: has(conv, 'subagents') ? () => conv.subagents() : undefined,
+    subagents: has(conv, 'subagents') ? () => {
+      /* Each one with `unseen` where the session list has a reply of it nobody has read. */
+      const mark = (list) => {
+        const all = Array.isArray(list) ? list : [];
+        listed = all.map((x) => String((x && x.id) || '')).filter(Boolean);
+        const set = new Set(unreadNow());
+        shown = [...set].sort().join('\n');
+        return all.map((x) => (x && set.has(String(x.id)) ? { ...x, unseen: true } : x));
+      };
+      const r = conv.subagents();
+      return r && typeof r.then === 'function' ? r.then(mark) : mark(r);
+    } : undefined,
     /* An engine in the conversation host answers with a promise. */
     wakeups: has(engine, 'wakeups') ? () => {
       const own = (l) => (Array.isArray(l) ? l : []).filter((w) => w && mine(w));
@@ -71,6 +92,9 @@ function codexMap({ conversation: conv, engine = null } = {}) {
       if (has(engine, 'onDidChangeWakeups')) offs.push(toOff(engine.onDidChangeWakeups((ev) => { if (mine(ev)) fn(); })));
       if (has(engine, 'onDidChangeSubagents')) offs.push(toOff(engine.onDidChangeSubagents((ev) => { if (mine(ev)) fn(); })));
       if (has(engine, 'onDidChangeLeftRunning')) offs.push(toOff(engine.onDidChangeLeftRunning((ev) => { if (mine(ev)) fn('work'); })));
+      /* The session list changes often; the map is read again only when the sub-agents it last listed changed which are
+         unread. */
+      if (has(unread, 'onDidChange')) offs.push(toOff(unread.onDidChange(() => { if (listed.length && [...unreadNow()].sort().join('\n') !== shown) fn(); })));
       return { dispose: () => { for (const off of offs.splice(0)) off(); } };
     },
   };

@@ -363,33 +363,53 @@
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
    * as Codex Plus does: "2 agents". A Claude Code conversation's work is counted as Claude Code Plus counts it, the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
-   * claude --bg sessions and subagents are named only when nothing else is: "2 bg done".
+   * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
+   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does. `inTurn` is how many commands the
+   * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
+   * conversation being every command it still runs, in its turn or after it.
    */
-  function mapSummary(map, agent = '') {
+  function mapSummary(map, agent = '', inTurn = 0) {
     if (!map || map.shown !== true) return '';
     const n = (k) => listOf(map, k).length;
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
     const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
+    const commands = n('background') + (inTurn > 0 ? Math.floor(inTurn) : 0);
     if (agent === 'Claude Code') {
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
-        part(n('background'), 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'agent done', 'agents done')].filter(Boolean).join(' · ');
+      return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      agent === 'Codex' ? part(n('background'), 'terminal', 'terminals') : part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
+  /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
+  const inTurnOf = (head) => {
+    const n = Number(head && head.runningInTurn);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+  /* The map the pill is drawn from: the host's, or, while the turn runs commands (`inTurn`) and the host has none
+     because nothing else runs or is set, one with only the conversation's own row, named and dotted from the page's
+     `head` (its title, red while it waits for the user), so that the pill shows them. The map lists no row for them. */
+  function pillMap(map, inTurn = 0, head = null) {
+    if ((map && map.shown === true) || !(inTurn > 0)) return map;
+    const h = head && typeof head === 'object' ? head : {};
+    return { type: 'agentMap', shown: true, me: { title: typeof h.title === 'string' ? h.title : '', dot: h.status === 'waiting' ? 'waiting' : 'working' },
+      background: [], detached: [], runs: [], subagents: [] };
+  }
+
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
-     any work it started runs, 'timer' (orange) while all that is left is a wake-up or a scheduled prompt that will be
-     sent, and 'idle' (grey) for a paused wake-up, a goal or ended work alone. */
-  function mapDot(map) {
+     any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
+     wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
+     alone. */
+  function mapDot(map, inTurn = 0) {
     if (!map || map.shown !== true) return '';
     if (map.me && map.me.dot === 'waiting') return 'waiting';
-    if (['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
+    if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
     if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
     return 'idle';
   }
@@ -456,16 +476,36 @@
   }
 
   /* The parts of the second line of a claude --bg session's card: its state, for how long it has run or how long ago it
-     ended (with `ago(ms)`), its tokens while it runs and its cost once ended ("no cost yet" while the engine still
-     waits for it, nothing once no cost will come), and its id. */
+     ended (with `ago(ms)`), its tokens while it runs and its cost once ended and known (nothing while the engine still
+     waits for it, as Claude Code Plus writes none), and its id. */
   function sessionMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const state = !t.ended && t.needs ? SESSION_WORDS.blocked : SESSION_WORDS[t.state] || String(t.state || '');
     const since = (ms, word, fresh) => { if (!(ms > 0)) return ''; const a = ago(ms); return a === 'now' ? fresh : word(a); };
     const when = t.ended ? since(t.endMs, (a) => `${a} ago`, 'just now') : since(t.startMs, (a) => `for ${a}`, 'just started');
     const tokens = !t.ended && t.tokens > 0 ? `${t.tokens < 1000 ? t.tokens : `${Math.round(t.tokens / 1000)}k`} tokens` : '';
-    const cost = !t.ended ? '' : typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : t.costPending === true ? 'no cost yet' : '';
+    const cost = t.ended && typeof t.costUsd === 'number' ? `$${t.costUsd.toFixed(2)}` : '';
     return [state, when, tokens, cost, String(t.id || '')].filter(Boolean);
+  }
+
+  /* A span of time as Claude Code Plus writes how long work ran: 26s, 2m05s, 1h02m; '' for none. */
+  function spanText(ms) {
+    if (!(typeof ms === 'number' && isFinite(ms) && ms >= 0)) return '';
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m${String(s % 60).padStart(2, '0')}s`;
+    return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m`;
+  }
+  /* The second line of a background subagent's card once it ended, as Claude Code Plus writes it: how it ended, how long
+     it ran (from `startMs` to `endMs`) and its tokens when the engine counted them. */
+  const SUB_END_WORDS = Object.freeze({ done: 'finished', failed: 'failed', stopped: 'stopped' });
+  function endedSubagentMeta(x) {
+    const t = x && typeof x === 'object' ? x : {};
+    const ran = t.startMs > 0 && t.endMs >= t.startMs ? spanText(t.endMs - t.startMs) : '';
+    const n = typeof t.tokens === 'number' && t.tokens > 0 ? t.tokens : 0;
+    const tokens = n ? `${n < 1000 ? n : `${(n / 1000).toFixed(1)}k`} tokens` : '';
+    return [SUB_END_WORDS[t.status] || 'finished', ran, tokens].filter(Boolean);
   }
 
   /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
@@ -582,7 +622,7 @@
      head's, or where it has none those of the agent's own account (head.contextDetail):
        remaining      the share of the context left until the agent compacts on its own when it says where, else of
                       the whole window
-       model, figures the head line: the model, and "41.2k / 400.0k tokens (10%)"
+       model, figures the head line: the model the agent's account names, else the page's, and "41.2k / 400.0k tokens (10%)"
        bar            what fills the window by category, free space left out: { label, width (% of the window), color }
        rows           every category, largest first: { label, tokens, pct (of the window), color (-1 for free space), free };
                       both of the window the agent's account names, when it names one
@@ -605,7 +645,9 @@
     const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
     const cats = (Array.isArray(d.categories) ? d.categories : []).filter((c) => c && typeof c.label === 'string' && num(c.tokens));
     const used = num(head.contextUsed) || num(d.used);
-    const window = num(head.contextWindow) || num(d.window) || cats.reduce((a, c) => a + c.tokens, 0);
+    /* The window the agent's own account names (Claude Code's answer, which may be less than the model's), as Claude
+       Code's panel heads its box, else the model's. */
+    const window = num(d.window) || num(head.contextWindow) || cats.reduce((a, c) => a + c.tokens, 0);
     const at = num(d.autoCompactAt);
     const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
     const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
@@ -630,7 +672,7 @@
     const kinds = !cats.length && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
     const busy = !!head.status && head.status !== 'idle';
     return {
-      remaining, model: head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
+      remaining, model: typeof d.model === 'string' && d.model ? d.model : head.model ? String(head.model.name || head.model.id || '') : '', figures, bar, rows, parts, memory, agents, kinds,
       cost: head.costText ? `Cost so far: ${head.costText}` : '',
       compact: compact ? { disabled: busy, title: busy ? 'Compacting waits until the turn ends' : 'Summarize the conversation now to free context' } : null,
     };
@@ -674,7 +716,9 @@
    * The model picker's rows: [{ label, families: [{ key, name, variants: [{ id, name, geo, label }] }] }]. The
    * variants of one model across geographies share a row, named without its geography.
    */
-  function modelFamilies(models, groupOf) {
+  /* `ordered`: the groups and the models in each keep the order the agent lists them in, as Claude Code's model menu
+     lists them; otherwise both go by name. */
+  function modelFamilies(models, groupOf, { ordered = false } = {}) {
     const groups = new Map();
     for (const m of Array.isArray(models) ? models : []) {
       if (!m || typeof m.id !== 'string') continue;
@@ -687,7 +731,7 @@
       fams.get(v.base).variants.push({ id: m.id, name, geo: v.geo, label: v.label, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
     }
     const rank = (v) => (v.geo ? GEO_ORDER.indexOf(v.geo) : GEO_ORDER.length);
-    const byName = (a, b) => a.name.localeCompare(b.name);
+    const byName = (a, b) => (ordered ? 0 : a.name.localeCompare(b.name));
     return [...groups].map(([label, fams]) => ({
       label,
       families: [...fams.values()].map((f) => {
@@ -697,7 +741,21 @@
         f.name = plain ? plain.name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
         return f;
       }).sort(byName),
-    })).sort((a, b) => a.label.localeCompare(b.label));
+    })).sort((a, b) => (ordered ? 0 : a.label.localeCompare(b.label)));
+  }
+
+  /* The listed model that is the conversation's model `current`: the one of its id, else the one only a context mark
+     after the id tells apart (Claude Code names global.anthropic.claude-opus-5-5[1m] the model it lists by that id,
+     and runs it as global.anthropic.claude-opus-5-5), when one alone does; '' when the list has none, which the
+     menu then shows under In use. */
+  function listedCurrent(list, current) {
+    const ids = (Array.isArray(list) ? list : []).map((m) => (m && typeof m.id === 'string' ? m.id : '')).filter(Boolean);
+    const cur = String(current || '');
+    if (!cur) return '';
+    if (ids.includes(cur)) return cur;
+    const bare = (id) => id.replace(/\[[^\]]*\]$/, '');
+    const same = ids.filter((id) => bare(id) === bare(cur));
+    return same.length === 1 ? same[0] : '';
   }
 
   function filterModelFamilies(groups, query) {
@@ -711,5 +769,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords };
+  return { slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent };
 }));

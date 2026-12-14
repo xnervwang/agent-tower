@@ -10,14 +10,16 @@
  *   install       claude plugin install [--scope <scope>] --json -- <id>
  *   enable        claude plugin enable|disable [--scope <scope>] --json -- <id>
  *   uninstall     claude plugin uninstall --scope <scope> [--keep-data] -- <id>
- *   marketplaces  claude plugin marketplace add [--from-link] [--json] -- <source>, and
- *                 claude plugin marketplace remove --json -- <name>
+ *   marketplaces  claude plugin marketplace add [--from-link] [--json] -- <source>,
+ *                 claude plugin marketplace remove --json -- <name>, and
+ *                 claude plugin marketplace update --json -- <name> (the Marketplaces tab's refresh)
  *
  * `scope` is user (the user settings), project (.claude/settings.json, which a team shares) or local
  * (.claude/settings.local.json, the user's own in that folder). With --json the program ends its output with one line
  * of JSON, { command, plugin, outcome: 'ok' | 'failed', failureCode, installedScope, governingScope, dependencies,
  * reverseDependents, disableFirst, nonce }; CLAUDE_CODE_RESULT_NONCE, new for each run, tells that line from anything
- * a plugin's own command prints (a marketplace's command is named marketplace-add or marketplace-remove there). A
+ * a plugin's own command prints (a marketplace's command is named marketplace-add, marketplace-remove or
+ * marketplace-update there). A
  * program that does not know --json is run again without it. Uninstall, and adding a marketplace from a link, are run
  * without it, as the panel runs them.
  *
@@ -37,6 +39,8 @@ const crypto = require('crypto');
 
 const SCOPES = Object.freeze(['user', 'project', 'local']);
 const WORK_PLAN = 'agent-work-plan@agent-tower';
+/* The marketplace the work plan plugin is installed from, which Agent Tower keeps for it. */
+const WORK_PLAN_MARKET = WORK_PLAN.slice(WORK_PLAN.indexOf('@') + 1);
 const NONCE_VAR = 'CLAUDE_CODE_RESULT_NONCE';
 /* The panel's limits: a command that reaches the network, and an install, which may run a command the plugin declares. */
 const NETWORK_MS = 120000;
@@ -59,8 +63,10 @@ const INSTALL_WORDS = Object.freeze({
   error_network: ["This plugin's source couldn't be reached.", 'Check your connection, then try again.'],
   directory_unavailable: ["This plugin's marketplace couldn't be read.", 'Try again, or copy the error to see why.'],
 });
-/* What the panel says, [title, message], when adding (`add`) or removing a marketplace failed for `code`; null for others. */
-function marketWords(add, code) {
+/* What the panel says, [title, message], when adding (verb 'add'), removing ('remove') or refreshing ('update') a
+   marketplace failed for `code`; null for others. */
+function marketWords(verb, code) {
+  const add = verb === 'add';
   const none = add ? "This marketplace wasn't added." : 'Nothing changed.';
   switch (code) {
     case 'invalid_source': return ["This source can't be used.", "Check that it's a GitHub owner/repo, a git URL, a URL or path to a marketplace.json file, or a folder that exists. Copy the error to see why."];
@@ -71,7 +77,8 @@ function marketWords(add, code) {
       : ["This marketplace's source no longer has a marketplace file.", 'You can remove it from this tab if it has moved. Copy the error to see why.'];
     case 'manifest_invalid': return add ? ["This source's marketplace file isn't valid.", `${none} Copy the error to see why.`] : ["This marketplace's file isn't valid.", 'Copy the error to see why.'];
     case 'not_configured': return ['This marketplace is no longer added.', 'The list was out of date.'];
-    case 'managed': return add ? ['Your organization already provides a marketplace with this name.', none] : ["This marketplace can't be removed here.", 'Your organization provides it.'];
+    case 'managed': return add ? ['Your organization already provides a marketplace with this name.', none]
+      : [`This marketplace can't be ${verb === 'remove' ? 'removed' : 'refreshed'} here.`, 'Your organization provides it.'];
     case 'name_taken': return ['You already have a marketplace with nearly the same name.',
       `The names differ only in letter case or in characters folder names ignore, so both can't be added. ${none} Copy the error to see which.`];
     case 'declared': return ['Settings already list a marketplace with this name.', `That entry names a different source. ${none}`];
@@ -191,11 +198,11 @@ function wordsOf(verb, f, run, enabled) {
     if (Object.prototype.hasOwnProperty.call(INSTALL_WORDS, f.failureCode)) return INSTALL_WORDS[f.failureCode];
   }
   if (verb === 'enable' || verb === 'disable') { const w = toggleWords(f, enabled); if (w) return w; }
-  const market = verb === 'marketplace-add' || verb === 'marketplace-remove';
-  if (market) { const w = marketWords(verb === 'marketplace-add', f.failureCode); if (w) return w; }
+  const market = /^marketplace-/.test(verb);
+  if (market) { const w = marketWords(verb.slice('marketplace-'.length), f.failureCode); if (w) return w; }
   if (!run) return ["Claude Code couldn't be started.", 'Try again, or copy the error to see what happened.'];
   const doing = verb === 'install' ? 'installing this plugin' : verb === 'uninstall' ? 'uninstalling this plugin' : verb === 'marketplace-add' ? 'adding this marketplace'
-    : verb === 'marketplace-remove' ? 'removing this marketplace' : `turning this plugin ${enabled ? 'on' : 'off'}`;
+    : verb === 'marketplace-remove' ? 'removing this marketplace' : verb === 'marketplace-update' ? 'refreshing this marketplace' : `turning this plugin ${enabled ? 'on' : 'off'}`;
   if (run.timedOut) return [`${doing.charAt(0).toUpperCase()}${doing.slice(1)} took too long.`, 'It was stopped. Try again, or copy the error to see what happened.'];
   if (verb === 'uninstall') return ["This plugin wasn't uninstalled.", 'Try again, or copy the error to see what happened.'];
   if (verb === 'marketplace-add' && !fromLinkOf(run)) return [`Something went wrong while ${doing}.`, 'Check the source, then try again, or copy the error to see what happened.'];
@@ -267,9 +274,17 @@ async function addMarketplace({ launch, run, cwd, source, fromLink = false }) {
   return pluginCommand({ launch, run, cwd, verb: 'marketplace-add', id: s, flags: fromLink === true ? ['--from-link'] : [], json: fromLink !== true });
 }
 
-/* Removes the marketplace named `name`; Claude Code uninstalls the plugins installed from it. */
+/* Removes the marketplace named `name`; Claude Code uninstalls the plugins installed from it. The one Agent Tower's work
+   plan plugin comes from is refused, as uninstalling that plugin is. */
 async function removeMarketplace({ launch, run, cwd, name }) {
-  return pluginCommand({ launch, run, cwd, verb: 'marketplace-remove', id: checkId(name, 'Not a marketplace name.') });
+  const n = checkId(name, 'Not a marketplace name.');
+  if (n === WORK_PLAN_MARKET) throw refused('Agent Tower keeps this marketplace for its work plan plugin, and removing it uninstalls the plugin and deletes your plans. Turn the plugin off instead.');
+  return pluginCommand({ launch, run, cwd, verb: 'marketplace-remove', id: n });
+}
+
+/* Updates the marketplace named `name` from its source, as the Marketplaces tab's refresh does. */
+async function refreshMarketplace({ launch, run, cwd, name }) {
+  return pluginCommand({ launch, run, cwd, verb: 'marketplace-update', id: checkId(name, 'Not a marketplace name.') });
 }
 
 /*
@@ -283,4 +298,4 @@ async function reloadProgram(request, { timeout = RELOAD_MS } = {}) {
   return { plugins: (r && Array.isArray(r.plugins) ? r.plugins : []).map((p) => text(p && (p.source || p.name))).filter(Boolean), errors: Number(r && r.error_count) || 0 };
 }
 
-module.exports = { installPlugin, setPluginEnabled, uninstallPlugin, addMarketplace, removeMarketplace, reloadProgram, pluginCommand, runCommand, resultOf, failureOf, toggleWords, refused, said, SCOPES, WORK_PLAN, NONCE_VAR, RELOAD_MS };
+module.exports = { installPlugin, setPluginEnabled, uninstallPlugin, addMarketplace, removeMarketplace, refreshMarketplace, reloadProgram, pluginCommand, runCommand, resultOf, failureOf, toggleWords, refused, said, SCOPES, WORK_PLAN, WORK_PLAN_MARKET, NONCE_VAR, RELOAD_MS };

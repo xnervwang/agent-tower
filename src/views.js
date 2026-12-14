@@ -311,7 +311,12 @@ function create(host, opts = {}) {
     conversationsView.badge = count ? { value: count, tooltip: t.status(count) } : undefined;
     if (!active || (!listedView && !count)) { give('shown', false, () => statusEntry.hide()); return; }
     give('command', listedView ? 'agentTower.showConversations' : 'agentTower.showAttention', (v) => { statusEntry.command = v; });
-    const said = count ? t.status(count) : t.statusIdle(running.length);
+    /* The conversations that run, each once: those the Conversations view has running, and those the session list has
+       running or waiting, as the list's own dots and counts have them. A conversation the conversation host runs on after
+       its tab was closed is then still counted. */
+    const live = new Set(running.map(keyOfPair));
+    for (const [sourceId, sessionId] of listed ? listed.busy() : []) live.add(keyOfPair({ sourceId, sessionId }));
+    const said = count ? t.status(count) : t.statusIdle(live.size);
     give('text', '$(comment-discussion) ' + said, (v) => { statusEntry.text = v; });
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
@@ -1084,7 +1089,8 @@ function create(host, opts = {}) {
   /* deliver() calls waiting for their outcome. */
   const deliveries = new Set();
   const answerPollMs = Number.isFinite(opts.answerPollMs) ? opts.answerPollMs : ANSWER_POLL_MS;
-  const delivery = answers.throughSources((id) => registry.get(id));
+  const delivery = answers.throughSources((id) => registry.get(id),
+    { typed: (text) => require('./supervisors/typed').noteTyped(path.join(opts.home || sharedHome(), 'supervisors'), text) });
   const pumpSoon = () => {
     if (answersSoon || !courier) return;
     answersSoon = setTimeout(() => {

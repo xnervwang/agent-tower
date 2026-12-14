@@ -12,6 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
@@ -87,7 +88,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const logFile = path.join(top, 'requests.jsonl');
   const home = path.join(top, 'codex-home');
   fs.mkdirSync(home, { recursive: true });
-  const requests = () => { try { return fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const requests = () => { try { return readJsonLines(logFile); } catch (_) { return []; } };
   const env = { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_THREADS: file, FAKE_CODEX_LOG: logFile, CODEX_HOME: home };
   const logged = [];
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: { ...process.env, CODEX_HOME: home }, hostPid: 1, log: (l) => logged.push(l) });

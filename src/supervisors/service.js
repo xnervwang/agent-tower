@@ -18,9 +18,13 @@
  *                        window shows it, `supervises` whether its source gives it the supervisor's tools
  *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
  *                        its switches; in a window, whether the window shows it
- *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text), open(asker, folder, text, opts),
+ *   deliver(key, text, opts), rename(key, title, by), close(key, confirmed), resume(key, text), open(asker, folder, text, opts),
  *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
- *                        as src/supervisors/relay.js takes them
+ *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
+ *                        waiting for the user or running background work
+ *   lastTyped(key)       optional, as relay.js takes it
+ *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
+ *                        (typed.js createLastTyped)
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -39,6 +43,8 @@ const GONE_MS = 10 * 60000;
 /* A conversation keeps its place on a full list for this long after it joined. */
 const JUST_TICKED_MS = 60 * 60000;
 const MAX_TITLE = 200;
+/* Why a conversation in each of these states is not archived, in Claude Code Plus's words. */
+const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
 function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
@@ -218,18 +224,40 @@ function create(deps) {
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
 
+  /* A conversation at work, waiting for the user or running background work is not archived, as Claude Code Plus leaves
+     it, each with its reason; the others go to deps.archive. */
+  const archiveIdle = async (asker, list2) => {
+    refresh();
+    const busy = new Map(list2.filter((k) => BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
+    const rest = list2.filter((k) => !busy.has(k));
+    const got = rest.length ? await deps.archive(asker, rest) : [];
+    const rows = (Array.isArray(got) ? got : got && Array.isArray(got.results) ? got.results : []).slice();
+    for (const [k, why] of busy) rows.push({ sessionId: k, outcome: 'refused', reason: `${why}; archive it once it has stopped` });
+    const at = (r) => { const i = list2.indexOf(r.sessionId); return i < 0 ? list2.length : i; };
+    return rows.sort((a, b) => at(a) - at(b));
+  };
+
   const relayer = relay.create({
     dir, pid: deps.pid || process.pid, now: deps.now, log: deps.log,
     showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
     confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
-    deliver: (k, text) => deps.deliver(k, text), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
+    lastTyped: (k) => (deps.lastTyped ? deps.lastTyped(k) : null),
+    deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
-    draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: (a, list2) => deps.archive(a, list2), list, tickOpened, notice,
+    draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
     sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
-    started: (k) => lastSent.get(k) || '',
+    /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
+       turn it started is not taken for one the user started by typing after it. */
+    started: (k) => {
+      const e = lastSent.get(k);
+      if (!e) return '';
+      let came = 0;
+      try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
+      return came > e.at ? { s: e.s, at: came } : e;
+    },
     send: async (s, text) => { const r = await notice(s, text); return !!r && r.outcome === 'submitted'; },
   });
 

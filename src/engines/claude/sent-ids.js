@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The conversations a chat page has sent a message in, kept in a file of the engine's storage folder so that the
- * session list keeps them. The program the engine runs writes a conversation's transcript as a `claude -p` run writes
- * one (entry point sdk-cli, prompts marked as given to the SDK), and the list leaves those out (sessions.js kindOf); a
- * conversation named here is listed all the same.
+ * The conversations a chat page has sent a message in, and the copies made here (fork.js), kept in a file of the
+ * engine's storage folder so that the session list keeps them. The program the engine runs writes a conversation's
+ * transcript as a `claude -p` run writes one (entry point sdk-cli, prompts marked as given to the SDK), and a copy
+ * keeps those records; the list leaves those out (sessions.js kindOf), and a conversation named here is listed all the
+ * same.
  *
  * An entry is { [sessionId]: when a message was last sent in it }; only the newest MAX are kept. The windows of one VS
  * Code share the folder, so every change reads the file again and replaces it whole.

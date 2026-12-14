@@ -163,6 +163,7 @@ const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 
@@ -331,12 +332,12 @@ const CONTEXT_FRESH_MS = 20000;
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents. null for no answer. */
+   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt,
+    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -553,6 +554,8 @@ class ChatPanel {
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
+    /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
+    this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
     this.pageCommands = typeof opts.pageCommands === 'function' ? opts.pageCommands : null;
     this.runPageCommand = typeof opts.runPageCommand === 'function' ? opts.runPageCommand : null;
     this.addFiles = typeof opts.addFiles === 'function' ? opts.addFiles : null;
@@ -847,6 +850,41 @@ ${hl}<script src="${media('kit.js')}"></script>
   afterTrust(asked) {
     Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
+  /* Whether a message from elsewhere (another conversation, a supervisor) waits in the message box instead of starting
+     the program: while this page is shown or loaded and its folder is not trusted in this window, as Claude Code's panel
+     starts no session there and keeps a prompt it was opened with in the box. The page asks as it does for the user's
+     own message. A page neither loaded nor shown holds nothing: the engine starts the program with the user's settings
+     alone, and the page asks once it is opened. */
+  async holdsForTrust() {
+    if (this.disposed || !this.trustGate || this.trustState === 'trusted') return false;
+    if (!this.ready && !(this.panel && this.panel.visible)) return false;
+    if (this.trustState === 'declined') return true;
+    let known = 'trusted';
+    try { if (typeof this.trustGate.known === 'function') known = await this.trustGate.known(this.conversation); } catch (_) { known = 'trusted'; }
+    return known !== 'trusted';
+  }
+
+  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
+     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
+     what the next command does agree. Not kept as the mode chosen last. */
+  leaveBypass() {
+    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
+    const mode = this.readOptions().find((o) => o && o.id === 'mode');
+    if (!mode || mode.value !== 'bypassPermissions') return;
+    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
+      () => { this.options = this.readOptions(); this.postOptions(); },
+      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+  }
+
+  /* A supervisor changed the conversation's model (`model`, a ModelInfo) or its effort alone (null) from outside the
+     tab: the model pill and the options show them at once, as after a pick in the tab. */
+  modelChanged(model) {
+    if (this.disposed) return;
+    if (model && model.id) this.dispatch({ type: 'ui.model', model });
+    this.options = this.readOptions();
+    this.postOptions();
+    if (this.ready) this.postModels();
+  }
 
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
@@ -905,6 +943,13 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && ev.type === 'options') {
       this.options = Array.isArray(ev.options) ? ev.options : [];
       if (this.ready) this.postOptions();
+      return;
+    }
+    /* The agent's model list is not the one the page was given (Claude Code's, once its program started with its own):
+       this tab and the others of the agent list the models again. */
+    if (ev && ev.type === 'modelsChanged') {
+      this.reloadModels();
+      if (this.modelsChanged) { try { this.modelsChanged(); } catch (_) { /* the other tabs keep theirs */ } }
       return;
     }
     if (ev && ev.type === 'commands') {
@@ -1024,10 +1069,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => this.mapExtra(name, fallback);
-    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const conv = this.conversation;
+    /* An OpenCode conversation that stops one subagent itself (stopsSubagents()) has its subagents stopped through it. */
+    const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
+    const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
+    const built = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+    /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
+    const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;
@@ -1292,14 +1342,15 @@ ${hl}<script src="${media('kit.js')}"></script>
     });
   }
 
-  /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when
-     it does not answer within `ms`. */
+  /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
+     sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
+     answer within `ms`. */
   draftMessage(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `m${++this.prefillSeq}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' ? r : false); });
+      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' || r === 'noBox' ? r : false); });
       const msg = { type: 'draftMessage', id, text };
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
@@ -1645,7 +1696,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     return out;
   }
 
-  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it. */
+  /* The editor item ({ kind, key }) the page showed as going with the message, if the editor still has it, marked
+     `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
     let ctx = null;
@@ -1655,10 +1707,10 @@ ${hl}<script src="${media('kit.js')}"></script>
       let item = null;
       try { item = this.selection.current(); } catch (_) { item = null; }
       if (item && !files.some((x) => x.path === item.path && x.startLine === item.startLine && x.endLine === item.endLine && x.text !== undefined)) {
-        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine });
+        files.push({ path: item.path, name: item.name, text: item.text, startLine: item.startLine, endLine: item.endLine, opened: true });
       }
     } else if (want.kind === 'file' && ctx.file && ctx.file.key === want.key && !files.some((x) => x.path === ctx.file.path && x.text === undefined)) {
-      files.push({ path: ctx.file.path, name: ctx.file.name });
+      files.push({ path: ctx.file.path, name: ctx.file.name, opened: true });
     }
   }
 
@@ -1729,7 +1781,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'messageDrafted': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
+        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : msg.noBox === true ? 'noBox' : false);
         break;
       }
       case 'draftKept':
@@ -2371,13 +2423,16 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready && this.readOnly) this.post({ type: 'readOnly', ...this.readOnly });
   }
 
-  /* The conversation that started this one, { id, title, agentName? }, when it is a sub-agent's (the conversation's
-     parent()); `agentName` is the sub-agent's own name, which heads its page. */
+  /* The conversation that started this one, { id, title, agentName?, nickname?, ownTitle? }, when it is a sub-agent's
+     (the conversation's parent()); `agentName` and `nickname` are the sub-agent's own names and `ownTitle` its own
+     title, which head its page. */
   parentOf() {
     const p = this.read('parent', null);
-    const own = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    const word = (k) => (p && typeof p[k] === 'string' ? p[k].replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+    const own = word('agentName'), nickname = word('nickname'), ownTitle = word('ownTitle');
     return p && typeof p === 'object' && typeof p.id === 'string' && p.id && p.id.length <= 200 && !/[\0\n]/.test(p.id)
-      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(own ? { agentName: own } : {}) } : null;
+      ? { id: p.id, title: String(p.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...(nickname ? { nickname } : {}), ...(ownTitle ? { ownTitle } : {}),
+        ...(own ? { agentName: own } : {}) } : null;
   }
 
   postParent() {

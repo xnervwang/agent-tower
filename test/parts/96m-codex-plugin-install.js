@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readJsonLines } = require('../lib/jsonl');
 
 const ID = (n) => `01a20000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -206,7 +207,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const env = { FAKE_CODEX_EXTRA: extra, CODEX_HOME: home, FAKE_CODEX_LOG: log };
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }], env: process.env,
     agentTowerHome: aph, storageDir: tmp('codex-storage') });
-  const requests = () => (read(log) || '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).method);
+  const requests = () => readJsonLines(log).map((r) => r.method);
   const config = () => read(path.join(home, 'config.toml')) || '';
   const raw = (fn, e = {}) => plugin.withAppServer({ program: process.execPath, args: [fakeServer, 'app-server'], env: { ...process.env, ...env, ...e }, home }, fn);
   const S = plugin.SHIPPED_PYTHON;

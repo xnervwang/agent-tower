@@ -196,6 +196,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
+  /* The rows build() last found running a turn, running background work or waiting, shown ones only. */
+  let busyList = Object.freeze([]);
   /* Built only when asked for, at most once a refresh; a hidden view asks only for the counts. */
   let modelValue = null;
   let countsValue = null;
@@ -381,6 +383,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: r.key, sourceId: r.sourceId, sessionId: r.sessionId, title: withoutMarks(r.title) || r.sessionId, cwd: r.cwd || '',
       waitingFor: r.activity === 'waiting' ? r.waitingFor || null : null, dialog: rules.dialogOf(r), questions: r.questions || 0 })));
     quietList = Object.freeze([...rows.values()].filter((r) => r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze([r.sourceId, r.sessionId])));
+    busyList = Object.freeze([...rows.values()].filter((r) => !r.hidden && rules.busy(r)).map((r) => Object.freeze([r.sourceId, r.sessionId])));
   }
 
   /* When the list will delete each conversation, by source; onDidChangeSessionDeletionDue fires when that changes. */
@@ -936,6 +939,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return keys.map((k) => rows.get(k).sessionId);
   }
 
+  /* Which of `ids`, conversations of source `sourceId`, have a reply nobody has read, as their rows' envelope says;
+     a row the list hides (a subagent's, while agentTower.sessions.hideBackground is on) counts too. */
+  function unreadFor(sourceId, ids) {
+    return [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => {
+      const r = typeof id === 'string' ? rows.get(keyOf(sourceId, id)) : null;
+      return !!r && !!r.detail && rules.unread(r);
+    });
+  }
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
@@ -1427,6 +1439,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     needing: () => needList,
     /* [sourceId, sessionId] of the hidden rows that Needs you would keep. */
     quiet: () => quietList,
+    /* [sourceId, sessionId] of the shown rows that run a turn, run background work or wait for an answer, as of the
+       last build, those no tab shows among them (as the conversation host runs them). */
+    busy: () => busyList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
     /* That row as of the last build, or null. */
@@ -1469,6 +1484,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     renameFor,
     closeFor,
     markUnreadFor,
+    unreadFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

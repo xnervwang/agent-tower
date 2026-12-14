@@ -889,7 +889,8 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
     if (!d || said.has(c.id)) return head;
     said.add(c.id);
     const more = [`  Now: ${d.state}${d.doing && d.doing.length ? '; doing: ' + d.doing.join(' · ') : ''}`];
-    if (d.waitingOn) more.push(`  Waiting on ${d.waitingOn}`);
+    /* A conversation waiting for the user takes no message meanwhile (the deliver() of the place that runs it). */
+    if (d.waitingOn) more.push(`  Waiting on ${d.waitingOn} in its chat tab; only the user can answer it there, and a message from you does not reach it meanwhile`);
     for (const q of d.asks || []) more.push(`  Question for the user: ${q}`);
     for (const h of d.held || []) {
       more.push(`  Already given to the supervisor ${h.title ? `"${h.title}" ` : ''}(${h.steward}), which asks the user: ${h.text}`);

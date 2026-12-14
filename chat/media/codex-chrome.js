@@ -17,10 +17,12 @@
  *                  use, a bar across the window with a mark where Codex compacts, a row per figure with where the window
  *                  comes from, this conversation's tokens, what the work plan has added, and "Click to compact now."
  *   the box        the placeholder Codex writes, the plan switch only while plan mode is on, the approval mode's menu
- *                  with its question and Learn more and its hover "Change permissions", Work locally over the box, the
- *                  IDE context switch's two-line hover; on a narrow page the approval mode only its icon, and on a
+ *                  with its question and Learn more and its hover "Change permissions", Work locally over the box, IDE
+ *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
+ *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
- *                  the model named as "5.5 Medium" with the effort on a slider and Codex's hover ("Select model" or
+ *                  the model named as "5.5 Medium" with the effort on a slider (the efforts Codex's model controls
+ *                  offer, and the one in use; the arrow keys go on stepping) and Codex's hover ("Select model" or
  *                  "Select effort", Ctrl+Shift+M), Ctrl+Shift+M for the model popup; a
  *                  model Codex does not list named "Custom Medium" after the effort Codex runs the conversation with,
  *                  which the host sends ('cxChromeEffort'), and that effort on the slider; Reset to default in the
@@ -86,6 +88,32 @@
     return { values, value, name: effortName(value), fixed: '', given: true };
   }
 
+  /* The efforts Codex knows, lowest first, and those its model controls offer by default: a model's slider has those
+     it offers and the effort in use, so Max only while it is the one in use. */
+  const EFFORT_ORDER = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
+  const OFFERED_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']);
+  const offeredOf = (efforts, effort) => (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v && (OFFERED_EFFORTS.includes(v) || v === effort));
+  /*
+   * The effort a model picked from the list runs at, as Codex's composer picks it (a conversation's engine does the same,
+   * src/engines/codex/effort-pick.js): the effort the composer shows, Medium for one the model in use does not offer,
+   * stays when the new model offers it among OFFERED_EFFORTS, else the new model's default among them, else the first
+   * of them, else its default; Persistent stands for the highest the new model has. `from` and `to` are models of the
+   * list ({ efforts, defaultEffort }), `from` null for one Codex does not list.
+   */
+  function pickEffort({ from = null, effort = '', to = null } = {}) {
+    if (!to) return String(effort || '');
+    const known = (list) => (Array.isArray(list) ? list : []).filter((v) => EFFORT_ORDER.includes(v));
+    const def = typeof to.defaultEffort === 'string' ? to.defaultEffort : '';
+    const efforts = known(to.efforts);
+    const was = effort || (from && from.defaultEffort) || '';
+    let want = (from ? known(from.efforts) : GIVEN_EFFORTS).includes(was) ? was : 'medium';
+    if (want === 'persistent') want = [...EFFORT_ORDER].reverse().find((v) => efforts.includes(v)) || want;
+    const offered = efforts.filter((v) => OFFERED_EFFORTS.includes(v));
+    if (offered.includes(want)) return want;
+    if (offered.includes(def)) return def;
+    return offered[0] || def;
+  }
+
   /*
    * The effort box's Reset to default, as Codex's composer has it. Codex's default slider is a set of model and effort
    * pairs: 5.6 Terra Light and 5.6 Sol from Light to Ultra, else 5.6 Terra from Light to Extra High, each kept only
@@ -134,7 +162,8 @@
   /*
    * The slider the effort box draws, as Codex's composer picks it: while the model and effort are a pair of the default
    * set and no model was picked from the list, the set's pairs, each named by its model and effort ("5.6 Sol Light",
-   * the model by the name Codex gives it in `names`); otherwise the model's own efforts (`efforts`).
+   * the model by the name Codex gives it in `names`); otherwise the model's own efforts (`efforts`) that the model
+   * controls offer (OFFERED_EFFORTS), with the one in use.
    *   { kind: 'default' | 'model', stops: [{ model, effort, name }], at }
    */
   function sliderOf({ set = [], names = {}, model = '', effort = '', picked = false, efforts = [] } = {}) {
@@ -148,9 +177,31 @@
       });
       return { kind: 'default', stops, at: ids.indexOf(`${slug}:${effort}`) };
     }
-    const list = (Array.isArray(efforts) ? efforts : []).filter((v) => typeof v === 'string' && v);
+    const list = offeredOf(efforts, effort);
     return { kind: 'model', stops: list.map((v) => ({ model: slug, effort: v, name: effortName(v) })), at: Math.max(0, list.indexOf(effort)) };
   }
+
+  /*
+   * Persistent as Codex's slider draws it, apart from the track: of a model's slider `s` (sliderOf), { track, persistent,
+   * on, at }: the stops of the track (all but Persistent), Persistent's stop or null, whether it is `effort`, and the
+   * track's stop in use (its last while Persistent is). Codex's default slider has no Persistent.
+   */
+  function persistentApart(s, effort) {
+    const stops = s && Array.isArray(s.stops) ? s.stops : [];
+    if (!s || s.kind !== 'model') return { track: stops, persistent: null, on: false, at: s ? s.at : 0 };
+    const persistent = stops.find((x) => x && x.effort === 'persistent') || null;
+    const track = stops.filter((x) => x && x.effort !== 'persistent');
+    const on = !!persistent && effort === 'persistent';
+    return { track, persistent, on, at: on ? Math.max(0, track.length - 1) : Math.max(0, track.findIndex((x) => x.effort === effort)) };
+  }
+  /* Where a second click on Persistent goes, as on Codex's slider: the effort it was picked from while the track has it,
+     else the track's last stop. */
+  function persistentBack(track, from) {
+    const list = Array.isArray(track) ? track : [];
+    return list.find((x) => x && x.effort === from) || list[list.length - 1] || null;
+  }
+  /* Codex's infinity mark on Persistent's button. */
+  const PERSISTENT_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8c-1.2-1.6-2.3-2.6-3.6-2.6a2.6 2.6 0 0 0 0 5.2C5.7 10.6 6.8 9.6 8 8zm0 0c1.2 1.6 2.3 2.6 3.6 2.6a2.6 2.6 0 0 0 0-5.2C10.3 5.4 9.2 6.4 8 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* What sets the compaction point, in the words of the meter's own box (context-ring.js). */
   const sourceOf = (key) => { const r = ringOf(); return ((r && r.SOURCES) || { limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" })[key] || ''; };
@@ -231,15 +282,131 @@
     ];
   }
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
+  /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
+  const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
 
-  /* The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName? }, open }):
-     { name, tip, open } when the parent names the sub-agent's agent path, else null, when the page keeps its title. */
+  /*
+   * The lights that orbit Persistent's band while it is the effort, drawn as Codex's slider draws them: 29 lights, each
+   * on an ellipse across the band at its own speed (53 degrees a second give or take 18), and one more on each stop of
+   * the track; picked just now, the lights gather onto their ellipses within a few tenths of a second while a glow runs
+   * along the stops from right to left, and their speed eases from 0.82 to 0.53 of a second's turn over the next second.
+   * None are drawn while the system asks for less motion. orbitSparks(canvas, { joined, stops }) draws them on a canvas
+   * laid over the band until the canvas leaves the page; `stops()` gives the stops' places as fractions of the band's
+   * width, `joined` is true when Persistent was picked as the box was drawn. Returns a function that stops them.
+   */
+  const DEG = Math.PI / 180;
+  const seeded = (i, k) => { const v = 43758.5453 * Math.sin((i + 1) * 12.9898 + 78.233 * k); return v - Math.floor(v); };
+  const SPARKS = Object.freeze(Array.from({ length: 29 }, (_, i) => Object.freeze({ x: seeded(i, 1), y: seeded(i, 2), phase: 360 * seeded(i, 3),
+    speed: 53 + 18 * Math.sin(75 * i * DEG), radius: 0.6 + seeded(i, 4) })));
+  const SPARK_BAND = 24;
+  const lessMotion = (win) => !!(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Where each light is at `spin` (seconds of turning) with the band `width` wide: [{ x, y, r, alpha }]. `gather` goes
+     from 0 to 1 as the lights take to their ellipses, `glowAt` is how far the glow has run in milliseconds. */
+  function sparksAt({ width, stops = [], spin = 0, gather = 1, glowAt = Infinity }) {
+    const out = [];
+    const all = SPARKS.length + stops.length;
+    for (let k = 0; k < all; k++) {
+      const s = SPARKS[k % SPARKS.length];
+      const tick = k >= SPARKS.length ? stops[k - SPARKS.length] : null;
+      const home = tick == null ? s.x : tick;
+      const turn = tick == null ? spin * s.speed : 180 + spin * (49 + 3 * (k - SPARKS.length));
+      const a = (s.phase + turn) * DEG;
+      const g = gather ** (0.7 + 0.6 * s.x);
+      const across = 0.5 + Math.cos(a) * (0.3 + 0.18 * s.x);
+      const lift = Math.sin(a) * (5 + 5 * s.y);
+      const glow = Math.max(0, 1 - Math.abs(glowAt - (1 - home) * 300 - 50) / 80);
+      out.push({ x: width * (home + (across - home) * g), y: SPARK_BAND / 2 + (tick == null ? (s.y - 0.5) * 16 * (1 - g) : 0) + lift * g,
+        r: (tick == null ? s.radius : 1.8) * (1 + glow), alpha: Math.min(1, 3 * gather) * (0.4 + 0.4 * s.y + 0.2 * glow) });
+    }
+    return out;
+  }
+  function orbitSparks(canvas, { joined = false, stops = () => [] } = {}) {
+    const win = canvas && canvas.ownerDocument && canvas.ownerDocument.defaultView;
+    const g = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!win || !g || typeof win.requestAnimationFrame !== 'function' || lessMotion(win)) return () => {};
+    let frame = 0;
+    let last = 0;
+    let since = joined ? null : -Infinity;
+    let gather = joined ? 0 : 1;
+    let spin = 0;
+    let width = 0;
+    let at = [];
+    const tick = (now) => {
+      frame = 0;
+      if (!canvas.isConnected) return;
+      const box = canvas.getBoundingClientRect();
+      if (box.width !== width || !at.length) {
+        width = box.width;
+        const ratio = Math.min(2, win.devicePixelRatio || 1);
+        canvas.width = Math.ceil(width * ratio);
+        canvas.height = SPARK_BAND * ratio;
+        g.setTransform(ratio, 0, 0, ratio, 0, 0);
+        at = stops();
+      }
+      const step = last ? Math.max(0, Math.min(50, now - last)) : 0;
+      last = now;
+      if (since === null) since = now;
+      const joinedFor = now - since;
+      gather = 1 + (gather - 1) * Math.exp(-step / 90);
+      const settle = Math.max(0, Math.min(1, (0.82 * joinedFor - 620) / 440));
+      spin += 0.82 * (step / 1000) * (1 - 0.35 * settle);
+      g.clearRect(0, 0, width, SPARK_BAND);
+      g.fillStyle = '#fff';
+      for (const p of sparksAt({ width, stops: at, spin, gather, glowAt: 0.82 * joinedFor })) {
+        g.globalAlpha = p.alpha;
+        g.beginPath();
+        g.arc(p.x, p.y, p.r, 0, 2 * Math.PI);
+        g.fill();
+      }
+      frame = win.requestAnimationFrame(tick);
+    };
+    frame = win.requestAnimationFrame(tick);
+    return () => { if (frame) win.cancelAnimationFrame(frame); frame = 0; };
+  }
+  /* The places of a slider's stops across its row, as fractions of the row's width, for the lights on them. */
+  function stopPlaces(row) {
+    const r = row.getBoundingClientRect();
+    if (!r.width) return [];
+    return [...row.querySelectorAll('.cx-effort-stop, .home-effort-stop')].map((b) => { const s = b.getBoundingClientRect(); return (s.left + s.width / 2 - r.left) / r.width; });
+  }
+  /* Whether an effort stop is Codex's Ultra, which its slider highlights: the title in the theme's chart purple, the
+     track filled with Codex's blue to purple, its stops faded out. */
+  const isMax = (effort) => String(effort || '').toLowerCase() === 'ultra';
+
+  /*
+   * The header of a sub-agent's page, from the page's 'parent' message ({ parent: { id, title, agentName?, nickname?,
+   * ownTitle? }, open }), as Codex's page heads it: a back button to the conversation that started it, then, while the
+   * conversation that started it lists the sub-agent, the sub-agent's dot and name (its agent path's, else its
+   * nickname); once it does not (listed() false: its last turn was stopped or failed and it is not running), its own
+   * title and after it the dot and its nickname. Codex keeps no title for such a sub-agent, so its own title is the
+   * first message of the conversation that started it (`ownTitle`, cut as Codex cuts it). Null for a page that is no
+   * sub-agent's, which keeps its title.
+   */
+  const clip = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   function childHead(m) {
     const p = m && m.parent && typeof m.parent === 'object' ? m.parent : null;
-    const name = p && typeof p.agentName === 'string' ? p.agentName.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-    if (!name) return null;
-    const title = typeof p.title === 'string' ? p.title.trim() : '';
-    return { name, open: m.open === true, tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+    if (!p || typeof p.id !== 'string' || !p.id) return null;
+    const title = clip(p.title);
+    return { name: clip(p.agentName) || clip(p.nickname), nickname: clip(p.nickname), ownTitle: clip(p.ownTitle) || title, open: m.open === true,
+      tip: `Open the conversation that started this sub-agent${title ? `: ${title}` : ''}` };
+  }
+  /* What the header shows for `child` (childHead): { dotName } while the parent lists it, else { words, nick } with the
+     nickname after its own title, or { words } alone without a nickname. */
+  function childTitle(child, listed) {
+    if (listed && child.name) return { dotName: child.name };
+    return child.nickname ? { words: child.ownTitle, nick: child.nickname } : { words: child.ownTitle };
+  }
+  /* Whether the conversation that started a sub-agent still lists it, as Codex's agent list decides: not once the
+     sub-agent's last turn was stopped or ended in an error while it runs nothing. `items` are the page's rows in order;
+     a turn's figures row says how it ended. */
+  function childListed(items, running) {
+    if (running) return true;
+    const list = Array.isArray(items) ? items : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it && it.kind === 'figures') return it.reason !== 'aborted' && it.reason !== 'error';
+    }
+    return true;
   }
 
   /* The message box's placeholder, as Codex's composer has it. */
@@ -262,6 +429,10 @@
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
+  /* IDE context shows only while it is on, as on Codex's composer, where a click turns it off and /ide on again: the
+     button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
+  const IDE_OFF = 'Turn off IDE context';
+  const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
   /* The approval mode's hover and the model pill's, as Codex's composer has them. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
   const MODEL_KEY = 'Ctrl+Shift+M';
@@ -271,6 +442,11 @@
   const compactDescription = (share) => (typeof share === 'number' && isFinite(share) ? `Compact this chat's context (${Math.round(share)}% full)` : "Compact this chat's context");
   /* The commands whose rows open a list of their own (›), as Codex's composer has Branch chat and MCP. */
   const SUBMENUS = Object.freeze({ fork: 'Branch chat', mcp: 'MCP' });
+  /* The rows of the slash menu Codex's own panel names by their title rather than by their command; the others keep
+     their /command. */
+  const SLASH_TITLES = Object.freeze({ fork: 'Branch chat', compact: 'Compact', feedback: 'Feedback', goal: 'Goal', ide: 'IDE context', init: 'Init',
+    mcp: 'MCP', plan: 'Plan mode', status: 'Status' });
+  const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
 
   /* ---------- the page ---------- */
 
@@ -425,6 +601,12 @@
     /* ---- the header ---- */
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
+    /* A sub-agent's page has a back button before the title, to the conversation that started it. */
+    const backBtn = el('button', 'cx-head-back');
+    backBtn.type = 'button';
+    backBtn.hidden = true;
+    backBtn.setAttribute('aria-label', 'Back');
+    backBtn.append(icon('arrow-left'));
     const titleBtn = el('button', 'cx-head-title');
     titleBtn.type = 'button';
     titleBtn.setAttribute('aria-haspopup', 'dialog');
@@ -446,34 +628,56 @@
     gearBtn.setAttribute('aria-haspopup', 'menu');
     const newBtn = headBtn('edit', 'New chat', 'new');
     acts.append(moreBtn, recentBtn, gearBtn, newBtn);
-    bar.append(titleBtn, acts);
+    bar.append(backBtn, titleBtn, acts);
     const middle = $('middle');
     if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
-    /* A sub-agent's page headed by its agent path's name (childHead), else null. */
+    /* A sub-agent's page (childHead), else null. */
     let child = null;
-    tip(titleBtn, () => [child ? child.tip : 'Recent chats']);
+    tip(backBtn, () => [child ? child.tip : 'Back']);
+    tip(titleBtn, () => ['Recent chats']);
+    const dotOf = () => {
+      /* The sub-agent's dot, picked by this page's conversation, the sub-agent's thread. */
+      const own = document.body.dataset.conversation || '';
+      return own && window.CodexDots ? [window.CodexDots.dotEl(document, own, 14)] : [];
+    };
     function paintTitle() {
+      backBtn.hidden = !child;
       if (child) {
-        if (titleBtn.dataset.child !== child.name) {
-          /* The sub-agent's dot before its name, picked by this page's conversation, the sub-agent's thread. */
-          const own = document.body.dataset.conversation || '';
-          const dot = own && window.CodexDots ? [window.CodexDots.dotEl(document, own, 14)] : [];
-          titleBtn.replaceChildren(icon('arrow-left'), ...dot, el('span', 'cx-head-name', child.name));
-          titleBtn.dataset.child = child.name;
+        const h = deps.head();
+        const items = typeof deps.items === 'function' ? deps.items() : [];
+        const t = childTitle(child, childListed(items, !!h && h.status && h.status !== 'idle'));
+        const key = JSON.stringify(t);
+        if (titleBtn.dataset.child !== key) {
+          if (t.dotName) titleBtn.replaceChildren(el('span', 'cx-head-named', ''));
+          else titleBtn.replaceChildren(el('span', 'cx-head-words', t.words || ''));
+          const named = titleBtn.firstChild;
+          if (t.dotName) named.append(...dotOf(), el('span', 'cx-head-name', t.dotName));
+          if (t.nick) {
+            const nick = el('span', 'cx-head-nick');
+            nick.append(...dotOf(), el('span', 'cx-head-name', t.nick));
+            titleBtn.append(nick);
+          }
+          titleBtn.dataset.child = key;
         }
-        titleBtn.setAttribute('aria-label', child.tip);
-        titleBtn.removeAttribute('aria-haspopup');
+        backBtn.disabled = !child.open;
         return;
       }
       const h = deps.head();
       const title = (h && h.title) || '';
       if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
-      titleBtn.removeAttribute('aria-label');
-      titleBtn.setAttribute('aria-haspopup', 'dialog');
     }
+    /* A sub-agent that takes no message of its own ('readOnly' with `child`) has no message box on Codex's page, and no
+       line saying why; a message another conversation or the user's pen puts in its box is not taken. */
+    let noBox = false;
     window.addEventListener('message', (ev) => {
       const m = ev && ev.data;
-      if (!m || m.type !== 'parent') return;
+      if (!m) return;
+      if (m.type === 'readOnly') {
+        noBox = m.child === true;
+        document.body.classList.toggle('cx-child-ro', noBox);
+        return;
+      }
+      if (m.type !== 'parent') return;
       child = childHead(m);
       document.body.classList.toggle('cx-child-head', !!child);
       paintTitle();
@@ -497,10 +701,10 @@
       if (was) { if (listOpen()) H.close(); return; }
       H.open('top', { recent: true, top: Math.round(bar.getBoundingClientRect().bottom + 2) });
     }
-    titleBtn.addEventListener('click', (e) => {
-      if (!child) { openRecent(e); return; }
+    titleBtn.addEventListener('click', openRecent);
+    backBtn.addEventListener('click', () => {
       closePop(false);
-      if (child.open) api.postMessage({ type: 'openParent' });
+      if (child && child.open) api.postMessage({ type: 'openParent' });
     });
     recentBtn.addEventListener('click', openRecent);
     moreBtn.addEventListener('click', () => {
@@ -581,7 +785,13 @@
     function paint() {
       /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
-      if (ideBtn) ideBtn.removeAttribute('title');
+      /* IDE context too, the same way, so that /ide stays in the slash menu while it is off. */
+      if (ideBtn) {
+        ideBtn.removeAttribute('title');
+        ideBtn.classList.toggle('cx-off', !ideBtn.classList.contains('on'));
+        ideBtn.setAttribute('aria-label', IDE_OFF);
+        ideBtn.removeAttribute('aria-pressed');
+      }
       paintMode();
       paintTitle();
       const h = deps.head();
@@ -654,6 +864,9 @@
     }
     /* A reset under way: once the model is the one reset to, its effort is set too. */
     let pendingReset = null;
+    /* The effort Persistent was picked from, where its button goes back to; whether the box last drawn had Persistent. */
+    let persistentFrom = '';
+    let orbitWas = false;
     function followReset(e) {
       const r = pendingReset;
       if (!r) return;
@@ -672,29 +885,35 @@
       if (picked === null && defaults.set.length) picked = !defaults.set.includes(`${current}:${e.value}`);
       const s = e.given ? { kind: 'model', stops: e.values.map((v) => ({ model: current, effort: v.value, name: effortName(v.value) })), at: Math.max(0, e.values.findIndex((v) => v.value === e.value)) }
         : sliderOf({ set: defaults.set, names: defaults.names, model: current, effort: e.value, picked: picked === true, efforts: e.values.map((v) => v.value) });
-      const n = s.stops.length;
-      const at = s.at;
+      /* Persistent is apart from the track, as on Codex's slider (persistentApart). */
+      const apart = persistentApart(s, e.value);
+      const stops = apart.track;
+      const n = stops.length;
+      const at = apart.at;
+      const all = n + (apart.persistent ? 1 : 0);
+      const max = !apart.on && !!stops[at] && isMax(stops[at].effort);
       const top = el('div', `cx-effort-head${s.kind === 'default' ? ' cx-effort-pair' : ''}`);
       if (s.kind === 'default') {
         const pair = el('span', 'cx-effort-pair-words');
-        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', 'cx-effort-pair-effort', ` ${effortName(e.value)}`));
+        pair.append(el('span', 'cx-effort-pair-model', shortName(defaults.names[current] || current)), el('span', `cx-effort-pair-effort${max ? ' cx-max' : ''}`, ` ${effortName(e.value)}`));
         top.append(pair);
-      } else top.append(el('span', 'cx-effort-name', effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
+      } else top.append(el('span', `cx-effort-name${apart.on ? ' cx-orbit' : max ? ' cx-max' : ''}`, effortName(e.value)), el('span', 'cx-effort-model', modelName || ''));
       const reset = resetButton(e);
       if (reset) top.append(reset);
-      const track = el('div', 'cx-effort-track');
+      const track = el('div', `cx-effort-track${max ? ' max' : ''}`);
       track.setAttribute('role', 'slider');
       track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(n));
-      track.setAttribute('aria-valuenow', String(at + 1));
+      track.setAttribute('aria-valuemax', String(all));
+      const place = apart.on ? all : at + 1;
+      track.setAttribute('aria-valuenow', String(place));
       const said = s.kind === 'default' ? s.stops[at].name : `${modelName ? `${modelName} ` : ''}${effortName(e.value)}`;
-      track.setAttribute('aria-label', `${said}, ${at + 1} of ${n}. Use Left and Right arrow keys to adjust power`);
+      track.setAttribute('aria-label', `${said}, ${place} of ${all}. Use Left and Right arrow keys to adjust power`);
       track.tabIndex = 0;
       const fill = el('span', 'cx-effort-fill');
       fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
       track.append(fill);
-      s.stops.forEach((v, i) => {
-        const b = el('button', `effort-step cx-effort-stop${i === at ? ' current' : ''}`);
+      stops.forEach((v, i) => {
+        const b = el('button', `effort-step cx-effort-stop${i === at && !apart.on ? ' current' : ''}`);
         b.type = 'button';
         b.dataset.effort = v.effort;
         b.dataset.model = v.model;
@@ -709,10 +928,12 @@
         if (stop.model !== current) { goTo(stop.model, stop.effort); return; }
         api.postMessage(e.given ? { type: 'cxChromeEffortPick', value: stop.effort } : { type: 'setOption', id: 'effort', value: stop.effort });
       };
+      /* The arrow keys go along the track, up to its last stop as on Codex's slider; Persistent is picked by its button. */
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
-        pick(s.stops[Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
+        if (apart.on && k.key === 'ArrowRight') return;
+        pick(stops[apart.on ? n - 1 : Math.max(0, Math.min(n - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
       });
       /* The stops are picked here, before the page's own handler, which sets only an effort of the model in use. */
       if (e.given || s.kind === 'default') {
@@ -723,8 +944,41 @@
           pick(s.stops.find((x) => x.model === b.dataset.model && x.effort === b.dataset.effort));
         });
       }
+      /* Persistent's button: a click goes to Persistent, and again back to the effort it came from (persistentBack). */
+      let row = track;
+      if (apart.persistent) {
+        row = el('div', `cx-effort-row${apart.on ? ' orbit' : ''}`);
+        const b = el('button', `cx-effort-persistent${apart.on ? ' current' : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitemcheckbox');
+        b.setAttribute('aria-checked', apart.on ? 'true' : 'false');
+        b.setAttribute('aria-label', effortName('persistent'));
+        b.innerHTML = PERSISTENT_MARK;
+        /* The slider keeps the focus, so that the arrow keys go on along the track once the box is drawn again. */
+        b.addEventListener('click', (c) => {
+          c.stopPropagation();
+          track.focus({ preventScroll: true });
+          if (apart.on) { pick(persistentBack(stops, persistentFrom)); return; }
+          persistentFrom = e.value;
+          pick(apart.persistent);
+        });
+        row.append(track, b);
+        if (apart.on) {
+          const sparks = el('canvas', 'cx-effort-sparks');
+          sparks.setAttribute('aria-hidden', 'true');
+          row.append(sparks);
+          const joined = !orbitWas;
+          setTimeout(() => orbitSparks(sparks, { joined, stops: () => stopPlaces(row) }), 0);
+        }
+      }
+      orbitWas = apart.on;
       box.classList.add('cx-effort');
-      box.replaceChildren(top, track);
+      /* The slider keeps the focus as the box is drawn again after a step, so that the arrow keys go on stepping, as on
+         Codex's slider. */
+      const had = document.activeElement;
+      const focused = !!had && box.contains(had) && (had.classList.contains('cx-effort-track') || had.classList.contains('cx-effort-persistent'));
+      box.replaceChildren(top, row);
+      if (focused) track.focus({ preventScroll: true });
       return true;
     }
     /* Ctrl+Shift+M opens the model popup, as on Codex's page. */
@@ -789,6 +1043,10 @@
         const d = row.querySelector('.menu-desc');
         if (d) d.textContent = compactDescription(share);
       }
+      if (it.name === 'ide') {
+        const d = row.querySelector('.menu-desc');
+        if (d) d.textContent = ideSlashWords(!!ideBtn && ideBtn.classList.contains('on'));
+      }
       if (SUBMENUS[it.name] && it.page) row.append(icon('chevron-right'));
     }
     /* Branch chat and MCP open their own lists over the message box, as the slash menu closes; true when the pick was
@@ -818,6 +1076,10 @@
 
     /* ---- what the host sends ---- */
     function onMessage(m) {
+      /* A page with no message box takes no text for it: the host says why to whoever sent it. */
+      if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
+      if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
+      if (m.type === 'compose' || m.type === 'focus') return;
       if (m.type === 'cxChromeEffort') {
         const e = typeof m.effort === 'string' ? m.effort.slice(0, 40) : '';
         if (e === given) return;
@@ -867,15 +1129,15 @@
     }
 
     return {
-      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick,
+      paint, paintModel, paintEffort, givenEffort, fillCtxBox, ringClick, infoRows, replyRows, replyMenu, slashRow, slashPick, slashTitle,
       placeholder: (o) => placeholderOf(o),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
-      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')),
+      handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
     };
   }
 
-  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead,
-    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, create };
+  return { EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax,
+    placeholderOf, approvalRows, approvalWord, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_OFF, ideSlashWords, MODE_HOVER, MODEL_KEY, modelHover, MODE_ICONS, compactDescription, SUBMENUS, SLASH_TITLES, slashTitle, create };
 }));

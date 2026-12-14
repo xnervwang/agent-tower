@@ -581,6 +581,15 @@ function start(context, log, opts = {}) {
       if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
       try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
     },
+    /* For Agent Tower's own chat pages too: which of the conversations named have a reply nobody has read, as their rows
+       in this window's session list say, the rows it hides included (a subagent's). A frozen array of those session ids,
+       empty without the views; never throws. sessionHistory.onDidChange fires when it may differ. */
+    unreadOf(sourceId, sessionIds) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((x) => typeof x === 'string' && x).slice(0, ARCHIVE_MAX);
+      if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.unreadFor !== 'function') return Object.freeze([]);
+      try { return Object.freeze(views.sessionList.unreadFor(id, ids).slice()); } catch (e) { say(`unread of subagents: ${(e && e.message) || e}`); return Object.freeze([]); }
+    },
     /* For Agent Tower's own chat pages too: Add to Group from a chat page's menu, the group picked from this window's
        session list's groups, or a new one named then (session-list.js addToGroupFrom). Resolves to 'done', 'cancelled',
        'archived', 'refused', 'full', 'gone' or 'failed'; never rejects. */

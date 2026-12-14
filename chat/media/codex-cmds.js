@@ -16,6 +16,9 @@
  *   Sleeping  while a turn runs in Persistent mode (the effort `persistent`) and its last item is a sleep Codex has not
  *             woken from, the status line over the box says "Sleeping" and the time left, and the box says that a
  *             message wakes Codex up
+ *   place     where the page is, as the host says it ('codexPlace'): body[data-cx-place] is 'tab' or 'sidebar', for
+ *             the page's background, which is the editor's in a tab and the side bar's in the sidebar, as on Codex's
+ *             own page (codex-chrome.css)
  *
  * The page loads it as window.CodexCmds; chat.js creates it for a Codex page only.
  */
@@ -47,6 +50,9 @@
     if (behavior === 'enter') return { hint: 'Enter to send, Shift+Enter for a new line', button: 'Send (Enter)' };
     return null;
   }
+
+  /* Where the page is, from the host's 'codexPlace': 'sidebar' or else 'tab'. */
+  const placeOf = (where) => (where === 'sidebar' ? 'sidebar' : 'tab');
 
   /* The milliseconds of a sleep item's input, which the view model keeps as JSON text. */
   function durationOf(input) {
@@ -96,9 +102,10 @@
     const sleepNow = () => sleepOf(deps.entries(), { busy: deps.busy(), effort: deps.effort() });
     post({ type: 'codexCmdsReady' });
     return {
-      handles: (type) => type === 'codexEnter',
+      handles: (type) => type === 'codexEnter' || type === 'codexPlace',
       onMessage(m) {
         if (m && m.type === 'codexEnter') { behavior = BEHAVIORS.includes(m.behavior) ? m.behavior : ''; if (deps.repaint) deps.repaint(); }
+        if (m && m.type === 'codexPlace' && typeof document === 'object' && document && document.body) document.body.dataset.cxPlace = placeOf(m.where);
       },
       sendCtrl: (base, text) => sendsWithCtrl(behavior, text, base),
       reverseShift: (base) => reverseWithShift(behavior, base),
@@ -119,5 +126,5 @@
     };
   }
 
-  return { create, sendsWithCtrl, reverseWithShift, sendKeyWords, sleepOf, sleepWords, durationOf, BEHAVIORS, WAKE_PLACEHOLDER };
+  return { create, sendsWithCtrl, reverseWithShift, sendKeyWords, sleepOf, sleepWords, durationOf, placeOf, BEHAVIORS, WAKE_PLACEHOLDER };
 }));

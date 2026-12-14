@@ -106,8 +106,9 @@ function writeJson(file, body) {
  *   dir()        the plans folder
  *   ids()        the conversations open in this window
  *   title(id)    its title now, or ''
- *   sourceOf(id) optional: the source a conversation open here belongs to in Agent Tower, for supervisorsOf(): a Claude
- *                Code or Codex conversation's is that agent's; without it, or for an OpenCode one, this extension's
+ *   sourceOf(id) optional: the source a conversation open here belongs to in Agent Tower, for supervisorsOf() and its
+ *                <id>.steward.json: a Claude Code or Codex conversation's is that agent's; without it, or for an OpenCode
+ *                one, this extension's
  *   log(line)    optional
  *   now()        optional
  *   watch        optional: fs.watch's stand-in
@@ -134,17 +135,23 @@ function createStewards(deps) {
 
   const openIds = () => { try { return new Set(deps.ids()); } catch (_) { return new Set(); } };
   const has = (feature, method) => Array.isArray(core.features) && core.features.includes(feature) && typeof core[method] === 'function';
+  /* The source Agent Tower lists conversation `id` under: its agent's for a Claude Code or Codex one, else this extension's. */
+  const sourceFor = (id) => {
+    let source = '';
+    try { source = typeof deps.sourceOf === 'function' ? String(deps.sourceOf(id) || '') : ''; } catch (_) { source = ''; }
+    return source || ownId.current();
+  };
 
   /*
    * { lead, watched }: the lead of `id`, or null, and whether any supervisor looks after it. The lead is the entry
    * stewardsOf() marks when Agent Tower lists 'stewardLead', failing that stewardOf()'s answer, and with no stewardOf() at
-   * all the first entry.
+   * all the first entry. Agent Tower is asked under the conversation's own source (sourceFor).
    */
   function ask(id) {
     let list = [];
     if (has('stewardList', 'stewardsOf')) {
       try {
-        const got = core.stewardsOf(ownId.current(), id);
+        const got = core.stewardsOf(sourceFor(id), id);
         list = Array.isArray(got) ? got.slice(0, MAX_LISTED).filter(usable) : [];
       } catch (e) { log(`stewardsOf ${id}: ${(e && e.message) || e}`); }
     }
@@ -152,7 +159,7 @@ function createStewards(deps) {
     if (marked) return { lead: leadOf(marked), watched: true };
     if (has('stewards', 'stewardOf')) {
       let s = null;
-      try { s = core.stewardOf(ownId.current(), id); } catch (e) { log(`stewardOf ${id}: ${(e && e.message) || e}`); }
+      try { s = core.stewardOf(sourceFor(id), id); } catch (e) { log(`stewardOf ${id}: ${(e && e.message) || e}`); }
       if (usable(s)) {
         const listed = list.find((e) => same(e, s));
         return { lead: leadOf(s, listed ? listed.title : '', listed ? listed.open : true), watched: true };
@@ -301,9 +308,7 @@ function createStewards(deps) {
     /* everyone(id) as `<sourceId>:<sessionId>` keys; none before attach(). */
     supervisorsOf(id) {
       if (!core || gone || typeof id !== 'string' || !id) return [];
-      let source = '';
-      try { source = typeof deps.sourceOf === 'function' ? String(deps.sourceOf(id) || '') : ''; } catch (_) { source = ''; }
-      return everyone(id, source || ownId.current()).map((s) => `${s.sourceId}:${s.sessionId}`);
+      return everyone(id, sourceFor(id)).map((s) => `${s.sourceId}:${s.sessionId}`);
     },
     onDidChange(fn) { moved.add(fn); return { dispose: () => moved.delete(fn) }; },
     /* Call when the conversations open here change. */

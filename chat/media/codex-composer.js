@@ -179,6 +179,11 @@
 
   /* Whether the Share feedback dialog can be sent: a kind picked and the required details given. */
   const feedbackReady = (kind, reason) => !!kind && !!String(reason || '').trim();
+  /* The Share feedback dialog's words, as Codex's has them in VS Code on a conversation's page and on its home page
+     (codex-home.js), and the page its Learn more opens. */
+  const FEEDBACK_WORDS = Object.freeze({ title: 'Share feedback', details: 'Share details (required)', logs: 'Include ChatGPT diagnostic logs',
+    fine: 'Your feedback can be used to improve ChatGPT.', learn: 'Learn more', submit: 'Submit', close: 'Close dialog' });
+  const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 
   /* The conversation's options with Codex's persistent effort named as its composer names it. */
   function namedOptions(options) {
@@ -850,48 +855,48 @@
     }
     function openFeedback(m) {
       if (dialog) closeFeedback();
+      const W = FEEDBACK_WORDS;
       const kinds = (Array.isArray(m.kinds) ? m.kinds : []).filter((k) => k && k.id && k.label);
       const cover = el('div', 'cx-cover');
-      const box = el('div', 'cx-dialog');
+      const box = el('div', 'cx-dialog cx-feedback');
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
-      box.setAttribute('aria-label', 'Share feedback');
+      box.setAttribute('aria-label', W.title);
       const head = el('div', 'cx-dialog-head');
       const x = el('button', 'cx-icon-btn');
       x.type = 'button';
-      x.title = 'Close';
-      x.setAttribute('aria-label', 'Close');
+      x.title = W.close;
+      x.setAttribute('aria-label', W.close);
       x.append(icon('close'));
-      head.append(el('span', 'cx-dialog-title', 'Share feedback'), x);
+      head.append(el('span', 'cx-dialog-title', W.title), x);
       const chips = el('div', 'cx-chips');
       chips.setAttribute('role', 'radiogroup');
       chips.setAttribute('aria-label', 'Kind of feedback');
       const text = el('textarea', 'cx-details');
-      text.placeholder = 'Share details (required)';
+      text.placeholder = W.details;
+      text.setAttribute('aria-label', W.details);
       text.rows = 5;
       const logs = el('label', 'cx-check');
       const tick = el('input');
       tick.type = 'checkbox';
       tick.checked = true;
-      logs.append(tick, el('span', '', 'Include Codex diagnostic logs'));
-      const fine = el('div', 'cx-fine', 'Codex sends your feedback to OpenAI with this conversation. Your feedback can be used to improve Codex.');
+      logs.append(tick, el('span', '', W.logs));
+      const fine = el('div', 'cx-fine', `${W.fine} `);
+      const learn = el('button', 'cx-learn', W.learn);
+      learn.type = 'button';
+      learn.addEventListener('click', () => api.postMessage({ type: 'codexOpenUrl', url: FEEDBACK_LEARN }));
+      fine.append(learn, '.');
       const error = el('div', 'cx-dialog-error');
       const foot = el('div', 'cx-dialog-foot');
-      const save = el('button', 'secondary', 'Save locally…');
-      save.type = 'button';
-      save.hidden = m.canSave !== true;
-      save.title = 'Keep the same report in a ZIP file on this machine; nothing is sent';
-      const submit = el('button', 'primary', 'Submit');
+      const submit = el('button', 'primary', W.submit);
       submit.type = 'button';
-      foot.append(save, submit);
+      foot.append(submit);
       box.append(head, chips, text, logs, el('div', 'cx-rule'), fine, error, foot);
       cover.append(box);
       document.body.append(cover);
       dialog = { cover, kind: '', busy: false };
       const paint = () => {
-        const ready = feedbackReady(dialog.kind, text.value);
-        submit.disabled = dialog.busy || !ready;
-        save.disabled = dialog.busy || !ready;
+        submit.disabled = dialog.busy || !feedbackReady(dialog.kind, text.value);
         for (const c of chips.children) {
           const on = c.dataset.kind === dialog.kind;
           c.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -916,7 +921,6 @@
         api.postMessage({ type: 'codexFeedback', action, classification: dialog.kind, reason: text.value, includeLogs: tick.checked });
       };
       submit.addEventListener('click', () => go('send'));
-      save.addEventListener('click', () => go('save'));
       x.addEventListener('click', closeFeedback);
       text.addEventListener('input', paint);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover && !dialog.busy) closeFeedback(); });
@@ -1024,6 +1028,6 @@
     return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, tokenOf, namedOptions,
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
 }));

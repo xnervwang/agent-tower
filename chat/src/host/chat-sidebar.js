@@ -24,10 +24,13 @@
  * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box, drawn by
  * media/codex-home.js, which the page embeds with codex-composer.js and codex-chrome.js: a settings button at the top
  * (Codex settings, Keyboard shortcuts), and under the box "+" and "@" (Files and folders, Goal, Plan mode, Codex's
- * plugins, the folder's files), the approval mode with Codex's question and Learn more, the model and effort with
- * Codex's effort box, and IDE context. The files picked show over the box, each with a button that takes it out, and
- * go with the message together with the rest (deps.start); the page's asks for plugins and files, and IDE context
- * turned on or off, go to deps.ask. Its centre stays empty: the page draws no Codex mark.
+ * plugins, the folder's files), "/" (Feedback, Goal, IDE context, Init, MCP, Plan mode, Status), the approval mode with
+ * Codex's question and Learn more, the information and chime buttons a conversation's page has, the model and effort
+ * with Codex's effort box, and IDE context while it is on, each button 28px and round as in Codex's composer. The files
+ * picked show over the box, each with a button that takes it out, and go with the message together with the rest
+ * (deps.start); the page's asks for plugins and files, IDE context turned on or off, the chimes muted or not, a value of
+ * its information copied, and the slash menu's Feedback, Init, MCP and Status, go to deps.ask, Init with what the page
+ * picked. Its centre stays empty: the page draws no Codex mark.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -53,12 +56,13 @@ const HINT = 'Or right-click a conversation in the Conversations sidebar and cho
 const SETTINGS = 'Settings';
 const ADD = 'Add files and more';
 const CLEAR_GOAL = 'Clear goal';
+const INFO = 'About this conversation';
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['codex-composer.js', 'codex-chrome.js', 'codex-home.js'].map((f) => {
+    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'codex-home.js'].map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
@@ -66,6 +70,10 @@ const embeddedScripts = () => {
 };
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
+/* The home page's asks that go to deps.ask. */
+const ASKS = Object.freeze(['homePlugins', 'homeFiles', 'homeIde', 'homeSound', 'homeCopy', 'homeFeedback', 'homeMcp', 'homeStatus', 'homeInit']);
+/* The Learn more of Codex's Share feedback dialog: how OpenAI uses the feedback it gets. */
+const FEEDBACK_LEARN = 'https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance';
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
 
@@ -90,6 +98,15 @@ const ICONS = Object.freeze({
   gear: stroke('M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4'),
   gauge: stroke('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.8-3.8M4.2 9.8h.1M8 5.8v.1M11.8 9.8h.1'),
   code: stroke('M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5'),
+  /* The slash menu's rows Codex's home page adds, and the notes' and the dialog's marks. */
+  feedback: stroke('M3 2.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7l-3 2.5v-2.5H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM5 6h6M5 8.5h4'),
+  doc: stroke('M4 1.5h5l3 3v10H4zM9 1.5v3h3M6 8h4M6 10.5h4'),
+  server: stroke('M2.5 3h11v4h-11zM2.5 9h11v4h-11zM5 5h.1M5 11h.1'),
+  status: stroke('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2-4'),
+  info: stroke('M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM8 7.5v4M8 5h.1'),
+  close: stroke('M4 4l8 8M12 4l-8 8'),
+  plus: stroke('M8 4v8M4 8h8'),
+  check: stroke('M3.5 8.5l3 3 6-7'),
 });
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. */
@@ -124,8 +141,12 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-icon:hover, .home-tool:hover { background: var(--vscode-toolbar-hoverBackground); }
 .home-icon[hidden], #homeTools[hidden], #homeChips[hidden] { display: none; }
 #home.codex #homeInput { padding-bottom: 40px; }
-#homeTools { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; }
-.home-tool { height: 26px; min-width: 26px; border: none; border-radius: 4px; padding: 0 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-descriptionForeground); font: inherit; }
+/* The toolbar's buttons as Codex's composer has them: 28px high and round, side by side with no room between them, their
+   words in 12px. */
+#homeTools { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 0; align-items: center; }
+.home-tool { height: 28px; min-width: 28px; border: 1px solid transparent; border-radius: 9999px; padding: 0 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-descriptionForeground); font: inherit; font-size: 12px; line-height: 18px; box-sizing: border-box; }
+#homeAdd, #homeGoal { width: 28px; padding: 0; }
+#homeModel, #homeIde { padding: 0 8px; }
 .home-tool.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 #homeChips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 8px 0; }
 .home-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; padding: 1px 2px 1px 6px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
@@ -140,34 +161,62 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-item .home-words { flex: 1 1 auto; display: flex; flex-direction: column; }
 .home-item .home-desc { color: var(--vscode-descriptionForeground); font-size: 0.92em; }
 .home-item .home-check { flex: 0 0 auto; width: 14px; }
-#home.codex #homeInput { padding-bottom: 4px; }
-#home.codex #homeTools { position: static; flex-wrap: wrap; padding: 0 44px 8px 8px; }
+/* Codex's message box from top to bottom as Codex's composer: 14px over the first line, two lines of 20px, 8px to the
+   toolbar, 8px under it, the 1px border inside those; 16px from the foot of the page. */
+#home.codex #homeInput { padding: 13px 44px 8px 11px; line-height: 20px; min-height: 61px; height: 61px; }
+/* Codex's message box keeps 8px from the sides of the sidebar, where the conversations over it keep 12px: the room its
+   toolbar has for the words of the model and IDE context is then Codex's. */
+#home.codex { margin: 0 -4px 4px; }
+#home.codex #homeTools { position: static; flex-wrap: wrap; padding: 0 43px 7px 7px; }
+#home.codex #start { bottom: 7px; }
 .home-tools-gap { flex: 1 1 auto; }
-#homeGoal[hidden], #homeModel[hidden], #homeIde[hidden], .home-fit[hidden] { display: none; }
+#homeGoal[hidden], #homeModel[hidden], #homeIde[hidden], #homeInfo[hidden], #homeSound[hidden], #homeInfoBox[hidden], .home-fit[hidden] { display: none; }
+/* The information and chime buttons, as a conversation's page draws them, and the information box over the message box. */
+#homeInfo, #homeSound { flex: 0 0 auto; width: 28px; padding: 0; font-size: 14px; }
+/* The two stay 5px apart in the toolbar's row too, as on their own line. */
+#homeTools #homeSound { margin-left: 5px; }
+#homeSound.muted { opacity: 0.45; text-decoration: line-through; }
+/* Where the toolbar's row has no room for them, the two buttons are on a line of their own under it, as Codex's composer
+   puts the controls added to it, and the send button stays on the row. */
+#homeToolsLine { display: flex; gap: 5px; align-items: center; padding: 0 7px 7px; }
+#homeToolsLine[hidden] { display: none; }
+#home.codex.home-two-lines #homeTools { padding-bottom: 0; }
+#home.codex.home-two-lines #start { bottom: 35px; }
+#homeInfoBox { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 6px; background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
+.home-info-row { display: flex; gap: 8px; text-align: left; border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.home-info-row:hover { background: var(--vscode-list-hoverBackground); }
+.home-info-row.copied { border-color: var(--vscode-focusBorder); }
+.home-info-label { flex: none; width: 6em; color: var(--vscode-descriptionForeground); }
+.home-info-value { min-width: 0; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family, monospace); font-size: 0.92em; }
+.home-info-all { align-self: flex-end; margin-top: 4px; border: none; border-radius: 2px; padding: 2px 8px; font: inherit; cursor: pointer; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
 /* As Codex's composer: the model and IDE context each in a box that keeps the room its words need while the row has it,
    and gives it up once it has not, when the button shows only its icon (its 1px slot then has none of its own); the
-   approval mode only its icon while the page is no wider than 494px, where Codex's composer footer is 440px. */
+   approval mode only its icon while the page is no wider than 472px, where the footer of Codex's home page composer is
+   440px. */
 #home.codex #homeTools { flex-wrap: nowrap; }
 .home-tool .home-ico { display: none; }
 .home-ico { width: 16px; justify-content: center; }
+/* IDE context has its icon before its words too, as Codex's composer draws it, and its hidden copy keeps room for both. */
+#homeIde .home-ico { display: inline-flex; margin-right: 4px; }
+#homeIdeFit .home-fit-size { padding-left: 29px; }
 .home-words { white-space: nowrap; }
-.home-fit { position: relative; display: flex; flex-direction: row-reverse; align-items: center; min-width: 26px; flex: 1 1 fit-content; }
+.home-fit { position: relative; display: flex; flex-direction: row-reverse; align-items: center; min-width: 28px; flex: 1 1 fit-content; }
 .home-fit.home-fit-natural { flex: 0 1 auto; }
-.home-fit-slot { container: home-fit / inline-size; height: 26px; width: 1px; min-width: 0; flex: 1 1 auto; }
+.home-fit-slot { container: home-fit / inline-size; height: 28px; width: 1px; min-width: 0; flex: 1 1 auto; }
 .home-fit-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
 .home-fit-in > * { pointer-events: auto; flex-shrink: 0; }
-.home-fit-size { visibility: hidden; max-width: 100%; flex-shrink: 0; overflow: hidden; white-space: nowrap; padding: 0 6px; }
+.home-fit-size { visibility: hidden; max-width: 100%; flex-shrink: 0; overflow: hidden; white-space: nowrap; padding: 0 9px; font-size: 12px; line-height: 18px; }
 @container home-fit (width < 1px) {
   .home-tool .home-words { display: none; }
   .home-tool .home-ico { display: inline-flex; }
-  .home-tool { width: 26px; padding: 0; }
+  .home-tool { width: 28px; padding: 0; }
+  #homeIde .home-ico { margin-right: 0; }
 }
-@media (max-width: 494px) {
+@media (max-width: 472px) {
   #homeMode .home-ico { display: inline-flex; }
   #homeMode .home-words { display: none; }
-  #homeMode { width: 26px; padding: 0; }
+  #homeMode { flex: none; width: 30px; padding: 0 6px; }
 }
-#homeIde.on { color: var(--vscode-textLink-foreground); }
 .home-glyph { flex: 0 0 auto; display: inline-flex; width: 16px; justify-content: center; padding-top: 1px; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
 .home-pop.home-menu { width: calc(100vw - 24px); max-width: 420px; max-height: 60vh; overflow-y: auto; }
 .home-group { padding: 6px 8px 2px; color: var(--vscode-descriptionForeground); font-size: 0.92em; }
@@ -177,7 +226,7 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-hint-row { color: var(--vscode-descriptionForeground); }
 .home-pop.home-model { width: 240px; padding: 10px 12px; }
 .home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
-.home-effort-name { font-weight: 600; }
+.home-effort-name { font-weight: 400; }
 .home-effort-model { border: none; background: none; padding: 0; font: inherit; font-size: 0.9em; color: var(--vscode-descriptionForeground); cursor: pointer; }
 .home-effort-pair .home-effort-model { font-size: 1em; color: var(--vscode-foreground); min-height: 20px; }
 .home-pair-effort { color: var(--vscode-descriptionForeground); }
@@ -190,18 +239,91 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-model-list { margin-top: 10px; max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--vscode-widget-border, transparent); padding-top: 4px; }
 .home-tip { position: fixed; z-index: 11; max-width: 260px; padding: 4px 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)); }
 .home-tip-sub { color: var(--vscode-descriptionForeground); }
+#home.codex #start { right: 7px; }
+/* The slash menu's arrow on MCP, and MCP's list: each server by name, on or off, and how it signs in, none to pick. */
+.home-sub { flex: 0 0 auto; margin-left: auto; padding-left: 6px; color: var(--vscode-descriptionForeground); }
+.home-pop.home-mcp { padding: 6px 4px; border-radius: 16px; background: var(--vscode-input-background, var(--vscode-editorWidget-background)); }
+.home-mcp-row { padding: 4px 8px; color: var(--vscode-descriptionForeground); opacity: 0.7; cursor: default; }
+.home-mcp-line { display: flex; gap: 6px; align-items: baseline; min-width: 0; white-space: nowrap; }
+.home-mcp-name { color: var(--vscode-foreground); overflow: hidden; text-overflow: ellipsis; }
+.home-mcp-auth { font-size: 11px; }
+/* Status's box over the message box, as Codex's /status draws it there: its rows in the editor's font, one under the
+   other, its foot on the message box's edge. */
+.home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
+.home-status-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--vscode-descriptionForeground); }
+.home-status-close { border: none; background: none; padding: 0; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.home-status-close:hover { color: var(--vscode-foreground); }
+.home-status-rows { display: grid; grid-template-columns: 1fr; row-gap: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.6; }
+.home-status-label { color: var(--vscode-descriptionForeground); }
+.home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.home-status-section { font-weight: 600; }
+/* The Share feedback dialog, over the page, as Codex's home page draws it. */
+.home-cover { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgb(0 0 0 / 0.25); }
+.home-dialog { box-sizing: border-box; width: 100%; max-width: 420px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 20px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 20px; background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-input-background)) 90%, transparent); color: var(--vscode-foreground); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+.home-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.home-dialog-title { font-size: 15px; font-weight: 600; }
+.home-dialog-x { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; padding: 0; }
+.home-dialog-x:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.home-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.home-kind { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px 5px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); border-radius: 9999px; background: none; color: var(--vscode-foreground); font: inherit; cursor: pointer; }
+.home-kind:hover { background: var(--vscode-toolbar-hoverBackground); }
+.home-kind.on { border-color: transparent; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.home-kind .home-glyph { color: inherit; padding-top: 0; }
+.home-details { display: block; box-sizing: border-box; width: 100%; min-height: 104px; resize: vertical; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent); border-radius: 10px; background: transparent; color: var(--vscode-input-foreground, var(--vscode-foreground)); font: inherit; font-size: 12px; outline: none; }
+.home-details:focus { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
+.home-details::placeholder { color: var(--vscode-input-placeholderForeground); }
+.home-logs { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0; color: var(--vscode-descriptionForeground); font-size: 14px; cursor: pointer; }
+.home-logs input { margin: 3px 0 0; accent-color: var(--vscode-button-background); }
+.home-rule { height: 1px; margin-bottom: 14px; background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
+.home-fine { color: var(--vscode-descriptionForeground); font-size: 12px; line-height: 1.45; }
+.home-learn { border: none; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.home-dialog-error { color: var(--vscode-errorForeground); font-size: 12px; margin-top: 8px; }
+.home-dialog-error:empty { display: none; }
+.home-dialog-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+.home-submit { height: 28px; padding: 0 16px; border: none; border-radius: 9999px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font: inherit; font-size: 12px; cursor: pointer; }
+.home-submit:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+.home-submit:disabled { opacity: 0.5; cursor: default; }
+/* A note at the top of the page, as Codex's home page gives one. */
+.home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
+.home-toast .home-glyph { padding-top: 2px; color: var(--vscode-descriptionForeground); }
+.home-toast-text { flex: 1 1 auto; min-width: 0; line-height: 1.6; }
+.home-toast-x { flex: 0 0 auto; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 4px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; padding: 0; }
+/* Persistent apart from the track, as on Codex's slider: a round button 8px after it, with Codex's infinity mark; while
+   it is the effort, the track and the button are one band in Persistent's colours, each stop a faint dot, and the
+   effort's name in its colour. */
+/* Codex's colours for Ultra and Persistent, from the theme's chart purple and blue as Codex derives them (the same as a
+   conversation's page, media/codex-chrome.css). */
+:root { --home-chart-purple: var(--vscode-charts-purple, #b180d7); --home-chart-blue: var(--vscode-charts-blue, #59a4f9);
+  --home-purple-deep: color-mix(in srgb, var(--home-chart-purple) 36%, black); --home-persistent: color-mix(in srgb, var(--home-chart-purple) 52%, black);
+  --home-persistent-text: color-mix(in srgb, var(--home-chart-purple) 50%, white); }
+body.vscode-light, body.vscode-high-contrast-light { --home-persistent-text: var(--home-persistent); }
+.home-effort-name.home-max { color: var(--home-chart-purple); }
+.home-effort-track.max .home-effort-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--home-chart-blue) 60%, var(--home-chart-purple)), var(--home-chart-purple) 55%, color-mix(in srgb, var(--home-chart-purple) 72%, var(--home-chart-blue))); }
+.home-effort-track.max .home-effort-stop:not(.current) { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+.home-effort-row { display: flex; align-items: center; gap: 8px; }
+/* The band's lights are laid over it. */
+.home-effort-row { position: relative; }
+.home-effort-row .home-effort-track { flex: 1 1 auto; margin-right: 0; }
+.home-effort-persistent { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid rgb(204 204 204 / 0.12); border-radius: 50%; background: #fff; color: rgb(0 0 0 / 0.6); cursor: pointer; box-sizing: border-box; }
+.home-effort-persistent.current { border-color: transparent; color: var(--home-persistent); }
+.home-effort-row.orbit { border-radius: 14px; background: linear-gradient(90deg, var(--home-purple-deep) 0% 20%, var(--home-persistent) 43%, var(--home-purple-deep) 65% 84%, var(--home-persistent) 100%); }
+.home-effort-row.orbit .home-effort-track { background: transparent; }
+.home-effort-row.orbit .home-effort-fill { display: none; }
+.home-effort-row.orbit .home-effort-stop { width: 4px; height: 4px; background: rgb(255 255 255 / 0.3); opacity: 1; }
+.home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }
+.home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
 <body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeGoal" class="home-tool" type="button" title="${esc(CLEAR_GOAL)}" aria-label="${esc(CLEAR_GOAL)}" hidden>${ICONS.target}</button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
+<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" title="${esc(CLEAR_GOAL)}" aria-label="${esc(CLEAR_GOAL)}" hidden>${ICONS.target}</button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
 /* Codex's part of the page (media/codex-home.js): what it picked goes with the message. */
-const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, icons: ${JSON.stringify(ICONS)} }) : null;
+const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit }) : null;
 const go = () => { vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}) }); box.value = ''; };
 window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
@@ -280,9 +402,11 @@ function viewPanel(vscode, view, show) {
  *                   the files picked for it, the model ('codex/…', one the page was told of) and effort it runs,
  *                   whether IDE context goes with the message, and the plugins named in it
  *   history         optional: the history list for the home page, { parts(webview), attach(webview, { always }) }
- *   home()          optional: a Promise of what Codex's home page draws, { modes, mode, title, learn, model?, ide? },
- *                   while Codex is the agent of new conversations, else of null (src/host/codex-cmds.js home())
- *   ask(m)          optional: a Promise of the answer to the home page's homePlugins, homeFiles or homeIde, or of null
+ *   home()          optional: a Promise of what Codex's home page draws, { modes, mode, title, learn, model?, ide?,
+ *                   tools?, init? }, while Codex is the agent of new conversations, else of null (src/host/codex-cmds.js
+ *                   home()); `init` true where the slash menu offers Init
+ *   ask(m)          optional: a Promise of the answer to the home page's homePlugins, homeFiles, homeIde, homeSound,
+ *                   homeCopy, homeFeedback, homeMcp, homeStatus or homeInit, or of null
  *                   (src/host/codex-cmds.js homeAsk())
  *   log(line)       optional
  */
@@ -326,26 +450,32 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
     view.webview.html = emptyPage(undefined, extra);
     const w = view.webview;
+    /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
+    const picked = (m) => {
+      const models = homeInfo && homeInfo.model && Array.isArray(homeInfo.model.models) ? homeInfo.model.models : [];
+      const model = homeInfo && typeof m.model === 'string' && models.some((x) => x && x.id === m.model) ? m.model : '';
+      return homeInfo ? {
+        ...(typeof m.mode === 'string' && homeInfo.modes.some((x) => x.value === m.mode) ? { mode: m.mode } : {}),
+        ...(m.plan === true ? { plan: true } : {}),
+        ...(m.goal === true ? { goal: true } : {}),
+        ...(Array.isArray(m.files) ? { files: m.files.filter((f) => typeof f === 'string' && path.isAbsolute(f)).slice(0, MAX_PICKED) } : {}),
+        ...(model ? { model, ...(typeof m.effort === 'string' && /^[a-z]{1,20}$/.test(m.effort) ? { effort: m.effort } : {}) } : {}),
+        ...(typeof m.ide === 'boolean' ? { ide: m.ide } : {}),
+        ...(Array.isArray(m.mentions) ? { mentions: m.mentions.slice(0, MAX_PICKED) } : {}),
+      } : {};
+    };
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
       if (m.type === 'start') {
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
-        /* What Codex's home page picked: only while it is Codex's, and only files that are absolute paths. */
-        const models = homeInfo && homeInfo.model && Array.isArray(homeInfo.model.models) ? homeInfo.model.models : [];
-        const model = homeInfo && typeof m.model === 'string' && models.some((x) => x && x.id === m.model) ? m.model : '';
-        const codex = homeInfo ? {
-          ...(typeof m.mode === 'string' && homeInfo.modes.some((x) => x.value === m.mode) ? { mode: m.mode } : {}),
-          ...(m.plan === true ? { plan: true } : {}),
-          ...(m.goal === true ? { goal: true } : {}),
-          ...(Array.isArray(m.files) ? { files: m.files.filter((f) => typeof f === 'string' && path.isAbsolute(f)).slice(0, MAX_PICKED) } : {}),
-          ...(model ? { model, ...(typeof m.effort === 'string' && /^[a-z]{1,20}$/.test(m.effort) ? { effort: m.effort } : {}) } : {}),
-          ...(typeof m.ide === 'boolean' ? { ide: m.ide } : {}),
-          ...(Array.isArray(m.mentions) ? { mentions: m.mentions.slice(0, MAX_PICKED) } : {}),
-        } : {};
+        const codex = picked(m);
         Promise.resolve().then(() => start({ text, ...codex })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
       } else if (m.type === 'homePick') pickFiles(w);
-      else if ((m.type === 'homePlugins' || m.type === 'homeFiles' || m.type === 'homeIde') && homeInfo && typeof ask === 'function') {
-        Promise.resolve().then(() => ask(m)).then((r) => {
+      else if (ASKS.includes(m.type) && homeInfo && typeof ask === 'function') {
+        /* Init takes what the page picked, as a message does; the Share feedback report only its own fields. */
+        const asked = m.type === 'homeInit' ? { type: 'homeInit', ...picked(m) }
+          : m.type === 'homeFeedback' ? { type: 'homeFeedback', ...(m.open === true ? { open: true } : { classification: m.classification, reason: m.reason, includeLogs: m.includeLogs === true }) } : m;
+        Promise.resolve().then(() => ask(asked)).then((r) => {
           if (r && view && view.webview === w && !holder) return w.postMessage(r);
           return null;
         }).catch((e) => log(`the home page's ${m.type}: ${(e && e.message) || e}`));
@@ -353,8 +483,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
-      } else if (m.type === 'homeLearn' && homeInfo && /^https:\/\/\S+$/.test(homeInfo.learn || '') && vscode.env && vscode.Uri) {
-        Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(homeInfo.learn))).catch((e) => log(`opening ${homeInfo.learn}: ${(e && e.message) || e}`));
+      } else if (m.type === 'homeLearn' && homeInfo && vscode.env && vscode.Uri) {
+        /* The approval mode menu's Learn more, or the Share feedback dialog's. */
+        const url = m.what === 'feedback' ? FEEDBACK_LEARN : homeInfo.learn;
+        if (/^https:\/\/\S+$/.test(url || '')) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch((e) => log(`opening ${url}: ${(e && e.message) || e}`));
       }
     });
     /* The home page lists the conversations active last whether or not the history list is open over it. */
@@ -372,7 +504,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
       Promise.resolve(w.postMessage(homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
-        ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}) }
+        ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
+        ...(homeInfo.init === true ? { init: true } : {}) }
         : { type: 'homeCodex', on: false })).catch(() => {});
     });
   }
@@ -486,7 +619,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       return true;
     },
     /* Posts `msg` to Codex's home page while the view shows it, as IDE context turned on another chat page
-       ({ type: 'homeIdeState', on }); false when it does not. */
+       ({ type: 'homeIdeState', on }) or the chimes muted there ({ type: 'homeTools', info, sound }); false when it
+       does not. */
     tellHomePage(msg) {
       if (!view || holder || !homeInfo || !msg || typeof msg.type !== 'string') return false;
       Promise.resolve(view.webview.postMessage(msg)).catch(() => {});

@@ -124,7 +124,7 @@ test("the plan bar gets VS Code's display language when it is Chinese, and 'zh' 
 });
 
 test("the badge shows the supervisor's title as written, and a plain label for a supervisor with no title", () => {
-  assert.deepEqual(P.badgeWords('zh', '构建主管'), { full: '主管「构建主管」的指示', short: '构建主管', open: '打开主管 ↗',
+  assert.deepEqual(P.badgeWords('zh', '构建主管'), { full: '主管「构建主管」的指示', short: '构建主管', open: '打开主管对话 ↗',
     tip: '主管「构建主管」给这个对话的指示，点击打开主管对话' });
   const en = P.badgeWords('en', 'Fleet lead');
   assert.equal(en.full, 'Instruction from supervisor Fleet lead');
@@ -213,4 +213,12 @@ test("a click on the badge opens the supervisor's conversation, and an error say
     const said = lost.vscode.rec.errors.join('\n');
     assert.match(said, /supervisor's conversation "Fleet lead" \(5b1f0c2e-7d3a-4e8b-9c41-2a6d8e0f1b73\) was not found/);
   } finally { lost.chat.dispose(); }
+});
+
+test("a supervisor's message has its time, its badge and Open the supervisor on one line, the badge cut short where it must", () => {
+  const CSS = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /\.msg\.user\.supervisor \.meta \{\n\s*float: none;\n\s*display: flex;\n\s*flex-wrap: nowrap;/);
+  assert.match(CSS, /\.msg\.user\.supervisor \.meta > \.sup-from \{\n\s*flex: 0 1 auto;/);
+  assert.match(CSS, /\.sup-from \{\n\s*display: inline-flex;\n\s*flex-wrap: nowrap;/);
+  assert.match(CSS, /\.sup-badge \{\n\s*flex: 0 1 auto;/);
 });

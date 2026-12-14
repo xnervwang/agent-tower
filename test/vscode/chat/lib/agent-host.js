@@ -12,10 +12,13 @@
  * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
- * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host; the setting goes back
- * off.
+ * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
+ * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
+ * starts it. A third window, Agent Tower installed into it after the other two and so of a build of its own, has the
+ * host hand over to that build, and this window, reloaded since, leaves the host there. The setting goes back off.
  */
 const cp = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -38,12 +41,21 @@ function hostProcesses(base) {
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
 
-/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front } */
+/* The build a host process runs, read from the copy its main.js is in (src/agent-host/install.js): { build, installed },
+   `installed` the install stamp in the copy's manifest. */
+function copyOf(proc) {
+  const m = /([^\s"]*[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12}))[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : '');
+  if (!m) return { build: '', installed: 0 };
+  return { build: m[2], installed: require(path.join(ROOT, 'src', 'build-order.js')).buildOrder(m[1]).installed };
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front, second? } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatUris, front, second } = t;
   const { setting } = require('./window').helpers(call);
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
   const base = path.join(home, '.agent-tower');
   const d = dirs(base);
   const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
@@ -51,7 +63,9 @@ async function run(t) {
   const pageOf = async (id) => {
     await until(async () => ((await chatUris()) || []).includes(`agenttowerchat-session:/${id}`) || null, 30000);
     await front(`agenttowerchat-session:/${id}`);
-    return frameWith(page, '#input', 30000);
+    /* The page of `id` itself: an earlier step's chat tab may be in front of the other editor group, and its page may
+       load before this one after a reload. */
+    return frameWith(page, '#input', 30000, id);
   };
   const held = async (id) => {
     const list = (await askHost('conversations', { d }).catch(() => null)) || [];
@@ -77,12 +91,12 @@ async function run(t) {
   check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, after a reload the chat pages use the conversation host');
 
   // H2. A conversation stops at a permission request, and the window reloads.
+  const known = (await chatUris()) || [];
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-  await sleep(1500);
-  let f = await frameWith(page, '#input', 30000);
-  const id = f ? await until(async () => (await inFront()) || null, 10000) : '';
-  check(!!id, 'a new conversation opens in a chat tab', id);
-  if (!id) { await setting('agentTower.chat.runInBackground', false); await reloaded(); return; }
+  const id = await until(async () => { const x = await inFront(); return x && !known.includes(`agenttowerchat-session:/${x}`) ? x : null; }, 15000) || '';
+  let f = id ? await frameWith(page, '#input', 30000, id) : null;
+  check(!!id && !!f, 'a new conversation opens in a chat tab', id);
+  if (!id || !f) { await setting('agentTower.chat.runInBackground', false); await reloaded(); return; }
   await f.fill('#input', FIRST);
   await f.press('#input', 'Enter');
   check(!!await until(() => f.$('button[data-decision="allowOnce"]'), 30000), 'its turn stops at a permission request');
@@ -125,10 +139,14 @@ async function run(t) {
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on.
+  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
+  //      window counts the host it starts (H4 counts on that).
+  const startsThen = await ext('return api.test.hostStarts();');
   call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
   check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
+  const startsNow = await ext('return api.test.hostStarts();');
+  check(Number.isInteger(startsThen) && Number.isInteger(startsNow) && startsNow > startsThen, 'the window counts the host it started', { startsThen, startsNow });
   if (f) {
     await f.fill('#input', 'Say: after the restart');
     await f.press('#input', 'Enter');
@@ -150,8 +168,13 @@ async function run(t) {
     { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
-  //     when the window came back, so the count is the host's.
+  //     when the window came back, so the count is the host's. Afterwards the window starts no other host by itself:
+  //     the session list, read again as it is when the host's conversations close, keeps its rows and starts none.
   const n = ((await askHost('conversations', { d }).catch(() => null)) || []).length;
+  const was = hostProcesses(base);
+  const startsBefore = await ext('return api.test.hostStarts();');
+  const ids = (rows) => (Array.isArray(rows) ? rows.map((r) => r.id).sort().join() : null);
+  const listedBefore = ids(await ext('return api.test.sessions();').catch(() => null));
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
   call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
   const asked = await until(async () => { const x = await dialog(); return /background/.test(x) ? x : null; }, 15000);
@@ -159,9 +182,88 @@ async function run(t) {
   await shot('ah2-stop-background', { features: ['background conversations', 'stop'],
     expect: `A dialog in the middle of the window: "Stop the ${n} conversation${n === 1 ? '' : 's'} running in the background?", a line saying none of them is doing anything (or naming those that are and what each is doing), and Stop and Cancel buttons.` });
   await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
-  const gone = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-  check(!!gone, 'after Stop the host process is gone', hostProcesses(base));
+  const gone = was.length === 1 ? await until(() => (!hostProcesses(base).some((h) => h.pid === was[0].pid) ? true : null), 20000) : null;
+  check(!!gone, 'after Stop the host process is gone', { was, now: hostProcesses(base) });
+  const listedAfter = ids(await ext('return api.test.sessions();').catch(() => null));
+  const startsAfter = await ext('return api.test.hostStarts();');
+  const left = hostProcesses(base);
+  check(Number.isInteger(startsBefore) && startsAfter === startsBefore && left.length === 0 && !!listedBefore && listedAfter === listedBefore,
+    'and the window starts no other: its session list, read again, keeps its rows', { startsBefore, startsAfter, left, listedBefore, listedAfter });
   check(await askHost('conversations', { d }).catch(() => null) === null, 'and nothing answers on its entry');
+  /* The window reads its session list on timers of its own; it is read here once, rather than waited for. */
+  const listedOnce = await ext('return (await api.test.sessions()).length;').catch((e) => e.message);
+  const startedAgain = hostProcesses(base);
+  check(!!gone && startedAgain.length === 0 && await askHost('conversations', { d }).catch(() => null) === null,
+    'reading the session list after Stop starts no host', { listed: listedOnce, startedAgain });
+
+  // H5. Another window on the same home, opened after the Stop and so never told of it: its session list, the Supervisor
+  //     panel and a reload of it start no host, since the user stopped it (src/agent-host/stopped.js), and neither does
+  //     this window.
+  // H6. A message sent there is what the user does: the host starts, and the mark goes.
+  if (second) {
+    check(fs.existsSync(d.stopped), 'Stop Background Conversations leaves the mark that the user stopped the host', d.stopped);
+    let b = null, c = null;
+    try {
+      b = await second({ 'agentTower.chat.runInBackground': true });
+      const listB = require('./session-list').create({ page: b.page, call: b.call, until, sleep });
+      /* The session list shown and read, and read again through the backend, as the list does by itself. */
+      const listed = async () => { await listB.show(); await listB.wait(() => true, 15000); return b.ext('return api.test.sessions();').catch(() => null); };
+      check(await b.ext('return api.test.usesHost();') === true, 'the other window runs its conversations in the host too');
+      await listed();
+      await b.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+      const panel = await until(async () => {
+        /* With no conversation in front the panel says to bring one to the front (src/supervisors/view.js body()). */
+        for (const f of b.page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('#body') && /supervisor/i.test(document.body.innerText))) return f; } catch (_) { /* not that frame */ } }
+        return null;
+      }, 20000);
+      const first2 = await b.ext('return api.test.hostStarts();');
+      check(!!panel && first2 === 0 && hostProcesses(base).length === 0,
+        'in another window opened since, its session list and the Supervisor panel start no host', { panel: !!panel, starts: first2, hosts: hostProcesses(base) });
+      await b.reload();
+      await until(() => b.ext('return !!(api && api.test);').catch(() => false), 60000);
+      await listed();
+      const reloaded2 = await b.ext('return api.test.hostStarts();');
+      const here = await ext('return api.test.hostStarts();');
+      check(reloaded2 === 0 && here === startsAfter && hostProcesses(base).length === 0,
+        'nor after it reloads, and this window starts none either', { other: reloaded2, here, before: startsAfter, hosts: hostProcesses(base) });
+      await b.call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+      const fb = await frameWith(b.page, '#input', 30000);
+      if (fb) {
+        await fb.fill('#input', 'Say: after the stop');
+        await fb.press('#input', 'Enter');
+      }
+      const up = await until(() => (hostProcesses(base).length === 1 ? hostProcesses(base) : null), 30000);
+      const sent2 = await b.ext('return api.test.hostStarts();');
+      check(!!fb && !!up && sent2 === 1 && !fs.existsSync(d.stopped), 'a message the user sends there starts the host, once, and the mark goes',
+        { page: !!fb, hosts: hostProcesses(base), starts: sent2, mark: fs.existsSync(d.stopped) });
+
+      // H7. A third window on the same home, Agent Tower installed into its folder after the other two. VS Code's
+      //     install stamp is in the manifest, which a build includes, so each window runs a build of its own and the
+      //     third one's was installed last. Once nothing is busy the host hands over to it. Then this window, of the
+      //     build installed first, reloads and so loads after the others: the host stays on the build installed last.
+      const from = up ? up[0] : null;
+      c = await second({ 'agentTower.chat.runInBackground': true }, '3');
+      await c.ext('return api.test.sessions();').catch(() => null);
+      const moved = from ? await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== from.pid ? now : null; }, 30000) : null;
+      const was = copyOf(from), last = copyOf(moved && moved[0]);
+      check(!!moved && !!was.build && !!last.build && last.build !== was.build && last.installed > was.installed && (readClaim(d) || {}).build === last.build,
+        'a window of the build installed last, opened since, has the host hand over to that build once nothing is busy', { from, was, now: hostProcesses(base), last, claim: readClaim(d) });
+      await reloaded();
+      await ext('return api.test.sessions();').catch(() => null);
+      /* A handover back would follow within seconds of this window's connecting: the host is watched for 10 s. */
+      let kept = !!moved;
+      for (const end = Date.now() + 10000; kept && Date.now() < end; await sleep(500)) { const now = hostProcesses(base); kept = now.length === 1 && now[0].pid === moved[0].pid; }
+      check(kept && (readClaim(d) || {}).build === last.build, 'this window, of the build installed first, reloaded since, leaves the host on the build installed last',
+        { moved, now: hostProcesses(base), claim: readClaim(d) });
+    } finally {
+      if (c) await c.close().catch(() => {});
+      if (b) await b.close().catch(() => {});
+      /* The host H6 started goes, stopped the way a window hands a host over, which leaves no mark. */
+      await askHost('stop', { d }).catch(() => null);
+      await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+      try { fs.rmSync(d.stopped, { force: true }); } catch (_) { /* gone */ }
+    }
+  }
   await setting('agentTower.chat.runInBackground', false);
   await reloaded();
   check(await ext('return api.test.usesHost();') === false, 'with the setting back off, the chat pages run their engines in the window again');

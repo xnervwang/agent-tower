@@ -48,7 +48,6 @@ test('feedback needs a kind of Codex\'s and its details', () => {
   assert.deepEqual(X.feedbackOf({ classification: 'bug', reason: ' It broke ', includeLogs: true }), { classification: 'bug', reason: 'It broke', includeLogs: true });
   assert.match(X.feedbackOf({ classification: 'praise', reason: 'x' }).error, /kind/);
   assert.match(X.feedbackOf({ classification: 'bug', reason: '' }).error, /details/);
-  assert.match(X.feedbackFileName(new Date(2026, 11, 13, 9, 5, 7).getTime()), /^codex-feedback-20261213-090507\.zip$/);
 });
 
 function composerWith(engine, answer) {

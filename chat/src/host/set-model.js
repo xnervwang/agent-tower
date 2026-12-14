@@ -16,7 +16,9 @@
  * A model is named as the picker shows it, <provider>/<model> or the model part alone; for one the picker does not list,
  * the refusal names the models it does. A Claude Code or Codex conversation's answer and refusal name its models as
  * that agent does, without the engine's prefix (codex/<model> is <model>), as its model file does. Each change writes the model file with `change` (src/host/model-file.js), tells
- * the user in the window that shows the conversation, and writes a line to the output channel.
+ * the user in the window that shows the conversation, and writes a line to the output channel. A Claude Code
+ * conversation's model or effort is not changed while the setting that keeps such a pick to its conversation is off
+ * (rememberRefusal), as Claude Code Plus refuses it.
  *
  * No editor API here.
  */
@@ -53,6 +55,21 @@ const asNamed = (engine, model) => {
   return engine && engine !== 'opencode' && v.startsWith(`${engine}/`) ? v.slice(engine.length + 1) : v;
 };
 
+/* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
+   settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps a pick for every
+   conversation, in Claude Code Plus's words; '' when it may. With either setting off, a pick becomes Claude Code's own
+   default (src/engines/claude/index.js setRemember). */
+function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
+  const r = remember && typeof remember === 'object' ? remember : {};
+  if (model && r.model === false) {
+    return `${section}.rememberModelPerConversation is off in this window, so a model picked for one conversation would become the model of every conversation`;
+  }
+  if (effort && r.effort === false) {
+    return `this window cannot keep an effort level to one conversation: ${section}.rememberEffortPerConversation is off`;
+  }
+  return '';
+}
+
 const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   const shown = models.slice(0, MAX_LISTED).map((m) => `${nameOf(m)} (${asNamed(engine, fullId(m))})`);
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
@@ -69,6 +86,12 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
  *   keep(id, { model, effort })  Promise<boolean>: the backend's keepSupervisorChoice
  *   title(id)          optional: the conversation's title for the notice
  *   notify(text)       optional: shows the notice in this window
+ *   changed(id, model) optional: the chat tabs showing conversation `id` show `model` (a ModelInfo, or null for an
+ *                      effort alone) and its options now
+ *   remember()         optional: { model, effort }, this window's rememberModelPerConversation and
+ *                      rememberEffortPerConversation under `section`; a Claude Code conversation's change is refused
+ *                      while the one it needs is off (rememberRefusal)
+ *   section            optional: the settings section, agentTower.chat by default
  *   language()         optional: 'zh' or 'en'
  *   now(), log(line)
  */
@@ -106,6 +129,12 @@ function createSetModel(deps) {
     const answer = answerFor(engine);
     if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', `that is not ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} conversation id`, none, none);
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);
+    if (engine === 'claude' && deps.remember) {
+      let r = null;
+      try { r = deps.remember(); } catch (_) { r = null; }
+      const why = rememberRefusal(r, { model, effort }, deps.section);
+      if (why) return answer('refused', why, none, none);
+    }
     let list = [];
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
     list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
@@ -156,6 +185,8 @@ function createSetModel(deps) {
     const label = picked ? nameOf(picked) : '';
     const rec = { model: after.model, effort: after.effort, label: label || after.model };
     deps.files.write(id, conv, change(from), over);
+    /* The chat tabs that show it name the new model at once, as after a pick in the tab. */
+    try { if (deps.changed) deps.changed(id, picked || null); } catch (_) { /* shown with its next event */ }
     tell(id, by, rec);
     log(`the supervisor ${by.title || by.key} changed the model of ${id} to ${rec.model}${rec.effort ? `, effort ${rec.effort}` : ''}, from ${from.model || 'the default'}${from.effort ? ` ${from.effort}` : ''}${note ? ` (${note})` : ''}`);
     return answer('set', note, rec, from);
@@ -191,4 +222,4 @@ function createSetModel(deps) {
   return { setModel, told };
 }
 
-module.exports = { createSetModel, noticeText, languageOf };
+module.exports = { createSetModel, noticeText, languageOf, rememberRefusal };
