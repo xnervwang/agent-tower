@@ -281,3 +281,42 @@ test("a review's prompt is drawn as the message of yours it answers, and a hook'
   assert.match(CSS, /body\.cx-tl #log \.review-start\.cx-review-bubble > \.compaction-line,/, "the review's line gives way to its prompt");
   assert.match(CSS, /body\.cx-tl #log details\.aside\.cx-hook \{\n  padding: 6px 0;\n  text-align: right;/);
 });
+
+test("a file change's card numbers its lines from each hunk, by file, and highlights them in the file's language", () => {
+  const items = itemsOf([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'toolCall', id: 'p1', name: 'apply_patch', at: 2,
+    input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@ -10,3 +10,4 @@\n a\n-b\n+c\n+d\n e\n*** Add File: budget.py\n+x\n+y\n*** End Patch' } }]);
+  const files = CT.diffFiles(tools(items)[0].change);
+  assert.deepEqual(files.map((f) => [f.name, f.added, f.removed, f.rows.map((r) => `${r.k}${r.n}`).join(' ')]),
+    [['report.py', 2, 1, ' 10 -11 +11 +12  13'], ['budget.py', 2, 0, '+1 +2']], "an added or kept line has its new number, a removed one its old");
+  assert.deepEqual(['src/budget.py', 'Makefile', 'a/b.tsx', 'x.unknown'].map(CT.langOf), ['python', 'makefile', 'typescript', '']);
+});
+
+test("View changes opens the turn's files in a Codex Diff tab, each against what it was before the turn", async () => {
+  const H = require('../../src/host/codex-timeline');
+  const diff = ['diff --git a/r.py b/r.py', '--- a/r.py', '+++ b/r.py', '@@ -2,3 +2,4 @@', ' b', '-c', ' d', '+e', '+f',
+    'diff --git a/n.py b/n.py', 'new file mode 100644', '--- /dev/null', '+++ b/n.py', '@@ -0,0 +1,2 @@', '+x', '+y'].join('\n');
+  assert.deepEqual(H.parseDiff(diff).map((f) => [f.from, f.to, f.kind, f.hunks.length]), [['r.py', 'r.py', 'update', 1], ['n.py', 'n.py', 'add', 1]]);
+  const disk = { '/w/r.py': 'a\nb\nd\ne\nf\ng', '/w/n.py': 'x\ny' };
+  assert.deepEqual(H.changesOf(diff, '/w', (f) => (f in disk ? disk[f] : null)), [{ label: '/w/r.py', before: 'a\nb\nc\nd\ng', after: null }, { label: '/w/n.py', before: undefined, after: null }],
+    'a file is shown on disk against what the diff undoes from it; one the turn added has no left side');
+  assert.deepEqual(H.changesOf(diff, '/w', (f) => (f === '/w/r.py' ? 'changed\nsince' : disk[f]))[0], { label: '/w/r.py', before: 'b\nc\nd', after: 'b\nd\ne\nf' },
+    "once the file changed since, both sides are the diff's own lines");
+  const calls = [];
+  const providers = [];
+  const fake = {
+    Uri: { file: (p) => ({ scheme: 'file', path: p }), from: (o) => ({ ...o }) },
+    workspace: { registerTextDocumentContentProvider: (scheme, p) => { providers.push([scheme, p]); return { dispose() {} }; } },
+    commands: { executeCommand: async (...a) => { calls.push(a); } },
+  };
+  assert.equal(await H.openChanges(fake, { diff: 'diff --git a/gone.py b/gone.py\ndeleted file mode 100644\n--- a/gone.py\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-z', cwd: '/w' }), true);
+  assert.equal(calls[0][0], 'vscode.changes');
+  assert.equal(calls[0][1], 'Codex Diff');
+  const [[label, left, right]] = calls[0][2];
+  assert.deepEqual([label.path, left.scheme, left.path, right], ['/w/gone.py', H.SCHEME, '/w/gone.py', undefined], 'a deleted file has no right side, and its left is named as the file itself');
+  assert.equal(providers[0][1].provideTextDocumentContent(left), 'z', "the left side's text is served from the diff");
+  assert.equal(await H.openChanges(fake, { diff: '', cwd: '/w' }), false, 'nothing to show opens nothing');
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  assert.match(PANEL, /case 'openChanges': \{\n {8}const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'other'\);/);
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /deps\.api\.postMessage\(\{ type: 'openChanges', itemId: entry\.item\.id \}\);\n {6}\}, true\);/, 'View changes is caught before the card opens its own diff');
+});

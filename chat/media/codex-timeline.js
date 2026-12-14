@@ -400,6 +400,58 @@
   /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
   const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
 
+  /* ---------- a file change's card ---------- */
+
+  /*
+   * A patch's rows (the view model's change rows: 'f' a file, '@' a hunk, '+', '-', ' ', '~' a folded run) by file, as
+   * Codex's page draws a change: [{ path, name, added, removed, rows: [{ k, t, n }] }], each row with the line number
+   * it has, the new file's for an added or kept line and the old file's for a removed one, counted from each hunk's
+   * start. A change that names no file is one file at `path`.
+   */
+  function diffFiles(change) {
+    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const out = [];
+    let cur = null;
+    let o = 1;
+    let n = 1;
+    const start = (p) => { cur = { path: p, name: String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p, added: 0, removed: 0, rows: [] }; out.push(cur); o = 1; n = 1; };
+    for (const r of rows) {
+      if (!r) continue;
+      if (r.k === 'f') {
+        const m = /^(?:Add|Update|Delete) (.+)$/.exec(String(r.t || ''));
+        if (/^Move to /.test(String(r.t || ''))) { if (cur) cur.movedTo = String(r.t).slice(8); continue; }
+        start(m ? m[1] : String(r.t || ''));
+        continue;
+      }
+      if (!cur) start((change && change.path) || 'file');
+      if (r.k === '@') {
+        const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(String(r.t || ''));
+        if (m) { o = Number(m[1]) || 1; n = Number(m[2]) || 1; }
+        cur.rows.push({ k: '@', t: '' });
+        continue;
+      }
+      if (r.k === '~') { cur.rows.push({ k: '~', count: r.count }); n += Number(r.count) || 0; o += Number(r.count) || 0; continue; }
+      if (r.k === '+') { cur.rows.push({ k: '+', t: r.t, n: r.n || n }); n += 1; cur.added += 1; continue; }
+      if (r.k === '-') { cur.rows.push({ k: '-', t: r.t, n: r.o || o }); o += 1; cur.removed += 1; continue; }
+      cur.rows.push({ k: ' ', t: r.t, n: r.n || n });
+      n += 1;
+      o += 1;
+    }
+    for (const f of out) while (f.rows.length && f.rows[0].k === '@') f.rows.shift();
+    return out;
+  }
+  /* The language highlight.js knows a file by, from its name; '' for one it is not told. */
+  const LANGS = Object.freeze({ py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
+    json: 'json', md: 'markdown', sh: 'bash', bash: 'bash', zsh: 'bash', css: 'css', scss: 'scss', html: 'xml', xml: 'xml', svg: 'xml', go: 'go', rs: 'rust',
+    java: 'java', kt: 'kotlin', c: 'c', h: 'c', cc: 'cpp', cpp: 'cpp', hpp: 'cpp', cs: 'csharp', rb: 'ruby', php: 'php', swift: 'swift', yml: 'yaml',
+    yaml: 'yaml', toml: 'ini', ini: 'ini', sql: 'sql', lua: 'lua', pl: 'perl', r: 'r', dockerfile: 'dockerfile', makefile: 'makefile' });
+  function langOf(file) {
+    const name = String(file || '').split(/[\\/]/).pop().toLowerCase();
+    if (LANGS[name]) return LANGS[name];
+    const ext = name.includes('.') ? name.split('.').pop() : '';
+    return LANGS[ext] || '';
+  }
+
   /* The words of Implement this plan?, as Codex's page writes them. */
   const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' });
 
@@ -456,8 +508,13 @@
         if (entry.summary.title !== w.summary) entry.summary.title = w.summary;
       }
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { put(entry.name, 'Viewed an image'); put(entry.summary, ''); }
+      /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws. */
+      if (item.name === 'apply_patch' && item.change && entry.diffBox && entry.cxDiffFor !== item.change) {
+        entry.cxDiffFor = item.change;
+        drawDiff(entry.diffBox, item.change);
+      }
       /* The row says what it does; its state word and line count are Codex's card's, not the row's. */
-      if (entry.state && !entry.state.classList.contains('declined') && !item.change) put(entry.state, '');
+      if (entry.state && !entry.state.classList.contains('declined') && (!item.change || item.name === 'apply_patch')) entry.state.replaceChildren();
       if (entry.exit) entry.exit.hidden = true;
       /* The row's tips are drawn over the page, as Codex's page draws its own. */
       tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
@@ -471,6 +528,57 @@
         if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
       }
     }
+    /* A file change's card, as Codex's page draws it: each file's name with the lines it added and removed and a copy
+       button, then its lines, numbered and highlighted, the added ones green and the removed ones red. */
+    function drawDiff(box, change) {
+      const hl = typeof window !== 'undefined' && window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
+      const files = diffFiles(change);
+      const lineOf = (text, lang) => {
+        const span = el('span', 'cx-diff-t');
+        const t = String(text == null ? '' : text);
+        if (hl && lang && typeof hl.getLanguage === 'function' && hl.getLanguage(lang) && t.length <= 2000) {
+          try { span.innerHTML = hl.highlight(t, { language: lang, ignoreIllegals: true }).value; return span; } catch (_) { /* plain */ }
+        }
+        span.textContent = t;
+        return span;
+      };
+      const parts = files.map((f) => {
+        const sec = el('div', 'cx-diff-file');
+        const head = el('div', 'cx-diff-head');
+        const counts = el('span', 'cx-diff-counts');
+        counts.append(el('span', 'n-add', `+${f.added}`), document.createTextNode(' '), el('span', 'n-del', `-${f.removed}`));
+        const copy = el('button', 'cx-diff-copy');
+        copy.type = 'button';
+        copy.setAttribute('aria-label', 'Copy');
+        copy.append(icon('copy'));
+        tip(copy, 'Copy');
+        const text = f.rows.filter((r) => r.k === '+' || r.k === '-' || r.k === ' ').map((r) => `${r.k === ' ' ? ' ' : r.k}${r.t}`).join('\n');
+        copy.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (deps.api) deps.api.postMessage({ type: 'copy', text });
+          copy.replaceChildren(icon('check'));
+          setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
+        });
+        const name = el('span', 'cx-diff-name', f.movedTo ? `${f.name} \u2192 ${f.movedTo}` : f.name);
+        tip(name, f.path);
+        head.append(name, counts, copy);
+        const lang = langOf(f.movedTo || f.path);
+        const list = el('div', 'cx-diff-rows');
+        for (const r of f.rows) {
+          if (r.k === '@') { list.append(el('div', 'cx-diff-row cx-diff-gap', '\u22ef')); continue; }
+          if (r.k === '~') { list.append(el('div', 'cx-diff-row cx-diff-gap', `${r.count} unmodified line${r.count === 1 ? '' : 's'}`)); continue; }
+          const row = el('div', `cx-diff-row ${r.k === '+' ? 'cx-diff-add' : r.k === '-' ? 'cx-diff-del' : 'cx-diff-ctx'}`);
+          row.append(el('span', 'cx-diff-n', String(r.n || '')), lineOf(r.t, lang));
+          list.append(row);
+        }
+        sec.append(head, list);
+        return sec;
+      });
+      box.replaceChildren(...parts);
+      if (change && change.more) box.append(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
+      box.classList.add('cx-diff');
+    }
+
     /* An other row's detail, which chat.js shows as it is: none for automatic review. A model change or a rerouted
        request is a line across the log with an ⓘ. */
     function paintOther(entry, item) {
@@ -723,6 +831,21 @@
     }
     buildImplement();
 
+    /* ---- a turn's change card ---- */
+
+    /* View changes opens the turn's files in the editor's diff of several files, titled Codex Diff, as Codex's page
+       opens its own, rather than the diff under the card. */
+    function paintChanges(entry) {
+      if (!entry.viewBtn || entry.cxView) return;
+      entry.cxView = true;
+      entry.viewBtn.addEventListener('click', (e) => {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        if (deps.api && entry.item) deps.api.postMessage({ type: 'openChanges', itemId: entry.item.id });
+      }, true);
+      tip(entry.viewBtn, 'Open the changes in a Codex Diff tab');
+    }
+
     /* ---- a code review's prompt and a hook's feedback ---- */
 
     /* A review's prompt, which Codex's page shows as the message of yours the review answers: once the review has one,
@@ -926,6 +1049,7 @@
       for (const e of entries) {
         if (e.review) paintReview(e);
         else if (e.item.kind === 'aside') paintAside(e);
+        else if (e.changes) paintChanges(e);
       }
 
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
@@ -950,5 +1074,5 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, compactionWords, childLine, create };
+    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

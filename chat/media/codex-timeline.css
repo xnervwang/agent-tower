@@ -556,3 +556,65 @@ body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
   gap: 6px;
   color: var(--muted);
 }
+
+/* A file change's card, as Codex's page draws it: a head with the file's name, its counts and a copy button, then its
+   lines numbered in a gutter, the added ones on green with a bar at their left, the removed ones on red. Its IN and
+   OUT boxes (the patch and the files it names) give way to it. */
+body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-in,
+body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
+  display: none;
+}
+.cx-diff-file + .cx-diff-file {
+  border-top: 1px solid var(--box-edge);
+}
+.cx-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.cx-diff-copy {
+  margin-left: auto;
+  padding: 2px 4px;
+  color: var(--muted);
+}
+.cx-diff-rows {
+  font-family: var(--mono);
+  font-size: var(--vscode-editor-font-size, 12px);
+  overflow-x: auto;
+}
+.cx-diff-row {
+  display: flex;
+  min-width: max-content;
+  line-height: 1.6;
+  border-left: 3px solid transparent;
+}
+.cx-diff-add {
+  background: color-mix(in srgb, var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2)) 100%, transparent);
+  border-left-color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+.cx-diff-del {
+  background: color-mix(in srgb, var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2)) 100%, transparent);
+  border-left-color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+.cx-diff-n {
+  flex: none;
+  width: 4ch;
+  padding: 0 10px 0 6px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.cx-diff-t {
+  white-space: pre;
+  padding-right: 12px;
+}
+.cx-diff-gap {
+  padding: 2px 10px;
+  color: var(--muted);
+  font-family: var(--vscode-font-family);
+  font-size: var(--small);
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}

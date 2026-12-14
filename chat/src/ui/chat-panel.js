@@ -1562,6 +1562,11 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
+      case 'openChanges': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'other');
+        if (item) codexTimeline.openChanges(this.vscode, { diff: item.text, cwd: (this.conversation && this.conversation.cwd) || '' }).catch((err) => this.showError(err));
+        break;
+      }
       case 'saveImage':
         this.saveImage(msg.dataUrl, msg.name).catch((err) => this.showError(err));
         break;
