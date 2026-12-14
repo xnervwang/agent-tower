@@ -898,6 +898,19 @@
     const menu = list.filter((c) => c !== deny).map((c) => ({ ...c, key: String(list.indexOf(c) + 1) }));
     return { allow, deny, menu };
   }
+  /* What the everyday detail mode (`prose`) changes in a request, as Codex's page draws it there: { command, reason,
+     edit }. `command` for a command's (headed Terminal by the engine), headed ASK_PERMISSION and offered no rule for
+     similar commands; `reason` when its question is a reason Codex gave, not the engine's own question, which then
+     stands without the command; `edit` for a file change's, which shows no diff. */
+  const ASK_PERMISSION = 'Ask permission';
+  const OWN_QUESTION = /^(?:Allow Codex to run this command\?|Do you want .+ to run this command\?)$/;
+  function everydayRequest(req, prose) {
+    const r = req && typeof req === 'object' ? req : {};
+    const heading = String(r.heading || '').trim();
+    const title = String(r.title || '').trim();
+    const command = !!prose && heading === 'Terminal';
+    return { command, reason: command && !!title && !OWN_QUESTION.test(title), edit: !!prose && heading === 'Edit files' };
+  }
   /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
   const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
 
@@ -1089,6 +1102,7 @@
         if (!e || !e.item || !e.el) continue;
         if (e.item.kind === 'tool' && e.head) paintTool(e, e.item);
         else if (e.item.kind === 'compaction') paintCompaction(e, e.item);
+        else if (e.item.kind === 'permission') paintRequest(e, e.item);
       }
       paintTimeline();
       return true;
@@ -1434,7 +1448,25 @@
     function paintPermission(entry, item) {
       const open = !item.decision && !entry.sent;
       const req = item.request || {};
-      const choices = (entry.decide || []).filter((b) => b && b.dataset && b.dataset.decision).map((b) => ({ id: b.dataset.decision, label: b.textContent.trim(), title: b.title || '' }));
+      /* In the everyday detail mode a command's request is headed Ask permission, as Codex's page heads it there; when
+         Codex gave a reason of its own, the reason says what it asks, without the command under it; it offers no rule
+         for similar commands; and a file change's request shows no diff (everydayRequest). */
+      const asks = everydayRequest(req, prose());
+      const choices = (entry.decide || []).filter((b) => b && b.dataset && b.dataset.decision).map((b) => ({ id: b.dataset.decision, label: b.textContent.trim(), title: b.title || '' }))
+        .filter((c) => !(asks.command && c.id === 'acceptWithExecpolicyAmendment'));
+      const kind = entry.heading && typeof entry.heading.querySelector === 'function' ? entry.heading.querySelector('.perm-label') : null;
+      if (kind) {
+        if (kind.cxWord === undefined) kind.cxWord = kind.textContent;
+        put(kind, asks.command ? ASK_PERMISSION : kind.cxWord);
+      }
+      /* Shows again only what this put away and still has something to show: chat.js hides what it has nothing for. */
+      const hide = (node, on, flag) => {
+        if (!node) return;
+        if (on) { if (!node.hidden) { node.hidden = true; entry[flag] = true; } return; }
+        if (entry[flag]) { if (String(node.textContent || '').trim() || (node.children && node.children.length)) node.hidden = false; entry[flag] = false; }
+      };
+      hide(entry.what, asks.command && asks.reason, 'cxWhatHid');
+      hide(entry.cardDiff, asks.edit, 'cxDiffHid');
       const b = requestButtons(choices);
       if (!entry.cxActs) {
         entry.cxActs = el('div', 'cx-req-acts');
@@ -2494,7 +2526,7 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, UNKNOWN_END, clockName, reasoningTitle,
-    DETAIL_MODES, detailLevel, quotedTerms,
+    DETAIL_MODES, detailLevel, quotedTerms, everydayRequest, ASK_PERMISSION,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
     requestButtons, headedRequest, mcpForm, formWords, heldCalls, askedAnswers, askedWords, NO_ANSWER, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

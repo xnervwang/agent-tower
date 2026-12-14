@@ -1695,6 +1695,37 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
+test("in the everyday detail mode a command's request is headed Ask permission, its reason standing without the command, with no rule for similar commands, as Codex's page asks there", () => {
+  assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' }, true), { command: true, reason: true, edit: false });
+  assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'touch made.txt' }, true), { command: true, reason: false, edit: false },
+    "the engine's own question is no reason: the command stays under it");
+  assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'Do you want Verify totals to run this command?' }, true).reason, false);
+  assert.deepEqual(CT.everydayRequest({ heading: 'Edit files', title: 'Allow Codex to edit the following file?' }, true), { command: false, reason: false, edit: true });
+  assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'x' }, false), { command: false, reason: false, edit: false }, 'nothing in the default');
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const log = el('div', 'log');
+  log.root = true;
+  const entry = { el: el('div', 'permission'), heading: el('div', 'perm-title'), what: el('div', 'perm-what', 'touch made.txt'), actions: el('div', 'perm-actions'), cardDiff: el('div', 'tool-diff perm-diff', '+a') };
+  const label = el('span', 'perm-label', 'Terminal');
+  entry.heading.append(label, el('span', 'tool-name', "`/bin/bash -lc 'touch made.txt'` requires approval by policy"));
+  entry.heading.querySelector = (sel) => (sel === '.perm-label' ? label : null);
+  const button = (id, words) => { const b = el('button', '', words); b.dataset.decision = id; return b; };
+  entry.decide = [button('accept', 'Allow once'), button('acceptForSession', 'Allow this conversation'), button('acceptWithExecpolicyAmendment', 'Allow similar commands'), button('decline', 'Deny'), button('cancel', 'Deny and stop the turn')];
+  entry.el.append(entry.heading, entry.what, entry.cardDiff, entry.actions);
+  log.append(entry.el);
+  const item = { id: 'p1', kind: 'permission', requestId: 'r1', request: { heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' } };
+  entry.item = item;
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [entry], head: () => null, now: () => 0 });
+  const menu = () => entry.cxMenu.children.map((c) => findIn(c, /cx-req-label/).textContent);
+  page.paintRequest(entry, item);
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny and stop the turn']], 'in the default as before');
+  page.setDetail('STEPS_PROSE');
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Ask permission', true, ['Allow once', 'Allow this conversation', 'Deny and stop the turn']]);
+  assert.equal(entry.cardDiff.hidden, false, "a command's request has no diff to put away");
+  page.setDetail('STEPS_COMMANDS');
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny and stop the turn']], 'back in the default, as before');
+});
+
 test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and its stylesheet keeps the everyday mode's rows from opening", () => {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const evs = [{ type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3)];
