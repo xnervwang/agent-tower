@@ -2547,6 +2547,27 @@ body.vscode-light .rail-btn {
   border: 1px solid var(--vscode-focusBorder);
   border-radius: 6px;
 }
+.goal-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 4px 8px 0;
+  padding: 0 4px 0 8px;
+  font-size: var(--small);
+  border-radius: 6px;
+  background: var(--vscode-inputOption-activeBackground, var(--pill));
+  color: var(--vscode-foreground);
+}
+.goal-chip[hidden] {
+  display: none;
+}
+.sent-goal {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--small);
+  color: var(--muted);
+}
 .queue-paused {
   display: flex;
   align-items: center;

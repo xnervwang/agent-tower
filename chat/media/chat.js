@@ -2165,6 +2165,33 @@
   }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
+  /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
+     does Esc in the empty box. */
+  let goalMode = false;
+  let goalChip = null;
+  function setGoalMode(on) {
+    goalMode = !!on && caps.goal;
+    if (goalMode && !goalChip) {
+      goalChip = el('div', 'goal-chip');
+      const off = el('button', 'chip-act goal-off');
+      off.type = 'button';
+      off.title = 'Leave goal mode';
+      off.setAttribute('aria-label', 'Leave goal mode');
+      off.append(icon('close'));
+      off.addEventListener('click', () => { setGoalMode(false); input.focus(); });
+      goalChip.append(icon('target'), el('span', 'goal-chip-text', 'Goal'), off);
+      inputWrap.before(goalChip);
+    }
+    if (goalChip) goalChip.hidden = !goalMode;
+    placeholder();
+    if (goalMode) input.focus();
+  }
+  /* A message of yours that set the goal (/goal <objective>) says so under it, as on Codex's own page. */
+  function paintSentGoal(entry, item) {
+    const on = AGENT === 'Codex' && T.sentAsGoal(item.text);
+    if (!on) { if (entry.goalMark) { entry.goalMark.remove(); entry.goalMark = null; } return; }
+    if (!entry.goalMark) { entry.goalMark = el('div', 'sent-goal', T.GOAL_SENT); entry.box.after(entry.goalMark); }
+  }
   /* A request for a code review is marked Review mode, as on Codex's own page. */
   function paintReview(entry, item) {
     if (!item.review) { if (entry.reviewMark) { entry.reviewMark.remove(); entry.reviewMark = null; } return; }
@@ -2850,6 +2877,7 @@
         entry.att.hidden = !(item.attachments && item.attachments.length);
         paintWakeup(entry, item);
         paintReview(entry, item);
+        paintSentGoal(entry, item);
         if (!resetting) paintFold(entry);
         break;
       case 'text':
@@ -5181,6 +5209,7 @@
     const busy = !!head && head.status !== 'idle';
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
+    if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
     const more = [];
     if (anyCommand) more.push('/ for commands');
@@ -5481,6 +5510,14 @@
     const it = menu && menu.items[i];
     if (!it) return;
     if (menu.kind === 'review') { acceptReview(it); return; }
+    /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
+    if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
+      const rest = input.value.slice(menu.token.end).replace(/^ /, '');
+      input.value = rest;
+      closeMenu();
+      setGoalMode(true);
+      return;
+    }
     /* /review offers its two ways first where the extension can list the branches. */
     if (menu.kind === 'slash' && !it.page && it.name === 'review' && caps.reviewBranches) { openReviewMenu(); return; }
     let r;
@@ -5597,8 +5634,21 @@
       if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
       return;
     }
+    /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
+    const typedGoal = X.typedPageCommand(text, hostCommands, commands);
+    if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
+      const objective = goalMode && !(typedGoal && typedGoal.name === 'goal') ? text.trim() : typedGoal.text.trim();
+      if (!objective) return;
+      api.postMessage({ type: 'setGoal', objective });
+      input.value = '';
+      setGoalMode(false);
+      closeMenu();
+      saveDraft();
+      paintSend();
+      return;
+    }
     /* A page command typed with its words (/goal <objective>) goes to the host, not to the agent. */
-    const typedCommand = X.typedPageCommand(text, hostCommands, commands);
+    const typedCommand = typedGoal;
     if (typedCommand) {
       api.postMessage({ type: 'pageCommand', name: typedCommand.name, text: typedCommand.text });
       input.value = '';
@@ -5651,6 +5701,12 @@
     if (act === 'accept') {
       e.preventDefault();
       accept(menu.index);
+      return;
+    }
+    if (goalMode && !menu && e.key === 'Escape' && !input.value && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      setGoalMode(false);
       return;
     }
     if (menu && e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
@@ -6168,7 +6224,7 @@
       const imagesWere = caps.replyImages;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);

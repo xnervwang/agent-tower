@@ -209,6 +209,8 @@ async function branchesIn(cwd) {
   return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
 }
 
+/* Codex's page's questions about the goal. */
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal', resume: 'Resume paused goal?', resumeGo: 'Resume goal' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -617,6 +619,13 @@ ${hl}<script src="${media('kit.js')}"></script>
   /* Applies one AgentEvent or ui.* action and schedules a post. */
   dispatch(ev) {
     if (this.disposed) return;
+    /* Codex's goal changed: one that is complete is cleared, as Codex's own page clears it; a paused one may be asked to
+       resume once (askResumeGoal). */
+    if (ev && ev.type === 'goal') {
+      const g = ev.goal;
+      if (g && g.status === 'complete' && typeof this.conversation.clearGoal === 'function') Promise.resolve().then(() => this.conversation.clearGoal()).catch(() => {});
+      else if (g && this.ready) this.askResumeGoal(g);
+    }
     /* Codex dropped a message and everything after it (Edit message): so does the page. */
     if (ev && ev.type === 'rewound') {
       const item = this.state.items.find((it) => it.kind === 'user' && it.messageId && it.messageId === ev.messageId)
@@ -1068,7 +1077,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
-      editMessage: typeof this.conversation.editMessage === 'function',
+      editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex' });
     this.postIdeContext();
   }
@@ -1350,6 +1359,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postRecent();
         this.postReadOnly();
         this.postParent();
+        if (typeof this.conversation.setGoal === 'function') Promise.resolve().then(() => (typeof this.conversation.goal === 'function' ? this.conversation.goal() : null)).then((g) => this.askResumeGoal(g), () => {});
+        break;
+      /* What the page's goal mode (or /goal with its words) sends: the conversation's goal, as Codex's own page sets it. */
+      case 'setGoal':
+        this.setGoalFromPage(typeof msg.objective === 'string' ? msg.objective.slice(0, 20000) : '').catch((err) => this.showError(err));
         break;
       /* Edit message on your latest message: Codex drops it and what came after, and sends it again with these words. */
       case 'editMessage':
@@ -1688,6 +1702,35 @@ ${hl}<script src="${media('kit.js')}"></script>
       this.editing = '';
       fail(err);
     }
+  }
+
+  /* Sets the goal from the page as Codex's own page does: asks first when the conversation works toward another, and in
+     a conversation with no message yet sends /goal <objective> as its first one before setting it. */
+  async setGoalFromPage(objective) {
+    const text = String(objective || '').trim();
+    const c = this.conversation;
+    if (!text || typeof c.setGoal !== 'function') return;
+    let now = null;
+    try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
+    if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
+      const w = this.vscode.window;
+      const pick = w && typeof w.showWarningMessage === 'function'
+        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `Codex is working toward: ${now.objective.trim()}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        : GOAL_ASKS.replaceGo;
+      if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
+    }
+    if (!this.state.items.some((it) => it.kind === 'user')) await c.send(`/goal ${text}`);
+    await c.setGoal({ objective: text, status: 'active' });
+  }
+
+  /* Once per page, for a conversation whose goal is paused: Codex's own page asks whether to resume it. */
+  askResumeGoal(goal) {
+    if (this.goalAsked || !goal || goal.status !== 'paused' || typeof this.conversation.resumeGoal !== 'function') return;
+    this.goalAsked = true;
+    const w = this.vscode.window;
+    if (!w || typeof w.showInformationMessage !== 'function') return;
+    Promise.resolve(w.showInformationMessage(GOAL_ASKS.resume, { modal: true, detail: String(goal.objective || '') }, GOAL_ASKS.resumeGo))
+      .then((pick) => (pick === GOAL_ASKS.resumeGo ? this.conversation.resumeGoal() : undefined)).catch((err) => this.showError(err));
   }
 
   agentName() {
