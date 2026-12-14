@@ -1252,3 +1252,15 @@ test('a marketplace is added from the Marketplaces tab and removed after the pan
   const lost = X.pluginTabs({ installed: [{ id: 'z@gone', name: 'z', marketplace: 'gone', scope: 'user', enabled: true, errors: ['x'], errorDetails: [{ type: 'marketplace-not-found', marketplace: 'gone', registrationHidden: 'source' }] }] }).installed[0];
   assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => [b.label, b.primary]), [['Add marketplace again', true], ['Remove marketplace', false], ['Disable', false], ['Uninstall', false], ['Copy error', undefined]]);
 });
+
+test('the marketplace Agent Tower\'s work plan plugin comes from has no Remove, as removing it would uninstall that plugin and delete the plans', () => {
+  const plan = { id: 'agent-work-plan@agent-tower', name: 'agent-work-plan', marketplace: 'agent-tower', scope: 'user', enabled: true, workPlan: true };
+  const data = { installed: [plan], marketplaces: [{ name: 'agent-tower', source: 'directory', path: '/t' }, { name: 'm', source: 'directory', path: '/m' }], available: [] };
+  assert.deepEqual(X.pluginTabs(data).marketplaces.map((m) => [m.id, m.keeps]), [['agent-tower', true], ['m', false]]);
+  const p = openWith('plugins', data);
+  byClass(p.box(), 'cl-tabs').querySelectorAll('.cl-tab').find((b) => b.dataset.tab === 'marketplaces').fire('click');
+  const removes = (id) => p.box().querySelectorAll('.cl-plugin').find((li) => li.dataset.marketplace === id).querySelectorAll('.cl-icon-btn').length;
+  assert.deepEqual([removes('agent-tower'), removes('m')], [0, 1]);
+  const lost = X.pluginTabs({ installed: [{ ...plan, errors: ['x'], errorDetails: [{ type: 'marketplace-not-found', marketplace: 'agent-tower', registrationHidden: 'source' }] }] }).installed[0];
+  assert.deepEqual(X.loadFailedBox(lost).buttons.map((b) => b.label), ['Add marketplace again', 'Disable', 'Uninstall', 'Copy error']);
+});

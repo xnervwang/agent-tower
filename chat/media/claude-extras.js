@@ -564,7 +564,10 @@
         const href = marketLink(cfg, undefined) || '';
         const source = bidiSafe(marketSource(m));
         const cut = source.indexOf(' ') + 1;
-        return { id: String(m.name), name: bidiSafe(m.name), source, official: cfg.source === 'github' && cfg.repo === OFFICIAL_MARKET,
+        /* Removing a marketplace uninstalls its plugins, so the one Agent Tower's work plan plugin comes from is kept,
+           as that plugin is. */
+        const keeps = rows.some((p) => p && p.workPlan && (p.marketplace === m.name || String(p.id || '').endsWith(`@${m.name}`)));
+        return { id: String(m.name), name: bidiSafe(m.name), source, official: cfg.source === 'github' && cfg.repo === OFFICIAL_MARKET, keeps,
           ...(href && cut > 0 ? { prefix: source.slice(0, cut), link: { href: bidiSafe(href), text: source.slice(cut) } } : {}) };
       });
     const all = rows.map(row);
@@ -607,7 +610,8 @@
       title: row.kept ? `${row.name} isn't loaded` : `${row.name} couldn't be loaded`,
       message: first === undefined ? 'Copy the error to see why.' : more > 0 ? `${first} Copy the error to see ${more} more ${more === 1 ? 'problem' : 'problems'}.` : first,
       buttons: [
-        ...(lost ? [{ label: 'Add marketplace again', primary: true, step: 'add-market' }, { label: 'Remove marketplace', primary: false, step: 'remove-market', market }] : []),
+        ...(lost ? [{ label: 'Add marketplace again', primary: true, step: 'add-market' },
+          ...(row.workPlan ? [] : [{ label: 'Remove marketplace', primary: false, step: 'remove-market', market }])] : []),
         ...(row.enabled && !row.lock ? [{ label: 'Disable', primary: !lost && !row.kept, step: 'disable' }] : []),
         ...(!row.kept && row.removable ? [{ label: 'Uninstall', primary: false, step: 'uninstall' }] : []),
         { label: 'Copy error', step: 'copy' },
@@ -2663,14 +2667,17 @@
             badge.append(icon('verified-filled'));
             name.append(badge);
           }
-          const rm = button('cl-icon-btn', null, () => removeMarket(m.id));
-          const checking = p.checkingMarket === m.id;
-          const removing = p.removingMarket === m.id;
-          rm.title = removing ? 'Removing…' : checking ? 'Checking installed plugins…' : 'Remove marketplace';
-          rm.setAttribute('aria-label', removing ? `Removing marketplace ${m.name}` : checking ? `Checking installed plugins for ${m.name}` : `Remove marketplace ${m.name}`);
-          rm.disabled = !!p.checkingMarket || !!p.removingMarket || busyAny;
-          rm.append(icon('trash'));
-          top.append(name, rm);
+          top.append(name);
+          if (!m.keeps) {
+            const rm = button('cl-icon-btn', null, () => removeMarket(m.id));
+            const checking = p.checkingMarket === m.id;
+            const removing = p.removingMarket === m.id;
+            rm.title = removing ? 'Removing…' : checking ? 'Checking installed plugins…' : 'Remove marketplace';
+            rm.setAttribute('aria-label', removing ? `Removing marketplace ${m.name}` : checking ? `Checking installed plugins for ${m.name}` : `Remove marketplace ${m.name}`);
+            rm.disabled = !!p.checkingMarket || !!p.removingMarket || busyAny;
+            rm.append(icon('trash'));
+            top.append(rm);
+          }
           li.append(top);
           if (m.source) {
             const src = el('div', 'cl-market-source', m.link ? m.prefix : m.source);
