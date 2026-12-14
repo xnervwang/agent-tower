@@ -74,7 +74,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     /* Only status.js and these parts: the engine's other parts (wake-ups and the rest) would add their lines too. */
     const own = features.splice(0, features.length);
     features.push(status, ...parts);
-    const engine = createEngine({ channels, env: { PATH: bin }, home: tmp('codex-status-userhome'), agentTowerHome: tmp('codex-status-agent-tower'), version: '9.9.9', statusWaitMs: 50 });
+    const engine = createEngine({ channels, env: { PATH: bin }, home: tmp('codex-status-userhome'), version: '9.9.9', statusWaitMs: 50 });
     try {
       const before = await engine.statusRows();
       eq(before.slice(0, 3), [
@@ -82,14 +82,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         `Codex channel "One" (default): no app-server started in this window; it would run ${process.execPath} ${fake} app-server with CODEX_HOME ${homeA}`,
         `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, exe)} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
-      const legacy = 'not taken over: Codex Plus keeps the plugin (the switch record\'s codex part is legacy), so Agent Tower installs nothing into Codex';
-      eq(before.slice(3, 7), [
+      eq(before.slice(3, 5), [
         `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Tower ships (other version: Agent Tower ships ${shipped})`,
-        `Codex work plan plugin takeover in ${homeA}: ${legacy}`,
         `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); Codex Plus's agent-work-plan@codex-plus is loaded there instead`,
-        `Codex work plan plugin takeover in ${homeB}: ${legacy}`,
-      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, names Codex Plus\'s copy when that one is what loads, and says how far the plugin is taken over from Codex Plus');
-      eq(before.slice(7), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
+      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names Codex Plus\'s copy when that one is what loads');
+      eq(before.slice(5), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
         'Codex: a part of the engine gave no status: broken', 'Codex: a part of the engine gave no status: no answer within 50 ms', 'Codex last: kept'],
       'the other parts\' lines follow in their order, a string split into lines and anything not a string left out, and one that fails or does not answer says so');
 

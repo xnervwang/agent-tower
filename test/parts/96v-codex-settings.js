@@ -119,21 +119,6 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     'a provider that takes no OpenAI sign-in is named in place of "Not needed", and Bedrock\'s region is shown');
   });
 
-  await section('Show Status: the takeover', async () => {
-    eq(typeof status.takeoverLine, 'function', 'Show Status has a takeover line');
-    if (typeof status.takeoverLine !== 'function') return;
-    const ath = tmp('codex-settings-ath');
-    const h = tmp('codex-settings-takeover-home');
-    eq(status.takeoverLine(h, ath), `Codex work plan plugin takeover in ${h}: not taken over: Codex Plus keeps the plugin (the switch record's codex part is legacy), so Agent Tower installs nothing into Codex`,
-      'without a switch record the plugin is Codex Plus\'s');
-    fs.writeFileSync(path.join(ath, 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-tower', since: 1, by: 'check' } } }));
-    const legacyPlans = path.join(h, 'plugins', 'data', 'agent-work-plan-codex-plus');
-    fs.mkdirSync(legacyPlans, { recursive: true });
-    fs.writeFileSync(path.join(legacyPlans, `${first}.json`), '{"rows":[]}');
-    eq(status.takeoverLine(h, ath), `Codex work plan plugin takeover in ${h}: taken over: Agent Tower keeps the plugin (the switch record's codex part is agent-tower); the plans of 1 conversation in Codex Plus's plan folders are still to be copied`,
-      'once taken over it says so, and counts the plans of Codex Plus\'s still to be copied');
-  });
-
   const has = typeof settings.create === 'function';
 
   /* ── a skill or a plugin picked in the message box, and /status: live, then reopened ── */
