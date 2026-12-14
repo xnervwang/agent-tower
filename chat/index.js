@@ -499,10 +499,12 @@ function start(context, log, gate, channel, core) {
         tell,
       });
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
-         in Claude Code (src/host/claude-settings.js noteChoice). */
+         in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
+         choose, is not kept. */
       if ((inner.engine || 'opencode') === 'claude') {
         const set = conv.setOption.bind(conv);
-        conv.setOption = (optionId, value) => Promise.resolve(set(optionId, value)).then((r) => {
+        conv.setOption = (optionId, value, o) => Promise.resolve(set(optionId, value)).then((r) => {
+          if (o && o.keep === false) return r;
           Promise.resolve(noteClaudeChoice(context.globalState, optionId, value)).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
           return r;
         });
@@ -726,6 +728,13 @@ function start(context, log, gate, channel, core) {
   /* Whether Claude Code trusts a conversation's folder, asked before its program starts as Claude Code's panel asks;
      the answers are this window's (src/host/claude-folder-trust.js). */
   const folderTrust = require('./src/host/claude-folder-trust').createTrustGate({ vscode, log });
+  /* Bypass permissions no longer allowed: each open Claude Code conversation in it goes back to the default mode, as
+     Claude Code's panel takes its sessions out of it (ChatPanel leaveBypass). */
+  subs.push(onDidChangeClaudeSettings(vscode, () => {
+    let allowed = true;
+    try { allowed = claudeSettings(vscode, context.globalState).allowDangerouslySkipPermissions === true; } catch (_) { allowed = true; }
+    if (!allowed) for (const c of chats) if (!c.disposed && typeof c.leaveBypass === 'function') c.leaveBypass();
+  }));
 
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');

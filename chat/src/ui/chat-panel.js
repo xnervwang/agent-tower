@@ -836,6 +836,18 @@ ${hl}<script src="${media('kit.js')}"></script>
     Promise.resolve(asked).then((ok) => { if (ok) this.startProgram(); }).catch((err) => this.showError(err));
   }
 
+  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
+     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
+     what the next command does agree. Not kept as the mode chosen last. */
+  leaveBypass() {
+    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
+    const mode = this.readOptions().find((o) => o && o.id === 'mode');
+    if (!mode || mode.value !== 'bypassPermissions') return;
+    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
+      () => { this.options = this.readOptions(); this.postOptions(); },
+      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+  }
+
   /* Once the program runs, the model it applies names the model pill before the first message has named one. */
   startedModel() {
     if (this.disposed || (this.state.model && this.state.model.id)) return;

@@ -368,4 +368,25 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     try { process.kill(hostPid, 0); } catch (_) { alive = false; }
     eq(alive, false, 'stopping it ends its process');
   }
+
+  /* The engines' own settings in the host: a configure that brings other values tells the engine, as a window's
+     settings change does where the engine runs in the window. */
+  {
+    const { createContexts } = H('context.js');
+    const host = createContexts({});
+    const engines = (claude, codex) => ({ claude: { channels: [], storageDir: '/s', claudeSettings: claude }, codex: { channels: [], storageDir: '/c', codexSettings: codex } });
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    const ctx = host.contexts();
+    const heard = { claude: 0, codex: 0 };
+    const subs = ['claude', 'codex'].map((id) => ctx[id].onDidChangeSettings(() => { heard[id]++; }));
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex], [0, 0], 'a configure with the same settings tells no engine');
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: true }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex, ctx.claude.claudeSettings().allowDangerouslySkipPermissions], [1, 0, true], 'one with other Claude Code settings tells the Claude engine once');
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: true }, { wakeUps: false }) });
+    eq([heard.claude, heard.codex], [1, 1], 'and one with other Codex settings the Codex engine');
+    for (const s of subs) s.dispose();
+    host.update({ engines: engines({ allowDangerouslySkipPermissions: false }, { wakeUps: true }) });
+    eq([heard.claude, heard.codex], [1, 1], 'a listener that went hears no more');
+  }
 };
