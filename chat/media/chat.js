@@ -2666,8 +2666,10 @@
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
-        /* A command Codex read as reading or searching files, and an MCP call, are named in Codex's words. */
-        const named = O.callHead(item);
+        /* A command Codex read as reading or searching files, an MCP call and a look at an image are named in Codex's
+           words. */
+        const viewed = O.viewedImage(AGENT, item.name, item.file);
+        const named = O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
         entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
@@ -2713,7 +2715,6 @@
         entry.endLine.firstChild.hidden = footer !== 'Success';
         put(entry.endWords, footer);
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
-        const viewed = O.viewedImage(AGENT, item.name, item.file);
         const made = O.generatedImage(item.name, item.state, result) || viewed;
         if (made !== (entry.made || '')) {
           entry.made = made;
