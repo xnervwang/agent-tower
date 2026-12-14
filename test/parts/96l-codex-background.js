@@ -77,10 +77,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const told = await conv.sendNotice(`${NOTICE_HEAD} something ended.`);
     const noticeStart = requests().filter((r) => r.method === 'turn/start').pop();
     const seen = events.reduce((s, ev) => vm.reduce(s, ev, 1797000100000), vm.initialState());
-    eq([told && told.type, events[0].type, events[0].unsolicited, events[1].type, events[1].synthetic, noticeStart.params.input[0].text,
+    eq([told && told.type, events[0].type, events[0].synthetic, events[1].type, events[1].unsolicited, noticeStart.params.input[0].text,
       seen.items.some((it) => it.kind === 'user'), conv.lastUserAt === userBefore],
-    ['turnEnd', 'turnStart', true, 'userMessage', true, `${NOTICE_HEAD} something ended.`, false, true],
-    'sendNotice() starts a turn of its own: unsolicited, its text a synthetic message the page does not draw as the user\'s');
+    ['turnEnd', 'userMessage', true, 'turnStart', true, `${NOTICE_HEAD} something ended.`, false, true],
+    'sendNotice() starts a turn of its own: its text a synthetic message the page does not draw as the user\'s, before the turn, which is unsolicited');
     const busy = conv.send('wait');
     const early = await conv.sendNotice(`${NOTICE_HEAD} too soon.`);
     await until(() => conv.status === 'working');
@@ -91,7 +91,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       { type: 'turnStart', turnId: 'b' }, { type: 'userMessage', text: 'hook', synthetic: true }, { type: 'userMessage', text: `${NOTICE_HEAD} x` }, { type: 'turnEnd', turnId: 'b' },
       { type: 'turnStart', turnId: 'c' }, { type: 'userMessage', text: 'Hi' }, { type: 'userMessage', text: `${NOTICE_HEAD} y` }]);
     eq(replayed.map((e) => [e.type, !!e.unsolicited, !!e.synthetic]), [['turnStart', false, false], ['userMessage', false, false], ['turnEnd', false, false],
-      ['turnStart', true, false], ['userMessage', false, true], ['userMessage', false, true], ['turnEnd', false, false],
+      ['userMessage', false, true], ['turnStart', true, false], ['userMessage', false, true], ['turnEnd', false, false],
       ['turnStart', false, false], ['userMessage', false, false], ['userMessage', false, true]],
     'replayed, a notice is synthetic, and it makes its turn unsolicited only when no message of the user\'s came first');
     eq([scriptOf("/bin/bash -lc 'echo '\\''hi'\\''; sleep 5'"), scriptOf('/bin/bash -lc "printf \\"%s\\" \\$HOME"'), scriptOf('/usr/bin/env ls -l')],
