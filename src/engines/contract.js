@@ -56,7 +56,10 @@
  *                              in this engine, its waitingTool (src/engines/codex/waiting-tool.js), as when its tab is
  *                              closed while it goes on in the conversation host; for one not open, as the work plan
  *                              plugin's mark says it waits for a permission.
- *                              Codex's rows also have (src/engines/codex/session-list.js and goals.js):
+ *                              A Codex row's `title` is the name Codex gave it, else its first message as Codex's page
+ *                              titles one it has no name for: the words after that message's last "## My request:" when
+ *                              it went with files or the IDE's context (mapper.js requestOf). The conversation's title
+ *                              is the same. Codex's rows also have (src/engines/codex/session-list.js and goals.js):
  *                                kind       'user', 'subagent' (its title the nickname Codex gave it) or 'background'
  *                                           (`codex exec`, and the threads Codex starts on its own to review an
  *                                           approval request, compact or review)
@@ -138,8 +141,10 @@
  *                              renameSession() do so themselves for one in it.
  *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
- *                              its work plan and wake-up in `planDir` when the caller gives it, and a word when it or
- *                              a subagent is open elsewhere and so is not deleted now
+ *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
+ *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
+ *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
+ *                              is not deleted now
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
