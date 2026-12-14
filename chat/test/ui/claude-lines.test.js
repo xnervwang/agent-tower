@@ -48,6 +48,7 @@ test("a Claude Code pill says Ultracode while it is on, and the command menu's M
   assert.match(PAGE, /if \(menu\.kind === 'slash' && it\.section && \(i === 0 \|\| menu\.items\[i - 1\]\.section !== it\.section\)\) rows\.push\(el\('div', 'model-group-label', it\.section\)\);/);
   assert.match(PAGE, /else if \(menu\.kind === 'slash' && typeof it\.toggle === 'boolean'\) \{[\s\S]{0,500}row\.append\(icon\(it\.icon \|\| 'symbol-event'\), matchName\('', it\.label \|\| it\.name, menu\.token\.query\), track\);/);
   assert.match(CSS, /\.menu-item\.menu-switch \.switch-track \{\n\s*flex: none;\n\s*margin-left: auto;/);
+  assert.match(PAGE, /return \[\.\.\.list\.filter\(\(c\) => !c\.section\), \.\.\.list\.filter\(\(c\) => c\.section\)\];/, "the section comes after the page's other commands");
 });
 
 test("what a command of the program's own said is a line with its time, its inline code drawn as code", () => {
@@ -74,7 +75,10 @@ test('a model the model box switched to between turns is a line across the log n
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
   assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'day-line model-switch'\);\n\s*entry\.lineLabel = el\('span', 'day-label'\);\n\s*entry\.el\.append\(el\('span', 'day-wave'\), entry\.lineLabel, el\('span', 'day-wave'\)\);/);
-  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{\(known && known\.name\) \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{\(known && listedName\(known\)\) \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
+  const C = require('../../media/composer.js');
+  assert.equal(C.modelWords('Sonnet', 'Sonnet 5.5 · Most efficient for simpler tasks').name, 'Sonnet 5.5');
 });
 
 test('the message a hook blocked goes back into the message box, once the page is up', async () => {

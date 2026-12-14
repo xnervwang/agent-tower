@@ -2362,7 +2362,7 @@
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
-      put(entry.lineLabel, `Switched to ${(known && known.name) || P.modelLabel(id)}`);
+      put(entry.lineLabel, `Switched to ${(known && listedName(known)) || P.modelLabel(id)}`);
       entry.el.title = String(item.title || '');
       return;
     }
@@ -6330,10 +6330,13 @@
   }
   /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
      Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
+     …" for its line is Sonnet 5.5 (C.modelWords). */
+  const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
-    const known = models.list.find((x) => x.id === current);
-    const name = loading ? 'Loading models…' : current ? (known && known.name) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
+    const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
@@ -7108,7 +7111,8 @@
     button('plan', T.planOn(lastOptions) ? 'Turn plan mode off' : `Turn plan mode on: ${AGENT} works out a plan with you before it changes anything`, 'checklist', planBtn);
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
-    return list;
+    /* A section's commands come last, so that no command of the page's own list follows its heading. */
+    return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query);
 

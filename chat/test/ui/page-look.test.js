@@ -133,7 +133,7 @@ test('the empty page stays put while a list opens over the message box, and its 
 });
 
 test('the / and @ lists show the letters typed so far in bold', () => {
-  assert.match(PAGE, /row\.append\(matchName\('\/', it\.name, menu\.token\.query\), /);
+  assert.match(PAGE, /row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), /);
   assert.match(PAGE, /box\.append\(`\$\{lead\}\$\{n\.slice\(0, at\)\}`, el\('b', 'menu-match', n\.slice\(at, at \+ q\.length\)\), n\.slice\(at \+ q\.length\)\);/);
   assert.match(CSS, /\.menu-match \{\n\s*font-weight: 700;/);
 });
