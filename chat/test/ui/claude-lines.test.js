@@ -84,3 +84,17 @@ test("a Claude Code conversation's program starts once its page is up, once; oth
   const facade = withModelChoice(inner, { choose: async () => null });
   assert.equal(typeof facade.start, 'function', 'the model-choice facade passes start() on');
 });
+
+test("a Claude Code question is Claude Code's card: above the message box while it waits, numbered, Submit answer", () => {
+  assert.match(PAGE, /if \(AGENT === 'Claude Code'\) ccAskCard\(entry\);/);
+  assert.match(PAGE, /dockAsk\(entry, !decided\);/, 'it stays above the box until answered, then goes back to the log');
+  assert.match(PAGE, /dock\.insertBefore\(entry\.el, form\);/);
+  assert.match(PAGE, /if \(entry\.askSlot && entry\.askSlot\.parentElement\) entry\.askSlot\.replaceWith\(entry\.el\);/);
+  assert.match(PAGE, /put\(entry\.submit, many \? 'Submit answers' : 'Submit answer'\);/);
+  assert.match(PAGE, /put\(entry\.hint, 'Esc to cancel'\);/);
+  assert.match(PAGE, /if \(cc\) label\.append\(el\('span', 'q-num', String\(n \+ 1\)\)\);/, 'its answers are numbered');
+  assert.match(PAGE, /other\.placeholder = 'Other';/, 'its own answer is the last numbered row');
+  assert.match(PAGE, /for \(const q of \[\.\.\.dock\.querySelectorAll\(':scope > \.question\.docked'\)\]\) q\.remove\(\);/, 'a reset takes it away with the log');
+  assert.match(CSS, /\.question\.cc-ask\.docked \{/);
+  assert.match(CSS, /\.question\.cc-ask\.q-folded > :not\(\.q-card-head\) \{\n\s*display: none;/);
+});

@@ -1835,26 +1835,46 @@
   function questionForm(entry, item) {
     const inputs = [];
     const name = (k) => `${item.requestId}:${k}`;
+    /* Claude Code's card (ccAskCard): each question under its own words, its answers numbered, and its own answer as
+       a last numbered row, Other. */
+    const cc = !!entry.ccAsk;
     for (const f of item.fields || []) {
       const box = el('fieldset', 'q-field');
-      box.append(el('legend', null, `${f.title}${f.required ? ' *' : ''}`));
-      if (!inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
-      if (f.description && f.description !== f.title && f.description !== item.message) box.append(el('div', 'q-desc', f.description));
+      box.append(el('legend', null, cc ? f.title : `${f.title}${f.required ? ' *' : ''}`));
+      if (!cc && !inputs.length && item.message && item.message !== 'Questions') box.append(el('div', 'q-ask', item.message));
+      if (!cc && f.description && f.description !== f.title && f.description !== item.message) box.append(el('div', 'q-desc', f.description));
       if (f.type === 'choice' || f.type === 'multi') {
         const defaults = Array.isArray(f.default) ? f.default.map(String) : f.default != null ? [String(f.default)] : [];
-        for (const o of f.options) {
+        f.options.forEach((o, n) => {
           const label = el('label', 'q-option');
           const i = el('input');
           i.type = f.type === 'choice' ? 'radio' : 'checkbox';
           i.name = name(f.key);
           i.value = o.value;
           i.checked = defaults.includes(o.value);
+          if (cc) label.append(el('span', 'q-num', String(n + 1)));
           label.append(i, el('span', null, o.label));
           if (o.description && o.description !== o.label) label.append(el('span', 'q-hint', o.description));
           box.append(label);
           inputs.push(i);
-        }
-        if (f.otherKey) {
+        });
+        if (f.otherKey && cc) {
+          const row = el('label', 'q-option q-other-row');
+          const pick = el('input');
+          pick.type = f.type === 'choice' ? 'radio' : 'checkbox';
+          pick.name = name(f.key);
+          pick.value = '';
+          const other = el('input', 'q-other');
+          other.type = 'text';
+          other.name = name(f.otherKey);
+          other.placeholder = 'Other';
+          other.setAttribute('aria-label', f.otherLabel || 'Your own answer');
+          other.addEventListener('input', () => { pick.checked = !!other.value.trim(); });
+          pick.addEventListener('change', () => { if (pick.checked) other.focus(); });
+          row.append(el('span', 'q-num', String(f.options.length + 1)), pick, other);
+          box.append(row);
+          inputs.push(pick, other);
+        } else if (f.otherKey) {
           const other = el('input', 'q-other');
           other.type = 'text';
           other.name = name(f.otherKey);
@@ -1899,7 +1919,7 @@
       for (const f of item.fields || []) {
         const own = inputs.filter((i) => i.name === name(f.key));
         if (f.type === 'choice') out[f.key] = (own.find((i) => i.checked) || {}).value || '';
-        else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked).map((i) => i.value);
+        else if (f.type === 'multi') out[f.key] = own.filter((i) => i.checked && i.value).map((i) => i.value);
         else if (f.type === 'boolean') out[f.key] = !!(own[0] && own[0].checked);
         else out[f.key] = own[0] ? own[0].value : '';
         if (f.otherKey) {
@@ -1909,6 +1929,77 @@
       }
       return out;
     };
+  }
+
+  /* A Claude Code question as Claude Code's panel shows it: a card that stays right above the message box while it
+     waits (dockAsk), headed by the question with buttons that fold it to that line and that cancel it, its answers
+     numbered (keys 1 to 9 pick one), "Submit answer" and "Esc to cancel". Once answered, it goes back to its place in the
+     log as the answered row. */
+  function ccAskCard(entry) {
+    entry.ccAsk = true;
+    entry.el.classList.add('cc-ask');
+    entry.askHead = el('div', 'q-card-head');
+    entry.askTitle = el('span', 'q-card-title');
+    const fold = el('button', 'q-card-fold');
+    fold.type = 'button';
+    fold.append(icon('chevron-down'));
+    fold.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const on = !entry.el.classList.contains('q-folded');
+      entry.el.classList.toggle('q-folded', on);
+      fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
+      fold.title = on ? 'Show the question' : 'Fold the question to its title';
+      fold.setAttribute('aria-expanded', on ? 'false' : 'true');
+    });
+    fold.title = 'Fold the question to its title';
+    fold.setAttribute('aria-expanded', 'true');
+    const close = el('button', 'q-card-close');
+    close.type = 'button';
+    close.title = 'Cancel';
+    close.setAttribute('aria-label', 'Cancel');
+    close.append(icon('close'));
+    close.addEventListener('click', (e) => { e.stopPropagation(); if (!entry.cancel.disabled) answerAsk(entry, false); });
+    entry.askHead.append(entry.askTitle, fold, close);
+    entry.heading.before(entry.askHead);
+    entry.cancel.hidden = true;
+    put(entry.hint, 'Esc to cancel');
+    /* Out of the log the log's own click handling does not see its buttons. */
+    entry.el.addEventListener('click', (e) => {
+      if (entry.el.parentElement !== dock) return;
+      const b = e.target.closest && e.target.closest('button.q-submit');
+      if (b) { e.stopPropagation(); answerAsk(entry, true); }
+    });
+  }
+  /* Puts a Claude Code question's card above the message box while it waits (`on`), and back where it was in the log. */
+  function dockAsk(entry, on) {
+    if (on) {
+      if (entry.el.parentElement === dock) return;
+      if (!entry.askSlot) { entry.askSlot = el('div', 'q-slot'); entry.askSlot.hidden = true; }
+      if (entry.el.parentElement) entry.el.replaceWith(entry.askSlot);
+      dock.insertBefore(entry.el, form);
+      entry.el.classList.add('docked');
+      return;
+    }
+    if (entry.el.parentElement !== dock) return;
+    entry.el.classList.remove('docked', 'q-folded');
+    if (entry.askSlot && entry.askSlot.parentElement) entry.askSlot.replaceWith(entry.el);
+    else entry.el.remove();
+  }
+  /* The open Claude Code question above the message box, when there is one. */
+  function dockedAsk() {
+    for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
+    return null;
+  }
+  /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
+  function answerAsk(entry, accepting) {
+    if (!entry || !entry.values || !entry.item) return;
+    entry.submit.disabled = true;
+    entry.cancel.disabled = true;
+    const values = accepting ? entry.values() : {};
+    if (accepting) entry.answerText = answerText(entry.item, values);
+    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values });
+    entry.sent = true;
+    noteAsks();
   }
 
   function restoreAnswer(entry, item) {
@@ -3136,6 +3227,7 @@
           entry.allBtn.setAttribute('aria-expanded', entry.allOptions ? 'true' : 'false');
         });
         entry.el.append(meta, entry.heading, entry.result, entry.form, entry.allBtn, entry.errors, entry.actions, entry.hint);
+        if (AGENT === 'Claude Code') ccAskCard(entry);
         break;
       }
       case 'compaction': {
@@ -3676,6 +3768,13 @@
         }
         /* Inert rather than disabled: a disabled radio is drawn grey, checked or not. */
         const decided = !!item.decision;
+        if (entry.ccAsk) {
+          const many = (item.fields || []).length > 1;
+          put(entry.askTitle, many ? item.summary || 'Questions' : ((item.fields || [])[0] || {}).title || item.message || 'Question');
+          entry.el.classList.toggle('q-one', !many);
+          put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          dockAsk(entry, !decided);
+        }
         entry.form.inert = decided;
         entry.actions.hidden = decided;
         if (decided) entry.errors.textContent = '';
@@ -5464,7 +5563,12 @@
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
-      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); }
+      if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
+      /* The answer a key names on Claude Code's question card of one question. */
+      const ask = entry ? null : dockedAsk();
+      const row = ask && ask.el.classList.contains('q-one') ? ask.form.querySelectorAll('.q-option')[Number(e.key) - 1] : null;
+      const pick = row && row.querySelector('input[type="radio"], input[type="checkbox"]');
+      if (pick) { e.preventDefault(); if (pick.type === 'checkbox' || !pick.checked) pick.click(); }
     }
   });
 
@@ -6590,14 +6694,7 @@
     if (answerBtn) {
       const entry = nodes.get(answerBtn.closest('[data-id]').dataset.id);
       if (!entry || !entry.values) return;
-      const accepting = answerBtn.classList.contains('q-submit');
-      entry.submit.disabled = true;
-      entry.cancel.disabled = true;
-      const values = accepting ? entry.values() : {};
-      if (accepting) entry.answerText = answerText(entry.item, values);
-      api.postMessage({ type: 'question', requestId: answerBtn.dataset.request, action: accepting ? 'accept' : 'cancel', values });
-      entry.sent = true;
-      noteAsks();
+      answerAsk(entry, answerBtn.classList.contains('q-submit'));
       return;
     }
     const diff = target.closest('button.diff');
@@ -6862,6 +6959,7 @@
       toRender.clear();
       pace.clear();
       plainOpen.clear();
+      for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       log.replaceChildren();
       staged.replaceChildren();
       focusLineOf.clear();
