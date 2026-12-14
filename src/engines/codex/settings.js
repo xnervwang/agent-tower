@@ -291,13 +291,19 @@ function create(api) {
     async mcpServers(o = {}) {
       const { s, cwd, threadId, channel } = await where(o);
       const status = [];
-      let cursor = null;
-      for (let i = 0; i < MAX_PAGES; i++) {
-        const r = await s.request('mcpServerStatus/list', { detail: 'toolsAndAuthOnly', ...(threadId ? { threadId } : {}), ...(cursor ? { cursor } : {}) });
-        status.push(...((r && Array.isArray(r.data)) ? r.data : []));
-        cursor = (r && r.nextCursor) || null;
-        if (!cursor) break;
-      }
+      const list = async (tid) => {
+        status.length = 0;
+        let cursor = null;
+        for (let i = 0; i < MAX_PAGES; i++) {
+          const r = await s.request('mcpServerStatus/list', { detail: 'toolsAndAuthOnly', ...(tid ? { threadId: tid } : {}), ...(cursor ? { cursor } : {}) });
+          status.push(...((r && Array.isArray(r.data)) ? r.data : []));
+          cursor = (r && r.nextCursor) || null;
+          if (!cursor) break;
+        }
+      };
+      /* A thread the app-server has not loaded, as a conversation started with no folder has none, runs no server
+         there: the window's are listed instead (unstarted.js). */
+      await list(threadId).catch((e) => (threadId && /\bthread not found\b/i.test(String((e && e.message) || '')) ? list('') : Promise.reject(e)));
       const cfg = await s.request('config/read', { includeLayers: false, ...(cwd ? { cwd } : {}) });
       const c = table(cfg && cfg.config);
       const configured = table(c.mcp_servers || c.mcpServers);

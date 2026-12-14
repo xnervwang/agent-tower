@@ -52,12 +52,16 @@
  * `named` when only the index has the name. The index is read again only once it changes.
  *
  * The MCP tools' titles are read (readMcpNames) for the conversations the window opens: when one opens, and again when
- * Codex says one of its servers is ready, since a server that has not started has no tools listed yet. A replay waits
+ * Codex says one of its servers is ready, since a server that has not started has no tools listed yet. They are read
+ * with the conversation's thread, but for one whose first turn has not started, whose servers are read with none, as
+ * Codex's panel lists them for a new tab, and again with the thread as that turn starts; a thread the app-server has
+ * not loaded has its servers read with none too (src/engines/codex/unstarted.js). A replay waits
  * for the reading under way on its app-server (waitMcpNames, from src/engines/codex/history-read.js), so that its calls
  * are named as the live ones are.
  */
 const fs = require('fs');
 const path = require('path');
+const { unstarted, notLoaded } = require('./unstarted');
 
 const MAX_BYTES = 64 << 20;
 const FILES_KEPT = 8;
@@ -353,17 +357,20 @@ function mcpOf(server, tool, appContext = null) {
 const namesRead = new WeakMap();
 function readMcpNames(s, threadId, log = () => {}) {
   if (!s || typeof s.request !== 'function') return Promise.resolve();
-  const p = (async () => {
+  const list = async (tid) => {
     const servers = [];
     let cursor = null;
     for (let i = 0; i < MCP_PAGES; i++) {
-      const r = await s.request('mcpServerStatus/list', { limit: 100, detail: 'toolsAndAuthOnly', ...(threadId ? { threadId: String(threadId) } : {}), ...(cursor ? { cursor } : {}) });
+      const r = await s.request('mcpServerStatus/list', { limit: 100, detail: 'toolsAndAuthOnly', ...(tid ? { threadId: String(tid) } : {}), ...(cursor ? { cursor } : {}) });
       servers.push(...(r && Array.isArray(r.data) ? r.data : []));
       cursor = r && r.nextCursor;
       if (!cursor) break;
     }
     learnMcp(servers);
-  })().catch((e) => log(`mcpServerStatus/list: ${e.message}`));
+  };
+  /* A thread the app-server has not loaded has no servers of its own there: the window's are read instead. */
+  const p = list(threadId).catch((e) => (threadId && notLoaded(e) ? list('') : Promise.reject(e)))
+    .catch((e) => log(`mcpServerStatus/list: ${e.message}`));
   namesRead.set(s, p);
   return p;
 }
@@ -382,8 +389,18 @@ function create(api) {
   const again = new Set();
   let timer = null;
   return {
+    /* One whose first turn has not started is read with no thread, as Codex's panel lists MCP servers for a new tab, and
+       again with its thread once that turn starts (unstarted.js). */
     conversation(conv) {
-      readMcpNames(conv._server, conv.id, log);
+      if (!unstarted(conv)) { readMcpNames(conv._server, conv.id, log); return {}; }
+      readMcpNames(conv._server, '', log);
+      if (typeof conv.on === 'function') {
+        const off = conv.on((ev) => {
+          if (!ev || ev.type !== 'turnStart') return;
+          if (typeof off === 'function') off();
+          readMcpNames(conv._server, conv.id, log);
+        });
+      }
       return {};
     },
     onNotification(method, p) {
@@ -400,7 +417,7 @@ function create(api) {
           const s = conv && conv._server;
           if (!s || done.has(s)) continue;
           done.add(s);
-          readMcpNames(s, id, log);
+          readMcpNames(s, unstarted(conv) ? '' : id, log);
         }
       }, 200);
     },

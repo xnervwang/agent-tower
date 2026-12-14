@@ -37,7 +37,9 @@
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
- *                              the program's own VS Code extension), or '' when there is none
+ *                              the program's own VS Code extension), or '' when there is none. Codex's is the one its
+ *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no
+ *                              such extension has one; a channel that names a program runs that one
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet. An id
@@ -268,9 +270,11 @@
  *                              authStatus, status, startup, tools: [{ name, title, description }], toolsError,
  *                              serverInfo }] }: config.toml's servers with those plugins bring, `status` the state the
  *                              named conversation runs them in, `listed` whether Codex's status list has it (Codex's
- *                              MCP list shows only those). No server's env or headers. A server that fails to start
- *                              for a conversation gives that conversation no event, as on Codex's page: these lists
- *                              (`startup`) are where it shows.
+ *                              MCP list shows only those). No server's env or headers. A conversation whose thread
+ *                              the app-server has not loaded (one started with no folder has none) has the window's
+ *                              servers, with no state of its own. A server that fails to start for a conversation gives
+ *                              that conversation no event, as on Codex's page: these lists (`startup`) are where it
+ *                              shows.
  *     setMcpServerEnabled({ name, enabled, ...o })   { filePath, status }
  *     hookList(o)              { hooks: [{ key, eventName, handlerType, command, server, tool, matcher, source,
  *                              sourcePath, pluginId, enabled, trustStatus: 'managed' | 'untrusted' | 'trusted' |
@@ -808,7 +812,14 @@
  *                    thread of it yet (src/agent-host/codex-deliver.js unstarted): in a window, as its hasThread() says;
  *                    in the conversation host, when lastUserAt and lastReplyAt are 0 and no message is among its events.
  *   hasThread        optional (Codex): whether Codex keeps a thread of the conversation, one opened from Codex's records
- *                    or one that has had a turn; false for a new one before its first message starts a turn.
+ *                    or one that has had a turn; false for a new one before its first message starts a turn. While it
+ *                    is false the engine asks Codex nothing about the thread, as Codex's panel asks nothing for a new
+ *                    tab: checkBackground() and the `pending` list read no background terminals, goal() stays as the
+ *                    notifications of a change left it and readGoal() reads nothing, and the titles of its MCP
+ *                    servers' tools are read with no thread; from its first turn on they are read as for any other
+ *                    (src/engines/codex/unstarted.js). An answer that Codex has not loaded the thread ("thread not
+ *                    found", as for a conversation started with no folder or a sub-agent opened without loading it) is
+ *                    taken as nothing there, not logged, and the MCP servers are then listed with no thread.
  *   start            optional (Claude Code): Promise, settled once the conversation's program runs, started before any
  *                    message so that it says its mode, slash commands and model; a chat page calls it when it opens.
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to

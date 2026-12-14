@@ -84,6 +84,7 @@ const pasted = require('./pasted');
 const firstTitle = require('./first-title');
 const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
+const { notLoaded } = require('./unstarted');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -528,6 +529,8 @@ function createConversation(opts) {
     ...(c.pid ? { pid: c.pid } : {}) });
   const mapper = createLiveMapper((ev) => {
     if (ev.type === 'turnStart') {
+      /* Codex writes the thread down with its first turn, which may start before turn/start answers, or without one. */
+      persisted = true;
       turnId = ev.turnId; turnStatus = 'working';
       if (noticeText !== null) {
         const text = noticeText;
@@ -574,11 +577,12 @@ function createConversation(opts) {
     shownMessage: (item) => !!(item && item.clientId) });
 
   /* The commands Codex still runs, as listed now; the end of one it no longer lists. Without the list, what the items
-     said stands. */
+     said stands. A conversation whose first turn has not started runs no command, and Codex is not asked: Codex's panel
+     never lists background terminals, and lists none for a new tab. */
   async function checkBackground() {
     if (disposed) return;
     if (server.exited) { settleLeft(); return; }
-    if (!terminals) return;
+    if (!terminals || !persisted) return;
     const listed = new Map();
     try {
       let cursor = null;
@@ -590,7 +594,7 @@ function createConversation(opts) {
       }
     } catch (e) {
       if (unknownMethod(e)) terminals = false;
-      else log(`codex thread/backgroundTerminals/list of ${id}: ${e.message}`);
+      else if (!notLoaded(e)) log(`codex thread/backgroundTerminals/list of ${id}: ${e.message}`);
       return;
     }
     if (disposed) return;
