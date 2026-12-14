@@ -35,9 +35,8 @@ you can. Use these options in order:
 
 1. Give the task to an existing conversation that suits it. Follow "Each message from the user" to pass it on. If you
    observe that conversation, read "Leading and observing" first.
-2. Otherwise, arrange a new conversation in the project where the work belongs. If no VS Code window has the project
-   open, ask the user to open it. Get the user's permission before starting a new conversation there. Once the user
-   agrees, follow "Renaming, closing and opening conversations".
+2. Otherwise, arrange a new conversation in the project where the work belongs. Get the user's permission before
+   starting a new conversation there. Once the user agrees, follow "Renaming, closing and opening conversations".
 3. Assign the task to a background process or a background agent.
 
 Before you assign a task, pass on a request or propose a plan, weigh the work it would take to build. Consider how
@@ -268,8 +267,8 @@ To open a new conversation:
    python3 <this plugin>/hooks/steward-relay.py --windows
    ```
 
-2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. If no
-   window has that project open, ask the user to open it in VS Code. Do not try to open a window.
+2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. The
+   folder need not be open in a VS Code window.
 3. Open the conversation with the first message in a here-document:
 
    ```bash
@@ -278,7 +277,7 @@ To open a new conversation:
    EOF
    ```
 
-Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script opens the conversation in an editor tab, sends the message, and prints its session id. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
+Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts the conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
 For a one-off task, such as a quick check or a single question, add `--temp` after the folder. The new conversation is
 then temporary: the session list does not show it, its tab title starts with ⏳, and once it is closed Agent Tower deletes

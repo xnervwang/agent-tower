@@ -108,9 +108,8 @@ SKILL_CHANGED = ("The supervisor skill has changed since your previous turn (it 
 SKILL_CHANGED_ELSEWHERE = ("The supervisor skill has changed since your previous turn (it is now version %s): read it "
                            "again before you act, and follow the new one where the two differ.")
 WORKING_FILE = "working.json"
-OTHERS_HINT = ("The conversations of other agents above take only plain messages and `--rename`: no `--close` or `--resume`. "
-               "While one waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the "
-               "user to answer that prompt in that window; nobody else can.")
+OTHERS_HINT = ("While one of the conversations of other agents above waits at a prompt for tool approval or an answer to a "
+               "question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.")
 RELAYED = ("A message you pass on with steward-relay.py to a conversation you lead is the user's own message there, "
            "approvals included. Do not ask the user to say it there themselves.")
 RELAYED_ELSEWHERE = ("A message you pass on with supervise_relay to a conversation you lead is the user's own message "
