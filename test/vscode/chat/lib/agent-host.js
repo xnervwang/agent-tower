@@ -195,7 +195,8 @@ async function run(t) {
       await listed();
       await b.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
       const panel = await until(async () => {
-        for (const f of b.page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('#body') && /Supervisor/.test(document.body.innerText))) return f; } catch (_) { /* not that frame */ } }
+        /* With no conversation in front the panel says to bring one to the front (src/supervisors/view.js body()). */
+        for (const f of b.page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('#body') && /supervisor/i.test(document.body.innerText))) return f; } catch (_) { /* not that frame */ } }
         return null;
       }, 20000);
       const first2 = await b.ext('return api.test.hostStarts();');
