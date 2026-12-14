@@ -417,6 +417,14 @@
         : { pre: 'Message from ', post: '', tip: "Click to open the sender's conversation." });
     return { ...words, name, full: `${words.pre}${name}${words.post}` };
   }
+  /* The title a message from another conversation names its sender by: for a sender known only by Claude Code's name
+     for it (`nameOnly`), the title `titles` (a Map by lower-case `<sourceId>:<sessionId>`) has for its session, as the
+     Claude Code panel names the conversation; else its own title. '' for none. */
+  function senderName(s, titles) {
+    if (!s) return '';
+    const listed = s.nameOnly && titles && typeof titles.get === 'function' ? titles.get(`${s.sourceId}:${String(s.sessionId || '').toLowerCase()}`) : '';
+    return String(listed || s.title || '').replace(/\s+/g, ' ').trim();
+  }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
      of its own (a command in monospace), the command's description, and any other detail. Under a command, the call's
@@ -918,6 +926,55 @@
     };
   }
 
+  /* A notice's words into `el`. One that says what began a turn or what ended in the background (`origin`, which the
+     Claude engine gives) has its time in front, as the Claude Code panel dates those rows: the span made for it is
+     returned, with `stamp(at)` in it, for the caller to add the delay after it. Other notices are their words alone. */
+  function noticeInto(el, item, stamp) {
+    const words = String((item && item.text) || '');
+    if (!item || !item.origin || !item.at) {
+      if (el.textContent !== words) el.textContent = words;
+      return null;
+    }
+    el.textContent = '';
+    const doc = el.ownerDocument;
+    const time = doc.createElement('span');
+    time.className = 'time';
+    time.textContent = stamp(item.at);
+    const text = doc.createElement('span');
+    text.className = 'notice-text';
+    text.textContent = words;
+    el.append(time, text);
+    return time;
+  }
+
+  /* The head of the box of a Claude Code scheduled prompt in `meta`, as the Claude Code panel draws it: a clock in front
+     of the row's `time` and `words`, what fired the prompt, after it. With `words` '' both go. Returns whether they are
+     there. */
+  function firedHead(meta, time, words) {
+    const kids = Array.from(meta.children || []);
+    let clock = kids.find((c) => c.classList.contains('wake-clock')) || null;
+    let label = kids.find((c) => c.classList.contains('wake-fired')) || null;
+    if (!words) {
+      if (clock) clock.remove();
+      if (label) label.remove();
+      return false;
+    }
+    const doc = meta.ownerDocument;
+    if (!clock) {
+      clock = doc.createElement('i');
+      clock.className = 'codicon codicon-clock wake-clock';
+      clock.setAttribute('aria-hidden', 'true');
+      time.before(clock);
+    }
+    if (!label) {
+      label = doc.createElement('span');
+      label.className = 'wake-fired';
+      time.after(label);
+    }
+    if (label.textContent !== words) label.textContent = words;
+    return true;
+  }
+
   /* A turn's figures (view-model figuresText) into `el`: the duration, when the text begins with it, in a span of its
      own, so that agentTower.chat.replyDuration can hide it (chat.css); `only-dur` when nothing follows it. */
   function figuresInto(el, item) {
@@ -939,7 +996,7 @@
     el.append(sep, doc.createTextNode(rest));
   }
 
-  return { figuresInto, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, shiftedId, readingRow, earlierView };
 }));
 
 (function () {
@@ -1126,8 +1183,9 @@
   let convRev = -1;
   let convSelf = null;
   let convList = [];
-  /* Each listed conversation's title colour, keyed by `<sourceId>:<sessionId>` in lower case. */
+  /* Each listed conversation's title colour, and its title, keyed by `<sourceId>:<sessionId>` in lower case. */
   let colorBy = new Map();
+  let titleBy = new Map();
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
   /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
@@ -2193,6 +2251,11 @@
     put(entry.label, O.asideLine(item));
     put(entry.body, item.text || '');
   }
+  /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`. */
+  function fillNotice(entry, item) {
+    const time = P.noticeInto(entry.el, item, stamp);
+    if (time) stampIn(time, item);
+  }
 
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
   /* Goal mode of a Codex conversation's box (T.GOAL_PLACEHOLDER): a chip above the box says so, with × to leave it, as
@@ -2275,6 +2338,7 @@
     entry.reviewMark.title = 'This message asked Codex for a code review';
   }
   function paintWakeup(entry, item) {
+    paintFired(entry, item.wakeup && typeof item.fired === 'string' ? item.fired : '');
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
@@ -2284,6 +2348,11 @@
     entry.wake.lang = zh ? 'zh-CN' : 'en';
     put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
     entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+  }
+  /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
+     those words on a line of their own above the prompt (chat.css .msg.user.fired). */
+  function paintFired(entry, words) {
+    entry.el.classList.toggle('fired', P.firedHead(entry.meta, entry.time, words));
   }
 
   /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
@@ -2907,8 +2976,10 @@
     else { p.name.removeAttribute('href'); p.name.title = 'Sent from another Claude Code session with SendMessage'; }
     markSender(entry.el, s);
   }
-  /* A sender's title; a message Claude Code's SendMessage brought may name none. */
-  const senderTitle = (s) => (s && String(s.title || '').trim()) || (s && !s.sessionId ? 'another Claude Code session' : '');
+  /* A sender's title; a message Claude Code's SendMessage brought may name none. A sender known only by Claude Code's
+     name for it (`nameOnly`) goes by the title the conversation list has for its session, as the Claude Code panel names
+     the conversation. */
+  const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
     if (head) paintQueued(head);
@@ -3198,7 +3269,7 @@
         break;
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
-        entry.el.textContent = item.text || '';
+        fillNotice(entry, item);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
@@ -3589,9 +3660,11 @@
     const change = P.conversationChanges(convList, list, titleOf);
     convList = list;
     colorBy = new Map();
+    titleBy = new Map();
     for (const c of list) {
       const k = c && typeof c.sessionId === 'string' ? `${c.sourceId}:${c.sessionId.toLowerCase()}` : '';
       if (k && !colorBy.has(k)) colorBy.set(k, c.color);
+      if (k && !titleBy.has(k) && titleOf(c.title)) titleBy.set(k, titleOf(c.title));
     }
     /* This conversation is left out by its id alone: the list may name it under another form of this window's source id
        (src/host/conversation-links.js compares them loosely), and a session id names one conversation. */
