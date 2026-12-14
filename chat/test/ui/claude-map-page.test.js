@@ -39,7 +39,7 @@ test("a Claude Code conversation's pill counts its work as Claude Code Plus does
 
 test("a Codex conversation's pill counts all the subagents Codex keeps as agents, as Codex Plus does", () => {
   assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '2 agents');
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 command');
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
 });
 
 test('the pill\'s dot: ended work runs nothing, a scheduled prompt that will be delivered is orange', () => {

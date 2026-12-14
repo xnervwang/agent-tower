@@ -3554,7 +3554,7 @@
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
-    if (CT && (item.kind === 'permission' || item.kind === 'question')) CT.paintRequest(entry, item);
+    if (CT) CT.paintItem(entry, item);
     const share = C.subagentShare(item);
     const side = P.sideChanged(prev, item, entry.share, share);
     entry.share = share;
@@ -4718,7 +4718,7 @@
   const MAP_TICK_MS = 15000;
   const CMD_SHOWN = 120;
   const CMD_HOVER = 500;
-  const MAP_WORDS = { detached: 'detached', command: 'background command', run: 'opencode run', codexExec: 'codex exec' };
+  const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   const PILL_TITLE = { waiting: 'This conversation is waiting for you · Click to open the agent map',
     working: 'Work this conversation started is still running · Click to open the agent map',
@@ -5083,6 +5083,7 @@
     bgSum.textContent = C.mapSummary(m, AGENT);
     /* The whole line too, which a narrow pill cuts short. */
     bgSum.title = `${bgSum.textContent}\n${PILL_TITLE[dot]}`;
+    if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     const scrolled = was ? was.scrollTop : 0;
     const focused = bgList.contains(document.activeElement);

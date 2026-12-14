@@ -230,7 +230,7 @@ test('a model change and a rerouted request are lines across the log with their 
 });
 
 test('on a Codex page a waiting request takes the message box\'s place, and its keys are Codex\'s', () => {
-  assert.match(PAGE, /if \(CT && \(item\.kind === 'permission' \|\| item\.kind === 'question'\)\) CT\.paintRequest\(entry, item\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
   assert.match(PAGE, /menuOpen: \(\) => !!menu/);
   assert.match(CSS, /body\.cx-tl\.cx-request-open #composer \{\n  display: none;/);
   assert.match(CSS, /body\.cx-tl \.cx-asking \.q-self,/, 'the line counting down to the agent answering by itself is not drawn');
@@ -254,4 +254,30 @@ test("a plan's Open shows it in an editor tab, and Implement this plan? offers C
   assert.match(SRC, /yes\.addEventListener\('click', \(\) => yesOld\.click\(\)\);/, 'Yes answers through the question\'s own Yes');
   assert.match(SRC, /noOld\.click\(\);\n {8}const input = document\.getElementById\('input'\);/, 'the words go as the next message once the plan is declined');
   assert.match(CSS, /body\.cx-tl #implementAsk > \.implement-q,\nbody\.cx-tl #implementAsk > \.implement-yes,\nbody\.cx-tl #implementAsk > \.implement-no \{\n  display: none;/);
+});
+
+test("a compaction, a sub-agent and what a Codex conversation left running are named in Codex's words", () => {
+  assert.deepEqual(['running', 'completed', 'failed'].map((status) => CT.compactionWords({ status })), ['Compacting context', 'Context automatically compacted', 'Compaction interrupted']);
+  assert.equal(CT.compactionWords({ status: 'completed', trigger: 'manual' }), 'Context compacted');
+  assert.deepEqual(['running', 'done', 'failed', 'stopped'].map((status) => CT.childLine({ title: 'Verify totals', status })),
+    ['Verify totals started working', 'Verify totals finished', 'Verify totals failed', 'Verify totals stopped']);
+  assert.equal(CT.childLine({ status: 'done' }), 'Agent finished');
+  const items = itemsOf([{ type: 'userMessage', text: 'Go', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, shell('c1', 'a', null, 2), done('c1', 3),
+    { type: 'compaction', status: 'completed', trigger: 'auto', at: 4 }, { type: 'text', delta: 'Done.', at: 5 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 6 }]);
+  const compaction = items.find((it) => it.kind === 'compaction');
+  if (compaction && compaction.turn != null) assert.ok([...CT.workFolds(items).values()][0].ids.includes(compaction.id), "a compaction folds into the turn's Worked for, as Codex's page lists it");
+  assert.match(PAGE, /command: AGENT === 'Codex' \? 'background terminal' : 'background command'/);
+  assert.match(PAGE, /if \(CT\) CT\.pillTip\(bgSum, PILL_TITLE\[dot\]\);/);
+  const CMP = require('../../media/composer.js');
+  const map = (o) => ({ shown: true, subagents: [], detached: [], background: [], runs: [], codexExec: [], wakeups: [], ...o });
+  assert.equal(CMP.mapSummary(map({ background: [{}, {}] }), 'Codex'), '2 terminals');
+  assert.equal(CMP.mapSummary(map({ background: [{}] })), '1 command', "the other agents' pill reads as before");
+});
+
+test("a review's prompt is drawn as the message of yours it answers, and a hook's feedback on the right with its label under it", () => {
+  const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(SRC, /entry\.el\.classList\.toggle\('cx-review-bubble', !!prompt\);/);
+  assert.match(SRC, /const hook = String\(\(entry\.item && entry\.item\.label\) \|\| ''\) === 'Hook feedback';/);
+  assert.match(CSS, /body\.cx-tl #log \.review-start\.cx-review-bubble > \.compaction-line,/, "the review's line gives way to its prompt");
+  assert.match(CSS, /body\.cx-tl #log details\.aside\.cx-hook \{\n  padding: 6px 0;\n  text-align: right;/);
 });

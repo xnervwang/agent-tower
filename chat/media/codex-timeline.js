@@ -191,12 +191,12 @@
   /* ---------- a turn's work and the groups of calls ---------- */
 
   /* Rows of a turn that stay out of its Worked for: what the turn asks or proposes, what it changed, the lines across
-     the log, and the notes the user is told of. */
+     the log, and the notes the user is told of. A compaction is one of the turn's rows, as Codex's page lists it. */
   const KEPT_OTHER = new Set(['plan', 'forkedFrom', 'cwdMissing', 'enteredReviewMode', 'exitedReviewMode', 'cyberPolicy', 'misalignmentPolicyViolation', 'autoApprovalReview/nudge']);
   const REVIEW_KIND = /^item\/autoApprovalReview\//;
   const DENIED_TITLE = /^(Command|File change) declined by auto-review\b|^Auto-review denied\b/;
   function keptRow(it) {
-    if (['user', 'figures', 'aside', 'notice', 'compaction'].includes(it.kind)) return true;
+    if (['user', 'figures', 'aside', 'notice'].includes(it.kind)) return true;
     if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) return true;
     if (it.kind !== 'other') return false;
     const k = String(it.otherKind || '');
@@ -346,6 +346,23 @@
     }
     close();
     return out;
+  }
+
+  /* A compaction's line in Codex's words: Compacting context while it runs, Context automatically compacted or Context
+     compacted once done, Compaction interrupted when it did not finish. */
+  function compactionWords(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    if (it.status === 'running') return 'Compacting context';
+    if (it.status === 'completed') return it.trigger === 'manual' ? 'Context compacted' : 'Context automatically compacted';
+    return 'Compaction interrupted';
+  }
+  /* A sub-agent's line, as Codex's page writes what it did: "Verify totals finished", "… started working", "… failed",
+     "… stopped"; `child` is the view model's subagent ({ title, status }). */
+  const CHILD_WORDS = Object.freeze({ running: 'started working', done: 'finished', failed: 'failed', stopped: 'stopped' });
+  function childLine(child) {
+    const c = child && typeof child === 'object' ? child : {};
+    const name = String(c.title || '').trim() || 'Agent';
+    return `${name} ${CHILD_WORDS[c.status] || 'updated'}`;
   }
 
   /* Whether an other row's detail is shown: automatic review's is the review's own record, which Codex's page does not
@@ -572,6 +589,35 @@
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
     }
+    /* A compaction is a row of the turn in Codex's words, not a line across the log. */
+    function paintCompaction(entry, item) {
+      entry.el.classList.add('cx-compaction');
+      if (entry.label) put(entry.label, compactionWords(item));
+      if (!entry.cxIcon) { entry.cxIcon = el('span', 'cx-row-icon'); entry.cxIcon.append(icon('fold')); if (entry.label) entry.label.before(entry.cxIcon); }
+    }
+    /* A sub-agent is one line of what it did, its name first, as Codex's page writes it. */
+    function paintChild(entry, child) {
+      if (!entry.cxChild) {
+        entry.cxChild = el('div', 'cx-child-line');
+        entry.cxChildIcon = el('span', 'cx-row-icon');
+        entry.cxChildIcon.append(icon('hubot'));
+        entry.cxChildWords = el('span', 'cx-child-words');
+        entry.cxChild.append(entry.cxChildIcon, entry.cxChildWords);
+        entry.el.prepend(entry.cxChild);
+      }
+      entry.el.classList.add('cx-child');
+      put(entry.cxChildWords, childLine(child));
+    }
+    /* What a row is in Codex's words, after chat.js has filled it. */
+    function paintItem(entry, item) {
+      if (!entry || !entry.el || !item) return;
+      if (item.kind === 'permission' || item.kind === 'question') paintRequest(entry, item);
+      else if (item.kind === 'compaction') paintCompaction(entry, item);
+      else if (item.kind === 'subagent') paintChild(entry, item);
+      else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
+    }
+    /* The agent map's pill says its words, and what a click does in a tip drawn over the page. */
+    function pillTip(node, words) { tip(node, words || ''); }
     /* The request waiting in the message box's place, the latest one shown. */
     function openRequest() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
@@ -676,6 +722,29 @@
       });
     }
     buildImplement();
+
+    /* ---- a code review's prompt and a hook's feedback ---- */
+
+    /* A review's prompt, which Codex's page shows as the message of yours the review answers: once the review has one,
+       its line across the log gives way to the prompt drawn as your message. */
+    function paintReview(entry) {
+      const prompt = String((entry.item && entry.item.text) || '').trim();
+      entry.el.classList.toggle('cx-review-bubble', !!prompt);
+      if (entry.details && prompt) entry.details.open = true;
+    }
+    /* A hook's feedback, which made the turn go on: its words on the right, as Codex's page draws a message from the
+       user's side, and under them Hook feedback with its anchor. */
+    function paintAside(entry) {
+      const hook = String((entry.item && entry.item.label) || '') === 'Hook feedback';
+      entry.el.classList.toggle('cx-hook', hook);
+      if (!hook) return;
+      entry.el.open = true;
+      if (!entry.cxHookLabel) {
+        entry.cxHookLabel = el('div', 'cx-hook-label');
+        entry.cxHookLabel.append(el('span', 'cx-hook-anchor', '\u2693'), el('span', null, 'Hook feedback'));
+        entry.el.append(entry.cxHookLabel);
+      }
+    }
 
     /* ---- tips drawn over the page, in place of the browser's own ---- */
 
@@ -854,6 +923,10 @@
       const last = new Map();
       for (const e of entries) if (e.item.kind === 'text' && replies.has(e.item.id)) last.set(e.item.turn, e);
       for (const e of entries) if (e.plan) { paintPlan(e); placePlan(e, entries, { ended, last }); }
+      for (const e of entries) {
+        if (e.review) paintReview(e);
+        else if (e.item.kind === 'aside') paintAside(e);
+      }
 
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
@@ -873,9 +946,9 @@
       for (const e of entries) if (e && e.item && e.item.kind === 'tool' && e.item.state === 'running' && e.head) paintTool(e, e.item);
     }
 
-    return { paintTool, paintOther, paintReasoning, paintRequest, paintTimeline, tick, clockName };
+    return { paintTool, paintOther, paintReasoning, paintRequest, paintItem, pillTip, paintTimeline, tick, clockName };
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, create };
+    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, compactionWords, childLine, create };
 }));

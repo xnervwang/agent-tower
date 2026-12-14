@@ -348,7 +348,7 @@
       return [part(sessions.length, 'bg done', 'bg done'), part(subs.length, 'agent done', 'agents done')].filter(Boolean).join(' · ');
     }
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
-      part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
+      agent === 'Codex' ? part(n('background'), 'terminal', 'terminals') : part(n('background'), 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 

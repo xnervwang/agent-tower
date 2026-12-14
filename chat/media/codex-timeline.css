@@ -480,3 +480,79 @@ body.cx-tl #implementAsk:not([hidden]) {
   border: 1px solid var(--rule);
   border-radius: 999px;
 }
+
+/* A code review's prompt, drawn as the message of yours the review answers, in place of the review's line; a hook's
+   feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback and its anchor under
+   it. */
+body.cx-tl #log .review-start.cx-review-bubble > .compaction-line,
+body.cx-tl #log .review-start.cx-review-bubble > details > summary,
+body.cx-tl #log details.aside.cx-hook > summary {
+  display: none;
+}
+body.cx-tl #log .review-start.cx-review-bubble {
+  --own: var(--vscode-charts-blue, #3794ff);
+  --own-bar: var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own)));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-light.cx-tl #log .review-start.cx-review-bubble {
+  --own: var(--vscode-charts-blue, #1a85ff);
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-high-contrast.cx-tl #log .review-start.cx-review-bubble {
+  --own-bg: var(--page-bg);
+}
+body.cx-tl #log .review-start.cx-review-bubble > details > .md {
+  display: flow-root;
+  margin: 10px 0;
+  padding: 4px 6px 4px 8px;
+  white-space: pre-wrap;
+  color: var(--vscode-foreground);
+  background: var(--own-bg);
+  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
+  border-left: 3px solid var(--own-bar);
+  border-radius: 6px;
+}
+body.cx-tl #log details.aside.cx-hook {
+  padding: 6px 0;
+  text-align: right;
+}
+body.cx-tl #log details.aside.cx-hook .aside-text {
+  display: block;
+  white-space: pre-wrap;
+  color: var(--vscode-foreground);
+}
+.cx-hook-label {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+/* A compaction is a row of the turn with its icon, and a sub-agent one line of what it did, as on Codex's page; the
+   sub-agent's own box of steps and its call's row give way to that line. */
+body.cx-tl #log .compaction.cx-compaction {
+  padding: 5px 0;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-line {
+  justify-content: flex-start;
+  gap: 6px;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-line::before,
+body.cx-tl #log .compaction.cx-compaction .compaction-line::after {
+  display: none;
+}
+body.cx-tl #log .compaction.cx-compaction .compaction-label {
+  color: var(--muted);
+}
+body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
+  display: none;
+}
+.cx-child-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
