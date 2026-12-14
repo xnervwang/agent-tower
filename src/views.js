@@ -1412,29 +1412,33 @@ function create(host, opts = {}) {
       if (sources.usableId(sessionId) && shown(sessionId) && sameFile(sources.planFileOf(source, sessionId), file)) plansSoon([id, sessionId]);
     };
     /*
-     * The folder is the one planDir() gives now, and a source may move it later: Codex's moves when Agent Tower takes
-     * its work plan plugin over, after the source has registered. Each pass and each change of the source's
-     * conversations looks again, and a watcher on a folder the source no longer names is replaced. True when it moved.
+     * The folders are the ones planDir() and planReadDirs() give now, and a source may move them later: Codex's moves
+     * when Agent Tower takes its work plan plugin over, after the source has registered, and planReadDirs() names
+     * another copy's folder while that copy keeps the plans. Each pass and each change of the source's conversations
+     * looks again, and the watchers are replaced when the folders differ. True when they moved.
      */
     let watched = null;
+    const unwatch = () => { for (const w of watched ? watched.watchers : []) { try { w.dispose(); } catch (_) { /* already disposed */ } } };
     const watchPlans = () => {
-      const dir = sources.planDirOf(source);
-      if (watched && watched.dir === dir) return false;
-      if (watched && watched.watcher) { try { watched.watcher.dispose(); } catch (_) { /* already disposed */ } }
-      watched = { dir, watcher: null };
-      if (!dir) return true;
-      try {
-        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), '*.json'));
-        watcher.onDidCreate(planEvent);
-        watcher.onDidChange(planEvent);
-        watcher.onDidDelete(planEvent);
-        watched.watcher = watcher;
-      } catch (e) { say('work plan watcher not available: ' + ((e && e.message) || e)); }
+      const dirs = [...new Set([sources.planDirOf(source), ...sources.planReadDirsOf(source)].filter(Boolean))];
+      const key = JSON.stringify(dirs);
+      if (watched && watched.key === key) return false;
+      unwatch();
+      watched = { key, watchers: [] };
+      for (const dir of dirs) {
+        try {
+          const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), '*.json'));
+          watcher.onDidCreate(planEvent);
+          watcher.onDidChange(planEvent);
+          watcher.onDidDelete(planEvent);
+          watched.watchers.push(watcher);
+        } catch (e) { say('work plan watcher not available: ' + ((e && e.message) || e)); }
+      }
       return true;
     };
     watchPlans();
     planWatches.set(entry, watchPlans);
-    hold({ dispose: () => { planWatches.delete(entry); if (watched && watched.watcher) { try { watched.watcher.dispose(); } catch (_) { /* already disposed */ } } } });
+    hold({ dispose: () => { planWatches.delete(entry); unwatch(); } });
     changed({ added: id, entry });
     sessionList.attach(entry);
   };
@@ -1590,7 +1594,7 @@ function create(host, opts = {}) {
       `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
       ...registry.list().map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
-        + `plans in ${sources.planDirOf(e.source) || '(none given)'}`),
+        + `plans in ${sources.planDirOf(e.source) || '(none given)'}${sources.planReadDirsOf(e.source).length ? `, read from ${sources.planReadDirsOf(e.source).join(', ')}` : ''}`),
       ...sessionList.statusLines(),
     ],
   };

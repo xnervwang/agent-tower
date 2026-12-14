@@ -94,6 +94,7 @@ The view marks what it can't show. Your agent's extension can also add a warning
 | What you see | What it means | What to do |
 | --- | --- | --- |
 | An orange warning row above the plan, such as `The work plan plugin is not installed` | The agent's extension reports a problem with the plugin it installs into the agent to keep plans | Click the row: it runs that extension's fix |
+| `Another work plan plugin is loaded in Codex` above the plan, or a notice that Claude Code loads the work plan plugin of another extension | Another extension's copy of the plugin keeps the plans, so Agent Tower does not load its own beside it. The view shows the plans that copy keeps and never changes them | Nothing. To have Agent Tower's copy keep the plans, uninstall the other extension or have the agent stop loading its copy |
 | `This plan is in a newer format` | A newer version of Agent Tower wrote the plan, and the rows are drawn as far as this version reads them | Update Agent Tower |
 | `This work plan could not be read` | The file is not valid | Click the row to open the file |
 | A grey question mark and `this version of Agent Tower does not know this state` on a row | A state from a newer version; the row is left out of the counts by state | Update Agent Tower |

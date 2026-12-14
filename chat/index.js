@@ -584,7 +584,15 @@ function start(context, log, gate, channel, core) {
     log,
   });
   subs.push(planBar, vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.planBar`)) planBar.settingChanged(); }));
-  const planAsks = createPlanAsks({ dir: (id) => planDirOf(id) });
+  /* The other copy's folders a Claude Code or Codex conversation's plan is read from while that copy keeps the plans in
+     Agent Tower's place (src/host/claude-work-plan.js and codex-work-plan.js plansFrom). */
+  const plansFrom = (engine) => {
+    try { return engine === 'claude' ? claudePlan.plansFrom() : engine === 'codex' ? codexPlan.plansFrom() : []; } catch (_) { return []; }
+  };
+  const planAsks = createPlanAsks({ dir: (id) => {
+    const e = backend.engineOf(id) || 'opencode';
+    return e === 'claude' || e === 'codex' ? engineAgents.readDirOf(plansFrom(e), planDirOf(id), id) : planDirOf(id);
+  } });
 
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
@@ -2663,6 +2671,12 @@ function start(context, log, gate, channel, core) {
         brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
+          return { dispose() { for (const s of subs) s.dispose(); } };
+        },
+        /* While another extension's copy of the work plan plugin keeps the plans, they are read from its folder. */
+        plansFrom,
+        onDidChangePlansFrom: (fn) => {
+          const subs = [claudePlan.onDidChangePlansFrom(fn), codexPlan.onDidChangePlansFrom(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
         missingNoted: (engine) => engine !== 'codex' || codexUsed || codexCmds.codexWanted(),

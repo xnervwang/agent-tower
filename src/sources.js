@@ -11,6 +11,7 @@
  * No editor API here: the tests load this file directly.
  */
 
+const path = require('path');
 const sourceIds = require('./source-ids');
 const titleMarks = require('./title-marks');
 const waitReason = require('./wait-reason');
@@ -179,6 +180,12 @@ function planFileOf(source, sessionId) {
 function planDirOf(source) {
   const d = call(source, 'planDir', [], null);
   return typeof d === 'string' && d ? d : '';
+}
+
+/* The folders besides planDir() that the files planPath() gives can be in (planReadDirs()): absolute paths, at most 8. */
+function planReadDirsOf(source) {
+  const d = call(source, 'planReadDirs', [], null);
+  return Array.isArray(d) ? [...new Set(d.filter((x) => typeof x === 'string' && x && path.isAbsolute(x)))].slice(0, 8) : [];
 }
 
 /* The notice a source wants above its plan (a missing plugin, no Python), or null. */
@@ -506,5 +513,5 @@ async function prefill(source, sessionId, text, waitMs) {
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
   emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf,
-  planFileOf, planDirOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
+  planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

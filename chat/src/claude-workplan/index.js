@@ -42,7 +42,8 @@
  * Claude Code goes on loading it from its cache, and nothing updates it or shows its plans, so it is disabled
  * (dropStrays()) and this copy loaded instead. Which extension keeps a copy is read from the folder Claude Code has its
  * marketplace at: VS Code keeps an extension's files in globalStorage/<extension id>/, and an extension stages its copy
- * there.
+ * there. While this copy stays out for one, the plans are those that copy keeps, in the data folder Claude Code gives
+ * it (dataDirOf()); they are read from there and nothing here writes in it.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -89,6 +90,15 @@ const configDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || path.join(os.h
 const dataRoot = (config) => path.join(config, 'plugins', 'data');
 /** This plugin's data folder, where its plans are. */
 const planDir = (config = configDir()) => path.join(dataRoot(config), DATA);
+/** The data folder Claude Code gives the copy `ref` of this plugin (<plugin>@<marketplace>) in Claude Code's folder
+    `config`: the ref with each character other than a letter, a digit, _ and - turned into -, as Claude Code names it.
+    '' for a ref of another plugin. */
+function dataDirOf(ref, config = configDir()) {
+  const s = typeof ref === 'string' ? ref : '';
+  const at = s.indexOf('@');
+  if (at < 0 || s.slice(0, at) !== PLUGIN || at === s.length - 1) return '';
+  return path.join(dataRoot(config), s.replace(/[^A-Za-z0-9_-]/g, '-'));
+}
 /** The marketplace folder: marketplace/claude/ in <home>/.agent-tower, or in `home` when given. */
 const marketDir = (home) => path.join(home || path.join(os.homedir(), '.agent-tower'), 'marketplace', 'claude');
 /** The plugin as this extension ships it. */
@@ -677,7 +687,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 }
 
 module.exports = {
-  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, marketDir, sourceDir,
+  PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
   STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode,

@@ -230,13 +230,20 @@ test('a copy left registered by an extension no longer installed is disabled, th
   t.plan.dispose();
 });
 
-test('a copy an installed extension keeps blocks the registration, and the user is told why the Work Plan view stays empty', async () => {
+test('a copy an installed extension keeps blocks the registration, its plans are read from its folder, and the user is told so', async () => {
   const other = 'agent-work-plan@kept-market';
   const t = withCopies({ [other]: storageOf('pub.installed') }, (id) => id === 'pub.installed');
+  let fired = 0;
+  t.plan.onDidChangePlansFrom(() => fired++);
   await t.plan.start();
   assert.deepEqual([t.calls(), cw.listed(t.config, cw.REF)], [[], false]);
   assert.match((t.plan.problem() || {}).said || '', /not registered beside it/);
-  assert.equal(t.control.state.said.filter((s) => /shows no work plans of Claude Code conversations/.test(s.message)).length, 1);
+  assert.equal(t.control.state.said.filter((s) => /Agent Tower shows the plans that plugin keeps, and leaves them to it/.test(s.message)).length, 1);
+  assert.deepEqual([t.plan.plansFrom(), fired], [[path.join(t.config, 'plugins', 'data', 'agent-work-plan-kept-market')], 1],
+    'the plans are read from the data folder Claude Code gives that copy, and the change is told once');
+  assert.equal(fs.existsSync(path.join(t.config, 'plugins', 'data', 'agent-work-plan-kept-market')), false, 'nothing makes that folder');
+  await t.plan.sync();
+  assert.equal(fired, 1, 'a pass that finds the same is not told again');
   t.plan.dispose();
 });
 
@@ -249,10 +256,12 @@ test('a copy an installed extension keeps that turns up after this one is regist
   r.plugins[other] = [{ scope: 'user' }];
   fs.writeFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), JSON.stringify(r));
   fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: t.root } } }));
+  assert.deepEqual(t.plan.plansFrom(), [], 'while this copy is loaded its own plans are read');
   await t.plan.sync();
   assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [false, true]);
   assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
   assert.match((t.plan.problem() || {}).said || '', /disabled beside it/);
+  assert.deepEqual(t.plan.plansFrom(), [cw.dataDirOf(other, t.config)], 'once disabled beside the other copy, the plans are read from that copy\'s folder');
   t.control.setConfig('agentTower.tokenMode', 'essential');
   await new Promise((res) => setTimeout(res, 300));
   assert.equal(cw.enabledIn(t.config, cw.REF), false, 'a change of mode does not load it beside the other copy');
@@ -261,6 +270,7 @@ test('a copy an installed extension keeps that turns up after this one is regist
   fs.writeFileSync(path.join(t.config, 'settings.json'), JSON.stringify(s));
   await t.plan.sync();
   assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [true, false]);
+  assert.deepEqual(t.plan.plansFrom(), [], 'and enabled again, its own plans are read again');
   t.plan.dispose();
 });
 

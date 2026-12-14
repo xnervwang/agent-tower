@@ -17,6 +17,10 @@
  * uninstalled in this window, and after Claude Code's record of installed plugins changes (read every WATCH_MS), as it
  * does when another extension starting beside this one registers its copy.
  *
+ * While this copy is not loaded and another is, the plans are the other copy's: plansFrom() names its data folder
+ * (src/claude-workplan dataDirOf()), which the window reads the plans from and never writes in, and
+ * onDidChangePlansFrom fires when that changes.
+ *
  *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch } from Agent Tower's token mode, as for OpenCode
  *                 (src/host/work-plan.js); in Custom, agentTower.chat.workPlan, agentTower.chat.conversationBrief and
  *                 agentTower.chat.tellClaudeYourTimeZone decide. replyImages follows agentTower.chat.replyImages alone:
@@ -88,6 +92,19 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     try { if (vscode.extensions && vscode.extensions.getExtension(id)) return true; } catch (_) { /* asked below */ }
     return plan.installedHere(id);
   });
+  /* The data folders of the other copies whose plans are shown while this copy is not loaded (plansFrom()). */
+  let from = [];
+  const fromChanged = new vscode.EventEmitter();
+  subs.push(fromChanged);
+  /* `other`: the other copies Claude Code loads. Their folders, while this copy is not loaded beside them. */
+  function readFrom(other) {
+    const on = plan.listed(config, plan.REF) && plan.enabledIn(config, plan.REF);
+    const next = on ? [] : other.map((ref) => plan.dataDirOf(ref, config)).filter(Boolean);
+    if (JSON.stringify(next) === JSON.stringify(from)) return;
+    from = next;
+    log(next.length ? `Claude Code work plan: the plans are read from ${next.join(' and ')}` : 'Claude Code work plan: the plans are read from this copy\'s folder');
+    fromChanged.fire();
+  }
   /* What a notice has said in this window, so that each is said once. */
   const told = new Set();
   const tellOnce = (key, text) => { if (told.has(key)) return; told.add(key); noticeTime.info(vscode, text); };
@@ -137,11 +154,12 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (r === 'yielded') log(`Claude Code work plan: Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it`);
     else if (r === 'loaded') log(`Claude Code work plan: loaded again, as neither the token mode (${mode}) nor another copy keeps it off`);
     else if (r !== 'left') log(`Claude Code work plan: the token mode is ${mode}: ${r}`);
+    readFrom(other);
     return r;
   }
 
   const notBeside = (other) => `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it`;
-  const tellBeside = (other) => tellOnce(`beside:${other.join(',')}`, `Claude Code loads ${other.join(' and ')}, the work plan plugin of another extension, so Agent Tower's is not loaded beside it, and Agent Tower shows no work plans of Claude Code conversations while it does.`);
+  const tellBeside = (other) => tellOnce(`beside:${other.join(',')}`, `Claude Code loads ${other.join(' and ')}, the work plan plugin of another extension, so Agent Tower's is not loaded beside it. Agent Tower shows the plans that plugin keeps, and leaves them to it.`);
 
   /* One pass; a pass already running is waited for rather than run twice. Resolves to the registration's answer, or
      null when nothing was registered. */
@@ -160,6 +178,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       if (other.length && !plan.listed(config, plan.REF)) {
         said('the plugin', { ok: false, step: 'registering the plugin', said: notBeside(other) });
         tellBeside(other);
+        readFrom(other);
         return null;
       }
       const reg = await plan.register({ claude: program(), env, config, home, python });
@@ -269,6 +288,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     writeZone,
     values,
     planDir: () => plan.planDir(config),
+    /* The other copies' data folders the plans are read from while this copy is not loaded; empty while it is. */
+    plansFrom: () => from.slice(),
+    onDidChangePlansFrom: fromChanged.event,
     sweep,
     stopLoading,
     load,
