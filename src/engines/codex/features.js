@@ -45,4 +45,6 @@ module.exports = [
   require('./skill-list'),
   /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
   require('./waiting-marks'),
+  /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
+  require('./items'),
 ];

@@ -28,6 +28,7 @@ const { startAppServer } = require('./app-server');
 const { createConversation } = require('./conversation');
 const { readWhole } = require('./history-read');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
+const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, skillsConfigOf, tidy } = require('./codex-config');
 const { EngineError } = require('../contract');
@@ -583,7 +584,8 @@ function createEngine(ctx = {}) {
       }
       unsent.drop(id);
       noteModel(id, r.model);
-      return wrap(s, channel.name, r.thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
+      /* Its name from Codex's session index when Codex's database row has none (src/engines/codex/items.js). */
+      return wrap(s, channel.name, named(r.thread, codexHomeOf(s)), { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r) });
     },
     async runningElsewhere(id) {
       if (open.has(id) || (unsent.get(id) && await stillUnsent(id, await server()))) return '';
