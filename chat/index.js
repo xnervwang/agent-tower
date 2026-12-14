@@ -767,8 +767,13 @@ function start(context, log, gate, channel, core) {
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
-    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
-    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
+    /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan; its
+       sub-agents with a reply nobody has read, from Agent Tower's session list. */
+    const subUnread = core && typeof core.unreadOf === 'function' ? {
+      of: (ids) => core.unreadOf('codex', ids),
+      onDidChange: (fn) => (core.sessionHistory && typeof core.sessionHistory.onDidChange === 'function' ? core.sessionHistory.onDidChange(fn) : { dispose() {} }),
+    } : null;
+    const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null, unread: subUnread });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
     /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save

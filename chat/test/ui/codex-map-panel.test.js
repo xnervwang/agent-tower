@@ -12,6 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
+const { TEXT, COLOUR } = require('../../src/shared/envelope');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -84,6 +85,22 @@ test('the goal and the wake-ups go into the map, which is sent again each time e
   assert.equal(posted(panel, 'agentMap').pop().shown, false);
   chat.dispose();
   assert.equal(x.listeners.size, 0, 'the panel stops listening when it closes');
+});
+
+test("a sub-agent with a reply nobody has read brings the theme's envelope into the map, as the tabs draw it", async () => {
+  const x = extras({ subagents: () => x.subsNow, subsNow: [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0, unseen: true }] });
+  const { vscode, panel, chat } = panelFor(conversation(), { snapshot: () => snap(), mapExtras: x });
+  vscode.window.activeColorTheme = { kind: 1 };
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  let m = posted(panel, 'agentMap').pop();
+  assert.deepEqual([m.subagents[0].unseen, m.envelope], [true, TEXT], "a light theme's is the plain envelope's text form");
+  assert.notEqual(TEXT, COLOUR);
+  x.subsNow = [{ ...x.subsNow[0], unseen: false }];
+  x.change();
+  m = posted(panel, 'agentMap').pop();
+  assert.equal('envelope' in m, false, 'none unread, none sent');
+  chat.dispose();
 });
 
 test('a goal or wake-up that cannot be read leaves the rest of the map as it is', async () => {

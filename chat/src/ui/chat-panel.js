@@ -163,6 +163,7 @@ const agentMap = require('../host/agent-map');
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 
@@ -1030,8 +1031,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     const subs = (() => { try { return !!conv && typeof conv.stopsSubagents === 'function' && conv.stopsSubagents() === true; } catch (_) { return false; } })();
     const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
+    const built = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+    /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
+    const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
     this.mapKey = key;

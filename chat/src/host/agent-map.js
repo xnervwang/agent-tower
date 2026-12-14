@@ -40,7 +40,8 @@
  *
  * A Codex conversation's subagents come from the conversation (src/engines/codex/subagents.js, `subagents` given to
  * mapOf) when it lists them: every one Codex has not archived, finished ones too, each with `dot` (working, waiting,
- * background or stopped) and `lastActiveMs`.
+ * background or stopped), `lastActiveMs`, `unseen` (a reply nobody has read, src/host/codex-map.js) and `source`
+ * ('codex', for opening it in a tab).
  *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
@@ -120,10 +121,11 @@ function sessionOf(b, stops, ended) {
     costUsd: money(b.costUsd), costPending: ended && money(b.costUsd) === null && b.costPending === true, endMs: ended ? num(b.endedAt) : 0, ended };
 }
 
-/* A Codex subagent of the conversation's subagents(). */
+/* A Codex subagent of the conversation's subagents(): `unseen` while it has a reply nobody has read, and `source`, the
+   agent whose conversation it is, which the dialog opens in a tab as Codex Plus does. */
 function codexSubOf(x, stops) {
   const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
-  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs) };
+  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs), unseen: x.unseen === true, source: 'codex' };
 }
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 

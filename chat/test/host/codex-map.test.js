@@ -135,3 +135,28 @@ test("the subagents come from the conversation, and a change of this conversatio
   const { conv: older, engine: oldEngine } = fakes();
   assert.equal(codexMap({ conversation: older, engine: oldEngine }).mapExtras.subagents, undefined, 'a conversation that cannot list them gives none, and the map keeps the session manager\'s');
 });
+
+test('a sub-agent with a reply nobody has read is unseen, as the session list says, and the map is drawn again only when that changes', async () => {
+  const { conv, engine } = fakes();
+  const rows = [{ id: 'thr_a', title: 'Kepler', dot: 'stopped' }, { id: 'thr_b', title: 'Hubble', dot: 'working' }];
+  conv.subagents = async () => rows;
+  let unread = ['thr_b'];
+  const asked = [];
+  const list = emitter();
+  const m = codexMap({ conversation: conv, engine, unread: { of: (ids) => { asked.push(ids.slice()); return unread; }, onDidChange: (fn) => list.on(fn) } });
+  const got = await m.mapExtras.subagents();
+  assert.deepEqual(got.map((x) => [x.id, x.unseen === true]), [['thr_a', false], ['thr_b', true]]);
+  assert.deepEqual(asked, [['thr_a', 'thr_b']], 'it asks about the sub-agents it lists');
+  assert.equal(rows[1].unseen, undefined, "the conversation's own rows are left as they are");
+  const heard = [];
+  const d = m.mapExtras.onDidChange((what) => heard.push(what === undefined ? 'map' : what));
+  list.fire();
+  assert.deepEqual(heard, [], 'a change of the session list that leaves the same ones unread draws nothing');
+  unread = [];
+  list.fire();
+  assert.deepEqual(heard, ['map'], 'one read since is drawn again without its envelope');
+  d.dispose();
+  assert.equal(list.size(), 0);
+  const plain = codexMap({ conversation: conv, engine, unread: { of: () => { throw new Error('gone'); } } });
+  assert.deepEqual((await plain.mapExtras.subagents()).map((x) => x.unseen === true), [false, false], 'a session list that fails marks none');
+});
