@@ -21,9 +21,18 @@
  * under the name Claude Code gives the folder and under the one it gives the folder's real path, since a process
  * started in a folder reached through a symbolic link names its project folder after the real path.
  *
- * Sessions no person started are not listed: `claude -p` runs, `claude --bg` sessions and Claude Code's daemon
- * sessions (kindOf). The program the engine runs for a chat page writes its transcripts as a `claude -p` run does,
- * entry point sdk-cli and prompts marked as given to the SDK, so a caller says which of those to list all the same.
+ * Sessions no person started are told apart by kindOf: `claude -p` runs and `claude --bg` sessions are the list's
+ * background rows (listKindOf), and Claude Code's daemon sessions are never listed. The program the engine runs for a
+ * chat page writes its transcripts as a `claude -p` run does, entry point sdk-cli and prompts marked as given to the
+ * SDK, so a caller says which of those are the user's all the same.
+ *
+ * Only regular files are read as transcripts: opening anything else under a project folder, such as a named pipe with
+ * a transcript's name, could wait for ever. One that cannot be read is left out of the list, and `skipped(file, why)`
+ * hears of it once.
+ *
+ * A row's lastUserAt is when the user last typed a message (byUser): a message another conversation sent through
+ * Agent Tower, a notice or a hand-off, and the notices the engine sends a conversation, do not count, as the chat
+ * pages count them (chat/src/notices.js). A supervisor's message for the user counts as the user's.
  *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
  * session id and, where the system gives one, the start time of the process (procStart; on Linux the clock ticks since
@@ -34,7 +43,8 @@
  * status whether a turn runs in it. A terminal is named by what its process's environment says: its tmux or screen
  * session, VS Code's terminal, else its device; the hover lines also say how long the process has run (its record's
  * startedAt). watchOpen() hears when the processes that have conversations open change: a record written or removed,
- * or a process gone without removing its record.
+ * or a process gone without removing its record. When the processes that have a conversation open run copies of its
+ * transcript in different project folders, copyNotes() says which of them is the old one (copiesOf).
  *
  * A row's lastReplyAt is when the conversation last answered: the last assistant record that does not ask for tools, so
  * that a turn still at work does not count as answered before it ends.
@@ -42,10 +52,12 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { userText } = require('./mapper');
+const { userText, NOTICE_HEAD } = require('./mapper');
 const { startOf, sameStart, isAlive: processAlive, descendsFrom } = require('./processes');
 const { claudeRecordElsewhere } = require('./machine');
 const history = require('./history');
+const { messageFrom } = require('../../message-line');
+const { isNotice } = require('../../../chat/src/notices');
 
 const { originOf, shownText } = history;
 
@@ -75,6 +87,18 @@ const contentOf = (rec) => rec && rec.message ? rec.message.content : undefined;
 /* A message the user typed; the note an interrupted turn leaves and the notice of a finished background task look like
    one and are not. */
 const isTyped = (rec) => isMessage(rec) && originOf(rec) === 'typed' && !!userText(contentOf(rec)).trim();
+/* Words that reach a conversation as a typed message without the user typing them, in builds that mark neither:
+   another session's message and a task's end notice. */
+const NOT_TYPED_HEADS = ['<cross-session-message', '<task-notification'];
+/* Whether the text of a message is one the user did not type: a message from another conversation (src/message-line.js),
+   a notice or a hand-off (chat/src/notices.js), or a notice the engine sent (mapper.js NOTICE_HEAD). */
+function notByUser(text) {
+  const t = String(text == null ? '' : text).replace(/^\s+/, '');
+  return !!messageFrom(t) || isNotice(t) || t.startsWith(NOTICE_HEAD) || NOT_TYPED_HEADS.some((h) => t.startsWith(h));
+}
+/* Whether the text of a typed message is the user's own words. */
+const byUser = (text) => !!String(text == null ? '' : text).trim() && !notByUser(text);
+const isUsers = (rec) => isTyped(rec) && byUser(userText(contentOf(rec)));
 /* A reply in the middle of a turn: the model asked for tools, and the turn goes on with their results. */
 const asksForTools = (rec) => !!(rec && rec.message && rec.message.stop_reason === 'tool_use');
 
@@ -142,17 +166,47 @@ function folderProjects(folder, { env = process.env, platform = process.platform
   return out;
 }
 
-/* The transcripts in `dirs`: [{ id, file, mtimeMs, size }], most recently written first. */
-function transcriptsIn(dirs) {
+/* Opens `file` for reading when it is a regular file, and throws otherwise: a named pipe is opened without waiting for
+   a writer, and then refused. */
+function openRegular(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+  let regular = false;
+  try { regular = fs.fstatSync(fd).isFile(); } catch (_) { regular = false; }
+  if (!regular) {
+    try { fs.closeSync(fd); } catch (_) { /* closed */ }
+    throw Object.assign(new Error(`${file} is not a regular file`), { code: 'ENOTREG' });
+  }
+  return fd;
+}
+
+/* The files a listing left out, each told once to its `skipped(file, why)`. */
+const skippedFiles = new Set();
+function tellSkipped(skipped, file, why) {
+  if (typeof skipped !== 'function' || skippedFiles.has(file)) return;
+  if (skippedFiles.size >= 500) skippedFiles.delete(skippedFiles.values().next().value);
+  skippedFiles.add(file);
+  try { skipped(file, why); } catch (_) { /* the caller's own */ }
+}
+
+/* The transcript named `n` in `dir` as a listing has it, { id, file, mtimeMs, size }, or null for a name that is not a
+   transcript's, a file gone meanwhile, and one that is not a regular file, which `skipped` hears of. */
+function transcriptEntry(dir, n, skipped) {
+  if (!n.endsWith('.jsonl') || !SESSION_ID.test(n.slice(0, -6))) return null;
+  const file = path.join(dir, n);
+  let st;
+  try { st = fs.statSync(file); } catch (e) { if (e && e.code !== 'ENOENT') tellSkipped(skipped, file, `it cannot be read (${e.code || e.message})`); return null; }
+  if (!st.isFile()) { tellSkipped(skipped, file, 'it is not a regular file'); return null; }
+  return { id: n.slice(0, -6), file, mtimeMs: st.mtimeMs, size: st.size };
+}
+
+/* The transcripts in `dirs`: [{ id, file, mtimeMs, size }], most recently written first. `skipped(file, why)` hears
+   once of each one left out. */
+function transcriptsIn(dirs, { skipped } = {}) {
   const out = [];
   for (const dir of dirs) {
     let names;
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
-    for (const n of names) {
-      if (!n.endsWith('.jsonl') || !SESSION_ID.test(n.slice(0, -6))) continue;
-      const file = path.join(dir, n);
-      try { const st = fs.statSync(file); out.push({ id: n.slice(0, -6), file, mtimeMs: st.mtimeMs, size: st.size }); } catch (_) { /* gone */ }
-    }
+    for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
   }
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
@@ -173,8 +227,13 @@ function transcriptOf(sessionId, { cwd = '', env = process.env, platform = proce
   return '';
 }
 
+/* The words a typed record gives the conversation for a title: of a message from another conversation, the message
+   without its first line; none from a notice. */
 function promptOf(rec) {
-  const line = userText(contentOf(rec)).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = userText(contentOf(rec));
+  const peer = messageFrom(text.replace(/^\s+/, ''));
+  if (!peer && !byUser(text)) return '';
+  const line = (peer ? peer.body : text).replace(/<[^>]+>[^<]*<\/[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   return line.length > MAX_PROMPT ? line.slice(0, MAX_PROMPT - 1) + '…' : line;
 }
 
@@ -223,12 +282,13 @@ function olderTitles(fd, file, end, st) {
 }
 
 /* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd,
-   startCwd, background }: `cwd` the folder its last message was written in and `startCwd` its first one, `background`
-   saying that no person started the session (kindOf); null when it has no messages. */
+   startCwd, background, kind }: `cwd` the folder its last message was written in and `startCwd` its first one,
+   `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when it
+   has no messages, or is not a regular file. */
 function summarize(file) {
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = openRegular(file);
     const size = fs.fstatSync(fd).size;
     const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
     const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, cwd: '', startCwd: '' };
@@ -242,7 +302,8 @@ function summarize(file) {
       if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
       if (!out.cwd && typeof r.cwd === 'string') out.cwd = out.startCwd = r.cwd;
       if (isMessage(r)) messages = true;
-      if (isTyped(r)) { if (!first) first = promptOf(r); headTyped = timeOf(r) || headTyped; }
+      if (isTyped(r) && !first) first = promptOf(r);
+      if (isUsers(r)) headTyped = timeOf(r) || headTyped;
     }
     const tailLen = Math.min(size, TAIL_BYTES);
     const tail = read(size - tailLen, tailLen).split('\n');
@@ -259,7 +320,7 @@ function summarize(file) {
         messages = true;
         if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; }
         if (r.type === 'assistant' && !out.lastReplyAt && !asksForTools(r)) out.lastReplyAt = timeOf(r);
-        if (!out.lastUserAt && isTyped(r)) out.lastUserAt = timeOf(r);
+        if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
       }
     }
     if (!messages) return null;
@@ -275,6 +336,7 @@ function summarize(file) {
     out.title = custom || ai || first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
     out.background = isBackground(file);
+    out.kind = listKindOf(file);
     return out;
   } catch (_) {
     return null;
@@ -329,7 +391,7 @@ function kindOfLines(lines) {
 function readKind(file, now) {
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = openRegular(file);
     const st = fs.fstatSync(fd);
     for (const most of [HEAD_BYTES, KIND_BYTES]) {
       const size = Math.min(st.size, most);
@@ -370,6 +432,15 @@ function kindOf(file, { now = Date.now() } = {}) {
 
 const isBackground = (file) => BACKGROUND.has(kindOf(file));
 
+/* The kind of a session list row for transcript `file` (contract.js): 'background' for a `claude -p` run or a
+   `claude --bg` session, '' for a daemon session, which no list shows, else 'user', also while kindOf cannot tell yet. */
+const DAEMON = new Set(['daemon', 'daemon-worker']);
+function listKindOf(file) {
+  const k = kindOf(file);
+  if (DAEMON.has(k)) return '';
+  return k === 'bg' || k === 'sdk' ? 'background' : 'user';
+}
+
 /* The conversations started in `cwd`, most recently active first, without the background sessions. */
 function list(cwd, opts = {}) {
   const out = [];
@@ -388,9 +459,10 @@ function list(cwd, opts = {}) {
 /*
  * The transcripts of every project folder, most recently written first, at most `limit`: [{ id, file, mtimeMs, size }].
  * Background sessions (kindOf) are left out, but for those `keep(id)` says to list all the same. Beyond the folders'
- * listings and the files' stats, only the head of a transcript not read before is read, for its kind.
+ * listings and the files' stats, only the head of a transcript not read before is read, for its kind. `skipped(file,
+ * why)` hears once of each file left out because it cannot be read.
  */
-function recentTranscripts({ env = process.env, limit = 200, keep = () => false } = {}) {
+function recentTranscripts({ env = process.env, limit = 200, keep = () => false, skipped } = {}) {
   const root = projectsDir(env);
   let dirs;
   try { dirs = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
@@ -400,11 +472,7 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false 
     const dir = path.join(root, d.name);
     let names;
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
-    for (const n of names) {
-      if (!n.endsWith('.jsonl') || !SESSION_ID.test(n.slice(0, -6))) continue;
-      const file = path.join(dir, n);
-      try { const st = fs.statSync(file); out.push({ id: n.slice(0, -6), file, mtimeMs: st.mtimeMs, size: st.size }); } catch (_) { /* gone */ }
-    }
+    for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
   }
   const shown = [];
   for (const t of out.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
@@ -561,6 +629,122 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
   return out;
 }
 
+/*
+ * Which process is the old one when several have a conversation open from different folders. Claude Code keeps a
+ * transcript in the project folder of the folder its process runs in, so a conversation continued from another folder
+ * has a copy in each, and a process started on the earlier folder resumes that folder's copy, which may be far behind.
+ * The copies are compared as they stood when the latest of the processes started (its record's startedAt): when the
+ * newest records of two of them are STALE_GAP_MS or more apart, the processes on the older copy are the old ones,
+ * whichever started first. With a smaller gap, or the processes all in one project folder, none is.
+ */
+const STALE_GAP_MS = 10 * 60 * 1000;
+const BACK_MAX = 16 * 1024 * 1024;
+const BACK_CHUNK = 256 * 1024;
+
+/* The time of the newest record of transcript `file` written before `before`: -Infinity when the file cannot be read or
+   holds none, and `before` itself when its last BACK_MAX bytes hold only later ones. */
+function newestBefore(file, before) {
+  let fd;
+  try { fd = openRegular(file); } catch (_) { return -Infinity; }
+  try {
+    const size = fs.fstatSync(fd).size;
+    let end = size, carry = Buffer.alloc(0), later = false;
+    while (end > 0 && size - end < BACK_MAX) {
+      const start = Math.max(0, end - BACK_CHUNK);
+      const b = Buffer.alloc(end - start);
+      const n = fs.readSync(fd, b, 0, b.length, start);
+      let text = Buffer.concat([b.subarray(0, n), carry]);
+      end = start;
+      if (start > 0) {
+        /* The bytes before the first line end finish a line that began in the part before. */
+        const cut = text.indexOf(10);
+        if (cut < 0) { carry = text; continue; }
+        carry = text.subarray(0, cut);
+        text = text.subarray(cut + 1);
+      }
+      const lines = text.toString('utf8').split('\n');
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i] || lines[i][0] !== '{' || !lines[i].includes('"timestamp"')) continue;
+        const t = timeOf(parse(lines[i]));
+        if (!t) continue;
+        if (t < before) return t;
+        later = true;
+      }
+    }
+    return later || size - end >= BACK_MAX ? before : -Infinity;
+  } finally {
+    try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  }
+}
+
+/*
+ * The copies the processes `procs` ([{ key, cwd, startedAt }]) of conversation `id` run: a Map of each key to { cwd,
+ * newest, stale, behindMs }, `cwd` the folder whose copy it is, `newest` its newest record before the latest start,
+ * `stale` true for the processes on the older copy and `behindMs` how far that copy was behind; empty when the
+ * processes run in one project folder or a start time is missing.
+ */
+function copiesOf(id, procs, { env = process.env, platform = process.platform } = {}) {
+  const out = new Map();
+  const nameOf = (cwd) => fold(projectName(cwd), platform);
+  const list = (Array.isArray(procs) ? procs : []).filter((p) => p && typeof p.cwd === 'string' && p.cwd);
+  const names = new Set(list.map((p) => nameOf(p.cwd)));
+  if (list.length < 2 || names.size < 2 || list.some((p) => !(Number(p.startedAt) > 0))) return out;
+  const before = Math.max(...list.map((p) => Number(p.startedAt)));
+  const copies = new Map();
+  for (const name of names) {
+    const cwd = list.find((p) => nameOf(p.cwd) === name).cwd;
+    const file = projectFolders(cwd, { env, platform }).map((d) => path.join(d, `${id}.jsonl`)).find((f) => fs.existsSync(f)) || '';
+    copies.set(name, { cwd, newest: file ? newestBefore(file, before) : -Infinity });
+  }
+  const times = [...copies.values()].map((c) => c.newest).sort((a, b) => a - b);
+  const gap = times[1] - times[0];
+  for (const p of list) {
+    const c = copies.get(nameOf(p.cwd));
+    const stale = gap >= STALE_GAP_MS && c.newest === times[0];
+    out.set(p.key, { cwd: c.cwd, newest: c.newest, stale, behindMs: stale ? gap : 0 });
+  }
+  return out;
+}
+
+const utc = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+const minutes = (ms) => (Number.isFinite(ms) ? `${Math.round(ms / 60000)} minutes` : 'an unknown time');
+/*
+ * The lines the session list's hover adds to each place of `places` (openProcesses entries, [{ pid, cwd, startedAt }])
+ * where conversation `id` is open, by pid, when the processes run copies in different folders (copiesOf). `here`, when
+ * a process of this window has the conversation open, is that process: { pids, cwd }, its record found among the
+ * sessions folder's by its pids (the process started here and those it started); the old one among the others is said
+ * of each of them.
+ */
+function copyNotes(id, places, here = null, { env = process.env, platform = process.platform, own = descendsFrom } = {}) {
+  const out = new Map();
+  const others = (Array.isArray(places) ? places : []).filter((p) => p && !p.machine && Number.isInteger(p.pid));
+  let self = null;
+  if (here && Array.isArray(here.pids) && here.pids.length) {
+    const dir = path.join(claudeDir(env), 'sessions');
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (_) { names = []; }
+    for (const n of names) {
+      if (!/^\d+\.json$/.test(n)) continue;
+      const pid = Number(n.slice(0, -5));
+      if (!here.pids.includes(pid) && !own(pid, here.pids)) continue;
+      const rec = parse((() => { try { return fs.readFileSync(path.join(dir, n), 'utf8'); } catch (_) { return ''; } })());
+      if (rec && rec.sessionId === id && Number(rec.startedAt) > 0) { self = { key: 'here', cwd: typeof rec.cwd === 'string' && rec.cwd ? rec.cwd : here.cwd, startedAt: Number(rec.startedAt) }; break; }
+    }
+  }
+  const copies = copiesOf(id, [...others.map((p) => ({ key: p.pid, cwd: p.cwd, startedAt: p.startedAt })), ...(self ? [self] : [])], { env, platform });
+  if (!copies.size) return out;
+  const mine = copies.get('here');
+  for (const p of others) {
+    const c = copies.get(p.pid);
+    if (!c) continue;
+    const seen = c.newest > -Infinity ? `newest entry from ${utc(c.newest)} when the later process started` : 'which could not be read';
+    const lines = [c.stale ? `The old process: its copy, kept for ${c.cwd}, was ${minutes(c.behindMs)} behind` : `On the copy kept for ${c.cwd}, ${seen}`];
+    if (mine && mine.stale) lines.push(`This window runs the old copy, kept for ${mine.cwd}, ${minutes(mine.behindMs)} behind`);
+    out.set(p.pid, lines);
+  }
+  return out;
+}
+
 /* The process that has `sessionId` open now, { pid, kind, entrypoint }, or null; the options as openProcesses()'s. */
 function openElsewhere(sessionId, opts = {}) {
   const p = (openProcesses({ ...opts, ids: new Set([sessionId]) }).get(sessionId) || [])[0];
@@ -703,6 +887,6 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf,
-  summarize, list, recentTranscripts, kindOf, isBackground, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, placeOf, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles };
