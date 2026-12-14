@@ -117,6 +117,7 @@ const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
+const { createCodexComposer } = require('./src/host/codex-composer');
 const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
@@ -596,6 +597,8 @@ function start(context, log, gate, channel, core) {
     /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan. */
     const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
+    /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
+    const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log }) : null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -614,6 +617,7 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        if (cxComposer) list.push(...cxComposer.pageCommands());
         return list;
       },
       runPageCommand: (name, text) => {
@@ -625,6 +629,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp();
+        if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         return undefined;
       },
       listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
@@ -670,6 +675,7 @@ function start(context, log, gate, channel, core) {
       /* Codex's Branch in new chat: the copy through a reply's turn, named as Codex's panel names it. */
       branch: typeof conv.forkThrough === 'function' ? (turnId) => branchThrough(entry.id, conv, turnId) : undefined,
       ideContext,
+      codexComposer: cxComposer || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
@@ -719,7 +725,7 @@ function start(context, log, gate, channel, core) {
       if (ev && ev.type === 'turnStart' && typeof ev.modelId === 'string' && ev.modelId) follow(ev.modelId);
       if (ev && ev.type === 'turnEnd') models.list().then(() => follow(conv.modelName), () => {});
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); chats.delete(chat); links.settingChanged(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); chats.delete(chat); links.settingChanged(); if (cxComposer) cxComposer.dispose(); });
     return chat;
   }
 

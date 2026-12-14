@@ -107,7 +107,7 @@ test('a file picked with @ is marked in the box wherever its token stands as a w
   assert.deepEqual(C.mentionRanges('see @a/b.py and @c.py, not x@a/b.py or @c.pyc', files), [{ start: 4, end: 11 }, { start: 16, end: 21 }]);
   assert.deepEqual(C.mentionRanges('@x.py#L3-5 here', files), [{ start: 0, end: 10 }], 'a range of lines keeps its token whole');
   assert.deepEqual(C.mentionRanges('no files', []), []);
-  assert.match(PAGE, /const ranges = picked\.length \? C\.mentionRanges\(text, picked\) : \[\];/);
+  assert.match(PAGE, /const marked = CX \? \[\.\.\.picked, \.\.\.CX\.marks\(\)\] : picked;\n {4}const ranges = marked\.length \? C\.mentionRanges\(text, marked\) : \[\];/);
   assert.match(PAGE, /function saveDraft\(\) \{\n\s*clearTimeout\(draftTimer\);\n\s*draftTimer = 0;\n\s*paintMarks\(\);/, 'every change saved to the draft redraws the marks');
   assert.match(CSS, /\.input-marks \{[\s\S]*?color: transparent;[\s\S]*?pointer-events: none;/, 'the layer shows only its marks and never takes the pointer');
 });

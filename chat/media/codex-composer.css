@@ -1,0 +1,238 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Codex page's `$` list, "+" menu, /status box and Share feedback dialog (codex-composer.js), in chat.css's
+   colours and sizes. */
+
+/* A skill's row: its name, its one line, and where it comes from at the right, as Codex's `$` list has them. */
+.menu-item.skill .menu-name {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-source {
+  flex: none;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.menu-item.active .menu-source {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* The /status box, over the message box as Codex draws it: a heading with Close, then its rows in the editor's font. */
+.cx-status {
+  margin-bottom: 8px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.cx-status-title {
+  color: var(--muted);
+}
+.cx-text-btn {
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-text-btn:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+.cx-status-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+.cx-status-label {
+  color: var(--muted);
+}
+.cx-status-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cx-status-value.warn {
+  color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
+}
+.cx-status-detail {
+  color: var(--muted);
+}
+.cx-status-section {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.cx-status-track {
+  position: relative;
+  display: inline-block;
+  width: 120px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+  background: color-mix(in srgb, var(--vscode-foreground) 15%, transparent);
+  overflow: hidden;
+}
+.cx-status-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+}
+.cx-status-fill.low {
+  background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
+}
+.cx-status-error {
+  color: var(--vscode-errorForeground);
+}
+
+/* The Share feedback dialog, over the whole page as Codex's own. */
+.cx-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 60%, transparent);
+}
+.cx-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 8px 24px var(--vscode-widget-shadow, transparent);
+}
+.cx-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cx-dialog-title {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.cx-icon-btn {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cx-icon-btn:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+.cx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-chip .codicon {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cx-chip:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-chip.on {
+  border-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.cx-chip.on .codicon {
+  color: inherit;
+}
+.cx-details {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+.cx-details:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.cx-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.cx-rule {
+  border-top: 1px solid var(--rule);
+}
+.cx-fine {
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.cx-dialog-error:empty {
+  display: none;
+}
+.cx-dialog-error {
+  color: var(--vscode-errorForeground);
+}
+.cx-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cx-dialog-foot button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
