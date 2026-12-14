@@ -134,8 +134,9 @@ MESSAGE_POLL = 0.2
 # than STALE_MS is a window that has gone.
 ATTENTION_DIR = "attention"
 ATTENTION_STALE = 60.0
-# Agent Tower's src/agent-host/owner.js: the record the conversation host keeps while it takes the requests.
-HOST_RECORD = "host-modules.json"
+# Agent Tower's src/agent-host/owner.js: the folder of the records the conversation host of each machine keeps while it
+# takes the requests, one <machine>.json for each machine sharing this home folder (proc_alive.machine_name()).
+HOST_DIR = "host-modules"
 
 
 def shared_home():
@@ -155,11 +156,20 @@ def _read_json(path):
     return got if isinstance(got, dict) else None
 
 
+def host_record(home=None):
+    """The file of this machine's conversation host record, or None when this machine cannot be named here."""
+    try:
+        from proc_alive import machine_name
+    except ImportError:
+        return None
+    return os.path.join(home or shared_home(), HOST_DIR, machine_name() + ".json")
+
+
 def taker_runs(home=None, now=None):
     """Whether something that takes requests runs here: an Agent Tower window, whose attention file was rewritten in
-    the last ATTENTION_STALE seconds, or Agent Tower's conversation host, whose record names a live process. A host
-    record with the pid domain of another machine sharing this home folder (its "domain") names a process that cannot
-    be checked here, and that host is not one that runs here."""
+    the last ATTENTION_STALE seconds, or Agent Tower's conversation host, whose record (this machine's, host_record())
+    names a live process. A host record with the pid domain of another machine sharing this home folder (its "domain")
+    names a process that cannot be checked here, and that host is not one that runs here."""
     base = home or shared_home()
     now_ms = (time.time() if now is None else now) * 1000
     folder = os.path.join(base, ATTENTION_DIR)
@@ -172,7 +182,8 @@ def taker_runs(home=None, now=None):
         at = got.get("at") if got else None
         if isinstance(at, (int, float)) and not isinstance(at, bool) and now_ms - at < ATTENTION_STALE * 1000:
             return True
-    host = _read_json(os.path.join(base, HOST_RECORD))
+    record = host_record(base)
+    host = _read_json(record) if record else None
     pid = host.get("pid") if host and host.get("by") == "host" else None
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
