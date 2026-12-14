@@ -14,6 +14,12 @@
  * build that staged the copy is noted beside it (STAGED_BY), and a window of an older build leaves a newer build's copy
  * as it is, so that windows of two builds do not take turns replacing it.
  *
+ * Machines that share a home folder share that folder too, and so does Claude Code's record of it, while each machine
+ * has its own Python. So on Linux and macOS the copy names no machine's Python: every hook is run-python.sh with the
+ * script, and the Python each machine found is kept beside the hooks in a file of that machine's (pythons.js), which a
+ * machine writes for itself after staging. Those files are not part of the copy's digest and are carried over to a new
+ * copy, so machines with different Pythons stage the same copy and do not take turns replacing it.
+ *
  * Beside each conversation's plan, <id>.json, the plugin's hooks and the extension keep files of their own named
  * <id><suffix> (SIDE_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last note about its lead supervisor in
  * stewards-told/, and the lock folder <id>.json.lock while a hook writes the plan. sideFiles() lists them for a
@@ -58,6 +64,7 @@ const { compareVersions, newerBuild } = require('../../../src/build-order');
    copy's digest. */
 const STAGED_BY = '.staged-by.json';
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
+const pythons = require('./pythons');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -79,8 +86,10 @@ const SIDE_FILE = new RegExp(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 /* A conversation's files are left alone for this long after the last of them was written, whatever its transcript does:
    nothing still being written is touched. */
 const SETTLED_MS = 7 * 24 * 60 * 60 * 1000;
-/* A hook's lock folder (<plan>.lock) or temporary file (<plan>.<pid>.tmp) a day old belongs to a hook that was killed. */
+/* A hook's lock folder (<plan>.lock) or temporary file (<plan>.<pid>.tmp, or <plan>.<pid>.<random number>.tmp as
+   plan_common.py names one) a day old belongs to a hook that was killed. */
 const STALE_MS = 24 * 60 * 60 * 1000;
+const TEMP_FILE = /\.\d+(?:\.\d+)?\.tmp$/i;
 /* A cold start of the claude program on a machine that has just booted can take long. */
 const TIMEOUT_MS = 60000;
 const ALREADY = /not enabled|already disabled|is disabled|already enabled|is enabled/i;
@@ -138,12 +147,16 @@ function filesUnder(dir, keep) {
   return out;
 }
 
-/* A digest of every file under `dir` and its bytes, leaving out Python's bytecode and STAGED_BY; '' when it cannot be
-   read. */
+/* The folder of the machines' Python files (pythons.js), from the marketplace folder. */
+const PYTHONS_REL = path.join(PLUGIN, 'hooks', pythons.DIR);
+const hooksOf = (dir) => path.join(dir, PLUGIN, 'hooks');
+
+/* A digest of every file under `dir` and its bytes, leaving out Python's bytecode, STAGED_BY and the machines' Python
+   files; '' when it cannot be read. */
 function digest(dir) {
   const h = crypto.createHash('sha256');
   try {
-    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' : !r.endsWith('.pyc') && r !== STAGED_BY)).sort()) {
+    for (const rel of filesUnder(dir, (r, isDir) => (isDir ? path.basename(r) !== '__pycache__' && r !== PYTHONS_REL : !r.endsWith('.pyc') && r !== STAGED_BY)).sort()) {
       h.update(rel).update('\0').update(fs.readFileSync(path.join(dir, rel)));
     }
   } catch (_) { return ''; }
@@ -153,32 +166,51 @@ function digest(dir) {
 /* A hook as the plugin ships it: python3 and its arguments, each quoted. */
 const HOOK_COMMAND = /^python3((?: "[^"]+")+)$/;
 const SKILL_RUN = 'run with `python3`.';
+/* The script that starts a hook's Python on Linux and macOS, put beside the hooks, and how a hook runs it. */
+const RUN_PYTHON = 'run-python.sh';
+const RUN_PYTHON_COMMAND = `/bin/sh "\${CLAUDE_PLUGIN_ROOT}/hooks/${RUN_PYTHON}"`;
 
-/**
- * Fits a staged copy of the plugin to the Python found here, in place. With python3 nothing changes; with another,
- * each hook is the executable and its arguments, launcher.json tells the hooks how to start Python in the row command,
- * and the maintain skill says the same. With no Python the copy keeps neither hooks nor skills: hooks that cannot start
- * would put an error in every turn.
- */
-function fitHooks(dir, python) {
-  const plugin = path.join(dir, PLUGIN);
-  const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
-  if (!python) {
-    fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
-    fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
-    return;
-  }
-  if (python.launcher.length === 1 && python.launcher[0] === 'python3') return;
-  const config = JSON.parse(fs.readFileSync(hooksFile, 'utf8'));
+/* Rewrites each hook of the hooks file `file` that is in the shipped form with `fit(m)`, m its HOOK_COMMAND match. */
+function rewriteHooks(file, fit) {
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const groups of Object.values(config.hooks || {})) {
     for (const group of groups || []) {
       for (const hook of group.hooks || []) {
         const m = HOOK_COMMAND.exec(hook.command || '');
-        if (m) { hook.command = python.executable; hook.args = [...m[1].matchAll(/ "([^"]+)"/g)].map((x) => x[1]); }
+        if (m) fit(hook, m);
       }
     }
   }
-  fs.writeFileSync(hooksFile, JSON.stringify(config, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+}
+
+/**
+ * Fits a staged copy of the plugin, in place, to `python`, the Python found here, on `platform`.
+ *
+ * On Linux and macOS each hook runs run-python.sh with its script and arguments, which starts the Python the machine
+ * running it found (pythons.js), so the copy is the same whichever machine stages it. With no Python here and none on
+ * record for another machine (`othersHavePython`), the copy keeps neither hooks nor skills.
+ *
+ * On Windows, with python3 nothing changes; with another, each hook is the executable and its arguments, launcher.json
+ * tells the hooks how to start Python in the row command, and the maintain skill says the same. With no Python the
+ * copy keeps neither hooks nor skills: hooks that cannot start would put an error in every turn.
+ */
+function fitHooks(dir, python, { platform = process.platform, othersHavePython = false } = {}) {
+  const plugin = path.join(dir, PLUGIN);
+  const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
+  const windows = platform === 'win32';
+  if (!python && (windows || !othersHavePython)) {
+    fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
+    fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
+    return;
+  }
+  if (!windows) {
+    rewriteHooks(hooksFile, (hook, m) => { hook.command = RUN_PYTHON_COMMAND + m[1]; });
+    fs.copyFileSync(path.join(__dirname, RUN_PYTHON), path.join(plugin, 'hooks', RUN_PYTHON));
+    return;
+  }
+  if (python.launcher.length === 1 && python.launcher[0] === 'python3') return;
+  rewriteHooks(hooksFile, (hook, m) => { hook.command = python.executable; hook.args = [...m[1].matchAll(/ "([^"]+)"/g)].map((x) => x[1]); });
   fs.writeFileSync(path.join(plugin, 'hooks', 'launcher.json'), JSON.stringify({ row: python.launcher }) + '\n');
   const skillFile = path.join(plugin, 'skills', 'maintain', 'SKILL.md');
   const quote = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : "'" + w.replace(/'/g, "'\"'\"'") + "'");
@@ -194,31 +226,38 @@ function buildOf(root = path.join(__dirname, '..', '..', '..')) {
 }
 
 /**
- * Puts the plugin, fitted to `python`, in the marketplace folder, replacing the copy there whole when it differs,
- * unless a newer build than `build` staged that copy (newerBuild()). Several windows stage at once, so the copy is
- * built in a folder of its own and renamed into place; a rename another window won with the same copy is not a
- * failure. Returns { changed, newer }, `newer` the build whose copy was left in place.
+ * Puts the plugin, fitted to `python` on `platform`, in the marketplace folder, replacing the copy there whole when it
+ * differs, unless a newer build than `build` staged that copy (newerBuild()). Several windows stage at once, so the copy
+ * is built in a folder of its own and renamed into place; a rename another window won with the same copy is not a
+ * failure. A new copy takes the machines' Python files of the one it replaces, and this machine's file, named
+ * `machine` (pythons.js machineName()), is then written in whichever copy is in place. Returns { changed, newer },
+ * `newer` the build whose copy was left in place.
  */
-function stage({ from = sourceDir(), home, python, build = buildOf() }) {
+function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName() }) {
   const to = marketDir(home);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${tag}.new`, old = `${tag}.old`;
   fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
   let aside = false;
+  const own = (result) => {
+    try { pythons.writeRecord(hooksOf(to), machine, python); } catch (_) { /* written when this machine stages again */ }
+    return result;
+  };
   try {
     fs.cpSync(from, next, { recursive: true });
-    fitHooks(next, python);
+    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine) });
     const want = digest(next);
-    if (want && digest(to) === want) return { changed: false };
+    if (want && digest(to) === want) return own({ changed: false });
     const staged = readJson(path.join(to, STAGED_BY));
-    if (newerBuild(staged, build)) return { changed: false, newer: staged };
+    if (newerBuild(staged, build)) return own({ changed: false, newer: staged });
     fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(build) + '\n');
+    pythons.carry(hooksOf(to), hooksOf(next));
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
       if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
       if (digest(to) !== want) throw e;
     }
-    return { changed: true };
+    return own({ changed: true });
   } finally {
     fs.rmSync(next, { recursive: true, force: true });
     if (aside && fs.existsSync(to)) fs.rmSync(old, { recursive: true, force: true });
@@ -327,7 +366,7 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
   const at = new Date(now()).toISOString();
   const next = { taken: [...taken, ...fresh.map((c) => ({ name: c.name, at, files: gave.get(c.name) }))] };
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${recordFile}.${process.pid}.tmp`;
+  const tmp = `${recordFile}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(next, null, 1) + '\n');
   fs.renameSync(tmp, recordFile);
   return { copies: fresh.map((c) => c.name), files };
@@ -501,7 +540,7 @@ function sweepOrphans({ config = configDir(), dir = planDir(config), now = Date.
   try { names = fs.readdirSync(dir); } catch (_) { return { deleted: 0, kept: 0, why: 'there is no plans folder' }; }
   let deleted = 0, kept = 0;
   for (const name of names) {
-    const lock = /\.lock$/i.test(name), temp = !lock && /\.\d+\.tmp$/i.test(name);
+    const lock = /\.lock$/i.test(name), temp = !lock && TEMP_FILE.test(name);
     if (!lock && !temp) continue;
     try {
       const st = fs.lstatSync(path.join(dir, name));
@@ -689,6 +728,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
   STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, others, strays, dropStrays, digest, fitHooks, stage, run, register,
+  RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,
