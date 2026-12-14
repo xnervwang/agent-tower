@@ -60,6 +60,14 @@ const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
 /* The kinds of task a call running in the foreground can be moved to the background as. */
 const MOVABLE = new Set(['local_bash', 'local_agent']);
 const INTERRUPTED = '[Request interrupted by user';
+/* How a notice the engine sends the conversation begins (a background session's end, a command left running that
+   stopped), as the Codex engine's and the chat page's NOTICE_HEAD: the program replays it as a message the user typed,
+   and it is given as one nobody typed. */
+const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
+/* The output of a command run in the program itself (/model and the like), which goes to the user and not to the model. */
+const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
+/* How many ended subagents keep their titles, for messages of theirs that come after they ended. */
+const ENDED_TITLES = 200;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -292,6 +300,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const prompts = [];
   const streamed = new Set();
   const subagents = new Map();
+  /* The titles of subagents that ended, by their call's id, oldest first. */
+  const ended = new Map();
+  const forget = (id) => {
+    const sub = subagents.get(id);
+    if (sub) { ended.delete(id); ended.set(id, sub.title); if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value); }
+    subagents.delete(id);
+  };
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
@@ -365,7 +380,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const wrap = (msg, ev) => {
     const parent = msg.parent_tool_use_id;
     if (!parent) return ev;
-    const sub = subagents.get(parent) || { title: 'Subagent' };
+    const sub = subagents.get(parent) || (ended.has(parent) ? { title: ended.get(parent) } : { title: 'Subagent' });
     return { type: 'subagent', childId: parent, title: sub.title, status: 'running', toolId: parent, event: ev };
   };
 
@@ -420,6 +435,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (msg.isReplay) {
       const text = userText(content);
       if (!text || text.startsWith(INTERRUPTED)) return;
+      /* A local command's output, and a model change the program carried out for the chat page as if /model had been
+         typed, are not messages of the user's (history.js leaves them out of a replay too). */
+      if (LOCAL_OUTPUT.test(text) || msg.noCommandRan === true) return;
       /* Another conversation's message or a subagent's report: it begins a turn of its own when none runs. */
       const kind = msg.isSynthetic ? syntheticOrigin(msg) : '';
       if (kind) {
@@ -431,7 +449,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         return;
       }
       const ev = { type: 'userMessage', text, at, messageId: msg.uuid || undefined };
-      if (msg.isSynthetic) ev.synthetic = true;
+      if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
       out.push(ev);
       return;
     }
@@ -448,7 +466,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
           out.push({ type: 'subagent', childId: id, title: subagents.get(id).title, status: b.is_error === true ? 'failed' : 'done', toolId: id });
-          subagents.delete(id);
+          forget(id);
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -464,7 +482,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const done = { type: 'subagent', childId: ev.toolId, title: (sub && sub.title) || ev.title || 'Subagent', status: ev.status, toolId: ev.toolId };
       if (report || ev.summary) done.summary = report || ev.summary;
       if (ev.status === 'failed' && ev.summary) done.error = ev.summary;
-      subagents.delete(ev.toolId);
+      forget(ev.toolId);
       out.push(done);
     }
   };
@@ -651,4 +669,4 @@ function commandsOf(list) {
     .map((c) => ({ name: c.name, description: String(c.description || '') }));
 }
 
-module.exports = { PROVIDER, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession };
+module.exports = { PROVIDER, NOTICE_HEAD, createMapper, permissionOf, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, noticeText, peerSession };

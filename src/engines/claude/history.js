@@ -45,7 +45,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER, syntheticOrigin, syntheticMessage } = require('./mapper');
+const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, syntheticOrigin, syntheticMessage } = require('./mapper');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -88,6 +88,8 @@ function originOf(rec) {
   const synthetic = syntheticOrigin(rec);
   if (synthetic) return synthetic;
   if (rec.isMeta) return '';
+  /* A model change the program carried out for the chat page, recorded as if /model had been typed. */
+  if (rec.noCommandRan === true) return '';
   return userText(contentOf(rec)).startsWith(INTERRUPTED) ? 'interrupted' : 'typed';
 }
 
@@ -490,8 +492,12 @@ async function replay(file, records, { firstAt, cost, title, windows, carry }) {
       if (!shown.trim() && !images.length) continue;
       end('endTurn', before);
       release();
-      start(at, offset, '', false, typeof r.uuid === 'string' ? r.uuid : '');
+      /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
+         conversation's own, as they were while it ran. */
+      const notice = shown.startsWith(NOTICE_HEAD);
+      start(at, offset, '', notice, typeof r.uuid === 'string' ? r.uuid : '');
       const ev = { type: 'userMessage', text: shown, at, messageId: r.uuid || undefined };
+      if (notice) ev.synthetic = true;
       if (images.length) ev.attachments = images;
       out.push(ev);
       continue;
