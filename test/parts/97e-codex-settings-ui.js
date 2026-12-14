@@ -143,7 +143,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const p = settings.open({ sessionId: conv.id, section: 'mcp' });
       eq([p.viewType, p.title, /codex-settings\.js/.test(p.webview.html), /nonce-/.test(p.webview.html)], [panelPart.VIEW_TYPE, 'Codex Settings', true, true], 'an editor tab of its own');
       await p.say({ type: 'ready' });
-      eq([last('show').section, last('target').conversation], ['mcp', 'Plan it'], 'it opens on the section asked for, for the conversation\'s Codex');
+      eq([last('show').section, last('target').conversation], ['mcp', 'Plan it'], 'it opens on the section asked for, for the conversation\'s Codex, named by its title');
       const mcp = last('section', (m) => m.section === 'mcp');
       eq(mcp.data.servers.map((s) => [s.name, s.configured, s.status]), [['echo', true, 'connected'], ['work_plan', false, 'connected'], ['broken', false, 'failed']],
         'MCP servers: config.toml\'s and the plugins\', in the state the conversation runs them');

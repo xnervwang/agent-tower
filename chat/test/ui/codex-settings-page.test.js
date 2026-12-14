@@ -35,6 +35,14 @@ test('hooks go under their plugin, then the user\'s config and the projects\', w
   assert.deepEqual(['preToolUse', 'userPromptSubmit', 'somethingNew'].map(S.eventName), ['PreToolUse', 'UserPromptSubmit', 'SomethingNew']);
 });
 
+test('plugins of one name are told apart by their ids, and the ones not installed go apart', () => {
+  const list = [{ id: 'core@aim', displayName: 'Builder' }, { id: 'pipes@aim', displayName: 'Builder' }, { id: 'wp@m', displayName: 'Work plan', installed: true }];
+  assert.deepEqual(list.map((p) => S.pluginName(p, list)), [{ name: 'Builder', detail: 'core' }, { name: 'Builder', detail: 'pipes' }, { name: 'Work plan', detail: '' }]);
+  assert.deepEqual(S.pluginGroups(list).installed.map((p) => p.id), ['wp@m']);
+  const groups = S.hookGroups([{ key: 'a', source: 'plugin', pluginId: 'core@aim' }, { key: 'b', source: 'plugin', pluginId: 'pipes@aim' }], { 'core@aim': 'Builder', 'pipes@aim': 'Builder' });
+  assert.deepEqual(groups.map((g) => [g.title, g.detail]), [['Builder', 'core'], ['Builder', 'pipes']]);
+});
+
 test('an MCP server reads as Codex reports it for the conversation, else as config.toml has it', () => {
   const tools = [{ name: 'a' }, { name: 'b' }];
   assert.equal(S.serverState({ enabled: true, status: 'connected', tools }), 'Connected · 2 tools');

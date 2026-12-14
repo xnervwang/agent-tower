@@ -33,7 +33,7 @@ test('`$` opens the skill list at the start or after a space, and the words type
   assert.deepEqual(CX.dollarToken('use $ima', 8), { start: 4, end: 8, query: 'ima' });
   assert.equal(CX.dollarToken('costs 5$', 8), null, 'a dollar sign inside a word is not a skill');
   assert.equal(CX.dollarToken('$imagegen now', 13), null, 'not once a space follows');
-  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['agent-work-plan:maintain', 'imagegen', 'demo'], 'all of them, in Codex\'s order');
+  assert.deepEqual(CX.filterSkills(SKILLS, '').map((s) => s.name), ['agent-work-plan:maintain', 'demo', 'imagegen'], 'all of them, by their title as Codex sorts them');
   assert.deepEqual(CX.filterSkills(SKILLS, 'image').map((s) => s.name), ['imagegen'], 'by its name or title');
   assert.deepEqual(CX.filterSkills(SKILLS, 'plan').map((s) => s.name), ['agent-work-plan:maintain', 'demo'], 'the name first, then the description');
 });
