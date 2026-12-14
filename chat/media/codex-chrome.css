@@ -798,6 +798,7 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 }
 .cx-mp-top[data-explicit="true"] .cx-mp-effort {
   grid-area: 1 / 1 / 2 / -1;
+  margin-left: 0;
   text-align: center;
 }
 .cx-mp-top[data-explicit="true"] .cx-mp-model {
@@ -812,6 +813,16 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 .cx-mp-top[data-explicit="true"] .cx-mp-chev {
   grid-area: 2 / 3;
   align-self: center;
+}
+/* Codex's words for a while once Ultra or Persistent is picked (codex-chrome.js usageNote), in the model's place: out
+   of the button's flow, centred across the whole head on the model's line, the head keeping its height and the
+   button, without the arrow, narrowing round the effort's name. */
+.cx-mp-top[data-usage="true"] .cx-mp-model {
+  position: absolute;
+  inset-inline: 0;
+  grid-area: auto;
+  align-self: end;
+  text-align: center;
 }
 .cx-mp-model {
   min-width: 0;

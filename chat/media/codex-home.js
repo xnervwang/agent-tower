@@ -24,7 +24,9 @@
  *                          pair of Codex's default slider and the choice is not explicit, the pair in one line and a
  *                          stop per pair of that slider (codex-chrome.js sliderOf); Persistent, for a model that takes
  *                          it, a round button after the track, which goes back to the effort it came from when clicked
- *                          again (codex-chrome.js persistentApart)
+ *                          again (codex-chrome.js persistentApart); Ultra or Persistent picked while the choice is
+ *                          explicit, Codex's "Consumes usage limits faster" in the model's place for a while
+ *                          (codex-chrome.js usageNote)
  *   IDE context            what every chat page shares (homeIde), drawn only while it is on, as on Codex's home page:
  *                          a click turns it off and /ide on again; Codex's two-line hover; turned on or off on another
  *                          chat page, it follows at once (homeIdeState)
@@ -407,7 +409,8 @@
       modelBtn.hidden = !label;
       iconWords(modelBtn, 'gauge', label);
       sizeTo(modelBtn, label);
-      modelBtn.setAttribute('aria-label', label ? `Model: ${label}` : 'Model');
+      /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
+      modelBtn.setAttribute('aria-label', label || 'Model');
       /* IDE context only while it is on, as on Codex's home page. */
       ideBtn.hidden = H.ide !== true;
       if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
@@ -510,6 +513,7 @@
       /* What the model popup (pickerShell) put on the box, for the next popup. */
       pop.removeAttribute('role');
       pop.removeAttribute('tabindex');
+      pop.removeAttribute('aria-labelledby');
       for (const k of ['cxView', 'cxSide']) delete pop.dataset[k];
       for (const k of ['left', 'top', 'right', 'bottom']) pop.style[k] = '';
       menu = null;
@@ -774,9 +778,13 @@
     /* Codex's two views (codex-chrome.js pickerShell) in the page's popup box: the slider, and the list of models its
        head flips to. */
     let modelShell = null;
+    /* Ultra or Persistent picked while the choice is explicit: Codex's words in the head for a while (codex-chrome.js
+       usageNote), until the box closes. */
+    const homeUsage = CH.usageNote({ win: window, end: () => CH.pickerHeadPlain(pop.querySelector('.cx-mp-top')) });
     function openModel() {
       const again = popFor === modelBtn;
       closePop(false);
+      homeUsage.clear();
       if (again || !modelInfo()) return;
       if (!modelShell) modelShell = CH.pickerShell(pop, { doc: document, win: window, close: (refocus) => closePop(refocus) });
       popFor = modelBtn;
@@ -830,6 +838,7 @@
         effort: { text: CH.effortName(H.effort), cls: pair ? 'home-pair-effort' : `home-effort-name${H.effort === 'persistent' ? ' home-orbit' : CH.isMax(H.effort) ? ' home-max' : ''}` },
         model: pair ? CH.shortName(names[slug] || slug) : CH.modelShort(H.model, known),
         reset,
+        usage: !pair && homeUsage.shows(H.model, H.effort),
       });
       toggle.addEventListener('click', (c) => modelShell.flip('advanced', { keyboard: c.detail === 0 }));
       /* Persistent is apart from the track, as on Codex's slider (codex-chrome.js persistentApart). */
@@ -858,6 +867,7 @@
         const model = `codex/${stop.model}`;
         if (model === H.model && stop.effort === H.effort) return;
         if (model !== H.model && !models.some((m) => m.id === model)) return;
+        homeUsage.pick(model, stop.effort, !pair && model === H.model);
         H.model = model;
         H.effort = stop.effort;
         paint();
