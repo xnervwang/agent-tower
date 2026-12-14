@@ -826,6 +826,22 @@
     const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
     return { title: form.message, line: `${form.name} requested information`, result };
   }
+  /* The calls an MCP server's form waits on, as a Set of their ids: while a form is not answered, the call still running
+     that asked for it (the one whose question it is, `questionItem`), or where no call names it, each call of the form's
+     server still running in the form's turn. Codex's page draws none of them while the form waits, only the form's own
+     line, and the call once the form is answered. */
+  function heldCalls(items) {
+    const out = new Set();
+    const list = Array.isArray(items) ? items : [];
+    for (const q of list) {
+      const form = q && !q.decision ? mcpForm(q) : null;
+      if (!form) continue;
+      const named = list.filter((it) => it && it.kind === 'tool' && it.questionItem === q.id);
+      const calls = named.length ? named : list.filter((it) => it && it.kind === 'tool' && it.turn === q.turn && it.mcp && it.mcp.server === form.server);
+      for (const it of calls) if (it.state === 'running') out.add(it.id);
+    }
+    return out;
+  }
 
   /* ---------- a file change's card ---------- */
 
@@ -1942,8 +1958,12 @@
       const tail = items.slice(lastUser + 1);
       const working = !!h && h.status === 'working' && !tail.some((it) => it.kind === 'figures');
       const liveTurn = working ? ([...tail].reverse().find((it) => it.turn != null) || {}).turn : null;
-      const groups = activityGroups(items, { live: liveTurn == null ? null : liveTurn });
-      const reps = repeatRuns(items);
+      /* While an MCP server's form waits, the call that asked for it is not drawn, neither in a group nor as a row: Codex's
+         page shows the form's line alone, and the call once the form is answered (heldCalls). */
+      const held = heldCalls(items);
+      const drawn = held.size ? items.filter((it) => !held.has(it.id)) : items;
+      const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn });
+      const reps = repeatRuns(drawn);
       const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
@@ -2133,7 +2153,7 @@
           const d = own && typeof e.el.querySelector === 'function' ? e.el.querySelector('.dur') : null;
           if (d) put(d, replyDuration(e.item.durationMs));
         }
-        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet);
+        else e.el.classList.toggle('cx-unshown', unshown(e.item, kept) || quiet || held.has(id));
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
         e.el.classList.toggle('cx-rep-out', out.rep.has(id));
@@ -2201,5 +2221,5 @@
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, declinedCommand, callParts, expandCalls, exploreWords, skillInfo, callWords, toolName, webCommand, rowIcon, PHOTOS, clockName, reasoningTitle,
     liveReasoning, liveHeading, unshown, workFolds, stoppedTurns, stopNote, replyDuration, workedWords, groupRole, patchFiles, groupLabel, groupIcon, runningLabel, activityGroups, imageGalleries, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
-    requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
+    requestButtons, headedRequest, mcpForm, formWords, heldCalls, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

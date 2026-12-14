@@ -520,6 +520,34 @@ test("an MCP server's form is laid out as Codex's page lays it out: its words wi
   assert.match(SRC, /if \(form\) \{ paintForm\(entry, item, form, open\); return; \}/, 'and it has no Skip');
 });
 
+test("while an MCP server's form waits, the call that asked for it is drawn neither in a group nor as a row, and once the form is answered it is, as Codex's page shows it", () => {
+  const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
+  const call = { type: 'toolCall', id: 'm1', name: 'ledger_import_statement', input: { file: 'march.csv' }, at: 2,
+    mcp: { server: 'ledger', tool: 'import_statement', serverTitle: 'Ledger Books', toolTitle: 'Import statement' } };
+  const form = { type: 'question', requestId: 'q1', schema, message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books', at: 3 };
+  let evs = [{ type: 'userMessage', text: 'Import march.csv.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, call, form];
+  const state = () => vm.reduceAll(evs, codex(), 1000);
+  const id = tools(state().items)[0].id;
+  assert.deepEqual([...CT.heldCalls(state().items)], [id], 'the call the form waits on');
+  const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => 10 });
+  f.paint();
+  const row = [...f.rows.values()].find((r) => r.item.kind === 'tool');
+  assert.equal(f.line(/\bcx-group-line\b/), undefined, 'no group line for it');
+  assert.ok(row.el.classList.contains('cx-unshown'), 'nor its row');
+  evs = [...evs, { type: 'questionSettled', requestId: 'q1', action: 'decline' }];
+  assert.equal(CT.heldCalls(state().items).size, 0, 'answered, nothing waits');
+  f.paint();
+  assert.ok(!row.el.classList.contains('cx-unshown'), 'the call is drawn again');
+  evs = [...evs, { type: 'toolResult', id: 'm1', content: 'declined', isError: false, at: 5 }];
+  f.paint();
+  assert.ok(!row.el.classList.contains('cx-unshown') && !row.el.classList.contains('cx-group-out'), 'done, a row of its own');
+  /* Only the call that waits: not another server's, nor one done. */
+  const other = itemsOf([{ type: 'turnStart', turnId: 't1', at: 1 }, { ...call, mcp: { ...call.mcp, server: 'books' } }, form]);
+  assert.equal(CT.heldCalls(other).size, 0, "another server's call is drawn");
+  const ended = itemsOf([{ type: 'turnStart', turnId: 't1', at: 1 }, call, { type: 'toolResult', id: 'm1', content: 'ok', isError: false, at: 2 }, form]);
+  assert.equal(CT.heldCalls(ended).size, 0, 'and a call done is drawn');
+});
+
 test("a sub-agent's page is headed by the name of its agent path, as Codex's page heads it", () => {
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(PAGE, /if \(CT\) CT\.paintParent\(parentBar, p\);/, 'the page hands the parent line its parent, with the sub-agent\'s own name');
