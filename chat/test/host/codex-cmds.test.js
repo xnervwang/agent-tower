@@ -37,6 +37,7 @@ function fakeVscode({ config = {}, own = null } = {}) {
   const st = { commands: {}, context: {}, lenses: [], config, tabs: new Emitter(), conf: new Emitter(), trust: new Emitter(), activeTab: undefined, executed: [] };
   const vscode = {
     EventEmitter: Emitter,
+    Uri: { file: (p) => ({ fsPath: p }) },
     CodeLens: class { constructor(range, command) { this.range = range; this.command = command; } },
     Range: class { constructor(a, b) { this.start = a; this.end = b; } },
     commands: {
@@ -141,7 +142,7 @@ test('Implement with Codex starts a Codex conversation in the sidebar and sends 
   const { c, st, made, delivered, openNow } = make();
   const run = st.commands['agentTower.chat.implementTodo']({ fileName: '/w/a.js', line: 2, comment: 'make it two' });
   await settle();
-  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar' }]);
+  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/w' }], 'in the workspace folder of the comment\'s file');
   assert.deepEqual(delivered, [], 'not before it is open');
   openNow('new-1');
   assert.equal(await run, true);
@@ -149,6 +150,21 @@ test('Implement with Codex starts a Codex conversation in the sidebar and sends 
   assert.equal(delivered[0][0], 'new-1');
   assert.match(delivered[0][1], /^Please implement the code as described by the comment on \/w\/a\.js:2\n/);
   assert.equal(await st.commands['agentTower.chat.implementTodo']({}), false, 'nothing to implement');
+  c.dispose();
+});
+
+test('Implement with Codex in a workspace of several folders starts in the folder of the comment\'s file, as Codex\'s own command does', async () => {
+  const { c, st, vscode, made } = make();
+  const folders = ['/repo/app', '/repo/lib'];
+  vscode.workspace.getWorkspaceFolder = (uri) => { const f = folders.find((d) => uri.fsPath.startsWith(`${d}/`)); return f ? { uri: { fsPath: f } } : undefined; };
+  st.commands['agentTower.chat.implementTodo']({ fileName: '/repo/lib/sum.js', line: 3, comment: 'add them', cwd: '/repo/app' });
+  st.commands['agentTower.chat.implementTodo']({ fileName: '/elsewhere/notes.py', line: 1, comment: 'tidy up' });
+  await settle();
+  assert.deepEqual(made, [{ engine: 'codex', where: 'sidebar', folder: '/repo/lib' }, { engine: 'codex', where: 'sidebar' }],
+    'the folder the file is in when the lens is clicked; a file in none starts where New Conversation would');
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '' \} = \{\}\) \{/);
+  assert.match(index, /backend\.createSession\(inFolder \|\| newFolder\(engine, vscode\.workspace\.workspaceFolders, os\.homedir\(\)\), opts\)/, 'index.js starts the conversation there');
   c.dispose();
 });
 
@@ -476,7 +492,9 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
 test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home page, the program found and the missing-program row', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\) \}\);/);
-  assert.match(index, /start: \(o\) => codexCmds\.startInSidebar\(\{ text: \(o && o\.text\) \|\| '' \}\)/);
+  assert.match(index, /start: \(o\) => codexCmds\.startInSidebar\(\{ \.\.\.\(o \|\| \{\}\), text: \(o && o\.text\) \|\| '' \}\), home: \(\) => codexCmds\.home\(\)/);
+  assert.match(index, /deliver: \(id, text, extra\) => deliverHere\(id, text, extra\)/);
+  assert.match(index, /newEngine: \(\) => newEngine\(\), codexEngine: \(\) => backend\.engine\('codex'\), conversationOf: \(id\) => \{ const e = manager\.get\(id\); return e \? e\.conversation : null; \},/);
   assert.match(index, /attach: \(webview, o\) => history\.attach\(webview, \{ where: \(\) => 'sidebar', always: !!\(o && o\.always\) \}\)/);
   assert.match(index, /codexFoundNow = found === true; codexCmds\.foundChanged\(\);/);
   assert.match(index, /missingNoted: \(engine\) => engine !== 'codex' \|\| codexUsed \|\| codexCmds\.codexWanted\(\)/);

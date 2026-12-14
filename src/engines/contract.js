@@ -724,6 +724,9 @@
  *   usePersistent    optional (Codex): Codex's Persistent mode. Promise of the model it put the conversation on, `model`
  *                    when given, else the conversation's own when that takes the "persistent" effort, else the first
  *                    listed model that does; the effort is then 'persistent'. Rejects when no such model is offered.
+ *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
+ *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
+ *                    A change of it sends the conversation's `options` again.
  *   policy           optional (Codex): answers at once with { approvalPolicy, sandbox }, the approval policy and sandbox
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
@@ -822,6 +825,7 @@
  *   approveDenied?(reviewId: string): Promise<true>,
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
+ *   givenEffort?(): Promise<string>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,

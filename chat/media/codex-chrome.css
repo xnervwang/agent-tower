@@ -32,6 +32,14 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* A sub-agent's page headed by its agent path's name: the back arrow and the name in the header, one line, as Codex's. */
+.cx-head-title .codicon {
+  vertical-align: text-bottom;
+  margin-right: 6px;
+}
+body.cx-child-head #parentBar {
+  display: none !important;
+}
 .cx-head-title:hover, .cx-head-title:focus-visible {
   background: var(--vscode-toolbar-hoverBackground, var(--pill));
   outline: none;

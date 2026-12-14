@@ -198,4 +198,57 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await engine.dispose();
     features.splice(features.indexOf(account), 1);
   }
+
+  /* A model Codex does not list has no effort among the conversation's options; the page shows the one Codex gives. */
+  const modeLog = path.join(tmp('codex-page-mode-log'), 'requests.jsonl');
+  const starts = () => (fs.existsSync(modeLog) ? fs.readFileSync(modeLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((r) => r.method === 'thread/start');
+  const efforts = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PAGE_ROLLOUT: rollout, FAKE_CODEX_PAGE_EFFORT: 'ultra', FAKE_CODEX_LOG: modeLog } }], env: process.env, storageDir: tmp('codex-page-mode') });
+  try {
+    await section('the effort Codex gives a model it does not list', async () => {
+      const conv = await efforts.createSession('/w', { model: 'codex/gpt-unlisted' });
+      const events = [];
+      conv.on((ev) => events.push(ev));
+      eq([(conv.options() || []).some((o) => o.id === 'effort'), await conv.givenEffort()], [false, 'ultra'],
+        'its options have no effort, and givenEffort() is the one Codex reports for the thread');
+      await conv.setOption('effort', 'low');
+      await until(() => events.filter((e) => e.type === 'options').length >= 2);
+      eq([events.filter((e) => e.type === 'options').length >= 2, await conv.givenEffort()], [true, 'low'],
+        'an effort picked here is what Codex tells back, and the conversation sends its options again for a page to read it');
+      await conv.send('hello');
+      eq((events.find((e) => e.type === 'turnStart') || {}).effort, 'low', 'its turns go with that effort');
+      conv.dispose();
+      const none = await efforts.createSession('/none', { model: 'codex/gpt-unlisted' });
+      eq(await none.givenEffort(), '', 'a thread Codex gives no effort has none');
+      none.dispose();
+    });
+
+    await section('the mode a new conversation starts with', async () => {
+      const modeOf = (c) => ((c.options() || []).find((o) => o.id === 'mode') || {}).value;
+      /* The approval settings thread/start asked for: Ask for approval's ask on request, Full access's never. */
+      const asked = () => { const s = starts(); return s.length ? s[s.length - 1].params.approvalPolicy : null; };
+      const first = await efforts.newConversationMode({ cwd: '/w' });
+      eq([first.mode, first.modes.map((m) => m.value)], ['ask', ['ask', 'auto-review', 'full-access']], 'with none picked and none in config.toml, Ask for approval');
+      const c = await efforts.createSession('/w', { model: 'codex/gpt-test' });
+      eq([modeOf(c), asked()], ['ask', 'on-request'], 'which is the mode a new conversation starts with');
+      await c.setOption('mode', 'full-access');
+      c.dispose();
+      const kept = await efforts.newConversationMode({ cwd: '/w' });
+      const next = await efforts.createSession('/w', { model: 'codex/gpt-test' });
+      eq([kept.mode, asked()], ['full-access', 'never'], 'a mode picked before the first message is the next new conversation\'s, here as in the engine');
+      next.dispose();
+    });
+  } finally {
+    await efforts.dispose();
+  }
+  const configured = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+    env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PAGE_APPROVAL: 'on-failure' } }], env: process.env, storageDir: tmp('codex-page-mode-config') });
+  try {
+    await section('config.toml says how Codex asks', async () => {
+      const r = await configured.newConversationMode({ cwd: '/w' });
+      eq([r.mode, r.modes.map((m) => m.value)], ['custom', ['ask', 'auto-review', 'full-access', 'custom']], 'a new conversation then has config.toml\'s own, Custom');
+    });
+  } finally {
+    await configured.dispose();
+  }
 };
