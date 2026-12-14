@@ -192,6 +192,29 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     const back = await O.reloadProgram(async (sub) => { seen.push(sub); return sub === 'reload_plugins' ? { plugins: [{ name: 'demo', source: 'demo@demo-market' }, { name: 'cc-plugin-privacy', source: 'cc-plugin-privacy@builtin' }], error_count: 1 } : {}; });
     eq([seen, back], [['get_settings', 'reload_plugins'], { plugins: ['demo@demo-market', 'cc-plugin-privacy@builtin'], errors: 1 }],
       'a running program reads its settings again, then loads its plugins again');
+    /* The Marketplaces tab: adding one the user typed or a link named, removing one. */
+    calls.length = 0;
+    const mkOk = (args, env) => ({ code: 0, stdout: `${JSON.stringify({ command: 'marketplace-add', outcome: 'ok', marketplace: 'fake-market', nonce: env[O.NONCE_VAR] })}\n`, stderr: '' });
+    const added = await O.addMarketplace({ launch, run: fake(mkOk), cwd: '/w', source: ' example/fake-market ' });
+    await O.addMarketplace({ launch, run: fake(() => ({ code: 0, stdout: 'Added\n', stderr: '' })), cwd: '/w', source: 'https://example.com/marketplace.json', fromLink: true });
+    eq([calls[0].args, added.marketplace, calls[1].args, calls[1].env[O.NONCE_VAR]],
+      [['--wrapped', 'plugin', 'marketplace', 'add', '--json', '--', 'example/fake-market'], 'fake-market', ['--wrapped', 'plugin', 'marketplace', 'add', '--from-link', '--', 'https://example.com/marketplace.json'], undefined],
+      'a marketplace the user typed is added by `plugin marketplace add --json -- <source>`, one a link named with --from-link and without --json, as Claude Code\'s panel adds them');
+    calls.length = 0;
+    const mkFailed = (code) => (args, env) => ({ code: 1, stdout: `${JSON.stringify({ command: `marketplace-${args[3]}`, outcome: 'failed', failureCode: code, message: 'What the program says.', nonce: env[O.NONCE_VAR] })}\n`, stderr: '' });
+    const m1 = await rejection(O.addMarketplace({ launch, run: fake(mkFailed('invalid_source')), cwd: '/w', source: '/nowhere' }));
+    const m2 = await rejection(O.removeMarketplace({ launch, run: fake(mkFailed('not_configured')), cwd: '/w', name: 'fake-market' }));
+    const m3 = await rejection(O.addMarketplace({ launch, run: fake(mkFailed('manifest_missing')), cwd: '/w', source: 'example/empty' }));
+    const m4 = await rejection(O.removeMarketplace({ launch, run: fake(mkFailed('managed')), cwd: '/w', name: 'company' }));
+    const m5 = await rejection(O.addMarketplace({ launch, run: fake(() => ({ code: 1, stdout: '', stderr: 'Error: boom' })), cwd: '/w', source: 'example/other' }));
+    const m6 = await rejection(O.removeMarketplace({ launch, run: fake(() => ({ code: 0 })), cwd: '/w', name: '--all' }));
+    eq([m1.code, m1.message, m2.message.split('\n')[0], calls[1].args, m3.message.split('\n')[0], m4.message.split('\n')[0], m5.message, m6.code, calls.length],
+      ['invalid_source', "This source can't be used. Check that it's a GitHub owner/repo, a git URL, a URL or path to a marketplace.json file, or a folder that exists. Copy the error to see why.\nWhat the program says.",
+        'This marketplace is no longer added. The list was out of date.', ['--wrapped', 'plugin', 'marketplace', 'remove', '--json', '--', 'fake-market'],
+        "This source has no marketplace file. A folder or repository needs a .claude-plugin/marketplace.json file. This marketplace wasn't added. Copy the error to see why.",
+        "This marketplace can't be removed here. Your organization provides it.",
+        'Something went wrong while adding this marketplace. Check the source, then try again, or copy the error to see what happened.\nboom', 'invalid', 5],
+      'a marketplace that is not added or removed says why in the panel\'s words, the program\'s own on the next line; a name that is an option is refused before any run');
     const echo = await O.runCommand(process.execPath, ['-e', 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{process.stdout.write(s.toUpperCase());process.stderr.write("e");process.exit(3)})'], { stdin: 'abc', timeout: 10000 });
     eq([echo.code, echo.stdout, echo.stderr, echo.timedOut], [3, 'ABC', 'e', false], 'a command line gets its input and its exit code and both outputs come back');
     const slow = await O.runCommand(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { timeout: 300 });
@@ -283,7 +306,9 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   try {
     eq(X.ENGINE_CALLS.map((n) => engine.remoteCalls.includes(n) && typeof engine[n] === 'function'), X.ENGINE_CALLS.map(() => true), 'the engine names its plugin calls for a window');
     const c = await engine.createSession(work, {});
-    eq(['setSandboxSetting', 'setSkillState', 'restartProgram'].map((n) => c.remoteCalls.includes(n) && typeof c[n] === 'function'), [true, true, true], 'and a conversation its sandbox, skill and restart calls');
+    eq(['setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpStatus'].map((n) => c.remoteCalls.includes(n) && typeof c[n] === 'function'), [true, true, true, true],
+      'and a conversation its sandbox, skill, restart and MCP status calls');
+    eq([await c.mcpStatus(), c.running()], [{ mcpServers: [] }, false], 'mcpStatus() of a conversation whose program does not run answers no servers and starts none');
     const list0 = await engine.listPlugins({ cwd: work });
     eq(list0.installed.map((p) => [p.id, p.workPlan === true]), [[O.WORK_PLAN, true]], 'Agent Tower\'s work plan plugin is listed as a user plugin and marked as Agent Tower\'s');
     const none = await engine.installPlugin({ id: 'demo@demo-market', scope: 'project', cwd: work });
@@ -293,6 +318,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     eq([call.argv, call.cwd, call.nonce.length, call.claudecode], [['plugin', 'install', '--scope', 'project', '--json', '--', 'demo@demo-market'], fs.realpathSync(work), 32, ''],
       'it ran the channel\'s program in the conversation\'s folder, without the marker of a parent Claude Code session');
     await withTimeout(c.start(), 5000, 'the program start');
+    prog.asked.length = 0;
+    eq([Array.isArray((await c.mcpStatus()).mcpServers), prog.asked], [true, ['mcp_status']], 'while it runs, mcpStatus() asks the program its mcp_status alone');
     prog.asked.length = 0;
     const off = await engine.setPluginEnabled({ id: 'demo@demo-market', enabled: false, scope: 'project', cwd: work });
     eq([off.installed.find((p) => p.id === 'demo@demo-market').enabled, off.reload, prog.asked], [false, { told: 1, failed: 0 }, ['get_settings', 'reload_plugins']],
