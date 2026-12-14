@@ -190,8 +190,13 @@ test('package.json: the settings that decide how an agent is started are read fr
 test('package.json: the commands are hidden in Restricted Mode', () => {
   const c = PKG.contributes;
   const titleButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.newConversationInEditor');
-  assert.deepStrictEqual(titleButton, { command: 'agentTower.chat.newConversationInEditor', when: 'isWorkspaceTrusted', group: 'navigation@0.5' },
-    'every editor has the New Conversation button once the workspace is trusted');
+  assert.deepStrictEqual(titleButton, { command: 'agentTower.chat.newConversationInEditor',
+    when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'", group: 'navigation@0.5' },
+  'every editor has the New Conversation button once the workspace is trusted, unless agentTower.chat.tabBarButton gives the button to the sidebar or turns it off');
+  const sidebarButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openSidebar');
+  assert.deepStrictEqual(sidebarButton, { command: 'agentTower.chat.openSidebar', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'", group: 'navigation@0.5' },
+    'with the setting at sidebar the same place has the button that opens the chat sidebar');
+  assert.deepStrictEqual(c.configuration.properties['agentTower.chat.tabBarButton'].enum, ['tab', 'sidebar', 'off']);
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);
     assert.ok(entry, `${id} has a Command Palette entry`);

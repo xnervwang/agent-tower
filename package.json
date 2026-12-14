@@ -197,6 +197,15 @@
         "icon": "$(add)"
       },
       {
+        "command": "agentTower.chat.openSidebar",
+        "title": "Open the Chat Sidebar",
+        "category": "Agent Tower",
+        "icon": {
+          "light": "chat/images/editor-title-light.svg",
+          "dark": "chat/images/editor-title-dark.svg"
+        }
+      },
+      {
         "command": "agentTower.chat.closeSidebarConversation",
         "title": "Close the Sidebar's Conversation",
         "category": "Agent Tower",
@@ -670,6 +679,10 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.openSidebar",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.closeSidebarConversation",
           "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
         },
@@ -829,7 +842,12 @@
         },
         {
           "command": "agentTower.chat.newConversationInEditor",
-          "when": "isWorkspaceTrusted",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'sidebar' && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.5"
+        },
+        {
+          "command": "agentTower.chat.openSidebar",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'",
           "group": "navigation@0.5"
         }
       ],
@@ -1315,6 +1333,13 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Outline the context ring when the context runs low. Changes take effect at once."
+        },
+        "agentTower.chat.tabBarButton": {
+          "type": "string",
+          "enum": ["tab", "sidebar", "off"],
+          "enumDescriptions": ["A new conversation in a tab.", "The chat sidebar, with the conversation it holds.", "No button."],
+          "default": "tab",
+          "markdownDescription": "What the Agent Tower button on the editor title bar opens."
         },
         "agentTower.chat.workPlanOfferMinTurns": {
           "type": "number",
