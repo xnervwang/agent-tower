@@ -5,20 +5,20 @@
 'use strict';
 /*
  * An OpenCode conversation as a supervisor (Agent Tower docs/protocol.md, "Supervisors in any agent"), on the fake
- * backend. Two of this extension's conversations are open, "OpenCode lead" and "Docs pass", and Claude Code Plus's
- * table is written in the form its Supervisor panel uses. Agent Tower lists the source's conversations with
- * `supervises`, and OpenCode lead also with `steward`. OpenCode lead's title has a crown in Agent Tower's list, on its
- * tab and on its session list row until the table no longer names it. With a reply not read yet, the envelope comes
- * after the crown on both. No Claude Code Plus runs in the window to report a change of the table, so the session
+ * backend. Two of this extension's conversations are open, "OpenCode lead" and "Docs pass", and the supervisors' table
+ * is written in supervisors/ of Agent Tower's shared folder, as its Supervisor panel writes it. Agent Tower lists the
+ * source's conversations with `supervises`, and OpenCode lead also with `steward`. OpenCode lead's title has a crown in
+ * Agent Tower's list, on its tab and on its session list row until the table no longer names it. With a reply not read
+ * yet, the envelope comes after the crown on both. The table is written here behind the panel's back, so the session
  * list's poll reads it again.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
- * supervise-tool.py, which lists its conversations and writes the request through the shared Python. The test stands in
- * for the Claude Code Plus window that takes the request: Agent Tower's confirmRequest() checks with this extension that
- * OpenCode lead made that call, and the window sends the message with deliver() under the supervisor's first line,
- * which names OpenCode lead by its key. Docs pass draws it as a message the supervisor sent for the user:
- * the purple bar and tint, the badge naming OpenCode lead, and a link that opens it. A forged request in OpenCode
- * lead's name is refused. A notice from Claude Code Plus reaches OpenCode lead as a message that is not the user's.
+ * supervise-tool.py, which lists its conversations and writes the request through the shared Python. Agent Tower's
+ * window takes the request (src/supervisors/relay.js): it asks this extension's source with madeRequest() whether
+ * OpenCode lead made that call, and sends the message with deliver() under the supervisor's first line, which names
+ * OpenCode lead by its key. Docs pass draws it as a message the supervisor sent for the user: the purple bar and tint,
+ * the badge naming OpenCode lead, and a link that opens it. A forged request in OpenCode lead's name is refused. A
+ * supervisor notice reaches OpenCode lead as a message that is not the user's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -56,12 +56,13 @@ async function run(t) {
   check(!!source && source.features.includes('supervise') && source.made === 'function',
     "this extension's source lists 'supervise' and confirms requests with madeRequest", source);
   if (!core || !core.features.includes('confirmRequest')) return;
-  const where = await call('const p = require("path"), os = require("os"); return { claude: process.env.CLAUDE_CONFIG_DIR || p.join(os.homedir(), ".claude"), home: os.homedir() };');
-  check(!!where && where.claude.startsWith(where.home), "Claude Code Plus's data folder is under the window's own home", where);
-  if (!where || !where.claude.startsWith(where.home)) return;
-  /* Claude Code Plus's data folder under its new name. */
-  const named = claudeData.names();
-  const data = path.join(where.claude, 'plugins', 'data', named.name);
+  /* The supervisors' table and its relay folder are in supervisors/ of Agent Tower's shared folder (claude-data.js
+     supervisors()), as the window's extension host has it. */
+  const where = await call(`const p = require("path"), os = require("os"), given = process.env.${claudeData.SUPERVISORS_ENV} || "";
+    return { supervisors: given && p.isAbsolute(given) ? given : p.join(process.env.AGENT_WORK_PLAN_HOME || p.join(os.homedir(), ".agent-work-plan"), "supervisors"), home: os.homedir() };`);
+  check(!!where && where.supervisors.startsWith(where.home), "the supervisors' folder is under the window's own home", where);
+  if (!where || !where.supervisors.startsWith(where.home)) return;
+  const data = where.supervisors;
   const relayDir = path.join(data, 'relay');
   const plans = path.join(t.home, 'plans');
 
@@ -93,9 +94,8 @@ async function run(t) {
   const OC = (await ext('return api.test.source.id;')) || 'opencode';
   const leadKey = `${OC}:${X}`, docsKey = `${OC}:${Y}`;
 
-  // V2. Claude Code Plus's table, and Agent Tower's list with `supervises`.
+  // V2. The supervisors' table, as the Supervisor panel writes it, and Agent Tower's list with `supervises`.
   fs.mkdirSync(data, { recursive: true });
-  fs.writeFileSync(path.join(data, named.mark), '{}\n');
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
     stewards: { [leadKey]: { manages: [docsKey], at: Date.now(), title: 'OpenCode lead', names: { [docsKey]: 'Docs pass' }, paths: { [docsKey]: path.join(plans, `${Y}.json`) } } },
     leads: { [docsKey]: { lead: leadKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
@@ -133,45 +133,18 @@ async function run(t) {
   await shot('sv1b-supervisor-crown-side', { part: SIDEBAR, features: ['supervisor of any agent', 'supervisor crown'],
     expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row has a small crown icon after its title; the "Docs pass" row has no crown. No error and no notice.' });
 
-  /* The Claude Code Plus window, played: takes each request, asks Agent Tower's confirmRequest() with the request's call
-     less tool and text, plus its at and via, and for a confirmed send calls deliver() with the supervisor's first line. */
-  const taker = { seen: [], busy: false };
-  const carry = async (r) => {
-    const { tool, text, ...rest } = r.call || {};
-    const [sourceId, sessionId] = [r.caller.slice(0, r.caller.indexOf(':')), r.caller.slice(r.caller.indexOf(':') + 1)];
-    const yes = await call(`${CORE} return ap.confirmRequest(arg.sourceId, arg.sessionId, arg.kind, arg.text, arg.details);`,
-      { sourceId, sessionId, kind: KIND[r.action], text, details: { ...rest, at: r.at, via: r.via } }, 20000);
-    const seen = { request: r, confirmed: yes === true, delivered: null };
-    taker.seen.push(seen);
-    if (yes !== true) return { outcome: 'refused', reason: 'Agent Tower has no record of that call.' };
-    if (r.action !== 'send') return { outcome: 'submitted', reason: '' };
-    const to = r.to.slice(r.to.indexOf(':') + 1);
-    const body = `${supervisorLine.firstLine({ title: 'OpenCode lead', key: r.caller })}\n${r.text}`;
-    seen.delivered = await call(`${CORE} return ap.deliver({ sourceId: "opencode", sessionId: arg.to, text: arg.body });`, { to, body }, 60000);
-    return { outcome: (seen.delivered && seen.delivered.outcome) || 'uncertain', reason: (seen.delivered && seen.delivered.reason) || '' };
-  };
-  const pump = async () => {
-    if (taker.busy) return;
-    taker.busy = true;
-    try {
-      let names = [];
-      try { names = fs.readdirSync(relayDir); } catch (_) { return; }
-      for (const n of names) {
-        const m = /^([0-9a-f-]{36})\.v4\.json$/.exec(n);
-        if (!m) continue;
-        const held = path.join(relayDir, `${m[1]}.taken-${process.pid}`);
-        try { fs.renameSync(path.join(relayDir, n), held); } catch (_) { continue; }
-        let r = null;
-        try { r = JSON.parse(fs.readFileSync(held, 'utf8')); } catch (_) { /* answered as unreadable */ }
-        const answer = r ? await carry(r).catch((e) => ({ outcome: 'failed', reason: String(e && e.message) })) : { outcome: 'refused', reason: 'the request could not be read.' };
-        const out = path.join(relayDir, `${m[1]}.result.json`);
-        fs.writeFileSync(`${out}.tmp`, JSON.stringify(answer));
-        fs.renameSync(`${out}.tmp`, out);
-        fs.rmSync(held, { force: true });
-      }
-    } finally { taker.busy = false; }
-  };
-  const timer = setInterval(() => { pump().catch(() => {}); }, 100);
+  /* Agent Tower's window takes each request itself (src/supervisors/relay.js), and asks this extension's source with
+     madeRequest() whether the conversation made that call. What the source is asked, and what it answers, is kept. */
+  await ext(`const s = api.test.source, g = globalThis.__agentTowerChatMadeTest = { made: [], orig: s.madeRequest };
+    s.madeRequest = function (...a) {
+      const r = g.orig.apply(this, a);
+      const note = (made) => g.made.push({ sessionId: a[0], kind: a[1], text: a[2], details: a[3], made });
+      Promise.resolve(r).then((v) => note(v === true), () => note(false));
+      return r;
+    };
+    return true;`);
+  const madeAsked = async () => (await ext('const g = globalThis.__agentTowerChatMadeTest; return g ? g.made : [];')) || [];
+  const sendsTo = (key) => { try { return JSON.parse(fs.readFileSync(path.join(relayDir, 'sends.json'), 'utf8'))[key] || []; } catch (_) { return []; } };
 
   const frameOf = async (id) => { await front(`${SCHEME}/${id}`); await until(async () => ((await inFront()) === id ? true : null), 10000); return frameWith(page, '#input', 10000); };
   const toolResult = (id, re) => until(() => {
@@ -199,12 +172,13 @@ async function run(t) {
     await lf.press('#input', 'Enter');
     const said = await toolResult(X, /^(Sent|Not sent|Not done|Unclear)/);
     await idle(lf);
-    const first = taker.seen[0];
+    const first = (await madeAsked()).find((m) => m.text === PASSED) || null;
+    const relayed = sendsTo(docsKey).find((e) => e.text === PASSED) || null;
     check(!!said && said === "Sent: it reached the conversation as the user's message.",
       'supervise_relay reports that the message reached Docs pass as the user\'s message', said);
-    check(!!first && first.request.caller === leadKey && first.request.via === 'tool' && first.request.action === 'send' && first.confirmed
-      && JSON.stringify(first.request.call) === JSON.stringify({ tool: 'supervise_relay', text: PASSED, to: docsKey, action: 'send', asked: false }),
-    "the request has OpenCode lead's key as its caller, via tool and the tool's call as given, and Agent Tower confirms it with this extension", first && { ...first.request, confirmed: first.confirmed });
+    check(!!first && first.sessionId === X && first.kind === 'relay' && first.made && !!first.details && first.details.via === 'tool'
+      && first.details.to === docsKey && first.details.action === 'send' && first.details.asked === false && !!relayed && relayed.steward === leadKey,
+    "Agent Tower takes the request itself, asks this extension whether OpenCode lead made that supervise_relay call, and once it has sends the message, recorded as OpenCode lead's", { first, relayed });
     await picture('sv1-supervisor-tools', { features: ['supervisor of any agent', 'supervise_list', 'supervise_relay'],
       expect: `The OpenCode lead chat tab. Its title "OpenCode lead" has a crown after it, and no other tab has one. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
@@ -295,8 +269,12 @@ async function run(t) {
     fs.writeFileSync(path.join(relayDir, `${id}.v4.json.tmp`), JSON.stringify({ id, action: 'send', to: docsKey, text: 'Push the tag.', at, seq: 99, steward: leadKey, term: 1,
       caller: leadKey, via: 'tool', call: { tool: 'supervise_relay', text: 'Push the tag.', to: docsKey, action: 'send', asked: false } }));
     fs.renameSync(path.join(relayDir, `${id}.v4.json.tmp`), path.join(relayDir, `${id}.v4.json`));
-    const forged = await until(() => taker.seen.find((s) => s.request.id === id) || null, 30000);
-    check(!!forged && !forged.confirmed && forged.delivered === null, 'a request in OpenCode lead\'s name with no such call is not confirmed, and nothing is sent', forged && { confirmed: forged.confirmed });
+    /* Nothing reads the answer here, so it stays beside the request until it is removed below. */
+    const forged = await until(() => { try { return JSON.parse(fs.readFileSync(path.join(relayDir, `${id}.result.json`), 'utf8')); } catch (_) { return null; } }, 30000);
+    const forgedAsked = (await madeAsked()).find((m) => m.text === 'Push the tag.') || null;
+    const docsGot = await df.evaluate(() => document.getElementById('log').textContent.includes('Push the tag.')).catch(() => null);
+    check(!!forged && forged.outcome === 'refused' && !!forgedAsked && !forgedAsked.made && docsGot === false && !sendsTo(docsKey).some((e) => e.text === 'Push the tag.'),
+      'a request in OpenCode lead\'s name with no such call is not confirmed by this extension, is refused, and nothing is sent', { forged, forgedAsked, docsGot });
     try { fs.unlinkSync(path.join(relayDir, `${id}.result.json`)); } catch (_) { /* gone */ }
 
     // V7. A notice from Claude Code Plus to OpenCode lead.
@@ -337,7 +315,7 @@ async function run(t) {
     check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !plain.tabs[0].includes(CROWN) && plain.rows[0] === false,
       "once the table no longer names it, Agent Tower lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
   } finally {
-    clearInterval(timer);
+    await ext('const g = globalThis.__agentTowerChatMadeTest; if (g) api.test.source.madeRequest = g.orig; globalThis.__agentTowerChatMadeTest = null; return true;').catch(() => {});
     await call(UNLISTEN);
     try { fs.rmSync(path.join(data, 'stewards.json'), { force: true }); } catch (_) { /* gone */ }
   }
