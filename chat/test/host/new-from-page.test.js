@@ -59,12 +59,16 @@ test('Ctrl+N on a chat page starts a conversation with the agent of the one show
   assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'sidebar' }), 'codex', 'an empty sidebar: as New Conversation');
 });
 
-test('the Ctrl+N and Cmd+N bindings hold only where a chat tab or the chat sidebar has focus, and the command stays out of the Command Palette', () => {
+test('the Ctrl+N and Cmd+N bindings hold only where a chat tab or the chat sidebar has focus, Ctrl+Shift+Esc in a chat tab, and the command stays out of the Command Palette', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-  const keys = pkg.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
+  const all = pkg.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
+  const keys = all.filter((k) => k.key === 'ctrl+n');
   assert.deepStrictEqual(keys.map((k) => [k.key, k.mac, k.args && k.args.where]), [['ctrl+n', 'cmd+n', 'tab'], ['ctrl+n', 'cmd+n', 'sidebar']]);
+  const esc = all.filter((k) => k.key !== 'ctrl+n');
+  assert.deepStrictEqual(esc.map((k) => [k.key, k.mac, k.linux, k.win, k.args && k.args.where]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', 'tab']]);
+  assert.match(esc[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat'/);
   assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus/);
   assert.match(keys[1].when, /focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'/);
-  assert.ok(keys.every((k) => /^isWorkspaceTrusted && /.test(k.when)));
+  assert.ok(all.every((k) => /^isWorkspaceTrusted && /.test(k.when)));
   assert.ok(pkg.contributes.menus.commandPalette.some((m) => m.command === 'agentTower.chat.newConversationFromPage' && m.when === 'false'));
 });

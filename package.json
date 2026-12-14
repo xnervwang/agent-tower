@@ -1529,7 +1529,7 @@
         "mac": "cmd+shift+escape",
         "linux": "ctrl+shift+escape",
         "win": "shift+alt+y",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat'"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
