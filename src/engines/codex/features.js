@@ -50,4 +50,6 @@ module.exports = [
   require('./branching'),
   /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
   require('./items'),
+  /* A listed conversation waiting for the answer to questions Codex left in a reply. */
+  require('./reply-questions'),
 ];
