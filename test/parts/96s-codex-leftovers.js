@@ -295,7 +295,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const e = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: process.env, waitingPollMs: 50, now: () => written + 5000 });
     try {
       const row = (await e.listSessions({ folders: ['/old-project'] })).find((r) => r.id === listedId);
-      eq(row && [row.status, row.waitingFor], ['waiting', { kind: 'permission', tool: 'shell' }],
+      eq(row && [row.status, row.waitingFor], ['waiting', { kind: 'permission', tool: 'Bash' }],
         'a conversation another window or the terminal interface has asking for an approval is listed as waiting for it');
       const heard = [];
       const sub = e.onDidChangeSessions((ev) => heard.push(ev));

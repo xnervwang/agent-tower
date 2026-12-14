@@ -201,11 +201,13 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     await alone.engine.scanLeftRunning();
     eq(alone.status(), ['Commands Codex still runs after their turn: sleep 20; echo finished (since 09:30:05 UTC, in Parser fix)',
       'Commands that left Codex: /bin/bash -c make all (pid 20, since 14:40:02 UTC, in Parser fix); sleep 200 (pid 30, since 14:40:03 UTC, in Parser fix); '
-      + '/usr/bin/codex -c x=1 exec do it (pid 50, since 14:40:05 UTC, in Parser fix)'],
-    'status() gives a line for the commands Codex still runs and one for those that left it, each with when it started and its conversation');
+      + '/usr/bin/codex -c x=1 exec do it (pid 50, since 14:40:05 UTC, in Parser fix)',
+    'Commands that left Codex in conversations not open here: /bin/bash other.sh (pid 60, in 01a2ffff-0000-7000-8000-0000000000aa) (the reading this machine\'s windows share, of 14:48:20 UTC)'],
+    'status() gives a line for the commands Codex still runs, one for those that left it, each with when it started and its conversation, and one for what the reading found of conversations not open here');
     alone.dispose();
     const away = bg.create({ ctx: { proc: path.join(proc, 'none') }, log: () => {}, open: new Map(), ownServers: () => [] });
-    eq(away.status(), ['Commands Codex still runs after their turn: none', 'Commands that left Codex: none'], 'with nothing running, each line says none');
+    eq(away.status(), ['Commands Codex still runs after their turn: none', 'Commands that left Codex: none', 'Commands that left Codex in conversations not open here: not read yet'],
+      'with nothing running, each line says none, and the one for other conversations that /proc has not been read');
     away.dispose();
 
     drop(21); drop(20);

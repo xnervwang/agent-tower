@@ -50,4 +50,8 @@ module.exports = [
   require('./branching'),
   /* A listed conversation's name from Codex's session index when its database row has none, and the MCP tools' titles. */
   require('./items'),
+  /* Whether each channel's Codex is the build the engine's protocol was checked against. */
+  require('./protocol-check'),
+  /* What another Codex process changes in Codex's files, for the session list to read again. */
+  require('./outside-changes'),
 ];

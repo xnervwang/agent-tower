@@ -31,6 +31,7 @@ const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./ma
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, windowFor, skillsConfigOf, tidy } = require('./codex-config');
+const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
@@ -43,6 +44,9 @@ const REMOTE_CALLS = Object.freeze(['stopBackground', 'implementPlan']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
+/* The engine's own methods a window calls through the conversation host besides the router's: readHistory(), which a
+   tab whose conversation another process holds draws from. */
+const OWN_REMOTE_CALLS = Object.freeze(['readHistory']);
 
 const ID = 'codex';
 const LABEL = 'Codex';
@@ -462,6 +466,7 @@ function createEngine(ctx = {}) {
       windowNow: () => { const w = windows(); return w ? w.now(conv) : 0; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
+      commandProcesses: () => commandProcesses({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
       /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
          channel is open), and the other channel's resumes it. Codex writes a conversation to disk with its first turn,
          so one that has none yet cannot be resumed anywhere else. */
@@ -716,29 +721,43 @@ function createEngine(ctx = {}) {
         if (NO_METADATA.test(String((e && e.message) || ''))) {
           throw Object.assign(new EngineError('unsupported', 'This conversation cannot be renamed: Codex keeps no record of it to hold the name.'), { engine: ID });
         }
-        /* Codex keeps no name for a conversation in its archive, and answers as if it had no record of it. */
+        /* Codex keeps no name for a conversation in its archive, and answers as if it had no record of it: it comes out
+           of the archive for the rename and goes back once named, so that Codex's own list still has it archived. */
         if (!NO_RECORD.test(String((e && e.message) || ''))) throw e;
         try { await s.request('thread/unarchive', { threadId: id }); } catch (_) { throw e; }
-        log(`conversation ${id} taken out of Codex's archive to rename it`);
-        await s.request('thread/name/set', params);
+        let named = null;
+        try { await s.request('thread/name/set', params); } catch (x) { named = x; }
+        const back = await s.request('thread/archive', { threadId: id }).then(() => null, (x) => x);
+        log(`conversation ${id} taken out of Codex's archive to rename it, ${named ? 'not renamed' : 'renamed'}, and ${back ? `not archived again: ${back.message}` : 'archived again'}`);
+        if (named) {
+          throw new Error(`Not renamed: ${named.message}${back ? `; and it is no longer in Codex's archive, as Codex did not archive it again: ${back.message}` : ''}`);
+        }
+        if (back) {
+          throw new Error(`Renamed, but Codex did not put it back in its archive, so Codex's own list shows it as not archived: ${back.message}`);
+        }
       }
       fireSessions({ sessionId: id });
     },
     /* Deleting a conversation another process has loaded, or whose sub-agent it has, would take the history away from
-       under it, so either is refused. */
+       under it, so either is refused. One Codex has no record of, as one started and sent no message once its
+       app-server has stopped, has nothing left to delete, and is deleted. */
     async deleteSession(id) {
       const s = await server();
       refuseHeld(id, s, 'deleted');
       for (const child of await subAgentsOf(s, id)) refuseHeld(child, s, 'deleted', 'its sub-agent');
       const conv = open.get(id);
       if (conv) conv.dispose();
-      unsent.drop(id);
       try {
         await s.request('thread/delete', { threadId: id });
       } catch (e) {
-        if (!isHeldError(e)) throw e;
-        throw Object.assign(new EngineError('elsewhere', `Not deleted: it is open in another Codex process${seesLocks({ proc: ctx.proc || '/proc' }) ? '' : ', which this system cannot name'}. Close it there first.`), { engine: ID });
+        if (NO_RECORD.test(String((e && e.message) || ''))) {
+          log(`deleting ${id}: Codex has no record of it${unsent.get(id) ? ', as it was never sent a message' : ''}, so there is nothing of it to delete`);
+        } else {
+          if (!isHeldError(e)) throw e;
+          throw Object.assign(new EngineError('elsewhere', `Not deleted: it is open in another Codex process${seesLocks({ proc: ctx.proc || '/proc' }) ? '' : ', which this system cannot name'}. Close it there first.`), { engine: ID });
+        }
       }
+      unsent.drop(id);
       fireSessions({});
     },
     canFork: () => true,
@@ -788,7 +807,7 @@ function createEngine(ctx = {}) {
   /* What a window reaches through the conversation host: the parts' calls, and their change events. */
   const shared = fromParts.filter((k) => typeof engine[k] === 'function' && !LOCAL_ONLY.includes(k) && !k.startsWith('_'));
   engine.remoteEvents = shared.filter((k) => /^onDidChange/.test(k));
-  engine.remoteCalls = shared.filter((k) => !/^on[A-Z]/.test(k));
+  engine.remoteCalls = [...shared.filter((k) => !/^on[A-Z]/.test(k)), ...OWN_REMOTE_CALLS.filter((k) => typeof engine[k] === 'function' && !shared.includes(k))];
   return engine;
 }
 

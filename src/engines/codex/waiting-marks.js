@@ -34,8 +34,6 @@ const SLACK_MS = 2000;
 const POLL_MS = 5000;
 /* The marks read for one listing are taken as current for this long, so that each row does not read the folder. */
 const READ_MS = 1000;
-/* The tool names of Codex's hooks, as the engine names the same tools (src/engines/codex/conversation.js). */
-const TOOL_NAMES = Object.freeze({ Bash: 'shell', write_stdin: 'shell', request_permissions: 'permissions' });
 
 /* The marks under the plan folders `dirs`, as thread -> [{ at, tool }], oldest first. */
 function readMarks(dirs, { now = Date.now() } = {}) {
@@ -111,7 +109,9 @@ function create(api) {
       const mark = currentMark(marks().get(id), secondsToMs(t && t.updatedAt));
       if (!mark) return {};
       seen = key(read.marks);
-      return { status: 'waiting', waitingFor: { kind: 'permission', tool: TOOL_NAMES[mark.tool] || mark.tool } };
+      /* The hook's name for the tool, which is also the one an approval asked for in this window gets
+         (src/engines/codex/conversation.js). */
+      return { status: 'waiting', waitingFor: { kind: 'permission', tool: mark.tool } };
     },
     dispose() { disposed = true; if (timer) clearInterval(timer); timer = null; },
   };

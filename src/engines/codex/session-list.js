@@ -24,6 +24,14 @@
  * `cwd` is the folder's real path, as the session list compares folders: Codex records the folder it was given, which
  * may be a link.
  *
+ * Codex lists a sub-agent, and an approval review or other run it starts for a conversation, only when asked for the
+ * descendants of that conversation (ancestorThreadId): asked by source kind, it gives none of them. So each conversation
+ * of the window's folders that a person or `codex exec` started is asked for its descendants, the archived ones of one
+ * Codex archived (archiving a conversation archives its sub-agents too). A reading is kept while the conversation's
+ * updatedAt stays the same, its turn is not running and none of its descendants is; Codex reporting a new sub-agent, or
+ * a change in one's status, reads that conversation's again. Up to SYNC_READS conversations are read before the
+ * listing answers, newest first, and the list is told to read again once the rest are.
+ *
  * lastReplyAt is when the last turn that ended did so, read with thread/turns/list for each conversation of the window's
  * folders (not for the approval reviews and other runs Codex starts on its own). Codex's updatedAt is the end of a
  * thread's last write, which a rename, a read mark or archiving does not move, so a reading is kept until updatedAt
@@ -71,6 +79,10 @@ const LIST_SOURCES = Object.freeze(['cli', 'vscode', 'appServer']);
 const BACKGROUND_SOURCES = Object.freeze(['exec', 'subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther']);
 const SPAWNED_SOURCES = Object.freeze(['exec', 'subAgentThreadSpawn']);
 const ALL_SOURCES = Object.freeze([...LIST_SOURCES, ...BACKGROUND_SOURCES]);
+/* The source kinds of the threads Codex starts for a conversation, which it lists only by ancestorThreadId. */
+const DESCENDANT_SOURCES = Object.freeze(BACKGROUND_SOURCES.filter((k) => k !== 'exec'));
+/* Pages of one conversation's descendants. */
+const DESCENDANT_PAGES = 2;
 /* The id of Codex's built-in Pinned section, the same in every Codex home. */
 const PINNED_SECTION = '01984de2-8f74-7c91-a3b2-5c5e937cf318';
 const SYNC_READS = 50;
@@ -210,6 +222,13 @@ function create(api) {
   const replies = new Map();
   const reading = new Set();
   let readingLater = null;
+  /* Each conversation's descendants as last read: id → { updatedAt, archived, threads, live, stale }, `live` when one of
+     them was running then, `stale` once Codex has reported a new one or a change in one. */
+  const descendants = new Map();
+  /* The conversation each listed descendant was read for. */
+  const ancestorOf = new Map();
+  const readingKids = new Set();
+  let kidsLater = null;
   /* Codex's read receipts, from the listings and its notifications: id → { firstUnread, revision }. */
   const receipts = new Map();
   /* Titles Codex reported renamed: id → { name, at }. */
@@ -302,18 +321,75 @@ function create(api) {
     await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
   }
 
+  const running = (t) => !!(t && t.status && t.status.type === 'active');
+  /* Whether the descendants of `t` are read again: never read, or `t` written since, archived or taken out of the archive
+     since, or something of it was running when they were. */
+  const kidsStale = (t, archived) => {
+    const k = descendants.get(String(t.id));
+    return !k || k.stale || k.live || k.updatedAt !== t.updatedAt || k.archived !== archived || running(t);
+  };
+
+  /* Reads the descendants of each of `parents`, the archived ones of those in `archivedIds`. A reading that fails is kept
+     as none until the conversation changes, as against a Codex that does not list them. */
+  async function readKids(s, parents, archivedIds) {
+    const queue = parents.slice();
+    const one = async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const id = String(t.id);
+        const archived = archivedIds.has(id);
+        readingKids.add(id);
+        let threads = null;
+        try {
+          const states = {};
+          threads = (await pages(s, DESCENDANT_PAGES, { ancestorThreadId: id, sourceKinds: DESCENDANT_SOURCES, ...(archived ? { archived: true } : {}) }, states))
+            .filter((x) => x && x.id && String(x.id) !== id);
+          for (const [k, rs] of Object.entries(states)) if (rs && typeof rs === 'object') receipts.set(k, rs);
+        } catch (e) { log(`thread/list of the sub-agents of ${id}: ${e.message}`); }
+        readingKids.delete(id);
+        const was = descendants.get(id);
+        const kept = threads || (was ? was.threads : []);
+        descendants.set(id, { updatedAt: t.updatedAt, archived, threads: kept, live: !!threads && kept.some(running), stale: false });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, queue.length) }, one));
+  }
+
   /* Rows of the threads of the window's folders `opts.folders`: [{ info, thread }]. */
   async function rows(s, opts = {}) {
     const startedAt = Date.now();
     const scope = scopeFor(opts && opts.folders);
-    const { threads, readStates } = await readThreads(s, scope);
+    const { threads, archived, readStates } = await readThreads(s, scope);
     for (const [id, rs] of Object.entries(readStates)) if (rs && typeof rs === 'object') receipts.set(id, rs);
     const out = [];
-    for (const t of threads) {
+    const rowOf = (t) => {
       const info = sessionInfoOf(t);
-      if (!info) continue;
+      if (!info) return;
       if (info.cwd) info.cwd = realPath(info.cwd);
       out.push({ info, thread: t });
+    };
+    for (const t of threads) rowOf(t);
+    /* The sub-agents and runs Codex started for the window's conversations that a person or `codex exec` started. */
+    const parents = out.filter(({ info, thread: t }) => typeof t.source === 'string' && (info.kind === 'user' || t.source === 'exec') && inScope(info.cwd, scope))
+      .map((r) => r.thread);
+    const staleKids = parents.filter((t) => !readingKids.has(String(t.id)) && kidsStale(t, archived.has(String(t.id))))
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    await readKids(s, staleKids.slice(0, SYNC_READS), archived);
+    const laterKids = staleKids.slice(SYNC_READS);
+    if (laterKids.length && !kidsLater) {
+      kidsLater = readKids(s, laterKids, archived).then(() => { kidsLater = null; if (!disposed) api.fireSessions({}); }, () => { kidsLater = null; });
+    }
+    const parentIds = new Set(parents.map((t) => String(t.id)));
+    for (const id of [...descendants.keys()]) if (!parentIds.has(id) && !readingKids.has(id)) descendants.delete(id);
+    const have = new Set(out.map((r) => r.info.id));
+    ancestorOf.clear();
+    for (const [id, k] of descendants) {
+      for (const c of k.threads) {
+        const cid = String(c.id);
+        ancestorOf.set(cid, id);
+        if (have.has(cid)) continue;
+        have.add(cid);
+        rowOf(c.parentThreadId ? c : { ...c, parentThreadId: id });
+      }
     }
     const stale = out.filter(({ info, thread: t }) => wanted(info, t, scope) && !reading.has(info.id)
       && (!replies.has(info.id) || replies.get(info.id).updatedAt !== t.updatedAt))
@@ -419,8 +495,18 @@ function create(api) {
       },
     },
     onNotification(method, p) {
+      /* A new sub-agent, or a change in a listed one: its conversation's descendants are read with the next listing. */
+      const stale = (pid) => { const k = pid && descendants.get(pid); if (k) k.stale = true; };
+      if (method === 'thread/started' && p && p.thread) {
+        const t = p.thread;
+        const spawn = t.source && typeof t.source === 'object' && t.source.subAgent && t.source.subAgent.thread_spawn;
+        stale(String(t.parentThreadId || (spawn && spawn.parent_thread_id) || ''));
+        stale(ancestorOf.get(String(t.parentThreadId || '')));
+        return;
+      }
       const id = String((p && p.threadId) || '');
       if (!id) return;
+      if (ancestorOf.has(id) && (method === 'thread/status/changed' || method === 'turn/completed' || method === 'thread/name/updated')) stale(ancestorOf.get(id));
       if (method === 'thread/readState/changed' && p.readState) {
         const was = receipts.get(id);
         const mark = (rs) => !!(rs && rs.firstUnread && rs.firstUnread.type === 'threadStart');
@@ -437,4 +523,4 @@ function create(api) {
 }
 
 module.exports = { create, scopeOf, treeOf, inScope, within, importOf, lastEndOf, commonDirOf, treesOf,
-  LIST_SOURCES, BACKGROUND_SOURCES, SPAWNED_SOURCES, ALL_SOURCES, PINNED_SECTION, LIST_LIMIT, LIST_PAGES, FOLDER_PAGES, SYNC_READS };
+  LIST_SOURCES, BACKGROUND_SOURCES, SPAWNED_SOURCES, ALL_SOURCES, DESCENDANT_SOURCES, PINNED_SECTION, LIST_LIMIT, LIST_PAGES, FOLDER_PAGES, SYNC_READS };
