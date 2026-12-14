@@ -96,7 +96,7 @@ const newEnginePick = require('./src/host/new-engine');
 const { createFileSearch } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft } = require('./src/host/editor-entries');
-const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile, claudeFiles, pickAndOpen } = require('./src/host/page-entries');
+const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
 const { nthReply, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
@@ -810,13 +810,10 @@ function start(context, log, gate, channel, core) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
-        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js). */
-        if (instructionsFile(engine, instructionsFolder())) list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
-        /* Claude Code's dialogs for these are its terminal's: here each opens the file they edit. */
-        if (engine === 'claude') {
-          list.push({ name: 'hooks', description: 'Open a Claude Code settings file to edit its hooks', icon: 'symbol-event', over: true },
-            { name: 'permissions', description: 'Open a Claude Code settings file to edit its permission rules', icon: 'shield', over: true },
-            { name: 'memory', description: 'Open a CLAUDE.md memory file', icon: 'book', over: true });
+        /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
+           Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
+        if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions'))) {
+          list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
         list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
@@ -842,12 +839,6 @@ function start(context, log, gate, channel, core) {
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
-        if (conv.engine === 'claude' && (name === 'hooks' || name === 'permissions' || name === 'memory')) {
-          const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-          const title = name === 'memory' ? 'Open a CLAUDE.md file' : `Open the settings file to edit its ${name === 'hooks' ? 'hooks' : 'permission rules'} in`;
-          return pickAndOpen(vscode, claudeFiles(name === 'memory' ? 'memory' : 'settings', home, instructionsFolder()), title)
-            .catch((e) => fail('The file could not be opened', e));
-        }
         if (name === 'copy') {
           const n = Math.max(1, parseInt(String(text || '').trim(), 10) || 1);
           const reply = nthReply(chat.state.items, n);

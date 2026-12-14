@@ -357,3 +357,126 @@ test('the window\'s conversation, behind the model choice, also passes the dialo
   const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
   for (const n of ['setSandboxSetting', 'setSkillState', 'restartProgram']) assert.equal(typeof f[n], 'function', n);
 });
+
+/* ---------- the Hooks, Permission rules and Memory dialogs, and the marketplaces of the Plugins dialog ---------- */
+
+const DIALOG_CALLS = ['hooksInfo', 'editHook', 'permissionRulesInfo', 'addPermissionRules', 'removePermissionRule', 'memoryInfo', 'setMemorySetting',
+  'readMemoryFile', 'writeMemoryFile', 'deleteMemoryFile', 'memoryFileToOpen', 'memoryFolderToOpen'];
+
+test('/hooks, /permissions and /memory open their dialogs, and /instructions the Memory dialog at its second page', async () => {
+  const s = setup({ conv: Object.fromEntries(DIALOG_CALLS.map((n) => [n, async () => ({ n })])) });
+  const cmds = s.extras.pageCommands();
+  assert.deepEqual(cmds.filter((c) => ['hooks', 'permissions', 'memory', 'instructions'].includes(c.name)).map((c) => [c.name, c.description]), [
+    ['hooks', 'View and edit hooks'], ['permissions', 'View and edit permission rules'],
+    ['memory', 'View and manage what Claude remembers about this project'], ['instructions', 'Edit CLAUDE.md files']]);
+  s.extras.run('instructions');
+  s.extras.run('hooks');
+  assert.deepEqual(s.posted('claudeOpenDialog').map(({ now, ...m }) => m), [{ type: 'claudeOpenDialog', kind: 'memory', page: 'instructions' }, { type: 'claudeOpenDialog', kind: 'hooks' }]);
+  for (const [kind, n] of [['hooks', 'hooksInfo'], ['permissions', 'permissionRulesInfo'], ['memory', 'memoryInfo']]) s.chat.onMessage({ type: 'claudeDialog', kind, seq: 4 });
+  await settle();
+  assert.deepEqual(s.posted('claudeDialog').map((m) => [m.kind, m.data]), [['hooks', { n: 'hooksInfo' }], ['permissions', { n: 'permissionRulesInfo' }], ['memory', { n: 'memoryInfo' }]]);
+  assert.equal(setup().extras.runs('hooks'), false, 'a conversation without them offers none of them');
+  s.extras.dispose();
+});
+
+test('a dialog\'s settings edits go to the conversation, and a refused hook edit keeps the program\'s words and the file it names', async () => {
+  const calls = [];
+  const conv = Object.fromEntries(DIALOG_CALLS.map((n) => [n, async (...a) => { calls.push([n, ...a]); return { ok: n }; }]));
+  conv.editHook = async () => { throw Object.assign(new Error("Couldn't change the settings file"), { code: 'file_unloadable', detail: 'Unexpected token', result: { refusal: { code: 'unloadable', file: '/w/.claude/settings.local.json' } } }); };
+  const s = setup({ conv });
+  const row = { name: 'a', path: '/m/a.md', description: 'x' };
+  const ask = [['hookEdit', { edit: { op: 'add', source: 'localSettings', event: 'Stop', matcher: '', hook: { type: 'command', command: 'true' } } }],
+    ['ruleAdd', { rules: ['Bash(ls *)'], behavior: 'allow', destination: 'localSettings' }], ['ruleRemove', { rule: 'WebFetch', behavior: 'deny', source: 'userSettings' }],
+    ['memorySetting', { setting: 'autoMemoryEnabled', enabled: false }], ['memoryRead', { row }], ['memoryWrite', { row, content: 'hi', version: 'v1' }],
+    ['memoryDelete', { row, version: 'v2' }]];
+  ask.forEach(([kind, args], i) => s.chat.onMessage({ type: 'claudeOp', seq: i + 1, kind, ...args }));
+  await settle();
+  assert.deepEqual(calls, [['addPermissionRules', ['Bash(ls *)'], 'allow', 'localSettings'], ['removePermissionRule', 'WebFetch', 'deny', 'userSettings'],
+    ['setMemorySetting', 'autoMemoryEnabled', false], ['readMemoryFile', row], ['writeMemoryFile', row, 'hi', 'v1'], ['deleteMemoryFile', row, 'v2']]);
+  const done = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
+  assert.deepEqual(done[0], { type: 'claudeOpDone', seq: 1, kind: 'hookEdit', ok: false, error: { message: "Couldn't change the settings file", code: 'file_unloadable',
+    detail: 'Unexpected token', result: { refusal: { code: 'unloadable', file: '/w/.claude/settings.local.json' } } } });
+  assert.deepEqual(done.slice(1).map((m) => [m.kind, m.ok]), ask.slice(1).map(([k]) => [k, true]));
+  s.extras.dispose();
+});
+
+test('a CLAUDE.md or a memory opens in the editor, and Restart Claude saves the memory files opened, then restarts the program', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cl-memory-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const claudeMd = path.join(dir, 'CLAUDE.md');
+  const memory = path.join(dir, 'note.md');
+  fs.writeFileSync(claudeMd, '# Rules\n');
+  fs.writeFileSync(memory, 'note\n');
+  const calls = [];
+  const conv = Object.fromEntries(DIALOG_CALLS.map((n) => [n, async (...a) => { calls.push([n, ...a]); return {}; }]));
+  conv.memoryFileToOpen = async (row) => { calls.push(['memoryFileToOpen', row]); return { path: claudeMd, created: false }; };
+  conv.memoryFolderToOpen = async () => ({ path: dir });
+  conv.restartProgram = async () => { calls.push(['restartProgram']); return true; };
+  const s = setup({ conv });
+  const shown = [];
+  const saved = [];
+  const doc = (p) => ({ isDirty: true, uri: { scheme: 'file', fsPath: p }, save: async () => { saved.push(p); return true; } });
+  s.vscode.window.showTextDocument = async (u, o) => { shown.push([u.fsPath, o]); };
+  s.vscode.workspace.textDocuments = [doc(claudeMd), doc(path.join(dir, 'other.md'))];
+  let pick;
+  const picked = new Promise((r) => { pick = r; });
+  s.vscode.window.showInformationMessage = async (m, ...items) => { s.vscode.rec.infos.push([m.replace(/^\[[^\]]*\]\s*/, ''), ...items]); return picked; };
+  s.chat.onMessage({ type: 'claudeOp', seq: 1, kind: 'instructionsOpen', row: { kind: 'project', path: claudeMd, label: 'CLAUDE.md' } });
+  s.chat.onMessage({ type: 'claudeOp', seq: 2, kind: 'memoryOpen', row: { name: 'note', path: memory } });
+  s.chat.onMessage({ type: 'claudeOp', seq: 3, kind: 'memoryFolderOpen', row: { path: dir } });
+  await settle();
+  assert.deepEqual(shown.map((x) => x[0]), [claudeMd, memory]);
+  assert.deepEqual(calls.filter((c) => c[0] === 'readMemoryFile').map((c) => c[1].path), [memory], 'a memory is read first, which checks the dialog lists it');
+  assert.deepEqual(s.vscode.rec.commands.filter((c) => c[0] === 'revealFileInOS').map((c) => c[1].fsPath), [dir]);
+  assert.deepEqual(s.vscode.rec.infos.slice(-1)[0], ['Claude reads CLAUDE.md when a session starts. After editing, restart Claude to apply changes to the current session.', 'Restart Claude']);
+  pick('Restart Claude');
+  await settle();
+  assert.deepEqual(saved, [claudeMd], 'only the memory files opened from the dialog are saved');
+  assert.deepEqual(calls.slice(-1), [['restartProgram']]);
+  /* An opened file that is another one now is not saved over, and the page says so; the program restarts all the same. */
+  fs.writeFileSync(`${claudeMd}.new`, '# Replaced\n');
+  fs.renameSync(`${claudeMd}.new`, claudeMd);
+  const local = path.join(dir, 'CLAUDE.local.md');
+  fs.writeFileSync(local, '');
+  s.conversation.memoryFileToOpen = async () => ({ path: local, created: true });
+  const again = new Promise((r) => { pick = r; });
+  s.vscode.window.showInformationMessage = async () => again;
+  saved.length = 0;
+  s.chat.onMessage({ type: 'claudeOp', seq: 4, kind: 'instructionsOpen', row: { kind: 'local', path: local, label: 'CLAUDE.local.md' } });
+  await settle();
+  pick('Restart Claude');
+  await settle();
+  assert.deepEqual(saved, []);
+  assert.deepEqual(s.posted('note').map((m) => m.text), [`${claudeMd} changed on disk after it was opened and was not saved, so Claude restarted with the file as last saved.`]);
+  assert.deepEqual(calls.filter((c) => c[0] === 'restartProgram').length, 2);
+  s.extras.dispose();
+});
+
+test('a hook edit\'s refusal opens only a settings file, the servers are read with mcpStatus, and a marketplace is added and removed through the engine', async () => {
+  const s = setup({ conv: { mcpStatus: async () => ({ mcpServers: [{ name: 'plugin:a:b', status: 'connected' }] }), statusInfo: async () => { throw new Error('not this'); } } });
+  const opened = [];
+  s.vscode.window.showTextDocument = async (u) => { opened.push(u.fsPath); };
+  const calls = [];
+  s.engine.addMarketplace = async (o) => { calls.push(['addMarketplace', o]); return { installed: [], marketplaces: [{ name: 'm' }], reload: { told: 1, failed: 0 } }; };
+  s.engine.removeMarketplace = async (o) => { calls.push(['removeMarketplace', o]); return { installed: [], marketplaces: [], reload: { told: 1, failed: 0 } }; };
+  const ask = [['settingsFileOpen', { file: '/w/.claude/settings.local.json' }], ['settingsFileOpen', { file: '/etc/passwd' }], ['settingsFileOpen', { file: 'settings.json' }],
+    ['mcpStatus', {}], ['marketAdd', { source: ' owner/repo ' }], ['marketRemove', { name: 'm' }]];
+  ask.forEach(([kind, args], i) => s.chat.onMessage({ type: 'claudeOp', seq: i + 1, kind, ...args }));
+  await settle();
+  const done = s.posted('claudeOpDone').map(({ now, ...m }) => m).sort((x, y) => x.seq - y.seq);
+  assert.deepEqual(done.map((m) => [m.kind, m.ok, m.ok ? undefined : m.error.code]), [['settingsFileOpen', true, undefined], ['settingsFileOpen', false, 'invalid'],
+    ['settingsFileOpen', false, 'invalid'], ['mcpStatus', true, undefined], ['marketAdd', true, undefined], ['marketRemove', true, undefined]]);
+  assert.deepEqual(opened, ['/w/.claude/settings.local.json']);
+  assert.deepEqual(done[3].data, { mcpServers: [{ name: 'plugin:a:b', status: 'connected' }] });
+  const where = { cwd: '/w', channel: 'Work', conversation: s.conversation.id };
+  assert.deepEqual(calls, [['addMarketplace', { source: ' owner/repo ', ...where }], ['removeMarketplace', { name: 'm', ...where }]], 'the engine trims the source itself');
+  s.extras.dispose();
+});
+
+test('the window\'s conversation, behind the model choice, has the settings dialogs\' calls and the servers\' own read', () => {
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const c = createFakeConversation();
+  for (const n of [...DIALOG_CALLS, 'mcpStatus']) c[n] = async () => n;
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepEqual([...DIALOG_CALLS, 'mcpStatus'].filter((n) => typeof f[n] !== 'function'), []);
+});
