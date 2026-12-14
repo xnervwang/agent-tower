@@ -96,3 +96,29 @@ test("the information box rows and whether it runs unasked come from the agent's
   const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
   assert.deepStrictEqual([typeof g.info, g.runsUnasked()], ['undefined', undefined]);
 });
+
+test("the conversation's last activity and creation time come from the agent's conversation", () => {
+  const c = Object.assign(inner(), { lastActiveAt: 1234, createdAt: 99 });
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([f.lastActiveAt, f.createdAt], [1234, 99]);
+});
+
+test('a Deny passes its words on, and moving a call to the background and the context use pass through', async () => {
+  const c = Object.assign(inner(), { runInBackground: async (id) => `moved ${id}`, contextUsage: async (o) => ({ estimate: !!(o && o.estimate) }) });
+  c.respondPermission = function (id, d, words) { this.answered.push(words === undefined ? [id, d] : [id, d, words]); return true; };
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  f.respondPermission('p1', 'deny', { message: 'Use yarn test instead.' });
+  f.respondPermission('p2', 'deny');
+  assert.deepStrictEqual(c.answered, [['p1', 'deny', 'Use yarn test instead.'], ['p2', 'deny']], 'the page\'s { message } reaches the conversation as the string');
+  assert.deepStrictEqual([await f.runInBackground('t1'), await f.contextUsage({ estimate: true })], ['moved t1', { estimate: true }]);
+  const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([await g.runInBackground('t1'), await g.contextUsage()], ['notFound', null]);
+});
+
+test('stopping what the conversation left running passes through where its engine\'s conversation can, and is absent where it cannot', async () => {
+  const c = Object.assign(inner(), { stopBackground: async (id) => ({ ok: id === 'b1', said: id === 'b1' ? '' : 'It has already ended.' }) });
+  const f = withModelChoice(c, { needsChoice: false, choose: async () => null, tell() {} });
+  const g = withModelChoice(inner(), { needsChoice: false, choose: async () => null, tell() {} });
+  assert.deepStrictEqual([await f.stopBackground('b1'), await f.stopBackground('b2'), typeof g.stopBackground],
+    [{ ok: true, said: '' }, { ok: false, said: 'It has already ended.' }, 'undefined']);
+});

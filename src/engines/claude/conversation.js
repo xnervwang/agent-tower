@@ -31,6 +31,13 @@
  * changed in the running process and kept for the next start. A change of channel stops the process, and the next
  * message resumes the conversation on the new channel.
  *
+ * Once started, and after the model or the effort changes, the program is asked which model and effort it applies
+ * (get_settings): a turn names them in its turnStart when none was chosen here, and the effort option's Default says
+ * the level. A turn that has to start the program therefore begins once the program has answered, or after
+ * ANNOUNCE_WAIT_MS, whichever comes first. runInBackground() moves a call running in the foreground to the background,
+ * contextUsage() says what fills the context window, and stopBackground() stops what the conversation left running
+ * (stop.js).
+ *
  * The transcript and the processes that have the conversation open are looked for in its channel's Claude Code folder
  * (the extension's environment with the channel's on top), so a channel that sets CLAUDE_CONFIG_DIR has a folder of
  * its own. Once the conversation has a transcript, it cannot move to a channel with another folder.
@@ -41,21 +48,31 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, PANEL_SESSION_VAR } = require('./launch');
 const { createProtocol } = require('./protocol');
-const { createMapper, permissionOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
+const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, PROVIDER } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
+const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 
 const INIT_TIMEOUT_MS = 60000;
+/* How long the program has to say which model and effort it applies (get_settings), which older ones do not answer. */
+const SETTINGS_WAIT_MS = 5000;
+/* How long a turn that starts the program waits to name its model, the program's answer, before it begins without. */
+const ANNOUNCE_WAIT_MS = 1500;
 const STOP_WAIT_MS = 10000;
 const EXIT_WAIT_MS = 3000;
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 const DENIED = 'The user declined this tool use.';
+/* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
+   words follow it. */
+const DECLINED_BECAUSE = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). The user provided the following reason for the rejection: ';
 const NOT_ANSWERED = 'The user declined to answer.';
+/* The program's answer to background_tasks in a session that runs nothing in the background. */
+const NO_BACKGROUND = 'Background tasks are disabled in this session.';
 const MODE_NAMES = Object.freeze({
   default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', bypassPermissions: 'Bypass permissions',
 });
@@ -99,6 +116,41 @@ function questionForm(input) {
   return { schema: { type: 'object', properties, required }, message: qs.map((q) => String((q && q.question) || '')).filter(Boolean).join('\n') };
 }
 
+const CONTEXT_KINDS = new Set(['used', 'free', 'buffer', 'deferred']);
+/* The kind of a category from a program that names no kinds, by its name, as Claude Code's own box tells them. */
+const NAMED_KINDS = Object.freeze({ 'Free space': 'free', 'Autocompact buffer': 'buffer', 'Compact buffer': 'buffer' });
+
+/*
+ * The program's get_context_usage answer as contextUsage() gives it; null when it is not one. When the program will
+ * lower the window to compact sooner (autoWindowAhead), that window is the one the share is of, and the free space is
+ * less by the difference, as Claude Code's own box counts them.
+ */
+function contextOf(u) {
+  if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const raw = n(u.rawMaxTokens) || n(u.maxTokens);
+  const ahead = n(u.autoWindowAhead);
+  const max = ahead || raw;
+  const total = n(u.totalTokens);
+  const categories = u.categories.filter((c) => c && typeof c.name === 'string' && c.name).map((c) => {
+    const kind = CONTEXT_KINDS.has(c.kind) ? c.kind : c.isDeferred === true ? 'deferred' : NAMED_KINDS[c.name] || 'used';
+    const tokens = kind === 'free' ? Math.max(0, n(c.tokens) - (raw - max)) : n(c.tokens);
+    return { id: typeof c.id === 'string' && c.id ? c.id : c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'), name: c.name, tokens, kind };
+  });
+  return {
+    model: typeof u.model === 'string' ? u.model : '',
+    totalTokens: total,
+    maxTokens: max,
+    percentage: ahead && max ? Math.round((total / max) * 100) : n(u.percentage),
+    autoCompactAt: u.isAutoCompactEnabled === false ? 0 : n(u.autoCompactThreshold),
+    categories,
+    memoryFiles: (Array.isArray(u.memoryFiles) ? u.memoryFiles : []).filter((f) => f && typeof f.path === 'string' && f.path)
+      .map((f) => ({ path: f.path, type: String(f.type || ''), tokens: n(f.tokens) })),
+    agents: (Array.isArray(u.agents) ? u.agents : []).filter((a) => a && (a.agentType || a.name))
+      .map((a) => ({ name: String(a.agentType || a.name), tokens: n(a.tokens) })),
+  };
+}
+
 /*
  * opts:
  *   ctx              the engine's context (channels(), env, log)
@@ -106,6 +158,11 @@ function questionForm(input) {
  *   sessionId        an existing conversation's id; without one a new conversation is started
  *   unsent           with sessionId: the conversation has no transcript yet, so it starts as a new one under that id
  *   forkFrom         for a new conversation, the id of the one it copies (the program's --fork-session)
+ *   forkAt, forkBefore   with forkFrom, a copy made from before one of its messages: the uuid of the record before
+ *                    that message, where the copy goes on from (--resume-session-at), and the message's own uuid, where
+ *                    the history it shows before its first message ends
+ *   rewound()        optional: { at, before } of a rewind to before a message that no message has followed yet, kept by
+ *                    the engine across windows; keepRewound(r) keeps one, or with null forgets it
  *   model, effort, channel, permissionMode   to start with
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
@@ -130,12 +187,26 @@ function createConversation(opts) {
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
   const forkFrom = !existing && SESSION_ID.test(String(opts.forkFrom || '')) ? opts.forkFrom : '';
+  const forkAt = forkFrom && SESSION_ID.test(String(opts.forkAt || '')) ? opts.forkAt : '';
+  const forkBefore = forkAt && SESSION_ID.test(String(opts.forkBefore || '')) ? opts.forkBefore : '';
+  /* A rewind to before a message (rewindTo()): the next start goes on from `at`, and until a message follows, the history
+     ends before `before`. */
+  let rewound = null;
+  try { const r = typeof opts.rewound === 'function' ? opts.rewound() : null; if (r && SESSION_ID.test(String(r.at || '')) && SESSION_ID.test(String(r.before || ''))) rewound = { at: r.at, before: r.before }; } catch (_) { rewound = null; }
+  const keepRewound = (r) => { rewound = r; try { if (typeof opts.keepRewound === 'function') opts.keepRewound(r); } catch (_) { /* kept here only */ } };
+  /* Set when a start goes on from a rewind: the rewind is forgotten once a turn has begun on it. */
+  let goesOnFromRewind = false;
   let pendingTitle = '';
   let model = modelName(opts.model || '');
   let effort = EFFORTS.includes(opts.effort) ? opts.effort : '';
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
   /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
   let initMode = '';
+  /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
+     what a turn runs with when none was chosen here. */
+  let applied = { model: '', effort: '' };
+  /* The effort a turn runs with: the one chosen here, else the program's own. */
+  const effortNow = () => effort || applied.effort;
   let channel = (opts.channel && channelsOf().some((c) => c.name === opts.channel)) ? opts.channel : '';
   let filed = existing && opts.unsent !== true;
   let proc = null, proto = null, starting = null, info = null, commands = [];
@@ -181,9 +252,11 @@ function createConversation(opts) {
     /* Until Claude Code names the conversation, its first message does, as Claude Code's own list shows it. */
     if (ev.type === 'userMessage' && !ev.synthetic && !conv.title && typeof ev.text === 'string' && ev.text.trim()) conv.title = ev.text.trim().split('\n')[0].slice(0, 80);
     if (ev.type === 'text') conv.lastReplyAt = ev.at || now();
+    /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
+    if (ev.type === 'userMessage' && ev.synthetic !== true && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
-      /* The effort chosen for the conversation, for the line under its reply; none when the model's own applies. */
-      if (effort && !ev.effort) ev.effort = effort;
+      /* The effort the turn runs with, for the line under its reply: the one chosen here, else the program's own. */
+      if (effortNow() && !ev.effort) ev.effort = effortNow();
       /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
       if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
       setStatus('working');
@@ -216,19 +289,38 @@ function createConversation(opts) {
 
   const stderrTail = () => stderr.trim().split('\n').slice(-5).join('\n');
 
-  /* Begins a turn here for a message the program took while none was in progress. */
-  const openTurn = () => {
-    const turnId = `turn-${crypto.randomUUID()}`;
+  /* A turn begun for a message is named after the message's uuid, which the program keeps in its transcript, so that
+     history.js names the same turn the same way. A turn the program begins on its own gets no such name: what the
+     program writes when it begins one (a task_notification) does not carry the uuid of the record that begins the turn
+     in the transcript. */
+  const turnOf = (e) => `turn-${e.uuid}`;
+
+  /* Begins a turn here for message `e`, which the program took while none was in progress. */
+  const openTurn = (e) => {
+    const turnId = turnOf(e);
     current = { turnId, waiters: [], aborting: false, stopTimer: null, sent: true };
     mapper.startTurn(turnId);
-    emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effort || undefined });
+    emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effortNow() || undefined });
+  };
+
+  /*
+   * Asks the program which model and effort it applies, after it started and after either changes; the options are
+   * sent again when that changes their names. An older program that does not answer leaves them unknown.
+   */
+  const readApplied = () => {
+    if (!proto || proto.closed) return Promise.resolve();
+    return proto.request('get_settings', {}, { timeout: SETTINGS_WAIT_MS }).then((r) => {
+      const a = r && r.applied && typeof r.applied === 'object' ? r.applied : {};
+      applied = { model: typeof a.model === 'string' ? a.model : '', effort: EFFORTS.includes(a.effort) ? a.effort : '' };
+      if (!model && applied.model) mapper.state.model = applied.model;
+    }, () => {});
   };
 
   /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
   const take = (e) => {
     if (e.taken) return;
     e.taken = true;
-    if (!current) openTurn();
+    if (!current) openTurn(e);
     e.turn = current;
     current.waiters.push(e.finish);
   };
@@ -268,6 +360,8 @@ function createConversation(opts) {
     if (proto) proto.close();
     proto = null;
     starting = null;
+    /* The next process says again what it applies, maybe on another channel. */
+    applied = { model: '', effort: '' };
     failTurn(message);
     for (const ev of mapper.processEnded()) emit(ev);
     const left = [...inbox.values()].filter((e) => !e.taken);
@@ -315,18 +409,20 @@ function createConversation(opts) {
     }
     const other = elsewhere(id);
     if (other) {
-      const where = other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel' : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
+      const where = other.machine ? 'a Claude Code process on another machine that shares this home folder' : other.entrypoint === 'claude-vscode' ? 'Claude Code\'s panel'
+        : other.entrypoint === 'cli' ? 'a terminal' : 'another Claude Code process';
       throw Object.assign(new Error(`This conversation is open in ${where}; close it there to continue it here.`), { code: 'elsewhere' });
     }
     const ch = pick(channelsOf(), channel);
     const own = ch.program ? '' : await program();
-    const session = filed ? { resume: id } : forkFrom ? { fork: forkFrom, id } : { id };
+    const session = filed ? { resume: id, ...(rewound ? { at: rewound.at } : {}) } : forkFrom ? { fork: forkFrom, id, ...(forkAt ? { at: forkAt } : {}) } : { id };
+    goesOnFromRewind = filed && !!rewound;
     /* --resume carries the session's cost on: the first result's total includes what the transcript last recorded. */
     if (filed && mapper.state.costSoFar === null) {
       const so = await sessions.costSoFar(transcript());
       if (typeof so === 'number') mapper.state.costSoFar = so;
     }
-    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: cleanEnv(env) });
+    const l = launchOf(ch, { program: own, args: argsFor({ session, model, effort, permissionMode: mode }), baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     stderr = '';
     started = l.command;
@@ -386,15 +482,30 @@ function createConversation(opts) {
         if (!model && def && def.resolvedModel) mapper.state.model = def.resolvedModel;
         if (typeof info.current_permission_mode === 'string' && MODES.includes(info.current_permission_mode) && !mode) mode = info.current_permission_mode;
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') { try { opts.onModels(info.models); } catch (_) { /* the start does not depend on it */ } }
-        emit({ type: 'options', options: conv.options() });
-        /* The first list of what it waits for, empty or with the durable timers it keeps. */
-        emit(mapper.pendingNow());
-        resolve();
+        /* The default model's entry does not know a model the settings choose; the applied one does. */
+        return readApplied().then(() => {
+          emit({ type: 'options', options: conv.options() });
+          /* The first list of what it waits for, empty or with the durable timers it keeps. */
+          emit(mapper.pendingNow());
+          resolve();
+        });
       }, (e) => {
         if (failed) return;
         failed = true;
-        reject(Object.assign(new Error(stderrTail() || e.message), { code: 'initialize' }));
-        conv.stop();
+        /* A program that exits at once can close its output before its error output has been read: what it said is
+           taken once it has exited (link.js reads both to their end first), or after EXIT_WAIT_MS. */
+        let done = false;
+        const fail = () => {
+          if (done) return;
+          done = true;
+          reject(Object.assign(new Error(stderrTail() || e.message), { code: 'initialize' }));
+          conv.stop();
+        };
+        if (e && e.code === 'closed') {
+          child.onExit(fail);
+          const t = setTimeout(fail, EXIT_WAIT_MS);
+          if (t.unref) t.unref();
+        } else fail();
       });
     });
     record();
@@ -431,16 +542,33 @@ function createConversation(opts) {
         write(e);
         return;
       }
-      const turnId = `turn-${crypto.randomUUID()}`;
-      const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false };
+      const turnId = turnOf(e);
+      const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false, announce: null };
       current = c;
       mapper.startTurn(turnId);
-      emit({ type: 'turnStart', turnId, at: now(), modelId: conv.getModel() || undefined, effort: effort || undefined });
+      /* A turn that has to start the program begins once the program has said which model and effort it runs with,
+         so that its reply names them; one whose program is slow to answer begins without, after ANNOUNCE_WAIT_MS. */
+      const at = now();
+      let timer = null;
+      c.announce = () => {
+        if (!c.announce) return;
+        c.announce = null;
+        clearTimeout(timer);
+        emit({ type: 'turnStart', turnId, at, modelId: conv.getModel() || undefined, effort: effortNow() || undefined });
+      };
+      if (proc && !starting) c.announce();
+      else {
+        setStatus('working');
+        timer = setTimeout(() => { if (c.announce) c.announce(); }, ANNOUNCE_WAIT_MS);
+        if (timer.unref) timer.unref();
+      }
       try { await conv.start(); } catch (err) {
+        if (c.announce) c.announce();
         mapper.startTurn('');
         emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : errorOf({ result: err.message }) });
         return;
       }
+      if (c.announce) c.announce();
       if (current !== c) return;
       e.taken = true;
       e.turn = c;
@@ -458,6 +586,8 @@ function createConversation(opts) {
 
   conv.abort = () => {
     if (!current) return;
+    /* A turn stopped before it began still begins, so that its end has a turn to end. */
+    if (current.announce) current.announce();
     current.aborting = true;
     mapper.interrupted();
     for (const [rid, ask] of [...pendingAsks]) {
@@ -481,6 +611,8 @@ function createConversation(opts) {
     if (!next) return;
     if (proto && !proto.closed) await proto.request('set_model', { model: next }).catch((e) => { throw new Error(e.message); });
     model = next;
+    /* Another model may have another effort of its own. */
+    await readApplied();
     emit({ type: 'options', options: conv.options() });
   };
 
@@ -497,8 +629,10 @@ function createConversation(opts) {
     if (chans.length > 1) out.push({ id: 'channel', name: 'Channel', value: pick(chans, channel).name, values: chans.map((c) => ({ value: c.name, name: c.name })) });
     if (!now_ || now_.supportsEffort !== false) {
       const levels = now_ && Array.isArray(now_.supportedEffortLevels) ? now_.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : EFFORTS.slice();
-      /* '' is the program's own level, from its settings; the page shows it as Default until one is chosen. */
-      out.push({ id: 'effort', name: 'Effort', value: effort || '', values: [{ value: '', name: 'Default' }, ...levels.map((e) => ({ value: e, name: e[0].toUpperCase() + e.slice(1) }))] });
+      const named = (e) => e[0].toUpperCase() + e.slice(1);
+      /* '' is the program's own level, from its settings: Default, with the level it applies once it has said. */
+      const own = !effort && applied.effort ? `Default (${named(applied.effort)})` : 'Default';
+      out.push({ id: 'effort', name: 'Effort', value: effort || '', values: [{ value: '', name: own }, ...levels.map((e) => ({ value: e, name: named(e) }))] });
     }
     out.push({ id: 'mode', name: 'Permission mode', value: mode || 'default', values: MODES.map((m) => ({ value: m, name: MODE_NAMES[m] })) });
     return out;
@@ -518,9 +652,14 @@ function createConversation(opts) {
   conv.setOption = async (optionId, value) => {
     if (optionId === 'effort') {
       if (value !== '' && !EFFORTS.includes(value)) throw new Error(`Unknown effort: ${value}`);
-      /* Choosing '' takes effect only at the next start. */
-      if (value && proto && !proto.closed) await proto.request('apply_flag_settings', { settings: { effortLevel: value } });
+      /* Choosing '' clears the level set here, also one the program was started with, and the program's own applies;
+         a program that does not take that clears it at its next start. */
+      if (proto && !proto.closed) {
+        if (value) await proto.request('apply_flag_settings', { settings: { effortLevel: value } });
+        else await proto.request('apply_flag_settings', { settings: { effortLevel: null } }).catch(() => {});
+      }
       effort = value;
+      await readApplied();
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
@@ -539,15 +678,23 @@ function createConversation(opts) {
   conv.commands = () => commands.slice();
   conv.attachments = () => ({ images: true, files: true, selection: true });
 
-  conv.respondPermission = (requestId, decision) => {
+  /*
+   * `opts`, with a denial, is { message }: what the user tells Claude to do instead (a string is taken as the message
+   * too). As with Claude Code's own No and a reason,
+   * the model reads it in place of the call's result and the turn goes on. Without one the turn stops there and waits
+   * for what the user says next. allowSession applies what the request's allowSession names (mapper.js grantOf()).
+   */
+  conv.respondPermission = (requestId, decision, opts) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || ask.isQuestion) return false;
     const input = ask.req.input || {};
     if (decision === 'allowOnce') return settle(requestId, decision, { behavior: 'allow', updatedInput: input });
     if (decision === 'allowSession') {
-      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: Array.isArray(ask.req.permission_suggestions) ? ask.req.permission_suggestions : [] });
+      return settle(requestId, decision, { behavior: 'allow', updatedInput: input, updatedPermissions: grantOf(ask.req.permission_suggestions) });
     }
-    /* As Claude Code's own No: the turn stops there and waits for what the user says next. */
+    const message = opts && typeof opts === 'object' ? opts.message : opts;
+    const instead = typeof message === 'string' ? message.trim() : '';
+    if (instead) return settle(requestId, 'deny', { behavior: 'deny', message: `${DECLINED_BECAUSE}${instead}`, interrupt: false });
     return settle(requestId, 'deny', { behavior: 'deny', message: DENIED, interrupt: true });
   };
 
@@ -566,13 +713,28 @@ function createConversation(opts) {
 
   const transcript = () => sessions.transcriptOf(id, { cwd, env: here() }) || (forkFrom ? sessions.transcriptOf(forkFrom, { cwd, env: here() }) : '');
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf). */
+  /* Where the history it shows ends: before the message a copy was made from before, while the copy has no transcript of
+     its own, or before the message a rewind went back to, until a message follows. */
+  const upTo = () => (rewound ? rewound.before : forkBefore && !sessions.transcriptOf(id, { cwd, env: here() }) ? forkBefore : '');
   conv.history = (opts) => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.historyOf(file, opts) : []);
+    const end = upTo();
+    return Promise.resolve(file ? sessions.historyOf(file, end ? { ...(opts || {}), upTo: end } : opts) : []);
   };
   conv.userMessages = () => {
     const file = transcript();
-    return Promise.resolve(file ? sessions.userMessagesOf(file) : []);
+    return Promise.resolve(file ? sessions.userMessagesOf(file, { upTo: upTo() }) : []);
+  };
+  /*
+   * Rewinds the conversation to before its message `before`, the conversation only: the files stay as they are. The
+   * program goes on from `at`, the record before that message, at its next start (--resume-session-at), so a program
+   * that runs is stopped; the history ends before the message until one follows. Refused while a turn runs.
+   */
+  conv.rewindTo = ({ at, before } = {}) => {
+    if (!SESSION_ID.test(String(at || '')) || !SESSION_ID.test(String(before || ''))) throw new Error('Not a message of this conversation.');
+    if (current) throw Object.assign(new Error('Stop the turn that runs before rewinding the conversation.'), { code: 'busy' });
+    keepRewound({ at, before });
+    if (proc && proc !== ending) conv.stop();
   };
 
   /*
@@ -592,6 +754,27 @@ function createConversation(opts) {
   };
   conv.reload = conv.history;
   conv.checkBackground = () => { checkJobs(); watchJobs(); };
+  /*
+   * Stops one item of what the conversation left running (stop.js): a command or a monitor in the background (the id of
+   * its `background` event), a subagent in the background (its `subagent` events' childId) or a `claude --bg` session
+   * (its job id). Promise of { ok, said }, `said` a sentence for the user when nothing was stopped. A session's end is
+   * read from its record at once, so that its `background` event follows.
+   */
+  conv.stopBackground = async (itemId) => {
+    let own = pick(channelsOf(), channel).program || '';
+    if (!own) { try { own = await program(); } catch (_) { own = ''; } }
+    const r = await stopWork(String(itemId || ''), {
+      find: (k) => mapper.stoppable(k),
+      request: (subtype, fields, o) => (proto && !proto.closed ? proto.request(subtype, fields, o)
+        : Promise.reject(Object.assign(new Error('Claude Code is not running.'), { code: 'closed' }))),
+      home: sessions.homeOf(here()),
+      env: here(),
+      programs: [own, ...extensionPrograms()],
+      log: (line) => { try { if (ctx.log) ctx.log(`Claude Code: stopping ${itemId}: ${line}`); } catch (_) { /* not logged */ } },
+    });
+    checkJobs();
+    return r;
+  };
 
   /*
    * Ends the process: its input closes, and it is killed if it has not exited after EXIT_WAIT_MS. The timer does not
@@ -621,6 +804,43 @@ function createConversation(opts) {
   conv.usage = () => (proto && !proto.closed
     ? proto.request('get_usage', { skip_behaviors: true }, { timeout: 10000 }).catch(() => null)
     : Promise.resolve(null));
+
+  /*
+   * Moves tool call `toolId`, a command or a subagent running in the foreground, to the background, as Claude Code's
+   * own Run in background does (the program's background_tasks request): the call's result comes at once and says so,
+   * the turn goes on, and the work shows as a `background` event until it ends. Resolves to 'moved'; 'notFound' when
+   * nothing of that call runs in the foreground (it has not run for long enough to be a task yet, it has ended, or the
+   * program is not running); 'disabled' when the session runs nothing in the background; 'failed' when the program
+   * did not answer.
+   */
+  conv.runInBackground = async (toolId) => {
+    const id = typeof toolId === 'string' ? toolId : '';
+    if (!id || !proto || proto.closed) return 'notFound';
+    try {
+      const r = await proto.request('background_tasks', { tool_use_id: id }, { timeout: 10000 });
+      return r && r.backgrounded === false ? 'notFound' : 'moved';
+    } catch (e) {
+      return String((e && e.message) || '').includes(NO_BACKGROUND) ? 'disabled' : 'failed';
+    }
+  };
+
+  /*
+   * What fills the context window, as Claude Code's own context usage box shows it (the program's get_context_usage),
+   * or null when the program is not running or does not answer:
+   *   { model, totalTokens, maxTokens, percentage, autoCompactAt, categories, memoryFiles, agents }
+   * `categories` are [{ id, name, tokens, kind }] in the program's order, `kind` 'used', 'free' (the space left),
+   * 'buffer' (kept free for compacting) or 'deferred' (tools loaded only when used, not counted), each with its name as
+   * the program gives it (System prompt, Messages, Skills, Memory files, Free space, ...); `memoryFiles` are
+   * [{ path, type, tokens }] (CLAUDE.md files and rules), `agents` [{ name, tokens }]; `autoCompactAt` is the number of
+   * tokens at which the program compacts the conversation, or 0 when it does not. With `estimate`, the program counts
+   * the files itself instead of asking the model's token count, which is quicker and less exact.
+   */
+  conv.contextUsage = async (o) => {
+    if (!proto || proto.closed) return null;
+    let u;
+    try { u = await proto.request('get_context_usage', o && o.estimate === true ? { detail: 'summary' } : {}, { timeout: 30000 }); } catch (_) { return null; }
+    return contextOf(u);
+  };
   /*
    * The rows of the conversation's information box (contract.js info): the program's process, the folder that keeps
    * the transcript, and the size on disk of the transcript with the conversation's folder beside it (its subagents and
@@ -665,4 +885,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, modelName, STOP_WAIT_MS };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE };

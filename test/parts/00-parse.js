@@ -62,6 +62,18 @@ module.exports = async ({ ok, bad, eq, root }) => {
     .map((m) => path.resolve(path.dirname(f), m[1])).filter((t) => !/^(src|chat|extension|package)/.test(path.relative(root, t)) || /^chat[\\/]test/.test(path.relative(root, t)))
     .map((t) => `${path.relative(root, f)} -> ${path.relative(root, t)}`));
   eq(outside, [], 'every module of the extension requires only what the package carries');
+  /* Within src/ and chat/, .vscodeignore also leaves out single files only the checks read, such as the Codex engine's
+     protocol lists: a module the package carries must not require one. */
+  const pack = require(path.join(root, 'shared', 'build', 'pack-vsix.js'));
+  const rules = pack.ignoreRules(root);
+  const slash = (p) => p.split(path.sep).join('/');
+  const shipped = [path.join(root, 'extension.js'), ...walkJs(path.join(root, 'src')), ...chatJs].filter((f) => !pack.ignored(rules, slash(path.relative(root, f))));
+  const leftOut = shipped.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/require\(\s*'(\.{1,2}\/[^']+)'\s*\)/g)]
+    .map((m) => path.resolve(path.dirname(f), m[1])).map((t) => (fs.existsSync(t) ? t : `${t}.js`))
+    .filter((t) => pack.ignored(rules, slash(path.relative(root, t))))
+    .map((t) => `${path.relative(root, f)} -> ${path.relative(root, t)}`));
+  eq(leftOut, [], 'no module the package carries requires a file .vscodeignore leaves out');
+  eq(pack.ignored(rules, 'src/engines/codex/protocol-known.js'), true, 'the Codex engine\'s protocol lists stay out of the package');
   const ids = JSON.stringify(pkg.contributes).match(/"(?:command|id|view)":"[^"]+"/g) || [];
   const foreign = ids.filter((s) => !/"(agentPlus[.A-Za-z]*)"/.test(s));
   eq(foreign, [], 'every container, view and command id is in the agentPlus namespace');

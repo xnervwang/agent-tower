@@ -1,0 +1,111 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The messages between conversations carried out in the conversation host (src/agent-host/host-messages.js), with the
+ * fake engine of test/fake-host-engine.js in a host started in this process and no window connected: a message from one
+ * conversation that made the call reaches the other; one to a conversation waiting for an approval is not received; a
+ * request with no call behind it is refused; a list request lists the other conversation; and no request is taken
+ * between stop() and start().
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ ok, eq, tmp, root, wait }) => {
+  const H = (f) => require(path.join(root, 'src', 'agent-host', f));
+  const { dirs } = H('dirs.js');
+  const { createHost } = H('host.js');
+  const remote = H('remote.js');
+  const { createChecks } = H('checks.js');
+  const { createHostMessages } = H('host-messages.js');
+  const messages = require(path.join(root, 'src', 'messages.js'));
+  const line = require(path.join(root, 'src', 'message-line.js'));
+  const sourceIds = require(path.join(root, 'src', 'source-ids.js'));
+  const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
+  const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+
+  const base = tmp('host-messages');
+  const home = tmp('host-messages-home');
+  const d = dirs(base);
+  const fake = createFakeEngine();
+  let api = null, checks = null, mail = null;
+  const host = createHost({ d, version: 't', log: () => {}, descendants: async () => 0, idleHostMs: 60000, runsUnasked: () => false,
+    makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
+    modules: [(a) => {
+      api = a;
+      checks = createChecks(api, { confirmMs: 1500, pollMs: 50 });
+      mail = createHostMessages(api, { checks, home, claimLaterMs: 0, verifyMs: 3000, pollMs: 100 });
+      return { dispose() { mail.dispose(); checks.dispose(); } };
+    }] });
+  eq(await host.listen(), { listening: true }, 'the host listens');
+  /* A window configures the engines and goes: from then on no window is connected. */
+  const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: base } } });
+  await w.listSessions();
+  await w.dispose();
+  await until(() => api.windows() === 0);
+  eq(api.windows(), 0, 'no window is connected');
+
+  const sid = sourceIds.opencodeId();
+  const A = (await api.create(base, {})).id;
+  const B = (await api.create(base, {})).id;
+  await api.send(`opencode:${A}`, 'first');
+  const seenB = [];
+  api.onEvent((e) => { if (e.id === B) seenB.push(e.ev); });
+  mail.start();
+  mail.start();
+  ok('start() twice is the same as once');
+
+  const resultOf = (key) => until(() => { try { return JSON.parse(fs.readFileSync(path.join(home, messages.DIR, `${key}.result.json`), 'utf8')); } catch (_) { return null; } });
+  /* A conversation's own call, then the request its tool writes. */
+  const call = (from, to, text) => api.send(`opencode:${from}`, `call ${JSON.stringify({ name: 'message_conversation', input: { to, text } })}`);
+  const request = (from, to, text, kind = 'send') => messages.writeRequest(home, { kind, from: { sourceId: sid, sessionId: from }, to, text, via: 'tool' });
+
+  await call(A, `${sid}:${B}`, 'hello B');
+  const k1 = request(A, `${sid}:${B}`, 'hello B');
+  const r1 = await resultOf(k1);
+  eq(r1 && [r1.outcome, r1.to], ['submitted', `${sid}:${B}`], 'a message whose sender made the call is delivered with no window connected');
+  await until(() => seenB.some((e) => e.type === 'turnEnd'));
+  const got = seenB.filter((e) => e.type === 'userMessage').map((e) => e.text);
+  const want = line.compose({ title: line.cleanTitle('first', A), sourceId: sid, sessionId: A, text: 'hello B' });
+  eq(got, [want], 'the other conversation takes it as its next message, after the line that names the sender');
+  eq(line.isMessage(got[0] || ''), true, 'which reads as a message from another conversation');
+
+  /* B waits for an approval. */
+  const asking = api.send(`opencode:${B}`, 'ask');
+  await until(() => api.record(`opencode:${B}`).status === 'waiting');
+  await call(A, `${sid}:${B}`, 'are you there');
+  const k2 = request(A, `${sid}:${B}`, 'are you there');
+  const r2 = await resultOf(k2);
+  eq(r2 && [r2.outcome, /waiting/.test(r2.reason)], ['notReceived', true], 'a message to a conversation waiting for an approval is not received, saying it waits');
+  for (const ev of host.records.get(`opencode:${B}`).ring.all()) if (ev.type === 'permission') host.records.get(`opencode:${B}`).conv.respondPermission(ev.requestId, 'allowOnce');
+  await asking;
+
+  /* No call behind the request. */
+  const k3 = request(A, `${sid}:${B}`, 'not asked for');
+  const r3 = await resultOf(k3);
+  eq(r3 && r3.outcome, 'refused', 'a request its sender made no call for is refused');
+  eq(seenB.filter((e) => e.type === 'userMessage').some((e) => e.text.includes('not asked for')), false, 'and nothing reaches the other conversation');
+
+  /* A list. */
+  const k4 = request(A, '', '', 'list');
+  const r4 = await resultOf(k4);
+  eq(r4 && [r4.outcome, (r4.conversations || []).map((c) => c.key)], ['listed', [`${sid}:${B}`]], 'a list request lists the other conversation the host runs');
+
+  /* Between stop() and start() nothing is taken. */
+  await mail.stop();
+  const k5 = request(A, '', '', 'list');
+  mail.pump();
+  await wait(400);
+  eq([fs.existsSync(path.join(home, messages.DIR, `${k5}.json`)), fs.existsSync(path.join(home, messages.DIR, `${k5}.result.json`))], [true, false],
+    'after stop() a request stays where it was written');
+  mail.start();
+  const r5 = await resultOf(k5);
+  eq(r5 && r5.outcome, 'listed', 'and start() takes it');
+
+  await mail.stop();
+  await host.close({});
+  ok('the host closed');
+};

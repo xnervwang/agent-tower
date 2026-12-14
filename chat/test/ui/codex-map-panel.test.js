@@ -164,6 +164,30 @@ test('the work Codex stops itself: a command it still runs, a detached command a
   chat.dispose();
 });
 
+test('a Claude Code conversation with stopBackground: its background command and subagent reach stop() as the engine\'s, and signals stay off where the window says so', async () => {
+  const stopped = [];
+  const conv = conversation({ engine: 'claude', stopBackground: async () => ({ ok: true, said: '' }) });
+  const { panel, chat } = panelFor(conv, {
+    snapshot: () => snap({ activity: 'background', background: [{ kind: 'command', id: 'bash_3', title: 'npm run watch', pid: 0, since: T0 },
+      { kind: 'subagent', id: 'agent_9', title: 'Look for the tests', since: T0 }] }),
+    detached: () => ({ detached: [{ pid: 777, command: 'setsid sleep 30', startedAt: T0 + 1 }], runs: [], codexExec: [] }),
+    recheck: false,
+    signals: false,
+    stop: async (e) => { stopped.push([e.kind, e.id, e.stop]); return { ok: true }; },
+  });
+  panel.fromPage({ type: 'ready' });
+  await settle(40);
+  const m = posted(panel, 'agentMap').pop();
+  assert.deepEqual([...m.background, ...m.detached, ...m.subagents].map((e) => [e.key, e.stop]),
+    [['command:0:bash_3', 'engine'], ['detached:777:', ''], ['subagent:0:agent_9', 'engine']]);
+  for (const key of ['command:0:bash_3', 'subagent:0:agent_9', 'detached:777:']) panel.fromPage({ type: 'stopWork', key });
+  await settle(40);
+  assert.deepEqual(stopped, [['command', 'bash_3', 'engine'], ['subagent', 'agent_9', 'engine']]);
+  assert.deepEqual(Object.fromEntries(posted(panel, 'stopWork').map((r) => [r.key, r.ok])),
+    { 'command:0:bash_3': true, 'subagent:0:agent_9': true, 'detached:777:': false }, 'the detached command is not stopped without signals');
+  chat.dispose();
+});
+
 test("the engine's word that the work left running changed makes the panel look for it again", async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const flush = () => new Promise((r) => setImmediate(r));

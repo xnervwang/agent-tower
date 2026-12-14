@@ -16,7 +16,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
-const { createCodexWorkPlan, localOpener, KEYS, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
+const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
+const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const TAKE_OVER = 'agentPlus.takeOverFromPlusExtensions';
@@ -302,6 +303,20 @@ test('the token mode and the chat\'s own settings decide config.json, Interface 
   t.f.st.loaded = true;
   assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
   assert.deepEqual([t.f.calls.filter((c) => c[0] === 'setPluginLoaded').pop()[1], t.f.st.loaded], [{ enabled: false }, false]);
+  t.plan.dispose();
+});
+
+test('outside Custom, a switch only Codex conversations have says once that it has no effect, with Switch to Custom; the shared ones are left to the OpenCode work plan', async () => {
+  assert.deepEqual(OWN_SWITCHES, ['agentPlus.chat.tellCodexYourTimeZone', 'agentPlus.chat.codex.wakeUps', 'agentPlus.chat.codex.detachedEndNotices']);
+  assert.deepEqual(OWN_SWITCHES.filter((k) => Object.values(WORK_PLAN_KEYS).includes(k)), [], 'none of them is one src/host/work-plan.js tells about');
+  const t = make({ config: { [TAKE_OVER]: true, 'agentPlus.tokenMode': 'essential' } });
+  t.control.state.answers.push(['agentPlus.chat.codex.detachedEndNotices', 'Switch to Custom']);
+  for (const key of [...OWN_SWITCHES, KEYS.workPlan, KEYS.conversationBrief]) { t.control.setConfig(key, false); t.control.setConfig(key, true); }
+  await new Promise((r) => setImmediate(r));
+  await t.plan.whenIdle();
+  assert.deepEqual(said(t, 'has no effect until the mode is Custom').map((s) => [s.message, s.buttons]),
+    OWN_SWITCHES.map((k) => [`Agent Plus: the token mode is Essential features, so ${k} has no effect until the mode is Custom.`, ['Switch to Custom']]));
+  assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentPlus.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });
 

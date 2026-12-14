@@ -9,16 +9,18 @@
  * the engine passes these when it starts the conversation again: after its tab is closed and opened, after a reload,
  * after the program stopped.
  *
- * An entry is { model, effort, mode, at }; `model` is the program's name for it without the engine's prefix, '' for
- * the program's own choice, and so are `effort` and `mode`. Only the newest MAX are kept. The windows of one VS Code
+ * An entry is { model, effort, mode, rewindAt, rewindBefore, at }; `model` is the program's name for it without the
+ * engine's prefix, '' for the program's own choice, and so are `effort` and `mode`. `rewindAt` and `rewindBefore` are a
+ * rewind to before a message that no message has followed yet (conversation.js rewindTo), '' for none. Only the newest MAX are kept. The windows of one VS Code
  * share the folder, so every change reads the file again and replaces it whole.
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../files');
 
 const FILE = 'claude-choices.json';
 const MAX = 2000;
-const FIELDS = Object.freeze(['model', 'effort', 'mode']);
+const FIELDS = Object.freeze(['model', 'effort', 'mode', 'rewindAt', 'rewindBefore']);
 
 /* dir: the engine's storage folder; without one nothing is kept. */
 function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
@@ -34,9 +36,7 @@ function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
     const kept = Object.entries(all).filter(([, e]) => e && typeof e === 'object').sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0)).slice(0, MAX);
     try {
       fs.mkdirSync(dir, { recursive: true });
-      const part = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(part, JSON.stringify(Object.fromEntries(kept)));
-      fs.renameSync(part, file);
+      writeAtomic(file, JSON.stringify(Object.fromEntries(kept)));
     } catch (e) { log(`the model and effort chosen for a conversation could not be kept: ${e.message}`); }
   };
   return {
@@ -55,10 +55,10 @@ function createChoices({ dir = '', now = Date.now, log = () => {} } = {}) {
       all[id] = next;
       write(all);
     },
-    /* { model, effort, mode } kept for `id`, each '' when none was. */
+    /* { model, effort, mode, rewindAt, rewindBefore } kept for `id`, each '' when none was. */
     get(id) {
       const e = read()[id];
-      const out = { model: '', effort: '', mode: '' };
+      const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '' };
       if (e && typeof e === 'object') for (const k of FIELDS) if (typeof e[k] === 'string') out[k] = e[k];
       return out;
     },

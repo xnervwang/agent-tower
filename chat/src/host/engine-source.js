@@ -18,8 +18,12 @@
  *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
- *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion); one the engine
- *                  refuses because another process holds it is refused rather than failed
+ *   deletion       what deleting a Codex conversation removes, for the confirmation (describeDeletion), its work plan
+ *                  and wake-up in the plan folder among them; once Codex has deleted it, those files go too (src/workplan
+ *                  removeThreadPlan). One the engine refuses because another process holds it is refused rather than
+ *                  failed
+ *   notice         'sessionsNotice', for Codex: the row above the session list while its program is not found, saying
+ *                  how to install it, with buttons for Codex's extension and the channels setting; gone once it is found
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
@@ -50,7 +54,8 @@
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Plus's agentPlus interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
- *                           engineOf(id), renameSession(id, title), deleteSession(id)
+ *                           engineOf(id), renameSession(id, title), deleteSession(id), engines() (each engine's
+ *                           channels() and program(), for the notice)
  *   manager                 src/host/session-manager.js: has(id), snapshot(id), list(), send(id, text), panelOf(id),
  *                           onDidChange
  *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
@@ -68,6 +73,8 @@
  *   steward(sessionId)      optional: whether the conversation is a supervisor, for `steward: true` in its listing
  *   setModel(sessionId, args)  optional: src/host/set-model.js's setModel, for the 'setModel' feature
  *   planNotice(engine), onDidChangePlanNotice(fn)  optional: the row above that agent's plans, or null, and its change
+ *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
+ *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
  * For the checks also: env, home, exists(path), switchRecord (src/switch-record.js's isLegacy).
  */
@@ -76,6 +83,7 @@ const os = require('os');
 const path = require('path');
 const { isMessage } = require('../shared/message-line');
 const switchRecord = require('../shared/switch-record');
+const { removeThreadPlan } = require('../workplan');
 
 const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-plus';
@@ -372,9 +380,14 @@ function createEngineSource(agent, deps) {
      still have open rows belong in the Conversations view, and listing anew there would read the engine's records on
      every pass. */
   let lastRows = [];
+  /* Looks again whether the agent's program is there, for the row above the list (sessionsNotice, below); a Promise that
+     never rejects. */
+  let checkProgram = () => Promise.resolve();
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
+    const checked = checkProgram();
     const rows = await deps.backend.listSessions({ folders });
+    await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
@@ -415,6 +428,13 @@ function createEngineSource(agent, deps) {
           /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
+        }
+        /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
+        if (agent.engine === 'codex') {
+          try {
+            const gone = removeThreadPlan(id, planDir());
+            if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
+          } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
         }
         return { sessionId: id, outcome: 'done', reason: '' };
       }
@@ -465,7 +485,8 @@ function createEngineSource(agent, deps) {
       return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(messages ? ['messages'] : []), ...(supervise ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' ? ['setModel'] : []),
-        ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : [])]);
+        ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
+        ...(typeof source.sessionsNotice === 'function' ? ['sessionsNotice'] : [])]);
     },
     id: agent.id,
     label: agent.label,
@@ -592,17 +613,60 @@ function createEngineSource(agent, deps) {
       const folders = args && Array.isArray(args.folders) ? args.folders : (deps.folders ? deps.folders() : []);
       return Promise.resolve().then(() => e.importSessions({ folders })).catch(() => null);
     };
-    /* Deleting here leaves the conversation's plan and wake-up files, so the engine is not given the plan folder and
-       does not say it removes them. */
+    /* The engine is given the plan folder, so that it lists the conversation's plan and wake-up there, which the delete
+       action removes. */
     source.describeDeletion = (sessionIds) => {
       const e = engine();
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).map(String).filter(mine);
       if (!e || typeof e.describeDeletion !== 'function' || !ids.length) return Promise.resolve([]);
-      return Promise.resolve().then(() => e.describeDeletion(ids, {})).then((r) => (Array.isArray(r) ? r : []), (err) => {
+      return Promise.resolve().then(() => e.describeDeletion(ids, { planDir: planDir() })).then((r) => (Array.isArray(r) ? r : []), (err) => {
         log(`what deleting removes: ${(err && err.message) || err}`);
         return [];
       });
     };
+  }
+  /* The row above the session list while Codex's program is not found: neither on PATH nor in Codex's VS Code
+     extension (the engine's program()), and no channel of agentPlus.chat.codex.channels names one. It is looked for
+     again each time the list is read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found.
+     Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no Codex
+     conversation has been started or opened: many who use these pages never use Codex. */
+  if (deps.backend && typeof deps.backend.engines === 'function' && agent.engine === 'codex') {
+    const noticeChanged = emitter();
+    subs.push(noticeChanged);
+    /* Whether the program was looked for and not found; null before the first look. */
+    let missing = null;
+    let shown = false;
+    const noted = () => { try { return typeof deps.missingNoted !== 'function' || deps.missingNoted(agent.engine) !== false; } catch (_) { return true; } };
+    const update = () => {
+      const next = missing === true && noted();
+      if (next !== shown) { shown = next; noticeChanged.fire(); }
+    };
+    let looking = null;
+    checkProgram = () => {
+      if (looking) return looking;
+      looking = (async () => {
+        let e = null;
+        try { e = (deps.backend.engines() || []).find((x) => x && x.id === agent.engine) || null; } catch (_) { e = null; }
+        /* Without the engine nothing is known of its program. */
+        if (!e) { missing = null; return; }
+        let channels = [];
+        try { channels = typeof e.channels === 'function' ? e.channels() || [] : []; } catch (_) { channels = []; }
+        if ((Array.isArray(channels) ? channels : []).some((c) => c && typeof c.program === 'string' && c.program.trim())) { missing = false; return; }
+        let found = '';
+        try { found = typeof e.program === 'function' ? String((await e.program()) || '') : ''; } catch (_) { found = ''; }
+        missing = !found;
+      })().catch(() => { missing = null; }).finally(() => { looking = null; update(); });
+      return looking;
+    };
+    if (typeof deps.onDidChangeMissingNoted === 'function') {
+      try { const d = deps.onDidChangeMissingNoted(() => { update(); checkProgram(); }); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* looked for with each list */ }
+    }
+    source.onDidChangeSessionsNotice = noticeChanged.event;
+    source.sessionsNotice = () => (shown ? {
+      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentPlus.chat.codex.channels.',
+      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.logo.extension] },
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentPlus.chat.codex.channels'] }],
+    } : null);
   }
   if (typeof deps.setModel === 'function') {
     /* Never rejects, and always answers with every field Agent Plus reads (src/host/set-model.js does the change). */

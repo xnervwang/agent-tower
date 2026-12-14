@@ -25,7 +25,11 @@ const STREAM_ARGS = Object.freeze([
 const PARENT_VARS = Object.freeze([
   'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID',
   'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_AGENT_SDK_VERSION',
+  'AGENT_WORK_PLAN_PANEL_SESSION',
 ]);
+/* Names the conversation the chat page shows, for the work plan plugin's hooks (plan_agent.py in_panel): the program
+   runs as `claude -p` does, so its entry point does not say that a page draws its replies' images. */
+const PANEL_SESSION_VAR = 'AGENT_WORK_PLAN_PANEL_SESSION';
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const MODES = Object.freeze(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
@@ -36,14 +40,16 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /*
  * The engine's arguments for one start. `session` is { resume } for a conversation that exists, { id } for a new one
- * with its id chosen here, or { fork, id } for a copy of `fork` under the new id. `model`, `effort` and
- * `permissionMode` are passed only when given and valid.
+ * with its id chosen here, or { fork, id } for a copy of `fork` under the new id; `at`, with resume or fork, is the
+ * uuid of the record the conversation goes on from (--resume-session-at): a rewind, or a copy made from before a
+ * message. `model`, `effort` and `permissionMode` are passed only when given and valid.
  */
 function argsFor({ session = {}, model = '', effort = '', permissionMode = '' } = {}) {
   const args = [...STREAM_ARGS];
   if (session.fork && SESSION_ID.test(session.fork) && SESSION_ID.test(session.id || '')) args.push('--resume', session.fork, '--fork-session', '--session-id', session.id);
   else if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
   else if (session.id && SESSION_ID.test(session.id)) args.push('--session-id', session.id);
+  if ((session.fork || session.resume) && SESSION_ID.test(String(session.at || ''))) args.push('--resume-session-at', session.at);
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);
@@ -83,13 +89,15 @@ function npmPrefix({ env = process.env, home = os.homedir(), read = (f) => fs.re
 /*
  * The places Claude Code's installers put the program, for an editor started without them on PATH: the native
  * installer's ~/.local/bin, the older ~/.claude/local, npm's global bin (the prefix the user set, ~/.npm-global, the
- * newest Node of nvm), Volta, Bun, Homebrew and /usr/local/bin; on Windows npm's %APPDATA%\npm and the native
- * installer's %USERPROFILE%\.local\bin.
+ * newest Node of nvm), Volta, Bun, Homebrew and /usr/local/bin; on Windows the native installer's
+ * %USERPROFILE%\.local\bin, npm's global folder (the prefix the user set, %APPDATA%\npm), Bun's %USERPROFILE%\.bun\bin,
+ * and the launchers of Volta (%VOLTA_HOME%\bin, by default under %LOCALAPPDATA%) and pnpm (%PNPM_HOME%, the same).
  */
 function installedPrograms({ env = process.env, home = os.homedir(), platform = process.platform, readdir = (d) => fs.readdirSync(d), read } = {}) {
   if (platform === 'win32') {
     const p = path.win32;
     const appData = text(env.APPDATA) || p.join(home, 'AppData', 'Roaming');
+    const localAppData = text(env.LOCALAPPDATA) || p.join(home, 'AppData', 'Local');
     const profile = text(env.USERPROFILE) || home;
     const prefix = npmPrefix({ env, home, read });
     return [
@@ -97,7 +105,8 @@ function installedPrograms({ env = process.env, home = os.homedir(), platform = 
       ...(prefix ? [p.join(prefix, 'claude.cmd')] : []),
       p.join(appData, 'npm', 'claude.cmd'),
       p.join(profile, '.bun', 'bin', 'claude.exe'),
-      p.join(profile, '.volta', 'bin', 'claude.exe'),
+      p.join(text(env.VOLTA_HOME) || p.join(localAppData, 'Volta'), 'bin', 'claude.cmd'),
+      p.join(text(env.PNPM_HOME) || p.join(localAppData, 'pnpm'), 'claude.cmd'),
     ];
   }
   const prefix = npmPrefix({ env, home, read });
@@ -135,14 +144,16 @@ function extensionPrograms({ home = os.homedir(), platform = process.platform, r
 /*
  * The engine's own program: the first `claude` on PATH, else the first in the places its installers use
  * (installedPrograms), else the newest one inside Claude Code's VS Code extension; '' when there is none. `fallbacks`
- * replaces the last two lists.
+ * replaces the last two lists. On Windows PATH is looked in as cmd.exe does, with the extensions of PATHEXT, of those
+ * that start a program (.com, .exe, .bat, .cmd); a .cmd or .bat is started as the program it runs (link.js).
  */
 function findProgram({ env = process.env, platform = process.platform, exists = fileExists, fallbacks = null, home = os.homedir() } = {}) {
-  const sep = platform === 'win32' ? ';' : ':';
-  const exts = platform === 'win32' ? String(env.PATHEXT || '.EXE;.CMD;.BAT').split(';').filter(Boolean) : [''];
-  for (const dir of String(env.PATH || env.Path || '').split(sep).filter(Boolean)) {
+  const win = platform === 'win32';
+  const P = win ? path.win32 : path;
+  const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim().toLowerCase()).filter((e) => /^\.(com|exe|bat|cmd)$/.test(e)) : [''];
+  for (const dir of String(env.PATH || env.Path || '').split(win ? ';' : ':').map((d) => (win ? d.trim().replace(/^"(.*)"$/, '$1') : d)).filter(Boolean)) {
     for (const ext of exts) {
-      const p = path.join(dir, 'claude' + ext.toLowerCase());
+      const p = P.join(dir, 'claude' + ext);
       if (exists(p)) return p;
     }
   }
@@ -154,4 +165,4 @@ function findProgram({ env = process.env, platform = process.platform, exists = 
 const NOT_FOUND = 'Claude Code was not found: install it so that `claude` runs in a terminal, or set "program" in a channel of the '
   + 'agentPlus.chat.claude.channels setting to the path of the claude program.';
 
-module.exports = { STREAM_ARGS, PARENT_VARS, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };
+module.exports = { STREAM_ARGS, PARENT_VARS, PANEL_SESSION_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, argsFor, cleanEnv, findProgram, extensionPrograms, installedPrograms, npmPrefix };

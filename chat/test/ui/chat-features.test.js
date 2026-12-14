@@ -325,7 +325,7 @@ test("folding a permission request to its title row", () => {
   assert.match(PAGE, /keep\(\{ foldedRequests: foldedAsks \}\);/);
   assert.match(PAGE, /if \(decided && foldedAsks\.includes\(item\.requestId\)\) setFolded\(item\.requestId, false\);/, 'an answered request leaves the list');
   assert.match(PAGE, /entry\.el\.className = `permission\$\{decided \? ` settled tl decision-\$\{item\.decision\}` : ''\}\$\{folded \? ' folded' : ''\}`;/);
-  assert.match(PAGE, /e\.item\.kind === 'permission' && !e\.item\.decision && !e\.sent && !e\.el\.hidden\) return e;/, 'the keys answer a folded request, which is not hidden');
+  assert.match(PAGE, /e\.item\.kind === 'permission'(?: \|\| e\.approvalCard\))? && !e\.item\.decision && !e\.sent && !e\.el\.hidden\) return e;/, 'the keys answer a folded request, which is not hidden');
   assert.match(CSS, /\.permission\.folded:not\(\.settled\) > :not\(\.perm-title\) \{\s*display: none;/, 'folded, only the title row shows');
   assert.match(CSS, /\.perm-fold \{[^}]*margin-left: auto;/, 'the arrow at the right end of the title');
 });

@@ -46,6 +46,9 @@
     "onStartupFinished"
   ],
   "main": "./extension.js",
+  "scripts": {
+    "vscode:uninstall": "node ./src/uninstall.js"
+  },
   "agentPlus": {
     "protocol": 1,
     "accepts": [
@@ -75,6 +78,10 @@
       {
         "command": "agentPlus.showStatus",
         "title": "Agent Plus: Show Status"
+      },
+      {
+        "command": "agentPlus.openSettings",
+        "title": "Agent Plus: Settings"
       },
       {
         "command": "agentPlus.restoreWebviewRequestLimit",
@@ -213,6 +220,11 @@
         "icon": "$(repo-forked)"
       },
       {
+        "command": "agentPlus.chat.markUnread",
+        "title": "Mark as Unread",
+        "category": "Agent Plus"
+      },
+      {
         "command": "agentPlus.chat.pauseGoal",
         "title": "Pause Goal",
         "category": "Agent Plus"
@@ -225,6 +237,17 @@
       {
         "command": "agentPlus.chat.clearGoal",
         "title": "Clear Goal",
+        "category": "Agent Plus"
+      },
+      {
+        "command": "agentPlus.chat.archiveConversation",
+        "title": "Archive Conversation",
+        "category": "Agent Plus",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "agentPlus.chat.setGoal",
+        "title": "Set Goal...",
         "category": "Agent Plus"
       },
       {
@@ -603,6 +626,10 @@
           "when": "activeCustomEditorId == agentPlus.chat.chat && agentPlus.chat.canFork && isWorkspaceTrusted"
         },
         {
+          "command": "agentPlus.chat.markUnread",
+          "when": "false"
+        },
+        {
           "command": "agentPlus.chat.pauseGoal",
           "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
@@ -612,6 +639,14 @@
         },
         {
           "command": "agentPlus.chat.clearGoal",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentPlus.chat.setGoal",
           "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted"
         },
         {
@@ -749,6 +784,16 @@
           "command": "agentPlus.chat.forkConversation",
           "when": "resourceScheme == agentpluschat-session && agentPlus.chat.canFork",
           "group": "1_agentPlus.chat@2"
+        },
+        {
+          "command": "agentPlus.chat.markUnread",
+          "when": "resourceScheme == agentpluschat-session",
+          "group": "1_agentPlus.chat@3"
+        },
+        {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "resourceScheme == agentpluschat-session && isWorkspaceTrusted",
+          "group": "1_agentPlus.chat@3"
         }
       ],
       "editor/title": [
@@ -778,6 +823,11 @@
           "group": "1_agentPlus.chat@2"
         },
         {
+          "command": "agentPlus.chat.archiveConversation",
+          "when": "activeCustomEditorId == agentPlus.chat.chat && isWorkspaceTrusted",
+          "group": "1_agentPlus.chat@3"
+        },
+        {
           "command": "agentPlus.chat.newConversationInEditor",
           "when": "isWorkspaceTrusted",
           "group": "navigation@0.5"
@@ -788,6 +838,16 @@
           "command": "agentPlus.chat.forkConversation",
           "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canFork",
           "group": "1_agentPlus.chat@1"
+        },
+        {
+          "command": "agentPlus.chat.renameConversation",
+          "when": "webviewId == 'agentPlus.chat.chat' && agentPlus.chat.canRename",
+          "group": "1_agentPlus.chat@0"
+        },
+        {
+          "command": "agentPlus.chat.markUnread",
+          "when": "webviewId == 'agentPlus.chat.chat'",
+          "group": "1_agentPlus.chat@3"
         }
       ],
       "editor/context": [
@@ -907,6 +967,12 @@
           "minimum": 1,
           "maximum": 3650,
           "markdownDescription": "Days until an archived conversation is deleted while `#agentPlus.sessions.deleteArchived#` is on, counted from when it was archived or from its last message, whichever is later."
+        },
+        "agentPlus.sessions.claudeCleanupMarginDays": {
+          "type": "number",
+          "default": 14,
+          "minimum": 1,
+          "markdownDescription": "Days before Claude Code's own cleanup of old conversations (its `cleanupPeriodDays` setting, 30 days by default) at which Agent Plus gives the transcripts of the Claude Code conversations the **Conversations** list keeps a later modification time, so that the cleanup leaves them. At most half of `cleanupPeriodDays` is used."
         },
         "agentPlus.sessions.recentlyClosed": {
           "type": "number",
@@ -1140,6 +1206,18 @@
           "scope": "application",
           "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`, in conversations started or opened here. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Codex's `config.toml` is not changed."
         },
+        "agentPlus.chat.codex.wakeUps": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Send each Codex conversation open in this window the wake-ups it set with the work plan's `set_wakeup` tool, each when it is due and the conversation is idle. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.codex.detachedEndNotices": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell a Codex conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `codex exec`) is no longer running. Linux only. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
         "agentPlus.chat.workPlan": {
           "type": "boolean",
           "default": true,
@@ -1192,7 +1270,7 @@
         "agentPlus.takeOverFromPlusExtensions": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these."
+          "markdownDescription": "When on, Agent Plus takes the Claude Code work plan and the supervisors over from Claude Code Plus once Claude Code Plus's plugin is gone: it records the switch in `~/.agent-plus/switch.json`, registers its own work plan plugin with Claude Code and moves the supervisors' table. When off (the default), Agent Plus changes none of these, except where Claude Code has no trace of Claude Code Plus's work plan plugin or its plans: there nothing is taken over, so Agent Plus registers its own work plan plugin and records the switch."
         },
         "agentPlus.chat.runInBackground": {
           "type": "boolean",
@@ -1227,6 +1305,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Tell Claude Code your time zone when it differs from that of the machine Claude Code runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
+        },
+        "agentPlus.chat.tellCodexYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Tell Codex your time zone when it differs from that of the machine Codex runs on, as it can over Remote-SSH. It is said once, and again after a compaction or when a date or the offset changes. Used only while `#agentPlus.tokenMode#` is Custom."
         }
       }
     },

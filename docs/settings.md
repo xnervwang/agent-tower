@@ -17,6 +17,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.sessions.archiveAfterDays` | `14` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
 | `agentPlus.sessions.deleteArchived` | `true` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
 | `agentPlus.sessions.deleteAfterDays` | `90` | [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own) |
+| `agentPlus.sessions.claudeCleanupMarginDays` | `14` | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
 | `agentPlus.sessions.recentlyClosed` | `10` | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentPlus.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
@@ -40,6 +41,8 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.codex.contextWindow` | `{}` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.codex.skillsListBudget` | `0` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.codex.disabledSkills` | `[]` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.codex.wakeUps` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentPlus.chat.codex.detachedEndNotices` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentPlus.chat.workPlan` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.planBar` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.conversationLinks` | `true` | [Chat pages](chat.md#settings) |
@@ -54,6 +57,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | `agentPlus.chat.conversationBrief` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellOpenCodeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
 | `agentPlus.chat.tellClaudeYourTimeZone` | `true` | [Chat pages](chat.md#settings) |
+| `agentPlus.chat.tellCodexYourTimeZone` | `true` | [Token costs](token-costs.md#what-each-feature-adds) |
 
 `agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
@@ -65,6 +69,7 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **Agent Plus: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
 | **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the **Conversations** status bar entry while `agentPlus.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
 | **Agent Plus: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
+| **Agent Plus: Settings** | yes | | [Settings and commands](settings.md#settings) |
 | **Agent Plus: Put Back VS Code's Request Limit** | yes, also when no extension that uses Agent Plus is installed | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
 | **Agent Plus: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
 | **Agent Plus: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
@@ -91,8 +96,11 @@ Every Agent Plus setting and command, with the chapter that explains it. In VS C
 | **New Conversation in the Sidebar** | yes | The plus button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation | The close button in the title bar of the Agent Plus Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes | `Open in Agent Plus Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
-| **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title | [Chat pages](chat.md#commands) |
+| **Rename Conversation** | no | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Mark as Unread** | no | A chat tab's right-click menu; the chat page's right-click menu | [Chat pages](chat.md#commands) |
+| **Archive Conversation** | yes, with a chat tab in front | A chat tab's right-click menu; the `...` menu of the editor title; `/archive` on the chat page | [Chat pages](chat.md#commands) |
+| **Set Goal...** | yes, with a chat tab in front | `/goal <objective>` in a Codex conversation | [Chat pages](chat.md#commands) |
 | **Pause Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Resume Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |
 | **Clear Goal** | yes, with a chat tab in front | A Codex conversation's row in the session list | [Chat pages](chat.md#commands) |

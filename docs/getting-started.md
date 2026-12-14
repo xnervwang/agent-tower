@@ -44,11 +44,12 @@ Run **Agent Plus: Show Status** to see the report in the **Agent Plus** output c
 - Agent Plus version and the protocol version it uses with the extensions that use it
 - VS Code's trust status for the workspace
 - Extensions that use Agent Plus and their versions
-- Token mode and what it adds to the agent's context
+- Token mode and what it adds to the agent's context, with a line for Codex conversations that names whose work plan plugin they have
 - Paths to the folders where windows pass answers and messages to each other
 - Conversation in front
 - Each registered agent, with the extension that registers it and where its plans are
 - Project shown in the **Conversations** sidebar, and whether the sidebar archives and deletes conversations on its own in this window
+- For Codex: the codex program, each channel's app-server, the work plan plugin in each `CODEX_HOME`, wake-ups and commands left running
 
 
 ## Updates

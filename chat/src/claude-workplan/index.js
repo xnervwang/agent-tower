@@ -38,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const switchRecord = require('../shared/switch-record');
+const { windowsLaunch } = require('../../../src/engines/claude/shim');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-plus';
@@ -297,10 +298,17 @@ function stage({ from = sourceDir(), home, python }) {
   }
 }
 
-/** Runs the claude program; { ok, said }, `said` being the last line it printed. */
-function run(claude, args, env = process.env) {
+/**
+ * Runs the claude program; { ok, said }, `said` being the last line it printed. On Windows a .cmd or .bat, such as the
+ * claude.cmd npm writes, is started as the program it runs, or through cmd.exe, as a conversation's is (shim.js).
+ */
+function run(claude, args, env = process.env, platform = process.platform) {
+  let command = claude, all = args;
+  if (platform === 'win32') {
+    try { ({ command, args: all } = windowsLaunch({ command: claude, args, env })); } catch (e) { return Promise.resolve({ ok: false, said: (e && e.message) || String(e) }); }
+  }
   return new Promise((resolve) => {
-    cp.execFile(claude, args, { timeout: TIMEOUT_MS, windowsHide: true, env }, (err, stdout, stderr) => {
+    cp.execFile(command, all, { timeout: TIMEOUT_MS, windowsHide: true, env }, (err, stdout, stderr) => {
       const text = (String(stdout || '') + String(stderr || '')).trim();
       resolve({ ok: !err, said: text ? text.split('\n').pop().trim() : (err ? err.message : '') });
     });
@@ -342,6 +350,28 @@ async function dropOld({ claude, env = process.env, config = configDir(env) } = 
   const left = loaded();
   return { ok: !left.length, left };
 }
+/*
+ * What of Claude Code Plus's work plan is on this machine: its plugin in installed_plugins.json or in settings.json
+ * (under either name), its plans' folder under plugins/data, or a copy of its plans an uninstall left. Either file
+ * there but not readable says nothing about the plugin, so it is listed too. An empty list means there is nothing to
+ * take over, so registering this plugin is no take-over.
+ */
+function oldTraces({ config = configDir() } = {}) {
+  const out = [];
+  for (const file of [path.join(config, 'plugins', 'installed_plugins.json'), path.join(config, 'settings.json')]) {
+    if (fs.existsSync(file) && readJson(file) === undefined) out.push(`${path.basename(file)} does not parse`);
+  }
+  for (const o of OLD) {
+    if (listed(config, o.ref)) out.push(`${o.ref} in installed_plugins.json`);
+    if (hasSetting(config, o.ref)) out.push(`${o.ref} in settings.json`);
+    if (fs.existsSync(path.join(dataRoot(config), o.data))) out.push(`plugins/data/${o.data}`);
+  }
+  let names = [];
+  try { names = fs.readdirSync(config).filter((n) => n.startsWith(RESCUE_PREFIX)); } catch (_) { /* none */ }
+  for (const n of names) out.push(n);
+  return out;
+}
+
 function hasSetting(config, ref) {
   const d = readJson(path.join(config, 'settings.json'));
   return !!(d && d.enabledPlugins && typeof d.enabledPlugins === 'object' && Object.prototype.hasOwnProperty.call(d.enabledPlugins, ref));
@@ -399,5 +429,5 @@ async function followTokenMode({ unload, claude, env = process.env, config = con
 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, OLD, UNLOADED_MARKER, configDir, planDir, oldDir, marketDir, precopyDir, sourceDir,
-  listed, enabledIn, legacyGone, precopy, mergePlans, digest, fitHooks, stage, run, register, dropOld, migrate, followTokenMode,
+  listed, enabledIn, legacyGone, oldTraces, precopy, mergePlans, digest, fitHooks, stage, run, register, dropOld, migrate, followTokenMode,
 };

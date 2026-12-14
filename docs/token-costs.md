@@ -1,6 +1,6 @@
 # Token costs
 
-Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations and for Claude Code conversations when you don't have Claude Code Plus installed; they set up nothing for Codex conversations. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
+Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus use tokens because the work plan plugin each extension sets up for its agent adds text to your agent's context. Agent Plus's own chat pages set up the same plugin for OpenCode conversations, for Claude Code conversations when you don't have Claude Code Plus installed, and for Codex conversations when you don't have Codex Plus installed. You choose which features run in the extensions and on the chat pages with one Agent Plus setting, the token mode; nothing the extensions show in VS Code uses tokens.
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -10,12 +10,12 @@ The token mode entry in the status bar shows your current mode. Hover over it to
 
 The entry appears next to **Conversations**. Look for a dashboard icon beside the short name of your current mode, such as `All`.
 
-When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief but have no wake-ups or detached-command notices. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus adds none of these to Codex conversations.` appears only in a mode that adds something.
+When you hover over the token mode entry, you see the features of the extensions you have installed and of Agent Plus's chat pages, which add the work plan, the time-zone note and the conversation brief, and wake-ups and detached-command notices in Codex conversations. The `Left out: <features>` line appears only in a mode that turns something off. If you don't have Codex Plus installed, `Agent Plus's work plan plugin is not in Codex conversations.` appears only in a mode that adds something.
 
 - `Token mode: <mode>`
 - `Adds to the agent's context: <features>`
 - `Left out: <features>`
-- `Agent Plus adds none of these to Codex conversations.`
+- `Agent Plus's work plan plugin is not in Codex conversations.`
 - `What the extensions show in VS Code costs no tokens.`
 - `Click to choose another mode.`
 
@@ -59,10 +59,10 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
 | Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan`, `agentPlus.chat.workPlan` |
-| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellClaudeYourTimeZone` |
+| Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellOpenCodeYourTimeZone`, `agentPlus.chat.tellClaudeYourTimeZone`, `agentPlus.chat.tellCodexYourTimeZone` |
 | Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when an update of the brief is due | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief`, `agentPlus.chat.conversationBrief` |
-| Wake-ups (Codex Plus) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps` |
-| Detached-command notices (Claude Code Plus, Codex Plus) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `claudeCodePlus.detachedEndNotices`, `codexPlus.detachedEndNotices` |
+| Wake-ups (Codex Plus, Codex conversations on the chat pages) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps`, `agentPlus.chat.codex.wakeUps` |
+| Detached-command notices (Claude Code Plus, Codex Plus, Codex conversations on the chat pages) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `claudeCodePlus.detachedEndNotices`, `codexPlus.detachedEndNotices`, `agentPlus.chat.codex.detachedEndNotices` |
 | Image note | Where to save an image so that the extension's conversation page shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | On | On | No setting: on |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, which conversation leads it. Only while supervisors are in use | 300, plus 160 for each conversation managed; 1,200 the first time in a supervised conversation, then 320 | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |

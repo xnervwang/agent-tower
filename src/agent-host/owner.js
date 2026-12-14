@@ -1,0 +1,68 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Who carries out the supervisors' requests, their notices and the messages between conversations now: the
+ * conversation host, or the VS Code windows as before. Both work on the same folders (the supervisors' table with its
+ * relay/, and the messages/ folder), and each request is taken by renaming its file, so no request is carried out
+ * twice; this record keeps the two sides from working at once at all, so that the notices and the switches of the
+ * supervisors' table are not kept twice either.
+ *
+ *   <shared folder>/host-modules.json   { format: 1, by: 'host', pid, start, instanceId, at }
+ *
+ * It is written under src/supervisors/lock.js's lock. The host writes it when a window asks it to take over and
+ * removes it when one asks it to stop or when it closes; a record whose process is gone (pid and start, as
+ * src/supervisors/proc-start.js reads them) holds nothing, so a host that dies hands everything back to the windows.
+ * A window reads it before each pass.
+ *
+ * No editor API here.
+ */
+const fs = require('fs');
+const path = require('path');
+const { sharedHome } = require('../files');
+const { withLock, writeLocked } = require('../supervisors/lock');
+const { startOf, alive } = require('../supervisors/proc-start');
+
+const NAME = 'host-modules.json';
+const FORMAT = 1;
+
+const fileOf = (home = sharedHome()) => path.join(home, NAME);
+
+function read(file) {
+  try {
+    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return r && typeof r === 'object' && r.format === FORMAT && r.by === 'host' && Number(r.pid) > 0 ? r : null;
+  } catch (_) { return null; }
+}
+
+/* The live host's record, or null: the windows carry the requests out. */
+function holder(file) {
+  const r = read(file);
+  return r && alive(Number(r.pid), r.start === undefined ? null : r.start) ? r : null;
+}
+
+/* Writes the record for the host `self` ({ pid, instanceId }); true once it is this host's. */
+function take(file, self, now = Date.now()) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  return withLock(file, () => {
+    const had = holder(file);
+    if (had && had.instanceId !== self.instanceId) return false;
+    writeLocked(file, JSON.stringify({ format: FORMAT, by: 'host', pid: self.pid, start: startOf(self.pid), instanceId: self.instanceId, at: now }) + '\n');
+    return true;
+  });
+}
+
+/* Removes the record when it is `self`'s; true when the windows may carry the requests out now. */
+function give(file, self) {
+  if (!fs.existsSync(file)) return true;
+  return withLock(file, () => {
+    const r = read(file);
+    if (r && r.instanceId !== self.instanceId && holder(file)) return false;
+    try { fs.unlinkSync(file); } catch (_) { /* gone */ }
+    return true;
+  });
+}
+
+module.exports = { NAME, FORMAT, fileOf, read, holder, take, give };

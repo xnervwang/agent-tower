@@ -752,6 +752,41 @@ body.vscode-high-contrast .md pre {
 .code .copy.copied {
   color: var(--ok);
 }
+/* A code block's Wrap button sits left of its copy button, drawn as that one is; the language name moves left of both. */
+.code .wrap-code {
+  position: absolute;
+  top: 4px;
+  right: 32px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  opacity: .55;
+}
+.code .wrap-code .codicon {
+  font-size: 14px;
+}
+.code:hover .wrap-code, .code .wrap-code:focus-visible, .code .wrap-code[aria-pressed="true"] {
+  opacity: 1;
+}
+.code .wrap-code[aria-pressed="true"] {
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-inputOption-activeBackground, var(--vscode-editor-background));
+  border-color: var(--vscode-inputOption-activeBorder, var(--rule));
+}
+.code:has(> .wrap-code) > .code-lang {
+  right: 62px;
+}
+.code.wrapped pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them. */
 .reply-acts {
@@ -997,6 +1032,27 @@ body.vscode-high-contrast .exit-code {
 /* A failed call's output is not set on a fill, as in Claude Code. */
 .tool.state-error .tool-out pre {
   background: transparent;
+}
+/* A command that printed nothing says so in its OUT box, and one that ended well says so under it, at the right, as
+   Codex's own command card does. */
+.tool-out.no-output pre {
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+}
+.tool-end {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 0.5px solid var(--box-edge);
+  font-size: var(--small);
+  color: var(--muted);
+}
+.tool-end .codicon {
+  font-size: 12px;
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
 }
 .tool.state-running .tool-state {
   color: var(--vscode-foreground);
@@ -1417,6 +1473,30 @@ body.vscode-high-contrast .exit-code {
 .q-ask {
   margin: 2px 0 8px;
 }
+/* On a question the agent answers by itself when nobody does: that it will, and how soon. */
+.q-self {
+  margin: 0 0 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.q-self:empty {
+  display: none;
+}
+/* Send, on a card for questions an agent left in its reply, is drawn as an ordinary question's Submit. */
+.question .perm-actions button.q-send {
+  width: auto;
+  padding: 3px 14px;
+  font-weight: 400;
+}
+.question .perm-actions button.q-send:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+.question .perm-actions button.q-send.idle {
+  background: var(--vscode-button-secondaryBackground, var(--pill));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  border-color: var(--vscode-button-border, transparent);
+  opacity: 0.6;
+}
 /* An open question's text size and the space between its choices match Claude Code's question box. */
 .question:not(.settled) .q-ask {
   font-size: 1.05em;
@@ -1559,6 +1639,74 @@ body.vscode-high-contrast .exit-code {
   margin-top: 4px;
   padding: 6px 10px;
   border-left: 2px solid var(--rule);
+}
+
+/* A plan Codex proposes: a card of its Markdown under the row's time, cut at about twenty lines until Expand plan. */
+.plan-box {
+  clear: left;
+  margin-top: 4px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+}
+.plan-title {
+  font-weight: 600;
+}
+.plan-state {
+  flex: 1 1 auto;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.plan-act {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+}
+.plan-act:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.plan-act.copied {
+  color: var(--ok);
+}
+.plan-md {
+  padding: 0 16px 12px;
+  max-height: 360px;
+  overflow: hidden;
+}
+.plan-card.plan-whole .plan-md {
+  max-height: none;
+}
+.plan-more {
+  display: block;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+/* A code review's start, drawn as a compaction's line is; its prompt folds under it. */
+.review-start .compaction-label {
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-prompt .md {
+  white-space: pre-wrap;
 }
 
 /* ---------- subagents ---------- */

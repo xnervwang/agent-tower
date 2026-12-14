@@ -38,6 +38,10 @@
  * questions and its result the answers (rawOutput.metadata.answers), or the error that says the user dismissed the
  * form. Such a call gets back its `question` event, already settled, between its toolCall and toolResult, so the
  * conversation shows the same answered card as before.
+ *
+ * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
+ * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
+ * when it is short.
  */
 const { fileURLToPath } = require('url');
 
@@ -50,6 +54,8 @@ const STOP = Object.freeze({
 });
 
 const DEFAULT_TITLE = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/;
+const TOOLS_KEPT = 2000;
+const INPUT_KEPT = 2000;
 const RETRY_META = 'opencode/retry';
 
 function normalizeTitle(t) {
@@ -579,6 +585,28 @@ function createMapper({ now = Date.now } = {}) {
     get contextWindow() { return contextWindow; },
     get contextUsed() { return lastUsed; },
     toolName(id) { const t = tools.get(id); return t ? t.name : ''; },
+    snapshot() {
+      const small = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
+      const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: small(t.input) } : { ...t }]);
+      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, tools: kept, summaries: [...summaries] };
+    },
+    restore(s) {
+      if (!s || typeof s !== 'object') return;
+      turn = s.turn && typeof s.turn === 'object' ? { ...s.turn } : null;
+      replaying = s.replaying === true;
+      replayCount = Number(s.replayCount) || 0;
+      pendingUser = String(s.pendingUser || '');
+      pendingAttachments = Array.isArray(s.pendingAttachments) ? s.pendingAttachments.slice() : [];
+      lastUserMessage = s.lastUserMessage || null;
+      noteMessage = s.noteMessage || null;
+      lastCost = typeof s.lastCost === 'number' ? s.lastCost : null;
+      lastUsed = Number(s.lastUsed) || 0;
+      contextWindow = Number(s.contextWindow) || 0;
+      tools.clear();
+      for (const [id, t] of Array.isArray(s.tools) ? s.tools : []) if (typeof id === 'string' && t && typeof t === 'object') tools.set(id, { input: {}, called: false, done: false, ...t });
+      summaries.clear();
+      for (const [k, v] of Array.isArray(s.summaries) ? s.summaries : []) summaries.set(k, String(v || ''));
+    },
     /* The tool calls seen so far, newest last: [{ id, name, input }]. */
     toolCalls() { return [...tools].map(([id, t]) => ({ id, name: t.name, input: t.input })); },
   };

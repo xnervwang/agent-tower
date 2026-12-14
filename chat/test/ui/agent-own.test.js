@@ -209,7 +209,7 @@ test('the answers a request offers are taken in order, at most nine and each onc
 });
 
 test('the page draws other and aside rows, offered answers, a wake-up badge and a plan explanation with the helpers', () => {
-  assert.match(PANEL, /<script src="\$\{media\('agent-own\.js'\)\}"><\/script>\n<script src="\$\{media\('chat\.js'\)\}"><\/script>/, 'loaded before the page script');
+  assert.match(PANEL, /<script src="\$\{media\('agent-own\.js'\)\}"><\/script>\n(?:<script src="\$\{media\('[\w-]+\.js'\)\}"><\/script>\n)*<script src="\$\{media\('chat\.js'\)\}"><\/script>/, 'loaded before the page script');
   assert.match(PAGE, /case 'other':\n\s+createOther\(entry, item\);/);
   assert.match(PAGE, /case 'other':\n\s+fillOther\(entry, item, prev\);/);
   assert.match(PAGE, /case 'aside':\n\s+fillAside\(entry, item\);/);

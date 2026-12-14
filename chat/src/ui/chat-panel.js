@@ -24,7 +24,8 @@
  *              by Agent Plus's fragment (media/plan-bar.js); a null summary hides the bar
  *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
- *              runPageCommand(name)
+ *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
+ *              { name, text } to runPageCommand(name, text)
  *   rewind     back to before a user message
  *   info       the conversation's ids and paths, for the info box
  *   sound      whether the page chimes; the caller keeps the setting
@@ -51,7 +52,8 @@
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
- *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2)
+ *   forkFrom   copies the history before a user message into a new conversation and opens it (OpenCode 2); from a
+ *              reply's Fork from here ('forkFrom' { itemId, branch: true }) the target carries `branch: true`
  *   detached   () => [{ pid, command, startedAt }], or { detached: that, runs: [{ pid, command, startedAt, sessionId,
  *              title }], codexExec: [{ pid, command, startedAt }] }, or a promise of either: the conversation's
  *              detached commands, `opencode run`s (src/host/detached.js) and `codex exec`s, looked for when a turn
@@ -66,7 +68,10 @@
  *              'agentMap' each time it changes
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
- *              { key, ok } back; without it no entry can be stopped
+ *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
+ *              (mapExtras.engine) and, for one whose conversation has stopBackground(), its commands and subagents
+ *   signals    optional boolean: whether `stop` can stop processes by signal on this system; without it, whether `stop`
+ *              is given
  *   mapExtras  { engine, goal(), wakeups(), act(entry, action), onDidChange(fn) }: what the conversation's engine adds
  *              to its agent map (src/host/codex-map.js for Codex). `engine` true makes `stop` get the work the engine
  *              stops itself; goal() and wakeups() give the goal and wake-ups the map shows; act() does a goal's
@@ -163,6 +168,9 @@ const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
 const ownId = require('../host/source-id');
+const codexPolicy = require('../host/codex-policy');
+/* The most of the words typed after a page command that reach the host. */
+const PAGE_COMMAND_TEXT_MAX = 20000;
 
 /* One read-only content provider for every panel; it holds the before/after texts of recent diffs. */
 const diffDocs = new Map();
@@ -355,6 +363,7 @@ class ChatPanel {
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
+    this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
     this.found = { detached: [], runs: [], codexExec: [] };
     this.map = agentMap.NO_MAP;
@@ -512,12 +521,14 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+<script src="${media('page-extras.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
 <script src="${media('context-ring.js')}"></script>
 <script src="${media('plan-bar.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
+<script src="${media('asks.js')}"></script>
 <script src="${media('chat.js')}"></script>
 </body>
 </html>`;
@@ -647,7 +658,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { snap = this.snapshot ? this.snapshot() : {}; } catch (_) { snap = null; }
     const x = this.mapExtras;
     const extra = (name, fallback) => { try { return x && typeof x[name] === 'function' ? x[name]() : fallback; } catch (_) { return fallback; } };
-    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork, engine: !!(x && x.engine === true && this.stopWork),
+    const own = this.conversation && typeof this.conversation.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : false;
+    const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
+    const map = agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
       goal: extra('goal', null), wakeups: extra('wakeups', []) });
     const key = JSON.stringify(map);
     if (key === this.mapKey) return;
@@ -920,7 +933,10 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   postOptions() {
-    this.post({ type: 'options', options: this.options });
+    /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
+       (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
+    const policy = codexPolicy.policyOf(this.conversation);
+    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -935,7 +951,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '' }));
+      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}) }));
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
@@ -1122,7 +1138,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     const requestId = String(msg.requestId || '');
     const item = [...this.state.items].reverse().find((it) => it.kind === 'question' && it.requestId === requestId);
     if (!item || item.decision || typeof this.conversation.respondQuestion !== 'function') return;
-    let answer = { action: 'cancel' };
+    /* Decline says no to what the question asks, as Deny on a question that asks to approve a tool's call; cancel lets
+       the question go unanswered. */
+    let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
       const { content, errors } = vm.formContent(item.fields, msg.values);
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
@@ -1240,6 +1258,16 @@ ${hl}<script src="${media('kit.js')}"></script>
           (rows) => this.post({ type: 'info', rows: (Array.isArray(rows) ? rows : []).filter((r) => r && r.label).map((r) => ({ label: String(r.label), value: String(r.value == null ? '' : r.value) })) }),
           (err) => this.post({ type: 'info', rows: [], error: (err && err.message) || String(err) }));
         break;
+      /* The work plan's line of the information box, for the box over the context ring. */
+      case 'meterInfo':
+        if (!this.info) break;
+        Promise.resolve().then(() => this.info()).then(
+          (rows) => {
+            const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
+            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+          },
+          () => this.post({ type: 'meterInfo', plan: '' }));
+        break;
       case 'setSound':
         if (this.sound) Promise.resolve().then(() => this.sound.set(msg.on === true)).catch(() => {});
         break;
@@ -1300,7 +1328,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         const found = this.forkFrom && this.userItem(String(msg.itemId || ''));
         if (!found) break;
         if (this.state.status !== 'idle') { this.showError(new Error('Stop the turn or wait for it to end before forking.')); break; }
-        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal }))
+        /* From a reply's Fork from here (`branch`), the copy before the next message of the user's, without it. */
+        Promise.resolve().then(() => this.forkFrom({ itemId: found.item.id, messageId: found.item.messageId || '', text: found.item.text, ordinal: found.ordinal,
+          ...(msg.branch === true ? { branch: true } : {}) }))
           .catch((err) => this.showError(err));
         break;
       }
@@ -1393,7 +1423,9 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');
-        if (name && this.runPageCommand) Promise.resolve().then(() => this.runPageCommand(name)).catch((err) => this.showError(err));
+        /* A command with `args` gets the words typed after it. */
+        const words = typeof msg.text === 'string' ? msg.text.slice(0, PAGE_COMMAND_TEXT_MAX) : undefined;
+        if (name && this.runPageCommand) Promise.resolve().then(() => (words === undefined ? this.runPageCommand(name) : this.runPageCommand(name, words))).catch((err) => this.showError(err));
         break;
       }
       case 'copy':

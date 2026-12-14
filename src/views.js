@@ -1254,6 +1254,8 @@ function create(host, opts = {}) {
     for (const it of out.values()) if (!it.open && showsHere(it.sourceId, it.sessionId)) it.open = true;
     return [...out.values()];
   };
+  /* While the conversation host carries the messages out (src/agent-host/owner.js), this window takes none. */
+  const hostTakesMail = () => { try { const o = require('./agent-host/owner'); return !!o.holder(o.fileOf(mailHome())); } catch (_) { return false; } };
   const pumpMail = () => { try { if (mailbox) mailbox.pump(); } catch (e) { say('message: ' + ((e && e.message) || e)); } };
   const mailSoonly = () => {
     if (mailSoon || !mailbox) return;
@@ -1276,7 +1278,7 @@ function create(host, opts = {}) {
     const want = !closing && trusted() && takesMessages();
     if (want && !mailbox) {
       mailbox = messages.createMessages({ home: mailHome(), registry, deliver: (t) => deliver(t, { message: true }), index: messageIndex,
-        showsSender: showsHere, max: maxInARow, claiming: () => trusted() && !closing, say,
+        showsSender: showsHere, max: maxInARow, claiming: () => trusted() && !closing && !hostTakesMail(), say,
         claimLaterMs: opts.messageClaimLaterMs, verifyMs: opts.messageVerifyMs });
       try { privateDir(mailbox.dir); mailbox.sweep(); } catch (e) { say('messages folder: ' + ((e && e.message) || e)); }
       sayMax();

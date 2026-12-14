@@ -19,16 +19,20 @@
  *   end()                  closes its input: the program finishes the turn it is in and exits
  *   kill(signal)           ends it
  * It throws when the program cannot be started at all.
+ *
+ * No shell is started, since `spawn` may be a runner's (src/agent-host/runners.js), which starts none. On Windows a
+ * .cmd or .bat, such as the claude.cmd npm writes, is started as the program it runs, or else through cmd.exe
+ * (shim.js windowsLaunch); the process is then that program's, which kill() and the runner's stop end.
  */
 const childProcess = require('child_process');
+const { windowsLaunch } = require('./shim');
 
 const DRAIN_MS = 500;
 
-function startLink(launch, { cwd, spawn = childProcess.spawn } = {}) {
-  const win = process.platform === 'win32' && /\.(cmd|bat)$/i.test(launch.command);
-  const quote = (a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-  const o = { cwd, env: launch.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };
-  const child = win ? spawn(quote(launch.command), launch.args.map(quote), { ...o, shell: true }) : spawn(launch.command, launch.args, o);
+/* platform and resolve (shim.js windowsLaunch's second argument: readFile, exists) are for the checks. */
+function startLink(launch, { cwd, spawn = childProcess.spawn, platform = process.platform, resolve } = {}) {
+  const run = platform === 'win32' ? windowsLaunch(launch, resolve) : launch;
+  const child = spawn(run.command, run.args, { cwd, env: launch.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   let exited = null;
   const exits = [];
   /* The exit is reported once its output and error output have been read to their end, so that what the program said

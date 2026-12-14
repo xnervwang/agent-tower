@@ -14,7 +14,6 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
-  if (process.platform === 'win32') { note('the Claude Code engine runs in the window on Windows (src/agent-host/remote.js HOST_ENGINES)'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -24,7 +23,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const { fakeProgram } = require('./96b-engine-claude.js');
   const until = async (f, ms = 10000, step = 50) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
 
-  eq(remote.HOST_ENGINES.includes('claude'), true, 'outside Windows the Claude Code engine is one of those that run in the host');
+  eq(remote.HOST_ENGINES.includes('claude'), true, 'the Claude Code engine is one of those that run in the host');
   const fake = path.join(tmp('host-claude-fake'), 'fake-claude.js');
   fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
   const startsLog = path.join(tmp('host-claude-log'), 'starts.jsonl');
@@ -63,6 +62,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([rows.map((r) => r.label), /^pid \d+$/.test((rows[1] || {}).value || '')], [['Program', 'Process', 'Transcripts', 'On disk'], true],
       "the rows of its information box come from the engine in the host, with the pid of its program in its runner");
     eq(c.title, 'hello', 'until Claude Code names it, the conversation is named by its first message, in the window too');
+    eq([w1.canForkBefore(c.id), w1.canRewind(c.id)], [true, true], 'the host tells the window that a Claude Code conversation can be copied from before a message and rewound');
     const renamed = await w1.renameSession(c.id, 'Renamed in the host').then(() => '', (e) => e.message);
     eq(renamed, '', 'it can be renamed while its program runs: the engine knows that program as its own');
     const view = w1.engine('claude');
@@ -73,6 +73,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const account = JSON.stringify(view.accountInfo(c.id) || null);
     eq([heard > 0, account.includes('Sign-in'), account.includes('Estimated cost')], [true, true, true], "the engine's part of Account & usage reaches the window, and a change is heard");
     sub.dispose();
+    const kept = await view.keepFromCleanup([c.id], { folders: [cwd] }).catch((e) => ({ error: e.message }));
+    eq([typeof kept.moved, typeof kept.errors], ['number', 'number'], "a window's pass keeping the list's conversations from the transcript cleanup reaches the engine in the host");
 
     const n = seen.length;
     const asked = c.send('tool: echo hi');
@@ -81,6 +83,35 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     else bad('no permission request came through the host');
     const end2 = await asked;
     eq(end2 && end2.reason, 'endTurn', 'and the turn ends');
+
+    /* A Deny with words, a call moved to the background and the context window's use, all through the host. */
+    {
+      const m = seen.length;
+      const denied = c.send('tool: echo hi');
+      const ask = await until(() => seen.slice(m).find((e) => e.type === 'permission'));
+      if (ask) c.respondPermission(ask.requestId, 'deny', { message: 'Use yarn test instead.' });
+      const endDeny = await denied;
+      const result = seen.slice(m).find((e) => e.type === 'toolResult');
+      eq([endDeny && endDeny.reason, !!(result && /Use yarn test instead\./.test(result.content))], ['endTurn', true],
+        'a Deny with words reaches the program through the host: the agent reads them and the turn goes on');
+      const k = seen.length;
+      const fg = c.send('fg');
+      const shown = await until(() => seen.slice(k).find((e) => e.type === 'foreground'));
+      const moved = shown ? await c.runInBackground(shown.toolId) : 'no foreground event';
+      await fg;
+      eq(moved, 'moved', 'a call running in the foreground is moved to the background through the host');
+      const usage = await c.contextUsage({ estimate: true });
+      eq(!!(usage && Array.isArray(usage.categories) && usage.categories.length), true, "the context window's use by category comes through the host");
+      const j = seen.length;
+      const keep = c.send('fgkeep');
+      const shown2 = await until(() => seen.slice(j).find((e) => e.type === 'foreground'));
+      if (shown2) await c.runInBackground(shown2.toolId);
+      await keep;
+      const left = await until(() => seen.slice(j).find((e) => e.type === 'background' && e.status === 'running'));
+      const stopped = left && typeof c.stopBackground === 'function' ? await c.stopBackground(left.id) : null;
+      const ended = await until(() => seen.slice(j).find((e) => e.type === 'background' && e.status === 'done'));
+      eq([!!stopped && stopped.ok, !!ended], [true, true], 'what the conversation left running stops through the host, and its end reaches the window');
+    }
 
     c.dispose();
     const closed = await until(() => !host.records.has(`claude:${c.id}`), 5000);

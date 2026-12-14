@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The permission card of the chat page: denying with a sentence, which the panel, the model-choice facade and the
- * conversation host pass on to the engine's respondPermission(requestId, 'deny', { message }); the command's
+ * conversation host pass on to the engine's respondPermission(requestId, 'deny', message); the command's
  * description under it and on its Bash row; and the allowSession button naming what it grants (allowRules,
  * allowDirectories, allowMode on the request). The page's own logic is tested without the page (media/chat.js's
  * ChatPage), with a look at its source where only the page can run it.
@@ -89,14 +89,14 @@ test('the model-choice facade passes the words of a denial on to the conversatio
   f.respond('p2', 'deny');
   f.respondPermission('p3', 'deny', { message: 'No' });
   f.respondPermission('p4', 'allowOnce');
-  assert.deepEqual(calls, [['p1', 'deny', { message: 'Run it with --watch' }], ['p2', 'deny'], ['p3', 'deny', { message: 'No' }], ['p4', 'allowOnce']]);
+  assert.deepEqual(calls, [['p1', 'deny', 'Run it with --watch'], ['p2', 'deny'], ['p3', 'deny', 'No'], ['p4', 'allowOnce']]);
   const older = [];
   const g = withModelChoice({ on: () => () => {}, respond: (...a) => { older.push(a); return true; } }, { needsChoice: false });
   g.respond('p5', 'deny', { message: 'Stop' });
-  assert.deepEqual(older, [['p5', 'deny', { message: 'Stop' }]], "a conversation with only respond() gets them too");
+  assert.deepEqual(older, [['p5', 'deny', 'Stop']], "a conversation with only respond() gets them too");
 });
 
-test('through the conversation host, a denial with words reaches the engine\'s respondPermission with { message }, and one without with two arguments', async () => {
+test('through the conversation host, a denial with words reaches the engine\'s respondPermission as a string, and one without with two arguments', async () => {
   const H = (f) => require(path.join(REPO, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -137,13 +137,13 @@ test('through the conversation host, a denial with words reaches the engine\'s r
       return { turn, requestId: seen.filter((e) => e.type === 'permission').pop().requestId };
     };
     const first = await ask();
-    assert.equal(c.respondPermission(first.requestId, 'deny', { message: 'Use yarn test instead' }), true);
+    assert.equal(c.respondPermission(first.requestId, 'deny', 'Use yarn test instead'), true);
     await first.turn;
     const second = await ask();
     assert.equal(c.respondPermission(second.requestId, 'deny'), true);
     await second.turn;
     await until(() => got.length >= 2);
-    assert.deepEqual(got, [[first.requestId, 'deny', { message: 'Use yarn test instead' }], [second.requestId, 'deny']]);
+    assert.deepEqual(got, [[first.requestId, 'deny', 'Use yarn test instead'], [second.requestId, 'deny']]);
     c.dispose();
     await w.dispose();
   } finally {

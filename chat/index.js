@@ -28,6 +28,7 @@
  *   src/host/supervisor-marks.js  which conversations are supervisors, for the crown on their tabs and in Agent Plus
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Plus's temporary conversations: which tabs get an hourglass, and deleting them
+ *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
  *   src/host/rewind.js            rewinding a conversation to before one of the user's messages (OpenCode 2)
  *   src/host/reply-images.js      reads the local image files a reply shows
  *   src/host/conversation-links.js   links to the conversations a reply names
@@ -94,6 +95,7 @@ const { createSetModel, languageOf } = require('./src/host/set-model');
 const { createStewards } = require('./src/host/steward');
 const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
+const unreading = require('./src/host/unread-marks');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -111,6 +113,9 @@ const noticeTime = require('./src/shared/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
+const archiving = require('./src/host/archive-here');
+const goals = require('./src/host/goal-set');
+const { policyRows } = require('./src/host/codex-policy');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
@@ -236,7 +241,13 @@ function start(context, log, gate, channel, core) {
      missing, only once a conversation started or opened here is OpenCode's, never because a list read in the
      background found no OpenCode. */
   let openCodeUsed = false;
+  /* The same for Codex: the session list says its program is missing (engine-source.js) once a conversation started or
+     opened here is Codex's. */
+  let codexUsed = false;
+  const codexUsedChanged = new vscode.EventEmitter();
+  subs.push(codexUsedChanged);
   const usedEngine = (engine, e) => {
+    if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
     if (!openCodeUsed) { openCodeUsed = true; if (sessionListChanged) sessionListChanged(); }
     if (e && e.code === 'notFound') fetcher.offer(e);
@@ -267,6 +278,10 @@ function start(context, log, gate, channel, core) {
       },
     }),
   });
+  /* Show Status asks this backend's engines for their own lines (src/host.js, src/engine-status.js). */
+  if (core && typeof core.offerStatus === 'function') {
+    try { subs.push(core.offerStatus({ engine: (id) => backend.engine(id), started: () => backend.started })); } catch (e) { log(`Show Status: ${(e && e.message) || e}`); }
+  }
   /* The Rename and Fork context keys follow the conversation of the chat tab in front: whether its engine can rename or
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
      commands check the conversation they are given again, since a tab's context menu can be opened on a tab behind. */
@@ -341,7 +356,14 @@ function start(context, log, gate, channel, core) {
   /* Set once the session manager exists: changes a conversation's model for a supervisor. */
   let modelChanges = null;
   const modelFiles = createModelFiles({ dir: (id) => planDirOf(id), models: (current) => models.shown(current),
-    told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); }, log });
+    told: (id, change, rec) => { if (modelChanges) modelChanges.told(id, change, rec); },
+    /* A Claude Code or Codex conversation's file names that agent's source and its models as that agent does
+       (docs/protocol.md, Model files). */
+    as: (id) => {
+      const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id));
+      return a ? { agent: a.id, prefix: `${a.engine}/` } : null;
+    },
+    log });
   /* The plugin's message_conversation calls, for Agent Plus's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
   const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
@@ -581,15 +603,20 @@ function start(context, log, gate, channel, core) {
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Copy this conversation into a new one', icon: 'repo-forked' });
+        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
+        /* `args`: what is typed after /goal is the objective. */
+        if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         return list;
       },
-      runPageCommand: (name) => {
+      runPageCommand: (name, text) => {
         if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode' });
         /* The Command Palette's Open Conversation: this folder's conversations of every agent, filtered as you type. */
         if (name === 'history') return pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
         if (name === 'fork') return vscode.commands.executeCommand(`${brand.prefix}.forkConversation`, entry.id);
+        if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
+        if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp();
         return undefined;
       },
@@ -637,7 +664,10 @@ function start(context, log, gate, channel, core) {
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },
       onHeld: (on) => manager.setHeld(entry.id, on),
       snapshot: () => { const s = manager.snapshot(entry.id); return s && planAsks.asks(s) ? { ...s, asks: true } : s; },
-      stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work)) : detaching.supported() ? (work) => stopWork(entry.id, work) : undefined,
+      stop: codex ? codex.stop && ((work) => stopCodexWork(entry.id, codex, work))
+        : (work) => (work.stop === 'engine' ? stopEngineWork(entry.id, conv, work) : detaching.supported() ? stopWork(entry.id, work)
+          : { ok: false, said: 'This cannot be stopped from here.' }),
+      signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
@@ -799,13 +829,14 @@ function start(context, log, gate, channel, core) {
   };
 
   /* Fork from here: OpenCode copies the history before the user message `target` into a new conversation, which opens
-     in a tab of its own with that message in its box. */
+     in a tab of its own with that message in its box; from a reply's Fork from here (`target.branch`) the box stays
+     empty, as the copy is meant to go on from that reply. */
   async function forkFromMessage(id, target) {
     const mid = rewinding.messageOf(target, target.messageId ? [] : await backend.userMessages(id));
     if (!mid) throw new Error('Cannot fork here: OpenCode\'s copy of the conversation does not have this message.');
     const f = await backend.forkBefore(id, mid);
     if (f.cwd) folders.set(f.id, f.cwd);
-    if (target.text) drafts.set(f.id, target.text);
+    if (target.text && target.branch !== true) drafts.set(f.id, target.text);
     log(`forked ${id} before ${mid} as ${f.id}`);
     return openSession(f.id);
   }
@@ -862,6 +893,8 @@ function start(context, log, gate, channel, core) {
         { label: 'Folder', value: e ? e.cwd : '' },
         { label: engineLabel(id), value: program || 'not found' },
         ...(Array.isArray(own) ? own.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: r.label, value: String(r.value == null ? '' : r.value) })) : []),
+        /* The approval policy and sandbox Codex runs the next turn with (src/host/codex-policy.js). */
+        ...policyRows(e && e.conversation),
         { label: 'Token mode', value: tokenMode.labelOf(tokenMode.modeNow(vscode)) || '' },
       ];
     }
@@ -1148,7 +1181,11 @@ function start(context, log, gate, channel, core) {
   const titleOf = (id) => { const s = manager.snapshot(id); return (s && s.named && s.title) || titles.get(id) || ''; };
   const chatTabs = (id) => vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => ap.isChatTab(t) && ap.sessionOfUri(t.input.uri) === id);
-
+  /* The conversations marked unread from their tab or page (src/host/unread-marks.js). */
+  const unreadMarks = unreading.createUnreadMarks({ front: () => { const tab = activeTab(); return ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } });
+  subs.push(unreadMarks, vscode.window.tabGroups.onDidChangeTabs(() => unreadMarks.tabsChanged()),
+    manager.onDidChange((e) => { if (e && e.sessionId && !manager.has(e.sessionId)) unreadMarks.forget(e.sessionId); }));
+  if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(() => unreadMarks.tabsChanged()));
 
   /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
@@ -1184,7 +1221,7 @@ function start(context, log, gate, channel, core) {
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     engineOf: (id) => backend.engineOf(id),
     label: (s) => {
-      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen, envelope: envelope.envelope(vscode) });
+      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
     titleOf: (id) => {
@@ -1199,7 +1236,8 @@ function start(context, log, gate, channel, core) {
     onDidChangeLook: (fn, id) => {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); } };
+      const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
+      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
     },
     log,
   });
@@ -1216,7 +1254,7 @@ function start(context, log, gate, channel, core) {
   const tabRecord = createTabRecord({
     file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
-      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn }))),
+      .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive }))),
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),
@@ -1306,6 +1344,37 @@ function start(context, log, gate, channel, core) {
       log(`forked ${id} as ${f.id}`);
       return openSession(f.id);
     }),
+    /* From a chat tab's context menu, which passes that tab (and the selected tabs), and the chat page's, which acts on
+       the tab in front: the tab and the conversation's row in the session list show it unread until the user looks at
+       it again. */
+    vscode.commands.registerCommand(`${brand.prefix}.markUnread`, async (arg, selected) => {
+      const ids = unreading.chosen(arg, selected, conversationOf);
+      if (!ids.length) return false;
+      for (const id of ids) unreadMarks.mark(id);
+      if (core && typeof core.markUnread === 'function') {
+        const bySource = new Map();
+        for (const id of ids) {
+          const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+          bySource.set(source, [...(bySource.get(source) || []), id]);
+        }
+        for (const [source, list] of bySource) {
+          try { await core.markUnread(source, list); } catch (e) { log(`marking ${list.join(', ')} unread in the session list failed: ${(e && e.message) || e}`); }
+        }
+      }
+      return true;
+    }),
+    /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
+       runs goes on. */
+    vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
+      const id = conversationOf(arg);
+      const engine = id ? backend.engineOf(id) : '';
+      const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
+      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
+      if (r.outcome === 'archived') log(`archived ${id}`);
+      const words = archiving.archiveWords(r, id ? titleOf(id) : '');
+      if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);
+      return r.outcome === 'archived';
+    }),
     /* Pause, Resume and Clear Goal: the Codex conversation named, or the one of the chat tab in front
        (engine-source.js changeGoal). Codex refusing says why in its own words. */
     ...['pause', 'resume', 'clear'].map((act) => vscode.commands.registerCommand(`${brand.prefix}.${act}Goal`, async (arg) => {
@@ -1314,6 +1383,25 @@ function start(context, log, gate, channel, core) {
       else if (r.outcome !== 'done') tell(r.reason);
       return r.outcome === 'done';
     })),
+    /* Set Goal: an objective for the Codex conversation named, or the one of the chat tab in front, which Codex then
+       works toward on its own (src/host/goal-set.js). Given no words, it asks for them with the objective the goal has
+       now filled in. */
+    vscode.commands.registerCommand(`${brand.prefix}.setGoal`, async (arg, objective) => {
+      const id = conversationOf(arg);
+      let text = typeof objective === 'string' ? objective.trim() : '';
+      if (!text) {
+        const ready = goals.goalEngine(backend, id);
+        if (!ready.engine) { tell(ready.reason); return false; }
+        const typed = await vscode.window.showInputBox({ prompt: goals.GOAL_PROMPT, placeHolder: goals.GOAL_EXAMPLE, value: await goals.objectiveOf(ready.engine, id),
+          validateInput: (v) => (String(v || '').trim() ? null : 'Enter the goal.') });
+        if (typeof typed !== 'string' || !typed.trim()) return false;
+        text = typed.trim();
+      }
+      const r = await goals.setGoalHere(backend, id, text);
+      if (r.outcome === 'failed') fail('Codex could not set the goal', new Error(r.reason));
+      else if (r.outcome !== 'done') tell(r.reason);
+      return r.outcome === 'done';
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.showMcpServers`, () => showMcp()),
     vscode.commands.registerCommand(`${brand.prefix}.showLogs`, () => { channel.show(true); return true; }),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
@@ -1461,6 +1549,15 @@ function start(context, log, gate, channel, core) {
   async function stopCodexWork(id, codex, work) {
     const r = await codex.stop(work);
     log(`stop ${work.kind} ${work.pid || work.id} of ${id}: ${r.ok ? 'stopped' : r.said}`);
+    return r;
+  }
+
+  /* What the conversation's engine stops itself (src/engines/contract.js stopBackground): `work.id` is the id of the
+     background event, or the subagent event's childId. */
+  async function stopEngineWork(id, conv, work) {
+    if (!conv || typeof conv.stopBackground !== 'function') return { ok: false, said: 'This cannot be stopped from here.' };
+    const r = await conv.stopBackground(work.id);
+    log(`stop ${work.kind} ${work.id} of ${id}: ${r && r.ok ? 'stopped' : (r && r.said) || 'not stopped'}`);
     return r;
   }
 
@@ -1729,6 +1826,8 @@ function start(context, log, gate, channel, core) {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
+        missingNoted: (engine) => engine !== 'codex' || codexUsed,
+        onDidChangeMissingNoted: (fn) => codexUsedChanged.event(fn),
         mark: (engine) => {
           const files = logoFiles(context.extensionPath, context.globalStorageUri.fsPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
@@ -1745,6 +1844,18 @@ function start(context, log, gate, channel, core) {
   };
   startEngineSources();
   subs.push({ dispose: stopEngineSources });
+  /* While these pages register the Claude Code source themselves, the Claude Code conversations the session list keeps
+     are kept from Claude Code's transcript cleanup too, as Claude Code Plus does for its own source
+     (src/host/claude-keep.js). */
+  let claudePlusInstalled = false;
+  try { claudePlusInstalled = !!vscode.extensions.getExtension('xnervwang.claude-code-plus'); } catch (_) { claudePlusInstalled = false; }
+  if (core && !claudePlusInstalled) {
+    subs.push(require('./src/host/claude-keep').createClaudeKeep({ core, engine: () => backend.engine('claude'),
+      folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+      listSessions: async (folders) => ((await backend.listSessions({ folders })) || []).filter((r) => r && r.engine === 'claude'),
+      marginDays: () => vscode.workspace.getConfiguration('agentPlus.sessions').get('claudeCleanupMarginDays'),
+      trusted: () => vscode.workspace.isTrusted !== false, log }));
+  }
 
   running = { manager, backend, registration: null };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());

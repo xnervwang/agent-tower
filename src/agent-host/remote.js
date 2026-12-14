@@ -8,7 +8,7 @@
  * takes the options of src/engines/index.js createBackend and gives its calls, through that same router, with each
  * host engine replaced by a view of the host (engineView()) and the others loaded in the window as before. The chat
  * pages (chat/src/host/backend.js) use it in place of src/engines/index.js while agentPlus.chat.runInBackground is on.
- * Claude Code and Codex join HOST_ENGINES once their engines meet src/engines/contract.js's conditions for the host.
+ * Codex joins HOST_ENGINES once its engine meets src/engines/contract.js's conditions for the host.
  *
  * connectHost() is the host's side of it. The host starts on the first call that needs it. A conversation's events
  * come numbered; history() attaches with 0 and gets every event so far, and the events after it come as the
@@ -28,12 +28,17 @@
  * sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
+ *
+ * connectWindow() is the window's other link to the host, for what the host's modules need of a window
+ * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
+ * (`module` requests). It never starts a host, and while one runs it stays connected, connecting again after a drop.
  */
 const crypto = require('crypto');
 const path = require('path');
 const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
 const { createClient, GONE } = require('./client');
+const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
 
@@ -51,10 +56,10 @@ function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
 }
 
-/* The engines that run in the conversation host; the others run in the window. Claude Code stays in the window on
-   Windows, where its program is often a .cmd that the runner, which starts no shell, cannot start; the Codex engine
-   starts the codex.exe behind npm's codex.cmd (src/engines/codex/index.js cmdTarget). */
-const HOST_ENGINES = Object.freeze(process.platform === 'win32' ? ['opencode', 'codex'] : ['opencode', 'claude', 'codex']);
+/* The engines that run in the conversation host; the others run in the window. On Windows the programs of Claude Code
+   and Codex are often a .cmd, which the runner, starting no shell, could not start: each engine starts the program
+   behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
+const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindStage', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
@@ -80,7 +85,7 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs.
+ * install() (in place of install.js, for the claim), oldHostCheckMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -112,7 +117,7 @@ function connectHost(options = {}) {
   /* Set once this window asked a host of another build to hand over; cleared at a host of its own build. */
   let askedOver = false;
   let oldTimer = null;
-  /* Set once the connected host said it is stopping: a message it was given before it went was taken there. */
+  /* Set once the connected host said it is stopping. */
   let leaving = false;
 
   const start = options.start || (() => {
@@ -128,7 +133,7 @@ function connectHost(options = {}) {
     log(`started the conversation host (process ${pid || 'unknown'}) from ${main}`);
   });
 
-  const configuration = () => ({ engines: pack(contexts), env: windowEnv(process.env) });
+  const configuration = () => ({ engines: pack(contexts), env: windowEnv(options.env || process.env) });
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
@@ -288,22 +293,24 @@ function connectHost(options = {}) {
     async function attachOnce(since, redraw) {
       let r;
       try {
-        r = await c.request('attach', { key: p.key, since, epoch: p.epoch });
+        r = await onward(() => c.request('attach', { key: p.key, since, epoch: p.epoch }));
       } catch (e) {
         if (!e || e.code !== 'notOpen') throw e;
         /* The host closed it, or is another host now: open it again. */
-        const again = await c.request('open', { id: p.id, cwd: p.snap.cwd || '' });
+        const again = await onward(() => c.request('open', { id: p.id, cwd: p.snap.cwd || '' }));
         p.key = again.key;
         p.epoch = again.epoch;
         p.snap = again.snap || p.snap;
         proxies.delete(rec.key);
         proxies.set(p.key, p);
-        r = await c.request('attach', { key: p.key, since: 0, epoch: p.epoch });
+        r = await onward(() => c.request('attach', { key: p.key, since: 0, epoch: p.epoch }));
       }
       p.attached = true;
       p.gone = false;
       p.epoch = r.epoch;
       p.snap = r.snap || p.snap;
+      /* The requests the host still has open, whatever this window saw of them. */
+      for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) open.add(ev.requestId);
       if (r.full) {
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
@@ -352,6 +359,7 @@ function connectHost(options = {}) {
       get waitingKind() { return String(p.snap.waitingKind || ''); },
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
+      get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
       on(fn) {
         if (typeof fn !== 'function') return () => {};
         listeners.add(fn);
@@ -374,8 +382,7 @@ function connectHost(options = {}) {
         const events = await attach(0, false);
         return events || [];
       },
-      /* A message the connection lost on its way is sent again once, with the same operation id, which the host
-         takes only once. */
+      /* A message the connection lost on its way is sent again once, with the same operation id. */
       async send(text, extra) {
         const op = crypto.randomBytes(8).toString('hex');
         const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op });
@@ -386,8 +393,9 @@ function connectHost(options = {}) {
             return (r && r.end) || null;
           } catch (e) {
             if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
-            /* A host that said it was stopping had the message; it went with the turn it started. */
-            if (i === 0 && e && e.code === 'disconnected' && !leaving) continue;
+            /* Sent again once with the same operation id, which a host takes only once, also one that came after a
+               host the message reached (its journal keeps the id). */
+            if (i === 0 && e && e.code === 'disconnected') continue;
             log(`sending to ${p.id}: ${(e && e.message) || e}`);
             return null;
           }
@@ -418,12 +426,34 @@ function connectHost(options = {}) {
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
-      respondPermission(requestId, decision, opts) {
+      /* `message`: what the user wrote with a Deny, for the agent to read instead of the tool's result; a string, or
+         { message } as the page hands it over. */
+      respondPermission(requestId, decision, message) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        c.request('respondPermission', { key: p.key, requestId, decision, ...(opts && typeof opts.message === 'string' ? { message: opts.message } : {}) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        const said = message && typeof message === 'object' ? message.message : message;
+        const words = typeof said === 'string' && said.trim() ? { message: said } : {};
+        c.request('respondPermission', { key: p.key, requestId, decision, ...words }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
+      /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
+      async runInBackground(toolId) {
+        await p.live();
+        const r = await c.request('runInBackground', { key: p.key, toolId: String(toolId || '') }).catch(() => 'failed');
+        return typeof r === 'string' ? r : 'failed';
+      },
+      /* The context window's use by category from the engine's conversation, or null. */
+      async contextUsage(o) {
+        await p.live();
+        return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
+      },
+      /* Stops one item of what the conversation left running, where its engine's conversation can (the snap's `stops`):
+         { ok, said }. */
+      ...(p.snap.stops ? { async stopBackground(id) {
+        await p.live();
+        const r = await c.request('stopBackground', { key: p.key, id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
+        return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
+      } } : {}),
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
@@ -478,15 +508,22 @@ function connectHost(options = {}) {
   /* `method` on the host if one runs, through this window's connection or one of its own that starts nothing. */
   const whenRunning = (method) => (client.connected ? client.request(method) : askHost(method, { d, version, log, makeClient: make }));
 
-  /* A request the host turned away because it is stopping did nothing there, and goes to the next host. */
+  /*
+   * `run()` once more on the next host when this one did not take it: it turned it away because it is stopping, or the
+   * connection went after it said it was stopping (a host that leaves answers what it has taken first, so a request
+   * cut off then never reached it).
+   */
+  async function onward(run) {
+    try { return await run(); } catch (e) {
+      if (!e || !(e.code === 'stopping' || (e.code === 'disconnected' && leaving))) throw e;
+      await gone(20000);
+      return run();
+    }
+  }
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     stoppedByUser = false;
-    return client.request(method, params).catch(async (e) => {
-      if (!e || e.code !== 'stopping') throw e;
-      await gone(20000);
-      return client.request(method, params);
-    });
+    return onward(() => client.request(method, params));
   };
 
   async function session(id, opts = {}) {
@@ -669,6 +706,46 @@ function connectHost(options = {}) {
 }
 
 /*
+ * options: actions ({ name: (args) => result }, window-actions.js NAMES), shouldReconnect() (whether to connect again
+ * after a drop; by default always), log; test seams as connectHost's (dirs, makeClient, version, connectMs,
+ * reconnectMs). Returns { running(), request(method, params), module(name, args),
+ * onConnect(fn), dispose() }: running() connects when it can and resolves whether a host answers; module() rejects with
+ * a code of client.js GONE when none does.
+ */
+function connectWindow(options = {}) {
+  const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
+  const d = options.dirs || dirsOf(home());
+  let version = options.version || '';
+  if (!version) { try { version = String(require('../../package.json').version || ''); } catch (_) { version = ''; } }
+  let disposed = false;
+  let served = null;
+  const connects = new Set();
+  const client = (options.makeClient || createClient)({
+    d, version, log,
+    connectMs: options.connectMs > 0 ? options.connectMs : 1,
+    reconnectMs: options.reconnectMs,
+    shouldReconnect: () => { if (disposed) return false; try { return typeof options.shouldReconnect !== 'function' || options.shouldReconnect() !== false; } catch (_) { return false; } },
+    init: async (hello, direct) => {
+      if (served) await served.announce(direct);
+      for (const fn of [...connects]) { try { fn(hello); } catch (e) { log(`after connecting to the conversation host: ${(e && e.message) || e}`); } }
+    },
+  });
+  served = windowActions.serve(client, options.actions || {}, { log });
+  const request = (method, params) => (disposed ? Promise.reject(Object.assign(new Error('closed'), { code: 'closed' })) : client.request(method, params));
+  return {
+    get connected() { return client.connected; },
+    running: () => request('conversations').then(() => true, (e) => { if (e && GONE.has(e.code)) return false; throw e; }),
+    request,
+    module: (name, args) => request('module', { name, args: plain(args === undefined ? null : args) }),
+    onConnect(fn) { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
+    onDisconnect: (fn) => client.onDisconnect(fn),
+    /* Connects again now if a drop left it apart and shouldReconnect() says so. */
+    nudge: () => client.nudge(),
+    dispose() { disposed = true; if (served) served.dispose(); client.close(); },
+  };
+}
+
+/*
  * The chat pages' backend with the host: src/engines/index.js's router over the host's engines (connectHost) and the
  * window's own. options as connectHost takes them, plus onListError and loadEngine (a test seam for the window's
  * engines).
@@ -692,4 +769,4 @@ function createBackend(options = {}) {
   });
 }
 
-module.exports = { createBackend, connectHost, askHost, windowBuild, HOST_ENGINES, LOADED_AT };
+module.exports = { createBackend, connectHost, connectWindow, askHost, windowBuild, HOST_ENGINES, LOADED_AT };

@@ -908,6 +908,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
+  /* Mark as Unread on a tab of Agent Plus's own chat pages: the row menu's Mark as Unread, for the rows of `sourceId`
+     this list has. Resolves to the session ids it marked. */
+  async function markUnreadFor(sourceId, ids) {
+    const keys = [...new Set((Array.isArray(ids) ? ids : []).map((id) => keyOf(sourceId, id)))].filter((k) => rows.has(k));
+    if (keys.length) await act('markUnread', keys);
+    return keys.map((k) => rows.get(k).sessionId);
+  }
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
@@ -1365,6 +1373,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     archiveFor,
     renameFor,
     closeFor,
+    markUnreadFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

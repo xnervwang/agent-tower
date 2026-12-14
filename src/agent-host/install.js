@@ -31,6 +31,24 @@ const COPIED = Object.freeze([
   'chat/src/brand.js',
   'chat/src/notices.js',
   'chat/src/host/source-id.js',
+  /* The host's modules (modules.js): the supervisors and the messages between conversations. */
+  'src/supervisors',
+  'src/source-ids.js',
+  'src/sources.js',
+  'src/title-marks.js',
+  'src/envelope.js',
+  'src/wait-reason.js',
+  'src/messages.js',
+  'src/message-line.js',
+  'src/supervisor-line.js',
+  'src/confirm-request.js',
+  'src/attention.js',
+  'src/take-over.js',
+  'chat/src/host/messages.js',
+  'chat/src/host/supervise.js',
+  'chat/src/host/shell-calls.js',
+  'chat/src/host/claude-data.js',
+  'chat/src/host/engine-source.js',
 ]);
 const MANIFEST = 'MANIFEST.json';
 

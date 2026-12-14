@@ -9,7 +9,8 @@
  *
  * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
  * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
- * is free, where the agent compacts and how far off that is, and the conversation's tokens so far. A conversation
+ * is free, where the agent compacts and how far off that is, the conversation's tokens so far, and what the work plan
+ * has added to the context, which the page reads from the agent's information box (meterInfo). A conversation
  * without that point keeps the ring's plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead
  * of when little of the window is left. compactHint() is the hover's line for any conversation that compacts from its
  * ring.
@@ -33,8 +34,9 @@
   };
 
   /* The hover's lines for a head (view-model.js head()) with a compaction point and a window, `effort` being the effort
-     the conversation is set to ('' for none); [] without either. */
-  function meterLines(h, effort) {
+     the conversation is set to ('' for none) and `plan` what the work plan has added to the context, as the agent's
+     information box words it ('' when it says nothing); [] without a point or a window. */
+  function meterLines(h, effort, plan) {
     const at = h ? num(h.compactAt) : 0;
     const window = h ? num(h.contextWindow) : 0;
     if (!at || !window) return [];
@@ -53,6 +55,7 @@
       lines.push('', 'This conversation', row('Input', num(t.input)), row('Cached input', num(t.cacheRead)), row('Output', num(t.output)),
         row('Reasoning', num(t.reasoning)), row('Total', num(t.total)));
     }
+    if (typeof plan === 'string' && plan.trim()) lines.push('', `Work plan: ${plan.trim()}`);
     return lines;
   }
 

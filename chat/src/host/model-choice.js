@@ -56,6 +56,10 @@ function withModelChoice(inner, deps) {
     get waitingKind() { return inner.waitingKind || ''; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
+    /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of
+       the moment the conversation was opened. */
+    get lastActiveAt() { return inner.lastActiveAt; },
+    get createdAt() { return inner.createdAt; },
     get model() { return chosen; },
     /* As <provider>/<model>. */
     get modelName() {
@@ -91,13 +95,17 @@ function withModelChoice(inner, deps) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
       return Promise.resolve().then(() => inner.setOption(optionId, value));
     },
-    /* `opts`, the user's words with a denial ({ message }), goes on only when it is given. */
-    respond(requestId, decision, opts) {
-      const more = opts && typeof opts === 'object' ? [opts] : [];
+    /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
+       The page hands it over as { message }; the conversation gets the string. */
+    respond(requestId, decision, message) {
+      const words = message && typeof message === 'object' ? message.message : message;
+      const more = typeof words === 'string' ? [words] : [];
       if (typeof inner.respondPermission === 'function') return inner.respondPermission(requestId, decision, ...more);
       return typeof inner.respond === 'function' ? inner.respond(requestId, decision, ...more) : false;
     },
-    respondPermission(requestId, decision, opts) { return facade.respond(requestId, decision, opts); },
+    respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
+    runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
+    contextUsage: (o) => (typeof inner.contextUsage === 'function' ? Promise.resolve().then(() => inner.contextUsage(o)) : Promise.resolve(null)),
     /* With { before }, the turns before an earlierHistory event's place. */
     history: (...a) => (typeof inner.history === 'function' ? inner.history(...a) : []),
     reload: () => (typeof inner.reload === 'function' ? Promise.resolve().then(() => inner.reload()) : Promise.reject(new Error("This agent doesn't support reloading a conversation."))),
@@ -110,9 +118,9 @@ function withModelChoice(inner, deps) {
       if (typeof inner.dispose === 'function') inner.dispose();
     },
   };
-  /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, and
-     compacting the conversation now. Absent when the engine's conversation has none. */
-  for (const name of ['info', 'compact']) if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
+  /* What only some engines' conversations offer (src/engines/contract.js): the information box's own rows, compacting
+     the conversation now, and stopping what it left running. Absent when the engine's conversation has none. */
+  for (const name of ['info', 'compact', 'stopBackground']) if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
   return facade;
 }
 

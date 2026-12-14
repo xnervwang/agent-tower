@@ -56,7 +56,7 @@ const NOTICE_DELAY_MS = 4000;
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup',
-  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation'];
+  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -78,8 +78,8 @@ async function offerReload(text) {
  * `opts.views(host)` builds the views and returns { attach(entry), detach(entry), dispose() } (src/views.js); without
  * it, sources register and nothing is drawn. `opts.limit` and `opts.tokenMode` build the request limit and the token
  * mode's notice and status bar entry (src/request-limit.js, src/token-choice.js). `opts.fetch` replaces fetch() for the
- * gallery lookups and `opts.noticeDelayMs` the wait before the one-off notices, in tests; `opts.viewOptions` is passed
- * on to the views.
+ * gallery lookups, `opts.noticeDelayMs` the wait before the one-off notices and `opts.statusWaitMs` how long Show Status
+ * waits for each engine of the chat pages (src/engine-status.js), in tests; `opts.viewOptions` is passed on to the views.
  */
 function start(context, log, opts = {}) {
   const say = (m) => { try { if (log) log.appendLine(`${new Date().toISOString()} ${m}`); } catch (_) { /* no log */ } };
@@ -596,6 +596,14 @@ function start(context, log, opts = {}) {
     return chatHandles.get(sourceId) || chatHandles.get(local(sourceId)) || null;
   };
 
+  /* What the chat pages hand Show Status: their backend's engines, { engine(id), started() } (src/engine-status.js). */
+  const statusParts = new Set();
+  const offerStatus = (part) => {
+    if (!part || typeof part !== 'object' || typeof part.engine !== 'function') return Object.freeze({ dispose() {} });
+    statusParts.add(part);
+    return Object.freeze({ dispose: () => { statusParts.delete(part); } });
+  };
+
   const agentPlus = Object.freeze({
     family: FAMILY,
     version: core.version,
@@ -632,6 +640,16 @@ function start(context, log, opts = {}) {
     chatPages: chatPagesOf,
     /* Agent Plus's own chat pages offer their part here; returns { dispose }. */
     offerChatPages: offerChat,
+    /* Agent Plus's own chat pages hand Show Status their engines here; returns { dispose }. */
+    offerStatus,
+    /* For Agent Plus's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
+       session list, as its row menu does. Resolves to a frozen array of the session ids marked; never rejects. */
+    async markUnread(sourceId, sessionIds) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((x) => typeof x === 'string' && x).slice(0, ARCHIVE_MAX);
+      if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.markUnreadFor !== 'function') return Object.freeze([]);
+      try { return Object.freeze((await views.sessionList.markUnreadFor(id, ids)).slice()); } catch (e) { say(`mark unread: ${(e && e.message) || e}`); return Object.freeze([]); }
+    },
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(local(sourceId), sessionId, kind, text, details),
     /* With 'planPathOf'. */
@@ -709,7 +727,10 @@ function start(context, log, opts = {}) {
   });
 
   /* ── Commands ── */
-  const status = () => {
+  /* The core's lines are written at once; the chat pages' engines answer after them (src/engine-status.js), each
+     within `opts.statusWaitMs`, and their lines follow when they come. Resolves to all the lines. */
+  const statusWait = Number.isFinite(opts.statusWaitMs) ? opts.statusWaitMs : undefined;
+  const status = async () => {
     const lines = [
       `Agent Plus ${core.version}: protocol ${core.protocol}, accepts ${core.accepts.join(', ')}`,
       `Workspace trusted: ${host.trusted() ? 'yes' : 'no (Restricted Mode: read only)'}`,
@@ -717,13 +738,23 @@ function start(context, log, opts = {}) {
       ...(choice ? choice.statusLines() : []),
       ...(views ? views.commands.statusLines() : ['The views are not built: nothing here uses this extension.']),
     ];
-    if (log) { for (const l of lines) log.appendLine(l); try { log.show(true); } catch (_) { /* no panel */ } }
+    const write = (list) => { if (log) { for (const l of list) log.appendLine(l); try { log.show(true); } catch (_) { /* no panel */ } } };
+    write(lines);
+    const engineStatus = require('./engine-status');
+    for (const part of [...statusParts]) {
+      let more = [];
+      try { more = await engineStatus.engineLines(part, { waitMs: statusWait }); } catch (e) { more = [`The chat pages' engines gave no status: ${(e && e.message) || e}`]; }
+      write(more);
+      lines.push(...more);
+    }
     return lines;
   };
   const run = (name, args) => {
     if (name === 'showStatus') return status();
     if (name === 'restoreWebviewRequestLimit') return limit ? limit.putBack() : undefined;
     if (name === 'chooseTokenMode') return choice ? choice.choose() : undefined;
+    /* The Settings editor showing this extension's settings, the chat pages' among them. */
+    if (name === 'openSettings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${PACKAGE.publisher}.${PACKAGE.name}`);
     const fn = views && views.commands[name];
     return typeof fn === 'function' ? fn(...args) : undefined;
   };
@@ -750,6 +781,7 @@ function start(context, log, opts = {}) {
     stewardChanges.dispose();
     dueChanges.dispose();
     tempChanges.dispose();
+    statusParts.clear();
   } });
   host.api = agentPlus;
   host.views = () => views;

@@ -42,6 +42,15 @@ test('wake-ups and detached-command notices follow the token mode, and in Custom
   assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom', [KEYS.detachedEndNotices]: false }))), [true, false]);
 });
 
+test('each is the token mode\'s switch for its feature on these pages, and a setting in package.json', () => {
+  const props = require('../../../package.json').contributes.configuration.properties;
+  for (const [id, key] of Object.entries(KEYS)) {
+    const s = tokenMode.switchOf(key);
+    assert.deepEqual(s && [s.feature, s.extension, s.default], [id, 'xnervwang.agent-plus', true], key);
+    assert.deepEqual([(props[key] || {}).type, (props[key] || {}).default], ['boolean', true], key);
+  }
+});
+
 test('in Restricted Mode neither starts a turn', () => {
   assert.deepEqual(pair(codexSettings(make({}, false))), [false, false]);
   assert.deepEqual(pair(codexSettings(make({ 'agentPlus.tokenMode': 'custom' }, false))), [false, false]);

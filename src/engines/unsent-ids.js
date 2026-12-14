@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../files');
 
 const FILE = 'unsent.json';
 const MAX = 200;
@@ -40,9 +41,7 @@ function createUnsentIds({ dir = '', now = Date.now, log = () => {} } = {}) {
     if (!file) return;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      const part = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(part, JSON.stringify(Object.fromEntries(entries)));
-      fs.renameSync(part, file);
+      writeAtomic(file, JSON.stringify(Object.fromEntries(entries)));
     } catch (e) { log(`the conversations without a message could not be kept: ${e.message}`); }
   };
   return {

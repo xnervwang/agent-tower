@@ -8,7 +8,7 @@
  * its listed rows, through the backend's normalisation (chat/src/host/backend.js normInfo): a goal as a badge with
  * Pause, Resume and Clear Goal, the places it is open elsewhere, sub-agents and background runs, other worktrees, the
  * agent's own unread mark; and what the source hands the engine back: read marks, the import of Codex's own list, what
- * a deletion removes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Plus, the
+ * a deletion removes, with the plan files it then deletes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Plus, the
  * engine module and the session manager.
  */
 const fs = require('fs');
@@ -106,8 +106,11 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     send: () => {},
     onDidChange: () => ({ dispose() {} }),
   };
+  const home = tmp('codex-rows-home');
+  /* Codex Plus's plan folder: the switch record leaves Codex to it. */
+  const planDir = path.join(home, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus');
   const all = registerAll({ vscode, core, backend, manager, open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '',
-    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home: tmp('codex-rows-home'), switchRecord: { read: () => 'legacy' } });
+    folders: () => ['/w'], installed: () => false, log: () => {}, env: {}, home, switchRecord: { read: () => 'legacy' } });
   const codex = registered.find((s) => s.id === 'codex');
   const claude = registered.find((s) => s.id === 'claude-code');
 
@@ -202,16 +205,28 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([asked.filter((a) => a[0] === 'markSeen'), imported.archived], [[['markSeen', [HELD], true], ['markSeen', [PAUSED], false]], [{ sessionId: DONE, at: 0 }]],
     'read and unread marks go to Codex for its own conversations only, and the import is Codex\'s own');
   const said = typeof codex.describeDeletion === 'function' ? await codex.describeDeletion([HELD, CC]) : null;
-  eq([said, asked.filter((a) => a[0] === 'describeDeletion')], [[{ sessionId: HELD, what: 'Codex\'s record of it (1.5 KB)' }], [['describeDeletion', [HELD], {}]]],
-    'the delete confirmation says what Codex removes, asked without a plan folder, since deleting here leaves the plan and wake-up files');
+  eq([said, asked.filter((a) => a[0] === 'describeDeletion')], [[{ sessionId: HELD, what: 'Codex\'s record of it (1.5 KB)' }], [['describeDeletion', [HELD], { planDir }]]],
+    'the delete confirmation says what Codex removes, asked with the plan folder the source reads, so that it lists the plan and wake-up there');
 
   /* ── deleting one another process holds ── */
+  fs.mkdirSync(planDir, { recursive: true });
+  const sides = ['.json', '.wakeup', '.woke', '.model.json', '.title.json'];
+  for (const id of [PAUSED, DONE, ACTIVE]) for (const s of sides) fs.writeFileSync(path.join(planDir, `${id}${s}`), '{}');
   deleteError = Object.assign(new EngineError('elsewhere', 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.'),
     { engine: 'codex', retryable: true });
   eq((await codex.runSessionAction('delete', [PAUSED], {})).results[0],
     { sessionId: PAUSED, outcome: 'refused', reason: 'Not deleted: it is still held by Agent Plus in another window, which lets go within about a minute. Try again then.' },
     'a delete the engine refuses because another process holds the conversation is refused, not failed');
+  eq(sides.filter((s) => !fs.existsSync(path.join(planDir, `${PAUSED}${s}`))), [], 'and its plan and wake-up stay');
   deleteError = null;
+
+  /* ── deleting one removes its plan and wake-up ── */
+  asked.length = 0;
+  eq([(await codex.runSessionAction('delete', [DONE], {})).results[0], asked.filter((a) => a[0] === 'deleteSession')],
+    [{ sessionId: DONE, outcome: 'done', reason: '' }, [['deleteSession', DONE]]], 'a delete goes to Codex');
+  eq([sides.filter((s) => fs.existsSync(path.join(planDir, `${DONE}${s}`))), sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], []],
+    'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, and another conversation\'s are left');
+  eq((await claude.runSessionAction('delete', [CC], {})).results[0].outcome, 'done', 'a Claude Code conversation is deleted as before');
 
   /* ── the engine's change notices ── */
   let fired = 0;
@@ -219,6 +234,57 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   for (const fn of sessionsFired) fn({ sessionId: HELD, released: true });
   eq(fired, 1, 'a conversation let go of elsewhere has the list read again, so that its row is no longer drawn as open there');
   d.dispose();
+
+  /* ── the row above the list while Codex's program is not found ── */
+  {
+    let program = '';
+    const plain = [{ name: 'Codex', program: '', args: [], env: {} }];
+    let channels = plain;
+    let engines = [{ id: 'codex', label: 'Codex', channels: () => channels, program: async () => program }, { id: 'claude', label: 'Claude Code', channels: () => [], program: async () => '' }];
+    let used = false;
+    const usedFns = new Set();
+    const lists = [];
+    const stub = { listSessions: async () => { lists.push(1); return []; }, onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => '', engine: () => null,
+      engines: () => engines };
+    const regs = [];
+    const two = registerAll({ vscode, core: { registerSource: (s) => { regs.push(s); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
+      open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], installed: () => false, log: () => {}, env: {},
+      home: tmp('codex-notice-home'), switchRecord: { read: () => 'legacy' }, missingNoted: (engine) => engine !== 'codex' || used,
+      onDidChangeMissingNoted: (fn) => { usedFns.add(fn); return { dispose: () => usedFns.delete(fn) }; } });
+    const cx = regs.find((s) => s.id === 'codex');
+    const cc = regs.find((s) => s.id === 'claude-code');
+    eq([cx.features.includes('sessionsNotice'), cc.features.includes('sessionsNotice'), typeof cc.sessionsNotice], [true, false, 'undefined'],
+      'the Codex source has a row above the list for its program; the Claude Code source none');
+    let told = 0;
+    cx.onDidChangeSessionsNotice(() => told++);
+    eq([cx.sessionsNotice(), lists.length], [null, 0], 'nothing is looked for before the list is read');
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 0], 'while no Codex conversation has been started or opened here, a missing Codex is not said');
+    used = true;
+    for (const fn of [...usedFns]) fn();
+    await new Promise((r) => setImmediate(r));
+    const want = {
+      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentPlus.chat.codex.channels.',
+      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: ['openai.chatgpt'] },
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentPlus.chat.codex.channels'] }],
+    };
+    eq([cx.sessionsNotice(), told], [want, 1],
+      'once one has been, the list says Codex was not found and how to install it, with buttons for Codex\'s extension and the channels setting');
+    channels = [{ name: 'Work', program: '/opt/codex/bin/codex', args: [], env: {} }];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 2], 'a channel that names a program has no such row');
+    channels = plain;
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice() && cx.sessionsNotice().text, told], [want.text, 3], 'it comes back with the next list');
+    program = '/usr/local/bin/codex';
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 4], 'and goes once Codex is found on PATH or in Codex\'s extension');
+    program = '';
+    engines = [];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told], [null, 4], 'without the Codex engine nothing is known of its program, and nothing is said');
+    two.dispose();
+  }
 
   /* ── the commands in the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
