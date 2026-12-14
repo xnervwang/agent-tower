@@ -7,11 +7,14 @@
  * Two things a Codex conversation shows as Codex's own panel shows them (src/engines/codex/native.js and mapper.js):
  * a request Codex routes to another model is one row, the warning Codex sends with it in its own fixed words not a
  * second one, whatever model the row names; and a sub-agent is named from its agent path as that panel names it, the
- * last part of the path that is not the root, with dashes and underscores as spaces and a capital first letter.
+ * last part of the path that is not the root, with dashes and underscores as spaces and a capital first letter; and a
+ * goal begun with the message "/goal <objective>" in a new conversation, which Codex's panel sends before it sets the
+ * goal, is that one message of the user's, not that message and the objective again.
  */
+const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, bad, root }) => {
+module.exports = async ({ eq, bad, root, tmp }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const mapper = require(path.join(dir, 'mapper.js'));
   const native = require(path.join(dir, 'native.js'));
@@ -46,5 +49,33 @@ module.exports = async ({ eq, bad, root }) => {
       { type: 'subAgentActivity', id: 'v2', agentThreadId: 'k1', agentPath: '/root/verify_october_totals', kind: 'completed' }] }] });
     eq(played.filter((e) => e.type === 'subagent').map((e) => [e.childId, e.title, e.status]), [['k1', 'Verify october totals', 'done']],
       'and so does a replayed one');
+  });
+
+  await section('a goal begun with its /goal message', async () => {
+    const { createEngine } = require(path.join(dir, 'index.js'));
+    const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+    const extra = path.join(root, 'test', 'fake-codex', 'goals.js');
+    const goalsFile = path.join(tmp('codex-recheck-tail-goals'), 'goals.json');
+    fs.writeFileSync(goalsFile, '{}');
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_GOALS: goalsFile } }],
+      env: process.env, pendingCheckMs: 600000 });
+    try {
+      const conv = await engine.createSession('/w');
+      const evs = [];
+      conv.on((ev) => evs.push(ev));
+      await conv.send('/goal Keep the import tests green');
+      await engine.setGoal(conv.id, { objective: 'Keep the import tests green', status: 'active' });
+      eq(evs.filter((e) => e.type === 'userMessage').map((e) => e.text), ['/goal Keep the import tests green'],
+        'a goal set right after the message "/goal <objective>" that begins it is that one message of the user\'s, not that message and then the objective as a second');
+      conv.dispose();
+      const other = await engine.createSession('/w');
+      const more = [];
+      other.on((ev) => more.push(ev));
+      await other.send('Look at the tests first.');
+      await engine.setGoal(other.id, { objective: 'Keep the import tests green', status: 'active' });
+      eq(more.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.goal === true]), [['Look at the tests first.', false], ['Keep the import tests green', true]],
+        'after any other message the objective is still the user\'s message marked as a goal');
+      other.dispose();
+    } finally { await engine.dispose(); }
   });
 };

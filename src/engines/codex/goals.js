@@ -36,7 +36,9 @@
  * A goal the user sets here with words of its own (setGoal with an objective, active after it) has Codex start a turn
  * with no message in it. So the open conversation gets the objective as a userMessage { goal: true } when the change is
  * made, before that turn, as Codex's panel shows the objective as a message of the user's marked "Sent as goal" and then
- * the turns toward it. Codex does not record it, so a replay has the turn without it.
+ * the turns toward it. Codex does not record it, so a replay has the turn without it. In a new conversation Codex's
+ * panel first sends the message "/goal <objective>" and then sets the goal: that message already is the user's, so the
+ * objective is not given again.
  *
  * Codex keeps a goal that spent its token budget stopped: asked to make it active, it answers with the goal still
  * budgetLimited and starts no turn. So such a goal offers no Resume, and resumeGoal() on one is refused. Codex's panel
@@ -118,7 +120,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* An Achievement as a conversation gives it. */
 const publicOf = (a) => ({ objective: a.objective, tokensUsed: a.tokensUsed, tokenBudget: a.tokenBudget, timeUsedSeconds: a.timeUsedSeconds, at: a.at, turnId: a.turnId });
 
+/* The message that begins a new conversation's goal in Codex's panel: "/goal <objective>". */
+const GOAL_MESSAGE = /^\/goal\s+([\s\S]+)$/i;
+
 function create(api) {
+  /* Each open conversation's latest user message, by id. */
+  const lastSaid = new Map();
   const { ctx, log } = api;
   const freshMs = Number.isFinite(ctx.goalFreshMs) ? ctx.goalFreshMs : FRESH_MS;
   /* id -> { goal, readAt, updatedAt, version }: the goal last known, when, and the listed thread's updatedAt then.
@@ -270,7 +277,10 @@ function create(api) {
     const goal = goalFrom(r && r.goal);
     noteAndTell(String(id), goal);
     const conv = params.objective !== undefined && params.objective.trim() && goal && goal.status === 'active' ? api.open.get(String(id)) : null;
-    if (conv && typeof conv._emit === 'function') conv._emit({ type: 'userMessage', text: params.objective, at: Date.now(), goal: true });
+    const begun = conv && GOAL_MESSAGE.exec(lastSaid.get(String(id)) || '');
+    if (conv && typeof conv._emit === 'function' && !(begun && begun[1].trim() === params.objective.trim())) {
+      conv._emit({ type: 'userMessage', text: params.objective, at: Date.now(), goal: true });
+    }
     if (wish.status === 'active' && goal && goal.status === 'budgetLimited') {
       throw new EngineError('unsupported', `Not ${done === 'changed' ? 'made active' : done}: its goal has spent its token budget, and Codex keeps it stopped. Clear it and set a new goal.`);
     }
@@ -297,6 +307,7 @@ function create(api) {
     engine,
     conversation(conv) {
       const id = conv.id;
+      if (typeof conv.on === 'function') conv.on((ev) => { if (ev && ev.type === 'userMessage') lastSaid.set(String(id), String(ev.text || '')); });
       let l = listeners.get(id);
       if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }
       l.fns.add((goal) => {
