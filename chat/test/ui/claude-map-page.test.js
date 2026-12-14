@@ -85,6 +85,11 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
   assert.match(PAGE, /copyButton\(`claude attach \$\{s\.id\}`\), copyButton\(`claude logs \$\{s\.id\}`\)/, 'a session\'s card gives the commands that reach it');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: copy\.dataset\.copy \|\| '' \}\);/);
   assert.match(PAGE, /if \(e\.ended\) \{[\s\S]{0,400}foldCard\('subagent'[\s\S]{0,120}String\(e\.summary \|\| ''\)\);/, 'a subagent that ended opens to its report');
+  assert.match(PAGE, /for \(const meta of bgList\.querySelectorAll\('\.map-meta\[data-ticked\]'\)\) if \(typeof meta\.parts === 'function'\) metaParts\(meta, meta\.parts\(\)\);/,
+    'the times on a session\'s, a scheduled prompt\'s and a sub-agent\'s card are written again while the map is open');
+  assert.match(PAGE, /\(\) => C\.sessionMeta\(s, ago\)/);
+  assert.match(PAGE, /\(\) => C\.scheduledMeta\(x, ago\)/);
+  assert.match(PAGE, /return e\.dot === 'stopped' \? c : withStop\(c, e\);/, 'a Codex sub-agent that has stopped has no Stop button');
   assert.match(CSS, /\.map-dot\.dot-failed \{\n\s+background: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.map-cmd \{[^}]*font-family: var\(--mono\);/);
 });

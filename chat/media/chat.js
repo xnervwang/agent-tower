@@ -4424,7 +4424,10 @@
     const c = meta.closest('.map-card');
     if (c) c.title = [c.dataset.note, meta.textContent].filter(Boolean).join('\n');
   }
-  function tickMap() { for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta); }
+  function tickMap() {
+    for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
+    for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (typeof meta.parts === 'function') metaParts(meta, meta.parts());
+  }
 
   /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
      `meta` goes under the title; `tag` is the card's element, a div unless given. */
@@ -4495,26 +4498,37 @@
     const title = cutTo(e.title || 'Subagent', CMD_SHOWN);
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
     if (e.ended) {
-      const parts = [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''];
-      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts.filter(Boolean), e.key, String(e.summary || ''));
+      const parts = () => [SUB_ENDED[e.status] || 'finished', e.endMs > 0 ? `${ago(e.endMs) === 'now' ? 'just now' : `${ago(e.endMs)} ago`}` : ''].filter(Boolean);
+      const d = foldCard('subagent', e.status === 'failed' ? 'failed' : 'idle', title, parts, e.key, String(e.summary || ''));
       const card = d.querySelector('.map-card');
       card.title = [SUB_REPORT_NOTE, card.title].filter(Boolean).join('\n');
       return d;
     }
     const row = rowOf(e);
-    const meta = e.lastActiveMs > 0 ? (() => { const m = el('span', 'map-meta'); metaParts(m, [C.activeText(e.lastActiveMs, ago)]); return m; })() : timedMeta([], e.startMs);
+    const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
     const c = mapCard('subagent', e.dot || 'working', title, meta, row ? 'Click to show it in the conversation.' : '');
     if (row) c.dataset.item = row;
-    return withStop(c, e);
+    /* A Codex sub-agent that has stopped has nothing to stop. */
+    return e.dot === 'stopped' ? c : withStop(c, e);
+  }
+  /* A card's second line made by `parts()`, which tickMap() calls again as the times in it grow. */
+  function tickedMeta(parts) {
+    const meta = el('span', 'map-meta');
+    meta.parts = parts;
+    meta.dataset.ticked = '1';
+    metaParts(meta, parts());
+    return meta;
   }
   /* A card that opens to show `body` under it, a text whole or the nodes given: the card is the summary of a details
-     element, whose key keeps it open across redraws. */
+     element, whose key keeps it open across redraws. `parts` is the second line's parts, or a function that makes them
+     again at each tick. */
   function foldCard(kind, dot, title, parts, key, body) {
     const d = el('details', 'map-fold');
     d.dataset.key = key;
     if (unfolded.has(key)) d.open = true;
-    const meta = el('span', 'map-meta');
-    metaParts(meta, parts);
+    let meta;
+    if (typeof parts === 'function') meta = tickedMeta(parts);
+    else { meta = el('span', 'map-meta'); metaParts(meta, parts); }
     const c = mapCard(kind, dot, title, meta, '', 'summary');
     c.querySelector('.map-line').append(el('span', 'map-more', '▸'));
     if (Array.isArray(body)) {
@@ -4561,13 +4575,13 @@
     const cmds = el('div', 'map-acts');
     cmds.append(copyButton(`claude attach ${s.id}`), copyButton(`claude logs ${s.id}`));
     body.push(cmds);
-    const d = foldCard('session', C.sessionDot(s), cutTo(String(s.title || '') || s.id, CMD_SHOWN), C.sessionMeta(s, ago), s.key, body);
+    const d = foldCard('session', C.sessionDot(s), cutTo(String(s.title || '') || s.id, CMD_SHOWN), () => C.sessionMeta(s, ago), s.key, body);
     return s.ended ? d : withStop(d, s);
   }
   /* A prompt the conversation scheduled: orange while it will be delivered, grey with the reason when it will not. */
   function scheduledItem(x) {
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
-    const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', C.scheduledMeta(x, ago), x.key,
+    const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
       String(x.prompt || ''));
     const card = d.querySelector('.map-card');
     card.title = [x.armed ? '' : x.durable ? 'Will not be delivered: no Claude Code runs in this project to deliver it.'
