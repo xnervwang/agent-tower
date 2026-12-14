@@ -51,6 +51,8 @@ const COPIED = Object.freeze([
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
   'chat/media/codex-settings.js',
+  /* The work plan's share of a Claude Code conversation's context, which the host loads beside the Claude engine. */
+  'chat/src/claude-workplan/injections.js',
 ]);
 const MANIFEST = 'MANIFEST.json';
 
