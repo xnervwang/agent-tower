@@ -141,7 +141,7 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
   assert.equal(engines.start(), true, 'once');
   assert.equal(sources.length, 5);
-  /* And the OpenCode source, for Agent Tower's own tests' stand-in of OpenCode Agent Plus. */
+  /* And the OpenCode source, for the stand-in OpenCode source of Agent Tower's own tests. */
   const own = api.test.openCodeSource;
   assert.equal(own.dispose(), true);
   assert.deepStrictEqual(gone.slice(2), [sources[0].id], 'disposing gives up the OpenCode id');
