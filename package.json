@@ -1845,16 +1845,16 @@
     ],
     "languages": [
       {
-        "id": "codex-rules",
+        "id": "agentTower.codexRules",
         "aliases": ["Codex Rules"],
-        "filenamePatterns": ["**/rules/*.rules"],
+        "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "codex-rules",
-        "scopeName": "source.codex-rules",
+        "language": "agentTower.codexRules",
+        "scopeName": "source.agentTower.codexRules",
         "path": "./chat/syntaxes/codex-rules.tmLanguage.json"
       }
     ]

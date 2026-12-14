@@ -351,8 +351,9 @@ function createCodexCmds(deps) {
 
   return {
     /*
-     * A Codex page's part: `composer` is its codex-composer part (or null); the result takes the page's messages for
-     * both. `panel` is the page's panel, the sidebar's when panel.inSidebar is true; `post(msg)` sends to the page.
+     * A Codex page's part: `composer` is its codex-composer part (or null), whose onMessage and dispose then take this
+     * part's messages first and let it go with the page; the composer part is returned, else this part on its own.
+     * `panel` is the page's panel, the sidebar's when panel.inSidebar is true; `post(msg)` sends to the page.
      */
     page(composer, { panel = null, post = () => {} } = {}) {
       const me = { post };
@@ -367,20 +368,24 @@ function createCodexCmds(deps) {
       if (panel && typeof panel.onDidChangeViewState === 'function') {
         try { viewSub = panel.onDidChangeViewState(() => { if (!panel.active) focus(false); }); } catch (_) { viewSub = null; }
       }
+      const inner = composer ? { onMessage: composer.onMessage, dispose: composer.dispose } : null;
       const own = {
         onMessage(msg) {
           if (msg && msg.type === 'codexCmdsReady') { tellEnter(me); return true; }
           if (msg && msg.type === 'codexComposerFocus') { focus(msg.on === true); return true; }
-          return composer ? composer.onMessage(msg) : false;
+          return inner && typeof inner.onMessage === 'function' ? inner.onMessage(msg) : false;
         },
         dispose() {
           pages.delete(me);
           focus(false);
           if (viewSub) { try { viewSub.dispose(); } catch (_) { /* gone */ } }
-          if (composer && typeof composer.dispose === 'function') composer.dispose();
+          if (inner && typeof inner.dispose === 'function') inner.dispose();
         },
       };
-      return composer ? { ...composer, ...own } : own;
+      if (!composer) return own;
+      composer.onMessage = own.onMessage;
+      composer.dispose = own.dispose;
+      return composer;
     },
     startInSidebar,
     codexWanted,

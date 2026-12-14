@@ -714,8 +714,10 @@ function start(context, log, gate, channel, core) {
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
-    const cxComposer = conv.engine === 'codex' ? codexCmds.page(createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
-      onCommands: () => chat.postCommands(), memo }), { panel, post: (m) => chat.post(m) }) : null;
+    const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
+      onCommands: () => chat.postCommands(), memo }) : null;
+    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
+    if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,

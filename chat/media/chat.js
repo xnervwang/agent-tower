@@ -6807,8 +6807,8 @@
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     if (typeof m.now === 'number') skew = m.now - Date.now();
-    if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
+    if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */

@@ -1,6 +1,6 @@
 {
   "name": "Codex Rules",
-  "scopeName": "source.codex-rules",
+  "scopeName": "source.agentTower.codexRules",
   "comment": "Codex's command rules are Starlark, whose syntax is Python's: the grammar is VS Code's own for Python.",
   "patterns": [
     {

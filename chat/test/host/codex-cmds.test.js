@@ -417,6 +417,8 @@ test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key
   const src = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(src, /const CC = AGENT === 'Codex' && window\.CodexCmds \? window\.CodexCmds\.create\(/);
   assert.match(src, /if \(CC && CC\.handles\(m\.type\)\) \{ CC\.onMessage\(m\); return; \}/);
+  /* codex-composer.js takes every message whose type is codex and a capital, codexEnter among them, so this part asks first. */
+  assert.ok(src.indexOf('if (CC && CC.handles(m.type))') < src.indexOf('if (CX && CX.handles(m.type))'), 'the part is asked before the composer part');
   assert.match(src, /ctrlEnter: CC \? CC\.reverseShift\(composerSet\.ctrlEnter\) : composerSet\.ctrlEnter/);
   assert.match(src, /ctrlEnter: CC \? CC\.sendCtrl\(composerSet\.ctrlEnter, input\.value\) : composerSet\.ctrlEnter/);
   assert.match(src, /if \(CC\) CC\.placeholder\(input, sendBtn, mac\);/);
@@ -462,10 +464,10 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.deepEqual(props['agentTower.chat.codex.composerEnterBehavior'].enum, ['enter', 'cmdIfMultiline', 'cmdAlways']);
   assert.deepEqual(props['agentTower.chat.codex.followUpQueueMode'].enum, ['queue', 'steer', 'interrupt']);
 
-  assert.deepEqual(c.languages, [{ id: 'codex-rules', aliases: ['Codex Rules'], filenamePatterns: ['**/rules/*.rules'], configuration: './chat/syntaxes/codex-rules.configuration.json' }]);
-  assert.deepEqual(c.grammars, [{ language: 'codex-rules', scopeName: 'source.codex-rules', path: './chat/syntaxes/codex-rules.tmLanguage.json' }]);
+  assert.deepEqual(c.languages, [{ id: 'agentTower.codexRules', aliases: ['Codex Rules'], extensions: ['.rules'], configuration: './chat/syntaxes/codex-rules.configuration.json' }]);
+  assert.deepEqual(c.grammars, [{ language: 'agentTower.codexRules', scopeName: 'source.agentTower.codexRules', path: './chat/syntaxes/codex-rules.tmLanguage.json' }]);
   const grammar = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.grammars[0].path), 'utf8'));
-  assert.equal(grammar.scopeName, 'source.codex-rules');
+  assert.equal(grammar.scopeName, 'source.agentTower.codexRules');
   assert.deepEqual(grammar.patterns, [{ include: 'source.python' }]);
   const conf = JSON.parse(fs.readFileSync(path.join(ROOT, '..', c.languages[0].configuration), 'utf8'));
   assert.equal(conf.comments.lineComment, '#');
@@ -473,7 +475,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
 
 test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home page, the program found and the missing-program row', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /const cxComposer = conv\.engine === 'codex' \? codexCmds\.page\(createCodexComposer\(/);
+  assert.match(index, /if \(cxComposer\) codexCmds\.page\(cxComposer, \{ panel, post: \(m\) => chat\.post\(m\) \}\);/);
   assert.match(index, /start: \(o\) => codexCmds\.startInSidebar\(\{ text: \(o && o\.text\) \|\| '' \}\)/);
   assert.match(index, /attach: \(webview, o\) => history\.attach\(webview, \{ where: \(\) => 'sidebar', always: !!\(o && o\.always\) \}\)/);
   assert.match(index, /codexFoundNow = found === true; codexCmds\.foundChanged\(\);/);
