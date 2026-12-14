@@ -369,7 +369,8 @@
  *   { kind: 'unavailable', message: string } |
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
- *   { kind: 'notStarted', message: string }
+ *   { kind: 'notStarted', message: string } |
+ *   { kind: 'exited', message: string }
  * )} ProviderError
  */
 
@@ -776,7 +777,7 @@
 
 const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 /* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
 const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);

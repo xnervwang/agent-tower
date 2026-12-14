@@ -538,8 +538,9 @@ const ERROR_LABELS = {
   unavailable: 'Model unavailable',
   aborted: 'Stopped',
 };
-/* 'stuck' and 'notStarted' (the agent's program could not be started, or quit before it was ready) have no label:
-   their messages say what happened and what to change, and the model is not at fault. */
+/* 'stuck', 'notStarted' (the agent's program could not be started, or quit before it was ready) and 'exited' (the
+   program quit while a turn ran) have no label: their messages say what happened and what to change, and the model is
+   not at fault. */
 
 function errorText(error) {
   if (!error) return 'The turn failed.';

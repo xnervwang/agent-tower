@@ -88,7 +88,8 @@
  *   { kind: 'unavailable', message: string } |
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
- *   { kind: 'notStarted', message: string }
+ *   { kind: 'notStarted', message: string } |
+ *   { kind: 'exited', message: string }
  * )} ProviderError
  */
 
@@ -253,7 +254,7 @@
  */
 
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 module.exports = { STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS };
