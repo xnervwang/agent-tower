@@ -323,6 +323,8 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
   assert.match(rule(CSS, '.cx-mp-reset'), /width: 32px;\s*height: 32px;/);
   assert.match(rule(CSS, '.cx-mp-reset-in'), /width: 26px;\s*height: 26px;\s*border-radius: 7px;/);
   assert.match(rule(CSS, '\n.cx-mp-slide'), /padding: 6px 8px;/);
+  assert.match(rule(CSS, '.cx-mp-slide .cx-effort-track:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track:focus .home-effort-stop.current'),
+    /outline: 2px solid var\(--vscode-focusBorder\);\s*outline-offset: 0;/, 'the knob\'s ring while the slider has the focus');
   assert.match(rule(CSS, '\n.cx-mp-list-motion'), /max-height: min\(316px, calc\(var\(--cx-mp-room, 316px\) - 4px\)\);\s*margin: 0 -4px -4px;/);
   assert.match(rule(CSS, '.cx-mp-list'), /padding: 0 4px 4px;\s*overflow-y: auto;/);
   assert.match(rule(CSS, '.cx-mp-heading, .cx-mp-status'), /padding: 4px 8px;\s*font-size: 12px;\s*line-height: 17\.1429px;\s*color: var\(--vscode-descriptionForeground\);/);

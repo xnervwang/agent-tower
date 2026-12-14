@@ -883,6 +883,11 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 .cx-mp-slide > .cx-effort-track, .cx-mp-slide > .home-effort-track {
   margin: 2px 0;
 }
+/* While the slider has the focus, as it has when the box opens, its knob has a 2px ring of the focus colour, as Codex's. */
+.cx-mp-slide .cx-effort-track:focus .cx-effort-stop.current, .cx-mp-slide .home-effort-track:focus .home-effort-stop.current {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 0;
+}
 /* The list: as long as it needs up to 316px (less where the page has no room for that), then it scrolls; the heading
    and each row 12px words with 4px over and under and 8px at the sides, round, the row under the mouse or the keys in
    the list's hover colour; Default's line under its name at 11px in the description colour; the row in use with a
