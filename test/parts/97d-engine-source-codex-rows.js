@@ -327,7 +327,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   {
     const TEMP = '01a20000-0000-7000-8000-0000000d0101', CHILD = '01a20000-0000-7000-8000-0000000d0102', PLAIN = '01a20000-0000-7000-8000-0000000d0103';
     const tempHome = tmp('codex-temp-home');
-    const tempPlans = path.join(tempHome, '.codex', 'plugins', 'data', 'agent-work-plan-codex-plus');
+    const tempPlans = path.join(tempHome, '.codex', 'plugins', 'data', 'agent-work-plan-agent-tower');
     fs.mkdirSync(tempPlans, { recursive: true });
     for (const id of [TEMP, CHILD, PLAIN]) for (const x of ['.json', '.reply.json', '.tz']) fs.writeFileSync(path.join(tempPlans, `${id}${x}`), '{}');
     let supported = true;
