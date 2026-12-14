@@ -33,7 +33,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import data_dir, epoch, read_payload  # noqa: E402
-from proc_alive import alive  # noqa: E402
+from proc_alive import alive, claude_record_elsewhere  # noqa: E402
 import steward_table  # noqa: E402
 
 CLAUDE = steward_table.CLAUDE
@@ -48,7 +48,8 @@ def claude_dir():
 
 def sessions():
     """The records of the running Claude Code sessions: (name, session id, messaging socket, folder), the id in lower
-    case."""
+    case. A record another machine sharing this home folder wrote (its pidDomain) is left out: SendMessage reaches no
+    session there, and its pid cannot be checked here."""
     out = []
     folder = os.path.join(claude_dir(), "sessions")
     try:
@@ -61,7 +62,8 @@ def sessions():
                 rec = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(rec, dict) or not isinstance(rec.get("pid"), int) or not alive(rec["pid"]):
+        if not isinstance(rec, dict) or not isinstance(rec.get("pid"), int) or claude_record_elsewhere(rec.get("pidDomain")) \
+                or not alive(rec["pid"]):
             continue
         sid = str(rec.get("sessionId") or "").lower()
         if steward_table.UUID.match(sid):

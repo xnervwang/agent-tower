@@ -588,9 +588,11 @@ def archived(node):
 def write_atomic(path, text):
     """Atomic write: write a temporary file and rename it into place. Raises on failure.
 
-    The temporary name carries the process id, so two processes writing the same file never collide.
+    The temporary name carries the process id and a random number, so two processes writing the same file never
+    collide, also on two machines that share the folder and can give the same process id. The extension's sweeps know a
+    day-old file of this form as one left behind.
     """
-    tmp = "%s.%d.tmp" % (path, os.getpid())
+    tmp = "%s.%d.%d.tmp" % (path, os.getpid(), int.from_bytes(os.urandom(4), "big"))
     try:
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -654,10 +656,30 @@ ROW_TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plan-row.py
 # Written by the extension beside this file when Python is started by another name here, as on Windows, where the
 # python.org installer provides `py` and `python` but no `python3`.
 LAUNCHER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "launcher.json")
+# What the extension found on each machine that runs this copy of the plugin, one file per machine named by
+# proc_alive.machine_name(): the command a hook runs on its first line, then one word of the launcher per line; empty
+# when that machine has no Python. Several machines sharing a home folder share the plugin, so this is kept per machine
+# rather than in launcher.json.
+PYTHONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pythons")
+
+
+def machine_launcher():
+    """The launcher this machine's file in PYTHONS names, or None when there is none, or it names no Python."""
+    try:
+        import proc_alive
+        with open(os.path.join(PYTHONS, proc_alive.machine_name()), encoding="utf-8") as fh:
+            words = [w for w in fh.read().replace("\r", "").split("\n")[1:] if w]
+    except (ImportError, OSError, ValueError, AttributeError):
+        return None
+    return words or None
 
 
 def launcher():
-    """How Python is started here, as a list of words: from launcher.json, or python3 when that file is absent."""
+    """How Python is started here, as a list of words: from this machine's file in PYTHONS, else from launcher.json,
+    else python3."""
+    words = machine_launcher()
+    if words:
+        return words
     try:
         with open(LAUNCHER, encoding="utf-8") as fh:
             words = json.load(fh).get("row")

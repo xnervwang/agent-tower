@@ -46,7 +46,7 @@ import time
 
 import claude_data
 from plan_path import LOCK_SUFFIX, listed
-from proc_alive import alive
+from proc_alive import alive, here
 import source_ids
 import supervisor_line
 
@@ -402,7 +402,10 @@ def stewards_of(table, sid):
 
 
 def open_windows(directory):
-    """The open windows' entries, as Agent Tower writes them: name, folders and the conversations shown."""
+    """The open windows' entries, as Agent Tower writes them: name, folders and the conversations shown. An entry is
+    open while it was rewritten in the last WINDOW_STALE_SECONDS and, when it is this machine's, its process runs: an
+    entry with the pid domain of another machine sharing this home folder (its "domain") names a pid that cannot be
+    checked here, so its time alone decides."""
     out = []
     folder = os.path.join(directory, WINDOWS_DIR)
     try:
@@ -418,7 +421,8 @@ def open_windows(directory):
                 w = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(w, dict) or not now - w.get("at", 0) < WINDOW_STALE_SECONDS * 1000 or not alive(w.get("pid")):
+        if not isinstance(w, dict) or not now - w.get("at", 0) < WINDOW_STALE_SECONDS * 1000 \
+                or (here(w.get("domain")) and not alive(w.get("pid"))):
             continue
         out.append(w)
     return out

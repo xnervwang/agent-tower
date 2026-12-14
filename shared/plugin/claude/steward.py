@@ -85,7 +85,7 @@ from plan_common import (  # noqa: E402
     COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, side_file,
     utf8_output, write_quietly,
 )
-from proc_alive import alive  # noqa: E402
+from proc_alive import alive, claude_record_elsewhere, here  # noqa: E402
 import agent_states  # noqa: E402
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
@@ -143,7 +143,9 @@ def claude_dir():
 
 
 def states():
-    """session id -> state word, from the records of running claude processes."""
+    """session id -> state word, from the records of running claude processes. A record another machine sharing this
+    home folder wrote (its pidDomain) names a pid that cannot be checked here, so it counts as running, in the state it
+    gives."""
     out = {}
     folder = os.path.join(claude_dir(), "sessions")
     try:
@@ -158,7 +160,7 @@ def states():
             continue
         sid = str(rec.get("sessionId") or "").lower() if isinstance(rec, dict) else ""
         pid = rec.get("pid") if isinstance(rec, dict) else None
-        if not SESSION_NAME.match(sid) or not isinstance(pid, int) or not alive(pid):
+        if not SESSION_NAME.match(sid) or not isinstance(pid, int) or not (claude_record_elsewhere(rec.get("pidDomain")) or alive(pid)):
             continue
         word = STATE_WORDS.get(rec.get("status"), "running")
         # A conversation held by two processes reads as the busier of them.
@@ -169,13 +171,13 @@ def states():
 
 def background(directory):
     """Session ids with background work running, from the set a window wrote; empty when no running window wrote
-    one."""
+    one. A set kept with the pid domain of another machine (its "domain") is not checked here."""
     try:
         with open(os.path.join(directory, WORKING_FILE), encoding="utf-8") as fh:
             d = json.load(fh)
     except (OSError, ValueError):
         return set()
-    if not isinstance(d, dict) or not isinstance(d.get("pid"), int) or not alive(d["pid"]):
+    if not isinstance(d, dict) or not isinstance(d.get("pid"), int) or (here(d.get("domain")) and not alive(d["pid"])):
         return set()
     return {s.lower() for s in listed(d.get("sessions")) if isinstance(s, str) and SESSION_NAME.match(s)}
 
