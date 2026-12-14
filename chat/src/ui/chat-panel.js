@@ -777,6 +777,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <script src="${media('claude-extras.js')}"></script>
 <script src="${media('send-blocked.js')}"></script>
 <script src="${media('resume-failed.js')}"></script>
+<script src="${media('view-state.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>
@@ -785,7 +786,6 @@ ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('agent-own.js')}"></script>
 <script src="${media('codex-turn.js')}"></script>
 <script src="${media('asks.js')}"></script>
-<script src="${media('view-state.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${rows('session-row.js')}"></script>
 <script src="${media('history-list.js')}"></script>
