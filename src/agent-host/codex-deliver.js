@@ -17,13 +17,15 @@
  *   notOpen(engine)     why a Codex conversation the host does not have open takes no message: no window took it, in
  *                       the words a window gives when none takes a message (src/answers.js TAKE_MS); '' for another
  *                       engine's
- *   unstarted(engine, { named, lastUserAt, lastReplyAt }, kept)
+ *   unstarted(engine, { named, lastUserAt, lastReplyAt }, kept, hasThread)
  *                       whether a Codex conversation has had no message yet, so that Codex keeps no thread of it: a new
  *                       tab of Codex's own extension has none until its first message, and a message from another
- *                       conversation does not reach it, as one no window has open does not (notOpen's words). It has no
- *                       title (`named` false; not known counts as named), no message or reply time, and `kept()` says
- *                       nothing of Codex keeping it (a message among its events, or Codex listing it); false for another
- *                       engine's
+ *                       conversation does not reach it, as one no window has open does not (notOpen's words). When the
+ *                       conversation says whether Codex keeps a thread of it (`hasThread` true or false, its
+ *                       hasThread()), that decides. Otherwise it has no title (`named` false; not known counts as named),
+ *                       no message or reply time, and `kept()` says nothing of Codex keeping it (a message among its
+ *                       events, or Codex listing it): a title alone cannot tell, since one whose first message was only
+ *                       an image has none; false for another engine's
  *   unstartedRecord(rec) the same for a conversation the host has open, from its record (host.js), whose events, its
  *                       history first, take the place of the title
  *
@@ -43,8 +45,10 @@ function waiting(engine, conv) {
 
 const notOpen = (engine) => (isCodex(engine) ? NOT_OPEN : '');
 
-function unstarted(engine, c, kept) {
-  if (!isCodex(engine) || !c || c.named !== false || Number(c.lastUserAt) > 0 || Number(c.lastReplyAt) > 0) return false;
+function unstarted(engine, c, kept, hasThread) {
+  if (!isCodex(engine)) return false;
+  if (typeof hasThread === 'boolean') return !hasThread;
+  if (!c || c.named !== false || Number(c.lastUserAt) > 0 || Number(c.lastReplyAt) > 0) return false;
   try { return !(typeof kept === 'function' && kept()); } catch (_) { return false; }
 }
 
