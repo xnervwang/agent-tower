@@ -4,9 +4,7 @@
 
 'use strict';
 /*
- * The Claude Code conversations the session list keeps, kept from Claude Code's transcript cleanup while these chat
- * pages register the Claude Code source themselves (Claude Code Plus, which does this for its own source, is not
- * installed).
+ * The Claude Code conversations the session list keeps, kept from Claude Code's transcript cleanup.
  *
  * Claude Code deletes a transcript not modified for cleanupPeriodDays (src/engines/claude/retention.js). Each pass reads
  * when the session list deletes each conversation of the source (the core's sessionDeletionDue), takes the ids it will

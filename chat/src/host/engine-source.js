@@ -95,10 +95,10 @@ const PROTOCOL = 1;
 const EXTENSION_ID = 'xnervwang.agent-tower';
 /* The agents these pages run besides OpenCode. */
 const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', extension: 'xnervwang.claude-code-plus', planDir: 'agent-work-plan-agent-tower',
+  { engine: 'claude', id: 'claude-code', label: 'Claude Code', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
     logo: { extension: 'anthropic.claude-code', light: 'resources/claude-logo.svg', dark: 'resources/claude-logo.svg' } },
-  { engine: 'codex', id: 'codex', label: 'Codex', extension: 'xnervwang.codex-plus', planDir: 'agent-work-plan-agent-tower',
+  { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'),
     logo: { extension: 'openai.chatgpt', light: 'resources/blossom-black.svg', dark: 'resources/blossom-white.svg' } },
 ]);
