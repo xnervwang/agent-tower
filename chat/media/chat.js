@@ -6032,7 +6032,14 @@
   function rowOf(e) {
     const kind = e.kind === 'subagent' ? 'subagent' : 'shell';
     const b = bgItems.find((x) => x.kind === kind && x.id === e.id);
-    return (b && b.itemId) || '';
+    if ((b && b.itemId) || kind !== 'subagent' || AGENT === 'Codex') return (b && b.itemId) || '';
+    /* A subagent that ended is no longer among the background items; the call that started it, which keeps its steps,
+       still names it in the log. */
+    for (const n of nodes.values()) {
+      const it = n.item;
+      if (it && ((it.kind === 'tool' && it.child && it.child.childId === e.id) || (it.kind === 'subagent' && it.childId === e.id))) return it.id;
+    }
+    return '';
   }
   /* The button that stops entry `e`, worded `label`: greyed out, saying why, where it cannot be stopped from here. One
      worded other than Stop (a subagent's Stop agent) says Stopping… while it stops. */
