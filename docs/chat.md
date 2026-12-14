@@ -250,10 +250,10 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the badge on a supervisor's message: VS Code's display language, `chinese` or `english` |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
 | `agentTower.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
-| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it |
+| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn |
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
-| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode |
+| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
 | `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code conversation and each OpenCode 2 conversation. Applies only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |

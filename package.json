@@ -1485,12 +1485,12 @@
           },
           "default": {},
           "scope": "machine",
-          "markdownDescription": "Environment variables for the OpenCode process the extension starts, such as `{ \"OPENAI_BASE_URL\": \"https://…\" }`. The Bedrock settings below take precedence over the same names. A change restarts OpenCode."
+          "markdownDescription": "Environment variables for the OpenCode process the extension starts, such as `{ \"OPENAI_BASE_URL\": \"https://…\" }`. The Bedrock settings below take precedence over the same names. A change restarts OpenCode once no conversation is running a turn."
         },
         "agentTower.chat.todoList": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode."
+          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn."
         },
         "agentTower.chat.bedrock.profile": {
           "type": "string",
