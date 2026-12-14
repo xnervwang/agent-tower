@@ -5292,6 +5292,25 @@
     planBar.update(summary || null);
   }
 
+  /* ---------- the goal bar ---------- */
+
+  /* A Codex conversation's goal, from the agent map, drawn above the message box as Codex's own panel draws it
+     (media/goal-bar.js); above the plan bar when both show. Clear, Pause and Resume ask the extension as the map's goal
+     card does ('mapAction'); Edit runs the page command /goal, which asks for the objective with the current one filled
+     in. */
+  const GB = window.ChatGoalBar;
+  let goalBar = null;
+  function applyGoal(goal) {
+    if (!GB || typeof GB.create !== 'function') return;
+    if (!goalBar) {
+      if (!goal) return;
+      goalBar = GB.create(document, { now: hostNow, onAction: (action) => api.postMessage({ type: 'mapAction', key: 'goal', action }),
+        onEdit: () => api.postMessage({ type: 'pageCommand', name: 'goal', text: '' }) });
+      dock.insertBefore(goalBar.el, planBar ? planBar.el : menuEl);
+    }
+    goalBar.update(goal || null);
+  }
+
   /* ---------- a history shown while another program has the conversation ---------- */
 
   /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
@@ -5452,6 +5471,7 @@
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));
       for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
       drawMap();
+      applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));
@@ -5459,6 +5479,7 @@
       }
     } else if (m.type === 'mapAction') {
       acting.delete(String(m.key || ''));
+      if (goalBar && m.key === 'goal') goalBar.done();
       if (agentMap) drawMap();
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];

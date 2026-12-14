@@ -92,6 +92,7 @@ A Codex conversation also shows what Codex reports that has no counterpart in th
 | A command still `Running…` after the turn | A command Codex left running; its row gets the output when the command ends |
 | The context ring | Hover over it for the window, where Codex compacts, and this conversation's tokens. Click it to compact the conversation now; it is dimmed while a turn runs. Its outline shows from 15% of the window before the compaction point |
 | The Agent map | Also lists the conversation's wake-up and goal, with Remove, Pause, Resume and Clear, and the `codex exec` runs it started |
+| The goal bar above the message box | The conversation's goal: `Pursuing goal`, `Paused goal`, `Goal stalled`, `Goal limited` or `Goal achieved`, its objective, and the time spent on it, or while a goal with a token budget runs, the tokens used of it. Its buttons clear, pause or resume the goal, and edit it, which asks for the objective with the current one filled in |
 
 With `agentTower.chat.runInBackground` on and only OpenCode conversations on this machine, the background process handles supervisors' requests, sends notices and passes messages even with all windows closed. Otherwise VS Code windows do this. If another conversation messages one that runs tools without asking, the message stays unsent in its message box in a VS Code window that shows it. You decide whether to send it. Without such a window, the message is not delivered. See [Supervisor panel](supervisor.md#supervisors-in-the-background).
 
@@ -171,6 +172,7 @@ In the Command Palette, you see `Agent Tower: ` before each command title, as in
 | --- | --- |
 | **New Conversation** (also the button with the OpenCode mark in an editor's title bar) | Starts a conversation with the agent [Start a conversation](#start-a-conversation) describes |
 | **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation** (also the button with the Codex mark in an editor's title bar, once Codex's program has been found) | Starts a conversation with that agent |
+| **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view) | Starts a conversation with the agent of the one shown: in a new tab from a tab, in the view from the view. An empty view starts the agent **New Conversation** would |
 | **New Conversation in the Sidebar** (also the plus button in the title bar of the Agent Tower Chat view) | Starts a conversation in the [sidebar](#open-a-conversation-in-the-sidebar) with the agent [Start a conversation](#start-a-conversation) describes |
 | **Close the Sidebar's Conversation** (also the close button in the title bar of the Agent Tower Chat view) | Closes the conversation the sidebar shows |
 | **Open Conversation** | [Open a conversation](#open-a-conversation) |

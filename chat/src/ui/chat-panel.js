@@ -550,6 +550,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('page-extras.js')}"></script>
+<script src="${media('goal-bar.js')}"></script>
 ${md}
 ${hl}<script src="${media('kit.js')}"></script>
 <script src="${media('composer.js')}"></script>

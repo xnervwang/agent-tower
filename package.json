@@ -195,6 +195,11 @@
         }
       },
       {
+        "command": "agentTower.chat.newConversationFromPage",
+        "title": "New Conversation with the Agent Shown",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.newConversationInSidebar",
         "title": "New Conversation in the Sidebar",
         "category": "Agent Tower",
@@ -557,6 +562,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.chat.newConversationFromPage",
+          "when": "false"
+        },
         {
           "command": "agentTower.refreshWorkPlan",
           "when": "!agentTower.alone"
@@ -1414,6 +1423,20 @@
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
         "when": "activeCustomEditorId == 'agentTower.chat.chat'"
+      },
+      {
+        "command": "agentTower.chat.newConversationFromPage",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "args": { "where": "tab" },
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.newConversationFromPage",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "args": { "where": "sidebar" },
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
         "command": "agentTower.chat.toggleFocusView",

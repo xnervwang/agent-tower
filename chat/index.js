@@ -1428,6 +1428,15 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex' }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar' }).then((id) => !!id)),
+    /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
+       conversation with the agent of the one shown, in a new tab from a tab and in the sidebar from the sidebar. An empty
+       sidebar starts the agent New Conversation would. */
+    vscode.commands.registerCommand(`${brand.prefix}.newConversationFromPage`, (arg) => {
+      const where = arg && arg.where === 'sidebar' ? 'sidebar' : 'tab';
+      const tab = activeTab();
+      const id = where === 'sidebar' ? sidebar.current() : (ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) : '');
+      return newConversationId({ engine: id ? engineOfId(id) : '', where }).then((made) => !!made);
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     vscode.commands.registerCommand(`${brand.prefix}.openConversation`, (arg) => {
       const id = typeof arg === 'string' ? arg : arg && arg.id;

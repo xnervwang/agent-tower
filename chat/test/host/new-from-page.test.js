@@ -1,0 +1,70 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Through extension.js with the window tests' fake backend: Ctrl+N (Cmd+N) where a chat page has focus starts a new
+ * conversation with the agent of the one shown, as Claude Code's and Codex's own panels do, and its key bindings hold
+ * only where a chat page has focus, so that Ctrl+N elsewhere still opens a new file.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const fake = require('./fake-vscode');
+
+const ROOT = path.join(__dirname, '..', '..');
+const { vscode, control } = fake.create();
+fake.install(vscode);
+process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-'));
+process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
+process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
+/* No agent program is found, so no real Claude Code or Codex runs: the agent tried is the one the status bar names. */
+process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-path-'));
+const extension = require('../../index');
+test.after(() => extension.deactivate());
+
+const memo = new Map();
+const context = {
+  subscriptions: [],
+  secrets: control.secrets,
+  extensionPath: ROOT,
+  extensionUri: vscode.Uri.file(ROOT),
+  globalStorageUri: vscode.Uri.file(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'storage')),
+  globalState: { get: (k, d) => (memo.has(k) ? memo.get(k) : d), update: async (k, v) => { memo.set(k, v); } },
+  extension: { packageJSON: { version: '0.0.1' } },
+};
+const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
+const records = () => { try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json'), 'utf8')).sessions; } catch (_) { return {}; } };
+
+test('Ctrl+N on a chat page starts a conversation with the agent of the one shown; with none shown, the agent New Conversation would start', async () => {
+  extension.activate(context);
+  const agentOf = async (command, arg) => {
+    const from = control.state.progress.length;
+    await control.state.handlers[command](arg);
+    const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
+    const m = /^Starting a new (.+) conversation$/.exec(title);
+    return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
+  };
+  await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
+  const shown = Object.keys(records())[0];
+  assert.ok(shown, 'an OpenCode conversation to show');
+  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
+  control.setTabs([control.chatTab(shown)], 0);
+  assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'tab' }), 'opencode', 'the agent of the tab in front, not the model setting\'s');
+  control.setTabs([control.fileTab('/w/a.txt')], 0);
+  assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'tab' }), 'codex', 'no chat tab in front: as New Conversation');
+  assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'sidebar' }), 'codex', 'an empty sidebar: as New Conversation');
+});
+
+test('the Ctrl+N and Cmd+N bindings hold only where a chat tab or the chat sidebar has focus, and the command stays out of the Command Palette', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+  const keys = pkg.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
+  assert.deepStrictEqual(keys.map((k) => [k.key, k.mac, k.args && k.args.where]), [['ctrl+n', 'cmd+n', 'tab'], ['ctrl+n', 'cmd+n', 'sidebar']]);
+  assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus/);
+  assert.match(keys[1].when, /focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'/);
+  assert.ok(keys.every((k) => /^isWorkspaceTrusted && /.test(k.when)));
+  assert.ok(pkg.contributes.menus.commandPalette.some((m) => m.command === 'agentTower.chat.newConversationFromPage' && m.when === 'false'));
+});
