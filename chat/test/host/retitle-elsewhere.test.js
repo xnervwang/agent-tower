@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createRetitles, transcriptCall, OTHERS_WAIT_MS, HELD, ASKED_MS } = require('../../src/host/retitle');
+const { createRetitles, transcriptCall, held, OTHERS_WAIT_MS, ASKED_MS } = require('../../src/host/retitle');
 const { createTitleRecords } = require('../../src/host/title-record');
 
 const C = 'c1a0d000-1111-4222-8333-444455556666';
@@ -70,7 +70,7 @@ test('another process having it open is answered at once with the reason, from t
   await t.r.take(`${KEY}.json`);
   t.clock.at += OTHERS_WAIT_MS;
   await t.r.take(`${KEY}.json`);
-  assert.deepEqual(t.answer(), { format: 1, key: KEY, outcome: 'refused', reason: 'a Claude Code process has it open in a terminal on pts/3 in ~/proj and would write its old title back',
+  assert.deepEqual(t.answer(), { format: 1, key: KEY, outcome: 'refused', reason: 'Claude Code in a terminal on pts/3 in ~/proj has this conversation open and would write its old title back; rename it once that process has ended',
     title: '', at: t.clock.at });
   assert.equal(t.records.read(C), null, 'and nothing is recorded as its title');
   const plain = setup({ rename: async () => { throw Object.assign(new Error('held'), { code: 'elsewhere' }); } });
@@ -80,7 +80,7 @@ test('another process having it open is answered at once with the reason, from t
   await plain.r.take(`${KEY}.json`);
   plain.clock.at += OTHERS_WAIT_MS;
   await plain.r.take(`${KEY}.json`);
-  assert.equal(plain.answer().reason, HELD, 'an engine that names no place gives the plain wording');
+  assert.equal(plain.answer().reason, held('Claude Code', ''), 'an engine that names no place says another process');
   const failed = setup({ rename: async () => { throw new Error('disk full.'); } });
   failed.bash(command('Parser rewrite'), 10000);
   failed.ask();

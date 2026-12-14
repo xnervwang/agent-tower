@@ -88,8 +88,9 @@ const NOT_ASKED = 'the user typed nothing in this conversation in the 30 minutes
 const OTHERS_WAIT_MS = 2000;
 const TAIL_BYTES = 2 * 1024 * 1024;
 const RAN_RETRIES = Object.freeze([500, 1000, 2000, 3000]);
-/* What the Claude Code engine's refusal to rename a conversation another process has open is answered with. */
-const HELD = 'a Claude Code process has it open and would write its old title back';
+/* The answer when another program has the conversation open, in `where` as its agent names the place. */
+const held = (agent, where) => `${agent} in ${where || 'another process'} has this conversation open and would write its old title back; `
+  + 'rename it once that process has ended';
 
 /* The records at the end of transcript `file`, oldest first; [] when it cannot be read. */
 function tailRecords(file) {
@@ -254,7 +255,7 @@ function createRetitles(deps) {
       /* The engine renames no conversation another process has open, which would write its old title back. */
       if (e && e.code === 'elsewhere') {
         const where = /\bopen in (.+?)(?:;|$)/.exec(String(e.message || ''));
-        return refused(where ? HELD.replace(' has it open', ` has it open in ${where[1]}`) : HELD);
+        return refused(held(spec.agent, where ? where[1].slice(0, 120) : ''));
       }
       return { outcome: 'failed', reason: String((e && e.message) || e).replace(/\.$/, ''), title: '' };
     }
@@ -396,4 +397,4 @@ function createRetitles(deps) {
   };
 }
 
-module.exports = { createRetitles, commandCalls, cleanTitle, transcriptCall, DIR, ASKED_MS, OTHERS_WAIT_MS, HELD };
+module.exports = { createRetitles, commandCalls, cleanTitle, transcriptCall, held, DIR, ASKED_MS, OTHERS_WAIT_MS };
