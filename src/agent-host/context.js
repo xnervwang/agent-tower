@@ -67,6 +67,9 @@ function pack(contexts) {
     if (id === 'codex' && typeof ctx.codexSettings === 'function') {
       try { out[id].codexSettings = ctx.codexSettings() || null; } catch (_) { out[id].codexSettings = null; }
     }
+    if (id === 'claude' && typeof ctx.claudeSettings === 'function') {
+      try { out[id].claudeSettings = ctx.claudeSettings() || null; } catch (_) { out[id].claudeSettings = null; }
+    }
   }
   return out;
 }
@@ -150,10 +153,14 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         for (const id of Object.keys(LABELS)) if (next[id]) packed[id] = { channels: next[id].channels || [], storageDir: String(next[id].storageDir || '') };
         if (next.opencode) openCode = next.opencode.opencode || null;
         if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
+        if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
         return [];
       }
-      /* The Codex settings of the latest configure apply from the next conversation Codex opens. */
+      /* An engine's own settings of the latest configure: what it reads each time, such as whether a wake-up is sent or
+         a notice is given, follows them at once; what a conversation is loaded with, such as Codex's context window,
+         from the next conversation it opens. */
       if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
+      if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
       const moved = [];
       for (const id of Object.keys(packed)) {
         if (!next[id] || same(next[id].channels || [], packed[id].channels)) continue;
@@ -182,6 +189,7 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         if (typeof spawn === 'function') out[id].spawn = spawn;
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
         if (id === 'codex') out[id].codexSettings = () => (packed.codex && packed.codex.codexSettings) || {};
+        if (id === 'claude') out[id].claudeSettings = () => (packed.claude && packed.claude.claudeSettings) || {};
       }
       return out;
     },
