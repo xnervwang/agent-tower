@@ -18,8 +18,15 @@
  *                          placeholder, and Clear goal in the toolbar
  *   the model button       "5.5 High", the model and effort the new conversation runs; its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists), Reset to
- *                          default while the choice is explicit, and a stop per effort
- *   IDE context            the switch every chat page shares (homeIde), with Codex's two-line hover
+ *                          default while the choice is explicit, and a stop per effort; while the model and effort are a
+ *                          pair of Codex's default slider and the choice is not explicit, the pair in one line and a
+ *                          stop per pair of that slider (codex-chrome.js sliderOf)
+ *   IDE context            the switch every chat page shares (homeIde), with Codex's two-line hover; turned on another
+ *                          chat page, it follows at once (homeIdeState)
+ *   a narrow toolbar       as Codex's composer: the approval mode only its icon while the page is no wider than 494px,
+ *                          the model and IDE context only theirs once the row has no room for their words (the
+ *                          page's CSS); the approval mode's hover "Change permissions", the model's "Select model" or,
+ *                          while the choice is explicit, "Select effort", with Ctrl+Shift+M, which opens its box
  *
  * What was picked goes with the message (picks()): the mode, plan mode, goal, model, effort, IDE context, the files
  * picked and those named by an @ still in the text, and the plugins named by an @ still in it.
@@ -33,6 +40,13 @@
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
+  /* The icon each approval mode shows when the toolbar has room for no words, as its menu draws it (codex-chrome.js
+     MODE_ICONS, drawn in the page's own icons). */
+  const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'gear' });
+  /* The hovers of the toolbar's buttons, in Codex's words: the approval mode's, and the model's with its key. */
+  const MODE_HOVER = Object.freeze(['Change permissions']);
+  const MODEL_KEY = 'Ctrl+Shift+M';
+  const modelHover = (explicit) => [explicit ? 'Select effort' : 'Select model', MODEL_KEY];
 
   /* The "+" menu's rows: Add's three, the plugins, then Files. */
   function plusRows({ plan = false, plugins = [] } = {}) {
@@ -88,7 +102,7 @@
     const $ = (id) => document.getElementById(id);
     const CH = chromeOf();
     const CC = composerOf();
-    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, ide: null, plugins: null, found: [], foundFor: null };
+    const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null };
     const form = $('home'), tools = $('homeTools'), gear = $('homeSettings'), chips = $('homeChips'), pop = $('homePop');
     const addBtn = $('homeAdd'), modeBtn = $('homeMode'), goalBtn = $('homeGoal'), modelBtn = $('homeModel'), ideBtn = $('homeIde');
     const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -98,20 +112,32 @@
 
     const modeName = (v) => { const m = ((H.codex && H.codex.modes) || []).find((x) => x.value === v); return m ? CH.approvalWord(m.name) : ''; };
     const modelInfo = () => (H.codex && H.codex.model) || null;
+    /* A toolbar button's icon, shown when the row has no room for its words, then its words. */
+    const iconWords = (btn, iconName, words) => {
+      const ico = svg(iconName);
+      ico.classList.add('home-ico');
+      btn.replaceChildren(ico, node('span', 'home-words', words));
+    };
+    const fitOf = (btn) => btn.closest('.home-fit');
+    const sizeTo = (btn, words) => { const f = fitOf(btn); if (!f) return; f.hidden = btn.hidden; const z = f.querySelector('.home-fit-size'); if (z && z.textContent !== words) z.textContent = words; };
     function paint() {
       const on = !!H.codex;
       gear.hidden = !on; tools.hidden = !on; form.classList.toggle('codex', on);
       if (!on) { box.placeholder = PLACEHOLDER; return; }
-      modeBtn.textContent = modeName(H.mode);
-      modeBtn.hidden = !modeBtn.textContent;
+      const mode = modeName(H.mode);
+      iconWords(modeBtn, MODE_ICONS[H.mode] || 'gear', mode);
+      modeBtn.hidden = !mode;
       modeBtn.classList.toggle('warn', H.mode === 'full-access');
-      modeBtn.setAttribute('aria-label', 'Approval mode: ' + modeBtn.textContent);
+      modeBtn.setAttribute('aria-label', 'Approval mode: ' + mode);
       goalBtn.hidden = !H.goal;
       const label = H.model ? modelLabel(modelInfo(), H.model, H.effort) : '';
       modelBtn.hidden = !label;
-      modelBtn.textContent = label;
+      iconWords(modelBtn, 'gauge', label);
+      sizeTo(modelBtn, label);
       modelBtn.setAttribute('aria-label', label ? `Model: ${label}` : 'Model');
       ideBtn.hidden = H.ide === null;
+      if (!ideBtn.querySelector('.home-words')) iconWords(ideBtn, 'code', 'IDE context');
+      sizeTo(ideBtn, 'IDE context');
       ideBtn.classList.toggle('on', H.ide === true);
       ideBtn.setAttribute('aria-pressed', H.ide ? 'true' : 'false');
       ideBtn.setAttribute('aria-label', H.ide ? 'Turn off IDE context' : 'Turn on IDE context');
@@ -291,15 +317,25 @@
       const models = info.models || [];
       const known = models.find((x) => x.id === H.model) || null;
       const efforts = known && Array.isArray(known.efforts) && known.efforts.length ? known.efforts : H.effort ? [H.effort] : [];
-      const head = node('div', 'home-effort-head');
-      head.append(node('span', 'home-effort-name', CH.effortName(H.effort)));
-      const sub = node('button', 'home-effort-model', `${CH.modelShort(H.model, known)} ›`);
+      const set = CH.defaultSet(models.map((m) => ({ id: m.id, efforts: m.efforts })));
+      const slug = String(H.model || '').replace(/^codex\//, '');
+      /* The choice is explicit when, the first time the box opens, the model and effort are no pair of the set. */
+      if (H.explicit === null && set.length) H.explicit = !set.includes(`${slug}:${H.effort}`);
+      const names = {};
+      for (const m of models) names[String(m.id).replace(/^codex\//, '')] = m.name;
+      const explicit = H.picked || H.explicit === true;
+      const s = CH.sliderOf({ set, names, model: H.model, effort: H.effort, picked: explicit, efforts });
+      /* On Codex's default slider the head is the pair in one line ("5.6 Sol Light ›"), else the effort's name over the
+         model; either opens the list of models. */
+      const head = node('div', `home-effort-head${s.kind === 'default' ? ' home-effort-pair' : ''}`);
+      const sub = node('button', 'home-effort-model');
       sub.type = 'button';
       sub.setAttribute('aria-label', 'Select model');
+      if (s.kind === 'default') sub.append(node('span', 'home-pair-model', CH.shortName(names[slug] || slug)), node('span', 'home-pair-effort', ` ${CH.effortName(H.effort)}`), ' ›');
+      else { head.append(node('span', 'home-effort-name', CH.effortName(H.effort))); sub.textContent = `${CH.modelShort(H.model, known)} ›`; }
       sub.addEventListener('click', () => { listOpen = !listOpen; drawModel(); place(modelBtn, true); });
       head.append(sub);
-      const set = CH.defaultSet(models.map((m) => ({ id: m.id, efforts: m.efforts })));
-      if (CH.resetShown(set, { model: H.model, effort: H.effort, picked: H.picked })) {
+      if (CH.resetShown(set, { model: H.model, effort: H.effort, picked: explicit })) {
         const reset = node('button', 'home-reset');
         reset.type = 'button';
         reset.title = CH.RESET_WORDS;
@@ -311,37 +347,51 @@
           H.model = `codex/${t.model}`;
           H.effort = t.effort;
           H.picked = false;
+          H.explicit = false;
           paint();
           drawModel();
           place(modelBtn, true);
         });
         head.append(reset);
       }
+      const n = s.stops.length || 1;
+      const at = s.at;
       const track = node('div', 'home-effort-track');
       track.setAttribute('role', 'slider');
       track.tabIndex = 0;
-      const at = Math.max(0, efforts.indexOf(H.effort));
       track.setAttribute('aria-valuemin', '1');
-      track.setAttribute('aria-valuemax', String(efforts.length || 1));
+      track.setAttribute('aria-valuemax', String(n));
       track.setAttribute('aria-valuenow', String(at + 1));
-      track.setAttribute('aria-label', `${CH.modelShort(H.model, known)} ${CH.effortName(H.effort)}, ${at + 1} of ${efforts.length || 1}. Use Left and Right arrow keys to adjust power`);
+      const said = s.kind === 'default' ? s.stops[at].name : `${CH.modelShort(H.model, known)} ${CH.effortName(H.effort)}`;
+      track.setAttribute('aria-label', `${said}, ${at + 1} of ${n}. Use Left and Right arrow keys to adjust power`);
       const fill = node('span', 'home-effort-fill');
-      fill.style.width = efforts.length > 1 ? `${(100 * at) / (efforts.length - 1)}%` : '100%';
+      fill.style.width = n > 1 ? `${(100 * at) / (n - 1)}%` : '100%';
       track.append(fill);
-      const pick = (v) => { if (v && v !== H.effort) { H.effort = v; paint(); drawModel(); } };
-      efforts.forEach((v, i) => {
+      /* A stop of the default slider may be another model's: the new conversation then runs that one at that effort. */
+      const pick = (stop) => {
+        if (!stop) return;
+        const model = `codex/${stop.model}`;
+        if (model === H.model && stop.effort === H.effort) return;
+        if (model !== H.model && !models.some((m) => m.id === model)) return;
+        H.model = model;
+        H.effort = stop.effort;
+        paint();
+        drawModel();
+      };
+      s.stops.forEach((v, i) => {
         const b = node('button', `home-effort-stop${i === at ? ' current' : ''}`);
         b.type = 'button';
-        b.dataset.effort = v;
-        b.title = CH.effortName(v);
-        b.style.left = efforts.length > 1 ? `${(100 * i) / (efforts.length - 1)}%` : '50%';
+        b.dataset.effort = v.effort;
+        b.dataset.model = v.model;
+        b.title = v.name;
+        b.style.left = n > 1 ? `${(100 * i) / (n - 1)}%` : '50%';
         b.addEventListener('click', () => pick(v));
         track.append(b);
       });
       track.addEventListener('keydown', (k) => {
         if (k.key !== 'ArrowLeft' && k.key !== 'ArrowRight') return;
         k.preventDefault();
-        pick(efforts[Math.max(0, Math.min(efforts.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
+        pick(s.stops[Math.max(0, Math.min(s.stops.length - 1, at + (k.key === 'ArrowRight' ? 1 : -1)))]);
         const t = pop.querySelector('.home-effort-track');
         if (t) t.focus();
       });
@@ -381,25 +431,41 @@
     goalBtn.addEventListener('click', () => { H.goal = false; paint(); box.focus(); });
     modelBtn.addEventListener('click', openModel);
     ideBtn.addEventListener('click', () => { if (H.ide === null) return; H.ide = !H.ide; paint(); api.postMessage({ type: 'homeIde', on: H.ide }); });
-    /* The IDE context switch's hover, in Codex's words. */
+    /* The hovers of the approval mode, the model and the IDE context switch, in Codex's words. */
     let tipBox = null;
     let tipTimer = 0;
     const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
-    ideBtn.addEventListener('mouseenter', () => {
-      clearTimeout(tipTimer);
-      tipTimer = setTimeout(() => {
-        hideTip();
-        tipBox = node('div', 'home-tip');
-        tipBox.setAttribute('role', 'tooltip');
-        CH.IDE_HOVER.forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
-        document.body.append(tipBox);
-        const a = ideBtn.getBoundingClientRect();
-        tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
-        tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
-      }, 300);
+    const hover = (btn, lines) => {
+      btn.addEventListener('mouseenter', () => {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => {
+          hideTip();
+          if (!btn.isConnected || btn.hidden) return;
+          tipBox = node('div', 'home-tip');
+          tipBox.setAttribute('role', 'tooltip');
+          lines().forEach((w, i) => tipBox.append(node('div', i ? 'home-tip-sub' : 'home-tip-main', w)));
+          document.body.append(tipBox);
+          const a = btn.getBoundingClientRect();
+          tipBox.style.left = Math.max(8, Math.min(a.left, innerWidth - tipBox.offsetWidth - 8)) + 'px';
+          tipBox.style.top = Math.max(8, a.top - tipBox.offsetHeight - 6) + 'px';
+        }, 300);
+      });
+      btn.addEventListener('mouseleave', hideTip);
+      btn.addEventListener('mousedown', hideTip);
+    };
+    hover(modeBtn, () => MODE_HOVER);
+    hover(modelBtn, () => {
+      const info = modelInfo();
+      const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
+      return modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
     });
-    ideBtn.addEventListener('mouseleave', hideTip);
-    ideBtn.addEventListener('mousedown', hideTip);
+    hover(ideBtn, () => CH.IDE_HOVER);
+    /* Ctrl+Shift+M opens the model's box, as on Codex's page. */
+    document.addEventListener('keydown', (e) => {
+      if (!H.codex || modelBtn.hidden || !e.key || e.key.toLowerCase() !== 'm' || !e.shiftKey || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      e.preventDefault();
+      openModel();
+    });
 
     document.addEventListener('mousedown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !(popFor && popFor.contains(e.target)) && e.target !== box) closePop(false); }, true);
     box.addEventListener('input', onInput);
@@ -444,7 +510,7 @@
         const info = modelInfo();
         if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
         H.ide = H.codex && typeof m.ide === 'boolean' ? m.ide : null;
-        if (!H.codex) { closePop(false); H.plan = false; H.goal = false; H.files = []; H.refs = []; H.model = ''; H.effort = ''; H.picked = false; }
+        if (!H.codex) { closePop(false); H.plan = false; H.goal = false; H.files = []; H.refs = []; H.model = ''; H.effort = ''; H.picked = false; H.explicit = null; }
         paint();
         return true;
       }
@@ -484,5 +550,5 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, plusRows, atToken, namedIn, pickModel, modelLabel, picksOf, create };
+  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, plusRows, atToken, namedIn, pickModel, modelLabel, picksOf, create };
 }));

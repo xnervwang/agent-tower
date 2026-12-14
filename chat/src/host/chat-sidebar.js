@@ -83,6 +83,13 @@ const ICONS = Object.freeze({
   file: stroke('M4 1.5h5l3 3v10H4zM9 1.5v3h3'),
   folder: stroke('M1.5 4.5V13h13V5.5H8L6.5 3.5h-5z'),
   reset: stroke('M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3'),
+  /* The toolbar's buttons while only their icons show: the approval modes, the model, IDE context. */
+  person: stroke('M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 14c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5'),
+  shield: stroke('M8 1.8l5 2v4c0 3.2-2.2 5.2-5 6.4-2.8-1.2-5-3.2-5-6.4v-4z'),
+  warning: stroke('M8 2l6.3 11.5H1.7zM8 6.5v3.2M8 11.6v.1'),
+  gear: stroke('M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4'),
+  gauge: stroke('M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.8-3.8M4.2 9.8h.1M8 5.8v.1M11.8 9.8h.1'),
+  code: stroke('M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5'),
 });
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
    Without it the page has no list of conversations, and says how to open one in the view instead. */
@@ -136,7 +143,30 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #home.codex #homeInput { padding-bottom: 4px; }
 #home.codex #homeTools { position: static; flex-wrap: wrap; padding: 0 44px 8px 8px; }
 .home-tools-gap { flex: 1 1 auto; }
-#homeGoal[hidden], #homeModel[hidden], #homeIde[hidden] { display: none; }
+#homeGoal[hidden], #homeModel[hidden], #homeIde[hidden], .home-fit[hidden] { display: none; }
+/* As Codex's composer: the model and IDE context each in a box that keeps the room its words need while the row has it,
+   and gives it up once it has not, when the button shows only its icon (its 1px slot then has none of its own); the
+   approval mode only its icon while the page is no wider than 494px, where Codex's composer footer is 440px. */
+#home.codex #homeTools { flex-wrap: nowrap; }
+.home-tool .home-ico { display: none; }
+.home-ico { width: 16px; justify-content: center; }
+.home-words { white-space: nowrap; }
+.home-fit { position: relative; display: flex; flex-direction: row-reverse; align-items: center; min-width: 26px; flex: 1 1 fit-content; }
+.home-fit.home-fit-natural { flex: 0 1 auto; }
+.home-fit-slot { container: home-fit / inline-size; height: 26px; width: 1px; min-width: 0; flex: 1 1 auto; }
+.home-fit-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
+.home-fit-in > * { pointer-events: auto; flex-shrink: 0; }
+.home-fit-size { visibility: hidden; max-width: 100%; flex-shrink: 0; overflow: hidden; white-space: nowrap; padding: 0 6px; }
+@container home-fit (width < 1px) {
+  .home-tool .home-words { display: none; }
+  .home-tool .home-ico { display: inline-flex; }
+  .home-tool { width: 26px; padding: 0; }
+}
+@media (max-width: 494px) {
+  #homeMode .home-ico { display: inline-flex; }
+  #homeMode .home-words { display: none; }
+  #homeMode { width: 26px; padding: 0; }
+}
 #homeIde.on { color: var(--vscode-textLink-foreground); }
 .home-glyph { flex: 0 0 auto; display: inline-flex; width: 16px; justify-content: center; padding-top: 1px; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
 .home-pop.home-menu { width: calc(100vw - 24px); max-width: 420px; max-height: 60vh; overflow-y: auto; }
@@ -149,6 +179,8 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-effort-head { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
 .home-effort-name { font-weight: 600; }
 .home-effort-model { border: none; background: none; padding: 0; font: inherit; font-size: 0.9em; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.home-effort-pair .home-effort-model { font-size: 1em; color: var(--vscode-foreground); min-height: 20px; }
+.home-pair-effort { color: var(--vscode-descriptionForeground); }
 .home-reset { position: absolute; top: -2px; right: -4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 6px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; }
 .home-reset:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
 .home-effort-track { position: relative; height: 22px; margin: 0 11px; border-radius: 11px; background: var(--vscode-badge-background); }
@@ -162,7 +194,7 @@ p.hint { color: var(--vscode-descriptionForeground); }
 <body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeGoal" class="home-tool" type="button" title="${esc(CLEAR_GOAL)}" aria-label="${esc(CLEAR_GOAL)}" hidden>${ICONS.target}</button><span class="home-tools-gap"></span><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
+<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" title="${esc(ADD)}" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeGoal" class="home-tool" type="button" title="${esc(CLEAR_GOAL)}" aria-label="${esc(CLEAR_GOAL)}" hidden>${ICONS.target}</button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
@@ -451,6 +483,13 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       remember(id);
       if (view) attach(id);
       await showView();
+      return true;
+    },
+    /* Posts `msg` to Codex's home page while the view shows it, as IDE context turned on another chat page
+       ({ type: 'homeIdeState', on }); false when it does not. */
+    tellHomePage(msg) {
+      if (!view || holder || !homeInfo || !msg || typeof msg.type !== 'string') return false;
+      Promise.resolve(view.webview.postMessage(msg)).catch(() => {});
       return true;
     },
     /* Closes the conversation the view holds. False when it holds none. */
