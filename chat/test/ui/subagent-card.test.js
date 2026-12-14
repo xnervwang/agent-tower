@@ -54,7 +54,7 @@ test("an ended subagent's details find the call that started it in the log, for 
   assert.match(rowOf, /if \(\(b && b\.itemId\) \|\| kind !== 'subagent' \|\| AGENT === 'Codex'\) return \(b && b\.itemId\) \|\| '';/, 'a running one by the background items, as before');
   assert.match(rowOf, /\(it\.kind === 'tool' && it\.child && it\.child\.childId === e\.id\) \|\| \(it\.kind === 'subagent' && it\.childId === e\.id\)\)\) return it\.id;/);
   const detail = /function subDetail\(e\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(detail, /const \{ row, item, child \} = subRow\(e\);/, 'its prompt and tool calls come from that call');
+  assert.match(detail, /const \{ item, child \} = subRow\(e\);/, 'its prompt and tool calls come from that call');
   assert.ok(detail.indexOf("if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));") < detail.indexOf("subFold(`${e.key}:prompt`"), 'the report before the prompt');
 });
 
