@@ -25,7 +25,7 @@ sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 # The script's folder on the import path: see inject-work-plan.py.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_path import AGENT, SELF_ENV  # noqa: E402
+from plan_path import AGENT, SELF_ENV, utf8_output  # noqa: E402
 from messaging import describe, request_message  # noqa: E402
 
 USAGE = "usage: message.py list | message.py send --to <source id>:<session id> < message"
@@ -35,6 +35,7 @@ DONE = ("listed", "submitted", "drafted")
 
 
 def main(argv):
+    utf8_output()
     args = argv[1:]
     if not args or args[0] not in ("list", "send"):
         print(USAGE)

@@ -266,7 +266,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     fs.symlinkSync(real, path.join(base, 'link'));
     const inWs = folderTest([path.join(base, 'link', 'ws')]);
     eq([inWs(path.join(real, 'ws', 'sub')), inWs(path.join(real, 'other')), realPath(path.join(base, 'link', 'ws', 'deleted', 'deeper'))],
-      [true, false, path.join(fs.realpathSync(real), 'ws', 'deleted', 'deeper')],
+      /* The native call, as in src/folders.js: on Windows it also spells out a short (8.3) name such as RUNNER~1. */
+      [true, false, path.join(fs.realpathSync.native(real), 'ws', 'deleted', 'deeper')],
       'a folder is placed by its real path, a deleted one through the nearest folder that still exists');
   }
 

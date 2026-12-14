@@ -192,7 +192,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claude_data  # noqa: E402
 from plan_path import SESSION_NAME, listed  # noqa: E402
-from plan_common import epoch, note_suggestion, open_tail, read_title, title_fault, utc_minute  # noqa: E402
+from plan_common import epoch, note_suggestion, open_tail, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 import supervising  # noqa: E402
@@ -787,6 +787,7 @@ def suggest_title(args):
 
 
 def main(argv):
+    utf8_output()
     args = argv[1:]
     said = gone(args)
     if said:

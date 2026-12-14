@@ -33,11 +33,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plan_agent as A  # noqa: E402
 from peeking import peek  # noqa: E402
 import steward_table  # noqa: E402
+from plan_common import utf8_output  # noqa: E402
 
 USAGE = "usage: steward-peek.py <session id> [<plugin data directory>] | --said <session id> [<plugin data directory>]\n"
 
 
 def main(argv):
+    utf8_output()
     caller = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     if len(argv) in (3, 4) and argv[1] == "--said" and steward_table.managed_id(argv[2]):
         print(peek(caller, argv[2], said=True, data=argv[3] if len(argv) > 3 else None))

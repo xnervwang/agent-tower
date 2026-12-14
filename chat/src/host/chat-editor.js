@@ -76,7 +76,12 @@ class ChatEditorProvider {
     this.deps = deps;
     /* Session id -> the tabs that show why it did not open. */
     this.failed = new Map();
+    /* The tab resource -> how many tabs of it this extension host resolved and still has (src/host/orphan-tabs.js). */
+    this.live = new Map();
   }
+
+  /* Whether this extension host resolved a tab of `uri` that is still open. */
+  resolved(uri) { return (this.live.get(String(uri)) || 0) > 0; }
 
   openCustomDocument(uri) { return { uri, dispose() {} }; }
 
@@ -85,7 +90,14 @@ class ChatEditorProvider {
     /* view: a history page from heldPage; released: its onReleased subscription; trying: an attempt to open it
        again; again: another was asked for meanwhile. */
     const tab = { panel, gone: false, view: null, released: null, trying: null, again: false };
-    panel.onDidDispose(() => { tab.gone = true; this.settle(id, tab); });
+    const key = String(document.uri);
+    this.live.set(key, (this.live.get(key) || 0) + 1);
+    panel.onDidDispose(() => {
+      const n = (this.live.get(key) || 0) - 1;
+      if (n > 0) this.live.set(key, n); else this.live.delete(key);
+      tab.gone = true;
+      this.settle(id, tab);
+    });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
        (another window has it, or opening failed): VS Code saves a tab's title for the next window, and without one it names the tab after its

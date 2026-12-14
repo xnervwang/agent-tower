@@ -84,7 +84,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import (  # noqa: E402
     COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, side_file,
-    write_quietly,
+    utf8_output, write_quietly,
 )
 from proc_alive import alive  # noqa: E402
 import agent_states  # noqa: E402
@@ -589,6 +589,7 @@ def own_dir(args):
 
 
 def main(argv=None):
+    utf8_output()
     args = list(sys.argv[1:] if argv is None else argv[1:])
     if "--key" in args:
         i = args.index("--key")

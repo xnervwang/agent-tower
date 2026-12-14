@@ -18,6 +18,8 @@ const JOINED = 'The New conversations switch added these to your list since your
 
 module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here, so the New conversations routing checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('route-plugin'), 'hooks');
@@ -134,7 +136,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
-    return { code, out: out.trim().split('\n'), asked };
+    return { code, out: lf(out).trim().split('\n'), asked };
   };
   {
     const d = world([N1, N2]);

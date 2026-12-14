@@ -117,6 +117,9 @@ print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
 
   /* ── File names and the data directory ── */
   {
+    /* os.path.join puts the system's separator after a folder given with forward slashes, and on Windows
+       os.path.expanduser reads USERPROFILE rather than HOME. */
+    const pyJoin = (...parts) => parts.join(path.sep);
     const got = py(`
 import os, steward_table as t
 names = [t.file_name(k) for k in json.loads(sys.argv[1])]
@@ -124,11 +127,11 @@ os.environ.pop("AGENT_TOWER_SUPERVISORS", None)
 os.environ["AGENT_WORK_PLAN_HOME"] = sys.argv[2]
 mine = t.claude_data_dir()
 del os.environ["AGENT_WORK_PLAN_HOME"]
-os.environ["HOME"] = sys.argv[3]
+os.environ["HOME"] = os.environ["USERPROFILE"] = sys.argv[3]
 print(json.dumps([names, mine, t.claude_data_dir()]))`,
     [JSON.stringify(['codex:abc', OC, LEAD.toUpperCase(), `claude-code:${LEAD}`, 'CODEX:abc', 'no key', '', 'codex:a:b']), '/shared/here', '/home/someone']);
     eq(got, [['codex__abc', 'opencode-plus__ses_SuperVisor01', LEAD, LEAD, '', '', '', ''],
-      path.join('/shared/here', 'supervisors'), path.join('/home/someone', '.agent-work-plan', 'supervisors')],
+      pyJoin('/shared/here', 'supervisors'), pyJoin('/home/someone', '.agent-work-plan', 'supervisors')],
     'file_name() leaves a bare id as it is, in lower case, makes the colon of any other key "__", and gives nothing for what is not a key; '
       + 'claude_data_dir() is supervisors/ of the shared folder, AGENT_WORK_PLAN_HOME or ~/.agent-work-plan');
   }

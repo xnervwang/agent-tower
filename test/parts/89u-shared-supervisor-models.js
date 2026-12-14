@@ -54,9 +54,14 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       ['changeText', record({ change: 'yes' })],
       ['fromText', record({ change: { by: CX, byTitle: 'C', at: 1, from: 'x' } })],
     ];
+    /* The cases go in a file: as an argument they are longer than a command line on Windows may be (32767 characters). */
+    const casesFile = path.join(tmp('models-read-cases'), 'cases.json');
+    fs.writeFileSync(casesFile, JSON.stringify(cases.map(([n, b]) => [n, JSON.parse(JSON.stringify(b))])));
     const got = py(`
 import os, plan_common as C
-plan, cases = sys.argv[1], json.loads(sys.argv[2])
+plan = sys.argv[1]
+with open(sys.argv[2], encoding="utf-8") as fh:
+    cases = json.load(fh)
 out = {}
 for name, body in cases:
     with open(C.side_file(plan, C.MODEL_SUFFIX), "w") as fh:
@@ -70,7 +75,7 @@ out["missing"] = C.read_model(plan)
 out["name"] = os.path.basename(C.side_file(plan, C.MODEL_SUFFIX))
 out["planName"] = bool(C.PLAN_NAME.match(out["name"]))
 out["unique"] = len([v for k, v in vars(C).items() if k.endswith("_SUFFIX")]) == len(set(v for k, v in vars(C).items() if k.endswith("_SUFFIX")))
-print(json.dumps(out))`, [plan, JSON.stringify(cases.map(([n, b]) => [n, JSON.parse(JSON.stringify(b))]))]);
+print(json.dumps(out))`, [plan, casesFile]);
     eq([got.name, got.planName, got.unique], ['ses_Read01.model.json', false, true],
       'the model record sits beside the plan as <session id>.model.json, a suffix of its own that is not taken for a plan');
     eq(got.whole, { format: 1, agent: 'opencode-plus', model: 'bedrock/model-a', label: 'Model A', effort: 'high', writtenAt: 1765555200000,

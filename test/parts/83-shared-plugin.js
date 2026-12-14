@@ -23,6 +23,8 @@ const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   const hooksOf = {};
   for (const agent of AGENTS) {
     const dir = path.join(tmp(`hooks-${agent}`), 'hooks');
@@ -125,7 +127,7 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
       'hook_runner.py']
       .filter((h) => !ONLY[h] || ONLY[h].includes(agent))) {
       const r = run([path.join(hooksOf[agent], hook), '--selftest'], '', { TZ: 'UTC' });
-      if (hook === 'tell-reply-images.py') imageTests[agent] = r.stdout.split('\n');
+      if (hook === 'tell-reply-images.py') imageTests[agent] = lf(r.stdout).split('\n');
       if (r.status === 0 && /all checks pass/.test(r.stdout)) ok(`${hook} passes its self-test with ${agent}'s input shapes`);
       else bad(`${hook} --selftest with ${agent}: ${(r.stdout + r.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).slice(0, 3).join(' | ') || r.status}`);
     }

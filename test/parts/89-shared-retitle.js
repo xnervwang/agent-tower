@@ -12,7 +12,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, bad, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: the retitle request was not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
@@ -32,6 +32,7 @@ sys.path.insert(0, ${JSON.stringify(hooksOf.claude)})
 import plan_common as C
 base = ${JSON.stringify(dir)}
 folder = os.path.join(base, C.RETITLE_DIR)
+WIDE = '\u89e3\u6790\u5668\u91cd\u5199 \u{1f4e9}'
 
 def host(answer, seen):
     """Claims the first request that shows up and, unless answer is None, writes that answer for it."""
@@ -102,11 +103,14 @@ out['refusedBack'] = command('claude', {'CLAUDE_CODE_SESSION_ID': ${JSON.stringi
                              {'outcome': 'refused', 'reason': 'this conversation did not run that command', 'title': ''})
 out['noEnv'] = command('claude', {}, 'Release notes', False)
 out['opencode'] = command('opencode', {}, 'Release notes', False)
-print(json.dumps(out, ensure_ascii=False))
+out['wide'] = command('claude', {'CLAUDE_CODE_SESSION_ID': ${JSON.stringify(SID)}, 'PYTHONIOENCODING': 'cp1252'}, WIDE,
+                      {'outcome': 'done', 'reason': '', 'title': WIDE})
+print(json.dumps(out))
 `;
   const r = cp.spawnSync(python, ['-B', '-c', script, JSON.stringify(hooksOf)], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   let got = null;
   try { got = JSON.parse(r.stdout); } catch (_) { got = { status: r.status, err: (r.stderr || '').slice(-600) }; }
+  if (got.err !== undefined) bad(`the retitle script did not finish (status ${got.status}): ${got.err}`);
   eq(got.done, [{ outcome: 'done', reason: '', title: 'Parser rewrite' }, 1, true, 'Claude Code', SID, '  Parser   rewrite 📩 ', 'command', [], false],
     'request_retitle writes the agent, the conversation and the untouched title, returns the window\'s answer and leaves no file');
   eq(got.asked, ['done', true], 'a rename the user asked for carries "asked": true in the request');
@@ -122,4 +126,7 @@ print(json.dumps(out, ensure_ascii=False))
     'without the variable it asks nothing');
   eq(got.opencode && got.opencode.slice(0, 3), [1, 'Not renamed: OpenCode does not say which conversation runs a command; use the set_title tool instead.', null],
     'in OpenCode, which names no conversation in a command\'s environment, it asks nothing');
+  const wide = '\u89e3\u6790\u5668\u91cd\u5199 \u{1f4e9}';
+  eq(got.wide, [0, `Renamed: the conversation is now titled '${wide}'.`, wide, 'command'],
+    'retitle.py prints a title outside ASCII in UTF-8 where Python would encode a pipe in another code page, as it does on Windows');
 };

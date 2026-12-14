@@ -23,6 +23,8 @@ const NO_LEAD = 'No supervisor watches this conversation now; put questions for 
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here: the supervisor note checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('told-plugin'), 'hooks');
@@ -151,7 +153,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     ].join('\n') + '\n');
     const peekDir = tmp('told-peek');
     const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
-    const out = r.stdout || '';
+    const out = lf(r.stdout || '');
     eq([out.split(' (sent by the supervisor "Release supervisor", not typed by the user there):').length - 1,
       out.split(' (sent by the supervisor "Night supervisor", not typed by the user there):').length - 1,
       out.includes('2026-11-28 10:03:00 UTC:\n  What does'), out.includes('2026-11-28 10:00:00 UTC:\n  Fix the build.')],

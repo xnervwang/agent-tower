@@ -16,6 +16,8 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 
 module.exports = async ({ eq, note, tmp, root, wait }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here: the shared Python for messages was not run'); return; }
   const line = require(path.join(root, 'src', 'message-line.js'));
   const messages = require(path.join(root, 'src', 'messages.js'));
@@ -150,7 +152,7 @@ print(json.dumps(out))`, [home]);
     const run = (agent, args, input, more) => {
       const r = cp.spawnSync(python, ['-B', path.join(hooksOf[agent], 'message.py'), ...args], { input, encoding: 'utf8',
         env: env(Object.assign({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: '', CODEX_THREAD_ID: '' }, more)), timeout: 60000 });
-      return [r.status, r.stdout.trim()];
+      return [r.status, lf(r.stdout).trim()];
     };
     eq([run('claude', [], '')[0], run('claude', ['send'], 'x')[0], run('claude', ['send', '--to'], 'x')[0], run('claude', ['list', 'more'], '')[0]], [2, 2, 2, 2],
       'message.py says how to use it for anything but list and send --to <key>');
@@ -217,7 +219,7 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
         { env: env({ AGENT_WORK_PLAN_HOME: b.home, CLAUDE_CODE_SESSION_ID: SID }) });
       let out = '';
       c.stdout.on('data', (d) => { out += d; });
-      c.on('close', (status) => resolve([status, out.trim()]));
+      c.on('close', (status) => resolve([status, lf(out).trim()]));
       if (args[0] === 'send') c.stdin.end('Please look at the failing test.\n'); else c.stdin.end();
     });
     const sent = await spawn(['send', '--to', 'codex:t1']);
@@ -289,7 +291,7 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
     const c = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'message.py'), ...args], { env: env({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: sid }) });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
-    c.on('close', (status) => resolve([status, out.trim()]));
+    c.on('close', (status) => resolve([status, lf(out).trim()]));
     c.stdin.end(input);
   });
   const NATIVE = 'claude-code-send-message';
@@ -420,7 +422,7 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     ];
     fs.writeFileSync(path.join(project, `${SID}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
     const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-peek.py'), '--said', SID], { encoding: 'utf8', env: env({ CLAUDE_CONFIG_DIR: config }) });
-    eq(r.stdout.trim(), '2026-01-01 10:00:00 UTC:\n  Ship it once the tests pass.', '--said leaves out a message another conversation sent, which speaks for nobody but itself');
+    eq(lf(r.stdout).trim(), '2026-01-01 10:00:00 UTC:\n  Ship it once the tests pass.', '--said leaves out a message another conversation sent, which speaks for nobody but itself');
   }
 
   /* ── The lock suffix and the time parser come from plan_common.py ── */

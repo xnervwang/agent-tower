@@ -22,6 +22,8 @@ const NOT_HANDED = ' Say in your reply where it seems to belong, so the user dec
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  /* Python on Windows writes each line break of what it prints as \r\n. */
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
   if (!python) { note('no Python 3.7 or later here, so the supervisor lead checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('leads-plugin'), 'hooks');
@@ -94,7 +96,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
     clearTimeout(stop);
-    return { code, out, err, asked, stuck };
+    return { code, out: lf(out), err: lf(err), asked, stuck };
   };
 
   /* The skill describes taking over and handing over, and no longer mentions --anyway, --to or the 30-minute hold. */
@@ -361,7 +363,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       let out = '', err = '';
       kid.stdout.on('data', (d) => { out += d; });
       kid.stderr.on('data', (d) => { err += d; });
-      kid.on('close', (status) => resolve([status, (out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
+      kid.on('close', (status) => resolve([status, lf(out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
     });
     const said = 'Not done: no VS Code window showing this supervisor conversation took the request within 1 second. Agent Tower carries '
       + 'out a supervisor\'s requests in the window that shows it, so the supervisor has to be open in a VS Code window.';
