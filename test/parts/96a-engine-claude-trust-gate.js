@@ -5,14 +5,70 @@
 'use strict';
 /*
  * The Claude Code engine's mapper beginning no turn for a subagent's messages (src/engines/claude/mapper.js), as Claude
- * Code 2.1.346 sends a subagent's steps after the turn that started it in the background has ended. Messages and ids
- * are made up.
+ * Code 2.1.346 sends a subagent's steps after the turn that started it in the background has ended; the repository
+ * root Claude Code reads a folder's trust under (trust.js repositoryRoot()), for each kind of .git Claude Code 2.1.346
+ * was seen to take; and the setting sources a conversation's program starts with in a folder Claude Code trusts and in
+ * one it does not (trust.js startOf(), launch.js, conversation.js), from a stand-in program in this process
+ * (scripted() below). Messages, ids and folders are made up.
  */
+const fs = require('fs');
 const path = require('path');
+const { EventEmitter } = require('events');
+const { PassThrough } = require('stream');
 
-module.exports = async ({ eq, root }) => {
+/*
+ * A spawn that starts a stand-in program in this process: each start's args and env are kept, and each message it is
+ * sent is answered with a turn (init, the message's replay, a text, a result), after `hold()` when one is given.
+ * Control requests are answered with success, initialize with a model, and the initialize requests are kept.
+ */
+function scripted({ hold = null } = {}) {
+  const starts = [];
+  const spawn = (command, args, o = {}) => {
+    const c = new EventEmitter();
+    c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.pid = 62000 + starts.length;
+    const start = { args, env: o.env || {}, inits: [], exited: false };
+    const out = (m) => { if (!c.stdout.writableEnded) c.stdout.write(`${JSON.stringify(m)}\n`); };
+    let buf = '';
+    c.stdin.on('data', (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const m = JSON.parse(buf.slice(0, i));
+        buf = buf.slice(i + 1);
+        if (m.type === 'control_request') {
+          if (m.request.subtype === 'initialize') start.inits.push(m.request);
+          const r = m.request.subtype === 'initialize' ? { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'default' }
+            : m.request.subtype === 'get_settings' ? { applied: { model: 'claude-fake-1', effort: 'medium' }, effective: {} } : {};
+          out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: r } });
+        } else if (m.type === 'user') {
+          (async () => {
+            out({ type: 'system', subtype: 'init', session_id: m.session_id, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd: o.cwd });
+            out({ type: 'user', message: m.message, session_id: m.session_id, uuid: m.uuid, isReplay: true });
+            if (hold) await hold();
+            out({ type: 'assistant', message: { id: `msg-${m.uuid}`, model: 'claude-fake-1', role: 'assistant', content: [{ type: 'text', text: 'ok' }] }, parent_tool_use_id: null, session_id: m.session_id });
+            out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: m.session_id });
+          })();
+        }
+      }
+    });
+    const exit = (code, sig) => { if (start.exited) return; start.exited = true; c.stdout.end(); c.stderr.end(); setImmediate(() => c.emit('exit', code, sig)); };
+    c.stdin.on('finish', () => exit(0, null));
+    c.kill = () => exit(null, 'SIGTERM');
+    starts.push(start);
+    return c;
+  };
+  return { spawn, starts };
+}
+
+module.exports = async ({ eq, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const { createMapper } = require(path.join(C, 'mapper.js'));
+  const T = require(path.join(C, 'trust.js'));
+  const L = require(path.join(C, 'launch.js'));
+  const { createEngine } = require(path.join(C, 'index.js'));
+  const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await wait(step); } };
+  const mk = (...p) => { const d = path.join(...p); fs.mkdirSync(d, { recursive: true }); return d; };
+  const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); return file; };
 
   /* ---------- a subagent's messages begin no turn ---------- */
   {
@@ -64,5 +120,112 @@ module.exports = async ({ eq, root }) => {
     ]);
     eq([fore.filter((e) => e.type === 'turnStart').length, m.turnId, fore.filter((e) => e.type === 'subagent' && e.event).map((e) => e.event.type)], [0, 'turn-two', ['text']],
       'a subagent\'s steps while a turn runs are in that turn');
+  }
+
+  /* ---------- the repository root Claude Code reads a folder's trust under ---------- */
+  {
+    const base = fs.realpathSync(tmp('trust-roots'));
+    const up = (d) => T.repositoryRoot(path.dirname(d));
+    const rootOf = (d) => T.folderTrust(d, { env: { HOME: tmp('trust-roots-home') } }).root;
+    const empty = mk(base, 'empty', 'proj'); mk(base, 'empty', '.git');
+    const broken = mk(base, 'broken', 'proj'); put(path.join(base, 'broken', '.git'), 'not a gitdir line\n');
+    eq([rootOf(empty), rootOf(broken), T.folderTrust(empty, { env: { HOME: tmp('trust-roots-home2') } }).key],
+      [path.join(base, 'empty'), path.join(base, 'broken'), path.join(base, 'empty')],
+      'an empty .git folder above, or a .git file git cannot read, is where Claude Code puts the root, and the key it reads trust under');
+    const dangling = mk(base, 'dangling', 'proj');
+    fs.symlinkSync(path.join(base, 'nowhere-at-all'), path.join(base, 'dangling', '.git'));
+    eq([rootOf(dangling) === path.join(base, 'dangling'), rootOf(dangling) === up(path.join(base, 'dangling'))], [false, true],
+      'a .git link to nothing is passed over, as by Claude Code: the root is the one above it');
+    /* A repository's git folder with a linked work tree's entry, as git writes them. */
+    const gitFolder = (git) => { mk(git, 'objects'); mk(git, 'refs', 'heads'); put(path.join(git, 'HEAD'), 'ref: refs/heads/main\n'); return git; };
+    const main = mk(base, 'main');
+    gitFolder(path.join(main, '.git'));
+    const wt = mk(base, 'trees', 'wt');
+    const entry = mk(main, '.git', 'worktrees', 'wt');
+    put(path.join(entry, 'gitdir'), `${path.join(wt, '.git')}\n`); put(path.join(entry, 'commondir'), '../..\n'); put(path.join(entry, 'HEAD'), 'ref: refs/heads/wt\n');
+    put(path.join(wt, '.git'), `gitdir: ${entry}\n`);
+    const deep = mk(wt, 'a', 'b');
+    const stray = mk(base, 'trees', 'stray');
+    put(path.join(stray, '.git'), `gitdir: ${entry}\n`);
+    eq([rootOf(wt), rootOf(deep), rootOf(stray)], [main, main, stray],
+      'a linked work tree\'s root is its repository\'s, once the entry its .git names names it back; another folder pointing at that entry is its own');
+    const bare = gitFolder(mk(base, 'store.git'));
+    const bwt = mk(base, 'trees', 'bwt');
+    const bentry = mk(bare, 'worktrees', 'bwt');
+    put(path.join(bentry, 'gitdir'), `${path.join(bwt, '.git')}\n`); put(path.join(bentry, 'commondir'), '../..\n'); put(path.join(bentry, 'HEAD'), 'ref: refs/heads/bwt\n');
+    put(path.join(bwt, '.git'), `gitdir: ${bentry}\n`);
+    const sub = mk(main, 'sub');
+    const subGit = gitFolder(mk(main, '.git', 'modules', 'sub'));
+    put(path.join(sub, '.git'), 'gitdir: ../.git/modules/sub\n');
+    const linked = mk(base, 'linked');
+    fs.symlinkSync(path.join(main, '.git'), path.join(linked, '.git'));
+    eq([rootOf(bwt), rootOf(sub), rootOf(linked), fs.existsSync(subGit)], [bare, sub, linked, true],
+      'a bare repository\'s work tree has the git folder as its root; a submodule, a separate git folder and a .git link to a git folder are their own');
+  }
+
+  /* ---------- the setting sources a conversation's program starts with ---------- */
+  {
+    const a = L.argsFor({ session: { id: '00000000-0000-4000-8000-0000000000a1' }, settingSources: 'user' });
+    eq([a.filter((x) => x.startsWith('--setting-sources')), a.length - L.STREAM_ARGS.length, L.argsFor({ settingSources: 'user;rm' }).filter((x) => x.startsWith('--setting-sources'))],
+      [['--setting-sources=user'], 2, ['--setting-sources=user,project,local']], 'argsFor() passes the setting sources it is given in place of all three, and the three for anything else');
+    const sourcesOf = (st) => st.args.filter((x) => x.startsWith('--setting-sources')).join(' ');
+    const make = (name, { hold, home } = {}) => {
+      const config = tmp(`trust-gate-config-${name}`);
+      const h = home || tmp(`trust-gate-home-${name}`);
+      const fake = scripted({ hold });
+      const engine = createEngine({ env: { PATH: '/nowhere', HOME: h, CLAUDE_CONFIG_DIR: config }, storageDir: tmp(`trust-gate-store-${name}`), log: () => {}, spawn: fake.spawn,
+        channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }] });
+      return { engine, fake, config, home: h };
+    };
+    const g = make('plain');
+    const cwd = fs.realpathSync(tmp('trust-gate-cwd'));
+    const c = await g.engine.createSession(cwd, {});
+    await c.send('one');
+    const s1 = g.fake.starts[0];
+    eq([sourcesOf(s1), s1.env[T.IGNORE_VAR], 'workspaceTrust' in (s1.inits[0] || {}), (await c.folderTrust()).trusted],
+      ['--setting-sources=user', 'on', false, false],
+      'in a folder Claude Code does not trust the program reads the user\'s settings alone, and is told to ignore the folder\'s recorded trust');
+    const marked = await c.trustFolder();
+    eq([marked.written, marked.trusted, marked.accepted, await until(() => !c.running())], [true, true, false, true],
+      'once the folder is trusted the program, idle, is stopped, as it reads none of the folder\'s settings');
+    await c.send('two');
+    const s2 = g.fake.starts[1];
+    eq([g.fake.starts.length, sourcesOf(s2), T.IGNORE_VAR in s2.env, s2.args.includes('--resume')], [2, '--setting-sources=user,project,local', false, true],
+      'the next message starts it again on the conversation with the user\'s, the project\'s and the local settings');
+    c.dispose(); await g.engine.dispose();
+
+    /* Trusted while a turn runs: the program goes on with the turn, and stops once it has ended. */
+    let release = null;
+    const held = new Promise((r) => { release = r; });
+    let holding = true;
+    const h = make('turn', { hold: () => (holding ? held : null) });
+    const cwd2 = fs.realpathSync(tmp('trust-gate-cwd2'));
+    const c2 = await h.engine.createSession(cwd2, {});
+    const done = c2.send('long');
+    await until(() => c2.status === 'working' && h.fake.starts.length === 1);
+    await c2.trustFolder();
+    await wait(100);
+    const during = [c2.running(), c2.status];
+    holding = false; release();
+    const end = await done;
+    eq([during, end && end.reason, await until(() => !c2.running()), sourcesOf(h.fake.starts[0])], [[true, 'working'], 'endTurn', true, '--setting-sources=user'],
+      'a program trusted while its turn runs finishes the turn and is stopped once it has ended');
+    c2.dispose(); await h.engine.dispose();
+
+    /* The home folder: never recorded, trusted for as long as the engine runs once a page trusted it. */
+    const homeDir = fs.realpathSync(tmp('trust-gate-home-dir'));
+    const hh = make('home', { home: homeDir });
+    const c3 = await hh.engine.createSession(homeDir, {});
+    const before = await c3.folderTrust();
+    const t = await hh.engine.trustFolder(homeDir);
+    await c3.send('in home');
+    const s3 = hh.fake.starts[0];
+    eq([before.trusted, before.home, t.written, t.reason, t.trusted, t.accepted, (await c3.folderTrust()).trusted, sourcesOf(s3), T.IGNORE_VAR in s3.env, (s3.inits[0] || {}).workspaceTrust,
+      fs.existsSync(path.join(hh.config, '.claude.json'))],
+    [false, true, false, 'home', true, true, true, '--setting-sources=user,project,local', false, { accepted: true, directory: homeDir }, false],
+    'the home folder a page trusted is not recorded, its program reads all the settings, and initialize says it is trusted for the session');
+    eq([hh.engine.remoteCalls.includes('trustFolder'), hh.engine.remoteCalls.includes('setTrustGate'), c3.remoteCalls.includes('trustFolder')], [true, false, true],
+      'the engine and each conversation have folderTrust() and trustFolder(), and no switch');
+    c3.dispose(); await hh.engine.dispose();
   }
 };

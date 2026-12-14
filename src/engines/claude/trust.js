@@ -9,11 +9,11 @@
  * start there ("Workspace not trusted"), and Claude Code's panel starts no session in the folder.
  *
  * Claude Code keeps it in its global config file, `.claude.json` in CLAUDE_CONFIG_DIR when that is set, else in the
- * home folder: projects[<key>].hasTrustDialogAccepted, <key> being the real path of the folder's git repository root
- * when the folder is in a repository, else of the folder itself (2.1.346, as `claude workspace-trust --json` reports
- * it). So trusting a folder of a repository trusts the whole repository; trust of another folder above it does not
- * count, nor a key that reaches the folder through a symbolic link. The home folder is never kept trusted: the program
- * refuses to record it.
+ * home folder: projects[<key>].hasTrustDialogAccepted, <key> being the real path of the folder's repository root as
+ * Claude Code finds it (repositoryRoot()) when the folder is in one, else of the folder itself (2.1.346, as
+ * `claude workspace-trust --json` reports it). So trusting a folder of a repository trusts the whole repository; trust
+ * of another folder above it does not count, nor a key that reaches the folder through a symbolic link. The home
+ * folder is never kept trusted: the program refuses to record it.
  *
  * Claude Code's panel asks with a modal warning (DIALOG below, its words) and, on Trust folder, passes
  * workspaceTrust { accepted, directory } to the next session's initialize, which has the program write that key. Here
@@ -24,9 +24,22 @@
  * program keeps the key.
  *
  * create({ env, channels }) gives the engine's calls: folderTrust(cwd, channel?) and trustFolder(cwd, channel?), each
- * resolving to a Trust: { directory, root, key, trusted, home, file, dialog }, and for trustFolder `written` too. `root`
- * is '' outside a repository; `home` is true for the home folder, which trustFolder() does not write (`written` false,
- * `reason` 'home'); `dialog` holds the box's words for the folder.
+ * resolving to a Trust: { directory, root, key, trusted, home, file, dialog, accepted }, and for trustFolder `written`
+ * too. `root` is '' outside a repository; `home` is true for the home folder, which trustFolder() does not write
+ * (`written` false, `reason` 'home'); `dialog` holds the box's words for the folder. The home folder a page trusted
+ * stays trusted while the engine runs, as Claude Code's panel keeps the answer for its window: `trusted` and `accepted`
+ * are true for it then, `accepted` being false for every other answer.
+ *
+ * A conversation's program reads the folder's settings only once the folder is trusted (startOf()): the program itself
+ * reads them whether or not it is, so in a folder that is not, it is started with the user's settings alone
+ * (--setting-sources=user), as Claude Code's panel starts its programs there, and told to ignore the folder's
+ * recorded trust (IGNORE_VAR), as that panel tells them; it then reads none of the folder's settings, hooks, MCP
+ * servers, CLAUDE.md, commands or skills. A page asks with the box before it starts a conversation in such a folder;
+ * what starts one without the page (another conversation's message, a rewind's dry run) starts it this way. The home
+ * folder a page trusted is trusted for this session only, which initialize says (workspaceTrust), as that panel says
+ * it. A program that runs with the user's settings alone when its folder is trusted is stopped, once its turn has
+ * ended, so that the next message starts it with the folder's: Claude Code's panel has no such program, as it starts
+ * no session in a folder that is not trusted.
  */
 const fs = require('fs');
 const os = require('os');
@@ -46,6 +59,10 @@ const DIALOG = Object.freeze({
   declined: 'If you don\u2019t trust it, Claude Code doesn\u2019t start a session in this folder. To be asked again, choose Review trust in the Claude Code panel or reload the window.',
   home: 'Claude Code doesn\u2019t keep this answer for your home folder, so it asks again in each new window.',
 });
+/* The setting sources a program reads in a trusted folder and in another; the variable that has it ignore the trust
+   the folder has recorded, which Claude Code's panel sets for the programs it starts in a folder it does not trust. */
+const SOURCES = Object.freeze({ trusted: 'user,project,local', untrusted: 'user' });
+const IGNORE_VAR = 'CLAUDE_CODE_IGNORE_PERSISTED_TRUST';
 /* Characters a path shows escaped in the box, as Claude Code's panel shows them. */
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2800]|(?!\u0020)\p{Zs}|\p{Cs}/gu;
 const shown = (p) => String(p).replace(HIDDEN, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
@@ -60,15 +77,41 @@ const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { retu
 /* A project key as Claude Code writes one: forward slashes on Windows. */
 const keyOf = (p, platform = process.platform) => (platform === 'win32' ? p.replace(/\\/g, '/') : p);
 
-/* The git repository root above or at `dir` (real path), or ''. */
+/*
+ * The repository root Claude Code takes folder `dir` (a real path) to be in, or '' (2.1.346, as its workspace-trust
+ * reports it): the first folder at or above `dir` with a .git of any kind, a folder (an empty one too), a file (one git
+ * cannot read too) or a link to either, not a link to nothing. A .git file of a linked work tree, whose gitdir: line
+ * names the entry of it in a repository's git folder, an entry with a commondir file and whose gitdir file names that
+ * .git back, puts the root at that repository: the folder its git folder is in, or the git folder itself when it is
+ * not named .git (a bare repository). Any other .git file leaves the root where it is. Git itself sees no repository at
+ * an empty .git folder or a broken .git file, but the key Claude Code reads is the one that counts here.
+ */
 function repositoryRoot(dir) {
   for (let d = dir, hops = 0; hops < 256; hops++) {
-    try { fs.lstatSync(path.join(d, '.git')); return d; } catch (_) { /* not here */ }
+    try { fs.statSync(path.join(d, '.git')); return linkedRoot(d); } catch (_) { /* not here */ }
     const up = path.dirname(d);
     if (up === d) return '';
     d = up;
   }
   return '';
+}
+
+/* Folder `d`'s root when its .git is a linked work tree's, else `d` (see repositoryRoot()). */
+function linkedRoot(d) {
+  const dotGit = path.join(d, '.git');
+  let first = '';
+  try { if (!fs.statSync(dotGit).isFile()) return d; first = fs.readFileSync(dotGit, 'utf8').split(/\r?\n/)[0]; } catch (_) { return d; }
+  const m = /^gitdir:\s*(.+?)\s*$/.exec(first);
+  if (!m) return d;
+  const entry = path.resolve(d, m[1]);
+  let back = '', common = '';
+  try {
+    back = fs.readFileSync(path.join(entry, 'gitdir'), 'utf8').trim();
+    common = fs.readFileSync(path.join(entry, 'commondir'), 'utf8').trim();
+  } catch (_) { return d; }
+  if (!back || !common || real(path.resolve(entry, back)) !== real(dotGit)) return d;
+  const git = real(path.resolve(entry, common));
+  return path.basename(git) === '.git' ? path.dirname(git) : git;
 }
 
 /* The config file's contents: { text, data }, data {} when there is no file; null when it cannot be read as JSON. */
@@ -124,20 +167,59 @@ function trustFolder(cwd, { env = process.env, platform = process.platform } = {
   throw Object.assign(new Error(`${t.file} kept changing, so the folder was not marked trusted.`), { code: 'busy' });
 }
 
-/* The engine's calls, for the folder a conversation works in on channel `channel` (the default one when not given). */
-function create({ env = process.env, channels = () => [] } = {}) {
+/*
+ * The engine's calls, for the folder a conversation works in on channel `channel` (the default one when not given),
+ * which each conversation has too (callNames), and startOf(conv): how conversation `conv` starts its program now,
+ * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
+ * home folder a page trusted. `log(line)` hears the programs stopped once their folder is trusted.
+ */
+function create({ env = process.env, channels = () => [], log = () => {} } = {}) {
   const envOf = (channel) => {
     let ch = {};
     try { ch = pick(channels(), String(channel || '')) || {}; } catch (_) { ch = {}; }
     return { ...env, ...(ch.env || {}) };
   };
+  /* The keys of the home folders a page trusted while the engine runs, which Claude Code does not record. */
+  const accepted = new Set();
+  const treated = (t) => (!t.trusted && accepted.has(t.key) ? { ...t, trusted: true, accepted: true } : { ...t, accepted: false });
+  const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel) }));
+  /* The conversations whose program was last started with the user's settings alone. */
+  const without = new Set();
+  /* Each of those whose folder is trusted now has its program stopped, at once when no turn runs, else when it ends. */
+  const startAgain = () => {
+    for (const c of [...without]) {
+      if (typeof c.running !== 'function' || !c.running()) { without.delete(c); continue; }
+      let t = null;
+      try { t = now(c.cwd, c.channel()); } catch (_) { t = null; }
+      if (!t || !t.trusted) continue;
+      without.delete(c);
+      const stop = () => { log(`${c.id}: its folder is trusted now, so its program, started with the user's settings alone, stops to start again with the folder's`); c.stop('its folder was trusted'); };
+      if (c.status === 'idle') { stop(); continue; }
+      const off = c.on((ev) => { if (ev.type !== 'turnEnd') return; off(); if (c.running() && !without.has(c)) stop(); });
+    }
+  };
   return {
     callNames: ['folderTrust', 'trustFolder'],
     engine: {
-      folderTrust: async (cwd, channel) => folderTrust(cwd, { env: envOf(channel) }),
-      trustFolder: async (cwd, channel) => trustFolder(cwd, { env: envOf(channel) }),
+      folderTrust: async (cwd, channel) => now(cwd, channel),
+      trustFolder: async (cwd, channel) => {
+        const t = trustFolder(cwd, { env: envOf(channel) });
+        if (t.home) accepted.add(t.key);
+        try { startAgain(); } catch (_) { /* the next start reads the folder's settings all the same */ }
+        return treated(t);
+      },
+    },
+    startOf: (c) => {
+      let t = null;
+      try { t = now(c.cwd, c.channel()); } catch (_) { t = null; }
+      const trusted = !!t && t.trusted;
+      if (trusted) without.delete(c); else without.add(c);
+      if (!trusted) return { sources: SOURCES.untrusted, env: { [IGNORE_VAR]: 'on' } };
+      /* Only the home folder is accepted without a record: the directory initialize names is the home folder. */
+      const home = () => real((envOf(c.channel()).HOME) || os.homedir());
+      return { sources: SOURCES.trusted, env: {}, ...(t.accepted ? { workspaceTrust: { accepted: true, directory: home() } } : {}) };
     },
   };
 }
 
-module.exports = { create, folderTrust, trustFolder, configFile, repositoryRoot, dialogOf, DIALOG, KEY };
+module.exports = { create, folderTrust, trustFolder, configFile, repositoryRoot, dialogOf, DIALOG, KEY, SOURCES, IGNORE_VAR };

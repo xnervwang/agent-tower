@@ -331,6 +331,9 @@ function contextOf(u) {
  *   program()        Promise of the program to start when the channel names none
  *   elsewhere(id)    the process that has the conversation open, or null (sessions.openElsewhere)
  *   ownPids()        the processes the engine started, which do not count as elsewhere
+ *   trust()          optional: how the folder's trust has the program start, read at each start (trust.js startOf()):
+ *                    { sources, env, workspaceTrust? }, the setting sources it reads (launch.js argsFor()), the variables
+ *                    added to its environment, and the initialize field for a folder trusted for its session only
  *   processes        optional: processes.js createProcesses(), which records each process started; before a start,
  *                    the conversation waits for a process an earlier window left finishing a turn of it
  *   onChange()       hears a change of status
@@ -746,9 +749,12 @@ function createConversation(opts) {
     }
     const bypassOk = allowBypass();
     if (mode === 'bypassPermissions' && !bypassOk) mode = 'default';
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk });
+    /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
+    let trust = null;
+    try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
     if (thinkingOff) args.push('--thinking=disabled');
-    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id } });
+    const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -823,7 +829,8 @@ function createConversation(opts) {
       if (typeof opts.onProtocol === 'function') opts.onProtocol(proto);
       /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names. */
       if (typeof opts.mcpServers === 'function') { try { proto.serveMcp(opts.mcpServers() || {}); } catch (_) { /* started without them */ } }
-      proto.request('initialize', { hooks: null, ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
+      proto.request('initialize', { hooks: null, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
+        ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
         info = r || {};
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
         const def = Array.isArray(info.models) ? info.models.find((m) => m && m.value === 'default') : null;
