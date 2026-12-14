@@ -112,6 +112,11 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       const s = S.summarize(file);
       eq([new Date(s.lastUserAt).toISOString(), new Date(s.lastActiveAt).toISOString(), s.title], ['2026-12-05T09:10:00.000Z', '2026-12-05T09:30:05.000Z', 'Please look at the build.'],
         'a message from another conversation moves the last activity but not the time the user last wrote, and a title from it is its words without the line naming the sender');
+      fs.appendFileSync(file, line({ type: 'ai-title', aiTitle: 'Build check', sessionId: a }));
+      const named = S.summarize(file);
+      fs.appendFileSync(file, line({ type: 'custom-title', customTitle: 'My build', sessionId: a }));
+      eq([s.titleFrom, named.title, named.titleFrom, S.summarize(file).title, S.summarize(file).titleFrom], ['prompt', 'Build check', 'ai', 'My build', 'custom'],
+        'a summary says whether its title is the first prompt, the title Claude Code gave it, or a rename');
     }
     {
       const t = setup('live');

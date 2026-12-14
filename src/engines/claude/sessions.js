@@ -281,10 +281,11 @@ function olderTitles(fd, file, end, st) {
   return out;
 }
 
-/* Reads a transcript's head and tail for its { id, title, createdAt, lastActiveAt, lastUserAt, lastReplyAt, cwd,
-   startCwd, background, kind }: `cwd` the folder its last message was written in and `startCwd` its first one,
-   `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when it
-   has no messages, or is not a regular file. */
+/* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
+   cwd, startCwd, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename), 'ai' (the title
+   Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written in and
+   `startCwd` its first one, `background` saying that no person started the session (kindOf) and `kind` its list row's
+   (listKindOf); null when it has no messages, or is not a regular file. */
 function summarize(file) {
   let fd;
   try {
@@ -334,6 +335,7 @@ function summarize(file) {
        last one is then the latest known. */
     if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
+    out.titleFrom = custom ? 'custom' : ai ? 'ai' : first ? 'prompt' : '';
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
     out.background = isBackground(file);
     out.kind = listKindOf(file);
