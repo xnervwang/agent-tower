@@ -99,10 +99,10 @@ test('the extension saves the image the view shows where the user picks, checked
     panel.fromPage({ type: 'saveImage', dataUrl: PNG, name: 'chart.png' });
     await until(() => fs.existsSync(target) && fs.statSync(target).size > 0);
     assert.deepEqual(fs.readFileSync(target), imageBytes(PNG).bytes);
-    assert.deepEqual([asked[0].defaultUri.fsPath, asked[0].filters, asked[0].saveLabel], ['/w/app/chart.png', { Images: ['png'] }, 'Save Image']);
+    assert.deepEqual([asked[0].defaultUri.fsPath, asked[0].filters, asked[0].saveLabel], [path.join('/w/app', 'chart.png'), { Images: ['png'] }, 'Save Image']);
     panel.fromPage({ type: 'saveImage', dataUrl: PNG, name: '../../etc/passwd' });
     await until(() => asked.length >= 2);
-    assert.equal(asked[1].defaultUri.fsPath, '/w/app/image.png', 'a name that is no image\'s is not used');
+    assert.equal(asked[1].defaultUri.fsPath, path.join('/w/app', 'image.png'), 'a name that is no image\'s is not used');
     panel.fromPage({ type: 'saveImage', dataUrl: 'data:text/plain;base64,aGk=', name: 'x.png' });
     await settle();
     assert.equal(asked.length, 2, 'nothing that is not an image is offered for saving');
