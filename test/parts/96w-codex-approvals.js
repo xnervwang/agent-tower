@@ -69,9 +69,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => evs.some((e) => e.type === 'question'));
       const q = evs.find((e) => e.type === 'question');
       eq([!!q, evs.some((e) => e.type === 'permission'), q && Object.keys(q.schema.properties)], [true, false, ['currency']], 'a form the server asks the user to fill in stays a question');
+      eq(q && q.server, 'ledger', "it names the server whose form it is, which Codex's page answers with Accept, Deny or Cancel");
       conv.respondQuestion(q.requestId, { action: 'accept', content: { currency: 'EUR' } });
       await end;
       eq(replyOf(evs), 'The form was {"action":"accept","content":{"currency":"EUR"},"_meta":null}.', 'and its answer reaches the server');
+      for (const action of ['decline', 'cancel']) {
+        evs.length = 0;
+        const again = conv.send('mcp-form');
+        await until(() => evs.some((e) => e.type === 'question'));
+        conv.respondQuestion(evs.find((e) => e.type === 'question').requestId, { action });
+        await again;
+        eq([replyOf(evs), evs.some((e) => e.type === 'turnEnd' && e.reason === 'aborted')], [`The form was {"action":"${action}","content":null,"_meta":null}.`, false],
+          `${action === 'decline' ? 'Deny declines' : 'Cancel cancels'} the form with nothing in it, and the turn goes on`);
+      }
       conv.dispose();
     });
 

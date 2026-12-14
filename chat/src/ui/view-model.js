@@ -644,7 +644,7 @@ function answerAsks(s, text, at) {
 
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
-   `tool` as `mcp__<server>__<tool>`. An ordinary question carries neither. */
+   `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is. An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -655,6 +655,7 @@ function questionWait(ev) {
   if (ev.approval && typeof ev.approval === 'object') {
     out.approval = typeof ev.approval.tool === 'string' && ev.approval.tool ? { tool: ev.approval.tool.slice(0, 300) } : {};
   }
+  if (typeof ev.server === 'string' && ev.server.trim()) out.server = ev.server.trim().slice(0, 200);
   return out;
 }
 

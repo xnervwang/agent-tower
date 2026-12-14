@@ -161,7 +161,9 @@
       return { name: verb, summary: query ? `for ${query}` : '', icon: ICONS.web };
     }
     if (name === 'apply_patch') {
-      /* The patch Codex applied names each file it adds, updates or deletes (src/engines/codex/mapper.js patchTextOf). */
+      /* The patch Codex applied names each file it adds, updates or deletes (src/engines/codex/mapper.js patchTextOf).
+         While it applies, Codex's page says Editing files, whatever the patch does. */
+      if (it.state === 'running') return { name: 'Editing files', summary: '', icon: ICONS.edit };
       const patch = String(inputOf(it.input).patchText || '');
       const created = /^\*\*\* Add File:/m.test(patch) && !/^\*\*\* (?:Update|Delete) File:/m.test(patch);
       return { name: created ? 'Created file' : 'Edited file', summary: '', icon: ICONS.edit };
@@ -186,6 +188,28 @@
     const first = String(text || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
     const m = /^\*\*(.+?)\*\*$/.exec(first) || /^#{1,6}\s+(.+)$/.exec(first);
     return m ? m[1].trim() : 'Thinking';
+  }
+
+  /* ---------- rows Codex's page does not draw ---------- */
+
+  const isPlanUpdate = (it) => !!it && it.kind === 'tool' && it.name === 'todowrite';
+  /* The reasoning summary a turn still running is on, as Codex's page names it on its working line: the turn's last
+     row, while no figures have ended the turn; its id, or ''. */
+  function liveReasoning(items) {
+    const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
+    const last = [...list].reverse().find((it) => it.turn != null && !isPlanUpdate(it) && !(it.kind === 'other' && it.otherKind === 'reasoning'));
+    if (!last || last.kind !== 'reasoning') return '';
+    return list.some((it) => it.kind === 'figures' && it.turn === last.turn) ? '' : last.id;
+  }
+  /*
+   * Whether Codex's page draws no row for `it`. It lists neither a plan update (update_plan) nor a reasoning summary in
+   * its log, whatever its settings: its conversation detail mode changes how calls group, not these, and this build
+   * shows no plan above the message box either. While a turn runs, the summary it is on gives Codex's working line its
+   * words, so that one row stays: `live` is its id (liveReasoning).
+   */
+  function unshown(it, live = '') {
+    if (isPlanUpdate(it)) return true;
+    return !!it && it.kind === 'reasoning' && it.id !== live;
   }
 
   /* ---------- a turn's work and the groups of calls ---------- */
@@ -225,7 +249,8 @@
   /*
    * Each ended turn's work, which folds under its Worked for line: by turn, { turn, before, ids, durationMs, denied },
    * `before` the id of its first row, `ids` the rows it holds, `durationMs` how long the turn took, `denied` how many
-   * actions automatic review denied. A turn is ended once its figures came; one whose rows are all kept has none.
+   * actions automatic review denied. A turn is ended once its figures came; one whose rows are all kept, or not drawn
+   * (unshown), has none, as Codex's page draws no Worked for over nothing.
    */
   function workFolds(items) {
     const list = Array.isArray(items) ? items.filter((it) => it && it.id) : [];
@@ -234,7 +259,7 @@
     const kept = answers(list);
     const out = new Map();
     for (const it of list) {
-      if (it.turn == null || !ended.has(it.turn) || kept.has(it.id) || keptRow(it)) continue;
+      if (it.turn == null || !ended.has(it.turn) || kept.has(it.id) || keptRow(it) || unshown(it)) continue;
       let f = out.get(it.turn);
       if (!f) { f = { turn: it.turn, before: it.id, ids: [], durationMs: Math.max(0, Number(ended.get(it.turn).durationMs) || 0), denied: 0 }; out.set(it.turn, f); }
       f.ids.push(it.id);
@@ -275,9 +300,17 @@
     return 'tool';
   }
   const conjunction = (list) => (list.length <= 1 ? list.join('') : list.length === 2 ? `${list[0]} and ${list[1]}` : `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`);
+  /* The files a file change's patch adds, updates or deletes, each once. */
+  function patchFiles(it) {
+    const patch = String(inputOf(it && it.input).patchText || '');
+    const out = new Set();
+    for (const m of patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)) out.add(m[1].trim());
+    if (!out.size && it && it.file) out.add(String(it.file));
+    return out;
+  }
   /* The words of a group's line, in Codex's order and words: Used <servers> integration, called tools, edited files,
      read files, ran commands, searched the web; the first part as its own sentence's start. `calls` are the group's
-     counted rows. */
+     counted rows. Codex's page counts the files its changes touched, not the changes. */
   function groupLabel(calls) {
     const roles = calls.map((c) => ({ role: groupRole(c), item: c }));
     const count = (r) => roles.filter((x) => x.role === r).length;
@@ -285,8 +318,9 @@
     const parts = [];
     if (sources.length) parts.push([`Used ${conjunction(sources)} integration${sources.length === 1 ? '' : 's'}`, `used ${conjunction(sources)} integration${sources.length === 1 ? '' : 's'}`]);
     const plural = (n, one, other) => (n === 1 ? one : other);
+    const files = new Set(roles.filter((x) => x.role === 'edit').flatMap((x) => [...patchFiles(x.item)]));
     if (count('tool')) parts.push(plural(count('tool'), ['Called a tool', 'called a tool'], ['Called tools', 'called tools']));
-    if (count('edit')) parts.push(plural(count('edit'), ['Edited a file', 'edited a file'], ['Edited files', 'edited files']));
+    if (count('edit')) parts.push(plural(Math.max(1, files.size), ['Edited a file', 'edited a file'], ['Edited files', 'edited files']));
     if (count('explore')) parts.push(['Read files', 'read files']);
     if (count('command')) parts.push(plural(count('command'), ['Ran a command', 'ran a command'], ['Ran commands', 'ran commands']));
     if (count('web')) parts.push(['Searched the web', 'searched the web']);
@@ -295,8 +329,10 @@
   /*
    * The groups of calls next to each other, as Codex's page draws them: [{ key, turn, before, ids, calls, label,
    * running }], `before` the id of the group's first row, `ids` every row it holds, `calls` the ids of the calls it
-   * counts. A group of one call is left out, its row standing by itself, unless the call went to an MCP server, which
-   * Codex's page names by the server ("Used Work Plan integration").
+   * counts. A group of one call is left out, its row standing by itself, as Codex's page draws one with its default
+   * detail (Steps with commands): a lone command is its own row there, running or done. Two kinds stay a group of one:
+   * a call to an MCP server, which that page names by the server ("Used Work Plan integration"), and a file change
+   * that touches more than one file ("Edited files").
    */
   function activityGroups(items) {
     const out = [];
@@ -305,7 +341,8 @@
       if (!cur) return;
       while (cur.rows.length && groupRole(cur.rows[cur.rows.length - 1]) === 'skip') cur.rows.pop();
       const calls = cur.rows.filter((r) => groupRole(r) !== 'skip');
-      const alone = calls.length === 1 && groupRole(calls[0]) !== 'mcp';
+      const role = calls.length === 1 ? groupRole(calls[0]) : '';
+      const alone = calls.length === 1 && role !== 'mcp' && !(role === 'edit' && patchFiles(calls[0]).size > 1);
       if (calls.length && !alone) {
         out.push({ key: `g:${calls[0].id}`, turn: cur.turn, before: cur.rows[0].id, ids: cur.rows.map((r) => r.id), calls: calls.map((c) => c.id),
           label: groupLabel(calls), running: calls.some((c) => c.state === 'running') });
@@ -399,6 +436,31 @@
   }
   /* Whether a request is headed in Codex's words (its heading and its question), which then says all a summary would. */
   const headedRequest = (req) => !!(req && String(req.heading || '').trim() && String(req.title || '').trim() && !String(req.command || '').trim());
+
+  /*
+   * A form an MCP server asks the user to fill in (a question whose `server` names the server), as Codex's page lays it
+   * out: { server, message, cancel }, or null for any other question. `message` is the server's words without its name
+   * in front; they head the form, with a × that cancels it. A form without words has Cancel in its row of buttons
+   * instead (`cancel`). The buttons are Cancel, Deny and Accept: Accept, which Enter presses, sends the form's answers,
+   * Deny declines the form, and Cancel, the × or Esc cancel it; none of them stops the turn. All of a form's fields are
+   * on one page: Codex's page pages through a form only for OpenAI's own forms, whose groups come in their metadata.
+   */
+  function mcpForm(item) {
+    if (!item || item.kind !== 'question' || item.approval || item.suggestion || typeof item.server !== 'string' || !item.server.trim()) return null;
+    const server = item.server.trim();
+    const raw = String(item.message || '').trim();
+    const message = raw.startsWith(`${server}:`) ? raw.slice(server.length + 1).trim() : raw === server ? '' : raw;
+    return { server, message, cancel: !message };
+  }
+  /* What a form's row says, as Codex's page words it: while it waits and has no words of its own, "<server> requests
+     information"; once answered, "<server> requested information" and how: Accepted, Declined or Cancelled, or
+     Completed when the page does not know which (`action` is what this page sent, `decision` the view model's). */
+  const FORM_ANSWERS = Object.freeze({ accept: 'Accepted', decline: 'Declined', cancel: 'Cancelled' });
+  function formWords(form, { decision = null, action = '' } = {}) {
+    if (!decision) return { title: form.message || `${form.server} requests information`, result: '' };
+    const result = decision === 'answered' ? FORM_ANSWERS.accept : FORM_ANSWERS[action] && action !== 'accept' ? FORM_ANSWERS[action] : 'Completed';
+    return { title: `${form.server} requested information`, result };
+  }
 
   /* ---------- a file change's card ---------- */
 
@@ -676,6 +738,8 @@
       const open = !item.decision && !entry.sent;
       entry.el.classList.toggle('cx-asking', open);
       if (!entry.cancel || !entry.actions) return;
+      const form = mcpForm(item);
+      if (form) { paintForm(entry, item, form, open); return; }
       if (!entry.cxSkip) {
         entry.cxSkip = el('button', 'cx-q-skip secondary');
         entry.cxSkip.type = 'button';
@@ -692,6 +756,56 @@
       if (entry.submit) entry.submit.disabled = true;
       if (entry.cxSkip) entry.cxSkip.disabled = true;
       deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action: 'decline', values: {} });
+    }
+    /* Draws an MCP server's form as Codex's page draws it in the message box's place (mcpForm): the server's words with
+       a × that cancels it, the fields, and Cancel (when there are no words), Deny and Accept ⏎. Accept and Cancel are
+       chat.js's own Submit and Cancel, which send the answers and cancel; Deny declines. Once answered, the row says
+       which server asked and how it was answered. */
+    function paintForm(entry, item, form, open) {
+      entry.cxForm = form;
+      entry.el.classList.add('cx-form');
+      if (!entry.cxFormHead) {
+        entry.cxFormHead = el('div', 'cx-form-head');
+        entry.cxFormTitle = el('span', 'cx-form-title');
+        entry.cxFormClose = el('button', 'cx-form-close');
+        entry.cxFormClose.type = 'button';
+        entry.cxFormClose.setAttribute('aria-label', 'Cancel');
+        entry.cxFormClose.append(icon('close'));
+        entry.cxFormClose.addEventListener('click', (e) => { e.stopPropagation(); answerForm(entry, 'cancel'); });
+        entry.cxFormHead.append(icon('extensions'), entry.cxFormTitle, entry.cxFormClose);
+        if (entry.heading) entry.heading.replaceChildren(entry.cxFormHead);
+        entry.cxFormDeny = el('button', 'cx-form-deny secondary', 'Deny');
+        entry.cxFormDeny.type = 'button';
+        entry.cxFormDeny.addEventListener('click', (e) => { e.stopPropagation(); answerForm(entry, 'decline'); });
+        /* chat.js answers its Submit and Cancel from its click on the log; this notes which one it was. */
+        entry.submit.addEventListener('click', () => { if (!entry.sent) entry.cxAction = 'accept'; });
+        entry.cancel.addEventListener('click', () => { if (!entry.sent) entry.cxAction = 'cancel'; });
+        entry.submit.replaceChildren(el('span', 'cx-req-label', 'Accept'), key('⏎'));
+        entry.cancel.textContent = 'Cancel';
+        entry.cancel.removeAttribute('title');
+        entry.actions.replaceChildren(entry.cancel, entry.cxFormDeny, entry.submit);
+        if (entry.hint) entry.hint.hidden = true;
+      }
+      const words = formWords(form, { decision: item.decision, action: entry.cxAction || '' });
+      put(entry.cxFormTitle, words.title);
+      entry.cxFormClose.hidden = !open || form.cancel;
+      entry.cancel.hidden = !form.cancel;
+      entry.cxFormDeny.disabled = !open;
+      if (item.decision && entry.result) entry.result.textContent = words.result;
+    }
+    /* Answers form `entry` with `action`: 'accept' through chat.js's Submit, which sends its answers; 'decline' and
+       'cancel' with nothing. */
+    function answerForm(entry, action) {
+      if (!entry || !entry.item || entry.item.decision || entry.sent) return;
+      if (action === 'accept') { if (!entry.submit.disabled) entry.submit.click(); return; }
+      if (action === 'cancel' && !entry.cancel.hidden) { entry.cancel.click(); return; }
+      if (!deps.api) return;
+      entry.sent = true;
+      entry.cxAction = action;
+      entry.submit.disabled = true;
+      entry.cancel.disabled = true;
+      entry.cxFormDeny.disabled = true;
+      deps.api.postMessage({ type: 'question', requestId: entry.item.requestId, action, values: {} });
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
@@ -725,13 +839,16 @@
       else if (item.kind === 'subagent') paintChild(entry, item);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
     }
-    /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does; the arrow
-       opens the conversation that started it, which its tip names. */
-    function paintParent(bar) {
+    /* A sub-agent's tab heads its log with a back arrow and the sub-agent's own name, as Codex's page does: the name
+       from its agent path (`parent.agentName`, from the page's parent message), else its title. The arrow opens the
+       conversation that started it, which its tip names. */
+    let parentOwn = '';
+    function paintParent(bar, parent) {
+      if (parent && typeof parent === 'object') parentOwn = typeof parent.agentName === 'string' ? parent.agentName.trim() : '';
       const node = bar || (typeof document !== 'undefined' ? document.getElementById('parentBar') : null);
       if (!node || node.hidden) return;
       const h = head();
-      const own = h && typeof h.title === 'string' ? h.title.trim() : '';
+      const own = parentOwn || (h && typeof h.title === 'string' ? h.title.trim() : '');
       const label = node.querySelector('.parent-label');
       const title = node.querySelector('.parent-title');
       const back = node.querySelector('.parent-back');
@@ -752,7 +869,8 @@
       return null;
     }
     /* Esc denies the request or skips the question, and Enter allows a request once, as on Codex's page; not while a
-       list is open over the message box, and Enter not in a text box. */
+       list is open over the message box, and Enter not in a text box. On an MCP server's form Esc cancels it and Enter
+       accepts it, but in a box of several lines or on a button, which Enter presses. */
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', (e) => {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -761,6 +879,12 @@
         const entry = openRequest();
         if (!entry) return;
         const typing = !!(e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'));
+        if (entry.cxForm) {
+          if (e.key === 'Enter' && (e.shiftKey || (e.target && e.target.closest && e.target.closest('textarea, select, button, a[href], [role="button"], [contenteditable="true"]')))) return;
+          e.preventDefault();
+          answerForm(entry, e.key === 'Escape' ? 'cancel' : 'accept');
+          return;
+        }
         if (e.key === 'Escape') {
           if (entry.cxMenu && !entry.cxMenu.hidden) { e.preventDefault(); entry.cxMenu.hidden = true; return; }
           if (entry.cxDeny && !entry.cxDeny.hidden) { e.preventDefault(); entry.cxDeny.click(); return; }
@@ -1032,8 +1156,10 @@
       }
 
       for (const [id, nodes] of lead) { const e = byId.get(id); if (e && e.el.parentNode) placeBefore(e.el, nodes); }
+      const live = liveReasoning(items);
       for (const e of entries) {
         const id = e.item.id;
+        e.el.classList.toggle('cx-unshown', unshown(e.item, live));
         e.el.classList.toggle('cx-work-out', out.work.has(id));
         e.el.classList.toggle('cx-group-out', out.group.has(id));
         e.el.classList.toggle('cx-rep-out', out.rep.has(id));
@@ -1091,5 +1217,6 @@
   }
 
   return { durationText, timeOfDay, dayParts, replyTime, daySeparators, unwrapShell, shellCommand, exploreWords, callWords, clockName, reasoningTitle,
-    workFolds, workedWords, groupRole, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP, requestButtons, headedRequest, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
+    liveReasoning, unshown, workFolds, workedWords, groupRole, patchFiles, groupLabel, activityGroups, repeatRuns, otherDetailShown, dividerOf, MODEL_CHANGE_TIP,
+    requestButtons, headedRequest, mcpForm, formWords, IMPLEMENT_WORDS, compactionWords, childLine, diffFiles, langOf, create };
 }));

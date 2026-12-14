@@ -509,6 +509,9 @@
  *                    { kind: 'connector' | 'plugin', action: 'install' | 'enable', id, name, reason, installUrl?,
  *                    remotePluginId?, suggestionId? }, `installUrl` an https address where the user installs or
  *                    connects it; accept says the user took the suggestion, decline that they did not.
+ *                    Its `server`, from Codex, names the MCP server whose form it is (an elicitation of mode 'form'):
+ *                    Codex's page answers such a form with Accept (accept, with the answers), Deny (decline) or Cancel
+ *                    (cancel), none of which stops the turn.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -553,7 +556,7 @@
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string } } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string },
- *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string },
+ *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string,
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
@@ -709,7 +712,10 @@
  *                    `status` 'waiting' and `waitingKind` 'question' it is false while the conversation waits only for
  *                    the answer to questions its reply left (turnEnd.waitingFor), which needs no process kept for it.
  *   parent, readOnly optional (Codex, among its remoteFields): parent() is { id, title } of the conversation that started
- *                    this one when it is a subagent (`title` '' when not known), else null. readOnly() is '' when the
+ *                    this one when it is a subagent (`title` '' when not known), else null; with `agentName`, the
+ *                    subagent's own name from its agent path ('Verify totals' for /root/verify_totals), which heads its
+ *                    page as Codex's page heads it, while lists keep the nickname and its tab is titled Codex, as there.
+ *                    readOnly() is '' when the
  *                    conversation takes messages, else a sentence saying why it does not; send() then resolves with a
  *                    turnEnd whose reason is 'error' ('unavailable', that sentence) and nothing reaches the agent.
  *   stopBackground   optional: stops one item of what the conversation left running after its turn, named by the id its
