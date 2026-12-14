@@ -7,7 +7,8 @@
    background, a darker line of it round the edge and a light shadow; the words a tint of it, the icon, both lines in one
    medium weight, a small round-cornered Retry with an edge of the theme's words at 8%, and a round close button after
    it. The red is the theme's editor error colour, not its error colour: in a dark theme the block is that red at 16%
-   over the editor's background, its edge the red at 84% over black and its words the red at 25% over white. */
+   laid over the theme's dropdown background (Codex's page lays it over its raised surface, which in VS Code is that),
+   its edge the red at 84% over black and its words the red at 25% over white. */
 .held-bar.held-error {
   position: fixed;
   top: 8px;
@@ -23,18 +24,18 @@
   padding: 8px 12px;
   border-radius: 12px;
   background: var(--vscode-inputValidation-errorBackground, var(--pill));
-  background: color-mix(in srgb, var(--vscode-editorError-foreground) 16%, var(--vscode-editor-background));
+  background: linear-gradient(color-mix(in srgb, var(--vscode-editorError-foreground) 16%, transparent) 0 0), var(--vscode-dropdown-background, var(--vscode-editor-background));
   border-color: color-mix(in srgb, var(--vscode-editorError-foreground) 84%, black);
   color: color-mix(in srgb, var(--vscode-editorError-foreground) 25%, white);
   box-shadow: 0 4px 12px color-mix(in srgb, black 10%, transparent);
   font-size: 14px;
   line-height: 21px;
 }
-/* In a light theme and in the light high contrast one the red is 8% over the editor's background and the words the red
+/* In a light theme and in the light high contrast one the red is 8% over the dropdown background and the words the red
    at 52% over black; in the dark high contrast theme the words are the red at 75% over white. */
 body.vscode-light .held-bar.held-error,
 body.vscode-high-contrast-light .held-bar.held-error {
-  background: color-mix(in srgb, var(--vscode-editorError-foreground) 8%, var(--vscode-editor-background));
+  background: linear-gradient(color-mix(in srgb, var(--vscode-editorError-foreground) 8%, transparent) 0 0), var(--vscode-dropdown-background, var(--vscode-editor-background));
   color: color-mix(in srgb, var(--vscode-editorError-foreground) 52%, black);
 }
 body.vscode-high-contrast:not(.vscode-high-contrast-light) .held-bar.held-error {
