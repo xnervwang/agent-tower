@@ -19,7 +19,7 @@ const { uriOf } = require('../../src/host/agentplus-source');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 
-function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null } = {}) {
+function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null, goesOn } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ce-'));
   const other = createLocks({ dir, pid: 7777, alive: () => true });
   if (locked) other.acquire(A);
@@ -27,6 +27,7 @@ function setup({ locked = false, onBusy = null, ownWindow = null, titleOf = null
   const manager = createSessionManager({
     locks: createLocks({ dir, pid: 1000, alive: (pid) => pid === 7777 }),
     info: async (id) => ({ id, title: 'Saved title', cwd: '/w', status: 'idle' }),
+    goesOn,
     makeConversation: async () => {
       const listeners = new Set();
       const c = { aborted: 0, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, fire: (e) => listeners.forEach((f) => f(e)),
@@ -79,6 +80,17 @@ test('closing the tab disposes the page and closes the conversation', async () =
   assert.strictEqual(s.shown[0].disposed, 1);
   assert.strictEqual(s.manager.has(A), false);
   assert.strictEqual(s.convs[0].aborted, 1);
+});
+
+test('closing the tab of a conversation that goes on without it leaves its running turn running', async () => {
+  const s = setup({ goesOn: () => true });
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  s.convs[0].fire({ type: 'turnStart', at: 1 });
+  panel.dispose();
+  assert.strictEqual(s.shown[0].disposed, 1);
+  assert.strictEqual(s.manager.has(A), false);
+  assert.strictEqual(s.convs[0].aborted, 0);
 });
 
 test('a conversation running in another window is not opened here unless taken over', async () => {

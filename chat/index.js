@@ -391,6 +391,8 @@ function start(context, log, gate, channel, core) {
   let manager = null;
   manager = createSessionManager({
     locks,
+    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed. */
+    goesOn: () => backend.usesHost,
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
