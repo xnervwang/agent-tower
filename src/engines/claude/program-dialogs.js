@@ -16,7 +16,8 @@
  *   skills        get_skills_dialog: each skill with its source (user, project, plugin, ...), its size in tokens and
  *                 whether it is on, and what locks it (a plugin's skills are on while the plugin is)
  *   plugins       not the program's process but its command line: `plugin list --json` (with --available the
- *                 marketplaces' plugins not installed) and `plugin marketplace list --json`
+ *                 marketplaces' plugins not installed) and `plugin marketplace list --json`; its writes are in
+ *                 plugin-ops.js
  *   auto mode     the answer to initialize: whether to offer auto mode as the default permission mode
  *                 (auto_default_nudge, the mode the user is in now), whether the user has seen that auto mode is the
  *                 default (auto_default_notice_seen), whether the program fell back to auto mode as the default
@@ -29,6 +30,17 @@
  *
  * Each dialog's call starts the conversation's program when it does not run, as Claude Code's panel starts it to fill a
  * dialog; it resolves to null with `error` when the program cannot start.
+ *
+ * The Sandbox and Skills dialogs are changed as the panel changes them: not over the control channel but by two of the
+ * program's subcommands, which read one edit as JSON from their input and write it to the local settings of the
+ * conversation's folder (.claude/settings.local.json):
+ *
+ *   claude [--setting-sources=<sources>] edit-sandbox-settings --json   { mode } | { allowUnsandboxedCommands } |
+ *                                                                        { excludeCommand }, `sources` the dialog's
+ *   claude edit-skill-overrides --json                                  { name, state, handles }
+ *
+ * The program that runs reads its settings files again by itself, so the dialog is read again (READ_TRIES times, every
+ * READ_EVERY_MS) until it shows the change; when it does not, the answer is marked pending, with the panel's words.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -37,6 +49,28 @@ const { writeAtomic } = require('../../files');
 
 const ASK_MS = 30000;
 const PLUGIN_MS = 60000;
+/* The panel's limits for an edit's subcommand, and how often and how long it reads the dialog again after one. */
+const EDIT_MS = 30000;
+const EDIT_OUTPUT_MAX = 1024 * 1024;
+const READ_TRIES = 14;
+const READ_EVERY_MS = 300;
+const SANDBOX_MODES = Object.freeze(['auto-allow', 'regular', 'disabled']);
+const SKILL_STATES = Object.freeze(['on', 'name-only', 'user-invocable-only', 'off']);
+const SOURCES = /^(?:(?:user|project|local)(?:,(?:user|project|local))*)?$/;
+/* What the panel says of a skill row that cannot be changed here, by what locks it. */
+const SKILL_LOCKS = Object.freeze({ plugin: 'Managed with its plugin', author: "Set in the skill's own file", policy: 'Set by a higher-priority configuration',
+  flag: 'Set by a higher-priority configuration', 'reserved-name': "Settings can't store an entry with this name; rename the skill's folder or file to configure it" });
+const SANDBOX_LOCKED = 'These settings are set by a higher-priority configuration and cannot be changed here.';
+const SANDBOX_NO_LOCAL = "This session doesn't read this folder's settings, so changes here wouldn't apply. You can set them in your own settings (~/.claude/settings.json). If you trust this folder later, start a new session.";
+const SANDBOX_DEPENDENCIES = 'The sandbox cannot run until the missing dependencies below are installed.';
+/* What the panel says when the dialog read again does not show a change, by what was changed, and when the
+   subcommand was stopped before it said whether it saved it. */
+const PENDING = Object.freeze({
+  value: "Saved, but this session still shows the previous value. A higher-priority setting may be overriding it, or the session hasn't picked the change up yet.",
+  state: 'Saved, but this session still shows the previous state. It may not have picked the change up yet; reopen this dialog to check.',
+});
+const UNCONFIRMED = Object.freeze({ output: "Claude Code's reply was too large to confirm the change", timeout: 'Claude Code took too long to confirm the change',
+  unexpected: 'Claude Code stopped unexpectedly before it could confirm the change' });
 /* The dialog kinds the engine can put to the user. */
 const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback']);
 /* What Claude Code's panel says in the auto_mode_server_fallback card when the program gives no words of its own. */
@@ -103,6 +137,150 @@ function sandboxOf(r) {
 }
 
 /*
+ * The Sandbox dialog as a page draws it: sandboxOf(), with what else the panel reads from get_sandbox_dialog's answer
+ * to say what may be changed: `settingSources` (the settings files the session reads), `unsupportedReason`,
+ * `unavailableReason`, the restrictions' patterns and Unix sockets that have no effect on this platform
+ * (ignoredGlobPatterns, ignoredUnixSockets), and `edits` (sandboxEditsOf).
+ */
+function sandboxDialogOf(r) {
+  const out = sandboxOf(r);
+  if (!out) return null;
+  const x = r.restrictions && typeof r.restrictions === 'object' ? r.restrictions : {};
+  out.restrictions.ignoredGlobPatterns = strings(x.ignored_glob_patterns);
+  out.restrictions.ignoredUnixSockets = strings(x.ignored_unix_sockets);
+  if (typeof r.setting_sources === 'string') out.settingSources = r.setting_sources;
+  if (r.unsupported_reason) out.unsupportedReason = text(r.unsupported_reason);
+  if (r.unavailable_reason) out.unavailableReason = text(r.unavailable_reason);
+  out.edits = sandboxEditsOf(r);
+  return out;
+}
+
+/* Whether the program reads no local settings in this session, where the edits are written. */
+const noLocal = (r) => typeof r.setting_sources === 'string' && !r.setting_sources.split(',').includes('local');
+/* Why the sandbox is not supported here, in the panel's words. */
+function unsupportedWords(r) {
+  if (r.unsupported_reason === 'wsl1') return 'Sandboxing needs WSL2; it is not available on WSL1.';
+  if (r.unsupported_reason === 'excluded_platform') return "Sandboxing is turned off for this platform by your organization's settings.";
+  return 'Sandboxing is not available on this platform.';
+}
+
+/*
+ * What the panel lets the user change in the Sandbox dialog `r` (get_sandbox_dialog's answer):
+ *   modes      [{ value, label, description }], the Mode buttons in the panel's order: auto-allow only when the program
+ *              offers it, disabled ("No sandbox") only when it allows it
+ *   current    the Mode button shown as chosen: regular for a sandbox that is off where "No sandbox" is not offered
+ *   reason     the line the panel shows at the top of the dialog when it cannot be changed, '' otherwise
+ *   notice     the line it shows when the sandbox is on in the settings but did not start, '' otherwise
+ *   locked     { mode, allowUnsandboxedCommands, excludeCommand }: why each edit is not offered, '' when it is
+ */
+function sandboxEditsOf(r) {
+  const deps = r.dependencies && typeof r.dependencies === 'object' ? strings(r.dependencies.errors) : [];
+  const supported = r.supported !== false;
+  const local = noLocal(r);
+  const reason = !supported ? unsupportedWords(r) : r.locked === true ? SANDBOX_LOCKED : deps.length ? SANDBOX_DEPENDENCIES : local ? SANDBOX_NO_LOCAL : '';
+  const auto = r.auto_allow_available === true;
+  const modes = [
+    ...(auto ? [{ value: 'auto-allow', label: 'Sandbox commands, with auto-allow', description: 'Sandboxed commands run without a permission prompt; your ask and deny rules still apply' }] : []),
+    { value: 'regular', label: auto ? 'Sandbox commands, with regular permissions' : 'Sandbox commands', description: 'Commands run inside the sandbox; the usual permission prompts apply' },
+    ...(r.no_sandbox_allowed === true ? [{ value: 'disabled', label: 'No sandbox', description: 'Commands run outside the sandbox' }] : []),
+  ];
+  const fallback = !supported ? reason : local ? SANDBOX_NO_LOCAL : r.overrides_locked === true ? 'Set by a higher-priority configuration.'
+    : r.enabled_in_settings !== true ? 'Turn the sandbox on to change this.' : '';
+  const exclude = !supported ? reason : r.locked === true ? SANDBOX_LOCKED : local ? SANDBOX_NO_LOCAL : '';
+  const notice = !supported || r.enabled_in_settings !== true || r.enabled === true || deps.length ? ''
+    : r.unavailable_reason ? `The sandbox is on in the settings but cannot run: ${text(r.unavailable_reason)}` : 'The sandbox is on in the settings but did not start in this session; start a new session to try again.';
+  return { modes, current: r.no_sandbox_allowed !== true && r.mode === 'disabled' ? 'regular' : text(r.mode), reason, notice, locked: { mode: reason, allowUnsandboxedCommands: fallback, excludeCommand: exclude } };
+}
+
+/* A Sandbox dialog edit as the panel takes one: exactly one or more of mode, allowUnsandboxedCommands, excludeCommand. */
+function sandboxEditOf(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(e)) {
+    if (k === 'mode' && SANDBOX_MODES.includes(v)) out.mode = v;
+    else if (k === 'allowUnsandboxedCommands' && typeof v === 'boolean') out.allowUnsandboxedCommands = v;
+    else if (k === 'excludeCommand' && typeof v === 'string' && v.trim() && v.length <= 1000) out.excludeCommand = v.trim();
+    else return null;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/* Why the panel would not offer edit `e` of dialog `r`, in its words; '' when it would. */
+function sandboxRefusal(r, e) {
+  const ed = sandboxEditsOf(r);
+  if (e.mode !== undefined && ed.locked.mode) return ed.locked.mode;
+  if (e.mode !== undefined && !ed.modes.some((m) => m.value === e.mode)) return 'This mode is not offered in this session.';
+  if (e.allowUnsandboxedCommands !== undefined && ed.locked.allowUnsandboxedCommands) return ed.locked.allowUnsandboxedCommands;
+  if (e.excludeCommand !== undefined && ed.locked.excludeCommand) return ed.locked.excludeCommand;
+  return '';
+}
+
+/* Whether dialog `r` shows edit `e`. */
+function sandboxShows(r, e) {
+  if (!r || typeof r !== 'object') return false;
+  return (e.mode === undefined || r.mode === e.mode)
+    && (e.allowUnsandboxedCommands === undefined || r.unsandboxed_fallback === e.allowUnsandboxedCommands)
+    && (e.excludeCommand === undefined || strings(r.excluded_commands).includes(e.excludeCommand.replace(/^["']|["']$/g, '').trim()));
+}
+
+/* A skill's handles as the program gave them and its subcommand takes them back; undefined for none, null for a shape it does not take. */
+function skillHandlesOf(h) {
+  if (h === undefined) return undefined;
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(h)) {
+    if (k === 'unqualified_name' && typeof v === 'string' && v.length <= 500) out.unqualified_name = v;
+    else if (k === 'aliases' && Array.isArray(v) && v.length <= 20 && v.every((x) => typeof x === 'string' && x.length <= 500)) out.aliases = v.slice();
+    else if (k === 'bare_name_reserved' && typeof v === 'boolean') out.bare_name_reserved = v;
+    else return null;
+  }
+  return out;
+}
+
+/*
+ * Runs one of the program's edit subcommands, `claude <rootArgs> <subcommand> --json` with `input` as JSON on its input,
+ * through `launch(args)` and `run` (plugin-ops.js runCommand's shape). Resolves to {} when it saved the edit, or to
+ * { unconfirmed } when it was stopped before it said ('timeout', 'output', 'unexpected'), as the panel goes on to read
+ * the dialog then; rejects with what the program said, or the panel's words for `what` when it said nothing.
+ */
+async function runEdit({ launch, run, cwd, rootArgs = [], subcommand, input, what }) {
+  const l = launch([...rootArgs, subcommand, '--json']);
+  if (!l) throw new Error('No Claude Code program was found.');
+  const env = { ...l.env };
+  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'TRACEPARENT', 'TRACESTATE']) delete env[k];
+  const r = await run(l.command, l.args, { cwd, env, timeout: EDIT_MS, stdin: JSON.stringify(input), maxBuffer: EDIT_OUTPUT_MAX });
+  if (r.tooLarge) return { unconfirmed: 'output' };
+  if (r.timedOut) return { unconfirmed: 'timeout' };
+  if (typeof r.code !== 'number') return { unconfirmed: 'unexpected' };
+  if (r.code !== 0) {
+    const said = text(r.stderr).replace(/\u001B\[[0-9;]*m/g, '').trim().replace(/^Error:\s*/, '');
+    throw Object.assign(new Error(said || `Claude Code could not save ${what} (exit code ${r.code}).`), { code: 'failed' });
+  }
+  return {};
+}
+
+/* Reads `read()` until `shows` accepts it, READ_TRIES times at most; resolves to { value, shown }. */
+async function readUntil(read, shows, { tries = READ_TRIES, every = READ_EVERY_MS } = {}) {
+  let value = await read();
+  for (let i = 0; i < tries && !shows(value); i++) {
+    await new Promise((resolve) => setTimeout(resolve, every));
+    value = await read();
+  }
+  return { value, shown: shows(value) };
+}
+
+/* `state` after an edit: as it is when the dialog shows the edit, else marked pending with the panel's words for `what`
+   ('value' or 'state'), and with `unconfirmed` when the subcommand was stopped. */
+function settled(state, { shown, unconfirmed }, what) {
+  if (shown) return state;
+  return { ...state, pending: true, ...(unconfirmed ? { unconfirmed } : {}),
+    notice: unconfirmed ? `${UNCONFIRMED[unconfirmed]}, and this session still shows the previous ${what}. Try again, or reopen this dialog to check.` : PENDING[what] };
+}
+
+/* Why the skill row `row` (get_skills_dialog's) cannot be changed, in the panel's words; '' when it can. */
+const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] || 'Set by a higher-priority configuration' : '');
+
+/*
  * What the answer to initialize `info` says of auto mode for a page's cards, with `effective` the settings get_settings
  * gave and `answered` true once the user answered the offer here:
  *   { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available }
@@ -158,19 +336,23 @@ function dialogOf(req, requestId) {
 
 /*
  * The plugins of a channel's program, by its command line: { installed, available, marketplaces, error }.
- *   installed     [{ id, name, marketplace, version, scope, enabled, displayName, summary, category, builtin }]
+ *   installed     [{ id, name, marketplace, version, scope, enabled, displayName, summary, category, builtin, lock,
+ *                 projectPath, dataSize }], `lock` 'on' or 'off' for a plugin the user cannot turn on or off (a
+ *                 built-in one, or one the organization manages), `projectPath` the folder a project or local install
+ *                 is for, and `dataSize` { bytes, human } of the plugin named by `dataSizeOf`, the data an uninstall
+ *                 deletes
  *   available     with `available`: [{ id, name, description, marketplace, version }]
  *   marketplaces  [{ name, source, path }]
  * `run(command, args, { cwd, env, timeout })` is a Promise of { stdout } (execFile's by default).
  */
-async function listPlugins({ launch, cwd, available = false, marketplaces = true, run = execRun }) {
+async function listPlugins({ launch, cwd, available = false, marketplaces = true, dataSizeOf = '', run = execRun }) {
   const out = { installed: [], available: [], marketplaces: [] };
   const go = async (args) => {
     const l = launch(args);
     if (!l) throw new Error('No Claude Code program was found.');
     return run(l.command, l.args, { cwd, env: l.env, timeout: PLUGIN_MS });
   };
-  const list = ['plugin', 'list', '--json', ...(available ? ['--available'] : [])];
+  const list = ['plugin', 'list', '--json', ...(available ? ['--available'] : []), ...(dataSizeOf ? [`--data-size=${dataSizeOf}`] : [])];
   let raw;
   try { raw = await go([...list, '--locked-off']); } catch (e) {
     if (!/locked-off|unknown option/i.test(String((e && e.message) || ''))) { out.error = String((e && e.message) || e); return out; }
@@ -187,6 +369,11 @@ async function listPlugins({ launch, cwd, available = false, marketplaces = true
     if (p.category) row.category = text(p.category);
     if (row.marketplace === 'builtin') row.builtin = true;
     if (p.projectEnabled === true) row.projectEnabled = true;
+    if (p.lock === 'on' || p.lock === 'off') row.lock = p.lock;
+    else if (p.scope === 'managed') row.lock = 'on';
+    if (typeof p.projectPath === 'string' && p.projectPath) row.projectPath = p.projectPath;
+    if (p.dataDirSize && typeof p.dataDirSize === 'object' && Number.isFinite(p.dataDirSize.bytes)) row.dataSize = { bytes: p.dataDirSize.bytes, human: text(p.dataDirSize.human) };
+    else if (p.dataDirUnreadable === true) row.dataUnreadable = true;
     return row;
   });
   if (available && d && Array.isArray(d.available)) {
@@ -212,4 +399,5 @@ function execRun(command, args, { cwd, env, timeout }) {
   });
 }
 
-module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, autoModeOf, writeDefaultMode, dialogOf, listPlugins, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS };
+module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, sandboxDialogOf, sandboxEditsOf, sandboxEditOf, sandboxRefusal, sandboxShows, skillHandlesOf, skillLockOf, runEdit, readUntil, settled,
+  autoModeOf, writeDefaultMode, dialogOf, listPlugins, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING, UNCONFIRMED, SKILL_LOCKS };
