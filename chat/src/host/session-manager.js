@@ -221,7 +221,7 @@ function createSessionManager(deps) {
        no turn running and no process kept for it. */
     if (e.state === 'waiting') {
       out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
-        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : { kind: 'permission', tool: e.waitingTool || '' };
+        : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : e.waitingTool ? { kind: 'permission', tool: e.waitingTool } : { kind: 'permission' };
     }
     /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
        is what the conversation waits on. */
@@ -297,18 +297,22 @@ function createSessionManager(deps) {
         }
         break;
       }
-      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review. */
+      /* A request that carries a plan (Claude Code's ExitPlanMode) waits for the plan's review; one that asks the user to
+         open a page (an MCP server's url request, `request.url`) waits for a choice, as Codex Plus reports it. */
       case 'permission': {
-        const kind = ev.request && typeof ev.request.plan === 'string' ? 'plan' : 'permission';
-        e.asking.set(ev.requestId, { tool: (ev.request && ev.request.tool) || '', kind });
-        e.state = 'waiting'; e.waitingTool = (ev.request && ev.request.tool) || ''; e.waitingKind = kind; break;
+        const r = ev.request || {};
+        const kind = typeof r.plan === 'string' ? 'plan' : typeof r.url === 'string' && r.url ? 'choice' : 'permission';
+        const tool = kind === 'choice' ? '' : r.tool || '';
+        e.asking.set(ev.requestId, { tool, kind });
+        e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = kind; break;
       }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
-         that asks to approve a tool's call (`approval`) waits as a permission request for that tool. */
+         that asks to approve a tool's call (`approval`) waits as a permission request for that tool, named only when the
+         agent names it. */
       case 'question': {
         if (ev.settled || ev.blocking === false) break;
         const approval = ev.approval && typeof ev.approval === 'object';
-        const tool = approval ? String(ev.approval.tool || 'mcp') : 'question';
+        const tool = approval ? String(ev.approval.tool || '') : 'question';
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
