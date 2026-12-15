@@ -1881,7 +1881,9 @@ function reduce(s, ev, now) {
       const pending = { ...s.pending };
       delete pending[ev.requestId];
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice }), pending });
+      /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
+      const back = ev.backToPlan === true ? { backToPlan: true } : {};
+      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back }), pending });
     }
 
     case 'other':

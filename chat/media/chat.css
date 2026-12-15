@@ -1423,6 +1423,15 @@ body.cx-tl #log .tool.cx-shell .tool-row pre {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Words for a screen reader alone (sayToReader). */
+.live-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* The warning beside the question of a command to run outside the sandbox. */
 .perm-label.warns::before {
   content: '\ea6c';

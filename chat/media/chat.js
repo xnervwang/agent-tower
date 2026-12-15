@@ -444,7 +444,7 @@
        says that text selected in the plan takes a comment. */
     if (typeof r.plan === 'string') {
       return { label: summary || 'Exit plan mode?', tool: '', summary: '', what: '', mono: false,
-        desc: r.plan.trim() ? 'Select text in the plan to add comments' : '', detail: '', headed: true };
+        desc: r.plan.trim() ? 'Select text in the plan to add comments' : 'No plan found', detail: '', headed: true };
     }
     const described = text(r.description).trim();
     /* A request that says what it asks in the agent's words (Codex's `heading` and `title`) is headed by them, and its
@@ -4047,6 +4047,19 @@
     if (view.pin) schedulePin();
   }
 
+  /* Words for a screen reader alone, in a status region of the page made the first time. */
+  let liveSay = null;
+  function sayToReader(words) {
+    if (!liveSay) {
+      liveSay = el('div', 'live-say');
+      liveSay.setAttribute('role', 'status');
+      liveSay.setAttribute('aria-live', 'polite');
+      document.body.append(liveSay);
+    }
+    liveSay.textContent = '';
+    setTimeout(() => { liveSay.textContent = words; }, 50);
+  }
+
   /* The boxes of what a Claude Code request is about (P.askedBoxes: an address, a query, a host), each with its name over
      it, and the sites a search keeps to under them; none for a request without them. */
   function paintAskedBoxes(entry, got) {
@@ -4342,6 +4355,10 @@
       case 'permission': {
         const req = item.request || {};
         const decided = !!item.decision;
+        /* Keeping on planning brought the conversation back to plan mode: a screen reader hears it once, as on the Claude
+           Code panel, for a request this page showed open. */
+        if (!decided) entry.askedOpen = true;
+        else if (item.backToPlan === true && entry.askedOpen && !entry.saidBack) { entry.saidBack = true; sayToReader('Back in plan mode'); }
         if (decided) stampIn(entry.time, item);
         else entry.time.textContent = stamp(item.at);
         const from = el('span', 'from-sub');
