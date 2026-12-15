@@ -1818,7 +1818,51 @@
       const langName = X.codeLangName(lang ? lang[1] : '', AGENT === 'Codex');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
     }
+    if (AGENT === 'Codex') wrapTables(target, C.driveSlashes(text));
   }
+
+  /* On Codex's page a reply's table scrolls sideways in a box of its own, which the arrow keys scroll too once it has
+     the focus, faded at a side that has more to show; Copy table over it copies the table as the reply wrote it (`src`,
+     the Markdown it was drawn from). */
+  function wrapTables(target, src) {
+    const tables = [...target.querySelectorAll('table')];
+    if (!tables.length) return;
+    let written = [];
+    try {
+      const lines = String(src).split('\n');
+      written = md.parse(String(src), {}).filter((t) => t.type === 'table_open' && t.map).map((t) => lines.slice(t.map[0], t.map[1]).join('\n'));
+    } catch (_) { written = []; }
+    tables.forEach((table, i) => {
+      const box = el('div', 'md-table');
+      const scroll = el('div', 'table-scroll');
+      scroll.tabIndex = 0;
+      scroll.setAttribute('role', 'region');
+      scroll.setAttribute('aria-label', 'Scrollable table');
+      const copy = el('button', 'table-copy');
+      copy.type = 'button';
+      copy.title = 'Copy table';
+      copy.setAttribute('aria-label', 'Copy table');
+      copy.appendChild(icon('copy'));
+      box._md = written[i] || table.textContent;
+      table.replaceWith(box);
+      scroll.appendChild(table);
+      box.append(copy, scroll);
+      const fade = () => {
+        scroll.classList.toggle('more-left', scroll.scrollLeft > 0);
+        scroll.classList.toggle('more-right', scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1);
+      };
+      scroll.addEventListener('scroll', fade, { passive: true });
+      requestAnimationFrame(fade);
+      scroll.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        e.stopPropagation();
+        scroll.scrollLeft += e.key === 'ArrowLeft' ? -TABLE_STEP : TABLE_STEP;
+      });
+    });
+  }
+  /* How far a press of Left or Right scrolls a table. */
+  const TABLE_STEP = 40;
 
   /* A code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines break at
      the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target` that have it
@@ -8627,6 +8671,16 @@
     const wrapCode = target.closest('button.wrap-code');
     if (wrapCode) {
       setCodeWrap(wrapCode.parentElement, wrapCode, !wrapCode.parentElement.classList.contains('wrapped'));
+      return;
+    }
+    const tableCopy = target.closest('button.table-copy');
+    if (tableCopy) {
+      api.postMessage({ type: 'copy', text: tableCopy.parentElement._md || '', tag: 'table' });
+      tableCopy.classList.add('copied');
+      tableCopy.replaceChildren(icon('check'));
+      tableCopy.title = 'Copied';
+      tableCopy.setAttribute('aria-label', 'Copied');
+      setTimeout(() => { tableCopy.classList.remove('copied'); tableCopy.replaceChildren(icon('copy')); tableCopy.title = 'Copy table'; tableCopy.setAttribute('aria-label', 'Copy table'); }, 2000);
       return;
     }
     const copy = target.closest('button.copy');
