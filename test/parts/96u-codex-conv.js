@@ -76,7 +76,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         [['hold', 'steer this', 'third, changed'], undefined, true, true],
         'once the turn completes Codex starts the queued message as a turn of its own: its userMessage comes then, the turn is the user\'s, and its send() resolves with that turn\'s end');
       const at = evs.findIndex((e) => e.type === 'userMessage' && e.text === 'third, changed');
-      eq(evs[at - 1] && evs[at - 1].type, 'turnStart', 'the queued message is given as its turn starts');
+      /* A turn starting also takes /init off the slash commands, so a commands event may come between the two. */
+      const before = evs.slice(0, at).filter((e) => e.type !== 'commands').pop();
+      eq(before && before.type, 'turnStart', 'the queued message is given as its turn starts');
       /* Codex lists the queue again as it takes the message out, which may be read after the turn. */
       await until(() => (lastQueue(evs) || []).length === 0);
       eq(lastQueue(evs), [], 'and the queue is empty again');
