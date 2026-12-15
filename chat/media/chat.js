@@ -8183,16 +8183,17 @@
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
        has no such headings. */
     const grouped = menu.kind === 'slash' && AGENT !== 'Codex' && menu.items.some((it) => it.page) && menu.items.some((it) => !it.page);
-    if (menu.kind === 'review') rows.push(el('div', 'model-group-label', menu.branches ? 'Review against a base branch' : '/review'));
+    let branchHead = false;
     if (CX && CX.owns(menu.kind)) rows.push(...CX.rows(menu));
     else menu.items.forEach((it, i) => {
       if (grouped && (i === 0 || it.page !== menu.items[i - 1].page)) rows.push(el('div', 'model-group-label', it.page ? 'This page' : AGENT));
       /* A page command of a section of its own (Claude Code's Model) comes under the section's name. */
       if (menu.kind === 'slash' && it.section && (i === 0 || menu.items[i - 1].section !== it.section)) rows.push(el('div', 'model-group-label', it.section));
+      if (menu.kind === 'review' && it.kind !== 'uncommitted' && !branchHead) { branchHead = true; rows.push(el('div', 'model-group-label', 'Review against a base branch')); }
       const row = el('div', `menu-item ${menu.kind}${it.page ? ' page' : ''}${i === menu.index ? ' active' : ''}`);
       row.dataset.index = String(i);
       row.setAttribute('role', 'option');
-      if (menu.kind === 'review') row.append(icon(menu.branches ? 'git-branch' : it.next ? 'git-compare' : 'diff'), el('span', 'menu-name', it.label), ...(it.next ? [icon('chevron-right')] : []));
+      if (menu.kind === 'review') row.append(icon(it.kind === 'branch' ? 'git-branch' : it.kind === 'retry' ? 'refresh' : 'diff'), el('span', 'menu-name', it.label));
       else if (menu.kind === 'add') { row.append(icon(it.icon), el('span', 'menu-name', it.name), el('span', 'menu-desc', it.hint)); row.title = it.title; }
       else if (menu.kind === 'slash' && typeof it.toggle === 'boolean') {
         /* A switch: its name, and its switch at the right, as in Claude Code's command menu; its line is its tooltip. */
@@ -8213,7 +8214,17 @@
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
     if (!rows.length && menu.kind === 'skill') rows.push(el('div', 'menu-empty', 'No skills or apps found'));
-    if (menu.kind === 'review' && menu.branches && !menu.items.length) rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for branches…' : 'No branch to compare with'));
+    if (menu.kind === 'review') {
+      if (!branchHead) {
+        const at = rows.findIndex((r) => r.classList && r.classList.contains('menu-item')) + 1;
+        rows.splice(at, 0, el('div', 'model-group-label', 'Review against a base branch'));
+      }
+      if (reviewState.loading) rows.push(el('div', 'menu-empty', 'Loading branches…'));
+      else if (reviewState.error) {
+        const retry = rows.find((r) => r.classList && r.classList.contains('menu-item') && r.textContent === 'Retry');
+        if (retry) retry.before(el('div', 'menu-empty', 'Unable to load branches'));
+      }
+    }
     if (!rows.length) { closeMenu(); return; }
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
@@ -8230,6 +8241,17 @@
   function updateMenu() {
     const caret = input.selectionStart;
     const text = input.value;
+    /* The words after "/review " filter its menu while it is open. */
+    if (menu && menu.kind === 'review') {
+      const typed = /^\/review(?:\s+([\s\S]*))?$/.exec(text);
+      if (typed && caret === text.length) {
+        const query = typed[1] || '';
+        menu = { ...menu, items: reviewItems(query), index: 0, query };
+        renderMenu();
+        return;
+      }
+      closeMenu();
+    }
     const slash = C.slashToken(text, caret);
     if (slash) {
       const items = slashCommands(slash.query);
@@ -8266,12 +8288,31 @@
     closeMenu();
   }
 
-  /* /review in a Codex conversation opens its two ways, as Codex's own page does: the uncommitted changes, or a base
-     branch, whose list the extension reads from git ('reviewBranches'). Picking one sends /review [branch] at once. */
+  /* /review in a Codex conversation, as Codex's own page lists it in one menu: Review uncommitted changes, then under
+     Review against a base branch the branches the extension reads from git ('reviewBranches'), Loading branches… until
+     they come and Unable to load branches with Retry when they could not be read. The words typed after "/review "
+     keep the rows that answer them. Picking one sends /review or /review <branch> at once. */
   let branchSeq = 0;
+  let reviewState = { branches: [], loading: false, error: false };
+  function reviewItems(query) {
+    const q = String(query || '').trim();
+    const score = q && window.SlashMatch ? window.SlashMatch.codexMatcher(q) : null;
+    const keep = (label) => !score || score(label) > 0;
+    const items = [];
+    if (keep(T.REVIEW_ROWS[0].label)) items.push({ kind: 'uncommitted', label: T.REVIEW_ROWS[0].label, text: T.REVIEW_ROWS[0].text });
+    if (reviewState.error) items.push({ kind: 'retry', label: 'Retry' });
+    else for (const b of reviewState.branches) if (keep(b)) items.push({ kind: 'branch', label: b });
+    return items;
+  }
+  function askBranches() {
+    reviewState = { branches: [], loading: true, error: false };
+    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
+  }
   function openReviewMenu() {
-    input.value = '';
-    menu = { kind: 'review', items: T.REVIEW_ROWS.slice(), index: 0, branches: false };
+    input.value = '/review ';
+    input.setSelectionRange(input.value.length, input.value.length);
+    askBranches();
+    menu = { kind: 'review', items: reviewItems(''), index: 0, query: '' };
     renderMenu();
   }
   function sendReview(text) {
@@ -8280,11 +8321,13 @@
     submit();
   }
   function acceptReview(it) {
-    if (menu.branches) { sendReview(`/review ${it.label}`); return; }
-    if (!it.next) { sendReview(it.text); return; }
-    menu = { kind: 'review', items: [], index: 0, branches: true, loading: true };
-    api.postMessage({ type: 'reviewBranches', seq: ++branchSeq });
-    renderMenu();
+    if (it.kind === 'retry') {
+      askBranches();
+      menu = { ...menu, items: reviewItems(menu.query), index: 0 };
+      renderMenu();
+      return;
+    }
+    sendReview(it.kind === 'branch' ? `/review ${it.label}` : it.text);
   }
 
   function accept(i) {
@@ -9289,8 +9332,9 @@
     } else if (m.type === 'attachPicked') {
       for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
     } else if (m.type === 'reviewBranches') {
-      if (!menu || menu.kind !== 'review' || !menu.branches || m.seq !== branchSeq) return;
-      menu = { kind: 'review', items: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101).map((b) => ({ label: b })), index: 0, branches: true, loading: false };
+      if (!menu || menu.kind !== 'review' || m.seq !== branchSeq) return;
+      reviewState = { branches: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101), loading: false, error: m.error === true };
+      menu = { ...menu, items: reviewItems(menu.query), index: Math.min(menu.index, Math.max(0, reviewItems(menu.query).length - 1)) };
       renderMenu();
     } else if (m.type === 'files') {
       if (!menu || menu.kind !== 'at' || m.seq !== fileSeq) return;
