@@ -489,6 +489,11 @@ async function focusGroupOf(vscode, right) {
   if (command) await Promise.resolve(vscode.commands.executeCommand(command)).catch(() => {});
 }
 
+/* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words. */
+function welcomeWords(engine, agent) {
+  return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
+}
+
 function putDiffDoc(uri, text) {
   const key = uri.toString();
   const had = diffDocs.get(key);
@@ -843,7 +848,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${engine === 'codex' ? attr(codexWelcome(cwd)) : `Ask ${agent} about this project, or tell it what to change.`}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
+<div id="welcome"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><p>${engine === 'codex' ? attr(codexWelcome(cwd)) : welcomeWords(engine, agent)}</p><div id="recent" hidden></div><div id="learn" hidden></div></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1100,10 +1105,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (ev && (ev.type === 'permissionSettled' || ev.type === 'turnEnd')) forgetDiffs(this, ev.type === 'turnEnd' ? undefined : ev.requestId);
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
-    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, without the focus, as Claude
-       Code's panel opens one; View diff opens it with the focus, which shows its title bar's answers. */
+    /* A Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus,
+       as Claude Code's panel opens one, so that its title bar's answers show at once; View diff opens it the same way. */
     if (ev && ev.type === 'permission' && this.state.engine === 'claude' && this.panel.visible && this.state.diffs[ev.requestId]) {
-      this.openDiff(String(ev.requestId), { focus: false }).catch(() => {});
+      this.openDiff(String(ev.requestId)).catch(() => {});
     }
     if (ev && (ev.type === 'turnStart' || ev.type === 'turnEnd')) this.lookForDetached(ev.type === 'turnStart' ? 3000 : 500);
     const key = `${this.state.status}\n${this.state.title}`;
@@ -1647,10 +1652,18 @@ ${hl}<script src="${media('kit.js')}"></script>
      page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
   compose(payload) {
     if (this.disposed || !payload) return;
+    /* Lines of a file are @<path>#<from>-<to> on a Claude Code or OpenCode page, as the Claude Code panel writes them; a
+       Codex page keeps the #L form src/host/mentions.js gives, as Codex reads it. */
+    const codex = !!this.conversation && this.conversation.engine === 'codex';
+    const formOf = (token) => (codex ? token : token.replace(/#L(\d+)(-\d+)?$/, '#$1$2'));
+    let draft = typeof payload.draft === 'string' ? payload.draft : '';
     let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
-      .slice(0, MAX_FILES).map((r) => ({ token: r.token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
-        ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) }));
-    const draft = typeof payload.draft === 'string' ? payload.draft : '';
+      .slice(0, MAX_FILES).map((r) => {
+        const token = formOf(r.token);
+        if (token !== r.token) draft = draft.split(r.token).join(token);
+        return { token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
+          ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) };
+      });
     if (this.conversation && this.conversation.engine === 'claude') {
       const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
       if (refused.length) {

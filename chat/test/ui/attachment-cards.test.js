@@ -114,3 +114,12 @@ test("on a Claude Code page a sent card names the file and the selection's lines
   assert.equal(P.attachmentCard({ kind: 'selection', name: 'notes.txt:10-12', path: '/w/notes.txt' }).label, 'TXT · 10-12', 'the other pages keep the type');
   assert.match(PAGE, /const c = P\.attachmentCard\(a, \{ type: AGENT !== 'Claude Code' \}\);/);
 });
+
+test('images pasted or dropped together count against the limit of eight while they are still being read', () => {
+  const add = /function addImageFile\(file\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(images\.length \+ imagesReading >= MAX_IMAGES\) \{ showNote\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/,
+    'the ninth of nine pasted at once is refused, though none has been read yet');
+  assert.ok(add.indexOf('imagesReading++;') < add.indexOf('reader.readAsDataURL(file);'), 'a read counts from when it is asked for');
+  assert.match(add, /reader\.onerror = \(\) => \{ imagesReading--;/);
+  assert.match(add, /reader\.onload = \(\) => \{\n\s*imagesReading--;/, 'and stops counting once it ends, read or not');
+});

@@ -42,12 +42,12 @@ async function run(t) {
   await f.press('#input', 'Enter');
   await until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null), 30000);
   await ext('return api.test.rename(arg.id, arg.title);', { id, title: TITLE });
-  /* The model pill names the model and, after a dot, its effort (chat.js paintModelBtn); the effort is picked under the
-     models in the model popup. */
+  /* The model pill names the model and, after a space, its effort (chat.js paintModelBtn); the effort is picked under
+     the models in the model popup. */
   const picker = () => f.evaluate(() => {
     const m = document.getElementById('model');
     const name = m && m.querySelector('.model-name'), effort = m && m.querySelector('.model-effort');
-    return { id: m ? m.dataset.current || '' : '', name: name ? name.textContent : '', effort: effort ? effort.textContent.replace(/^\s*·\s*/, '').trim().toLowerCase() : '' };
+    return { id: m ? m.dataset.current || '' : '', name: name ? name.textContent : '', effort: effort ? effort.textContent.trim().toLowerCase() : '' };
   });
   const before = await picker();
   const FROM = MODELS.find((m) => m.id === before.id) || { id: before.id, name: before.name };

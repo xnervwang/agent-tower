@@ -31,7 +31,7 @@ If Agent Tower finds a version older than 1.19.6, the Conversations sidebar show
 
 ## Start a conversation
 
-Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation in a Tab** in the Command Palette. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), **New Conversation** starts a conversation with that model's agent. Otherwise it uses the agent named in `agentTower.chat.engine`. Its default, `auto`, is the first of Claude Code, Codex and OpenCode whose program is found on this machine, the order the Conversations sidebar's New bar uses, and OpenCode when none is.
+Start one with **New OpenCode Conversation**, **New Claude Code Conversation** or **New Codex Conversation in a Tab** in the Command Palette. If `agentTower.chat.model` names a Claude Code model (`claude/<model>`) or a Codex model (`codex/<model>`), **New Conversation** starts a conversation with that model's agent. If it names an OpenCode model in provider/model form, such as `amazon-bedrock/<model>`, **New Conversation** starts OpenCode when `agentTower.chat.engine` is `auto`. In all other cases, **New Conversation** uses `agentTower.chat.engine`. Its default, `auto`, is the first of Claude Code, Codex and OpenCode whose program is found on this machine, the order the Conversations sidebar's New bar uses, and OpenCode when none is.
 
 ## Open a conversation
 
@@ -367,7 +367,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `auto` | The agent of new conversations, `auto`, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model. `auto` is the first of Claude Code, Codex and OpenCode whose program is found |
+| `agentTower.chat.engine` | `auto` | The agent of new conversations, `auto`, `opencode`, `claude` or `codex`, when `agentTower.chat.model` names no Claude Code or Codex model; at `auto` an OpenCode model there picks OpenCode. `auto` is the first of Claude Code, Codex and OpenCode whose program is found |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, such as `claude/sonnet`, `codex/<model>` for Codex, and any other for OpenCode. A conversation you start with a different agent from the model's uses that agent's default model. Empty, a new OpenCode conversation asks you for a model at its first message, and Claude Code and Codex use their own default |
 | `agentTower.chat.claude.channels` | `[{"name": "Claude Code"}]` | The ways to start Claude Code: [Choose how each program starts](#choose-how-each-program-starts) |
 | `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick in a Claude Code conversation for that conversation, used when it opens again. Off, the pick is saved as Claude Code's default model in its user settings instead |
@@ -387,7 +387,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or you allow a permission request, so that the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages |
-| `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
+| `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it with Alt+K. With this and `agentTower.chat.attachOpenFile` both off, no pill shows under the message box |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
 | `agentTower.chat.contextUsageThreshold` | `0` | The context meter shows once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it. Either way, Esc closes menus and boxes, and declines a permission request or question waiting for an answer |

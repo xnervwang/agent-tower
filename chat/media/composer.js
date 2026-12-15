@@ -127,6 +127,7 @@
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
+    mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Add a file from this project to your message', section: 'Context', place: 1 },
     rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
     export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
     new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
@@ -403,7 +404,7 @@
     const file = c.file && c.file.key ? { kind: 'file', ...c.file } : null;
     if (sel && s.selection) return { item: sel, goes: !has(dropped, sel.key) };
     if (file && s.file) return { item: file, goes: !has(dropped, file.key) };
-    if (sel) return { item: sel, goes: false };
+    /* With both settings off nothing is offered, as on Claude Code's panel. */
     return null;
   }
 

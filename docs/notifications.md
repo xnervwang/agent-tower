@@ -34,7 +34,7 @@ Run **Agent Tower: Show the Conversations That Need You** to open that list at a
 
 ## When a notification is shown
 
-You get a notification when a conversation starts waiting for you, or when it stops with an unread reply and is still stopped 5 seconds later. Notifications cover conversations running in any VS Code window on this machine, across all projects.
+You get a notification when a conversation starts waiting for you, or when it stops with an unread reply and is still stopped 5 seconds later. Notifications cover conversations running in any VS Code window on this machine, across all projects. They also cover conversations whose agents keep running in Agent Tower's background process after you close the chat tab. This happens when `agentTower.chat.runInBackground` is on, as it is by default.
 
 A plan question triggers one notification with the question's wording. If later turns leave the same question unanswered, you don't get another notification for it, even if a timer runs the conversation again after each turn. You only get that notification if the question was asked less than an hour ago.
 
@@ -61,7 +61,7 @@ Each notification starts with the time in your time zone, such as `[14:05]` (see
 
 ## Which window shows a notification
 
-Only the VS Code window you're working in shows notifications. It skips the conversation in front of you and any conversation open in one of its tabs or in its sidebar. A tab's dot shows the conversation's state, and the status bar counts conversations waiting for you.
+Only the VS Code window you're working in shows notifications. It skips the conversation in front of you and any conversation open in one of its tabs or in its sidebar. If you close the tab while the conversation is waiting for you and its agent keeps running in the background, you get a notification about 5 seconds later because no tab shows the conversation anymore. A tab's dot shows the conversation's state, and the status bar counts conversations waiting for you.
 
 If no VS Code window has focus when a notification arrives, you see it once when a window regains focus, provided the conversation still needs you. There is no system notification outside VS Code.
 

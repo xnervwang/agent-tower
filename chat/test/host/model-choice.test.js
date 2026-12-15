@@ -159,3 +159,14 @@ test("a Codex conversation's queue, Edit message, goal changes, and a sub-agent'
   const g = withModelChoice(inner(), { needsChoice: false });
   assert.deepStrictEqual(names.map((n) => typeof g[n]), names.map(() => 'undefined'), 'absent where the engine has none');
 });
+
+test('a conversation asks for a model before its first message while its history has no turn, whatever else it holds', () => {
+  const { hadTurn } = require('../../src/host/model-choice');
+  const index = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.strictEqual(hadTurn([]), false);
+  assert.strictEqual(hadTurn([{ type: 'options', options: [] }, { type: 'ui.model', model: { id: 'amazon-bedrock/x' } }, { type: 'title', title: 'New' }]), false,
+    'its options, its model and its title are no turn');
+  assert.strictEqual(hadTurn([{ type: 'turnStart', turnId: 't1', at: 1 }]), true);
+  assert.strictEqual(hadTurn([{ type: 'userMessage', text: 'hi', at: 1 }]), true);
+  assert.ok(index.includes("needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !hadTurn(events),"), 'the chat host asks by it');
+});

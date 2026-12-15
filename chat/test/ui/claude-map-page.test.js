@@ -175,7 +175,7 @@ test("a Claude Code or OpenCode conversation's subagent card opens its details, 
   assert.match(PAGE, /if \(!e\.ended\) acts\.append\(stopButton\(e, 'Stop agent'\)\);/, 'Stop agent while it runs');
   assert.match(PAGE, /if \(label !== 'Stop'\) b\.dataset\.busy = 'Stopping…';/);
   assert.match(PAGE, /if \(stop\.dataset\.busy\) stop\.textContent = stop\.dataset\.busy;\n\s+api\.postMessage\(\{ type: 'stopWork', key \}\);/, 'it says Stopping… and stops only that one, as Stop did');
-  assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : 'Working',/);
+  assert.match(PAGE, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : subWaiting\(e\) \? 'Needs input' : 'Working',/);
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], true\)/, 'the prompt shows open, as on the Claude Code panel');
   assert.match(PAGE, /subFold\(`\$\{e\.key\}:tools`, `Tool calls \(\$\{tools\.length\}\)`, \[list\], true\)/);
   assert.match(PAGE, /const show = el\('button', 'map-act map-show', 'Show in conversation'\);/, 'the one way from the map to its call');

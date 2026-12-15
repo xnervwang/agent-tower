@@ -102,7 +102,8 @@ test("an open edit request shows the call's change in the card, and names the fi
 });
 
 test('the model pill names the model and the effort, and the effort is picked under the models in the same popup', () => {
-  assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` · \$\{effort\.name\}`\)\] : \[\]\),/);
+  assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), \.\.\.\(effort \? \[el\('span', 'model-effort', ` \$\{effort\.name\}`\)\] : \[\]\),/,
+    'the effort after a space, as the Claude Code panel\'s pill writes "Opus 5.5 Medium"');
   assert.match(PAGE, /optionSels\.effort\.hidden = true;/, 'the drop-down list beside the pill is gone');
   assert.match(PAGE, /modelList\.replaceChildren\(\.\.\.out\);\n[^\n]*\n\s*if \(CH\) CH\.paintModels\([^\n]*\n\s*renderEffort\(\);/, 'the popup draws the efforts with its models');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setOption', id: 'effort', value: b\.dataset\.effort \}\);/);
@@ -173,7 +174,7 @@ test('a new Codex conversation\'s empty page asks what to build in its folder, i
   assert.equal(codexWelcome('/w/notes', { exists }), 'What should we work on in notes?', 'another folder');
   assert.equal(codexWelcome('', { exists }), 'What should we build?', 'none');
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(PANEL, /<p>\$\{engine === 'codex' \? attr\(codexWelcome\(cwd\)\) : `Ask \$\{agent\} about this project, or tell it what to change\.`\}<\/p>/,
+  assert.match(PANEL, /<p>\$\{engine === 'codex' \? attr\(codexWelcome\(cwd\)\) : welcomeWords\(engine, agent\)\}<\/p>/,
     'the other agents keep their words');
 });
 

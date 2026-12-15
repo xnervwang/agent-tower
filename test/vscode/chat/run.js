@@ -1331,7 +1331,7 @@ async function main() {
             await modelsOpen(true);
             const shownPickers = await until(async () => { const o = await pickers(); return o.every((x) => !x.hidden && x.values.length > 1) ? o : null; }, 20000);
             await modelsOpen(false);
-            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && / · default$/i.test(shownPickers[1].named),
+            check(!!shownPickers && shownPickers[0].values.includes('plan') && shownPickers[1].values.includes('low') && /^ default$/i.test(shownPickers[1].named),
               'the mode picker shows beside the model, and the model popup offers the efforts, the pill naming the one in use', shownPickers || await pickers());
             await chat.selectOption('#mode', 'plan');
             const planShown = await until(async () => (await pickers())[0].value === 'plan', 10000);
@@ -1347,7 +1347,7 @@ async function main() {
             await until(async () => (await pickers())[0].value === 'build', 10000);
             await modelsOpen(true);
             await chat.click('#modelMenu .effort-step[data-effort="low"]');
-            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && / · low$/i.test(e.named) ? e : null; }, 10000);
+            const lowShown = await until(async () => { const e = (await pickers())[1]; return e.value === 'low' && /^ low$/i.test(e.named) ? e : null; }, 10000);
             await modelsOpen(false);
             await turn('Reply with only the word four.', '04e');
             const fig = await chat.evaluate(() => { const f = [...document.querySelectorAll('#log .figures')].pop(); return f ? f.textContent : ''; });

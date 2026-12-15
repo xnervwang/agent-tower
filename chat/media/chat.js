@@ -728,8 +728,10 @@
   }
   /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
      (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
-  function linkOpens(e, mac) {
-    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
+  /* Whether a click on a link of the plan's tab opens it: a plain click and one with Ctrl (Cmd on a Mac) do, as on the
+     Claude Code panel's preview; one with Shift or Alt does not. */
+  function linkOpens(e) {
+    return !!e && !e.shiftKey && !e.altKey;
   }
   /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
      back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
@@ -7476,7 +7478,8 @@
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
-    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
+    /* Needs input while a request of its own waits, as on its card and the Claude Code panel's details. */
+    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : subWaiting(e) ? 'Needs input' : 'Working',
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
@@ -8385,8 +8388,8 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
-     Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* The pill names the model and, after a space, the effort, as the Claude Code panel's pill does, then "· Ultracode"
+     while Ultracode is on; the effort is picked in the model list's popup, under the models. */
   /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
      …" for its line is Sonnet 5.5 (C.modelWords). */
   const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
@@ -8396,7 +8399,7 @@
     const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
@@ -8448,10 +8451,12 @@
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
 
-  /* Claude Code's switches under the efforts, as its own model menu has them: Ultracode, Thinking and Switch models when
-     a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
-     conversation offers, as on/off options. */
+  /* Claude Code's switches: Ultracode, Thinking and Switch models when a message is flagged, each with its words and an
+     on/off switch, flipped without closing the menu. Only those the conversation offers, as on/off options. The model
+     menu has those of MENU_SWITCH_IDS under the efforts, as the Claude Code panel's new look has them; Switch models
+     when a message is flagged is in the command menu only, as there. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  const MENU_SWITCH_IDS = Object.freeze(['ultracode', 'thinking']);
   /* The switches the command menu lists too, by the name it filters them by. */
   const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
     switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
@@ -8464,7 +8469,7 @@
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
   function renderSwitches() {
-    const list = switchesNow();
+    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     switchBox.hidden = !list.length;
     switchBox.replaceChildren(...list.map((o) => {
       const on = o.value === 'on';
@@ -9103,12 +9108,18 @@
     paintSend();
   }
 
+  /* Images being read: several pasted or dropped at once are all asked for before the first is read, so the limit
+     counts these too. */
+  let imagesReading = 0;
   function addImageFile(file) {
     if (!caps.images) { showNote('This agent does not accept images.'); return; }
-    if (images.length >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
+    if (images.length + imagesReading >= MAX_IMAGES) { showNote(`A message can have at most ${MAX_IMAGES} images.`); return; }
     if (file.size > MAX_IMAGE_BYTES) { showNote(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
     const reader = new FileReader();
+    imagesReading++;
+    reader.onerror = () => { imagesReading--; showNote(`${file.name || 'That file'} could not be read as an image.`); };
     reader.onload = () => {
+      imagesReading--;
       const img = C.imageOfDataUrl(reader.result);
       if (!img) { showNote(`${file.name || 'That file'} could not be read as an image.`); return; }
       images.push({ id: ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result });
@@ -9301,6 +9312,11 @@
         run: () => api.postMessage({ type: 'send', text: '/workflows' }) });
     }
     button('attach', 'Attach files or images', 'attach', attachBtn);
+    /* Claude Code's Mention file from this project: an @ at the start of the box, which opens the project's files. */
+    if (AGENT === 'Claude Code' && caps.files) {
+      list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+        run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
        whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */

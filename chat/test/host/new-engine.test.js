@@ -100,3 +100,13 @@ test('at auto, New Conversation starts the first of Claude Code, Codex and OpenC
     'here no program is found, so auto starts OpenCode, and the title bar\'s context key says so from then on');
   control.setConfig('agentTower.chat.engine', 'opencode');
 });
+
+test("at auto an OpenCode model, as OpenCode Agent Plus's model setting carries over, picks OpenCode; a set engine and a bare name leave it", () => {
+  const { chosen } = require('../../src/host/new-engine');
+  const { engineOfModel } = require('../../../src/engines/index');
+  const of = (model, setting) => chosen({ model, engineOfModel, setting, auto: 'claude' });
+  assert.deepStrictEqual([of('amazon-bedrock/us.anthropic.claude-haiku-4-5', 'auto'), of('amazon-bedrock/us.anthropic.claude-haiku-4-5', undefined)], ['opencode', 'opencode']);
+  assert.deepStrictEqual([of('amazon-bedrock/us.anthropic.claude-haiku-4-5', 'codex'), of('sonnet', 'auto'), of('', 'auto'), of('', 'opencode')],
+    ['codex', 'claude', 'claude', 'opencode'], 'an engine set by hand wins, and a name with no provider or no model leaves the agent to auto');
+  assert.deepStrictEqual([of('claude/sonnet', 'codex'), of('codex/gpt-test', 'opencode')], ['claude', 'codex'], 'a Claude Code or Codex model picks its agent');
+});
