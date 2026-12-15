@@ -861,7 +861,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (heldUnread.delete(key)) { if (frontKey === key) frontSince = now(); schedule(); }
     const e = entryOf(r.sourceId);
     if (!e) return { outcome: 'gone', reason: 'its agent is not registered in this window' };
-    if (r.here) { await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false); return { outcome: 'here', reason: '' }; }
+    if (r.here) {
+      const shown = await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false);
+      if (shown !== true) say(`session list: ${sources.labelOf(e.source)} did not bring "${r.title || r.sessionId}" to the front, which this window shows`);
+      return { outcome: 'here', reason: '' };
+    }
     /* A conversation shown in another window is brought forward in that window. If that window does not answer, it is
        not opened here as well, since two windows would then write the same conversation. */
     const vs = r.elsewhere.find((x) => x.kind === 'vscode');
