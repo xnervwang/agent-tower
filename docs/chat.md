@@ -30,6 +30,18 @@ For Codex, you can read the conversation history. The message box is dimmed and 
 
 When you reopen a window, VS Code restores its chat tabs only if Agent Tower was running in that window when VS Code last saved its tabs. VS Code saves the tabs about once a minute and when it quits; over Remote-SSH, a save while the connection is down drops the chat tabs. Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, but a window with no folder open has no workspace storage and keeps no list. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code did not restore, each in its previous editor group without moving focus; it skips temporary conversations, conversations shown in the Agent Tower Chat view in the sidebar, and conversations open in another window.
 
+### Links to a conversation
+
+You can open a conversation in Agent Tower with a link of the form `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`. It does what the "Agent Tower: Go to a Conversation" command does.
+
+Use the conversation's session ID for `session`. Use the agent's source ID for `source`: `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation.
+
+Agent Tower also accepts `xnervwang.claude-code-plus` in place of `xnervwang.agent-tower`. Links that a Claude Code supervisor writes for that extension also open in Agent Tower.
+
+You can use the link anywhere VS Code is asked to open a `vscode://` address. If a reply on a chat page contains a link to a conversation, you can click it to open that conversation directly.
+
+If the session ID or source ID is invalid, the link does nothing.
+
 ## Open a conversation in the sidebar
 
 The Agent Tower Chat view shows one OpenCode, Claude Code or Codex conversation at a time, using the same chat page as a chat tab. In VS Code 1.106 and later, you'll find the view in the secondary side bar; in earlier versions, it has its own activity bar container named Agent Tower Chat. The view's title bar shows the conversation's title after the view's name.
