@@ -433,8 +433,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 
 /* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
-   the mode's icon, then its name, no fill but under the pointer; in a row of buttons no wider than 460px only its icon,
-   as the mode's pill keeps only its icon there. The select it stands for is not shown. */
+   the mode's icon, then its name, at any width, no fill but under the pointer. The select it stands for is not shown. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -465,14 +464,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
 }
-@container tools (max-width: 460px) {
-  body.cx-chrome #tools .cx-mode .cx-mode-words {
-    display: none;
-  }
-  body.cx-chrome #tools .cx-mode {
-    padding-right: 4px;
-  }
-}
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
 }
@@ -494,21 +485,16 @@ body.cx-chrome #tools #ideCtx.on {
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
 }
-/* As Codex's composer on a narrow page: the model and IDE context show only their icons while the page is no wider
-   than 302px, where Codex's composer has no room left for their words. */
-body.cx-chrome #model .cx-model-ico {
-  display: none;
-}
+/* As Codex's composer on a narrow page: IDE context shows only its icon while the page is no wider than 302px, where
+   Codex's composer has no room left for its words. The model keeps its name there, on the line of its own a narrow
+   message box gives it (chat.css), as on the other pages. */
 @media (max-width: 302px) {
-  body.cx-chrome #model .cx-model-ico {
-    display: inline-flex;
-  }
-  body.cx-chrome #model .model-name, body.cx-chrome #model .model-effort, body.cx-chrome #ideCtx > span:not(.codicon) {
+  body.cx-chrome #ideCtx > span:not(.codicon) {
     display: none;
   }
 }
 /* Fast's bolt or Ultrafast's double bolt before the model's name while that is the speed in use (codex-chrome.js
-   paintModel), 14px in the colour of the words and 4px before them, as Codex's; it goes with the name on a narrow page. */
+   paintModel), 14px in the colour of the words and 4px before them, as Codex's. */
 body.cx-chrome #model .cx-model-tier {
   display: inline-flex;
   flex: none;
@@ -522,11 +508,6 @@ body.cx-chrome #model .cx-model-tier {
 body.cx-chrome #model .cx-model-tier svg {
   width: 14px;
   height: 14px;
-}
-@media (max-width: 302px) {
-  body.cx-chrome #model .cx-model-tier {
-    display: none;
-  }
 }
 
 /* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */

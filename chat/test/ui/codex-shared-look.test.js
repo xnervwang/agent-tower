@@ -64,7 +64,7 @@ test('a turn\'s work stays in the log under no Worked for line, its time on its 
 test('a code block\'s head is named at its top left as the new look names it; only the Wrap button is Codex\'s own', () => {
   assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/);
   assert.match(CSS, /\n\.code > \.code-lang \{\n\s*top: 6px;\n\s*left: 10px;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/);
 });
 
 test('an image a reply\'s page cannot show says why, and a reply\'s buttons show without the pointer on it', () => {

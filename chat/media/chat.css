@@ -264,9 +264,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-/* On a Claude Code or OpenCode page the latest conversations take the line's place (chat.js paintRecent), as in the
-   Claude Code panel's new look. */
-body:not([data-agent="Codex"]) #welcome.has-recent > p {
+/* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
+   panel's new look; the mark over them stays each agent's own. */
+#welcome.has-recent > p {
   display: none;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
@@ -780,10 +780,10 @@ body.vscode-high-contrast .md pre {
   background: none;
   padding: 0;
 }
-/* A code block's lines on a Claude Code or OpenCode page (chat.js P.codeLines): a long one breaks at the block's edge
-   and its broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before
-   it, as in the Claude Code panel's new look. */
-body:not([data-agent="Codex"]) .md pre code .code-line {
+/* A code block's lines on every agent's page (chat.js P.codeLines): a long one breaks at the block's edge and its
+   broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before it, as
+   in the Claude Code panel's new look. */
+.md pre code .code-line {
   display: block;
   position: relative;
   padding-left: var(--hang);
@@ -791,7 +791,13 @@ body:not([data-agent="Codex"]) .md pre code .code-line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) .md pre code .code-line::after {
+/* On a Codex page whose block has its Wrap button let go, the lines scroll sideways instead (chat.js setCodeWrap); in
+   Codex's everyday detail mode there is no such button and they always break (codex-timeline.css). */
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-line {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.md pre code .code-line::after {
   content: "";
   position: absolute;
   top: 1lh;
@@ -803,7 +809,7 @@ body:not([data-agent="Codex"]) .md pre code .code-line::after {
   mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .md pre code .code-line::after {
+body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
 :root {
@@ -824,60 +830,56 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .md pre code .code-line::aft
   border-collapse: collapse;
   margin: 0 0 8px;
 }
-.md th, .md td {
-  border: 1px solid var(--rule);
-  padding: 2px 8px;
-}
-/* On a Claude Code or OpenCode page a table is drawn as the Claude Code panel's new look draws one: a rounded box with
-   a code block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each
-   row and a stronger one under the head, the head in small strong type. */
-body:not([data-agent="Codex"]) .md table {
+/* On every agent's page a table is drawn as the Claude Code panel's new look draws one: a rounded box with a code
+   block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each row and
+   a stronger one under the head, the head in small strong type. On Codex's page it sits under Copy table (below). */
+body .md table {
   margin: 0.85em 0 4px;
   border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
   border-radius: 8px;
   background: var(--at-well);
 }
-:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) .md table {
+:root[data-place="tab"] body:not(.vscode-high-contrast) .md table {
   background: var(--tab-well);
 }
-body.vscode-light:not([data-agent="Codex"]) .md table {
+body.vscode-light .md table {
   border-color: var(--at-hairline);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .md table {
+body.vscode-high-contrast .md table {
   border-color: var(--vscode-contrastBorder);
 }
-body:not([data-agent="Codex"]) .md :is(th, td) {
+.md :is(th, td) {
   padding: 4px 7px;
   border: none;
   text-align: start;
   vertical-align: top;
   font-variant-numeric: tabular-nums;
 }
-body:not([data-agent="Codex"]) .md :is(th, td):first-child {
+.md :is(th, td):first-child {
   padding-left: 10px;
 }
-body:not([data-agent="Codex"]) .md :is(th, td):last-child {
+.md :is(th, td):last-child {
   padding-right: 10px;
 }
-body:not([data-agent="Codex"]) .md th {
+.md th {
   color: var(--at-ink-strong);
   font-size: calc(12em / 13);
   font-weight: 600;
   vertical-align: bottom;
 }
-body:not([data-agent="Codex"]) .md td {
+.md td {
   min-width: 2em;
   border-top: 1px solid var(--at-box-border);
 }
-body:not([data-agent="Codex"]) .md thead + tbody > tr:first-child > td {
+.md thead + tbody > tr:first-child > td {
   border-top-color: var(--at-hairline-strong);
 }
-body:not([data-agent="Codex"]) .md tbody:first-child > tr:first-child > td {
+.md tbody:first-child > tr:first-child > td {
   border-top: none;
 }
 /* A link to a web page ends in a small arrow out of a box, as in the Claude Code panel's new look, kept on the line of
-   the link's last word. */
-body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+   the link's last word, on every agent's page. */
+.md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
   content: "\2060\eb14";
   margin: 0 1px 0 2px;
   font-family: codicon;
@@ -1086,19 +1088,13 @@ details.reasoning > summary .label::after, .tool-head .chev::before, .q-title .c
   font-size: 12px;
   vertical-align: -1px;
 }
+/* The arrow is always there, on every agent's page, as after the Claude Code panel's new look's "Thought for"; it turns
+   down once the row is open. */
 details.reasoning > summary .label::after {
   content: ' \eab6';
-  opacity: 0;
-}
-details.reasoning:hover > summary .label::after, details.reasoning[open] > summary .label::after {
-  opacity: 1;
 }
 details.reasoning[open] > summary .label::after {
   content: ' \eab4';
-}
-/* On a Claude Code or OpenCode page the arrow is always there, as after the Claude Code panel's new look's "Thought for". */
-body:not([data-agent="Codex"]) details.reasoning > summary .label::after {
-  opacity: 1;
 }
 details.reasoning .time, details.reasoning .elapsed {
   margin-right: 6px;
@@ -3319,16 +3315,16 @@ body[data-agent="Codex"] #outline {
   white-space: nowrap;
   user-select: none;
 }
-/* On a Claude Code or OpenCode page, as the Claude Code panel draws a message its program has not taken up yet: the
-   fill of your messages mixed into the page's background rather than the message box's, a shade darker than once it is
-   taken up, and Queued level with the message's first line. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
+/* On every agent's page, Codex's own queue included, as the Claude Code panel draws a message its program has not taken
+   up yet: the fill of your messages mixed into the page's background rather than the message box's, a shade darker
+   than once it is taken up, and Queued level with the message's first line. */
+body:not(.vscode-high-contrast):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
   --own-bg: color-mix(in srgb, var(--own) 18%, var(--page-bg));
 }
-body.vscode-light:not([data-agent="Codex"]):not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
+body.vscode-light:not([data-off~="userMessageEdge"]) #queued .msg.user.queued-msg:not(.peer, .supervisor) {
   --own-bg: color-mix(in srgb, var(--own) 12%, var(--page-bg));
 }
-body:not([data-agent="Codex"]) #queued .msg.user.queued-msg:not(.peer) > .queued-state {
+body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
   top: 8px;
   right: 12px;
   line-height: 18px;
@@ -6728,16 +6724,17 @@ body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user .user-box {
 .tool-head .tool-bg {
   border-color: var(--vscode-widget-border, var(--muted));
 }
-/* On a Claude Code or OpenCode page Run in background is words in the link colour at the row's right end, as the Claude
-   Code panel's new look writes it, and a running call's dot on a Claude Code page is Claude's orange with a faint ring. */
-body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg {
+/* Run in background is words in the link colour at the row's right end, as the Claude Code panel's new look writes it,
+   on every agent's page that offers it, and a running call's dot on a Claude Code page is Claude's orange with a faint
+   ring. */
+body .tool-head .tool-act.tool-bg {
   order: 9;
   padding: 0 4px;
   font-size: 12px;
   color: var(--vscode-textLink-foreground);
   border: none;
 }
-body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg:hover, body:not([data-agent="Codex"]) .tool-head .tool-act.tool-bg:focus-visible {
+body .tool-head .tool-act.tool-bg:hover, body .tool-head .tool-act.tool-bg:focus-visible {
   color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
   background: var(--at-fill-hover);
 }
@@ -7355,106 +7352,68 @@ body .perm-actions button .perm-more:hover {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
-/* The row of buttons under the message box keeps its buttons on one row however narrow the box: the model's name goes
-   over them first (below), then is cut short, and only in a box narrower than a side bar ever is do the changes,
-   history and context buttons give way; the send button stays at the end. */
-body:not([data-agent="Codex"]) #tools {
+/* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
+   the model's name goes over them first (below), then is cut short, and only in a box narrower than a side bar ever is
+   do the changes, history and context buttons give way; the send button stays at the end. */
+body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
 }
-body:not([data-agent="Codex"]) #tools .model-pill {
+body[data-agent] #tools .model-pill {
   flex: 0 1 auto;
   min-width: 40px;
   overflow: hidden;
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model {
+body[data-agent] #tools .model-pill #model {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-body:not([data-agent="Codex"]) #tools .send-group {
+body[data-agent] #tools .send-group {
   flex: none;
   min-width: 0;
 }
-/* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
-   Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
-   and sound buttons stay. */
-body:not([data-agent="Codex"]) #composer {
-  container: composer / inline-size;
-}
-@container composer (max-width: 400px) {
-  body:not([data-agent="Codex"]) #tools {
-    flex-wrap: wrap;
-  }
-  body:not([data-agent="Codex"]) #tools::before {
-    content: "";
-    order: -1;
-    flex: 0 0 100%;
-    height: 0;
-  }
-  body:not([data-agent="Codex"]) #tools .model-pill {
-    order: -2;
-  }
-}
-@container tools (max-width: 290px) {
-  body:not([data-agent="Codex"]) #tools .cl-review {
-    display: none;
-  }
-}
-@container tools (max-width: 240px) {
-  body:not([data-agent="Codex"]) #tools #historyBtn {
-    display: none;
-  }
-}
-@container tools (max-width: 200px) {
-  body:not([data-agent="Codex"]) #tools #ring {
-    display: none;
-  }
-}
-/* On a Codex page the row stays one row too, as Codex's composer footer does: the approval mode, the model and IDE
-   context keep only their icons on a narrow page (codex-chrome.css), the model's words are cut short before that, and
-   the buttons this extension adds give way at the widths they do on the other agents' pages; the send button stays at
-   the end. */
-body[data-agent="Codex"] #tools {
-  flex-wrap: nowrap;
-  container: tools / inline-size;
-}
-/* Retry loading models is written in full, the row going on to a second line where it has no room, as Codex's
-   composer footer does. */
+/* On a Codex page Retry loading models is written in full, the row going on to a second line where it has no room, as
+   Codex's composer footer does. */
 body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
   flex-wrap: wrap;
 }
 body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
   min-width: max-content;
 }
-body[data-agent="Codex"] #tools .model-pill {
-  flex: 0 1 auto;
-  min-width: 26px;
-  overflow: hidden;
+/* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
+   Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
+   and sound buttons stay. */
+body[data-agent] #composer {
+  container: composer / inline-size;
 }
-body[data-agent="Codex"] #tools .model-pill #model {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+@container composer (max-width: 400px) {
+  body[data-agent] #tools {
+    flex-wrap: wrap;
+  }
+  body[data-agent] #tools::before {
+    content: "";
+    order: -1;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  body[data-agent] #tools .model-pill {
+    order: -2;
+  }
 }
-body[data-agent="Codex"] #tools .send-group {
-  flex: none;
-  min-width: 0;
-}
-@container tools (max-width: 380px) {
-  body[data-agent="Codex"] #tools :is(#infoBtn, #focusBtn, #sound) {
+@container tools (max-width: 290px) {
+  body[data-agent] #tools .cl-review {
     display: none;
   }
 }
 @container tools (max-width: 240px) {
-  body[data-agent="Codex"] #tools #historyBtn {
+  body[data-agent] #tools #historyBtn {
     display: none;
   }
 }
 @container tools (max-width: 200px) {
-  body[data-agent="Codex"] #tools #ring {
+  body[data-agent] #tools #ring {
     display: none;
   }
 }
