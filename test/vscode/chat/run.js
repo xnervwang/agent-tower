@@ -759,6 +759,13 @@ async function main() {
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
       check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
+      const welcome = await chat.evaluate(() => {
+        const w = document.getElementById('welcome'), mark = w.querySelector('svg'), q = document.getElementById('queued');
+        return { shown: getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height > 0, mark: !!mark && mark.getBoundingClientRect().width > 0,
+          hint: ((w.querySelector('p') || {}).textContent || '').trim(), queue: q.parentElement.id, queueLast: document.getElementById('log').lastElementChild === q };
+      });
+      check(welcome.shown && welcome.mark && !!welcome.hint && welcome.queue === 'log' && welcome.queueLast,
+        "the empty page shows the agent's mark and a hint in its middle, with the queue, empty, as the log's last row", welcome);
       const hostPid = await ext('return process.pid;');
       /* The entry is <pid>-<machine>.json, the machine named for the extension host's pid domain. */
       const ownEntry = path.join(plansDir, 'windows');

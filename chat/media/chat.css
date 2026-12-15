@@ -244,7 +244,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   max-width: min(520px, calc(100% - 40px));
   line-height: 1.6;
 }
-#log:not(:empty) ~ #welcome {
+/* Gone once the log has a row: the queue a Claude Code or OpenCode page keeps at the log's end does not count while
+   it is empty. */
+#log:not(:empty):not(:has(> #queued:only-child:empty)) ~ #welcome {
   display: none;
 }
 

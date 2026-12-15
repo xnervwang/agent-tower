@@ -147,6 +147,7 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
+  assert.match(CSS, /#log:not\(:empty\):not\(:has\(> #queued:only-child:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the empty queue leaves the empty page its mark and hint');
   assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
     "another conversation's in its own look with the queue's dashed edge");
 });
