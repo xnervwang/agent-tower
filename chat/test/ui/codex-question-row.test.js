@@ -23,7 +23,7 @@ const { historyFor } = require('../../src/host/history.js');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: 'Which date format should the report use?',
-  oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2026-12-15' }, { const: 'US', title: 'US', description: 'Dates like 12/15/2026' }] } } };
+  oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
 const MESSAGE = 'Which date format should the report use?';
 
 function run(engine, events) {
