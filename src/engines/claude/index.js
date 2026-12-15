@@ -538,8 +538,11 @@ function createEngine(ctx = {}) {
    * starts in the storage folder, each with the extension host that started it and its start time. A process whose
    * host is gone is one an earlier window left finishing a turn, which processes.left() gives as this window's.
    */
-  /* The processes another window of this machine drives (processes.js drivenElsewhere()). */
-  const drivenElsewhere = () => (typeof processes.drivenElsewhere === 'function' ? processes.drivenElsewhere() : new Set());
+  /* What a list asks of the processes, from one reading of the processes file and one look at each process
+     (processes.js snapshot()); a stand-in without snapshots answers as it is. */
+  const snapshotNow = () => (typeof processes.snapshot === 'function' ? processes.snapshot() : processes);
+  /* The processes another window of this machine drives (processes.js drivenElsewhere()), as `snap` tells. */
+  const drivenElsewhere = (snap = processes) => (typeof snap.drivenElsewhere === 'function' ? snap.drivenElsewhere() : new Set());
   /* The extension hosts of the window a listing is for: this process, which is that window's extension host when the
      engine runs in the window, and the one the listing names (`opts.hostPid`), as a window does when the engine runs in
      the conversation host for it. */
@@ -551,16 +554,16 @@ function createEngine(ctx = {}) {
      (sessions.js placeOf), read once from every Claude Code folder the channels use. `tty` names a terminal's.
      `turns`, when given, gets for each id what those processes say of its turn (sessions.js turnOf), a wait over a
      turn that runs. `hostPids` are the extension hosts of the window the places are for (hostPidsOf), under which
-     Claude Code's panel is that window's own. */
-  const placesOf = (ids, { tty, procs = null, turns = null, hostPids = hostPidsOf() } = {}) => {
+     Claude Code's panel is that window's own. `snap` (snapshotNow()) answers what is asked of the processes. */
+  const placesOf = (ids, { tty, procs = null, turns = null, hostPids = hostPidsOf(), snap = snapshotNow() } = {}) => {
     const out = new Map();
     if (!ids.size) return out;
     const own = ownPids();
     let driven = null;
-    const drivenBy = (pid) => (driven || (driven = drivenElsewhere())).has(pid);
+    const drivenBy = (pid) => (driven || (driven = drivenElsewhere(snap))).has(pid);
     for (const h of homes()) {
-      for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids })) {
-        const left = processes.left(id);
+      for (const [id, list] of sessions.openProcesses({ env: h.env, ownPids: own, ids, start: snap.startOf, own: snap.descendsFrom })) {
+        const left = snap.left(id);
         const shown = list.filter((p) => p.machine || !left.includes(p.pid));
         if (turns) {
           const t = sessions.turnOf(shown), was = turns.get(id);
@@ -568,12 +571,12 @@ function createEngine(ctx = {}) {
         }
         /* Which of the processes runs an old copy of the transcript, when they run in different folders. */
         const c = open.get(id);
-        const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env });
+        const notes = sessions.copyNotes(id, shown, c && c.running() ? { pids: own, cwd: c.cwd } : null, { env: h.env, own: snap.descendsFrom });
         const places = shown.map((p) => {
-          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, ...(tty ? { tty } : {}) });
+          const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
-          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf })));
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap) })));
           return e;
         });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
@@ -581,14 +584,14 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
-  /* The extension host that started process `pid`, as the engine's processes file names it, or 0. */
-  const hostOf = (pid) => { try { const e = typeof processes.entryOf === 'function' ? processes.entryOf(pid) : null; return e ? e.host : 0; } catch (_) { return 0; } };
+  /* The extension host that started process `pid`, as the engine's processes file names it (as `snap` tells), or 0. */
+  const hostOf = (pid, snap = processes) => { try { const e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; return e ? e.host : 0; } catch (_) { return 0; } };
   /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. */
-  const ownProcess = (c) => {
+  const ownProcess = (c, snap = processes) => {
     const pid = c && c.running() ? c.pid() : 0;
     if (!pid) return null;
     let e = null;
-    try { e = typeof processes.entryOf === 'function' ? processes.entryOf(pid) : null; } catch (_) { e = null; }
+    try { e = typeof snap.entryOf === 'function' ? snap.entryOf(pid) : null; } catch (_) { e = null; }
     return sessions.processRow({ pid, startedAt: e ? e.at : 0 }, sessions.HERE, { hostOf: () => (e && e.host) || process.pid });
   };
   const elsewhereOf = (id) => {
@@ -823,12 +826,13 @@ function createEngine(ctx = {}) {
   };
   /* The `claude --bg` sessions whose work goes on, by the conversation that started them (launches): a Map of
      conversation id to [{ jobId, name }], from the live sessions of the sessions folder of each Claude Code folder and
-     their job records. Another machine's session is left out, as its process cannot be looked at here. */
-  const sessionsByStarter = () => {
+     their job records. Another machine's session is left out, as its process cannot be looked at here. A process's
+     start time is read as `snap` (snapshotNow()) reads it. */
+  const sessionsByStarter = (snap = processes) => {
     const out = new Map();
     if (!launches.any()) return out;
     for (const h of homes()) {
-      for (const list of sessions.openProcesses({ env: h.env }).values()) {
+      for (const list of sessions.openProcesses({ env: h.env, start: snap.startOf }).values()) {
         for (const p of list) {
           if (p.kind !== 'bg' || !p.jobId || p.machine) continue;
           const starter = launches.starterOf(p.jobId);
@@ -947,15 +951,17 @@ function createEngine(ctx = {}) {
         if (c.status === 'idle') row.lastReplyAt = Math.max(row.lastReplyAt || 0, c.lastReplyAt);
         row.channel = c.channel();
       }
-      /* A process an earlier window left finishing a turn runs that turn: its row is working, as it is in that window. */
-      const leftBy = typeof processes.leftAll === 'function' ? processes.leftAll() : new Map();
+      /* A process an earlier window left finishing a turn runs that turn: its row is working, as it is in that window.
+         The list asks about the processes from one snapshot. */
+      const snap = snapshotNow();
+      const leftBy = typeof snap.leftAll === 'function' ? snap.leftAll() : new Map();
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
       const procs = new Map();
       const turns = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, hostPids: hostPidsOf(opts) });
+      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, hostPids: hostPidsOf(opts), snap });
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
-      const bg = sessionsByStarter();
+      const bg = sessionsByStarter(snap);
       for (const r of out) {
         if (places.has(r.id)) r.elsewhere = places.get(r.id);
         /* A turn another process runs, in a terminal, Claude Code's panel or a `claude --bg` session, or its wait for
@@ -973,7 +979,7 @@ function createEngine(ctx = {}) {
         const n = (places.get(r.id) || []).length + (c && c.running() ? 1 : 0);
         if (n > 1) r.processes = n;
         /* Each process that has the conversation open, this engine's own among them: its pid, start and place. */
-        const mine = ownProcess(c);
+        const mine = ownProcess(c, snap);
         const all = (mine ? [mine] : []).concat(procs.get(r.id) || []);
         if (all.length) r.procs = sessions.byStart(all);
       }
