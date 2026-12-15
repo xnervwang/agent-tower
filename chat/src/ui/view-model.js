@@ -1666,6 +1666,23 @@ function holdMessage(s, ev, messageId, at) {
   return { ...s, queued, held: next };
 }
 
+/* What a userMessageWithdrawn takes away: the held row it names, or, for a message the agent did not give at all
+   ('unsent': its program did not start, or the message could not be written), the earliest of the page's own rows of
+   the messages it sent, as it showed one sent while idle (ui.sending) or queued (ui.queued). { kind: 'held' | 'sending'
+   | 'queued', id, text, typed, queued } with the words as sent, or null for none. */
+function withdrawnOf(s, ev) {
+  const messageId = messageIdOf(ev || {});
+  const held = messageId ? (s.held || []).find((x) => x.messageId === messageId) : null;
+  if (held) return { kind: 'held', id: messageId, text: held.full, typed: held.typed, queued: true };
+  if (!ev || ev.reason !== 'unsent') return null;
+  const sending = (s.sending || [])[0];
+  const page = (s.queued || [])[0];
+  const sentAt = sending ? (s.items[indexOf(sending.id)] || {}).at || 0 : 0;
+  if (sending && (!page || sentAt <= (page.at || 0))) return { kind: 'sending', id: sending.id, text: sending.text, typed: true, queued: false };
+  if (page) return { kind: 'queued', id: page.id, text: page.sent != null ? page.sent : page.text, typed: !page.supervisor && !page.sender, queued: true };
+  return null;
+}
+
 /* The held row `messageId` leaves head().held. */
 function unhold(s, messageId) {
   const i = messageId ? (s.held || []).findIndex((x) => x.messageId === messageId) : -1;
@@ -2272,9 +2289,14 @@ function reduce(s, ev, now) {
       return next;
     }
 
-    /* A held message that no turn will take up: its row goes. */
-    case 'userMessageWithdrawn':
-      return unhold(s, messageIdOf(ev));
+    /* A message that no turn will take up: its row goes. */
+    case 'userMessageWithdrawn': {
+      const w = withdrawnOf(s, ev);
+      if (!w) return s;
+      if (w.kind === 'held') return unhold(s, w.id);
+      if (w.kind === 'queued') return { ...s, queued: s.queued.filter((q) => q.id !== w.id) };
+      return replace({ ...s, sending: s.sending.filter((x) => x.id !== w.id) }, w.id, { sending: false, hidden: true });
+    }
 
     case 'ui.heldActions': {
       const ids = (Array.isArray(ev.messageIds) ? ev.messageIds : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, MAX_HELD);
@@ -2532,6 +2554,7 @@ module.exports = {
   reduceAll,
   fromRecords,
   head,
+  withdrawnOf,
   toView,
   changedItems,
   statusOf,

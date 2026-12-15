@@ -301,6 +301,8 @@ const HELD_NOTES = Object.freeze({
   edit: (agent) => `${agent} has already started on that message.`,
   send: (agent) => `${agent} could not send it now.`,
 });
+/* How long the page waits for more of the messages withdrawn together before it gives their words back. */
+const UNSENT_MS = 50;
 /* The most of a proposed plan saved as PLAN.md: the engine keeps at most 200,000 characters of a plan. */
 const PLAN_MAX = 200000;
 /* The most of the words typed after a page command that reach the host. */
@@ -1048,12 +1050,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
     /* The held messages the agent can now take back or send at once, which the page offers the buttons of. */
     if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow() }); return; }
-    /* A held message of yours that the agent dropped (OpenCode's, behind a turn the user stopped), or did not send
-       before the conversation was let go: its words go back into the message box, after what the box holds, as Claude
-       Code's panel gives back a queued message that was not sent. */
+    /* A message of yours that the agent dropped (OpenCode's, behind a turn the user stopped) or did not send (the
+       conversation let go before it went, its program did not start): the page gives its words back (giveBack). */
     if (ev && ev.type === 'userMessageWithdrawn' && (ev.reason === 'discarded' || ev.reason === 'unsent')) {
-      const row = (this.state.held || []).find((x) => x.messageId === ev.messageId);
-      if (row && row.typed && String(row.full || '').trim()) this.compose({ refs: [], draft: row.full });
+      const w = vm.withdrawnOf(this.state, ev);
+      if (w && w.typed && String(w.text || '').trim()) this.giveBack(w.text, w.queued);
     }
     /* Claude Code's prompt suggestion, the message it expects next, which the page shows in the empty message box; ''
        takes one back, and a message or a turn that starts ends it. It is no item of the conversation. */
@@ -2808,6 +2809,23 @@ ${hl}<script src="${media('kit.js')}"></script>
   takesBack() {
     const c = this.conversation;
     return !!c && typeof c.takeBack === 'function';
+  }
+
+  /* The words of messages that were not sent go back to the page together, those withdrawn at once in one 'unsent'
+     { texts, queued }: the page puts them in an empty message box, or keeps them for Up, and says they were not sent,
+     as Claude Code's panel gives back a queued message that was not sent. */
+  giveBack(text, queued) {
+    if (this.disposed) return;
+    const b = this.unsentBack || (this.unsentBack = { texts: [], queued: false });
+    b.texts.push(String(text).slice(0, 200000));
+    if (queued) b.queued = true;
+    if (b.timer) return;
+    b.timer = setTimeout(() => {
+      this.unsentBack = null;
+      const msg = { type: 'unsent', texts: b.texts.slice(0, 20), queued: b.queued };
+      if (this.ready) this.post(msg); else this.waiting.push(msg);
+    }, UNSENT_MS);
+    if (typeof b.timer.unref === 'function') b.timer.unref();
   }
 
   /* Whether sendNow() works now, as the agent's queueActions() says. */

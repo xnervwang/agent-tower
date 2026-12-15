@@ -1840,10 +1840,12 @@
   const escHint = () => (composerSet.escapeStops !== false ? ' · Esc stops the turn' : '');
   /* The message Up and Down brought back into the box: its place among sentTexts() (-1 for none). */
   const recall = { at: -1, draft: '' };
-  /* Your own messages in this conversation, oldest first, for Up and Down. */
+  /* The words of your messages that were not sent ('unsent'), latest last, which Up brings back first. */
+  const unsentTexts = [];
+  /* Your own messages in this conversation, oldest first, for Up and Down, then those that were not sent. */
   function sentTexts() {
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
-      .map((u) => String(u.item.text || '')).filter((t) => t.trim()).slice(-200);
+      .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
   }
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
@@ -10738,6 +10740,26 @@
       renderSide();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '');
+    } else if (m.type === 'unsent') {
+      /* Messages of yours that were not sent, as Claude Code's panel gives one back: into an empty message box, or else
+         kept for Up in the empty box; either way the page says so. */
+      const texts = (Array.isArray(m.texts) ? m.texts : []).map((t) => String(t == null ? '' : t)).filter((t) => t.trim()).slice(0, 20);
+      if (texts.length) {
+        const many = texts.length > 1;
+        const what = m.queued === true ? (many ? 'queued messages' : 'queued message') : (many ? 'messages' : 'message');
+        if (!input.value.trim()) {
+          input.value = texts.join('\n\n');
+          saveDraft();
+          paintSend();
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+          showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);
+        } else {
+          unsentTexts.push(...texts);
+          unsentTexts.splice(0, Math.max(0, unsentTexts.length - 20));
+          showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);
+        }
+      }
     } else if (m.type === 'heldSettled') {
       /* The agent has answered a held message's button: the message shows as it is now. */
       if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);

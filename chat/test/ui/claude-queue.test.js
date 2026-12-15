@@ -75,6 +75,21 @@ test('a held message taken up when the turn is over is in the turn that takes it
   assert.equal(s.turnBy, 'user');
 });
 
+test('an unsent message the agent never gave takes away the earliest of the page\'s own rows of what it sent', () => {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  s = vm.reduce(s, { type: 'ui.sending', text: 'first' }, T);
+  assert.deepEqual(vm.withdrawnOf(s, { messageId: 'x', reason: 'discarded' }), null, 'only an unsent one');
+  assert.deepEqual(vm.withdrawnOf(s, { messageId: 'x', reason: 'unsent' }), { kind: 'sending', id: s.sending[0].id, text: 'first', typed: true, queued: false });
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'x', reason: 'unsent' }, T + 1);
+  assert.deepEqual([s.sending, users(s).length], [[], 0]);
+  s = running();
+  s = vm.reduce(s, { type: 'ui.queued', text: 'later' }, T + 2);
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'y', reason: 'unsent' }, T + 3);
+  assert.deepEqual(vm.head(s).queued, [], 'the page\'s copy of a queued one');
+  s = vm.reduce(s, { type: 'userMessageWithdrawn', messageId: 'y', reason: 'unsent' }, T + 3);
+  assert.equal(users(s).length, 1, 'and nothing more once none is left');
+});
+
 test('a withdrawn held message leaves no row, and one the agent did not take up when it stopped stays held', () => {
   let s = running();
   s = vm.reduce(s, { type: 'userMessage', messageId: 'u1', text: 'second', at: T + 2, held: true }, T + 2);
@@ -189,7 +204,7 @@ test('the panel offers the buttons by the queue events and takes them to the age
   } finally { chat.dispose(); }
 });
 
-test('the words of your held message the agent drops go back into the message box; a supervisor\'s do not', async () => {
+test('the words of your held messages the agent drops go back to the page together; a supervisor\'s do not', async () => {
   const conversation = holding('opencode');
   const { panel, chat } = setup(conversation);
   try {
@@ -198,17 +213,37 @@ test('the words of your held message the agent drops go back into the message bo
     conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
     conversation.emit({ type: 'userMessage', messageId: 'h1', ownId: true, text: 'mine', at: 2, held: true });
     conversation.emit({ type: 'userMessage', messageId: 'h2', ownId: true, text: sup, at: 3, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h3', ownId: true, text: 'and mine', at: 4, held: true });
     await settle(40);
-    const before = posted(panel, 'compose').length;
     conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h1', reason: 'discarded' });
     conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h2', reason: 'discarded' });
-    await settle(40);
-    const given = posted(panel, 'compose').slice(before);
-    assert.deepEqual(given.map((m) => m.draft), ['mine']);
+    await settle(5);
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'h3', reason: 'discarded' });
+    await settle(100);
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts, queued }) => ({ texts, queued })), [{ texts: ['mine', 'and mine'], queued: true }], 'in one message');
+    assert.equal(posted(panel, 'compose').length, 0, 'not into a box that holds a draft');
     assert.deepEqual(lastHead(panel).held, []);
     panel.fromPage({ type: 'heldAction', action: 'remove', id: 'h9' });
     await settle(40);
     assert.equal(posted(panel, 'note').pop().text, 'OpenCode has already started on that message.', 'in the agent\'s name');
+  } finally { chat.dispose(); }
+});
+
+test('a message whose program did not start goes back to the page as not sent, its row with it', async () => {
+  /* Its send() waits for the program, which never starts. */
+  const conversation = holding('claude', { send: () => new Promise(() => {}) });
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    panel.fromPage({ type: 'send', text: 'hello there' });
+    await settle(40);
+    assert.equal(chat.state.items.filter((it) => it.kind === 'user' && !it.hidden).length, 1, 'shown as it is sent');
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessageWithdrawn', messageId: 'u-never', reason: 'unsent' });
+    conversation.emit({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'notStarted', message: 'Claude Code could not start.' } });
+    await settle(100);
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts, queued }) => ({ texts, queued })), [{ texts: ['hello there'], queued: false }]);
+    assert.equal(chat.state.items.filter((it) => it.kind === 'user' && !it.hidden).length, 0, 'its row goes');
   } finally { chat.dispose(); }
 });
 
@@ -252,7 +287,10 @@ test('the page draws each held message as your message\'s box with Queued, and i
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
     'if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {', "m.type === 'heldSettled'",
     'const rows = [...heldRows(h), ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];',
-    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });"]) {
+    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });",
+    "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
+    "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
+    ".map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);"]) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.ok(!/claudeQueue/.test(PAGE), 'no queue of its own for Claude Code\'s program');
