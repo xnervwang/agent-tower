@@ -330,6 +330,27 @@ body.cx-chrome .cx-mode .codicon, body.cx-chrome #model .cx-model-ico {
     display: none;
   }
 }
+/* Fast's bolt or Ultrafast's double bolt before the model's name while that is the speed in use (codex-chrome.js
+   paintModel), 14px in the colour of the words and 4px before them, as Codex's; it goes with the name on a narrow page. */
+body.cx-chrome #model .cx-model-tier {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  color: var(--vscode-foreground);
+  vertical-align: middle;
+}
+body.cx-chrome #model .cx-model-tier svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 302px) {
+  body.cx-chrome #model .cx-model-tier {
+    display: none;
+  }
+}
 
 /* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */
 #ctxBox.cx-meter {
@@ -1030,9 +1051,20 @@ body[data-agent="Codex"][data-cx-place="tab"] {
   animation: cx-model-shimmer 3s linear infinite;
   pointer-events: none;
 }
-/* On the home page's narrower toolbar it takes the room the words "Loading model…" take there, as Codex's. */
-.home-tool .cx-model-shimmer {
-  width: 83px;
+/* It gives up room as the row has less, down to none, as Codex's, with no icon: on a conversation's page as the pill
+   does (chat.css), on the home page's toolbar as its box does (chat-sidebar.js home-fit-loading). */
+body.cx-chrome #model[data-cx-model-state="loading"] {
+  display: inline-flex;
+  align-items: center;
+}
+body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* Retry's arrows on the home page, where they alone show once the row has no room for its words, in the colour of
+   Codex's lesser icons. */
+#homeModel .cx-model-retry-ico {
+  color: var(--vscode-descriptionForeground);
 }
 @keyframes cx-model-shimmer {
   from { transform: translateX(-100%); }

@@ -230,9 +230,11 @@ p.hint { color: var(--vscode-descriptionForeground); }
 .home-fit-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
 .home-fit-in > * { pointer-events: auto; flex-shrink: 0; }
 .home-fit-size { visibility: hidden; max-width: 100%; flex-shrink: 0; overflow: hidden; white-space: nowrap; padding: 0 9px; font-size: 12px; line-height: 18px; }
-/* The model's loading bar, which keeps its 83px whatever room the row has, as Codex's. */
-.home-fit.home-fit-loading { flex: none; }
-.home-fit.home-fit-loading .home-fit-size { width: 83px; box-sizing: content-box; }
+/* The model's loading bar, Codex's 144px one, giving up room as the row has less, the button with it, as Codex's; its
+   slot keeps 1px, so the button never turns to its icon. */
+.home-fit.home-fit-loading .home-fit-size { width: 144px; box-sizing: content-box; }
+.home-fit.home-fit-loading .home-fit-slot { min-width: 1px; }
+.home-fit.home-fit-loading .home-fit-in > * { flex-shrink: 1; min-width: 0; }
 @container home-fit (width < 1px) {
   .home-tool .home-words { display: none; }
   .home-tool .home-ico { display: inline-flex; }
