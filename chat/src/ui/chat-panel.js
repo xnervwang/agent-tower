@@ -1860,7 +1860,8 @@ ${hl}<script src="${media('kit.js')}"></script>
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }) });
+    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
+      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -2740,9 +2741,17 @@ ${hl}<script src="${media('kit.js')}"></script>
         const value = String(msg.value || '');
         const opt = this.options.find((o) => o && o.id === id);
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
-        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
-          () => { this.options = this.readOptions(); this.postOptions(); },
+        /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
+           meanwhile the options the page is given say where it is going (`moving`). */
+        const moves = id === 'channel' && this.conversation.engine === 'codex';
+        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => {
+          if (!go) return undefined;
+          if (moves) { this.movingTo = value; this.postOptions(); }
+          return this.conversation.setOption(id, value);
+        }).then(
+          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
           (err) => {
+            if (moves) this.movingTo = '';
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();

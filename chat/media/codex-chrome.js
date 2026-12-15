@@ -560,6 +560,22 @@
      have Codex's automatic review answer for the user (`autoReview`), as Codex's button names them. */
   const AUTO_REVIEW_WORD = 'Custom · Auto-review';
   const approvalWord = (name, { autoReview = false } = {}) => (autoReview ? AUTO_REVIEW_WORD : String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim());
+  /*
+   * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
+   * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
+   */
+  const MOVING_WORD = 'Moving…';
+  function channelMoving(sel, moving) {
+    if (!sel) return;
+    const to = moving && moving.id === 'channel' ? String(moving.value || '') : '';
+    const opt = to ? [...(sel.options || [])].find((o) => o.value === to) : null;
+    sel.disabled = !!opt;
+    sel.classList.toggle('cx-moving', !!opt);
+    if (!opt) return;
+    sel.value = to;
+    opt.textContent = MOVING_WORD;
+    sel.title = `Moving this conversation to channel ${to}`;
+  }
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
@@ -2726,13 +2742,14 @@
       handles: (type) => /^cxChrome[A-Z]/.test(String(type || '')) || type === 'find' || type === 'copied' || (noBox && NO_BOX_TAKES.includes(type)),
       onMessage,
       closePopups: () => closePop(false),
+      channelMoving: (moving) => channelMoving($('channel'), moving),
     };
   }
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, infoRows, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, AUTO_REVIEW_WORD, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODE_HOVER_AUTO, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };
