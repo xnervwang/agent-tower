@@ -159,6 +159,7 @@ async function accountPart({ eq, tmp, root }) {
   running = false;
   acc.launchesChanged();
   eq(now(), ['Set by the process wrapper', false], 'once it runs none, the wrapper now set decides, and no Sign in is offered');
+  eq(Number((acc.accountInfo(conv.id) || {}).launchChangedAt) > 0, true, 'and its Account & usage says when the program\'s start last changed, for the page\'s sign-in card');
   acc.dispose();
 }
 

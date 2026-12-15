@@ -180,7 +180,10 @@ test('2.x: a replayed message keeps its image and file, and the selection OpenCo
   const s = await oc.openSession(ATTACH, { cwd: CWD });
   const users = (await s.history()).filter((e) => e.type === 'userMessage');
   assert.equal(users.length, 3);
-  assert.deepEqual(users[0].attachments, [{ kind: 'image', name: 'image' }]);
+  assert.equal(users[0].attachments.length, 1);
+  const [shot] = users[0].attachments;
+  assert.deepEqual({ kind: shot.kind, name: shot.name, mediaType: shot.mediaType }, { kind: 'image', name: 'image', mediaType: 'image/png' });
+  assert.ok(/^iVBORw0KGgo/.test(shot.data) && shot.data.length === 132, 'the replayed image keeps its data, for the page to draw it again');
   assert.deepEqual(users[1].attachments, [{ kind: 'file', name: 'notes.txt', path: abs('/work/project/notes.txt') }]);
   assert.equal(users[2].text, 'What colour of the day does the attached selection name? One word, no tools.');
   assert.deepEqual(users[2].attachments, [{ kind: 'selection', name: 'colors.js:2', path: '/work/project/colors.js' }]);
@@ -298,4 +301,11 @@ test("2.x: in the view model, the call that started a subagent holds its steps a
   assert.ok(!view.items.some((it) => it.kind === 'subagent'), 'no second card for it');
   const ask = view.items.find((it) => it.kind === 'permission');
   assert.equal(ask.subagent.childId, CHILD);
+});
+
+test('an image attachment carries its type and data for the page, and goes without the data above 2 MB of base64', () => {
+  const { imageAttachment } = require('../../src/opencode/mapper');
+  assert.deepEqual(imageAttachment('square.png', 'image/png', 'iVBORw0KGgo='), { kind: 'image', name: 'square.png', mediaType: 'image/png', data: 'iVBORw0KGgo=' });
+  assert.deepEqual(imageAttachment('big.png', 'image/png', 'A'.repeat(2 * 1024 * 1024 + 1)), { kind: 'image', name: 'big.png', mediaType: 'image/png' });
+  assert.deepEqual(imageAttachment('', undefined, undefined), { kind: 'image', name: 'image' });
 });

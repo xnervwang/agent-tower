@@ -2637,6 +2637,100 @@ a.att-card.image-link {
   flex: 0 0 auto;
   color: var(--muted);
 }
+/* On a page other than Codex's, what went with your message is a row above its words, as in the Claude Code panel's
+   new look: a chip each, a picture's thumbnail (or an image's icon as wide) and Image, a file's icon and name. */
+body:not([data-agent="Codex"]) .msg.user .user-att {
+  display: block;
+  margin: 0;
+  padding-bottom: 2px;
+  line-height: 0;
+}
+body:not([data-agent="Codex"]) .msg.user .att-card {
+  --chip-ink: 9%;
+  vertical-align: top;
+  box-sizing: border-box;
+  height: calc(var(--vscode-chat-font-size, 13px) + 11px);
+  max-width: min(100%, 14em);
+  margin: 0 4px 4px 0;
+  padding: 0 7px 0 5px;
+  gap: 3px;
+  font-size: var(--small);
+  line-height: 1.5;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
+}
+body:not([data-agent="Codex"]) .msg.user .att-card.opens:hover,
+body:not([data-agent="Codex"]) .msg.user .att-card.zoomable:hover {
+  --chip-ink: 17%;
+  background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card {
+  --chip-ink: 0%;
+  border-color: var(--at-box-border);
+}
+body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card.opens:hover,
+body.vscode-light:not([data-agent="Codex"]) .msg.user .att-card.zoomable:hover {
+  --chip-ink: 3%;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .att-card {
+  border-color: var(--vscode-contrastBorder, var(--at-box-border));
+  background: var(--page-bg);
+}
+body:not([data-agent="Codex"]) .msg.user .att-card .att-img,
+body:not([data-agent="Codex"]) .msg.user .att-card .att-slot {
+  flex: 0 0 auto;
+  width: calc(2 * var(--vscode-chat-font-size, 13px) - 2px);
+  height: calc(100% - 4px);
+  margin-inline-start: -3px;
+  border-radius: 3px;
+}
+body:not([data-agent="Codex"]) .msg.user .att-card .att-img {
+  object-fit: cover;
+  object-position: top;
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) .msg.user .att-card .att-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+body:not([data-agent="Codex"]) .msg.user .att-card .codicon {
+  color: color-mix(in oklab, var(--at-ink-quiet) 40%, var(--vscode-foreground));
+}
+body:not([data-agent="Codex"]) .msg.user .att-card .att-name {
+  font-size: inherit;
+}
+/* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
+   panel draws a mention in your message. */
+body:not([data-agent="Codex"]) .msg.user .mention-chip {
+  padding: 1px 4px;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) max(l, 0.8) a b);
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
+  cursor: pointer;
+}
+body.vscode-light:not([data-agent="Codex"]) .msg.user .mention-chip {
+  color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) min(l, 0.44) a b);
+}
+body:not([data-agent="Codex"]) .msg.user .mention-chip:hover {
+  background-image: linear-gradient(var(--at-fill-hover) 0 0);
+}
+body:not([data-agent="Codex"]) .msg.user .mention-chip:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .mention-chip {
+  color: var(--vscode-textLink-foreground);
+  background: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .mention-chip:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 button.rewind {
   position: absolute;
   top: -10px;
