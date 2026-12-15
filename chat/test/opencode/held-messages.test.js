@@ -1,0 +1,196 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The messages sent while an OpenCode turn runs: each is held at once, a userMessage with `held` and an id of the
+ * engine's own (`ownId`), with a `queue` event naming the held ones; its turn takes it up with a userMessage of the same
+ * id. takeBack() withdraws one ('takenBack'), sendNow() stops the running turn so that they go next, a stop drops them
+ * ('discarded') and letting the conversation go before they went withdraws them as 'unsent'. The stand-in for
+ * `opencode acp` answers session/prompt only when the test says so, and session/cancel with a cancelled turn.
+ */
+const nodeTest = require('node:test');
+const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { EventEmitter } = require('events');
+const { PassThrough } = require('stream');
+const { createOpenCode } = require('../../src/opencode');
+const vm = require('../../src/ui/view-model');
+
+const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(cond, what) {
+  for (let i = 0; i < 300; i++) { if (cond()) return; await sleep(10); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+function fakeAcp(n) {
+  const child = new EventEmitter();
+  child.stdin = new PassThrough();
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  child.pid = 71000 + n;
+  child.exitCode = null;
+  child.signalCode = null;
+  const got = [];
+  const prompts = new Map();
+  let sessions = 0;
+  const send = (m) => { if (child.exitCode === null) child.stdout.write(`${JSON.stringify(m)}\n`); };
+  const reply = (id, result) => send({ jsonrpc: '2.0', id, result });
+  const alive = setInterval(() => {}, 1 << 30);
+  const exit = (code, signal) => {
+    if (child.exitCode !== null) return;
+    clearInterval(alive);
+    child.exitCode = code === null ? 1 : code;
+    child.signalCode = signal || null;
+    setImmediate(() => { child.stdout.end(); child.emit('exit', code, signal || null); });
+  };
+  child.kill = (signal) => { exit(null, signal || 'SIGTERM'); return true; };
+  let buf = '';
+  child.stdin.setEncoding('utf8');
+  child.stdin.on('data', (d) => {
+    buf += d;
+    for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
+      const msg = JSON.parse(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+      got.push(msg);
+      const p = msg.params || {};
+      if (msg.method === 'initialize') reply(msg.id, { protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: {} } });
+      else if (msg.method === 'session/new') reply(msg.id, { sessionId: `ses_heldTest${n}x${++sessions}`, configOptions: [] });
+      else if (msg.method === 'session/prompt') prompts.set(p.sessionId, msg.id);
+      else if (msg.method === 'session/cancel') { if (prompts.has(p.sessionId)) reply(prompts.get(p.sessionId), { stopReason: 'cancelled' }); }
+      else if (msg.id !== undefined) reply(msg.id, {});
+    }
+  });
+  child.stdin.on('finish', () => exit(0));
+  return {
+    child,
+    got,
+    texts: (id) => got.filter((m) => m.method === 'session/prompt' && m.params.sessionId === id).map((m) => m.params.prompt.filter((b) => b.type === 'text').map((b) => b.text).join('')),
+    cancelled: (id) => got.filter((m) => m.method === 'session/cancel' && m.params.sessionId === id).length,
+    finish: (id) => reply(prompts.get(id), { stopReason: 'end_turn' }),
+  };
+}
+
+function setup(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-held-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const agents = [];
+  const oc = createOpenCode({
+    root,
+    findOpenCode: () => ({ path: '/fake/bin/opencode', version: V2 }),
+    startAcp: () => { const a = fakeAcp(agents.length); agents.push(a); return { child: a.child, stderrTail: () => '', args: ['acp'] }; },
+    execFile: (file, args, o, cb) => cb(new Error('not expected')),
+    idleStopMs: 0,
+    stopWaitMs: 2000,
+    log: () => {},
+  });
+  t.after(() => oc.dispose());
+  return { oc, agents };
+}
+
+/* A conversation with its events, and the chat view built from them. */
+async function opened(oc) {
+  const s = await oc.createSession('/w');
+  const events = [];
+  let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  s.on((ev) => {
+    events.push(ev);
+    state = vm.reduce(state, ev.type === 'queue' ? { type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: true } : ev, Date.now());
+  });
+  return { s, events, view: () => state };
+}
+const shown = (events) => events.filter((e) => e.type === 'userMessage' || e.type === 'userMessageWithdrawn' || e.type === 'queue' || e.type === 'turnEnd')
+  .map((e) => (e.type === 'userMessage' ? [e.held ? 'held' : 'message', e.text, e.messageId || '']
+    : e.type === 'userMessageWithdrawn' ? ['withdrawn', e.reason, e.messageId] : e.type === 'queue' ? ['queue', ...e.messageIds] : ['end', e.reason]));
+
+test('a message sent while a turn runs is held at once, and its turn takes it up under the same id', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  const held = events.find((e) => e.type === 'userMessage' && e.held);
+  assert.ok(held && held.ownId === true && /^held:/.test(held.messageId), 'held with an id of the engine\'s own');
+  assert.deepEqual(view().held.map((x) => x.text), ['Second.']);
+  assert.deepEqual(view().heldActions.ids, [held.messageId]);
+  assert.deepEqual(s.queued(), [{ messageId: held.messageId, text: 'Second.', attachments: [] }]);
+  assert.deepEqual(s.queueActions(), { takeBack: true, sendNow: true });
+  agents[0].finish(s.id);
+  await first;
+  await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
+  agents[0].finish(s.id);
+  await second;
+  assert.deepEqual(shown(events), [['message', 'First.', ''], ['held', 'Second.', held.messageId], ['queue', held.messageId], ['end', 'endTurn'],
+    ['message', 'Second.', held.messageId], ['queue'], ['end', 'endTurn']]);
+  assert.deepEqual(view().held, []);
+  assert.deepEqual(view().items.filter((it) => it.kind === 'user').map((it) => [it.text, it.messageId]), [['First.', undefined], ['Second.', undefined]],
+    'one item each, the second at the end of the log');
+});
+
+test('takeBack() withdraws a held message, whose send() then resolves with nothing, and the rest go on in order', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  const third = s.send('Third.');
+  const [a, b] = events.filter((e) => e.held).map((e) => e.messageId);
+  assert.equal(await s.takeBack(a), true);
+  assert.equal(await s.takeBack(a), false, 'only once');
+  assert.equal(await s.takeBack('held:nothing'), false);
+  assert.equal(await second, null);
+  assert.deepEqual(view().held.map((x) => x.messageId), [b]);
+  agents[0].finish(s.id);
+  await first;
+  await until(() => agents[0].texts(s.id).length === 2, 'the third prompt');
+  agents[0].finish(s.id);
+  await third;
+  assert.deepEqual(agents[0].texts(s.id), ['First.', 'Third.'], 'the one taken back never goes to OpenCode');
+  assert.deepEqual(shown(events).slice(1, 6), [['held', 'Second.', a], ['queue', a], ['held', 'Third.', b], ['queue', a, b], ['withdrawn', 'takenBack', a]]);
+});
+
+test('sendNow() stops the running turn, and the held messages go next', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  const id = events.find((e) => e.held).messageId;
+  assert.equal(await s.sendNow('held:nothing'), false, 'not one it holds');
+  assert.equal(agents[0].cancelled(s.id), 0);
+  assert.equal(await s.sendNow(id), true);
+  assert.equal(agents[0].cancelled(s.id), 1, 'the running turn is stopped');
+  assert.equal((await first).reason, 'aborted');
+  await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
+  assert.deepEqual(view().held, [], 'taken up by its turn');
+  agents[0].finish(s.id);
+  assert.equal((await second).reason, 'endTurn');
+  assert.deepEqual(agents[0].texts(s.id), ['First.', 'Second.']);
+});
+
+test('stopping the turn drops the held messages as discarded, and letting the conversation go withdraws them as unsent', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  s.abort();
+  assert.equal(await second, null);
+  assert.equal((await first).reason, 'aborted');
+  const id = events.find((e) => e.held).messageId;
+  assert.deepEqual(shown(events).filter((e) => e[0] === 'withdrawn'), [['withdrawn', 'discarded', id]]);
+  assert.deepEqual(view().held, []);
+  const third = s.send('Third.');
+  await until(() => agents[0].texts(s.id).length === 2, 'the third prompt');
+  const fourth = s.send('Fourth.');
+  const late = events.filter((e) => e.held).pop().messageId;
+  s.dispose();
+  assert.equal(await fourth, null);
+  await third;
+  assert.deepEqual(shown(events).filter((e) => e[0] === 'withdrawn').pop(), ['withdrawn', 'unsent', late]);
+});

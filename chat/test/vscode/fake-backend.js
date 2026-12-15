@@ -597,7 +597,8 @@ function createOpenCode() {
     const picked = { mode: 'build', effort: saved.variant || 'default' };
     const messageId = () => `msg_${crypto.randomBytes(8).toString('hex')}`;
     const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
-    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId,
+    /* A message sent during a turn is held as OpenCode's engine holds one. */
+    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId, holds: true,
       turnStart: () => (picked.effort !== 'default' ? { effort: picked.effort } : {}) });
     let model = saved.model || MODELS[0].id;
     let asking = 0;
