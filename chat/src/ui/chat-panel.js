@@ -1992,13 +1992,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'selection', label, context: { selection: pick(context.selection), file: pick(context.file) } });
   }
 
-  /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out. */
+  /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out: under the source
+     that lists it, a Claude Code or Codex conversation's own (src/agent-host/module-api.js sourceIdOf), as the list
+     names it. */
   postConversations() {
     if (!this.links) return;
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [], self: { sourceId: ownId.current(), sessionId: id } });
+    const engine = this.conversation.engine || 'opencode';
+    let sourceId = '';
+    try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
+    this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],
+      self: { sourceId: sourceId || ownId.current(), sessionId: id } });
   }
 
   postView() {
