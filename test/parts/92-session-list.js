@@ -989,4 +989,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'listingWindows() gives the process ids of the other open windows whose list has the conversation, and nothing for a conversation no list has or in Restricted Mode');
     list.dispose();
   }
+
+  /* ── Opening a row this window shows: its source brings it to the front, and a source that does not is logged ── */
+  {
+    const t = setup();
+    const said = [];
+    t.host.say = (line) => said.push(line);
+    const codex = source('codex', [conv('a', { title: 'Alpha' }), conv('b', { title: 'Beta' })]);
+    let shown = true;
+    codex.reveal = async (x) => { codex.calls.push(['reveal', [x]]); return shown; };
+    t.entries.push({ id: 'codex', source: codex });
+    t.control.setTabs([{ label: 'Alpha', input: { source: 'codex', sid: 'a' } }, { label: 'Beta', input: { source: 'codex', sid: 'b' } }], 0);
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const first = await list.open('["codex","b"]');
+    shown = false;
+    const second = await list.open('["codex","b"]');
+    eq([first, second, codex.calls.filter((c) => c[0] === 'reveal' || c[0] === 'open'), said.filter((l) => /did not bring/.test(l))],
+      ['here', 'here', [['reveal', ['b']], ['reveal', ['b']]], ['session list: codex did not bring "Beta" to the front, which this window shows']],
+      'a row of a tab here is brought forward through its source\'s reveal, not opened again, and a reveal that does not bring it forward is logged');
+    list.dispose();
+  }
 };

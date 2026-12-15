@@ -57,13 +57,15 @@
  * typed message does. A message kept both ways, an attachment whose source_uuid is a user record's uuid, is given once,
  * as the record, and one kept as two attachments once, as the first.
  *
- * What a running conversation gives besides (mapper.js) is replayed the same way: ExitPlanMode's plan card, what became
- * of a declined or stopped call, the lines an Edit changed numbered as in the file (`display.patch`), a local command's
- * output as a line in its command's turn, a message a hook blocked as a turn of its own, and a compaction with its
- * trigger, size and summary, put after the /compact that asked for it. The line of an informational record Claude
- * Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while the program ran: the refusal
- * of a model the program started on a message with, which the transcript has before that message, follows the message,
- * and the refusal of a switch made once a turn was over comes after that turn.
+ * What a running conversation gives besides (mapper.js) is replayed the same way: each thinking block as a reasoning
+ * event, one of a signature and no words too, with how long the model thought; a turn whose last reply is the one the
+ * program made up for a model call that failed as a turn that ended in that error, its words the error; ExitPlanMode's
+ * plan card, what became of a declined or stopped call, the lines an Edit changed numbered as in the file
+ * (`display.patch`), a local command's output as a line in its command's turn, a message a hook blocked as a turn of
+ * its own, and a compaction with its trigger, size and summary, put after the /compact that asked for it. The line of
+ * an informational record Claude Code's panel shows (mapper.js noticeLine) comes where the record is, as it came while
+ * the program ran: the refusal of a model the program started on a message with, which the transcript has before that
+ * message, follows the message, and the refusal of a switch made once a turn was over comes after that turn.
  *
  * A conversation rewound to before one of its messages (`claude --resume <id> --resume-session-at <uuid>`) goes on
  * from there in the same transcript: the next typed message has the same parent as the one rewound to, and the records
@@ -87,7 +89,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
@@ -617,6 +619,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The uuids of the turn's replies, its main assistant records with the last one not of the <synthetic> model last, and
      where the last of them is; each ended turn as settle() takes it. */
   let replies = [], replyAt = -1;
+  /* The reply the program made up for a model call of the turn that failed (mapper.js failedCall()), while nothing the
+     model said came after it: { ev, words, status }. null for none. */
+  let failed = null;
   const ended = [];
   const callsOpen = new Map();
   /* The subagents started in the background that have not ended, by the id of their call: { title }; and the reports
@@ -669,6 +674,16 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* `at`: the time of the turn's last record, not of the message that begins the next one. */
   const end = (reason = 'endTurn', at = lastAt) => {
     if (!open) return;
+    /* A turn whose last reply is the one the program made up for a failed model call ended in that error, as the
+       program said while it ran (mapper.js failure): its words are the turn's error and not a reply. */
+    let error = null;
+    if (failed && reason === 'endTurn') {
+      const i = out.lastIndexOf(failed.ev);
+      if (i >= 0) out.splice(i, 1);
+      reason = 'error';
+      error = errorOf({ api_error_status: failed.status, result: failed.words });
+    }
+    failed = null;
     for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
     callsOpen.clear();
     /* Where the turn's usage event goes, which settle() fills or leaves out. */
@@ -685,7 +700,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if (costKnown && priced.size) t.own = Math.round(costSum * 1e6) / 1e6;
     }
     ended.push(t);
-    out.push({ type: 'turnEnd', turnId: open.turnId, reason, at });
+    out.push({ type: 'turnEnd', turnId: open.turnId, reason, at, ...(error ? { error } : {}) });
     open = null;
   };
   /* `origin` names what began a turn the agent began on its own, '' for one begun with no message at all. A turn begun
@@ -700,7 +715,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     if (origin) open.origin = origin;
     out.push(open);
     turnUsage = null; turnModel = ''; turnRequested = ''; costSum = 0; costKnown = true; priced = new Set(); answered = false; working = false;
-    replies = []; replyAt = -1;
+    replies = []; replyAt = -1; failed = null;
   };
   /* The held messages, in no turn; the page puts them in the turn that follows. */
   const release = () => { for (const h of held) out.push(h.ev); held = []; };
@@ -864,10 +879,16 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       }
       answered = true;
       working = m.stop_reason === 'tool_use';
+      /* What the model says after a failed call carries the turn on: the failure stays a reply. */
+      const failing = failedCall(r);
+      if (!failing) failed = null;
       for (const b of content) {
         if (!b) continue;
-        if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
-        else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
+        if (b.type === 'text' && b.text) {
+          const ev = { type: 'text', delta: String(b.text), at };
+          out.push(ev);
+          if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
+        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at });
@@ -891,6 +912,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         }
       }
     } else {
+      failed = null;
       for (const b of content) {
         if (!b || b.type !== 'tool_result') continue;
         const id = String(b.tool_use_id || '');
@@ -1039,7 +1061,7 @@ async function subagentEvents(file, priced, seen = () => {}) {
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at });
-        else if (b.type === 'thinking' && b.thinking) out.push({ type: 'reasoning', delta: String(b.thinking), at });
+        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content) });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input: b.input && typeof b.input === 'object' ? b.input : {}, at });

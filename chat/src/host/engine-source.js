@@ -476,6 +476,10 @@ function createEngineSource(agent, deps) {
   const tabSession = (tab) => {
     try { return tab && deps.isChatTab(tab) ? deps.sessionOfUri(tab.input.uri) || '' : null; } catch (_) { return null; }
   };
+  /* Whether a chat tab of this window holds the conversation. */
+  const inTab = (id) => {
+    try { return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => tabSession(t) === id)); } catch (_) { return false; }
+  };
   /* The conversation in front: the chat tab's in front, or with no tab in front the sidebar's while it shows one. */
   const frontSession = () => {
     const tab = activeTab();
@@ -924,10 +928,14 @@ function createEngineSource(agent, deps) {
       }
       return here;
     },
+    /* A chat tab of this window that has no page of the conversation, as one VS Code restored and has not shown since,
+       is opened (deps.open), which brings that tab to the front. */
     reveal(sessionId) {
-      const p = mine(sessionId) && deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
-      if (!p) return Promise.resolve(false);
-      try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); }
+      if (!mine(sessionId)) return Promise.resolve(false);
+      const p = deps.manager.panelOf ? deps.manager.panelOf(sessionId) : null;
+      if (p) { try { p.reveal(p.viewColumn); return Promise.resolve(true); } catch (_) { return Promise.resolve(false); } }
+      if (!restored(sessionId) && !inTab(sessionId)) return Promise.resolve(false);
+      return Promise.resolve().then(() => deps.open(sessionId, 'tab')).then((r) => r === true, () => false);
     },
     shows: (sessionId) => mine(sessionId) && !!(deps.manager.panelOf && deps.manager.panelOf(sessionId)),
     shownIn: (sessionId) => {

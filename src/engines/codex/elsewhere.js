@@ -100,9 +100,10 @@ function create(api) {
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
   const clock = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
   const beatMs = Number.isFinite(ctx.recordBeatMs) ? ctx.recordBeatMs : H.RECORD_BEAT_MS;
-  /* Whether the window of record `rec` runs: from /proc where there is one, else as holders.js recordRuns() says, by
-     its extension host's id alone while this window has just woken (`waking`). */
-  const hostRuns = (rec, waking = false) => (sees() ? H.hostAlive(rec.pid, { proc }) : H.recordRuns(rec, ctx.alive || H.pidAlive, clock(), { waking }));
+  /* Whether the window of record `rec` runs: from /proc where there is one, its extension host started by the time it
+     last wrote the record, else as holders.js recordRuns() says, by its extension host's id alone while this window has
+     just woken (`waking`). */
+  const hostRuns = (rec, waking = false) => (sees() ? H.hostAlive(rec.pid, { proc, since: rec.at }) : H.recordRuns(rec, ctx.alive || H.pidAlive, clock(), { waking }));
   /* Whether a process runs, any process: from /proc where there is one, there and not a zombie. */
   const running = (pid) => {
     if (!sees()) return (ctx.alive || H.pidAlive)(pid);
@@ -258,7 +259,9 @@ function create(api) {
   let scanTimer = null;
   const scanAgain = () => {
     if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
-    scanTimer = setTimeout(async () => {
+    /* A background read (quietly): it keeps no app-server running and starts none. */
+    const run = typeof api.quietly === 'function' ? api.quietly : (fn) => fn();
+    scanTimer = setTimeout(() => run(async () => {
       scanTimer = null;
       const part = leftPart();
       if (part) await Promise.resolve().then(() => part.renewReading()).catch(() => {});
@@ -273,7 +276,7 @@ function create(api) {
         api.fireSessions({ sessionId: id });
       }
       scanAgain();
-    }, Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
+    }), Number.isFinite(ctx.listScanMs) ? ctx.listScanMs : LIST_SCAN_MS);
     if (scanTimer.unref) scanTimer.unref();
   };
 

@@ -22,7 +22,10 @@
  * the model. It keeps messages that waited across an interrupted turn and across the end of its input, and runs them
  * before it exits. Each message is sent with an id of its own (uuid), which the program's replay and its transcript
  * keep; a replay of several messages that waited carries the id of the last, and each message still shows as it was
- * sent. send() resolves when the turn that took the message ends.
+ * sent. send() resolves when the turn that took the message ends. A turn begun here for a message ends with the
+ * result that answers it: the result of what the program does of its own before it starts on the message
+ * (ownResult()), such as the notice of a command the last session left running that it takes up as it goes on with
+ * the transcript, leaves the turn running.
  *
  * Each message sent gives its userMessage (messageId its uuid) as it is written to the program, and not before: one
  * that begins a turn once, then; one written while a turn runs, or while the program has messages it has not taken
@@ -99,9 +102,10 @@
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
  * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on gives it the budget
- * Claude Code's panel gives) and `switchModelsOnFlag`, Switch models when a message is flagged, Claude Code's user
- * setting of that name, on unless it says false, written to the user's settings.json.
+ * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
+ * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
+ * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
+ * user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -144,7 +148,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* How a channel starts the program: its program, arguments and variables, and whether through Claude Code's process
    wrapper. */
@@ -178,6 +182,8 @@ const EXIT_WAIT_MS = 3000;
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
+/* How many of the ids of the messages it wrote a conversation keeps, to know them in its transcript. */
+const WROTE_KEPT = 1000;
 const DENIED = 'The user declined this tool use.';
 /* What Claude Code's own prompt tells the model when the user declines a call and says what to do instead; the user's
    words follow it. */
@@ -197,8 +203,6 @@ const NO_BACKGROUND = 'Background tasks are disabled in this session.';
 /* The effort levels as Claude Code's own panel names them; with none set, it says Auto. */
 const EFFORT_NAMES = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
 const EFFORT_UNSET = 'Auto';
-/* The thinking budget Claude Code's panel gives when thinking is turned back on. */
-const THINKING_BUDGET = 31999;
 /* The words of Claude Code's own model menu for its three switches. */
 const SWITCHES = Object.freeze({
   ultracode: { name: 'Ultracode', description: 'Run dynamic workflows on every task (this session only)' },
@@ -704,7 +708,9 @@ function createConversation(opts) {
   };
   /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
-  /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent }, `waiters` resolving with its turnEnd. */
+  /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent, opener, begun }, `waiters` resolving with its
+     turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
+     started on a message of it (ownResult()). */
   let current = null;
   /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged). */
   let ranLaunch = '';
@@ -858,6 +864,9 @@ function createConversation(opts) {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
+    /* What the mapper keeps for the turn's result, which will not come: the end of a thinking block's estimate, and a
+       failed call's words, which are a reply of the turn. */
+    for (const ev of mapper.endingTurn()) emit(ev);
     mapper.startTurn('');
     const aborting = current && current.aborting;
     /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
@@ -1020,6 +1029,24 @@ function createConversation(opts) {
     e.turn = current;
     current.waiters.push(e.finish);
   };
+  /* The program has started on message `e`: the turn it is in is under way (ownResult()). */
+  const begun = (e) => { if (e && e.turn) e.turn.begun = true; };
+  /*
+   * Whether result `msg` is of something the program did of its own before it started on the message the turn in
+   * progress was begun for here (`opener`): the notice of a command the last session left running, which a program
+   * going on with the transcript takes up once that message has come, or a turn it runs by itself meanwhile. The
+   * result says so by an origin other than the user's, or by naming only other messages as the ones it answers
+   * (user_message_uuids). Such a result does not end the turn, which goes on until the one that answers its message.
+   */
+  const ownResult = (msg) => {
+    const c = current;
+    if (!c || !c.opener || c.begun || c.aborting || !msg || msg.type !== 'result') return false;
+    const named = Array.isArray(msg.user_message_uuids) ? msg.user_message_uuids.map(String)
+      : typeof msg.user_message_uuid === 'string' && msg.user_message_uuid ? [msg.user_message_uuid] : [];
+    if (named.some((u) => { const e = inbox.get(u); return u === c.opener.uuid || (!!e && e.turn === c); })) return false;
+    const origin = msg.origin && typeof msg.origin === 'object' ? String(msg.origin.kind || '') : '';
+    return (!!origin && origin !== 'human') || named.length > 0;
+  };
 
   /*
    * The message a replay is of: the one it names by its uuid, or, for a replay without a known uuid, the one its text
@@ -1056,6 +1083,7 @@ function createConversation(opts) {
     for (const e of up) {
       if (joins && !current) { e.taken = true; inbox.delete(e.uuid); emit(shownMessage(e, at)); e.finish(null); continue; }
       take(e);
+      begun(e);
       emit(shownMessage(e, at));
     }
     let changed = false;
@@ -1072,7 +1100,16 @@ function createConversation(opts) {
     return { ...ev, title: ev.title.replace(SESSION_ONLY, SAVED), text: String(ev.text || '').replace(SESSION_ONLY, SAVED) };
   };
 
-  const write = (e) => !!proto && proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+  /* The uuids of the messages written to the program, which its transcript keeps on their records: none of those is
+     another process's (messagesAfter()). The newest WROTE_KEPT. */
+  const wrote = new Set();
+  const write = (e) => {
+    if (!proto) return false;
+    wrote.delete(e.uuid);
+    wrote.add(e.uuid);
+    if (wrote.size > WROTE_KEPT) wrote.delete(wrote.values().next().value);
+    return proto.send({ type: 'user', message: { role: 'user', content: e.blocks }, parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+  };
 
   const onExit = (code, signal) => {
     const message = stderrTail() || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
@@ -1164,8 +1201,7 @@ function createConversation(opts) {
     /* The folder's own settings only once Claude Code trusts the folder (trust.js startOf()). */
     let trust = null;
     try { trust = typeof opts.trust === 'function' ? opts.trust() : null; } catch (_) { trust = null; }
-    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '' });
-    if (thinkingOff) args.push('--thinking=disabled');
+    const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
@@ -1226,21 +1262,26 @@ function createConversation(opts) {
                withdrawn, and its send() resolves with nothing. */
             if (e && !e.taken && msg.state === 'cancelled') withdraw(e, 'takenBack');
             else if (e && !e.taken && msg.state === 'discarded') withdraw(e, 'discarded');
-            else if (e && msg.state === 'started') takeUp(e, now());
+            else if (e && msg.state === 'started') { begun(e); takeUp(e, now()); }
             else if (e && !e.taken && (msg.state === 'completed' || msg.state === 'refused')) takeUp(e, now(), { joins: true });
             if (e && msg.state !== 'queued') unqueue(e.uuid);
             /* A timer or a wake-up that fires says so here (mapper.js). */
             for (const ev of mapper.feed(msg)) emit(ev);
             return;
           }
+          /* The model request the program makes names the messages it is for. */
+          if (msg.type === 'system' && msg.subtype === 'status' && Array.isArray(msg.user_message_uuids)) {
+            for (const u of msg.user_message_uuids) begun(inbox.get(String(u)));
+          }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
-          const evs = mapper.feed(msg).map(savedModel);
+          const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
           noteFast(msg);
           noteFigures(msg, evs);
           if (!mine) { for (const ev of evs) emit(ev); return; }
           /* The replay of a message sent here: it takes the message up, if its started has not; the message was given
              as it was written, so the replay's own userMessage is not. */
           const echo = evs.find((ev) => ev.type === 'userMessage');
+          begun(mine);
           takeUp(mine, echo && echo.at);
           for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
         },
@@ -1370,7 +1411,7 @@ function createConversation(opts) {
         return;
       }
       const turnId = turnOf(e);
-      const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false, announce: null };
+      const c = { turnId, waiters: [e.finish], aborting: false, stopTimer: null, sent: false, announce: null, opener: e, begun: false };
       current = c;
       mapper.startTurn(turnId);
       /* A turn that has to start the program begins once the program has said which model and effort it runs with,
@@ -1883,9 +1924,10 @@ function createConversation(opts) {
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
-  /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote; with
-     `ownWork`, without those the conversation's running program writes for its background work and as it starts
-     (catchUp()). */
+  /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote: not
+     the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`);
+     with `ownWork`, without those the conversation's running program writes for its background work and as it starts
+     either (catchUp()). */
   function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
@@ -1900,6 +1942,7 @@ function createConversation(opts) {
         let r;
         try { r = JSON.parse(l); } catch (_) { continue; }
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
+        if (r.type === 'user' && wrote.has(String(r.uuid || ''))) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
         /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
            requested."), which a program going on from the transcript writes as it starts. */
@@ -1914,7 +1957,8 @@ function createConversation(opts) {
    * conversation open: while this one runs no turn, and has seen the transcript once. The program, if it runs, is
    * stopped first, as it does not know them. Resolves to the number of turns given. What the conversation's own program
    * writes for its background work while no turn runs is not another process's: the notice of a task that ended, which
-   * it may keep without a turn, a subagent's report, another conversation's message, a scheduled prompt that fired.
+   * it may keep without a turn, a subagent's report, another conversation's message, a scheduled prompt that fired. Nor
+   * is a message this conversation sent, which the program can write into the transcript after the turn's result.
    */
   let catching = null;
   conv.catchUp = () => {

@@ -235,7 +235,7 @@ function create(host, opts = {}) {
   const conversationsOn = () => cfg().get('conversationsView', true) !== false;
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentTower.conversations', vscode.StatusBarAlignment.Right, 100));
-  statusEntry.name = 'Conversations';
+  statusEntry.name = 'Agent Tower Conversations';
   /* The session list (src/session-list.js). */
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;

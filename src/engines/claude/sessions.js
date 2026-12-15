@@ -21,6 +21,14 @@
  * under the name Claude Code gives the folder and under the one it gives the folder's real path, since a process
  * started in a folder reached through a symbolic link names its project folder after the real path.
  *
+ * Claude Code resumes a conversation only from the project folder of the folder its process starts in, so a
+ * conversation continued from another folder has a copy of its transcript in each, and the one it left falls behind.
+ * Its row, its title and the transcript read for it are those of the live copy (liveCopy), and its program starts in
+ * the folder that copy's project folder is named after (folderOfCopy), not in the one its last record was written in,
+ * where its shell may have moved. That folder is the row's folder too, and the folder a list has the conversation by
+ * (startFolderOf), as Claude Code files a conversation under the project it started in; a row whose folder is not found
+ * from its project folder's name has its last record's.
+ *
  * Sessions no person started are told apart by kindOf: `claude -p` runs and `claude --bg` sessions are the list's
  * background rows (listKindOf), and Claude Code's daemon sessions are never listed. The program the engine runs for a
  * chat page writes its transcripts as a `claude -p` run does, entry point sdk-cli and prompts marked as given to the
@@ -231,19 +239,181 @@ function transcriptsIn(dirs, { skipped } = {}) {
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
-/* Looks for the transcript of `sessionId` in the project folders of `cwd` first, then in all of them. */
-function transcriptOf(sessionId, { cwd = '', env = process.env, platform = process.platform } = {}) {
+/*
+ * The transcript of `sessionId`. With `cwd`, the one a program started in `cwd` resumes when there is one: the one in
+ * the project folder of the real path of `cwd`, else of `cwd` as given. Otherwise the live one of its copies
+ * (liveCopy).
+ */
+function transcriptOf(sessionId, { cwd = '', env = process.env, platform = process.platform, realpath } = {}) {
   if (!SESSION_ID.test(String(sessionId || ''))) return '';
   const file = `${sessionId}.jsonl`;
-  for (const dir of cwd ? projectFolders(cwd, { env, platform }) : []) {
-    if (fs.existsSync(path.join(dir, file))) return path.join(dir, file);
+  for (const form of cwd ? aliasesOf(cwd, realpath).reverse() : []) {
+    for (const dir of projectFolders(form, { env, platform })) {
+      if (fs.existsSync(path.join(dir, file))) return path.join(dir, file);
+    }
   }
   let entries;
   try { entries = fs.readdirSync(projectsDir(env)); } catch (_) { return ''; }
+  const found = [];
   for (const n of entries) {
     const p = path.join(projectsDir(env), n, file);
-    if (fs.existsSync(p)) return p;
+    try { if (fs.statSync(p).isFile()) found.push(p); } catch (_) { /* not in this one */ }
   }
+  return liveCopy(found);
+}
+
+/*
+ * Which of the copies `files` of one conversation's transcript is the one it goes on in. Claude Code resumes a
+ * conversation only from the project folder named after the real path of the folder its process starts in, and
+ * appends there; it looks in no other project folder and moves no copy (Claude Code 2.1.347: `--resume <id>` started
+ * in a folder whose project folder has no such transcript says "No conversation found with session ID", from a folder
+ * below the project's too). A conversation continued from another folder keeps a copy in each project folder, and the
+ * one it left falls behind; a program started on the folder of that copy goes on from it. The live copy is the one
+ * whose newest record is the latest (newestBefore, read back from the end, so that a large transcript is not read
+ * whole); copies whose newest records are as late, or that have none, go by modification time. A rename appended
+ * without a time and a copy of the files change a modification time, not a record's time. The newest time is kept per
+ * file while its size and modification time stay the same.
+ */
+const newestSeen = new Map();
+function newestOf(file) {
+  let st;
+  try { st = fs.statSync(file); } catch (_) { return { at: -Infinity, mtimeMs: -Infinity }; }
+  const key = String(file);
+  const had = newestSeen.get(key);
+  if (had && had.size === st.size && had.mtimeMs === st.mtimeMs) return had;
+  const t = newestBefore(file, Infinity);
+  const out = { size: st.size, mtimeMs: st.mtimeMs, at: Number.isFinite(t) ? t : -Infinity };
+  if (!had && newestSeen.size >= 500) newestSeen.delete(newestSeen.keys().next().value);
+  newestSeen.set(key, out);
+  return out;
+}
+function liveCopy(files) {
+  const list = (Array.isArray(files) ? files : []).filter((f) => typeof f === 'string' && f);
+  if (list.length < 2) return list[0] || '';
+  let best = '', most = null;
+  for (const f of list) {
+    const n = newestOf(f);
+    if (!most || n.at > most.at || (n.at === most.at && n.mtimeMs > most.mtimeMs)) { best = f; most = n; }
+  }
+  return best;
+}
+
+/*
+ * The ids that have a transcript in more than one project folder of the Claude Code folder of `env`: a Map of id to the
+ * paths of its copies. A project folder's names are read again only once its modification time changed, as a
+ * transcript added or removed changes it, and the whole is taken again at most every COPIES_MS.
+ */
+const COPIES_MS = 5000;
+const copyIndexes = new Map();
+function duplicatesOf({ env = process.env, now = Date.now } = {}) {
+  const root = projectsDir(env);
+  let ix = copyIndexes.get(root);
+  if (ix && now() - ix.at < COPIES_MS) return ix.dup;
+  if (!ix) { ix = { at: 0, dirs: new Map(), dup: new Map() }; copyIndexes.set(root, ix); }
+  let entries = [];
+  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { entries = []; }
+  const seen = new Set();
+  const byId = new Map();
+  for (const e of entries) {
+    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+    const dir = path.join(root, e.name);
+    let st;
+    try { st = fs.statSync(dir); } catch (_) { continue; }
+    seen.add(e.name);
+    let d = ix.dirs.get(e.name);
+    if (!d || d.mtimeMs !== st.mtimeMs) {
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch (_) { names = []; }
+      d = { mtimeMs: st.mtimeMs, ids: names.filter((n) => n.endsWith('.jsonl') && SESSION_ID.test(n.slice(0, -6))).map((n) => n.slice(0, -6)) };
+      ix.dirs.set(e.name, d);
+    }
+    for (const id of d.ids) {
+      const f = path.join(dir, `${id}.jsonl`);
+      if (byId.has(id)) byId.get(id).push(f); else byId.set(id, [f]);
+    }
+  }
+  for (const k of [...ix.dirs.keys()]) if (!seen.has(k)) ix.dirs.delete(k);
+  ix.dup = new Map([...byId].filter(([, l]) => l.length > 1));
+  ix.at = now();
+  return ix.dup;
+}
+
+/* The listing entry of transcript `file`, { id, file, mtimeMs, size }, as transcriptsIn() gives it, or null. */
+const entryOf = (file, skipped) => transcriptEntry(path.dirname(String(file || '')), path.basename(String(file || '')), skipped);
+
+/*
+ * The folder a program has to start in to go on in transcript `file`, <config>/projects/<name>/<id>.jsonl: the one whose
+ * real path the project folder's name is made from (projectName), as Claude Code resumes it from that project folder
+ * only. `hints` are folders tried first, each with the folders above it: the folder a page asked for, and those the
+ * transcript's last and first records were written in. A record names the folder its process's shell was in then,
+ * which can be below the project's folder or another folder altogether. Failing those, the name is read back into a
+ * path (fromProjectName). '' when no folder is found, as for a name Claude Code cut short (NAME_MAX).
+ */
+function folderOfCopy(file, { hints = [], platform = process.platform, realpath = fs.realpathSync.native || fs.realpathSync, read } = {}) {
+  const name = fold(path.basename(path.dirname(String(file || ''))), platform);
+  if (!name || name.length > NAME_MAX) return '';
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const named = (dir) => {
+    try { const r = realpath(dir); return fold(projectName(r), platform) === name && fs.statSync(r).isDirectory(); } catch (_) { return false; }
+  };
+  const tried = new Set();
+  for (const h of Array.isArray(hints) ? hints : []) {
+    if (typeof h !== 'string' || !h || !P.isAbsolute(h)) continue;
+    for (let d = P.normalize(h); !tried.has(d); d = P.dirname(d)) {
+      tried.add(d);
+      if (named(d)) return d;
+    }
+  }
+  return fromProjectName(name, { platform, read });
+}
+
+/*
+ * folderOfCopy() kept per project folder: a list asks it for hundreds of rows, and every transcript of a project folder
+ * starts in the same folder. A folder kept is checked to be a folder still each time; a project folder whose folder was
+ * not found is looked at again after START_RETRY_MS.
+ */
+const START_RETRY_MS = 60 * 1000;
+const START_KEPT = 4096;
+const startFolders = new Map();
+function startFolderOf(file, { hints = [], platform = process.platform, realpath, read, now = Date.now } = {}) {
+  const key = path.dirname(String(file || ''));
+  const had = startFolders.get(key);
+  const there = (d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } };
+  if (had && (had.folder ? there(had.folder) : now() - had.at < START_RETRY_MS)) return had.folder;
+  const folder = folderOfCopy(file, { hints, platform, realpath, read });
+  if (!had && startFolders.size >= START_KEPT) startFolders.delete(startFolders.keys().next().value);
+  startFolders.set(key, { folder, at: now() });
+  return folder;
+}
+
+/*
+ * The folder whose path projectName() makes `name`, found by reading the folders down from the root whose names go on
+ * matching it, WALK_MAX folders at most; '' when none does. A name can stand for several paths, as `-` stands for the
+ * separator and for every other character that is not a letter or a digit (`a-b` and `a/b`): the first one found, in
+ * the order of each folder's names, is given. Links are not followed, as a program names its project folder after a
+ * real path. Compared folded on Windows and macOS.
+ */
+const WALK_MAX = 64;
+function fromProjectName(name, { platform = process.platform, read = (d) => fs.readdirSync(d, { withFileTypes: true }) } = {}) {
+  const want = fold(String(name || ''), platform);
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  const drive = /^([a-z])--/i.exec(want);
+  const roots = platform === 'win32' ? (drive ? [`${drive[1].toUpperCase()}:\\`] : []) : want.startsWith('-') ? ['/'] : [];
+  let reads = 0;
+  const walk = (dir) => {
+    if (reads >= WALK_MAX) return '';
+    reads++;
+    let entries;
+    try { entries = read(dir); } catch (_) { return ''; }
+    for (const n of entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+      const child = P.join(dir, n);
+      const got = fold(projectName(child), platform);
+      if (got === want) return child;
+      if (want.startsWith(got + '-')) { const found = walk(child); if (found) return found; }
+    }
+    return '';
+  };
+  for (const r of roots) { const found = walk(r); if (found) return found; }
   return '';
 }
 
@@ -509,7 +679,8 @@ function list(cwd, opts = {}) {
 }
 
 /*
- * The transcripts of every project folder, most recently written first, at most `limit`: [{ id, file, mtimeMs, size }].
+ * The transcripts of every project folder, most recently written first, at most `limit`: [{ id, file, mtimeMs, size }],
+ * of a conversation with copies in several only the live one (liveCopy).
  * Background sessions (kindOf) are left out, but for those `keep(id)` says to list all the same. Beyond the folders'
  * listings and the files' stats, only the head of a transcript not read before is read, for its kind. `skipped(file,
  * why)` hears once of each file left out because it cannot be read.
@@ -526,8 +697,13 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false,
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
     for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
   }
+  /* A conversation with copies in several project folders is listed from its live one (liveCopy). */
+  const byId = new Map();
+  for (const t of out) { if (byId.has(t.id)) byId.get(t.id).push(t.file); else byId.set(t.id, [t.file]); }
+  const live = new Map([...byId].filter(([, l]) => l.length > 1).map(([id, l]) => [id, liveCopy(l)]));
+  const listed = live.size ? out.filter((t) => !live.has(t.id) || live.get(t.id) === t.file) : out;
   const shown = [];
-  for (const t of out.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+  for (const t of listed.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
     if (shown.length >= limit) break;
     if (keep(t.id) || !isBackground(t.file)) shown.push(t);
   }
@@ -1093,6 +1269,7 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
+  liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,

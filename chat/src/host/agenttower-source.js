@@ -69,11 +69,25 @@ function sessionOfUri(uri) {
 /*
  * A chat tab's resource: the session id, then the conversation's title when known. VS Code names a tab whose page has
  * never set a title, such as one restored after a reload and not shown since, after the last part of its resource,
- * which is the title. Slashes in a title would start a new part, so they are replaced.
+ * which is the title as the tab shows it (tabTitle). Slashes in a title would start a new part, so they are replaced.
  */
 const NO_TITLE = 'New conversation';
-const tabName = (title) => String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
-const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title) || NO_TITLE}` });
+/* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
+   (src/shared/title-marks.js) go around what is left. A Codex conversation's tab keeps its whole title, as Codex's own
+   tab does: the window says which conversations those are (showWholeTitle). */
+const TAB_TITLE_MAX = 25;
+const tabTitle = (title) => {
+  const t = String(title == null ? '' : title);
+  return t.length > TAB_TITLE_MAX ? `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026` : t;
+};
+let wholeTitle = () => false;
+const showWholeTitle = (fn) => { wholeTitle = typeof fn === 'function' ? fn : () => false; };
+const keepsWholeTitle = (sessionId) => { try { return !!sessionId && wholeTitle(sessionId) === true; } catch (_) { return false; } };
+const tabName = (title, sessionId) => {
+  const t = String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim();
+  return keepsWholeTitle(sessionId) ? t.slice(0, 120) : tabTitle(t);
+};
+const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title, sessionId) || NO_TITLE}` });
 const nameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);
@@ -146,7 +160,8 @@ function emitter() {
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
- *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front
+ *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front, also a
+ *                      chat tab that has no page of it yet
  *   openHere(sessionId)  Promise<boolean>: open it in this window
  *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
@@ -335,8 +350,10 @@ function createAgentTowerSource(deps) {
       try { const z = deps.timeZone ? deps.timeZone() : ''; return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
     },
 
+    /* Also one that a chat tab of this window holds without having shown it since VS Code restored it (deps.restored):
+       deps.reveal brings that tab to the front, which opens the conversation. */
     reveal(sessionId) {
-      if (!deps.manager.has(sessionId)) return Promise.resolve(false);
+      if (!deps.manager.has(sessionId) && !(ownsId(sessionId) && restored(sessionId))) return Promise.resolve(false);
       return Promise.resolve().then(() => deps.reveal(sessionId)).then((r) => r === true, () => false);
     },
 
@@ -494,7 +511,7 @@ function accept(core, source, log) {
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, tabTitle, showWholeTitle, keepsWholeTitle, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });

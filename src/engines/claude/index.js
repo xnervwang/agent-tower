@@ -347,6 +347,10 @@ function createEngine(ctx = {}) {
   const usable = (dir) => { try { return !!dir && fs.statSync(dir).isDirectory(); } catch (_) { return false; } };
   /* The folder a conversation with summary `s` starts in: the first of these that exists. */
   const folderFor = (asked, s) => [asked, s && s.cwd, s && s.startCwd].find(usable) || asked || (s && s.cwd) || process.cwd();
+  /* The folder a conversation's program starts in to go on in its transcript `l.file`: the one that transcript's project
+     folder is named after (sessions.js folderOfCopy), the folder asked for and those of its summary `s` tried first,
+     since Claude Code resumes it from no other folder; else as folderFor() has it. */
+  const startFolder = (l, asked, s) => (l && sessions.startFolderOf(l.file, { hints: [asked, s && s.cwd, s && s.startCwd] })) || folderFor(asked, s);
 
   /* Thinking as last switched in a conversation, which the ones made after it start with; else the window's
      (ctx.claudeSettings().thinkingLevel, 'off' or Claude Code's 'default_on'). */
@@ -631,7 +635,7 @@ function createEngine(ctx = {}) {
     const from = open.get(id);
     const kept = chosenFor(id);
     const base = { model: from ? from.getModel() : kept.model || '', effort: kept.effort, permissionMode: kept.permissionMode, channel: from ? from.channel() : l.home.channels[0] };
-    const cwd = folderFor((s && s.cwd) || (from && from.cwd), s);
+    const cwd = startFolder(l, (s && s.cwd) || (from && from.cwd), s);
     let written = null;
     if (!place || place.at) {
       try {
@@ -670,39 +674,50 @@ function createEngine(ctx = {}) {
     try { c.emitOwn(rewind.noticeOf(done.skippedLinks, Date.now())); } catch (_) { /* the page reads the files again */ }
     return { skippedLinks: done.skippedLinks };
   };
+  /* Conversation `id`, open here or made for its transcript: the live one of its copies whichever folder `cwd` the page
+     asks for, with its program started where it resumes that copy (startFolder). */
   const conversationOf = async (id, cwd) => {
     if (open.has(id)) {
       const c = open.get(id);
       if (c.letGo) { c.letGo = false; c.reuse(); attach(c, false); }
       return c;
     }
-    const l = located(id, cwd);
+    const l = located(id);
     const kept = l ? null : unsent.get(id);
     if (l) unsent.drop(id);
     if (kept) return make(folderFor(cwd || kept.cwd, null), { sessionId: id, unsent: true, channel: kept.channel || undefined, ...chosenFor(id, kept) });
     const s = l ? sessions.summarize(l.file) : null;
-    return make(folderFor(cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
+    return make(startFolder(l, cwd, s), { sessionId: id, channel: l ? l.home.channels[0] : undefined, since: s ? s.lastActiveAt : 0, ...chosenFor(id) });
   };
 
-  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose cwd is in
-     the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf; `keep(id)`'s are the user's).
+  /* The folder of the list row of transcript `t` with summary `s`: the one its program starts in (sessions.js
+     startFolderOf), where Claude Code files the conversation, whatever folder its shell moved to; else, where that is
+     not found, the folder its last record was written in. */
+  const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
+  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose row
+     folder (rowFolder) is in the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf;
+     `keep(id)`'s are the user's).
      [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs
-     in, '' for none (sessions.js worktreeOf). */
+     in, '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its
+     live one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. */
   const inFolder = (folder, h, keep) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
     const forms = [...new Set(projects.map((p) => p.folder))];
     const out = [];
     const counted = { user: 0, background: 0 };
-    for (const t of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
+    const copies = sessions.duplicatesOf({ env: h.env });
+    for (const found of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
       if (counted.user >= LIST_MAX && counted.background >= LIST_MAX) break;
+      const t = copies.has(found.id) ? sessions.entryOf(sessions.liveCopy(copies.get(found.id)), skipped) || found : found;
       const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
       if (!kind || counted[kind] >= LIST_MAX) continue;
       const s = summary(t);
       if (!s) continue;
-      const real = sessions.inside(s.cwd, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(s.cwd, f));
+      const at = rowFolder(t, s);
+      const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
       if (!real) continue;
       counted[kind]++;
-      const cwd = real === folder ? s.cwd : path.join(folder, path.relative(real, s.cwd));
+      const cwd = real === folder ? at : path.join(folder, path.relative(real, at));
       out.push({ t, kind, cwd, worktree: sessions.worktreeOf(cwd, folder) });
     }
     return out;
@@ -868,7 +883,7 @@ function createEngine(ctx = {}) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
         seen.add(s.id);
-        const row = { id: s.id, title: s.title, cwd: cwd || s.cwd, createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
+        const row = { id: s.id, title: s.title, cwd: cwd || rowFolder(t, s), createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */

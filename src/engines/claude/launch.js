@@ -38,6 +38,10 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /* The setting sources the program takes (--setting-sources). */
 const SOURCE_LIST = /^(?:user|project|local)(?:,(?:user|project|local))*$/;
 const EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
+/* The thinking budget Claude Code's panel starts the program with while Thinking is on, and gives it again when
+   Thinking is turned back on. The program keeps to it with a model that takes a budget, and a model that thinks as
+   much as it decides to (adaptive thinking) is asked the same with it or without. */
+const THINKING_BUDGET = 31999;
 /* The permission modes, in the order Claude Code's Shift+Tab goes through them; Don't ask (dontAsk), which denies what
    needs approval, comes first. */
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
@@ -55,8 +59,11 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
  * `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
  * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
  * `settingSources`, a list of user, project and local such as 'user', replaces the setting sources STREAM_ARGS names.
+ * `thinking` is 'on' or 'off' as Claude Code's panel starts the program: off with --thinking=disabled, on with
+ * THINKING_BUDGET (--max-thinking-tokens); neither when not given. Whether thinking shows summaries is the user's
+ * showThinkingSummaries setting, which the program reads itself.
  */
-function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '' } = {}) {
+function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '', thinking = '' } = {}) {
   const sources = SOURCE_LIST.test(String(settingSources)) ? `--setting-sources=${settingSources}` : '';
   const args = STREAM_ARGS.map((a) => (sources && a.startsWith('--setting-sources=') ? sources : a));
   if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
@@ -66,6 +73,8 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '', a
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);
   if (allowBypass === true) args.push('--allow-dangerously-skip-permissions');
+  if (thinking === 'off') args.push('--thinking=disabled');
+  else if (thinking === 'on') args.push(`--max-thinking-tokens=${THINKING_BUDGET}`);
   return args;
 }
 
@@ -275,7 +284,7 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, argsFor, cleanEnv, atStart,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
   processWrapperOf, withProcessWrapper, wrapperMissing,
 };

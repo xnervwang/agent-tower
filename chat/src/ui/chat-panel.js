@@ -614,6 +614,12 @@ class ChatPanel {
     this.trustState = '';
     this.trustSub = this.trustGate && typeof this.trustGate.onTrusted === 'function'
       ? this.trustGate.onTrusted(() => { if (this.trustState === 'declined') this.afterTrust(this.folderTrusted()); }) : null;
+    /* `waitToStart` () => boolean, optional: true while the page is the one the sidebar shows in its empty view, a new
+       conversation's (src/host/chat-sidebar.js standby), whose program waits for the user rather than starting once the
+       page is up (waitsToStart): it starts once the user has typed in the box of a folder Claude Code trusts without
+       asking (startTyped), else with the first message, which asks about the folder as any message does. */
+    this.waitToStart = typeof opts.waitToStart === 'function' ? opts.waitToStart : null;
+    this.typedAsking = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
@@ -806,12 +812,20 @@ class ChatPanel {
     const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
+    const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
+    /* The header over the conversation of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look
+       has one: the conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a
+       new conversation. In the sidebar the view's title bar has those buttons; a Codex page draws Codex's own
+       (codex-chrome.js). */
+    const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
+    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks and your messages')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
     /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
+    /* html[data-place]: where the page is; the page takes the background of where it is (chat.css). */
     return `<!DOCTYPE html>
-<html lang="en"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -831,7 +845,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('resume-failed.css')}">
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
-<div id="worktreeBar" role="status" hidden></div>
+${codex || place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 ${engine === 'codex' ? '<div id="welcome" hidden><div id="recent" hidden></div><div id="learn" hidden></div></div>'
@@ -929,6 +943,24 @@ ${hl}<script src="${media('kit.js')}"></script>
       if (!ok) { this.programStarted = false; return undefined; }
       return Promise.resolve(c.startProgram()).then(() => this.startedModel());
     }).catch((e) => { try { if (this.log) this.log(`starting Claude Code: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } });
+  }
+  /* Whether the program waits for the user (`waitToStart`): only until it has started and while the conversation has
+     had no message. */
+  waitsToStart() {
+    if (!this.waitToStart || this.programStarted) return false;
+    try { if (!this.waitToStart()) return false; } catch (_) { return false; }
+    return !(this.state && Array.isArray(this.state.items) && this.state.items.length);
+  }
+  /* The user typed in the box of a page whose program waits: it starts now where the folder is trusted without a box,
+     one that would otherwise come up under the user's keys; elsewhere it waits for the first message. */
+  startTyped() {
+    if (this.typedAsking || !this.waitsToStart()) return;
+    const gate = this.trustGate;
+    this.typedAsking = true;
+    Promise.resolve().then(() => (gate && typeof gate.known === 'function' ? gate.known(this.conversation) : 'trusted')).catch(() => 'ask').then((known) => {
+      this.typedAsking = false;
+      if (known === 'trusted' && !this.disposed && this.waitsToStart()) this.startProgram();
+    });
   }
 
   /* Whether the conversation's program may start in its folder: true without a trust gate and once the folder is
@@ -2218,6 +2250,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       }
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
+        if (this.keptDraft.trim()) this.startTyped();
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
@@ -2247,7 +2280,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.postParent();
         this.readClaudeQueue();
         this.postTrust();
-        this.startProgram();
+        if (!this.waitsToStart()) this.startProgram();
         if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
         break;
       /* Retry on the Couldn't load messages bar. */
