@@ -29,3 +29,29 @@ test('a Codex conversation lists no /rename, /archive or /extension-settings; th
   assert.match(LIST, /if \(!codex\) list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \}\);/);
   assert.equal((LIST.match(/name: 'rename'|name: 'archive'|name: 'extension-settings'/g) || []).length, 3, 'each listed once');
 });
+
+const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf8'));
+const entries = (where, id) => PKG.contributes.menus[where].filter((m) => m.command === id);
+
+test('a Codex conversation has Mark as Unread and then Rename at the foot of its page\'s and its tab\'s menus; the others as before', () => {
+  for (const where of ['webview/context', 'editor/title/context']) {
+    const unread = entries(where, 'agentTower.chat.markUnread'), rename = entries(where, 'agentTower.chat.renameConversation');
+    const codex = (list) => list.find((m) => /agentTower\.chat\.codexInFront$|resourcePath in agentTower\.chat\.codexTabs$/.test(m.when) && !/!agentTower\.chat\.codexInFront/.test(m.when));
+    const other = (list) => list.find((m) => m !== codex(list));
+    assert.deepEqual([codex(unread).group, codex(rename).group], ['agentTower.codex@1', 'agentTower.codex@2'], where);
+    assert.doesNotMatch(codex(unread).group, /^\d/, 'a group without a number goes after VS Code\'s numbered ones');
+    assert.match(other(unread).group, /^1_agentTower\.chat@3$/, where);
+    assert.match(other(rename).group, /^1_agentTower\.chat@[01]$/, where);
+    assert.match(other(unread).when, /agentTower\.chat\.codexInFront|resourcePath not in agentTower\.chat\.codexTabs/, where);
+  }
+});
+
+test('a tab\'s Rename is there when that tab\'s own conversation can be renamed, not the tab in front', () => {
+  for (const m of entries('editor/title/context', 'agentTower.chat.renameConversation')) {
+    assert.match(m.when, /resourcePath in agentTower\.chat\.renamableTabs/);
+    assert.doesNotMatch(m.when, /agentTower\.chat\.canRename/);
+  }
+  assert.match(INDEX, /for \(const g of vscode\.window\.tabGroups\.all\) for \(const tab of g\.tabs\) \{\n\s*if \(!ap\.isChatTab\(tab\)\) continue;\n\s*const sid = ap\.sessionOfUri\(tab\.input\.uri\) \|\| '';\n\s*if \(!sid\) continue;\n\s*if \(canRenameHere\(sid\)\) renamable\.push\(tab\.input\.uri\.path\);\n\s*if \(backend\.engineOf\(sid\) === 'codex'\) codexTabs\.push\(tab\.input\.uri\.path\);/);
+  assert.match(INDEX, /vscode\.commands\.executeCommand\('setContext', CONTEXT_RENAME_TABS, renamable\)/);
+  assert.match(INDEX, /const CONTEXT_CODEX_TABS = `\$\{brand\.prefix\}\.codexTabs`;/);
+});

@@ -165,6 +165,12 @@ const CONTEXT_AGENT_TOWER = `${brand.prefix}.agentTower`;
 const CONTEXT_RENAME = `${brand.prefix}.canRename`;
 const ZONE_KEY = `${brand.prefix}.timeZone`;
 const CONTEXT_FORK = `${brand.prefix}.canFork`;
+/* The paths of the chat tabs' URIs whose conversation can be renamed, and of those of Codex conversations, for a tab's
+   right-click menu (`resourcePath in …`); and whether the chat tab in front is a Codex conversation's, for the page's.
+   A Codex conversation has Mark as Unread and then Rename at the foot of those menus, as Codex Plus has them. */
+const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
+const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
+const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
 /* True while the Claude Code panel was in front after this extension's chat tab, so that Cmd+Esc and Alt+K in an
    editor go to that panel and not here (package.json keybindings). */
 const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
@@ -373,11 +379,27 @@ function start(context, log, gate, channel, core) {
     let id = '';
     try { const tab = activeTab(); id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } catch (_) { id = ''; }
     const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
-    const key = `${rename}:${fork}`;
+    let codexFront = false;
+    try { codexFront = !!id && backend.engineOf(id) === 'codex'; } catch (_) { codexFront = false; }
+    /* Each chat tab is judged by its own conversation, so a tab behind the one in front gets the right entries. */
+    const renamable = [], codexTabs = [];
+    try {
+      for (const g of vscode.window.tabGroups.all) for (const tab of g.tabs) {
+        if (!ap.isChatTab(tab)) continue;
+        const sid = ap.sessionOfUri(tab.input.uri) || '';
+        if (!sid) continue;
+        if (canRenameHere(sid)) renamable.push(tab.input.uri.path);
+        if (backend.engineOf(sid) === 'codex') codexTabs.push(tab.input.uri.path);
+      }
+    } catch (_) { /* no tab groups yet */ }
+    const key = JSON.stringify([rename, fork, codexFront, renamable, codexTabs]);
     if (key === capsShown) return;
     capsShown = key;
     Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
-      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork)])).catch(() => { capsShown = ''; });
+      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_FRONT, codexFront),
+      vscode.commands.executeCommand('setContext', CONTEXT_RENAME_TABS, renamable),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_TABS, codexTabs)])).catch(() => { capsShown = ''; });
   };
   const noteFork = noteRename;
   /* The version is known once a conversation has started OpenCode in this window. OpenCode 1 keeps no work plan, and
