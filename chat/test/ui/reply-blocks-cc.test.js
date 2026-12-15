@@ -112,5 +112,5 @@ test("a running call on a Claude Code or OpenCode page has no word, Run in backg
 
 test("a command's box on a Claude Code or OpenCode page parts the command from its output with a line, and your next message starts 37px under an open box", () => {
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell \.tool-row \+ \.tool-row \{\n\s*padding-top: 4px;\n\s*border-top: 1px solid var\(--at-box-border\);\n\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool\.tl\.open \+ \.msg\.user \{\n\s*margin-top: 32px;\n\}/, 'with the row\'s own 5px');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tool\.tl\.open \+ \.msg\.user,\nbody:not\(\[data-agent="Codex"\]\) \.tool\.tl\.open \+ \[hidden\] \+ \.msg\.user,\nbody:not\(\[data-agent="Codex"\]\) \.tool\.tl\.open \+ \[hidden\] \+ \[hidden\] \+ \.msg\.user \{\n\s*margin-top: 32px;\n\}/, 'with the row\'s own 5px, past an answered request');
 });

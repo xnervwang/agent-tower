@@ -7101,12 +7101,15 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out .out-tail {
   background: transparent;
 }
 /* A line parts the command from what it printed, as the Claude Code panel's new look parts the rows of a call's box,
-   and your message after an open call's box starts 37px under it, as there. */
+   and your message after an open call's box starts 37px under it, as there, past the hidden rows between them (a call's
+   answered permission request). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
   padding-top: 4px;
   border-top: 1px solid var(--at-box-border);
 }
-body:not([data-agent="Codex"]) .tool.tl.open + .msg.user {
+body:not([data-agent="Codex"]) .tool.tl.open + .msg.user,
+body:not([data-agent="Codex"]) .tool.tl.open + [hidden] + .msg.user,
+body:not([data-agent="Codex"]) .tool.tl.open + [hidden] + [hidden] + .msg.user {
   margin-top: 32px;
 }
 /* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
