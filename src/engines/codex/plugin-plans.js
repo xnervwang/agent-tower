@@ -17,6 +17,11 @@
  * file has the size of its source. Then the folder is renamed into place, or, when the target already exists, each file
  * is renamed into it, so a reader of the target finds a file whole or not at all. A plan that does not parse is passed
  * over for the newest source that has one that does; a conversation with none that parses is reported and not copied.
+ *
+ * An uninstall copies the plans into <CODEX_HOME>/agent-work-plan-plans-<time>/ (COPY_PREFIX) before it removes its
+ * plugin, which may delete the plan directory: this extension's own (plugin.js uninstall) and the extension it replaces
+ * name the folder alike. takeCopies() brings those copies' conversations back into the plan directory, each copy once,
+ * and only adds: a conversation whose plan the directory has is left as it is, whichever copy is newer.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -188,4 +193,94 @@ function backupPlans(from, to, note) {
   return r.copied.length ? to : '';
 }
 
-module.exports = { SIDE_SUFFIXES, SIDE_FILE, CLOSED_DIR, groupsIn, mergePlans, backupPlans, kindAt };
+/* The folders an uninstall copies the plans into, in CODEX_HOME, and the file in the plan directory that names the ones
+   taken from (takeCopies). */
+const COPY_PREFIX = 'agent-work-plan-plans-';
+const TAKEN_FILE = 'taken-plan-copies.json';
+
+/* When the copy named `name` was made, from the time its name ends in, an ISO time with its colons and dot written as
+   dashes (2026-12-15T14-20-30-123Z); -Infinity for a name without one, which so counts as the oldest. */
+function copyTime(name) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{1,3}))?Z$/.exec(String(name).slice(COPY_PREFIX.length));
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6], +(m[7] || 0)) : -Infinity;
+}
+
+/** The folders uninstalls copied the plans into in CODEX_HOME `home`, oldest first: [{ name, dir }]. */
+function uninstallCopies(home) {
+  const names = namesIn(home).filter((e) => e.isDirectory() && e.name.startsWith(COPY_PREFIX)).map((e) => e.name);
+  const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return names.sort((a, b) => (copyTime(a) - copyTime(b)) || byName(a, b)).map((name) => ({ name, dir: path.join(home, name) }));
+}
+
+/* Whether group `g` (groupsIn) has a plan: <thread id>.json or closed/<thread id>.json. */
+const hasPlan = (g) => g.files.some((f) => f === `${g.id}.json` || f === `${CLOSED_DIR}/${g.id}.json`);
+
+/* Copies `src` to `dst` with its modification time, unless `dst` is there: false then. The copy is made beside `dst`
+   and linked into place, so that a file a hook writes meanwhile is not replaced and a hook never reads half of one. */
+function copyNew(src, dst) {
+  const st = fs.statSync(src);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  const tmp = `${dst}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
+  try {
+    fs.copyFileSync(src, tmp);
+    fs.utimesSync(tmp, st.atime, st.mtime);
+    if (fs.statSync(tmp).size !== st.size) throw new Error(`${src} was not copied whole`);
+    try { fs.linkSync(tmp, dst); } catch (e) {
+      if (e && e.code === 'EEXIST') return false;
+      /* A file system without hard links: a copy that refuses an existing file. */
+      try { fs.copyFileSync(tmp, dst, fs.constants.COPYFILE_EXCL); } catch (e2) { if (e2 && e2.code === 'EEXIST') return false; throw e2; }
+      fs.utimesSync(dst, st.atime, st.mtime);
+    }
+    return true;
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) { /* gone */ }
+  }
+}
+
+/*
+ * Takes the conversations of the copies uninstalls left in CODEX_HOME `home` (uninstallCopies) into the plan directory
+ * `target`, those of the copies TAKEN_FILE there does not name. A conversation's files come as a group from the newest
+ * of those copies whose group has a plan that parses (the newest whose group parses, when none has a plan), and only
+ * when `target` has no plan of that conversation; even then a file `target` has is not replaced. The copies are then
+ * named in TAKEN_FILE, with when and how many files each gave, and are not read again. Returns { copies, files,
+ * conversations }: the copies taken from now, the files copied, and the thread ids they belong to.
+ */
+function takeCopies(target, home, { now = Date.now() } = {}) {
+  const recordFile = path.join(target, TAKEN_FILE);
+  let rec = null;
+  try { rec = JSON.parse(fs.readFileSync(recordFile, 'utf8')); } catch (_) { rec = null; }
+  const taken = rec && typeof rec === 'object' && Array.isArray(rec.taken) ? rec.taken.filter((t) => t && typeof t.name === 'string') : [];
+  const fresh = uninstallCopies(home).filter((c) => !taken.some((t) => t.name === c.name));
+  if (!fresh.length) return { copies: [], files: 0, conversations: [] };
+  const chosen = new Map();
+  for (const c of fresh) {
+    for (const [key, g] of groupsIn(c.dir)) {
+      if (!g.plan) continue;
+      const had = chosen.get(key);
+      if (!had || hasPlan(g) || !hasPlan(had.g)) chosen.set(key, { g, from: c.name });
+    }
+  }
+  const have = groupsIn(target);
+  const gave = new Map(fresh.map((c) => [c.name, 0]));
+  const conversations = [];
+  let files = 0;
+  for (const [key, { g, from }] of chosen) {
+    const mine = have.get(key);
+    if (mine && hasPlan(mine)) continue;
+    let n = 0;
+    for (const rel of g.files) if (copyNew(path.join(g.dir, ...rel.split('/')), path.join(target, ...rel.split('/')))) n++;
+    if (!n) continue;
+    files += n;
+    gave.set(from, gave.get(from) + n);
+    conversations.push(g.id);
+  }
+  const at = new Date(now).toISOString();
+  const next = { taken: [...taken, ...fresh.map((c) => ({ name: c.name, at, files: gave.get(c.name) }))] };
+  fs.mkdirSync(target, { recursive: true });
+  const tmp = `${recordFile}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 1) + '\n');
+  fs.renameSync(tmp, recordFile);
+  return { copies: fresh.map((c) => c.name), files, conversations };
+}
+
+module.exports = { SIDE_SUFFIXES, SIDE_FILE, CLOSED_DIR, COPY_PREFIX, TAKEN_FILE, groupsIn, mergePlans, backupPlans, uninstallCopies, takeCopies, kindAt };

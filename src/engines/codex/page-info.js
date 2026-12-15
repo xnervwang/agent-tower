@@ -66,8 +66,9 @@
  *
  * Codex's thread/read gives a turn's items but not the model, effort or token count it ran with; its rollout has them:
  * a turn_context row with the turn's id, model and effort, then a token_count row after each model call, which belongs
- * to the turn begun last. turnFiguresOf() reads them for a replay. Only a rollout Codex has not compressed is read, up
- * to MAX_BYTES, and only the lines that name one of those rows are parsed.
+ * to the turn begun last. turnFiguresOf() reads them for a replay, with the time each of the model's messages (an
+ * assistant response_item) was written in the turn begun last before it: Codex keeps no time on a stored item. Only
+ * a rollout Codex has not compressed is read, up to MAX_BYTES, and only the lines that name one of those rows are parsed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -90,7 +91,9 @@ const FILES_KEPT = 8;
 /* The rows of an account part (accountInfo) that say whose account it is, joined into the box's Account row. */
 const ACCOUNT_LABELS = /^(account|sign-in|signed in|email|plan)$/i;
 const { NOT_KNOWN } = require('./account');
-const WORTH = /"(?:turn_context|task_started|token_count)"/;
+const WORTH = /"(?:turn_context|task_started|token_count|assistant)"/;
+/* Reply times kept per turn: a turn rarely writes more than a few. */
+const REPLIES_KEPT = 200;
 const WINDOWS_FILE = 'codex-windows.json';
 /* Where index.js keeps the mode picked for a new conversation, and the config.toml keys that say how Codex asks. */
 const MODE_FILE = 'codex-mode.json';
@@ -266,8 +269,9 @@ function rolloutFile(file) {
 
 const files = new Map();
 /*
- * The figures of each turn in rollout `file`: a Map of turn id to { model, effort, tokenUsage }, tokenUsage being the
- * turn's last count, and `last`, the newest count in the file; an empty Map when the file cannot be read.
+ * The figures of each turn in rollout `file`: a Map of turn id to { model, effort, tokenUsage, replies }, tokenUsage
+ * being the turn's last count and replies the times its messages from the model were written, in order, and `last`, the
+ * newest count in the file; an empty Map when the file cannot be read.
  */
 function rolloutFigures(file) {
   const none = Object.assign(new Map(), { last: null });
@@ -291,13 +295,17 @@ function rolloutFigures(file) {
     if (!p) continue;
     if ((row.type === 'turn_context' || (row.type === 'event_msg' && p.type === 'task_started')) && p.turn_id) {
       current = String(p.turn_id);
-      const e = turns.get(current) || { model: '', effort: '', tokenUsage: null };
+      const e = turns.get(current) || { model: '', effort: '', tokenUsage: null, replies: [] };
       if (row.type === 'turn_context') { e.model = String(p.model || ''); e.effort = String(p.effort || p.reasoning_effort || ''); }
       turns.set(current, e);
     } else if (row.type === 'event_msg' && p.type === 'token_count' && p.info && typeof p.info === 'object') {
       const usage = { last: breakdown(p.info.last_token_usage) || {}, total: breakdown(p.info.total_token_usage), modelContextWindow: n(p.info.model_context_window) };
       turns.last = usage;
       if (current && turns.get(current)) turns.get(current).tokenUsage = usage;
+    } else if (row.type === 'response_item' && p.type === 'message' && p.role === 'assistant' && current && turns.get(current)) {
+      const at = Date.parse(row.timestamp);
+      const e = turns.get(current);
+      if (e.replies.length < REPLIES_KEPT) e.replies.push(Number.isFinite(at) ? at : 0);
     }
   }
   files.delete(f);

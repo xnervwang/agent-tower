@@ -369,7 +369,7 @@ If OpenCode lists no Bedrock models, you see `OpenCode <version> lists N models,
 
 ## Settings
 
-If you used Claude Code Plus, Agent Tower copies your changed user settings to their chat page equivalents when it next starts: for example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Each setting is copied only once and only if you haven't set its chat page equivalent yourself, so later resets stay in place. Claude Code Plus keeps its own values.
+If you used Claude Code Plus, Agent Tower copies your changed user settings to their chat page equivalents when it next starts: for example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Each setting is copied only once and only if you haven't set its chat page equivalent yourself, so later resets stay in place. Claude Code Plus keeps its own values. The settings of the Codex extension Agent Tower replaces (`codexPlus.*`) are copied the same way, such as `codexPlus.skillsListBudget` to `agentTower.chat.codex.skillsListBudget`. After that, setting the budget back to 0 or removing a name from `agentTower.chat.codex.disabledSkills` also removes what that extension wrote to Codex's `config.toml`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |

@@ -8,7 +8,8 @@
  * an earlier one left have stopped; a window of a newer build has the host hand over once no conversation is busy,
  * and starts the claimed build; a window of an older build does not, nor one of the build installed earlier that loaded
  * since; a window of a build installed later does, though it loaded before; a host from before handing over is stopped once
- * idle; the restart command; after Stop Background Conversations, the window's own reads start no host; an engine's accountInfo and each conversation's environment through the host; the
+ * idle; the restart command; after Stop Background Conversations, the window's own reads start no host; a message whose
+ * turn a restart cuts off reaches the engine once, whether or not the engine suspends; an engine's accountInfo and each conversation's environment through the host; the
  * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
  * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
  * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
@@ -263,6 +264,77 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq([made.length, seen.includes(c2.id), seen.includes(cs.id)], [2, true, true],
       'a conversation started afterwards starts the next host, and the window that saw the stop lists from it again');
     await ws.dispose(); await other.dispose();
+    for (const h of made) if (!h.exited) await h.close();
+  }
+
+  /* The restart command while a turn waits, a window's message in it not answered yet: the message reaches the
+     engine once. An engine that cannot suspend has its conversation opened anew on the next host, which answers the
+     window's second try as over; one that suspends has it taken on, and the second try gets the end of its turn. */
+  for (const suspends of [false, true]) {
+    const what = suspends ? 'an engine that suspends' : 'an engine that cannot suspend';
+    const rb = tmp(suspends ? 'resend-kept' : 'resend');
+    const rd = dirs(rb);
+    const fr = createFakeEngine();
+    const sent = [];
+    /* Each conversation object counts what it is sent. Without suspend its abort() reaches no program: the host goes
+       before the turn it stops ends, as Codex's ends only once its program says so. */
+    const counted = (conv) => {
+      if (conv.counted) return conv;
+      conv.counted = true;
+      const send = conv.send;
+      conv.send = (...a) => { sent.push(a[0]); return send(...a); };
+      if (!suspends) conv.abort = () => {};
+      return conv;
+    };
+    const create = fr.engine.createSession;
+    fr.engine.createSession = async (...a) => counted(await create(...a));
+    const reopen = fr.engine.session;
+    fr.engine.session = async (...a) => counted(await reopen(...a));
+    if (suspends) {
+      fr.engine.suspend = async () => {};
+      fr.engine.adopt = async () => ({ conversations: [...fr.live.values()].map((conv) => ({ conv })), start() {} });
+    }
+    const made = [];
+    const host = () => {
+      const h = createHost({ d: rd, version: 't', log: () => {}, idleConversationMs: 600000, idleHostMs: 600000,
+        makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fr.engine }) }),
+        onExit: () => { h.exited = true; } });
+      made.push(h);
+      return h.listen();
+    };
+    const wr = remote.createBackend({ dirs: rd, version: 't', build: '', reconnectMs: 100, connectMs: 5000, start: host,
+      engines: { opencode: { channels: () => [], storageDir: rb } } });
+    const seen = [];
+    const redraws = [];
+    wr.onDidReset((e) => redraws.push({ ...e, at: seen.length }));
+    const cr = await wr.createSession(rb, {});
+    await cr.history();
+    cr.on((ev) => seen.push(ev));
+    let answered = null;
+    cr.send('ask').then((end) => { answered = { end }; });
+    const perm = await until(() => seen.find((e) => e.type === 'permission'), 5000);
+    const restarted = await background.restartBackground({ confirm: async () => true, tell: () => {}, askHost: (method, params) => remote.askHost(method, { d: rd, params }) });
+    await until(() => made[0].exited, 5000);
+    const key = `opencode:${cr.id}`;
+    const rec2 = await until(() => made[1] && made[1].records.get(key), 10000);
+    if (suspends) {
+      /* The second try waits on the turn the next host took on; then the permission is answered there. */
+      await until(() => rec2 && rec2.endWaiters.length > 0, 10000);
+      cr.respondPermission(perm && perm.requestId, 'allowOnce');
+    }
+    await until(() => answered || sent.length > 1, 10000);
+    const last = redraws.filter((r) => r.id === cr.id).pop();
+    const shown = last ? [...last.events, ...seen.slice(last.at)] : seen;
+    const users = shown.filter((e) => e.type === 'userMessage').length;
+    const end = answered && answered.end;
+    if (suspends) {
+      eq([restarted, !!rec2, rec2 && rec2.conv === [...fr.live.values()][0], sent, end && end.type, users], [true, true, true, ['ask'], 'turnEnd', 1],
+        `restarting while a turn waits, ${what}: the next host takes the conversation on, the message reaches the engine once, and the window's second try gets the end of its turn`);
+    } else {
+      eq([restarted, !!rec2, sent, answered, users], [true, true, ['ask'], { end: null }, 1],
+        `restarting while a turn waits, ${what}: the next host opens the conversation anew, the message reaches the engine once, the window shows it once, and its second try is answered as over`);
+    }
+    await wr.dispose();
     for (const h of made) if (!h.exited) await h.close();
   }
 

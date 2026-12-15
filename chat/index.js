@@ -3045,7 +3045,10 @@ function start(context, log, gate, channel, core) {
   supervisorsOf = (id) => stewards.supervisorsOf(id);
   subs.push(stewards.onDidChange(() => { for (const fn of [...supervisorsMoved]) { try { fn(); } catch (_) { /* the others still run */ } } }));
   subs.push(stewards.onDidChange(() => crowns.check()),
-    crowns.onDidChange(() => { link.changed(); sessionSource.changed(); stateChanged(); }));
+    crowns.onDidChange(() => {
+      link.changed(); sessionSource.changed(); stateChanged();
+      if (engineSources && typeof engineSources.stewardsChanged === 'function') engineSources.stewardsChanged();
+    }));
   /* The notices already sent are kept in this extension's global storage, so a reload does not send them again. */
   const unwatched = createUnwatched({
     dir: () => workplan.planDir(),

@@ -245,7 +245,8 @@ const NO_MAP = Object.freeze({ type: TYPE, shown: false, me: null, background: O
 function find(map, key) {
   if (!map || typeof key !== 'string' || !key) return null;
   if (map.goal && map.goal.key === key) return map.goal;
-  for (const list of [map.background, map.detached, map.runs, map.subagents, map.codexExec, map.workers, map.sessions, map.scheduled, map.wakeups]) {
+  for (const list of [map.background, map.detached, map.runs, map.subagents, map.codexExec, map.claudeWorkers, map.claudeBg, map.workers, map.sessions,
+    map.scheduled, map.wakeups]) {
     const e = Array.isArray(list) ? list.find((x) => x && x.key === key) : null;
     if (e) return e;
   }

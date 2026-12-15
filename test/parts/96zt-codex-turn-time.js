@@ -26,6 +26,24 @@ module.exports = async ({ eq, bad, root }) => {
     eq(ends(got), [['t1', 126840], ['t2', undefined]], "a live turn's end carries the time Codex measured, when Codex gives it");
   });
 
+  /* A live reply is timed by when Codex began it, so that the conversation host's record of it, replayed as the tab
+     opens again, gives the page the same time as it showed live, not the turn's start. */
+  await section('a live reply\'s time', async () => {
+    const got = [];
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5000, solicited: () => true });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't3' } });
+    m.handle('item/started', { threadId: 'th', turnId: 't3', item: { type: 'agentMessage', id: 'm1', text: '' }, startedAtMs: 1797000086000 });
+    m.handle('item/agentMessage/delta', { threadId: 'th', turnId: 't3', itemId: 'm1', delta: 'Checking ' });
+    m.handle('item/agentMessage/delta', { threadId: 'th', turnId: 't3', itemId: 'm1', delta: 'the totals.' });
+    m.handle('item/completed', { threadId: 'th', turnId: 't3', item: { type: 'agentMessage', id: 'm1', text: 'Checking the totals.' }, completedAtMs: 1797000089000 });
+    m.handle('item/started', { threadId: 'th', turnId: 't3', item: { type: 'agentMessage', id: 'm2', text: '' }, startedAtMs: 1797000092000 });
+    m.handle('item/completed', { threadId: 'th', turnId: 't3', item: { type: 'agentMessage', id: 'm2', text: 'Done.' }, completedAtMs: 1797000095000 });
+    eq(got.filter((e) => e.type === 'text').map((e) => [e.delta, e.at]), [['Checking ', 1797000086000], ['the totals.', 1797000086000], ['Done.', 1797000092000]],
+      'each piece of a streamed reply, and a reply that comes whole, carries the time Codex began it');
+    const s = vm.reduceAll(got, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
+    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.at), [1797000086000], 'which is the time the page gives the reply, whenever the events reach it');
+  });
+
   await section('replay', async () => {
     const replay = mapper.historyEvents({ id: 'th', turns: [
       { id: 'ta', status: 'completed', startedAt: 1000, completedAt: 1127, durationMs: 126840, items: [{ type: 'agentMessage', id: 'a1', text: 'Done.' }] },
