@@ -4040,7 +4040,7 @@
      (P.speakerTag) and the time it came. The name opens the sender's conversation, or for a subagent its card and for a
      `claude --bg` session its row on the agent map. */
   function paintSender(entry) {
-    const s = entry.item && entry.item.sender;
+    const s = speakerOf(entry.item && entry.item.sender);
     if (!s) return;
     if (!entry.peer) {
       const box = el('span', 'peer-from');
@@ -4075,6 +4075,14 @@
   }
   /* A sender's title (P.senderName); a message Claude Code's SendMessage brought may name none. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
+  /* A sender as the page names it: a Claude Code session that is one of this conversation's `claude --bg` sessions on
+     the agent map (its `sessionId`) is that session, by its title and id there, as one whose result a notice told. */
+  function speakerOf(s) {
+    if (!s || s.kind || s.sourceId !== 'claude-code' || !s.sessionId || !agentMap) return s;
+    const sid = String(s.sessionId).toLowerCase();
+    const job = listOf(agentMap.sessions).find((x) => x && typeof x.sessionId === 'string' && x.sessionId.toLowerCase() === sid);
+    return job ? { kind: 'job', sourceId: '', sessionId: '', title: String(job.title || job.id), job: String(job.id) } : s;
+  }
   /* The card of the subagent whose message `name` (a sender's name, chat.js paintSender) heads: the call that started
      it, by its id where the message names it, else the latest call or subagent card of its title; shown and lit as the
      agent map shows a row. With none in the log, the subagent's details on the agent map, where it has them. */
@@ -6058,6 +6066,8 @@
     remove: 'Removes the wake-up: no more messages are sent for it.',
   };
   let agentMap = null;
+  /* The session ids of the map's `claude --bg` sessions, as the senders were last named by them. */
+  let mapSids = '';
   /* The commands the running turn runs now, which the pill counts with its terminals (composer.js inTurnOf). */
   let inTurn = 0;
   /* head().background, which knows the row in the log that each background command and subagent is drawn on. */
@@ -8873,6 +8883,9 @@
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));
       for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
       drawMap();
+      /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
+      const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
+      if (sids !== mapSids) { mapSids = sids; paintSenders(); }
       applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {

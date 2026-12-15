@@ -162,3 +162,19 @@ test('the page names each sender, says what it is to the conversation and what a
   assert.equal(P.speakerTip('en', { sourceId: 'claude-code', sessionId: '' }, false), 'Sent from another Claude Code session with SendMessage');
   assert.deepEqual(['Docs pass', '@helper-a4', '  构建主管', '', '…'].map(P.speakerInitial), ['D', 'H', '构', '?', '?']);
 });
+
+test('a message a claude --bg session sends with SendMessage is named by the session, once the agent map has its session id', () => {
+  const { mapOf } = require('../../src/host/agent-map');
+  const SES = '5a0b1c2d-3333-4a8b-9c41-2a6d8e0f1b03';
+  const m = mapOf({ sessionId: 'ses_a', title: 'T', activity: 'background', detached: 0, background: [
+    { kind: 'session', id: 'c00adc6b', title: 'Nightly soak', pid: 0, since: 1, state: 'working', sessionId: SES },
+    { kind: 'session', id: 'aa11bb22', title: 'Older', pid: 0, since: 1, state: 'working' },
+  ] }, {}, {});
+  assert.deepEqual(m.sessions.map((x) => [x.id, x.sessionId]), [['aa11bb22', undefined], ['c00adc6b', SES]].sort(), 'the map carries the session id the engine gave');
+  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const MANAGER = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src', 'host', 'session-manager.js'), 'utf8');
+  assert.match(MANAGER, /if \(text\(ev\.sessionId, 200\)\) out\.sessionId = text\(ev\.sessionId, 200\);/, 'the session manager keeps it from the background event');
+  assert.match(PAGE, /const job = listOf\(agentMap\.sessions\)\.find\(\(x\) => x && typeof x\.sessionId === 'string' && x\.sessionId\.toLowerCase\(\) === sid\);\n\s*return job \? \{ kind: 'job', sourceId: '', sessionId: '', title: String\(job\.title \|\| job\.id\), job: String\(job\.id\) \} : s;/,
+    'the page names its sender by the session on the map');
+  assert.match(PAGE, /const s = speakerOf\(entry\.item && entry\.item\.sender\);/);
+});
