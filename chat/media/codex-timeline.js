@@ -93,7 +93,6 @@
   const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p);
 
   /* The codicon a request of an MCP server's tool is headed with: its generic grid. */
-  const ICONS = Object.freeze({ mcp: 'extensions' });
   /* What Codex's page says of a command still running once its turn was stopped, its end not known: on its row and
      under its card. */
   const UNKNOWN_END = 'Background terminal status unknown';
@@ -120,24 +119,6 @@
     return isSleep(it);
   }
   const REVIEW_KIND = /^item\/autoApprovalReview\//;
-  /* The replies of each turn: the last text before each aside (a hook's feedback that made the turn go on, a notice the
-     agent was sent) and at its end; a narration between calls (phase commentary) only when nothing else came. */
-  function answers(items) {
-    const out = new Set();
-    const last = new Map();
-    const answered = new Set();
-    const settle = (turn) => { if (last.has(turn)) out.add(last.get(turn)); last.delete(turn); answered.delete(turn); };
-    for (const it of items) {
-      if (!it || it.turn == null) continue;
-      if (it.kind === 'aside') { settle(it.turn); continue; }
-      if (it.kind !== 'text') continue;
-      if (it.phase === 'commentary' && answered.has(it.turn)) continue;
-      last.set(it.turn, it.id);
-      if (it.phase !== 'commentary') answered.add(it.turn);
-    }
-    for (const turn of [...last.keys()]) settle(turn);
-    return out;
-  }
   /* The turns the user stopped: their figures say so. */
   function stoppedTurns(items) {
     return new Set((Array.isArray(items) ? items : []).filter((it) => it && it.kind === 'figures' && it.turn != null && it.reason === 'aborted').map((it) => it.turn));
@@ -545,12 +526,6 @@
     const n = Number(value);
     return min > 1 && String(value == null ? '' : value) !== '' && Number.isInteger(n) && n < min;
   }
-  /* The calls an MCP server's form waits on, which this page does not draw while the form waits: none, as on the
-     Claude Code panel, where the call that asked for a form shows while the form waits. An empty Set. */
-  function heldCalls() {
-    return new Set();
-  }
-
   /* ---------- a file change's card ---------- */
 
   /*
@@ -1491,13 +1466,6 @@
       entry.cxFormDecline.disabled = !open;
       if (item.decision) entry.el.hidden = true;
     }
-    /* The forms whose line in the log this page keeps in place (none: a form waiting has no line of its own, the call
-       that asked for it shows meanwhile, as on the Claude Code panel). */
-    const formWaits = new Set();
-    function placeFormWait(entry) {
-      if (entry && entry.cxFormWait) entry.cxFormWait.remove();
-      formWaits.delete(entry);
-    }
     /* Answers form `entry` with `action`: 'accept' through chat.js's Submit, which sends its answers; 'decline' and
        'cancel' with nothing. */
     function answerForm(entry, action) {
@@ -1736,68 +1704,6 @@
     }
     /* ---- a proposed plan's card and Implement this plan? ---- */
 
-    /*
-     * A proposed plan's card, as Codex's page draws it. Open, with its arrow, among its buttons once the plan is written
-     * (not while it is written), its tip Open in new window: the plan rendered in a tab of its own
-     * (chat/src/host/codex-timeline.js showPlan, by 'cxShowPlan'). Folded at first, 320px high whatever its length, a fade at its foot and
-     * Expand plan over the fade, which opens it; open, nothing under it. The chevron at the top right folds and opens it,
-     * named Collapse plan summary or Expand plan summary, its tip Collapse or Expand. chat.js's own fold of the plan to
-     * its title, and its Expand plan and Collapse plan under the plan, give way to these (codex-timeline.css).
-     */
-    const PLAN_FOLD = Object.freeze({ open: { label: 'Collapse plan summary', tip: 'Collapse', icon: 'chevron-up' }, shut: { label: 'Expand plan summary', tip: 'Expand', icon: 'chevron-down' } });
-    function paintPlan(entry) {
-      if (!entry || !entry.plan || !entry.copyBtn) return;
-      if (!entry.cxOpen) {
-        entry.cxOpen = el('button', 'plan-act cx-plan-open');
-        entry.cxOpen.type = 'button';
-        entry.cxOpen.append(el('span', null, 'Open'), icon('link-external'));
-        tip(entry.cxOpen, 'Open in new window');
-        entry.cxOpen.addEventListener('click', (e) => { e.stopPropagation(); if (deps.api) deps.api.postMessage({ type: 'cxShowPlan', text: (entry.item && entry.item.text) || '' }); });
-        (entry.foldBtn || entry.copyBtn).before(entry.cxOpen);
-        const own = (node, fn) => node && node.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.stopPropagation(); fn(); paintPlan(entry); }, true);
-        own(entry.foldBtn, () => { entry.cxPlanOpen = !entry.cxPlanOpen; });
-        own(entry.moreBtn, () => { entry.cxPlanOpen = true; });
-      }
-      entry.cxOpen.hidden = !!(entry.item && entry.item.state === 'running');
-      for (const b of [entry.saveBtn, entry.copyBtn]) if (b) liveTip(b);
-      const open = !!entry.cxPlanOpen;
-      entry.el.classList.add('cx-plan');
-      entry.el.classList.toggle('cx-plan-shut', !open);
-      entry.el.classList.toggle('cx-plan-open', open);
-      if (entry.foldBtn) {
-        const w = open ? PLAN_FOLD.open : PLAN_FOLD.shut;
-        if (entry.foldBtn.cxIcon !== w.icon || !entry.foldBtn.children || !entry.foldBtn.children.length) { entry.foldBtn.cxIcon = w.icon; entry.foldBtn.replaceChildren(icon(w.icon)); }
-        entry.foldBtn.setAttribute('aria-label', w.label);
-        entry.foldBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        tip(entry.foldBtn, w.tip);
-      }
-      if (entry.moreBtn) put(entry.moreBtn, 'Expand plan');
-    }
-    /* A plan's Download and Copy keep their words in their title, which chat.js changes as Codex's page changes them
-       (Copy, then Copied for two seconds after a click): the button's tip is the title it has now, taken each time it
-       changes, and a tip showing for it says the new words at once. */
-    function liveTip(b) {
-      tip(b, b.getAttribute('title') || b.dataset.tip || '');
-      if (b.cxTitleWatch || typeof MutationObserver !== 'function') return;
-      b.cxTitleWatch = new MutationObserver(() => {
-        const now = b.getAttribute('title');
-        if (now === null) return;
-        tip(b, now);
-        if (tipBox && !tipBox.hidden && tipBox.cxFor === b && now) showTip(b);
-      });
-      b.cxTitleWatch.observe(b, { attributes: true, attributeFilter: ['title'] });
-    }
-    /* Once its turn has ended, a proposed plan goes after the turn's reply, and after the turn's change card when that
-       follows the reply, as Codex's page puts it. */
-    function placePlan(entry, entries, answersOf) {
-      const it = entry.item;
-      if (!it || it.turn == null || !answersOf.ended.has(it.turn)) return;
-      const host = answersOf.last.get(it.turn);
-      if (!host || !host.el || !host.el.parentNode) return;
-      let after = host.el;
-      if (after.nextElementSibling && after.nextElementSibling.classList.contains('changes-card')) after = after.nextElementSibling;
-      if (after.nextElementSibling !== entry.el && after !== entry.el) after.after(entry.el);
-    }
     /* Implement this plan? as the Claude Code panel's new look asks about a plan: the question in bold with a close
        button, then the answers numbered, the first, Yes, implement this plan, filled; the second a box to tell Codex
        what to do instead, whose words go as the next message. 1 picks the first and 2 goes to the box while the focus is
@@ -2145,9 +2051,6 @@
       const tail = items.slice(lastUser + 1);
       const working = !!h && h.status === 'working' && !tail.some((it) => it.kind === 'figures');
       const liveTurn = working ? ([...tail].reverse().find((it) => it.turn != null) || {}).turn : null;
-      /* While an MCP server's form waits, the call that asked for it is not drawn: Codex's page shows the form's line
-         alone, and the call once the form is answered (heldCalls). */
-      const held = heldCalls(items);
       /* A call still running whose turn the user has just stopped is drawn again at once, to end its card (paintTool). */
       for (const e of entries) {
         const it = e.item;
@@ -2196,7 +2099,6 @@
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
       const stopped = stoppedNow;
       for (const e of entries) {
-        const id = e.item.id;
         /* A stopped turn's figures go only where no reply carries them (a row of their own). */
         const quiet = stopNote(e.item, stopped);
         if (e.item.kind === 'figures') {
@@ -2205,14 +2107,9 @@
           mark(e.el, 'cx-unshown', unshown(e.item));
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
-        else mark(e.el, 'cx-unshown', unshown(e.item) || quiet || held.has(id) || e.item.quietTurn === true);
+        else mark(e.el, 'cx-unshown', unshown(e.item) || quiet || e.item.quietTurn === true);
       }
 
-      const ended = new Set(items.filter((it) => it.kind === 'figures' && it.turn != null).map((it) => it.turn));
-      const replies = answers(items);
-      const last = new Map();
-      for (const e of entries) if (e.item.kind === 'text' && replies.has(e.item.id)) last.set(e.item.turn, e);
-      for (const e of entries) if (e.plan) { paintPlan(e); placePlan(e, entries, { ended, last }); }
       for (const e of entries) {
         if (e.review) paintReview(e);
         else if (e.item.kind === 'aside') paintAside(e);
@@ -2221,12 +2118,6 @@
         if (e.changes) e.el.classList.toggle('cx-prose-out', prose());
       }
 
-      const shown = new Set(entries);
-      for (const e of [...formWaits]) {
-        if (shown.has(e)) { placeFormWait(e); continue; }
-        if (e.cxFormWait) e.cxFormWait.remove();
-        formWaits.delete(e);
-      }
       paintParent(null);
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
@@ -2266,7 +2157,7 @@
 
   return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, UNKNOWN_END, clockName, DETAIL_MODES,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
-    MODEL_CHANGE_TIP, mcpForm, heldCalls, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
+    MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
     mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords };

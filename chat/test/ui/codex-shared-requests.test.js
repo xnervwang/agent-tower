@@ -85,8 +85,7 @@ test("an MCP server's form on a Codex page is the Claude Code panel's form: its 
   assert.match(TL, /if \(item\.decision\) entry\.el\.hidden = true;/);
   assert.match(PAGE, /entry\.formLook = cxOwn && item\.server !== 'codex_settings';/);
   assert.match(PAGE, /const none = el\('option', '', 'Choose\\u2026'\);/);
-  assert.equal(CT.heldCalls([{ id: 'q', kind: 'question', server: 'ledger', turn: 't' }, { id: 'm', kind: 'tool', state: 'running', turn: 't', mcp: { server: 'ledger' } }]).size, 0,
-    'the call that asked for it shows while it waits');
+  assert.ok(!('heldCalls' in CT), 'the call that asked for it shows while it waits: nothing holds it back');
 });
 
 test("a plan Codex proposes is a row of the turn that opens it, and Implement this plan? is asked as the Claude Code panel asks about a plan", () => {

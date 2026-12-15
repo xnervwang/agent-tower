@@ -345,7 +345,7 @@ test("while an MCP server's form waits, the call that asked for it is drawn, as 
   const form = { type: 'question', requestId: 'q1', schema, message: 'ledger: Which currency?', server: 'ledger', serverTitle: 'Ledger Books', at: 3 };
   const evs = [{ type: 'userMessage', text: 'Import march.csv.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 }, call, form];
   const state = () => vm.reduceAll(evs, codex(), 1000);
-  assert.equal(CT.heldCalls(state().items).size, 0, 'no call is held back');
+  assert.ok(!('heldCalls' in CT), 'no call is held back: the page has nothing that holds one');
   const f = fakeLog(() => state().items, { head: () => vm.head(state()), now: () => 10 });
   f.paint();
   const row = [...f.rows.values()].find((r) => r.item.kind === 'tool');

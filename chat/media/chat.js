@@ -7418,9 +7418,7 @@
   /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
      while they do. Edit message is a button of the message's own. */
   let queueMenu = null;
-  let queueMenuFor = '';
   function openQueueMenu(btn, id) {
-    queueMenuFor = id || '';
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
