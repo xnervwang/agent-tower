@@ -78,10 +78,7 @@ SUGGEST_FIRST_TOOL = " Once the user agrees, rename it with supervise_relay, act
 OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Agent Tower, which does '
              "not take requests from this one. Ask the user to reload that window.")
 # The window that shows the supervisor takes its requests, whatever agent it is (Agent Tower's src/supervisors/relay.js).
-# Who takes a supervisor's request: `%s` is the conversation whose window takes it when the windows do.
-CARRIED_BY = ("Agent Tower's background process carries out such requests only while "
-              "agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own "
-              "chat pages; otherwise a VS Code window that shows %s carries them out, so it has to be open in a VS Code window")
+CARRIED_BY = steward_table.CARRIED_BY
 UNTAKEN_AGENT_TOWER = "nothing took the request within %s. " + (CARRIED_BY % "this supervisor").replace("%", "%%") + "."
 UNCLEAR = "a window took the request but gave no answer in time."
 UNCLEAR_TOOL = "a VS Code window took the request but gave no answer within %s."

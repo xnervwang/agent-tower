@@ -433,6 +433,7 @@ function create(host, opts = {}) {
     modelMs: Number.isFinite(opts.modelWaitMs) ? opts.modelWaitMs : windowOpen.MODEL_MS }));
   /* setModel({ sourceId, sessionId, model, effort, by }) (src/set-model.js). Never rejects. */
   const models = setModelCore.create({ registry, trusted, closing: () => closing, shows: showsHere, elsewhere: (t) => opener.modelElsewhere(t),
+    unshown: (sourceId, sessionId) => aliveUnshown(sourceId, sessionId),
     say, later: after, cancel, sourceMs: Number.isFinite(opts.modelSourceMs) ? opts.modelSourceMs : setModelCore.SOURCE_MS });
   /* ── An answer to a conversation that is not running ── */
   const canTake = (sourceId, sessionId) => {

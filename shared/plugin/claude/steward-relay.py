@@ -174,8 +174,8 @@ import plan_agent as A  # noqa: E402
 import agent_states  # noqa: E402
 import steward_table  # noqa: E402
 import supervising  # noqa: E402
-from supervising import (CARRIED_BY, DROPPED, RELAY_DIR, SAID, TICKED, end, not_lead, old_build, plan_of, shows,  # noqa: E402
-                         soon_note, title, write_request)
+from supervising import (DROPPED, RELAY_DIR, SAID, TICKED, end, not_lead, old_build, plan_of, shows, soon_note,  # noqa: E402
+                         title, write_request)
 
 # Agent Tower stops taking a request after 60 seconds (src/supervisors/relay.js MAX_AGE_MS).
 WAIT_SECONDS = 40
@@ -428,7 +428,7 @@ def archive(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: nothing took the request. %s." % (CARRIED_BY % "this supervisor") + old_build(sup, steward.lower()))
+        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, steward.lower()))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -562,7 +562,7 @@ def transfer(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: nothing took the request. %s." % (CARRIED_BY % "this supervisor") + old_build(sup, me))
+        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, me))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -853,11 +853,11 @@ def main(argv):
             print("Not done: no VS Code window whose first folder is that folder took the request. Run --windows to see the "
                   "open ones.")
         elif other or drafting:
-            print("Not done: nothing took the request. %s." % (CARRIED_BY % "this supervisor") + old_build(sup, me))
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, me))
         elif handing:
-            print("Not done: nothing took the request. %s." % (CARRIED_BY % "the conversation handing it off") + NOT_HANDED)
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "the conversation handing it off") + NOT_HANDED)
         else:
-            print("Not done: nothing took the request. %s." % (CARRIED_BY % "this supervisor"))
+            print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor"))
     except OSError:
         if resuming:
             print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Tower is "

@@ -98,6 +98,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       `${name}: a link to a conversation whose agent goes on in the host opens it here at once, asking no other window and saying nothing`);
     h.close();
   }
+  /* ── A supervisor's model change to one whose agent goes on in the host goes to this window's source at once ── */
+  for (const [engine, sourceId, id, name] of [['claude', 'claude-code', CC, 'Claude Code'], ['codex', 'codex', CX, 'Codex'], ['opencode', 'opencode', OC, 'OpenCode']]) {
+    const h = withHost(row(engine, id, 'stopped'), {}, { viewOptions });
+    const asked = [];
+    h.b.api.registerSource({ protocol: 1, id: sourceId, label: name, features: ['setModel'], listConversations: async () => [],
+      setModel: async (x, a) => { asked.push([x, a.model, a.shown]); return { outcome: 'set', reason: '', model: a.model, effort: '', label: a.model, from: { model: 'old', effort: '' } }; } });
+    await wait(60);
+    const at = Date.now();
+    const r = await h.b.api.setModel({ sourceId, sessionId: id, model: 'new-model', by: { key: 'codex:lead', title: 'Lead' } });
+    const took = Date.now() - at;
+    let requests = [];
+    try { requests = fs.readdirSync(path.join(h.b.home, 'open')); } catch (_) { requests = []; }
+    eq([r.outcome, asked, requests, took < 1500], ['set', [[id, 'new-model', false]], [], true],
+      `${name}: a supervisor's model change to a conversation whose agent goes on in the host with no window goes to this window's source at once, asking no other window`);
+    h.close();
+  }
   {
     /* Not in the host: the other windows are asked first, then it opens here, or, when it cannot, that is said. */
     const h = withHost({}, {}, { viewOptions: { ...viewOptions, openWaitMs: 300 } });

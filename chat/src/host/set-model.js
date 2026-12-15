@@ -9,6 +9,9 @@
  *
  *   shown      the conversation is open here: it changes as if the user picked in its chat tab, the model through
  *              setModel() and the effort through setOption(); a turn already running finishes on the old ones
+ *   in the host  not open here, but its agent goes on in the conversation host with no window showing it
+ *              (deps.inHost): it opens here with no page (deps.openUnshown) and changes as when it is shown, its agent
+ *              using the new model and effort from its next message; this window tells the user
  *   not shown  the backend keeps the choice in opencode-choices.json (keepSupervisorChoice) and sets it when the
  *              conversation next opens; the model file says what it will use, with `told: false` so that the window that
  *              opens it tells the user
@@ -92,6 +95,9 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
  *                      rememberEffortPerConversation under `section`; a Claude Code conversation's change is refused
  *                      while the one it needs is off (rememberRefusal)
  *   section            optional: the settings section, agentTower.chat by default
+ *   inHost(id), openUnshown(id)  optional: whether the conversation host has the conversation open with no window
+ *                      showing it, and Promise of opening it here with no page (src/host/session-manager.js
+ *                      openUnshown), resolving { ok }
  *   language()         optional: 'zh' or 'en'
  *   now(), log(line)
  */
@@ -99,6 +105,7 @@ function createSetModel(deps) {
   const now = deps.now || Date.now;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const lang = () => { try { return deps.language ? deps.language() : 'en'; } catch (_) { return 'en'; } };
+  const inHost = (id) => { try { return typeof deps.inHost === 'function' && deps.inHost(id) === true; } catch (_) { return false; } };
   /* The conversation's title for the notice: the window's, else `hint` (the conversation's own, as it opens, before the
      window has it), else its id. */
   const titleOf = (id, hint) => {
@@ -140,7 +147,11 @@ function createSetModel(deps) {
     list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
     if (model && !picked) return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent, engine)}`, none, none);
-    const entry = deps.manager.get(sessionId);
+    let entry = deps.manager.get(sessionId);
+    if (!(entry && entry.conversation) && inHost(sessionId) && typeof deps.openUnshown === 'function') {
+      try { await deps.openUnshown(sessionId); } catch (e) { log(`opening ${sessionId} for the supervisor's model change failed: ${(e && e.message) || e}`); }
+      entry = deps.manager.get(sessionId);
+    }
     const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
     if (entry && entry.conversation) return changeOpen(sessionId, entry, { model, effort, by, picked, change, agent, engine, answer });
     return keepFor(sessionId, { effort, by, picked, change, engine, answer });
