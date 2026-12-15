@@ -127,6 +127,50 @@
     return md.renderer.render(tokens, md.options, env);
   }
 
+  /* A code block's HTML (`html`, as markdown-it and highlight.js wrote it into its <code>) with each of its lines in a
+     span of class code-line, so that a long line breaks at the panel's edge and its broken parts hang under its indent
+     plus HANG_EXTRA columns (--hang, chat.css), as in the Claude Code panel's new look. A tag open across a line end is
+     closed at the end of that line and opened again on the next, so that each line is whole by itself; the line breaks
+     stay in the text, so the block's text is unchanged. A tab counts as TAB_COLUMNS, and an indent counts for at most
+     HANG_MAX columns. */
+  const HANG_EXTRA = 3;
+  const HANG_MAX = 16;
+  const TAB_COLUMNS = 8;
+  const VOID_TAG = /^<(?:br|img|wbr|hr|input)\b/i;
+  function codeLines(html) {
+    const parts = String(html || '').split(/(<[^>]*>)/);
+    const open = [];
+    const lines = [];
+    let line = '';
+    let text = '';
+    const close = () => open.slice().reverse().map((t) => `</${/^<([\w-]+)/.exec(t)[1]}>`).join('');
+    const unescape = (s) => s.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e]);
+    const end = (brk) => {
+      const indent = /^[ \t]*/.exec(unescape(text))[0];
+      const cols = [...indent].reduce((n, c) => (c === '\t' ? n + TAB_COLUMNS - (n % TAB_COLUMNS) : n + 1), 0);
+      lines.push(`<span class="code-line" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${line}${brk}${close()}</span>`);
+      line = open.join('');
+      text = '';
+    };
+    for (const part of parts) {
+      if (!part) continue;
+      if (part[0] === '<') {
+        if (/^<\//.test(part)) open.pop();
+        else if (!VOID_TAG.test(part) && !/\/>$/.test(part)) open.push(part);
+        line += part;
+        continue;
+      }
+      const pieces = part.split('\n');
+      pieces.forEach((p, i) => {
+        line += p;
+        text += p;
+        if (i < pieces.length - 1) end('\n');
+      });
+    }
+    if (line.replace(/<[^>]*>/g, '') !== '' || !lines.length) end('');
+    return lines.join('');
+  }
+
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
      what its last drawing took), with the text it has by then, so the last change is always drawn; flush() draws
      what waits at once. */
@@ -1718,7 +1762,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, codeLines, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords };
 }));
 
 (function () {
@@ -2296,6 +2340,10 @@
     }
     const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
+    /* On a page other than Codex's a code block's long lines break at the panel's edge, as in the Claude Code panel's
+       new look, rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button. Done before the
+       paths in the block are linked. */
+    if (AGENT !== 'Codex') for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
     placeImages(target);
     if (convLinksHere) linkConversations(target);
     linkFiles(target);

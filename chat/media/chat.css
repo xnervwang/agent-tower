@@ -771,6 +771,35 @@ body.vscode-high-contrast .md pre {
   background: none;
   padding: 0;
 }
+/* A code block's lines on a Claude Code or OpenCode page (chat.js P.codeLines): a long one breaks at the block's edge
+   and its broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before
+   it, as in the Claude Code panel's new look. */
+body:not([data-agent="Codex"]) .md pre code .code-line {
+  display: block;
+  position: relative;
+  padding-left: var(--hang);
+  text-indent: calc(-1 * var(--hang));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) .md pre code .code-line::after {
+  content: "";
+  position: absolute;
+  top: 1lh;
+  bottom: 0;
+  left: calc(var(--hang) - 2.25ch);
+  width: 1.5ch;
+  background: var(--at-hairline-strong);
+  -webkit-mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .md pre code .code-line::after {
+  background: var(--vscode-foreground);
+}
+:root {
+  --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v4.5a3 3 0 0 0 3 3h6M10 9.5l3 3-3 3'/%3E%3C/svg%3E");
+}
 .md blockquote {
   margin: 6px 0;
   padding: 2px 10px;
