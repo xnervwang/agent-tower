@@ -119,8 +119,9 @@
  *                              full; the pid of the extension host of the window the list is for, which a window gives
  *                              when the engine runs in the conversation host (an engine in the window's own extension
  *                              host counts its process as that host); and `background`, true for a listing the
- *                              conversation host makes for its own parts, for which Codex starts no app-server and
- *                              keeps none running
+ *                              conversation host makes for its own parts, for which an engine starts no program and
+ *                              keeps none running (Codex its app-server, OpenCode its server); Codex gives the rows
+ *                              of its last listing when it has none running
  *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
  *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
  *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
@@ -462,7 +463,9 @@
  * there meets these conditions:
  *
  *   Its context is all it has (src/agent-host/context.js). Beside the fields above:
- *     spawn(command, args, { cwd, env })   starts the engine's program in a runner of its own and returns an object
+ *     spawn(command, args, { cwd, env })   starts the engine's program in a runner, a process that holds up to 8
+ *                                programs, each with its own folder and connection (src/agent-host/runner.js
+ *                                CARRY_MAX), and returns an object
  *                                shaped like child_process's ChildProcess (stdin, stdout, stderr, pid, exitCode,
  *                                signalCode, kill(), 'spawn', 'exit', 'close', 'error'). Every long-running program
  *                                starts through it, so that it outlives the host; a short command (a version check,
