@@ -33,7 +33,9 @@
  *   quiet     a userMessage of the text and nothing against it for graceMs, from an OpenCode conversation or from a
  *             Claude Code one whose message began a turn: the engine shows the message as it hands it on, and the turn of
  *             a program that has gone by then fails soon
- *   queued    a `queue` event that lists the text: the program keeps it for its next turn
+ *   queued    a `queue` event that lists the text: the program keeps it for its next turn; or a message to an OpenCode
+ *             conversation whose turn runs, with nothing against it for graceMs: OpenCode's engine queues it for the
+ *             next turn
  *   ran       send() ended with a turnEnd that is not an error or a stop
  *   handed    a Codex conversation let go of after it showed the message (cancel)
  * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
@@ -68,6 +70,9 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
   const steering = kind === 'codex' && !!conv && conv.status === 'working';
+  /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own, showing nothing of it
+     until the turn that takes it begins. */
+  const queuing = kind === 'opencode' && !!conv && conv.status === 'working';
   let decided = null;
   let ours = false;
   let messageId = '';
@@ -158,6 +163,9 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     else notTaken(letGo !== null ? letGo : reasonOf(ev));
   });
 
+  if (!decided && queuing) {
+    grace = setTimeout(() => { grace = null; if (!decided && ended === undefined && !ours) taken('queued'); }, graceMs);
+  }
   if (!decided) {
     waitTimer = setTimeout(() => {
       waitTimer = null;

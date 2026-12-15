@@ -159,6 +159,17 @@ module.exports = async ({ eq, root, wait }) => {
     eq(await r.result, { taken: true, how: 'answered' }, 'one OpenCode answers is taken');
   }
   {
+    const c = scripted('opencode', { status: 'working' });
+    const r = hand(c);
+    eq(await r.result, { taken: true, how: 'queued' }, 'one sent while its turn runs waits in its queue for the next turn: taken after the grace, with nothing against it');
+  }
+  {
+    const c = scripted('opencode', { status: 'working' });
+    const r = hand(c);
+    c.end(null);
+    eq((await r.result).taken, false, 'unless the conversation drops it first');
+  }
+  {
     const c = scripted('opencode');
     const r = hand(c);
     r.cancel('the conversation host let go of it', { now: true });
