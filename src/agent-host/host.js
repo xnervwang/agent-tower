@@ -151,7 +151,7 @@ const MAX_ENDED_WORK = 20;
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
-/* How long after a message was handed to a conversation the listings wait for its program to take it (listings.js). */
+/* How long after a message was handed to a conversation the listings wait for the conversation to give it back (listings.js). */
 const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
@@ -275,7 +275,7 @@ function createHost(deps) {
   /* The messages handed to `rec` have reached its program, or will not: the listings go on. */
   const handedOver = (rec) => {
     let any = false;
-    for (const [got, h] of handedAt) if (h.rec === rec) { handedAt.delete(got); any = true; }
+    for (const [token, h] of handedAt) if (h.rec === rec) { handedAt.delete(token); any = true; }
     if (any) listings.nudge();
   };
   let listingKeys = 0;
