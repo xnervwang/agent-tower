@@ -106,11 +106,13 @@ async function run(t) {
       "a write's row counts its lines and a long one says how many lines it leaves out; a patch's row shows its added lines", { write, patch });
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
-    /* A reply has no dot in the Claude Code panel's new look: its words are measured. */
+    /* A reply has no dot in the Claude Code panel's new look: its first line is measured, its words with its time
+       before them, or in a narrow log its time on a line of its own above them. */
     const gaps = await chat.evaluate(() => {
       const dot = (e) => e.getBoundingClientRect().top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
       const box = (e) => e.querySelector('.tool-body').getBoundingClientRect().bottom;
-      const words = (e) => e.querySelector(':scope > .md').getBoundingClientRect().top;
+      const words = (e) => { const m = e.querySelector(':scope > .meta'); const top = e.querySelector(':scope > .md').getBoundingClientRect().top;
+        return m && m.getClientRects().length ? Math.min(top, m.getBoundingClientRect().top) : top; };
       const u = document.querySelector('#log .msg.user'), first = u && u.nextElementSibling;
       const open = [...document.querySelectorAll('#log .tool.open:not(.has-prompt)')].filter((e) => !e.querySelector('.tool-diff').hidden);
       const a = open[0], b = a && a.nextElementSibling, z = open[open.length - 1], after = z && z.nextElementSibling;
@@ -120,7 +122,7 @@ async function run(t) {
     });
     const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
     check(near(gaps.userToWords, 18, 2) && near(gaps.boxToCall, 26.5) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
-      "as in the Claude Code panel's new look, a reply's words, without a dot, are 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
+      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
