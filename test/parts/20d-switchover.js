@@ -223,11 +223,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const asked = (control) => control.state.said.filter((s) => s.message.startsWith('Agent Tower has copied over') || s.message.includes('remote.SSH.defaultExtensions lists'));
   const warned = (control) => control.state.said.filter((s) => s.message.includes('installed beside Agent Tower'));
   const uninstalls = (control) => control.state.commands.filter((c) => c[0] === 'workbench.extensions.uninstallExtension').map((c) => c[1]);
-  const watch = ({ vscode, memento, home, result = { outcome: 'waiting' }, alive }) => {
+  const watch = ({ vscode, memento, home, result = { outcome: 'waiting' }, alive, pollMs }) => {
     const calls = [];
     const o = O.create({ vscode, memento });
     const w = X.create({ vscode, context: { globalStorageUri: vscode.Uri.file(path.join(home, 'User', 'globalStorage', 'xnervwang.agent-tower')) }, memento, olds: o, home, env: {},
-      run: async (a) => { calls.push(a); return result; }, ...(alive ? { alive } : {}) });
+      run: async (a) => { calls.push(a); return result; }, ...(alive ? { alive } : {}), ...(pollMs ? { pollMs } : {}) });
     return { w, calls };
   };
 
@@ -277,8 +277,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'nothing is uninstalled or changed, and the pick is kept, with the ids the old warning keeps quiet about');
     const next = fake.create();
     next.control.state.extensions = olds();
-    eq([await watch({ vscode: next.vscode, memento, home }).w.check(), asked(next.control).length, warned(next.control).length], ['kept', 0, 0],
+    eq([await watch({ vscode: next.vscode, memento, home }).w.check(), asked(next.control).length, warned(next.control).length], ['told', 0, 0],
       'a later window asks nothing and does not warn about them either');
+    const other = fake.create();
+    other.control.state.extensions = olds();
+    await watch({ vscode: other.vscode, memento: fake.memento(), home }).w.check();
+    eq([asked(other.control).length, warned(other.control).length], [0, 0], 'nor does a window of another profile on the machine');
+    const more = fake.create();
+    more.control.state.extensions = [...olds(), ext('xnervwang.codex-plus', 'Old Codex', [CORE])];
+    await watch({ vscode: more.vscode, memento: fake.memento(), home }).w.check();
+    eq([asked(more.control).length, warned(more.control).length], [0, 1], 'one with another of them installed beside those warns as before');
   }
 
   /* Closed without a pick. */
@@ -371,7 +379,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = fake.create();
     a.control.state.extensions = olds();
     await watch({ vscode: a.vscode, memento: fake.memento(), home, alive: (pid) => pid === fakePid(3) }).w.check();
-    eq(asked(a.control).length, 0, 'while another window shows the question, a window starting meanwhile does not ask');
+    eq([asked(a.control).length, warned(a.control).length], [0, 0], 'while another window shows the question, a window starting meanwhile neither asks nor warns');
     const b = fake.create();
     b.control.state.extensions = olds();
     await watch({ vscode: b.vscode, memento: fake.memento(), home, alive: () => false }).w.check();
@@ -383,6 +391,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     S.update((d) => { d.gathers.push({ at: 'then', stamp: '', counts: { paths: 2 }, problems: 0 }); }, quiet);
     await watch({ vscode: none.vscode, memento: fake.memento(), home: quiet }).w.check();
     eq([asked(none.control).length, warned(none.control).length], [0, 1], 'when nothing came over, the old warning is given as before');
+
+    /* A window whose gather found another one gathering waits for that one, then asks about what it copied. */
+    const late = fs.realpathSync(tmp('switch-late'));
+    put(late, { '.agent-plus/switch.json': {} });
+    const lock = path.join(late, '.agent-tower-migration', 'lock');
+    fs.mkdirSync(lock, { recursive: true });
+    const lw = fake.create();
+    lw.control.state.extensions = olds();
+    const pending = watch({ vscode: lw.vscode, memento: fake.memento(), home: late, result: { outcome: 'blocked', why: 'another migration holds it' }, pollMs: 20 }).w.check();
+    await wait(150);
+    const before = [asked(lw.control).length, warned(lw.control).length];
+    S.update((d) => { d.gathers.push({ at: 'then', stamp: STAMP, counts: COUNTS, problems: 0 }); }, late);
+    fs.rmdirSync(lock);
+    await pending;
+    eq([before, asked(lw.control).length, warned(lw.control).length], [[0, 0], 1, 0], 'a window that found another gather running says nothing until it ends, then asks about what it copied');
 
     const done = fs.realpathSync(tmp('switch-done'));
     S.update((d) => { d.done = 'then'; }, done);

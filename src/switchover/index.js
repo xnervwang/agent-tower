@@ -44,6 +44,8 @@ const SSH_SETTING = `${SSH_SECTION}.${SSH_KEY}`;
 const GATHER_WAIT_MS = 20 * 60 * 1000;
 /* How much lower than the window the gather runs. */
 const NICE = 10;
+/* How often a window whose gather found another one running looks whether that one has ended. */
+const LOCK_POLL_MS = 2000;
 
 const lower = (s) => String(s).toLowerCase();
 function aliveHere(pid) {
@@ -176,7 +178,8 @@ function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
  * One window's part. `olds` is the window's old-extensions.js watch, whose warning this one stands in for. `run`
  * replaces runGather() and `home` the home folder, in the tests.
  */
-function create({ vscode, context, memento, olds, say = () => {}, run = runGather, home = os.homedir(), env = process.env, alive = aliveHere }) {
+function create({ vscode, context, memento, olds, say = () => {}, run = runGather, home = os.homedir(), env = process.env, alive = aliveHere,
+  pollMs = LOCK_POLL_MS, waitMs = GATHER_WAIT_MS }) {
   let gathered = null;
   let asked = false;
   const storage = context && context.globalStorageUri ? context.globalStorageUri.fsPath : '';
@@ -197,13 +200,34 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     return r;
   }
 
+  /* Resolves once no gather holds the migration's lock, or after `waitMs`. */
+  const lockGone = () => new Promise((resolve) => {
+    const end = Date.now() + waitMs;
+    const look = () => {
+      if (!exists(path.join(home, '.agent-tower-migration', 'lock')) || Date.now() > end) { resolve(); return; }
+      setTimeout(look, pollMs);
+    };
+    look();
+  });
+  const quiet = () => { if (olds && typeof olds.quiet === 'function') olds.quiet(); };
+
   /* The newest gather in the record that copied anything: its counts and stamp. */
   const lastMoved = () => [...record.read(home).gathers].reverse().find((g) => g && g.counts && movedText(g.counts));
 
+  /*
+   * A window whose gather found another window's running waits for it to end, and then asks as that window would. Once
+   * the question is answered on this machine, a window of another profile does not warn about the extensions kept.
+   */
   async function ask(result) {
+    if (result && result.outcome === 'blocked') await lockGone();
     const st = record.read(home);
-    if (st.answer) return 'answered';
-    if (st.asking && st.asking.pid !== process.pid && st.asking.host === os.hostname() && alive(st.asking.pid)) return 'elsewhere';
+    if (st.answer) {
+      const ids = Array.isArray(st.answer.ids) ? st.answer.ids : [];
+      const list = oldExtensions.found(vscode.extensions.all);
+      if (st.answer.pick === 'keep' && list.length && list.every((x) => ids.includes(lower(x.id)))) quiet();
+      return 'answered';
+    }
+    if (st.asking && st.asking.pid !== process.pid && st.asking.host === os.hostname() && alive(st.asking.pid)) { quiet(); return 'elsewhere'; }
     const last = lastMoved();
     if (!last) return 'nothing';
     const list = oldExtensions.found(vscode.extensions.all);
@@ -211,7 +235,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (!list.length && !ssh.next) return 'nothing';
     const syncs = list.length > 0 && uninstallSyncs(vscode, result && result.sync, list.map((x) => x.id));
     const w = wording({ list, counts: last.counts, stamp: last.stamp, ssh, syncs, home });
-    if (olds && typeof olds.quiet === 'function') olds.quiet();
+    quiet();
     record.update((d) => { d.asking = { pid: process.pid, host: os.hostname(), at: new Date().toISOString() }; }, home);
     let pick;
     try { pick = await (w.warn ? noticeTime.warning : noticeTime.info)(vscode, w.message, w.go, w.keep); } finally {
