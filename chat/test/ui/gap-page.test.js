@@ -742,3 +742,13 @@ test('a jump keeps its row where it put it for about a second, until the user sc
   b.run(500);
   assert.deepEqual([b.el.top, b.jumps()], [158, 0], 'the user\'s wheel ends it');
 });
+
+test('on Codex\'s page only a reply links the conversations it names, and only once it is written, as Codex Plus links them', () => {
+  assert.match(PAGE, /if \(convLinksHere\) linkConversations\(target\);/, 'renderMarkdown links only where it is told to');
+  assert.match(PAGE, /let convLinksHere = AGENT !== 'Codex';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
+  const draw = PAGE.slice(PAGE.indexOf('  function drawEntry(e) {'), PAGE.indexOf('  function scheduleRender(entry) {'));
+  assert.match(draw, /convLinksHere = AGENT !== 'Codex' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
+  assert.match(draw, /if \(AGENT === 'Codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
+  assert.match(draw, /for \(const u of unlinked\) if \(u !== e && !streaming\(u\)\) \{ unlinked\.delete\(u\); scheduleRender\(u\); \}/, 'drawn again once the next entry comes');
+  assert.match(PAGE, /function turnEnded\(\) \{[\s\S]{0,200}for \(const e of unlinked\) scheduleRender\(e\);/, 'or once the turn ends');
+});

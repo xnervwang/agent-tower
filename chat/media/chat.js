@@ -1757,7 +1757,7 @@
     const wrappedBlocks = wrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(text), plainOpen);
     placeImages(target);
-    linkConversations(target);
+    if (convLinksHere) linkConversations(target);
     linkFiles(target);
     if (CM) CM.fileLinks(target);
     let block = 0;
@@ -1807,13 +1807,23 @@
   const streaming = (entry) => !!head && head.status !== 'idle' && ordered[ordered.length - 1] === entry;
   /* Entries whose last, still open code block was drawn plain; they are drawn again once the turn ends. */
   const plainOpen = new Set();
+  /* Whether what renderMarkdown() draws now links the conversations it names. On Codex's page only a reply does, once
+     it is written, as Codex Plus links them; the replies drawn while they were still being written wait in
+     `unlinked` to be drawn again once they are not, when the next entry is drawn or the turn ends. */
+  let convLinksHere = AGENT !== 'Codex';
+  const unlinked = new Set();
   function drawEntry(e) {
     const open = streaming(e) && P.openFence(e.text);
     filesSeen = e.paths = new Set();
     linksSeen = e.links = new Set();
     /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. */
+    const writing = streaming(e);
+    convLinksHere = AGENT !== 'Codex' || (!!e.item && e.item.kind === 'text' && !writing);
+    if (AGENT === 'Codex' && e.item && e.item.kind === 'text' && writing) unlinked.add(e); else unlinked.delete(e);
     if (e.item && e.item.quiet === true) { e.body.textContent = e.text; e.body.classList.add('plain'); }
     else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
+    convLinksHere = AGENT !== 'Codex';
+    for (const u of unlinked) if (u !== e && !streaming(u)) { unlinked.delete(u); scheduleRender(u); }
     filesSeen = null;
     linksSeen = null;
     e.rendered = e.text;
@@ -1926,6 +1936,7 @@
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
+    for (const e of unlinked) scheduleRender(e);
   }
 
   /* ---------- earlier messages ---------- */
