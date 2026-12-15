@@ -457,6 +457,22 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     say({ type: 'codexStopAllDone', ok, said: str(r && r.said, MAX_TEXT) });
   }
 
+  /* Resume, which the send button of Codex's panel becomes after an interrupted turn: the page is offered it on its
+     'codexReady' ('codexResumeOffer' { on }) when the conversation can resume one (the engine's resumeInterrupted),
+     asks with 'codexResume', and hears 'codexResumeEnd' once the resumed turn is over or did not start. A refusal is
+     said as Codex's panel says a message it could not submit. */
+  const canResume = () => !!conversation && typeof conversation.resumeInterrupted === 'function';
+  async function resume() {
+    if (!canResume()) return;
+    try {
+      await conversation.resumeInterrupted();
+    } catch (err) {
+      log(`resume of ${sid()}: ${messageOf(err)}`);
+      if (!disposed) say({ type: 'note', text: `Error submitting message: ${messageOf(err).slice(0, MAX_TEXT)}` });
+    }
+    if (!disposed) say({ type: 'codexResumeEnd' });
+  }
+
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
   let offConv = null;
   if (conversation && typeof conversation.on === 'function') {
@@ -683,6 +699,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         say({ type: 'codexNudge', off: nudgeOff() });
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
+        say({ type: 'codexResumeOffer', on: canResume() });
         return true;
       }
       /* The retiring model's banner closed by its × or left by Switch now: not shown again for that pair of models. */
@@ -706,6 +723,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (msg.type === 'codexNudgeDismiss') { dismissNudge(); return true; }
       /* Stop all background terminals on the agent map: every command Codex still runs after its turn is stopped. */
       if (msg.type === 'codexStopAll') { stopAll(); return true; }
+      /* Resume on the send button: the interrupted turn goes on, with no new message. */
+      if (msg.type === 'codexResume') { resume(); return true; }
       /* An action picked in /approve's list: Codex records the approval, and lets the model retry it once. */
       if (msg.type === 'codexApproveDenied') {
         const id = str(msg.reviewId, 200);

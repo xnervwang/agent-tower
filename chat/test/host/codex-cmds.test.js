@@ -257,10 +257,10 @@ test('the page hears the Enter behavior when it loads and again when a setting c
   const posted = [];
   const p = c.page(null, { panel: { inSidebar: false, active: true }, post: (m) => posted.push(m) });
   p.onMessage({ type: 'codexCmdsReady' });
-  assert.deepEqual(posted.find((m) => m.type === 'codexEnter'), { type: 'codexEnter', behavior: 'cmdAlways' }, 'unset, the Ctrl+Enter setting of every page');
+  assert.deepEqual(posted.find((m) => m.type === 'codexEnter'), { type: 'codexEnter', behavior: 'cmdAlways', followUp: 'queue' }, 'unset, the Ctrl+Enter setting of every page');
   st.config.useCtrlEnterToSend = false;
   st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.useCtrlEnterToSend' });
-  assert.deepEqual(posted.pop(), { type: 'codexEnter', behavior: 'enter' });
+  assert.deepEqual(posted.pop(), { type: 'codexEnter', behavior: 'enter', followUp: 'queue' });
   p.dispose();
   c.dispose();
 });
