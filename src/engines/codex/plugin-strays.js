@@ -30,6 +30,12 @@
  *   offStrays(config, installed)  the ids of the other copies config.toml registers with enabled = false that no
  *                    installed extension keeps, in order: Codex loads none of them, and their plans are taken over too
  *                    (plugin.js install)
+ *   leftStrays(home, config, installed)  the ids of the copies the extension this one replaces installed under an
+ *                    earlier name (EARLIER), whose data folder in CODEX_HOME `home` is still a folder while config.toml
+ *                    does not register them and the extension that installed them is not installed: an uninstall took
+ *                    out the registration and left the plans. Their plans are taken over once this copy is installed
+ *                    (plugin.js takeLeftPlans). A folder of any other copy config.toml does not register is left
+ *                    alone, since nothing says whose it is.
  *   takeOverPlans(home, ids)    the plans in the data folder of each copy `ids` names, moved into this copy's: each
  *                    conversation's files as plugin-plans.js mergePlans moves them, then that folder replaced by a link
  *                    to this copy's, so that a conversation an app-server still runs with that copy's hooks goes on
@@ -122,6 +128,16 @@ function otherDataDirs(home) {
 
 const registered = (config, id) => config.plugins[id] !== undefined && config.plugins[id] !== null;
 
+/* The copies of the plugin the extension this one replaces installed under an earlier name, each with the id of the
+   extension that installed it. */
+const EARLIER = Object.freeze({ 'agent-work-plan@codex-extras': 'xnervwang.codex-extras' });
+
+function leftStrays(home, config, installed = installedHere) {
+  const held = (ext) => { try { return !!installed(ext); } catch (_) { return true; } };
+  return otherDataDirs(home).filter((o) => Object.prototype.hasOwnProperty.call(EARLIER, o.id) && plans.kindAt(o.dir) === 'dir'
+    && !registered(config, o.id) && !held(EARLIER[o.id])).map((o) => o.id);
+}
+
 /* A link at `from` to folder `to`; whether one is there. */
 function linkTo(from, to, platform = process.platform) {
   try { fs.symlinkSync(to, from, platform === 'win32' ? 'junction' : 'dir'); return true; } catch (_) { return plans.kindAt(from) === 'link'; }
@@ -182,4 +198,5 @@ async function dropStrays({ server, home = '', installed = installedHere, readCo
     moved: home ? takeOverPlans(home, dropped) : [] };
 }
 
-module.exports = { homeOwnerOf, idsNamed, strays, offStrays, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere, LINK_MS, movedFile };
+module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, takeOverPlans, dropOldLinks, otherDataDirs, ownerOf, installedHere,
+  LINK_MS, movedFile };
