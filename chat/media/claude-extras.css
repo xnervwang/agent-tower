@@ -93,6 +93,44 @@
   color: var(--muted);
   line-height: 1.45;
 }
+/* A message another session sent that the program holds for review, on the offer's card; its text in a box of its own
+   that scrolls past a few lines. */
+.cl-held .cl-offer-head {
+  margin-bottom: 2px;
+}
+.cl-held-note {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.cl-held-note.warn {
+  color: var(--vscode-errorForeground);
+}
+.cl-held-text {
+  max-height: 9em;
+  margin: 6px 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family);
+}
+.cl-held .perm-actions {
+  flex-wrap: wrap;
+}
+/* "Always deliver is on", a line over the message box. */
+.cl-always {
+  align-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--dock);
+  margin-bottom: 6px;
+  color: var(--muted);
+  line-height: 1.45;
+}
 .cl-link {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
@@ -117,6 +155,42 @@
 }
 .cl-dialog.settled .cl-dialog-body {
   display: none;
+}
+/* Session paused: its title with the close button on one line. */
+.cl-paused-title {
+  font-weight: 600;
+}
+/* An MCP server's form and link. */
+.cl-mcp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+}
+.cl-mcp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cl-mcp-label {
+  font-weight: 600;
+}
+.cl-mcp-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cl-mcp-check .cl-help {
+  display: block;
+}
+.cl-mcp-problem {
+  color: var(--vscode-errorForeground);
+}
+.cl-mcp-capped {
+  overflow-wrap: anywhere;
 }
 
 /* The Status, Sandbox, Skills and Plugins dialogs, over the whole page near its top, as in the Claude Code panel's new
@@ -219,6 +293,14 @@
 .cl-value {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* The Status dialog's buttons beside an MCP server. */
+.cl-mcp-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
 }
 .cl-lock {
   margin: 0 0 10px;

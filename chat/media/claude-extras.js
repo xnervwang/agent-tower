@@ -1004,6 +1004,122 @@
     { scope: 'local', label: 'Install locally', description: 'Only for you, only in this repo' },
   ]);
 
+  /* ---------- the messages from other sessions the program holds for review ---------- */
+
+  /* Who an "always deliver" answer covers, in the words of Claude Code's panel. */
+  const heldScope = (scope) => (scope === 'mine' ? 'any program running as you on this computer' : 'any sender');
+  const HELD_NOTE_CHARS = 300;
+  /*
+   * The card of held message `card` (a heldMessage event that canDeliver) as Claude Code's panel draws it, with `others`
+   * more waiting behind it: { title, from, why, text, note, buttons: [{ choice, label, declines }], footer }. The
+   * "always" answers are there when the program says what they would cover (`alwaysScope`). `note` says how long the
+   * text is, or that part of it is not shown; none for a short whole text.
+   */
+  function heldView(card, others = 0) {
+    const c = card && typeof card === 'object' ? card : {};
+    const p = c.preview && typeof c.preview === 'object' ? c.preview : { text: '', isWhole: true, totalChars: 0 };
+    const text = String(p.text || '');
+    const total = Number.isFinite(p.totalChars) ? p.totalChars : text.length;
+    const lines = text.split('\n').length;
+    const note = p.isWhole === false
+      ? `Part of this message is not shown: it is cut short, or it has hidden characters or attachments. If you deliver, Claude gets all of it (${plural(total, 'character')} of text).`
+      : total <= HELD_NOTE_CHARS && !/\p{M}{3,}/u.test(text) ? '' : `${plural(lines, 'line')}, ${plural(total, 'character')}`;
+    const why = c.cause === 'mode-mismatch' ? 'It was held because this session or the sender bypasses permission prompts and the other does not.'
+      : c.cause === 'no-mode-asserted' ? 'It was held because this session bypasses permission prompts, and the sender did not state its permission mode.' : '';
+    const buttons = [{ choice: 'drop', label: 'Deny', declines: true }, { choice: 'deliver', label: 'Deliver' }];
+    if (typeof c.alwaysScope === 'string') {
+      buttons.push({ choice: 'always-in-session', label: `Always deliver in this session, from ${heldScope(c.alwaysScope)}…` },
+        { choice: 'always-on-computer', label: 'Always deliver in every session on this computer, from any sender…' });
+    }
+    return {
+      title: `Held message from another session${others > 0 ? ` (${others} more waiting)` : ''}`,
+      from: `From ${String(c.sender || 'an unidentified session')}${Number.isInteger(c.verifiedPid) ? ` [verified pid ${c.verifiedPid}]` : ''}`,
+      why, text, note, buttons,
+      footer: 'To deliver messages from any sender without review by default, set "crossSessionInbound" to "accept". Claude may then act on messages before you have read them.',
+    };
+  }
+  /* The line above the message box while "always deliver" is on ({ scope, paused }), as Claude Code's panel words it. */
+  function alwaysLine(a) {
+    if (!a || !a.scope) return '';
+    return a.paused ? 'Always deliver is paused because this session now runs commands without asking. When it asks before acting again, messages will be delivered without review.'
+      : `Always deliver is on for this session, for messages from ${heldScope(a.scope)}.`;
+  }
+  /* An answer that leaves the card: all but going back and another message held while choosing. */
+  const heldLeaves = (result) => result !== 'went-back' && result !== 'more-held';
+
+  /* ---------- an MCP server's form and link ---------- */
+
+  const MCP_INPUT_TYPES = Object.freeze({ email: 'email', uri: 'url', date: 'date', 'date-time': 'datetime-local' });
+  const MCP_MAX_DATES = Object.freeze({ date: '9999-12-31', 'date-time': '9999-12-31T23:59' });
+  /* A field's choices, [{ value, label }], from oneOf, anyOf or enum (with enumNames); null when it has none. */
+  function mcpChoices(f) {
+    const one = f && (Array.isArray(f.oneOf) ? f.oneOf : Array.isArray(f.anyOf) ? f.anyOf : null);
+    if (one) return one.filter((o) => o && typeof o.const === 'string').map((o) => ({ value: o.const, label: typeof o.title === 'string' ? o.title : o.const }));
+    if (f && Array.isArray(f.enum)) return f.enum.filter((v) => typeof v === 'string').map((v, i) => ({ value: v, label: Array.isArray(f.enumNames) && typeof f.enumNames[i] === 'string' ? f.enumNames[i] : v }));
+    return null;
+  }
+  /*
+   * The fields of an MCP server's form (`schema` { properties, required }) as Claude Code's panel lays them out, one for
+   * each property in its order, named by its place: { key, name, label, kind, required, choices, inputType, hint, value,
+   * values, min, max, minLength, maxLength, minItems, maxItems, step }. `kind` is 'check' for a boolean, 'checks' for a
+   * list of choices, 'select' for one choice, else 'input' (`inputType` number, email, url, date, datetime-local or text).
+   */
+  function mcpFields(schema) {
+    const props = schema && schema.properties && typeof schema.properties === 'object' ? schema.properties : {};
+    const required = schema && Array.isArray(schema.required) ? schema.required : [];
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    return Object.entries(props).map(([key, raw], i) => {
+      const f = raw && typeof raw === 'object' ? raw : {};
+      const str = (v) => (typeof v === 'string' ? v : undefined);
+      const base = { key, name: String(i), label: str(f.title) || key, required: required.includes(key), hint: str(f.description) || '', type: str(f.type) || '' };
+      if (f.type === 'boolean') return { ...base, kind: 'check', value: f.default === true, hasDefault: f.default !== undefined };
+      if (f.type === 'array') {
+        return { ...base, kind: 'checks', choices: mcpChoices(f.items) || [], values: Array.isArray(f.default) ? f.default.filter((v) => typeof v === 'string') : [],
+          minItems: num(f.minItems) || 0, maxItems: num(f.maxItems), hasDefault: f.default !== undefined };
+      }
+      const choices = mcpChoices(f);
+      const number = f.type === 'number' || f.type === 'integer';
+      const value = typeof f.default === 'number' ? String(f.default) : typeof f.default === 'string' ? f.default : '';
+      if (choices) return { ...base, kind: 'select', choices, value };
+      return { ...base, kind: 'input', inputType: number ? 'number' : MCP_INPUT_TYPES[f.format] || 'text', format: str(f.format) || '', value,
+        step: f.type === 'integer' || f.format === 'date' ? '1' : 'any', minLength: num(f.minLength), maxLength: num(f.maxLength),
+        min: num(f.minimum) !== undefined ? num(f.minimum) : f.type === 'integer' ? Number.MIN_SAFE_INTEGER : undefined, max: MCP_MAX_DATES[f.format] || num(f.maximum) };
+    });
+  }
+  /* The form's content as the server takes it, from `fields` (mcpFields()) and `got(name)`, the values the form gives
+     for a field's name (FormData.getAll): a check that is ticked, required or has a default; the ticked choices of a
+     list that has some, is required or has a default (and no minimum); each other field filled in, a number as one and a
+     date and time as an ISO string. */
+  function mcpContent(fields, got) {
+    const out = {};
+    for (const f of fields) {
+      const vals = (got(f.name) || []).map(String);
+      if (f.kind === 'check') { if (vals.length || f.required || f.hasDefault) out[f.key] = vals.length > 0; continue; }
+      if (f.kind === 'checks') { if (vals.length || f.required || (f.hasDefault && !f.minItems)) out[f.key] = vals; continue; }
+      const v = vals[0] || '';
+      if (v === '') continue;
+      out[f.key] = f.kind === 'select' ? v : f.type === 'number' || f.type === 'integer' ? Number(v) : f.format === 'date-time' ? new Date(v).toISOString() : v;
+    }
+    return out;
+  }
+  /* A link an MCP server asks to open, in the pieces Claude Code's panel shows: the scheme, the host in strong type and
+     the rest; `imitates` for a host with an internationalised name, which may imitate another site's. */
+  function linkParts(link) {
+    const [scheme = '', , host = '', ...rest] = String(link || '').split('/');
+    return { scheme: `${scheme}//`, host, rest: `/${rest.join('/')}`, imitates: host.includes('xn--') };
+  }
+  /* The buttons of an MCP server's row in the Status dialog, by its status, as Claude Code's MCP servers dialog has them:
+     [{ action: 'reconnect' | 'disable' | 'enable', label, busyLabel, primary }]. */
+  function mcpActions(status) {
+    const reconnect = { action: 'reconnect', label: 'Reconnect', busyLabel: 'Reconnecting…' };
+    const disable = { action: 'disable', label: 'Disable', busyLabel: 'Disabling…' };
+    if (status === 'connected') return [reconnect, disable];
+    if (status === 'failed') return [{ ...reconnect, primary: true }, disable];
+    if (status === 'needs-auth') return [disable];
+    if (status === 'disabled') return [{ action: 'enable', label: 'Enable', busyLabel: 'Enabling…', primary: true }];
+    return [];
+  }
+
   /* ---------- the page ---------- */
 
   /*
@@ -1127,6 +1243,75 @@
       post({ type: 'claudeAutoAnswer', choice });
     }
 
+    /* ---------- the held message over the message box, and "always deliver" ---------- */
+
+    /* The held messages the user can deliver, by hold id in the order they came, and what of "always deliver" is on. */
+    const held = new Map();
+    let heldBox = null, heldShown = '', heldState = '';
+    let always = null, alwaysFailed = false, alwaysBox = null;
+    const dockBefore = (box) => { if (deps.dock && deps.form) deps.dock.insertBefore(box, deps.form); };
+    function noteHeld(ev) {
+      if (!ev || typeof ev.holdId !== 'string' || !ev.holdId) return;
+      if (ev.state === 'held' && ev.canDeliver === true) held.set(ev.holdId, ev); else held.delete(ev.holdId);
+    }
+    /* The first held message as Claude Code's panel shows it over the message box, with how many more wait. */
+    function paintHeld() {
+      const first = held.values().next().value;
+      if (!first) { if (heldBox) { heldBox.remove(); heldBox = null; } heldShown = ''; heldState = ''; return; }
+      if (heldShown !== first.holdId) heldState = '';
+      const v = heldView(first, held.size - 1);
+      const box = el('div', 'cl-offer cl-held');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', v.title);
+      box.setAttribute('aria-busy', heldState === 'sending' ? 'true' : 'false');
+      box.append(el('div', 'cl-offer-head', v.title), el('div', 'cl-held-from', v.from));
+      if (v.why) box.append(el('div', 'cl-held-note', v.why));
+      const text = el('div', 'cl-held-text', v.text);
+      text.setAttribute('role', 'region');
+      text.setAttribute('aria-label', 'Message text');
+      text.tabIndex = 0;
+      box.append(text);
+      if (v.note) box.append(el('div', 'cl-held-note', v.note));
+      if (heldState === 'failed') { const f = el('div', 'cl-held-note warn', "Couldn't send your answer. Try again."); f.setAttribute('role', 'alert'); box.append(f); }
+      const actions = el('div', 'perm-actions');
+      for (const b of v.buttons) {
+        const btn = el('button', b.declines ? '' : 'primary', b.label);
+        btn.type = 'button';
+        btn.disabled = heldState === 'sending';
+        btn.dataset.choice = b.choice;
+        btn.addEventListener('click', () => {
+          if (heldState === 'sending') return;
+          heldState = 'sending';
+          paintHeld();
+          post({ type: 'claudeAnswerHeld', holdId: first.holdId, choice: b.choice });
+        });
+        actions.append(btn);
+      }
+      const foot = el('div', 'cl-held-note', `${v.footer} `);
+      const open = el('a', 'cl-link', 'Open user settings file');
+      open.href = '#';
+      open.addEventListener('click', (e) => { e.preventDefault(); post({ type: 'claudeOpenUserSettings' }); });
+      foot.append(open);
+      box.append(actions, foot);
+      if (heldBox) heldBox.replaceWith(box); else dockBefore(box);
+      heldBox = box;
+      heldShown = first.holdId;
+    }
+    /* "Always deliver is on …" over the message box while it is, with Turn off. */
+    function paintAlways() {
+      const line = alwaysLine(always);
+      if (!line) { if (alwaysBox) { alwaysBox.remove(); alwaysBox = null; } return; }
+      const box = el('div', 'cl-always');
+      const said = el('span', '', `${line}${alwaysFailed ? " Couldn't turn it off. Try again." : ''}`);
+      said.setAttribute('role', 'status');
+      const off = el('a', 'cl-link', 'Turn off');
+      off.href = '#';
+      off.addEventListener('click', (e) => { e.preventDefault(); alwaysFailed = false; post({ type: 'claudeStopAlwaysDeliver' }); });
+      box.append(said, document.createTextNode(' '), off);
+      if (alwaysBox) alwaysBox.replaceWith(box); else dockBefore(box);
+      alwaysBox = box;
+    }
+
     /* ---------- the Continue / Stop card (a 'dialog' item) ---------- */
 
     function createDialog(entry) {
@@ -1151,7 +1336,209 @@
       });
       return p;
     }
+    /* The user's choice on card `item`, once; `content` an MCP form's. */
+    function respond(entry, item, choice, content) {
+      if (entry.sent || (entry.item && entry.item.decision)) return;
+      entry.sent = true;
+      for (const x of entry.el.querySelectorAll('button')) x.disabled = true;
+      post({ type: 'claudeRespondDialog', requestId: item.requestId, choice, ...(content ? { content } : {}) });
+    }
+    /* What a settled card says it ended with: the answer, or that it is no longer asked (closed, or taken back). */
+    function settledText(item) {
+      const picked = (Array.isArray(item.choices) ? item.choices : []).find((c) => c.id === item.decision);
+      return picked ? picked.label : 'No longer asked';
+    }
+    /* Session paused, as Claude Code's panel draws it: its title with a close button, the words and Learn more, and its
+       two answers; Edit prompt puts the message sent last back in the message box before it answers. */
+    function fillPaused(entry, item) {
+      const settled = !!item.decision;
+      entry.el.classList.toggle('settled', settled);
+      const head = el('div', 'cl-offer-head');
+      head.append(el('span', 'cl-paused-title', item.title || 'Session paused'));
+      if (!settled && item.closable) {
+        const x = el('button', 'cl-icon-btn');
+        x.type = 'button';
+        x.title = 'Close';
+        x.setAttribute('aria-label', 'Close');
+        x.append(icon('close'));
+        x.addEventListener('click', () => respond(entry, item, ''));
+        head.append(el('span', 'cl-grow'), x);
+      }
+      entry.heading.replaceChildren(head);
+      entry.heading.hidden = false;
+      const p = el('p', 'perm-desc', `${(item.paragraphs || []).join(' ')} `);
+      if (item.helpUrl) {
+        const a = el('a', 'cl-link', 'Learn more');
+        a.href = '#';
+        a.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(item.helpUrl); });
+        p.append(a);
+      }
+      entry.body.replaceChildren(p);
+      entry.actions.hidden = settled;
+      if (!settled && !entry.actions.childNodes.length) {
+        for (const c of Array.isArray(item.choices) ? item.choices : []) {
+          const b = el('button', c.declines ? '' : 'primary', c.label);
+          b.type = 'button';
+          b.dataset.choice = c.id;
+          b.addEventListener('click', () => {
+            if (c.id === 'edit_prompt') editLastPrompt();
+            respond(entry, item, c.id);
+          });
+          entry.actions.append(b);
+        }
+      }
+      entry.result.textContent = settled ? settledText(item) : '';
+    }
+    /* The message sent last, back in the message box to edit, as the panel's Edit prompt and retry does. */
+    function editLastPrompt() {
+      const list = typeof deps.userMessages === 'function' ? deps.userMessages() : [];
+      const last = list.length ? list[list.length - 1] : null;
+      if (!last || !deps.input) return;
+      deps.input.value = String(last.text || '');
+      deps.input.dispatchEvent(new Event('input', { bubbles: true }));
+      deps.input.focus();
+    }
+    /* An MCP server's form or link, as Claude Code's panel draws them. A form's fields are checked before it is sent;
+       Esc goes back to the message box. */
+    function fillMcp(entry, item) {
+      const settled = !!item.decision;
+      entry.el.classList.toggle('settled', settled);
+      entry.heading.textContent = item.title || '';
+      entry.heading.hidden = !item.title;
+      entry.actions.hidden = settled;
+      entry.result.textContent = settled ? settledText(item) : '';
+      if (settled) { entry.body.replaceChildren(); return; }
+      if (entry.mcpDrawn) return;
+      entry.mcpDrawn = true;
+      const message = el('p', 'perm-desc cl-mcp-message', String(item.message || ''));
+      if (item.link) {
+        const lp = linkParts(item.link);
+        const parts = [];
+        if (lp.imitates) { const w = el('p', 'perm-desc'); w.append(el('strong', '', 'This site’s name may imitate another site.')); parts.push(w); }
+        const addr = el('p', 'perm-desc cl-mcp-link');
+        addr.append(document.createTextNode(lp.scheme), el('strong', '', lp.host), el('span', 'cl-mcp-capped', lp.rest));
+        parts.push(addr, message);
+        entry.body.replaceChildren(...parts);
+        const open = el('button', 'primary', 'Open in browser');
+        open.type = 'button';
+        open.addEventListener('click', () => { if (typeof deps.openLink === 'function') deps.openLink(item.link); });
+        const done = el('button', '', 'I’m done, continue');
+        done.type = 'button';
+        done.addEventListener('click', () => respond(entry, item, 'accept'));
+        const no = el('button', '', 'Decline');
+        no.type = 'button';
+        no.addEventListener('click', () => respond(entry, item, 'decline'));
+        entry.actions.replaceChildren(open, done, no);
+        return;
+      }
+      const fields = mcpFields(item.schema);
+      const form = el('form', 'cl-mcp-form');
+      form.noValidate = true;
+      for (const f of fields) form.append(mcpFieldOf(f));
+      const problem = el('span', 'cl-mcp-problem');
+      problem.setAttribute('role', 'alert');
+      problem.hidden = true;
+      const submit = () => {
+        for (const box of form.querySelectorAll('fieldset[data-min], fieldset[data-max]')) checkCount(box);
+        const bad = form.querySelector('input:invalid, select:invalid');
+        if (bad) {
+          problem.textContent = bad.validity && bad.validity.valueMissing ? 'This field is required.' : bad.validationMessage || 'Check this field.';
+          problem.hidden = false;
+          const at = bad.closest('label, fieldset');
+          if (at) at.append(problem);
+          bad.focus();
+          return;
+        }
+        const data = new FormData(form);
+        respond(entry, item, 'accept', mcpContent(fields, (name) => data.getAll(name)));
+      };
+      form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+      form.addEventListener('change', (e) => { problem.hidden = true; const box = e.target && e.target.closest && e.target.closest('fieldset'); if (box) checkCount(box); });
+      form.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && deps.input) { e.preventDefault(); e.stopPropagation(); deps.input.focus(); }
+        else if (e.key === 'Enter' && e.repeat) e.preventDefault();
+        else if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); submit(); }
+      });
+      entry.body.replaceChildren(message, form);
+      const send = el('button', 'primary', 'Send');
+      send.type = 'button';
+      send.addEventListener('click', submit);
+      const no = el('button', '', 'Decline');
+      no.type = 'button';
+      no.addEventListener('click', () => respond(entry, item, 'decline'));
+      entry.actions.replaceChildren(send, no);
+    }
+    /* A list of choices says when too few or too many are ticked, as the panel's does. */
+    function checkCount(box) {
+      const n = box.querySelectorAll('input:checked').length;
+      const min = Number(box.dataset.min || 0), max = box.dataset.max ? Number(box.dataset.max) : Infinity;
+      const first = box.querySelector('input');
+      if (first) first.setCustomValidity(n < min && (n > 0 || box.dataset.required === 'true') ? `Choose at least ${min}.` : n > max ? `Choose at most ${max}.` : '');
+    }
+    function mcpFieldOf(f) {
+      const hint = f.hint ? el('span', 'cl-help', f.hint) : null;
+      if (f.kind === 'check') {
+        const label = el('label', 'cl-mcp-check');
+        const box = el('input');
+        box.type = 'checkbox';
+        box.name = f.name;
+        box.checked = f.value === true;
+        const words = el('span', '', f.label);
+        if (hint) words.append(hint);
+        label.append(box, words);
+        return label;
+      }
+      if (f.kind === 'checks') {
+        const set = el('fieldset', 'cl-mcp-field');
+        set.append(el('legend', 'cl-mcp-label', f.label));
+        if (hint) set.append(hint);
+        if (f.minItems) set.dataset.min = String(f.minItems);
+        if (f.maxItems !== undefined) set.dataset.max = String(f.maxItems);
+        if (f.required) set.dataset.required = 'true';
+        for (const c of f.choices) {
+          const label = el('label', 'cl-mcp-check');
+          const box = el('input');
+          box.type = 'checkbox';
+          box.name = f.name;
+          box.value = c.value;
+          box.checked = f.values.includes(c.value);
+          label.append(box, el('span', '', c.label));
+          set.append(label);
+        }
+        return set;
+      }
+      const label = el('label', 'cl-mcp-field');
+      const name = el('span', 'cl-mcp-label', f.label);
+      if (!f.required) name.append(el('span', '', ' (optional)'));
+      label.append(name);
+      let input;
+      if (f.kind === 'select') {
+        input = el('select', 'cl-input');
+        const none = el('option', '', 'Choose…');
+        none.value = '';
+        input.append(none);
+        for (const c of f.choices) { const o = el('option', '', c.label); o.value = c.value; input.append(o); }
+        input.value = f.value;
+      } else {
+        input = el('input', 'cl-input');
+        input.type = f.inputType;
+        input.step = f.step;
+        input.autocomplete = 'off';
+        if (f.minLength !== undefined) input.minLength = f.minLength;
+        if (f.maxLength !== undefined) input.maxLength = f.maxLength;
+        if (f.min !== undefined) input.min = String(f.min);
+        if (f.max !== undefined) input.max = String(f.max);
+        input.value = f.value;
+      }
+      input.name = f.name;
+      input.required = f.required;
+      label.append(input);
+      if (hint) label.append(hint);
+      return label;
+    }
     function fillDialog(entry, item) {
+      if (item.dialogKind === 'sessionPaused') { fillPaused(entry, item); return; }
+      if (item.dialogKind === 'mcpForm') { fillMcp(entry, item); return; }
       const settled = !!item.decision;
       entry.el.classList.toggle('settled', settled);
       entry.heading.textContent = item.title || '';
@@ -1351,12 +1738,44 @@
 
     function drawStatus(d) {
       const out = [];
+      if (dialog && dialog.mcpResult) out.push(statusLine(dialog.mcpResult.text, `cl-done${dialog.mcpResult.warn ? ' warn' : ''}`));
       for (const s of statusSections(d)) {
         const sec = section(s.title);
-        sec.append(rowsOf(s.rows));
+        sec.append(s.title === 'MCP servers' && d && d.mcpActions === true ? mcpRows(d) : rowsOf(s.rows));
         out.push(sec);
       }
       return out.length ? out : [el('p', 'cl-dialog-message', 'Claude Code gave no status.')];
+    }
+    /* The MCP servers' rows with what Claude Code's MCP servers dialog does to each: Reconnect, Disable, Enable. */
+    function mcpRows(d) {
+      const dl = el('dl', 'cl-rows');
+      const busy = dialog && dialog.mcpBusy;
+      const rows = statusSections({ mcpServers: d.mcpServers }).flatMap((s) => s.rows);
+      const servers = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
+      servers.forEach((m, i) => {
+        const r = rows[i] || { label: String(m.name), value: '' };
+        const dd = el('dd', `cl-value${r.warn ? ' warn' : ''}`, r.value);
+        const acts = el('span', 'cl-mcp-actions');
+        for (const a of mcpActions(m.status)) {
+          const mine = busy && busy.name === m.name;
+          const b = button(a.primary ? 'cl-action primary' : 'cl-action', mine && busy.action === a.action ? a.busyLabel : a.label, () => mcpAct(m.name, a.action));
+          b.disabled = !!busy;
+          acts.append(b);
+        }
+        if (acts.childNodes.length) dd.append(acts);
+        dl.append(el('dt', 'cl-label', r.label), dd);
+      });
+      return dl;
+    }
+    function mcpAct(name, action) {
+      if (!dialog || dialog.kind !== 'status' || dialog.mcpBusy) return;
+      dialog.mcpBusy = { name, action };
+      dialog.mcpResult = null;
+      paintDialog();
+      const done = (fields) => { if (!dialog || dialog.kind !== 'status') return; dialog.mcpBusy = null; Object.assign(dialog, fields); paintDialog(); };
+      const ask = action === 'reconnect' ? change('mcpReconnect', { name }) : change('mcpToggle', { name, enabled: action === 'enable' });
+      ask.then((data) => done({ data: data && Array.isArray(data.mcpServers) ? { ...dialog.data, mcpServers: data.mcpServers } : dialog.data }),
+        (err) => done({ mcpResult: { text: `Couldn’t ${action === 'reconnect' ? 'reconnect' : action} ${name}: ${String(err.message || 'failed').split('\n')[0]}`, warn: true } }));
     }
 
     /* ---------- Sandbox ---------- */
@@ -2838,7 +3257,7 @@
       paintDialog();
     }
 
-    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone']);
+    const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldDone', 'claudeAlways']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -2860,6 +3279,20 @@
         } else if (m.type === 'claudeOpenDialog') openDialog(String(m.kind || ''), typeof m.page === 'string' ? m.page : '');
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
+        else if (m.type === 'claudeHeld') {
+          if (Array.isArray(m.cards)) { held.clear(); for (const c of m.cards) noteHeld(c); }
+          if (m.event) noteHeld(m.event);
+          if ('always' in m) { always = m.always && typeof m.always === 'object' ? m.always : null; paintAlways(); }
+          paintHeld();
+        } else if (m.type === 'claudeHeldDone') {
+          if (m.failed === true) heldState = 'failed';
+          else { heldState = ''; if (heldLeaves(m.result)) held.delete(String(m.holdId || '')); }
+          paintHeld();
+        } else if (m.type === 'claudeAlways') {
+          always = m.always && typeof m.always === 'object' ? m.always : null;
+          alwaysFailed = m.failed === true;
+          paintAlways();
+        }
       },
       /* The permission mode changed: the offer may show or go. */
       modeChanged: () => paintOffer(),
@@ -2876,5 +3309,6 @@
   return { cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
     autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, sandboxView, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
+    heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES, create };
 }));

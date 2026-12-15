@@ -1786,16 +1786,24 @@ function reduce(s, ev, now) {
     }
 
     /* A question of Claude Code's to the user that is not a tool's (request_user_dialog), drawn as a card of choices:
-       auto mode's Continue / Stop. dialogSettled names the choice taken, or '' when the program took the question
-       back. */
+       auto mode's Continue / Stop, Session paused, which can also be closed (`closable`) and puts the messages the program
+       took back (`retractedMessageIds`) in the message box to edit, and an MCP server's form (`schema`, its fields) or
+       link (`link`), with the server's `serverName` and `message`. dialogSettled names the choice taken, or '' when the
+       program took the question back. */
     case 'dialog': {
       s = ensureTurn(s, at);
       const choices = (Array.isArray(ev.choices) ? ev.choices : []).filter((c) => c && typeof c.id === 'string' && c.id)
         .map((c) => ({ id: c.id, label: String(c.label || c.id), ...(c.declines === true ? { declines: true } : {}) }));
+      const schema = ev.schema && typeof ev.schema === 'object' && ev.schema.properties && typeof ev.schema.properties === 'object' && !Array.isArray(ev.schema.properties)
+        ? { properties: ev.schema.properties, required: (Array.isArray(ev.schema.required) ? ev.schema.required : []).filter((x) => typeof x === 'string') } : null;
       const r = append(s, {
         kind: 'dialog', turn: s.turn.id, at, requestId: String(ev.requestId || ''), dialogKind: String(ev.kind || ''), title: String(ev.title || ''),
         paragraphs: (Array.isArray(ev.paragraphs) ? ev.paragraphs : []).filter((p) => typeof p === 'string'),
         ...(typeof ev.helpUrl === 'string' && ev.helpUrl ? { helpUrl: ev.helpUrl } : {}), choices, decision: null,
+        ...(ev.closable === true ? { closable: true } : {}),
+        ...(Array.isArray(ev.retractedMessageIds) ? { retractedMessageIds: ev.retractedMessageIds.filter((x) => typeof x === 'string') } : {}),
+        ...(typeof ev.serverName === 'string' ? { serverName: ev.serverName } : {}), ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
+        ...(typeof ev.link === 'string' && /^https?:\/\//i.test(ev.link) ? { link: ev.link } : {}), ...(schema ? { schema } : {}),
       });
       return settle({ ...r.s, pending: { ...r.s.pending, [ev.requestId]: r.id } });
     }

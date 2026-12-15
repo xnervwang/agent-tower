@@ -44,8 +44,19 @@
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
- *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
- *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
+ *     ('claudeAutoAnswer') and to a card of the program's (Continue / Stop, Session paused, an MCP server's form or link:
+ *     'claudeRespondDialog' { requestId, choice, content }, an empty choice closing a card that can be closed). Each
+ *     page that loads tells the engine that pages draw those cards (setUserDialogs), so that the programs started after
+ *     it put them to the user;
+ *   - the messages from other sessions the program holds for the user's review: the page is told the open ones and what
+ *     of "always deliver" is on when it loads ('claudeHeld' { cards, always }), then each change ('claudeHeld' { event },
+ *     'claudeAlways' { always }); its answer ('claudeAnswerHeld' { holdId, choice }) goes to the conversation, an
+ *     "always" one after VS Code's modal asked each confirmation the engine gives, and comes back as 'claudeHeldDone'
+ *     { holdId, result } ('went-back' when a confirmation was declined, `failed` when it did not go); Turn off
+ *     ('claudeStopAlwaysDeliver') and Open user settings file ('claudeOpenUserSettings', made as {} when it is not
+ *     there, as Claude Code's panel makes it). Each page that loads tells the engine that pages show them
+ *     (showHeldMessages), so that the programs give the messages' text;
+ *   - the Status dialog's MCP servers turned on or off and connected again ('claudeOp' mcpToggle, mcpReconnect).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -59,7 +70,7 @@ const CHANGES_LIST_SCHEME = 'agenttowerchat-changes-list';
    conversation changed files since they opened, on which it is enabled. */
 const CHANGES_TABS_KEY = 'agentTower.chat.changesTabs';
 const OLD_TABS_KEY = 'agentTower.chat.oldChangesTabs';
-const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback']);
+const DIALOG_KINDS = Object.freeze(['auto_mode_server_fallback', 'refusal_fallback_prompt', 'mcp_form']);
 /* The characters of a conversation's title in its changes tab's title. */
 const TITLE_MAX = 24;
 /* The most text one multi-file diff holds; the files past it are named as not compared. */
@@ -168,6 +179,18 @@ const SCOPE_NAMES = Object.freeze(['user', 'project', 'local']);
 /* An update may name the scope of a plugin the organization installs too. */
 const UPDATE_SCOPES = Object.freeze([...SCOPE_NAMES, 'managed']);
 const str = (v, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
+/* The answers to a held message (src/engines/claude/program-dialogs.js HELD_CHOICES). */
+const HELD_CHOICES = Object.freeze(['deliver', 'drop', 'always-in-session', 'always-on-computer']);
+/* Claude Code's user settings file for channel `name` of the settings: settings.json in its CLAUDE_CONFIG_DIR, else in
+   the window's, else in ~/.claude. */
+function userSettingsFile(vscode, name, env = process.env) {
+  const { normalizeChannels, pick } = require('../../../src/engines/channels');
+  let given;
+  try { given = vscode.workspace.getConfiguration(require('../brand').prefix).get('claude.channels'); } catch (_) { given = undefined; }
+  const ch = pick(normalizeChannels(given, 'Claude Code').channels, name);
+  const dir = (ch && ch.env && ch.env.CLAUDE_CONFIG_DIR) || env.CLAUDE_CONFIG_DIR || path.join(require('os').homedir(), '.claude');
+  return path.join(dir, 'settings.json');
+}
 /* How Claude Code's panel says a sandbox edit was made but not confirmed, by the reason the engine gives
    (program-dialogs.js runEdit). */
 const UNCONFIRMED = Object.freeze({
@@ -239,6 +262,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function tellDialogs() {
     const e = eng();
     if (e && typeof e.setUserDialogs === 'function') Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+    if (e && typeof e.showHeldMessages === 'function') Promise.resolve().then(() => e.showHeldMessages(true)).catch((err) => log(`Claude Code could not be told that the page shows held messages: ${messageOf(err)}`));
+  }
+  /* The held messages and "always deliver" as the page draws them. */
+  const alwaysOf = (a) => (a && typeof a === 'object' && typeof a.scope === 'string' && a.scope ? { scope: a.scope, paused: a.paused === true } : null);
+  function postHeld() {
+    const cards = (Array.isArray(read('heldMessages')) ? read('heldMessages') : []).filter((c) => c && c.canDeliver === true && typeof c.holdId === 'string');
+    say({ type: 'claudeHeld', cards, always: alwaysOf(read('alwaysDeliver')) });
   }
 
   function ready() {
@@ -246,6 +276,26 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
     postAuto(true);
     tellDialogs();
+    postHeld();
+  }
+  /* Answers held message `holdId` with `choice`: an "always" answer once VS Code's modal asked each of the engine's
+     confirmations and the user accepted them all; resolves to the engine's result, or 'went-back'. */
+  async function answerHeld(holdId, choice) {
+    const r = await conv.answerHeldMessage(holdId, choice);
+    if (!r || r.result !== 'confirm') return r && typeof r.result === 'string' ? r.result : 'answered';
+    for (const c of Array.isArray(r.confirm) ? r.confirm : []) {
+      const accept = String((c && c.accept) || 'OK');
+      const picked = await vscode.window.showWarningMessage(String((c && c.title) || ''), { modal: true, detail: String((c && c.detail) || '') }, String((c && c.decline) || 'Go back'), accept);
+      if (picked !== accept || disposed) return 'went-back';
+    }
+    const again = await conv.answerHeldMessage(holdId, choice, { confirmed: Array.isArray(r.holds) ? r.holds : [] });
+    return again && typeof again.result === 'string' ? again.result : 'answered';
+  }
+  /* Claude Code's user settings file in the editor, made as {} when it is not there, as Claude Code's panel opens it. */
+  async function openUserSettings() {
+    const file = userSettingsFile(vscode, channelNow());
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '{}\n', { flag: 'wx' }); } catch (e) { if (!e || e.code !== 'EEXIST') throw e; }
+    await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
   }
 
   /* Opens the session's changes in a multi-file diff, replacing the tab `replaces` (a set of an earlier opening). */
@@ -327,7 +377,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const c = COMMANDS.find((x) => x.kind === kind);
     if (!c || !has(c.call)) { answer({ state: 'ready', data: null, error: 'Claude Code does not give this here.' }); return; }
     try {
-      const data = await conv[c.call]();
+      let data = await conv[c.call]();
+      /* The Status dialog turns the MCP servers on or off and connects them again where the conversation can. */
+      if (kind === 'status' && data && typeof data === 'object' && has('mcpToggle') && has('mcpReconnect')) data = { ...data, mcpActions: true };
       answer({ state: 'ready', data: data && typeof data === 'object' ? data : null, ...(data && data.error ? { error: String(data.error).slice(0, MAX_ERROR) } : !data ? { error: 'Claude Code gave nothing.' } : {}) });
     } catch (err) { answer({ state: 'ready', data: null, error: messageOf(err) }); }
   }
@@ -358,6 +410,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
         return { mcpServers: r.mcpServers };
       }
+      case 'mcpToggle': own('mcpToggle'); return conv.mcpToggle(str(m.name, 200), m.enabled === true);
+      case 'mcpReconnect': own('mcpReconnect'); return conv.mcpReconnect(str(m.name, 200));
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
       case 'tagsFind': own('spendTags'); return conv.spendTags(plainOf(m.find, RESULT_MAX));
@@ -415,7 +469,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate']);
+    'outputStyleSet', 'outputStyleCreate', 'mcpToggle', 'mcpReconnect']);
   /* A row of the Memory dialog as the page sends it back: a copy of its plain fields. */
   const rowOf = (row) => plainOf(row, RESULT_MAX) || {};
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
@@ -594,6 +648,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...record } = ev;
         say({ type: 'claudeCache', record });
       }
+      else if (ev.type === 'heldMessage') say({ type: 'claudeHeld', event: ev });
+      else if (ev.type === 'alwaysDeliver') say({ type: 'claudeAlways', always: alwaysOf(ev) });
       if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
     },
     /* True for a message of this part's, which it takes. */
@@ -623,8 +679,28 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }
       if (msg.type === 'claudeRespondDialog') {
         const id = typeof msg.requestId === 'string' ? msg.requestId.slice(0, 200) : '';
+        /* An empty choice closes a card that can be closed; an MCP form's accept carries the form's content. */
         const choice = typeof msg.choice === 'string' ? msg.choice.slice(0, 40) : '';
-        if (id && choice && has('respondDialog')) Promise.resolve().then(() => conv.respondDialog(id, choice)).catch((e) => log(`answering a dialog failed: ${messageOf(e)}`));
+        const content = plainOf(msg.content, RESULT_MAX);
+        if (id && has('respondDialog')) Promise.resolve().then(() => (content ? conv.respondDialog(id, choice, content) : conv.respondDialog(id, choice))).catch((e) => log(`answering a dialog failed: ${messageOf(e)}`));
+        return true;
+      }
+      if (msg.type === 'claudeAnswerHeld') {
+        const holdId = str(msg.holdId, 200);
+        const choice = HELD_CHOICES.includes(msg.choice) ? msg.choice : '';
+        if (!holdId || !choice || !has('answerHeldMessage')) return true;
+        Promise.resolve().then(() => answerHeld(holdId, choice)).then((result) => say({ type: 'claudeHeldDone', holdId, result }),
+          (e) => { log(`answering a held message failed: ${messageOf(e)}`); say({ type: 'claudeHeldDone', holdId, failed: true }); });
+        return true;
+      }
+      if (msg.type === 'claudeStopAlwaysDeliver') {
+        if (!has('stopAlwaysDeliver')) return true;
+        Promise.resolve().then(() => conv.stopAlwaysDeliver()).then(() => say({ type: 'claudeAlways', always: alwaysOf(read('alwaysDeliver')) }),
+          (e) => { log(`turning always deliver off failed: ${messageOf(e)}`); say({ type: 'claudeAlways', always: alwaysOf(read('alwaysDeliver')), failed: true }); });
+        return true;
+      }
+      if (msg.type === 'claudeOpenUserSettings') {
+        openUserSettings().catch((e) => say({ type: 'note', text: `Claude Code's user settings file could not be opened: ${messageOf(e)}` }));
         return true;
       }
       return false;
@@ -680,6 +756,7 @@ function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 })
     try { e = engine(); } catch (_) { e = null; }
     if (e && typeof e.setUserDialogs === 'function') {
       Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
+      if (typeof e.showHeldMessages === 'function') Promise.resolve().then(() => e.showHeldMessages(true)).catch((err) => log(`Claude Code could not be told that the pages show held messages: ${messageOf(err)}`));
       return;
     }
     if (left <= 0) return;
@@ -690,4 +767,4 @@ function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 })
   return { dispose() { disposed = true; clearTimeout(timer); } };
 }
 
-module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
