@@ -26,5 +26,5 @@ test('the setting is a boolean, on by default', () => {
 test('both Ctrl+N bindings of the chat pages hold only while it is on', () => {
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage' && k.key === 'ctrl+n');
   assert.equal(keys.length, 2);
-  for (const k of keys) assert.match(k.when, / && config\.agentTower\.chat\.enableNewConversationShortcut$/, k.args.where);
+  for (const k of keys) assert.match(k.when, / && config\.agentTower\.chat\.enableNewConversationShortcut\b/, k.args.where);
 });

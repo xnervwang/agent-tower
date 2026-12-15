@@ -2081,14 +2081,14 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "tab" },
-        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !agentTower.chat.codexTabInFront && config.agentTower.chat.enableNewConversationShortcut"
+        "when": "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.codexTabInFront"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && !agentTower.chat.sidebarCodex && config.agentTower.chat.enableNewConversationShortcut"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
@@ -2209,12 +2209,23 @@
         "url": "https://www.schemastore.org/claude-code-settings.json"
       }
     ],
+    "configurationDefaults": {
+      "[agentTower.wrappedText]": {
+        "editor.wordWrap": "on",
+        "editor.unicodeHighlight.ambiguousCharacters": false,
+        "editor.unicodeHighlight.invisibleCharacters": false
+      }
+    },
     "languages": [
       {
         "id": "agentTower.codexRules",
         "aliases": ["Codex Rules"],
         "extensions": [".rules"],
         "configuration": "./chat/syntaxes/codex-rules.configuration.json"
+      },
+      {
+        "id": "agentTower.wrappedText",
+        "aliases": ["Plain Text (wrapped)"]
       }
     ],
     "grammars": [

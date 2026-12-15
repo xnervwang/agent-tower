@@ -263,6 +263,7 @@ const codexMentions = require('../host/codex-composer').mentionsOf;
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
+const { openContent } = require('../host/open-content');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
 const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
@@ -2087,6 +2088,14 @@ ${hl}<script src="${media('kit.js')}"></script>
       case 'openPlan':
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
+      /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js). */
+      case 'openToolPart': {
+        const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
+        const part = msg.part === 'output' ? 'output' : 'input';
+        const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part === 'input' ? 'IN' : 'OUT'}`, text, command: part === 'input' && /^\s*\{\s*"command"/.test(text) }).catch((err) => this.showError(err));
+        break;
+      }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, in an editor of its own. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
