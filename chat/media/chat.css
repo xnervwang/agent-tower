@@ -5195,6 +5195,11 @@ body.outline-open .user-actions {
   right: auto;
   left: 8px;
 }
+/* On Codex's page, whose message has its time over it at the right, they sit under the message, in the room before
+   the next row, as Codex's page has its own. */
+body[data-agent="Codex"] .msg.user > .user-actions {
+  top: calc(100% - 2px);
+}
 /* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
 .edit-box {
   display: flex;

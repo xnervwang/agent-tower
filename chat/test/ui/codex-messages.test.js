@@ -491,3 +491,10 @@ test('on Codex\'s page a path in a reply\'s words and a name taken for an addres
     'http://README.md, made of README.md, goes back to its words; www. addresses stay links');
   assert.ok(fn.indexOf('if (CM) return;') > 0 && fn.indexOf('if (CM) return;') < fn.indexOf('document.createTreeWalker('), 'no path in the words is linked');
 });
+
+test('on Codex\'s page Edit, Fork and Rewind sit under your message, clear of its time over it', () => {
+  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/, 'over the message on the other pages');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n\s+top: calc\(100% - 2px\);\n\}/);
+  assert.match(CSS, /\.msg\.user \{\n\s+position: relative;\n\s+margin: 18px 0 14px;/, 'in the room under the message');
+});
