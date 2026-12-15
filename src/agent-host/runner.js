@@ -23,7 +23,8 @@
  *   runner.json        { id, protocol, pid, childPid, command, startedAt, socket }
  *   out-<offset>.log   the program's standard output, byte for byte, in segments of SEGMENT bytes; <offset> is the
  *                      position of the segment's first byte in the whole output, and the newest SEGMENTS_KEPT are kept
- *   exit.json          { code, signal, size, at, stderr } once the program has exited
+ *   exit.json          { code, signal, size, at, stderr, error? } once the program has exited; `error`, when the system
+ *                      could not start it (child_process's 'error'), is { message, code, errno, syscall, path }
  *
  * The program is the leader of a process group of its own (Linux, macOS), so that stopping it stops what it started.
  *
@@ -39,7 +40,7 @@
  *   runner → err { data }                         standard error as it comes (not kept, past a short tail); what the
  *                                                 program wrote before any host followed comes first, on the first
  *                                                 follow, so that what it says as it starts reaches the host's log
- *   runner → exit { code, signal }                the program has exited, after the last `out`
+ *   runner → exit { code, signal, error? }        the program has exited, after the last `out`; `error` as in exit.json
  *   host → write { data } / end                   bytes (base64) to the program's standard input / closes it
  *   host → signal { name }                        sends a signal to the program's process group
  *   host → stop { graceMs }                       closes standard input, waits graceMs, then SIGTERM to the group, 5 s
@@ -159,12 +160,15 @@ function run(dir, specText, programEnv = process.env) {
     for (const c of conns) if (c.following) send(c, { t: 'err', data: buf.toString('base64') });
   });
   let exited = false;
+  /* Why the system could not start the program, from its 'error'; null for one that started. */
+  let startError = null;
+  const exitLine = () => ({ t: 'exit', code: exit.code, signal: exit.signal, ...(exit.error ? { error: exit.error } : {}) });
   const onExit = (code, signal) => {
     if (exited) return;
     exited = true;
-    exit = { code: code === null || code === undefined ? null : code, signal: signal || null, size, at: Date.now(), stderr: stderrTail };
+    exit = { code: code === null || code === undefined ? null : code, signal: signal || null, size, at: Date.now(), stderr: stderrTail, ...(startError ? { error: startError } : {}) };
     try { fs.writeFileSync(path.join(dir, 'exit.json'), JSON.stringify(exit), { mode: 0o600 }); } catch (_) { /* kept in memory */ }
-    for (const c of conns) if (c.following) send(c, { t: 'exit', code: exit.code, signal: exit.signal });
+    for (const c of conns) if (c.following) send(c, exitLine());
     setTimeout(() => finish(false), KEEP_MS).unref();
     leaveIfStopped();
   };
@@ -178,7 +182,11 @@ function run(dir, specText, programEnv = process.env) {
      open, so 'exit' is taken a little later when 'close' does not come. */
   child.on('close', onExit);
   child.on('exit', (code, signal) => { setTimeout(() => onExit(code, signal), 2000).unref(); });
-  child.on('error', (e) => { stderrTail = `${stderrTail}${e.message}\n`.slice(-STDERR_TAIL); onExit(null, null); });
+  child.on('error', (e) => {
+    stderrTail = `${stderrTail}${e.message}\n`.slice(-STDERR_TAIL);
+    if (!exited) startError = { message: String(e.message || e), code: e.code || null, errno: e.errno ?? null, syscall: e.syscall || null, path: e.path || null };
+    onExit(null, null);
+  });
 
   const group = (sig) => {
     if (exited || !child.pid) return;
@@ -223,7 +231,7 @@ function run(dir, specText, programEnv = process.env) {
       } finally { fs.closeSync(fd); }
     }
     c.following = true;
-    if (exit) send(c, { t: 'exit', code: exit.code, signal: exit.signal });
+    if (exit) send(c, exitLine());
   }
 
   function finish(removeDir) {

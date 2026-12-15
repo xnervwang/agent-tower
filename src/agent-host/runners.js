@@ -151,6 +151,9 @@ function wire(child, conn, { log, onGone, name }) {
   child.conn = conn;
   child.pid = conn.ready.pid || undefined;
   let expected = -1;
+  /* Set once the runner said the program exited: a program the system could not start exits with neither a code nor a
+     signal, and the runner's connection closing after that is not a second end. */
+  let ended = false;
   conn.onMessage((m) => {
     if (m.t === 'out') {
       const buf = Buffer.from(String(m.data || ''), 'base64');
@@ -163,18 +166,27 @@ function wire(child, conn, { log, onGone, name }) {
       expected = m.from;
     } else if (m.t === 'err') child.stderr.write(Buffer.from(String(m.data || ''), 'base64'));
     else if (m.t === 'exit') {
+      ended = true;
       child.exitCode = m.code === null || m.code === undefined ? null : m.code;
       child.signalCode = m.signal || null;
       onGone();
       child.stdout.end();
       child.stderr.end();
+      /* A program the system could not start has its 'error' first, as child_process gives it, so that the engine says
+         why (no such file, not executable) rather than only that it exited. */
+      if (m.error && typeof m.error === 'object') {
+        const e = m.error;
+        const err = Object.assign(new Error(String(e.message || 'the program could not be started')),
+          { code: e.code || undefined, errno: e.errno ?? undefined, syscall: e.syscall || undefined, path: e.path || undefined });
+        if (child.listenerCount('error')) child.emit('error', err); else log(`${name} could not be started: ${err.message}`);
+      }
       child.emit('exit', child.exitCode, child.signalCode);
       child.emit('close', child.exitCode, child.signalCode);
       conn.send({ t: 'release' });
     }
   });
   conn.sock.on('close', () => {
-    if (child.exitCode !== null || child.signalCode) return;
+    if (ended || child.exitCode !== null || child.signalCode) return;
     onGone();
     if (child.detached) return;
     log(`the runner of ${name} (process ${child.pid}) went away`);
