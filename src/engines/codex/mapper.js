@@ -573,7 +573,10 @@ const innerTurn = (turn) => !!(turn && turn.rootTurnId && turn.id && String(turn
  * changes Codex sent no turn/diff/updated for ends with the row a replay gives it, its paths relative to `cwd()`, the
  * conversation's folder (turn-changes.js).
  */
-function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '' } = {}) {
+/* `compactionAsked`, when given, answers once for each compaction the conversation asked Codex for, as it comes: such a
+   compaction is the user's ('manual'), and one Codex begins itself is 'auto', as Codex's panel tells the two apart. */
+function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = () => '', solicited = null, userMessage = null, shownMessage = null, cwd = () => '',
+  compactionAsked = null } = {}) {
   const tracker = native.createTracker();
   const turnChanges = createTurnChanges();
   /* The reports the sub-agents give back, and the names they go by. */
@@ -584,8 +587,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const summarized = new Set();
   const rawStreamed = new Set();
   const called = new Set();
-  /* The phase of each agent message streaming, as its started item said. */
+  /* The phase of each agent message streaming, as its started item said, and when Codex began it, which times its text. */
   const phases = new Map();
+  const began = new Map();
   /* Hook prompts already given, by item id: Codex reports one as started and again as completed. */
   const hooked = new Set();
   /* The messages of the user's this mapper gave, by item id. */
@@ -605,6 +609,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   /* Whether this turn's compaction came as a contextCompaction item, which makes thread/compacted, the older notice of
      the same compaction, a repeat. */
   let compactedItem = false;
+  /* What started each compaction item, decided as it starts. */
+  const compactions = new Map();
+  const triggerOf = () => { try { return typeof compactionAsked === 'function' && compactionAsked() === true ? 'manual' : 'auto'; } catch (_) { return 'auto'; } };
 
   const startTool = (item, at) => {
     const call = toolCallOf(item);
@@ -622,8 +629,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       /* A message of questions for the user whose text only lists them is their row alone. */
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
-        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at, ...phaseOf(item.phase) });
-        if (phase === 'completed') { streamed.delete(id); phases.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
+        if (phase === 'started' && !began.has(id)) began.set(id, at);
+        if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase) });
+        if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {
         if (phase !== 'completed') return;
@@ -643,10 +651,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         emit({ type: 'userMessage', text, at, synthetic: true, hook: true });
         return;
       }
-      case 'contextCompaction':
+      case 'contextCompaction': {
         if (phase === 'completed') compactedItem = true;
-        emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id });
+        if (!compactions.has(id)) compactions.set(id, triggerOf());
+        const trigger = compactions.get(id);
+        if (phase === 'completed') compactions.delete(id);
+        emit({ type: 'compaction', status: phase === 'started' ? 'running' : 'completed', id, trigger });
         return;
+      }
       case 'subAgentActivity':
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         return;
@@ -714,6 +726,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         turnId = '';
         streamed.clear();
         phases.clear();
+        began.clear();
         called.clear();
         hooked.clear();
         usersGiven.clear();
@@ -724,7 +737,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
-        if (p.delta) emit({ type: 'text', delta: String(p.delta), ...phaseOf(phases.get(String(p.itemId || ''))) });
+        if (p.delta) emit({ type: 'text', delta: String(p.delta), at: began.get(String(p.itemId || '')) || at, ...phaseOf(phases.get(String(p.itemId || ''))) });
         return true;
       /* The summary is the reasoning the page shows; the model's own text streams as it only while there is no summary,
          and otherwise comes with the finished item as a row of its own. */
@@ -757,7 +770,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         if (p.willRetry) emit(retryOf(p.error, at));
         return true;
       case 'thread/compacted':
-        if (!compactedItem) emit({ type: 'compaction', status: 'completed' });
+        if (!compactedItem) emit({ type: 'compaction', status: 'completed', trigger: triggerOf() });
         return true;
       default: {
         const evs = tracker.notice(method, p || {}, at);
@@ -776,9 +789,11 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
 }
 
 /*
- * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex records times
- * for an item only in newer builds; an item without one gets `at: 0`, which the page shows without a time or a
- * duration. A user message without a time of its own takes the turn's start.
+ * Builds the AgentEvents that replay a stored thread (thread/read or thread/resume with its turns). Codex's stored items
+ * carry no times (only its live item notifications do), so an item gets `at: 0`, which the page shows without a time
+ * or a duration, unless it brings one. A user message without a time of its own takes the turn's start. The model's
+ * messages of a turn without times of their own take the times the rollout wrote them at, in order, when the rollout
+ * has as many of them for the turn: otherwise none could be told from another.
  *
  * The thread's rollout (`path`) gives each turn's model and effort, named on its turnStart, and the token count of its
  * last model call, given as a usage event before its turnEnd: the line under a replayed reply then shows the context
@@ -818,8 +833,17 @@ function historyEvents(thread) {
     inner.set(key, [...(inner.get(key) || []), t]);
   }
 
+  /* The times the rollout gives the model's messages of the turn being replayed, by item. */
+  let replyAt = new Map();
+  const replyTimesOf = (own, fig) => {
+    const said = own.filter((i) => i && i.type === 'agentMessage');
+    const times = fig && Array.isArray(fig.replies) ? fig.replies : [];
+    if (!said.length || said.some((i) => ms(i.startedAtMs)) || times.length !== said.length || times.some((t) => !ms(t))) return new Map();
+    return new Map(said.map((i, k) => [i, times[k]]));
+  };
+
   function itemEvents(item, start, more) {
-    const at = ms(item.startedAtMs);
+    const at = ms(item.startedAtMs) || replyAt.get(item) || 0;
     switch (item.type) {
       case 'userMessage': {
         const u = userInputOf(item.content);
@@ -891,6 +915,7 @@ function historyEvents(thread) {
     const start = ms(turn.startedAt) ? secondsToMs(turn.startedAt) : 0;
     const fig = figures.get(String(turn.id || ''));
     const own = Array.isArray(turn.items) ? turn.items : [];
+    replyAt = replyTimesOf(own, fig);
     const nested = inner.get(String(turn.id || '')) || [];
     const nestedItems = [].concat(...nested.map((t) => (Array.isArray(t.items) ? t.items : [])));
     const unasked = own.length > 0 && !own.some((i) => i && (i.type === 'userMessage' || i.type === 'enteredReviewMode'))
