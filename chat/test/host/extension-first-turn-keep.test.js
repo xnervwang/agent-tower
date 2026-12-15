@@ -47,7 +47,9 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
+/* Polls fn until it gives a truthy value, or gives its last value after `ms`: the bound is only there to end a run that
+   hangs, as each condition is one the window reaches on its own. */
+const until = async (fn, ms = 60000) => {
   const end = Date.now() + ms;
   for (;;) {
     const v = await fn();
@@ -139,16 +141,19 @@ test('from VS Code 1.106 a page built after the last message and reply is opened
   const first = await show(t);
   const title = await firstTurn(t, first.id);
   assert.ok(title, 'the first turn ends with a title');
-  /* As after a reload: the tab's page goes, and a tab of the same resource gets a new one. */
+  /* As after a reload: the window's tab goes with its page, and the next window's tab of the same resource is resolved
+     with a new page as it comes back in front. A tab left in front without a page would be taken for one an extension
+     host that stopped left behind, and opened again (src/host/orphan-tabs.js). */
+  control.setTabs([], -1);
   first.panel.dispose();
-  await sleep(200);
+  assert.ok(await until(() => !t.api.test.snapshot(first.id)), 'the window lets go of the conversation with its page');
   const restored = await show(t, { id: first.id, uri: first.uri });
   assert.ok(await until(() => t.api.test.snapshot(first.id)), 'the conversation is open in the new page');
   t.api.test.retitleTabs(true);
-  const again = await until(() => reopenedUnder(t, restored.openedAt, title), 5000);
+  const again = await until(() => reopenedUnder(t, restored.openedAt, title));
   assert.ok(again, 'the tab is opened again under its title, which its resource then carries');
   assert.strictEqual(again.path.split('/')[1], first.id);
-  assert.ok(await until(() => control.state.closedTabs.length === 1, 5000), 'and the tab with the older name closes');
+  assert.ok(await until(() => control.state.closedTabs.length === 1), 'and the tab with the older name closes');
 });
 
 test('before VS Code 1.106 the tab is opened again under its title when the first turn ends', async () => {
@@ -157,8 +162,8 @@ test('before VS Code 1.106 the tab is opened again under its title when the firs
   control.state.closedTabs.length = 0;
   const older = await show(t);
   const title = await firstTurn(t, older.id);
-  const again = await until(() => reopenedUnder(t, older.openedAt, title), 5000);
+  const again = await until(() => reopenedUnder(t, older.openedAt, title));
   assert.ok(again, 'the tab is opened again under its title, which its resource then carries');
   assert.strictEqual(again.path.split('/')[1], older.id);
-  assert.ok(await until(() => control.state.closedTabs.length === 1, 5000), 'and the old tab closes');
+  assert.ok(await until(() => control.state.closedTabs.length === 1), 'and the old tab closes');
 });

@@ -54,7 +54,9 @@ const context = {
   workspaceState: memento(new Map()),
   extension: { packageJSON: { version: '0.0.1' } },
 };
-const until = async (fn, ms = 10000) => {
+/* Polls fn until it gives a truthy value, or gives its last value after `ms`: the bound is only there to end a run that
+   hangs, as each condition is one the conversation reaches on its own. */
+const until = async (fn, ms = 60000) => {
   const end = Date.now() + ms;
   for (;;) {
     const v = await fn();
@@ -75,18 +77,19 @@ test('a chat tab restored and not shown since comes to the front when Agent Towe
   const made = await source.runSessionAction('create', [], { where: 'tab' });
   const id = made.results[0].sessionId;
   const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(opened[opened.length - 1].uri), panel);
+  const uri = opened[opened.length - 1].uri;
+  await provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
   panel.fromPage({ type: 'ready' });
-  control.setTabs([control.chatTab(id)]);
+  control.setTabs([control.chatTab(id, uri)]);
   panelOf.set(control.groups[0].tabs[0], panel);
   await api.test.send(id, 'Reply with only the word alpha.');
-  await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  assert.ok(await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; }), 'the first reply ended');
   assert.deepStrictEqual((await source.runSessionAction('close', [id], {})).results, [{ sessionId: id, outcome: 'done' }]);
   await until(() => !api.test.snapshot(id));
   assert.strictEqual(api.test.snapshot(id), null, 'this window let go of it');
 
   /* As after a reload: its tab is back behind another, with no page, and the conversation is not open here. */
-  control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(id)], 0);
+  control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(id, uri)], 0);
   const tab = control.groups[0].tabs[1];
   opened.length = 0;
   assert.strictEqual(await source.reveal(id), true, 'Agent Tower is told the conversation is in front');
