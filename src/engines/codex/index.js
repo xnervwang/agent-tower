@@ -16,7 +16,8 @@
  * reload is, opens once the lock is free.
  *
  * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
- * app-server stops. Such a conversation is kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
+ * app-server stops, unless it moved to another channel, which writes it down to resume it there. Such a conversation is
+ * kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
  * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
  * the chat pages to start a new one in its place. It is not looked for in other processes: the
  * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway. One
@@ -43,6 +44,7 @@ const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
 const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
+const { UNSENT_NAME } = require('./first-title');
 const { catalog, shown: catalogShown } = require('./model-catalog');
 const brand = require('../../../chat/src/brand');
 
@@ -232,7 +234,8 @@ function modelInfoOf(m) {
  * reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
  * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
- * LEAVING_WAIT_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
+ * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), initTimeoutMs (how long an app-server has to answer
+ * initialize: app-server.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
  * left running, src/engines/codex/background.js).
  */
@@ -411,6 +414,7 @@ function createEngine(ctx = {}) {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
         log,
         spawn: ctx.spawn,
+        ...(Number.isFinite(ctx.initTimeoutMs) ? { initTimeoutMs: ctx.initTimeoutMs } : {}),
         onNotification: (method, p) => route(method, p, key),
         onRequest: routeRequest,
         onExit: () => {
@@ -591,15 +595,16 @@ function createEngine(ctx = {}) {
   }
 
   /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
-     app-server let it go. */
-  async function resume(s, id, { cwd = '', waitMs = 0, config = null } = {}) {
+     app-server let it go. With `raw`, Codex's own refusal is what fails once `waitMs` is over, as for a move between
+     channels, which is not one held elsewhere. */
+  async function resume(s, id, { cwd = '', waitMs = 0, config = null, raw = false } = {}) {
     const end = Date.now() + waitMs;
     for (;;) {
       try {
         return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
       } catch (e) {
         if (!isHeldError(e)) throw e;
-        if (Date.now() >= end) throw heldError(id, holderInfo(id, s));
+        if (Date.now() >= end) throw raw ? e : heldError(id, holderInfo(id, s));
         log(`thread/resume ${id}: its lock is still held, trying again`);
         await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
       }
@@ -691,25 +696,89 @@ function createEngine(ctx = {}) {
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
       commandProcesses: () => commandProcesses({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
-      /* A conversation moves between turns. This window's app-server lets it go (stopping when nothing else of its
-         channel is open), and the other channel's resumes it. Codex writes a conversation to disk with its first turn,
-         so one that has none yet cannot be resumed anywhere else. */
+      /*
+       * A conversation moves between turns. The other channel's app-server is started first, so that a program that
+       * does not start or does not answer leaves the conversation where it is. This window's app-server then lets the
+       * conversation go: it stops when nothing else of its channel is open, which lets go of the conversation within
+       * seconds, and otherwise keeps it about a minute, which a toast says. The other channel's resumes it. Codex
+       * writes a conversation to disk with its first turn or a name, and only one on disk can be resumed by another
+       * app-server, so one sent no message yet is named first (first-title.js UNSENT_NAME). One with no folder has no
+       * thread, and only its record changes. When the other channel cannot resume it, it goes on in this channel: this
+       * app-server takes it again, or, when it stopped, the next request starts one that does (conversation.js live()).
+       * The error names both channels and what stopped the move.
+       */
       moveTo: async (name, { persisted }) => {
-        if (!persisted) throw new EngineError('unsupported', 'A conversation can change channel only after its first message, which is when Codex saves it. Send a message first, or start a new conversation on the other channel.');
         const from = conv._server;
         const fromName = conv._channel;
+        const toName = pick(name).name;
+        if (toName === fromName) return from;
+        const seconds = (n) => `${n} second${n === 1 ? '' : 's'}`;
+        const notMoved = (why, cause, tail = '') => Object.assign(new Error(`Not moved to channel ${toName}: ${why}. The conversation stays on channel ${fromName}${tail}.`),
+          { engine: ID, channel: fromName, ...(cause ? { cause } : {}) });
+        /* The other channel's app-server, stopped when no conversation of that channel is open. */
+        const dropTo = (s) => {
+          if ([...open.values()].some((c) => c._channel === toName)) return;
+          const entry = servers.get(toName);
+          if (entry && entry.handle === s) servers.delete(toName);
+          Promise.resolve(s.stop()).catch(() => {});
+        };
+        let to;
+        try {
+          to = await server(name);
+        } catch (e) {
+          const m = String((e && e.message) || e || '');
+          const late = /initialize timed out after (\d+)\s*s/.exec(m);
+          throw notMoved(late ? `its Codex program did not answer within ${seconds(Number(late[1]))}` : `its Codex program did not start (${m.replace(/^codex app-server (?:did not|could not) start: /, '')})`, e);
+        }
+        if (typeof conv.sendBlocked === 'function' && conv.sendBlocked()) {
+          const kept = unsent.get(conv.id);
+          if (kept) unsent.add(conv.id, { ...kept, channel: toName });
+          log(`conversation ${conv.id}, which has no folder, moved from channel ${fromName} to ${toName}`);
+          fireSessions({ sessionId: conv.id });
+          return to;
+        }
+        if (!persisted) {
+          try {
+            await from.request('thread/name/set', { threadId: conv.id, name: UNSENT_NAME }, { timeoutMs: 10000 });
+          } catch (e) {
+            dropTo(to);
+            throw notMoved(`Codex did not keep the conversation, which has had no message yet (${(e && e.message) || e})`, e);
+          }
+        }
         await from.request('thread/unsubscribe', { threadId: conv.id }).catch(() => {});
         const others = [...open.values()].some((c) => c !== conv && c._channel === fromName);
         if (!others) {
           const entry = servers.get(fromName);
           if (entry) servers.delete(fromName);
           await from.stop();
+        } else {
+          conv._emit({ type: 'toast', level: 'info', at: Date.now(),
+            text: `Moving this conversation to channel ${toName}. Codex on channel ${fromName} lets go of it within about a minute; a message sent meanwhile goes once it has moved.` });
         }
-        const to = await server(name);
-        const [config] = await Promise.all([openConfig(to, modelIdOfConv(conv)), prepareWindow(to, conv.cwd)]);
-        await resume(to, conv.id, { waitMs: others ? MOVE_WAIT_MS : 10000, config });
+        const waitMs = others ? (Number.isFinite(ctx.moveWaitMs) ? ctx.moveWaitMs : MOVE_WAIT_MS) : 10000;
+        let config = null;
+        try {
+          [config] = await Promise.all([openConfig(to, modelIdOfConv(conv)), prepareWindow(to, conv.cwd)]);
+          await resume(to, conv.id, { waitMs, config, raw: true });
+        } catch (e) {
+          dropTo(to);
+          const held = isHeldError(e);
+          const why = held ? `Codex on channel ${fromName} did not let go of it within ${seconds(Math.round(waitMs / 1000))}` : `channel ${toName} could not open it (${(e && e.message) || e})`;
+          if (others && !from.exited) {
+            try {
+              const [back] = await Promise.all([openConfig(from, modelIdOfConv(conv)), prepareWindow(from, conv.cwd)]);
+              await resume(from, conv.id, { waitMs: 10000, config: back, raw: true });
+              loadedAgain(conv, back);
+            } catch (x) {
+              log(`conversation ${conv.id} could not be taken back on channel ${fromName}: ${(x && x.message) || x}`);
+              throw notMoved(why, e, `, but Codex there could not take it back (${(x && x.message) || x})`);
+            }
+          }
+          log(`conversation ${conv.id} not moved from channel ${fromName} to ${toName}: ${(e && e.message) || e}`);
+          throw notMoved(why, e, held ? '; try again in a minute' : '');
+        }
         loadedAgain(conv, config);
-        log(`conversation ${conv.id} moved from channel ${fromName} to ${name}`);
+        log(`conversation ${conv.id} moved from channel ${fromName} to ${toName}`);
         fireSessions({ sessionId: conv.id });
         return to;
       },
