@@ -1024,6 +1024,10 @@
  * needs). The page sends one only to an engine whose attachments() says `pdf` or `text`, at most 8 with a message,
  * each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them after the message's
  * images and before its words, in the order given, and gives each a 'document' Attachment on the userMessage.
+ * Codex's takes `text` alone, since Codex has no way to read a PDF and takes no file's content with a message: each
+ * text file is written, decoded to UTF-8, to a folder of the conversation's own and named by its path in the message's
+ * list of files, after the files the message names and before its words, as Codex's panel sends a file attached; the
+ * message's images go as their own items after its text, as ever (src/engines/codex/documents.js).
  * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string }} DocumentAttachment
  */
 

@@ -35,6 +35,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 const { startAppServer } = require('./app-server');
 const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
+const documents = require('./documents');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
 const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./mapper');
@@ -738,6 +739,9 @@ function createEngine(ctx = {}) {
       keepMemories,
       forkMade: () => madeForks.has(String(thread.id)),
       home: ctx.home || os.homedir(),
+      /* Where a message's text documents are written (documents.js): the CODEX_HOME of the conversation's app-server
+         now, else Codex's default one. */
+      codexHome: () => codexHomeOf((conv && conv._server) || s) || path.join(ctx.home || os.homedir(), '.codex'),
       /* The reader's time zone for each message's client time context, which Codex's panel gives with every message:
          ctx.codexSettings().timeZone, the zone the panel reports, else this host's own. tellTimeZone is the work plan
          plugin's own sentence about the zone (plugin.js), not this. */
@@ -1271,6 +1275,12 @@ function createEngine(ctx = {}) {
         }
       }
       unsent.drop(id);
+      /* The text documents its messages were sent with (documents.js) go with it. */
+      const docHome = codexHomeOf(s) || path.join(ctx.home || os.homedir(), '.codex');
+      for (const x of [id, ...kids.map((k) => k.id)]) {
+        await documents.drop(docHome, x).then((gone) => { if (gone.length) log(`deleted the ${gone.length === 1 ? 'document' : `${gone.length} documents`} of ${x}`); },
+          (e) => log(`could not delete the documents of ${x}: ${(e && e.message) || e}`));
+      }
       fireSessions({});
       return { children: kids.map((k) => k.id) };
     },
