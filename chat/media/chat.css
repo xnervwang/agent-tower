@@ -6626,6 +6626,17 @@ body[data-off~="userMessageEdge"] #pinned {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
+/* A message a supervisor passed on for you keeps your message's box with Claude Code Plus's purple in place of the blue
+   bar, in its pinned copy and in the queue too, whether or not this setting draws a bar on your own: the light purple
+   in a light theme and the other in any other, high contrast ones among them. */
+body .msg.user.supervisor,
+body #pinned.supervisor {
+  --own-bar: #c084fc;
+}
+body.vscode-light .msg.user.supervisor,
+body.vscode-light #pinned.supervisor {
+  --own-bar: #7c3aed;
+}
 /* A supervisor's message keeps its purple bar, as Claude Code Plus keeps it. */
 body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
@@ -6654,7 +6665,7 @@ body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
 body.vscode-high-contrast .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user .user-box {
+body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
 }
 
@@ -6865,7 +6876,7 @@ body:not([data-agent="Codex"]) #pinned {
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned {
+body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervisor) {
   border-left-width: 1px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {

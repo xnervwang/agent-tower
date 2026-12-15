@@ -255,19 +255,21 @@ async function run(t) {
       return { body: m.querySelector('.bubble').textContent, full: by ? by.textContent : '',
         source: from ? from.dataset.source : '', session: from ? from.dataset.session : '', bar: getComputedStyle(box).borderLeftColor,
         ownBar: own ? getComputedStyle(own).borderLeftColor : '', fill: getComputedStyle(box).backgroundColor, ownFill: own ? getComputedStyle(own).backgroundColor : '',
+        /* Claude Code Plus's purple for a supervisor's message: the light one in a light theme, the other in any other. */
+        purple: document.body.classList.contains('vscode-light') ? 'rgb(124, 58, 237)' : 'rgb(192, 132, 252)',
         line: document.getElementById('log').textContent.includes('Sent by the supervisor'), replies: [...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent),
         status: document.body.dataset.status };
     });
     const got = await until(async () => { const l = await look(); return l && l.status === 'idle' && l.replies.some((r) => /built/.test(r)) ? l : null; }, 30000) || await look();
     check(!!got && got.body === PASSED && !got.line && got.full === 'Relayed by OpenCode lead'
-      && /^opencode(-plus)?$/.test(got.source) && got.session === X && got.bar === got.ownBar && got.fill === got.ownFill,
-    "Docs pass draws the message as the user's own, without the first line, and the words under it name OpenCode lead and link to it by its key", got);
+      && /^opencode(-plus)?$/.test(got.source) && got.session === X && got.bar === got.purple && got.bar !== got.ownBar && got.fill === got.ownFill,
+    "Docs pass draws the message in the user's own box with the supervisor's purple bar, without the first line, and the words under it name OpenCode lead and link to it by its key", got);
     const after = await listed(Y);
     check(!!after && !!before && after.lastUserAt > before.lastUserAt && after.lastTurnByUser !== false,
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has a crown after its title. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box just like it, the same blue bar and background, holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Relayed by OpenCode lead", the name in the link colour. After it comes the reply "built". No purple bar or badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has a crown after its title. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Relayed by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 

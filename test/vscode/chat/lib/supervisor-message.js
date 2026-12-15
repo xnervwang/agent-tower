@@ -6,11 +6,13 @@
 /*
  * A supervisor's message, delivered through the source's deliverAnswer() as Agent Tower delivers one. It goes into the
  * conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under the words
- * that name the supervisor and comes once the turn is over. It is the user's message: the page draws it as the user's
- * own, with small grey words under it, "Relayed by <supervisor>", whose name opens the supervisor's conversation, and the
- * sentences the supervisor added of its own on a purple patch. Those words follow VS Code's display language unless the
- * setting names one. The light theme is checked too, then a high contrast theme, where the text keeps the theme's own
- * colour and the supervisor's sentences their purple fill, and a narrow log, where the words wrap. The supervisor here is
+ * that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in the user's
+ * own box, with Claude Code Plus's purple bar down its left edge in place of the blue one, which stays with
+ * agentTower.chat.userMessageEdge off, small grey words under it, "Relayed by <supervisor>", whose name opens the
+ * supervisor's conversation, and the sentences the supervisor added of its own on a purple patch. Those words follow VS
+ * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme, where
+ * the text keeps the theme's own colour and the supervisor's sentences their purple fill, and a narrow log, where the
+ * words wrap. The supervisor here is
  * another of this extension's conversations, so that its link can be followed in this window. A message of the user's
  * own sent during a turn is held at the end of the conversation the same way, with Remove from queue, Edit and Send now
  * on hover as on Claude Code's panel; each is pressed, and Esc drops one with its words back in the box.
@@ -26,6 +28,9 @@ const DRAFT2 = 'a second draft that stays put';
 const EN_BODY = ['The build on main is green again.', "Run the unit tests next and post the count. (the supervisor's arrangement)", 'Reply with only the word two.'];
 const QUEUED_BODY = ['Check the logs once this turn is over.', 'Reply with only the word four.'];
 const ZH_BODY = ['主干上的构建又通过了。', '先把单元测试跑一遍，再把通过的条数告诉我。（主管的安排）', '有审批我来点。'];
+/* The bar of a supervisor's message, Claude Code Plus's purple: the light one in a light theme, the other in any other. */
+const PURPLE = 'rgb(192, 132, 252)';
+const PURPLE_LIGHT = 'rgb(124, 58, 237)';
 /* Scrolls the log, and only the log, so that the latest supervisor's message sits in the middle of the part above the
    bottom bar, as the page's own scrollLogTo does: scrollIntoView would also scroll VS Code's frame around the page. */
 const centreLast = (frame) => frame.evaluate(() => {
@@ -86,15 +91,15 @@ async function run(t) {
         byFg: by ? getComputedStyle(by).color : '', byLines: by ? Math.round(by.getBoundingClientRect().height / parseFloat(getComputedStyle(by).lineHeight)) : 0,
         own: [...m.querySelectorAll('.sup-own')].map((e) => e.textContent), body: m.querySelector('.bubble').textContent,
         timeShown: !!time && time.getClientRects().length > 0,
-        bar: getComputedStyle(box).borderLeftColor, tint: getComputedStyle(box).backgroundColor,
+        bar: getComputedStyle(box).borderLeftColor, barWidth: getComputedStyle(box).borderLeftWidth, tint: getComputedStyle(box).backgroundColor,
         ownTint: own ? getComputedStyle(own).backgroundColor : '', ownPad: own ? `${getComputedStyle(own).paddingLeft} ${getComputedStyle(own).paddingRight}` : '',
         ownFg: own ? getComputedStyle(own).color : '', words: getComputedStyle(m.querySelector('.bubble')).color,
       };
     });
     const own = [...log.querySelectorAll('.msg.user:not(.supervisor):not(.queued-msg)')].map((m) => ({ at: kids.indexOf(m), text: m.querySelector('.bubble').textContent,
       timeLeft: Math.round(m.querySelector('.time').getBoundingClientRect().left), timeShown: m.querySelector('.time').getClientRects().length > 0,
-      bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor, words: getComputedStyle(m.querySelector('.bubble')).color,
-      tint: getComputedStyle(m.querySelector('.user-box')).backgroundColor }));
+      bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor, barWidth: getComputedStyle(m.querySelector('.user-box')).borderLeftWidth,
+      words: getComputedStyle(m.querySelector('.bubble')).color, tint: getComputedStyle(m.querySelector('.user-box')).backgroundColor }));
     const grey = (() => { const d = document.createElement('div'); d.style.cssText = 'color: var(--vscode-descriptionForeground); position: absolute;'; log.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })();
     /* The theme's blue, focus colour, page background and input background, as the page resolves them. */
     const probe = document.createElement('div');
@@ -111,7 +116,8 @@ async function run(t) {
       sups, own, replies, blue, pageBg, focus, inputBg, grey, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
       /* The queue, the log's last row: each message in it your message's box with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
-        edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),
+        edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
+        barWidth: getComputedStyle(c.querySelector('.user-box')).borderLeftWidth, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),
         text: (c.querySelector('.bubble') || {}).textContent || '', last: log.lastElementChild === document.getElementById('queued') })),
       line: log.textContent.includes('Sent by the supervisor'), width: log.clientWidth, light: document.body.classList.contains('vscode-light'),
       contrast: document.body.classList.contains('vscode-high-contrast'), fg: getComputedStyle(document.body).color,
@@ -148,9 +154,19 @@ async function run(t) {
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
     && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
   "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own", s1);
-  /* It is the user's message: drawn as the user's own are, with its time in front as Claude Code Plus writes it. */
-  check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.bar === mine.bar && s1.tint === mine.tint && s1.words === mine.words,
-    "it is drawn as the user's own message: the same bar, fill and words' colour, and its time", { s1, mine });
+  /* It is the user's message: drawn in the user's own box, with its time in front as Claude Code Plus writes it, and
+     Claude Code Plus's purple bar where the user's own have the blue one. */
+  check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.tint === mine.tint && s1.words === mine.words
+    && s1.bar === PURPLE && s1.barWidth === '3px' && mine.barWidth === '3px',
+  "it is drawn in the user's own box: the same fill and words' colour, its time, and a purple bar as wide as the user's blue one", { s1, mine });
+  /* With agentTower.chat.userMessageEdge off the user's own messages lose their bar; the supervisor's keeps it. */
+  await helpers.setting('agentTower.chat.userMessageEdge', false);
+  const edgeOff = await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === '0px' ? l : null; }, 5000);
+  check(!!edgeOff && edgeOff.sups[0].bar === PURPLE && edgeOff.sups[0].barWidth === '3px',
+    "with agentTower.chat.userMessageEdge off the user's own message has no bar and the supervisor's keeps its 3px purple one",
+    edgeOff ? { own: [edgeOff.own[0].bar, edgeOff.own[0].barWidth], sup: [edgeOff.sups[0].bar, edgeOff.sups[0].barWidth] } : await look(chat));
+  await helpers.setting('agentTower.chat.userMessageEdge', undefined);
+  await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === '3px' ? l : null; }, 5000);
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
@@ -176,7 +192,7 @@ async function run(t) {
     "with VS Code in English, the words read Relayed by and the supervisor's title", s1);
   await toLast(chat);
   await picture('sm1-supervisor-english-dark', { features: ['supervisor message', 'supervisor badge'],
-    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box exactly like the user's, with the same blue bar and background and its time in front of its words. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Relayed by Fleet lead", "Fleet lead" in the link colour. There is no purple bar, no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
+    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box like the user's, with the same blue background and its time in front of its words, but a purple bar down its left edge where the user's has a blue one. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Relayed by Fleet lead", "Fleet lead" in the link colour. There is no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
 
   // S4. A supervisor's message during a turn.
   await chat.fill('#input', 'Wait 6 seconds, then reply with only the word three.');
@@ -187,10 +203,11 @@ async function run(t) {
   const waiting = await until(async () => { const l = await look(chat); return l.queued.some((q) => q.sup) ? l : null; }, 5000);
   check(!!busy && !!r2 && r2.outcome === 'submitted' && !!waiting && waiting.status === 'working' && waiting.sups.length === 1
     && waiting.queued.length === 1 && waiting.queued[0].from === 'Relayed by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n')
-    && waiting.queued[0].last && waiting.queued[0].edge === 'dashed' && waiting.queued[0].state === 'Queued',
-  "during a turn a supervisor's message waits at the end of the conversation, a dashed box with Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
+    && waiting.queued[0].last && waiting.queued[0].edge === 'dashed' && waiting.queued[0].state === 'Queued'
+    && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === '3px',
+  "during a turn a supervisor's message waits at the end of the conversation, a dashed box with its purple bar and Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
-    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a blue bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Relayed by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
+    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Relayed by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
   const after2 = await until(async () => { const l = await look(chat); return l.sups.length === 2 && l.status === 'idle' && l.replies.some((r) => /four/.test(r.text)) ? l : null; }, turnMs);
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
@@ -303,7 +320,7 @@ async function run(t) {
   check(!!auto && !!en && !!zh2, `the ${KEY} setting at auto follows VS Code's display language, and english or chinese puts every one in that language`, { auto: !!auto, en: !!en, zh: !!zh2 });
   await centreLast(chat);
   await picture('sm3-supervisor-chinese-dark', { features: ['supervisor message', 'supervisor badge', 'badge language'],
-    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn as the user's own: a box with the same blue bar and background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and its time in front of its words. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
+    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn in the user's own box: the same background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and its time in front of its words, with a purple bar down its left edge where theirs have a blue one. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
 
   // S6. The supervisor's name opens its conversation.
   await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
@@ -319,22 +336,23 @@ async function run(t) {
   check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.inputBg, 0.12))),
     "in the light theme the user's own messages have the focus colour for their bar and a fill of 12% of the theme's blue over the input background",
     light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.inputBg, 0.12) });
-  check(!!light && light.sups.every((s) => s.bar === light.focus && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
-    'in the light theme it keeps the user\'s own bar and fill, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
+  check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === '3px' && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
+    'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
   await centreLast(chat);
   await picture('sm4-supervisor-chinese-light', { features: ['supervisor message', 'light theme'],
-    expect: 'The light theme: the supervisor\'s message has the same blue bar and pale blue background as the user\'s own messages, plainly bluer than the page. The sentence ending "（主管的安排）" sits on a pale purple patch in dark purple. Under the box, small and grey, "经 构建主管 转达" with the name in the link colour. Every word reads clearly.' });
+    expect: 'The light theme: the supervisor\'s message has the same pale blue background as the user\'s own messages, plainly bluer than the page, with a purple bar down its left edge where theirs have a blue one. The sentence ending "（主管的安排）" sits on a pale purple patch in dark purple. Under the box, small and grey, "经 构建主管 转达" with the name in the link colour. Every word reads clearly.' });
   await theme(CONTRAST);
   const hc = await until(async () => { const l = await look(chat); return l.contrast && !l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!hc && hc.own.every((o) => o.tint === hc.pageBg && o.bar === hc.focus),
     "in a high contrast theme the user's own messages have the theme's focus colour for their bar and no fill", hc && { own: hc.own.map((o) => [o.bar, o.tint]), page: hc.pageBg, focus: hc.focus });
-  check(!!hc && hc.sups.every((s) => s.bar === hc.focus && s.tint === hc.pageBg),
-    "in a high contrast theme it is drawn as the user's own, the focus colour for its bar and no fill", hc && { focus: hc.focus, sups: hc.sups.map((s) => [s.bar, s.tint]) });
+  check(!!hc && hc.sups.every((s) => s.bar === PURPLE && s.barWidth === '3px' && s.tint === hc.pageBg),
+    "in a high contrast theme it is drawn in the user's own frame with no fill, its bar the purple of a dark theme as Claude Code Plus draws it there",
+    hc && { focus: hc.focus, sups: hc.sups.map((s) => [s.bar, s.barWidth, s.tint]) });
   /* Claude Code Plus highlights them there with a purple fill and pale purple words, as in a dark theme. */
   check(!!hc && hc.sups.some((s) => s.own.length) && hc.sups.every((s) => !s.own.length || (s.ownTint === 'rgba(192, 132, 252, 0.24)' && s.ownFg === 'rgb(233, 213, 255)' && s.ownPad === '4px 4px')),
     "in a high contrast theme the supervisor's sentence has a purple fill and pale purple words, padded as in the other themes", hc && hc.sups.map((s) => [s.own.length, s.ownTint, s.ownFg, s.ownPad]));
   await picture('sm4b-supervisor-high-contrast', { features: ['supervisor message', 'high contrast theme'],
-    expect: 'The high contrast theme on black: the supervisor\'s messages are framed as the user\'s own, in the theme\'s focus colour with no fill, their lines in the theme\'s own bright text colour, and the sentence ending "（主管的安排）" sits on a purple patch in pale purple, with no dashed line under it. The words under each box are readable, the name in the theme\'s link colour. Everything reads clearly.' });
+    expect: 'The high contrast theme on black: the supervisor\'s messages are framed as the user\'s own with no fill, but with a purple bar down the left edge where the user\'s own have the theme\'s focus colour, their lines in the theme\'s own bright text colour, and the sentence ending "（主管的安排）" sits on a purple patch in pale purple, with no dashed line under it. The words under each box are readable, the name in the theme\'s link colour. Everything reads clearly.' });
   await theme(DARK);
   await sleep(1000);
 
@@ -349,7 +367,7 @@ async function run(t) {
   if (chat) {
     await centreLast(chat);
     await picture('sm5-supervisor-narrow-dark', { features: ['supervisor message', 'narrow log'],
-      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "经 构建主管 转达", the latest in the middle of the log. Nothing is squeezed into a sliver.' });
+      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own with a purple bar down its left edge, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "经 构建主管 转达", the latest in the middle of the log. Nothing is squeezed into a sliver.' });
     await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
     const opened2 = await until(async () => ((await inFront()) === lead.id ? true : null), 15000);
     check(!!opened2, "in a narrow log a click on the supervisor's name opens its conversation", { front: await inFront() });
