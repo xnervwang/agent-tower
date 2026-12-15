@@ -416,9 +416,6 @@ function connectHost(options = {}) {
       get waitingTool() { return String(p.snap.waitingTool || ''); },
       get waitingKind() { return String(p.snap.waitingKind || ''); },
       get waitingInput() { return String(p.snap.waitingInput || ''); },
-      /* As the engine's conversation has it: whether its engine gives the userMessage of a message that begins a turn
-         again as the program takes it (src/delivery-receipt.js). */
-      get takenSignal() { return p.snap.takenSignal === true; },
       /* As the engine's conversation has it; undefined where it has none. */
       get turnRunning() { return typeof p.snap.turnRunning === 'boolean' ? p.snap.turnRunning : undefined; },
       get takenSignal() { return p.snap.takenSignal === true; },

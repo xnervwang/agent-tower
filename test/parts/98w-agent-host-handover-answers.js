@@ -9,8 +9,8 @@
  * and OpenCode's engines do) and does not tell the window they closed. Three hosts in turn on one set of folders, in
  * this process, and one window through remote.js:
  *
- *   - the window's view of the conversation says, as the engine's does, that its engine gives the userMessage of a
- *     message that begins a turn again as the program takes it (takenSignal);
+ *   - the window's view of the conversation says, as the engine's does, that its engine says when its program takes a
+ *     message that begins a turn (takenSignal);
  *   - a message the conversation took and holds, whose send() the engine ends only once suspend() has returned: the
  *     host's answer reaches the window before the host closes its connection, so the window counts it as sent with no
  *     next host to ask;
@@ -39,13 +39,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const base = tmp('handover-answers');
   const d = dirs(base);
   const fake = createFakeEngine();
+  /* Its conversations have takenSignal, as Claude Code's have. */
+  fake.engine.takenSignal = true;
   /* A message of this text is held, as a program that runs a turn holds one sent meanwhile: the conversation gives it
      held, and its send() ends with nothing once the engine is suspended, on the pass after suspend() returned. */
   const HELD = 'hold this one';
   const held = [];
   const models = [];
   const wrapped = new Map();
-  /* The fake engine's conversation, with that message, a setModel() that says what it was given, and takenSignal. */
+  /* The fake engine's conversation, with that message and a setModel() that says what it was given. */
   const wrap = (conv) => {
     if (wrapped.has(conv)) return wrapped.get(conv);
     const w = Object.create(conv);
@@ -57,7 +59,6 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       return new Promise((resolve) => { held.push(resolve); });
     };
     w.setModel = async (model) => { models.push(model); };
-    w.takenSignal = true;
     wrapped.set(conv, w);
     return w;
   };

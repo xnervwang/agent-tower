@@ -324,8 +324,6 @@ function createHost(deps) {
       /* Whether it answers side questions (sideQuestion()) and can pause its prompt suggestions (pauseSuggestions()). */
       ...(typeof c.sideQuestion === 'function' ? { asksAside: true } : {}),
       ...(typeof c.pauseSuggestions === 'function' ? { suggests: true } : {}),
-      /* Whether its engine gives the userMessage of a message that begins a turn again as the program takes it. */
-      ...(c.takenSignal === true ? { takenSignal: true } : {}),
       /* Whether it can take a queued message back or send it at once, and what its program lets it do now. */
       ...(typeof c.takeBack === 'function' ? { takesBack: true, queueActions: read(() => (typeof c.queueActions === 'function' ? c.queueActions() : null), null) } : {}),
     };
