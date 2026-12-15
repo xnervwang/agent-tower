@@ -794,7 +794,9 @@ function connectHost(options = {}) {
         if (e) owner.set(id, e);
         return e === eid;
       },
-      listSessions: async (opts) => own(await backend.listSessions(opts)),
+      /* `opts.engines`, when given, names the engines whose rows the caller wants: the others' views do not ask the
+         host, which passes it on to its engines (an engine named in none may answer without starting its program). */
+      listSessions: async (opts) => (opts && Array.isArray(opts.engines) && !opts.engines.includes(eid) ? [] : own(await backend.listSessions(opts))),
       onDidChangeSessions: backend.onDidChangeSessions,
       createSession: (cwd, opts = {}) => backend.createSession(cwd, { ...opts, engine: eid }),
       session: backend.session,

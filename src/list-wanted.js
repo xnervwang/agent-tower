@@ -1,0 +1,36 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A listing of the conversations may name the engines whose rows it wants (listSessions opts.engines, as a source of
+ * the session list asks for its own engine's). wanted(router) has each engine of `router` (src/engines/index.js
+ * createBackend) answer such a listing that does not name it with no rows, without asking it, and ask a named one
+ * without the field: an engine that starts its program to list (OpenCode's acp, Codex's app-server) then starts it
+ * only for a listing of its own conversations, and one that shares listings asked with the same options shares them
+ * as before. A listing that names no engines reaches every engine as it is. Returns `router`.
+ */
+const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+const MARK = Symbol('listWanted');
+
+function wanted(router, ids = ENGINES) {
+  if (!router || typeof router.engine !== 'function') return router;
+  for (const id of ids) {
+    let e = null;
+    try { e = router.engine(id); } catch (_) { e = null; }
+    if (!e || typeof e.listSessions !== 'function' || e.listSessions[MARK]) continue;
+    const list = e.listSessions;
+    const only = function listSessions(opts, ...more) {
+      if (!opts || typeof opts !== 'object' || !Array.isArray(opts.engines)) return list.call(this, opts, ...more);
+      if (!opts.engines.includes(id)) return Promise.resolve([]);
+      const { engines, ...rest } = opts;
+      return list.call(this, rest, ...more);
+    };
+    only[MARK] = true;
+    try { e.listSessions = only; } catch (_) { /* a frozen engine lists every time */ }
+  }
+  return router;
+}
+
+module.exports = { wanted, ENGINES };

@@ -98,9 +98,10 @@ function main(argv = process.argv.slice(2)) {
     installed,
     log,
     runners,
+    /* A window's list of one engine's conversations names that engine (list-wanted.js): the others start nothing for it. */
     makeBackend: () => {
       const { createBackend } = require('../engines');
-      return createBackend({ engines: contexts.contexts(), log });
+      return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
     },
     onConfigure: (params) => { contexts.update(params); },
     currentEnv: () => contexts.lastEnv(),
