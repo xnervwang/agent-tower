@@ -7950,6 +7950,11 @@
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     /* A section's commands come last, so that no command of the page's own list follows its heading. */
+    /* The other names the host gives a command of its (`aliases`) match in the / list too. */
+    for (const c of list) {
+      const from = hostCommands.find((h) => h.name === c.name && Array.isArray(h.aliases));
+      if (from && !c.aliases) c.aliases = from.aliases.filter((a) => typeof a === 'string');
+    }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   const slashCommands = (query) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null });

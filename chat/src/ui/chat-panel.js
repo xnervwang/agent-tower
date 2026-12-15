@@ -24,7 +24,7 @@
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
- *   pageCommands  () => [{ name, description, icon }]: slash commands the host runs for this tab, listed in the page's
+ *   pageCommands  () => [{ name, description, icon, aliases? }]: slash commands the host runs for this tab, listed in the page's
  *              slash menu above the agent's own ('commands' { page }); picking one sends 'pageCommand' { name } to
  *              runPageCommand(name). One with `args: true` takes the words typed after it, sent as 'pageCommand'
  *              { name, text } to runPageCommand(name, text)
@@ -1633,7 +1633,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
     page = (Array.isArray(page) ? page : []).filter((c) => c && typeof c.name === 'string' && c.name)
-      .map((c) => ({ name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}) }));
+      .map((c) => {
+        /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
+        const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
+        return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
+          ...(aliases.length ? { aliases } : {}) };
+      });
     this.post({ type: 'commands', commands: Array.isArray(this.commands) ? this.commands : [], page });
   }
 
