@@ -65,9 +65,10 @@
  * conversation whose history Codex cannot read gives a `historyFailed` event before history() or reload() rejects, for
  * the page's Couldn't load messages.
  *
- * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
- * the user's next message, which may come long after the turn: from the turn's end until then the conversation waits
- * for a question with no turn running. Each turnEnd in that time carries `waitingFor: 'question'`, also that of a turn
+ * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered into
+ * the turn that asked while it runs, from Codex's card (answerQuestions), and once it has ended by the user's next
+ * message, which may come long after the turn: from the turn's end until then the conversation waits for a question
+ * with no turn running; while the turn runs it is not waiting. Each turnEnd in that time carries `waitingFor: 'question'`, also that of a turn
  * Codex or this extension starts without a message of the user's, such as a goal's next turn or a notice; `status` is
  * 'waiting' and `waitingKind` 'question', and `turnRunning` says that no turn runs, so that nothing needs Codex to stay
  * up for it. A message of the user's ends the wait, sent here or in another client, as does reading the conversation
@@ -333,19 +334,25 @@ function markNotices(events) {
 }
 
 /*
- * A replay's questions in a reply (see the head of this file): each turnEnd from questions until the user's next
- * message carries waitingFor 'question', a synthetic message (a notice, a hook's prompt) answering nothing. `open` says
- * whether the last ones still wait.
+ * A replay's questions in a reply (see the head of this file): from the turnEnd of the turn that asked until the user's
+ * next message each turnEnd carries waitingFor 'question', a synthetic message (a notice, a hook's prompt) answering
+ * nothing. `open` says whether the last ones still wait; `asked`, whether the replay ends inside a turn still in
+ * progress (no turnEnd after them) that asked them and that no message of the user's has answered since, which do not
+ * wait yet: they are answered into that turn.
  */
 function markAsks(events) {
+  let asked = false;
   let open = false;
   const out = events.map((ev) => {
-    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) open = true;
-    else if (ev.type === 'userMessage' && !ev.synthetic) open = false;
-    else if (ev.type === 'turnEnd' && open) return { ...ev, waitingFor: 'question' };
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asked = true;
+    else if (ev.type === 'userMessage' && !ev.synthetic) { asked = false; open = false; }
+    else if (ev.type === 'turnEnd') {
+      if (asked) { open = true; asked = false; }
+      if (open) return { ...ev, waitingFor: 'question' };
+    }
     return ev;
   });
-  return { events: out, open };
+  return { events: out, open, asked };
 }
 
 /*
@@ -440,9 +447,11 @@ function createConversation(opts) {
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || wordsOf(requestOf(review.previewTitle(thread.preview))).trim() || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
-     questions Codex left in a reply (asksOpen). */
+     questions Codex left in a reply (asksOpen). `asksAsked` holds questions of the turn under way that no message of
+     the user's has answered: they wait from that turn's end. */
   let turnStatus = 'idle';
   let asksOpen = false;
+  let asksAsked = false;
   let waitingTool = '';
   let waitingKind = '';
   let lastUserAt = 0;
@@ -500,7 +509,7 @@ function createConversation(opts) {
     ? { ...ev, error: { ...ev.error, message: String(opts.usageLimitText() || ev.error.message) } } : ev);
   const replayOf = (t) => {
     const r = markAsks(markNotices(historyEvents(t).map(wordLimit).map((ev) => turnFigures.filled(id, ev))));
-    if (!turnId && !starting) asksOpen = r.open;
+    if (!turnId && !starting) { asksOpen = r.open; asksAsked = r.asked; }
     /* A turn read back that failed in a way Codex's panel resumes says so as it did when it ended, and the last one
        says whether the conversation can be resumed. */
     const turns = t && Array.isArray(t.turns) ? t.turns : [];
@@ -670,7 +679,7 @@ function createConversation(opts) {
       }
     }
     if (ev.type === 'title') title = ev.title;
-    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asksOpen = true;
+    if (ev.type === 'other' && ev.kind === 'agentMessage' && ev.detail && Array.isArray(ev.detail.questions) && ev.detail.questions.length) asksAsked = true;
     if (ev.type === 'usage' && ev.contextWindow && typeof opts.windowFrom === 'function') {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
@@ -680,6 +689,7 @@ function createConversation(opts) {
       ev = wordLimit(ev);
       turnFigures.keep(id, ev);
       if (ev.turnId) endTurnId(ev.turnId);
+      if (asksAsked) { asksOpen = true; asksAsked = false; }
       if (asksOpen) ev = { ...ev, waitingFor: 'question' };
       resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
       completed = null;
@@ -706,7 +716,7 @@ function createConversation(opts) {
     emit(ev);
   }, { now, modelId: () => (model ? `codex/${model}` : ''), effort: () => effort, solicited, cwd: () => String(thread.cwd || ''), compactionAsked,
     /* A message of the user's answers the questions, but the text of a notice is not one. */
-    userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) asksOpen = false; },
+    userMessage: (text) => { if (!String(text || '').startsWith(NOTICE_HEAD)) { asksOpen = false; asksAsked = false; } },
     /* Every message this conversation sends carries a clientUserMessageId, and one Codex reports with a clientId is
        given by queuedStarted when this conversation did not give it already; the mapper gives the others. */
     shownMessage: (item) => !!(item && item.clientId) });
@@ -1287,6 +1297,7 @@ function createConversation(opts) {
     /* What started the turn, given by the caller (a TODO's CodeLens gives implement_todo): only on a turn it starts. */
     const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
     asksOpen = false;
+    asksAsked = false;
     /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes. */
     nudgeOpen = false;
     lastUserAt = now();
