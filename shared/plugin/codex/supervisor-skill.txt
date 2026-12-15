@@ -308,7 +308,7 @@ To link a conversation's name for the user, use the session id for a Claude Code
 the user". For a conversation of another agent, set `source` to the part of the key before the colon and use the
 session id after it:
 
-`[name](vscode://xnervwang.claude-code-plus/open?source=<source id>&session=<session id>)`
+`[name](vscode://xnervwang.agent-tower/open?source=<source id>&session=<session id>)`
 
 === notices-peek
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
@@ -431,7 +431,7 @@ around it.
 
 === link
 - Make a conversation's name a link, so the user can go to it in one click, also in another window:
-  `[name](vscode://xnervwang.claude-code-plus/open?session=<session id>)`.
+  `[name](vscode://xnervwang.agent-tower/open?session=<session id>)`.
 
 === hand-over-note
 Claude Code Plus sends the note with a first line naming you and the new lead, and from then on you observe the
