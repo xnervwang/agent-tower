@@ -222,6 +222,8 @@ function createHost(deps) {
   let server = null;
   let closing = null;
   let hostTimer = null;
+  /* Stops hearing that a runner is gone (runners.onGone). */
+  let runnersOff = null;
   let gen = 0;
   let metaJson = '';
   let lockTaken = false;
@@ -1134,6 +1136,9 @@ function createHost(deps) {
       }
     }, CHECK_MS);
     if (typeof checkTimer.unref === 'function') checkTimer.unref();
+    /* A program that ends after the last window has gone, as an engine stops one nothing uses, leaves the host with no
+       runner and no window: that starts its wait to exit as a window leaving does. */
+    if (runners && typeof runners.onGone === 'function' && !runnersOff) runnersOff = runners.onGone(() => reviewHost());
     for (const m of deps.modules || []) { try { const s = m(moduleApi()); if (s && typeof s.dispose === 'function') moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); } }
     reviewHost();
     return { listening: true };
@@ -1191,6 +1196,7 @@ function createHost(deps) {
     if (closing) return closing;
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+      if (runnersOff) { runnersOff(); runnersOff = null; }
       /* Handing over, the requests being answered get their answers first (new ones are refused as stopping, and their
          windows send them to the next host); for at most HANDOVER_WAIT_MS. */
       if (handingOver) { const until = now() + HANDOVER_WAIT_MS; while (inflight > 0 && now() < until) await new Promise((r) => setTimeout(r, 50)); }
