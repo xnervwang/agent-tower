@@ -25,6 +25,15 @@ test('a long word, a turn\'s figures and the placeholder do not make the narrow 
   assert.match(CSS, /\n#input \{\n\s*overflow-x: hidden;\n\}/);
 });
 
+test("a Claude Code or OpenCode page draws the box's placeholder on one line with an ellipsis, as Claude Code's panel does", () => {
+  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{\n\s*const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);/, 'not on a Codex page');
+  assert.match(PAGE, /new MutationObserver\(hintNow\)\.observe\(input, \{ attributes: true, attributeFilter: \['placeholder'\] \}\);/, 'it follows the textarea\'s placeholder');
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #input::placeholder \{\n\s*color: transparent;/, "the textarea's own, cut mid-letter in a narrow box, unseen");
+  const hint = CSS.slice(CSS.indexOf('body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {'));
+  assert.match(hint.slice(0, hint.indexOf('}')), /top: 10px;\n\s*left: 14px;\n\s*right: 14px;[\s\S]*white-space: nowrap;\n\s*text-overflow: ellipsis;/, 'where the text starts, one line, an ellipsis');
+});
+
 test('the button back to the end is in the log\'s right margin, above the bottom bar', () => {
   const b = rule('#toBottom');
   assert.match(b, /position: fixed;/);

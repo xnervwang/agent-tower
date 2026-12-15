@@ -3660,6 +3660,29 @@ body.vscode-high-contrast .input-marks .mention {
 #input {
   overflow-x: hidden;
 }
+/* A Claude Code or OpenCode page's placeholder, drawn by the page over the empty box (chat.js input-hint) on one line
+   with an ellipsis, as Claude Code's panel draws its own; the textarea's own is unseen. */
+body:not([data-agent="Codex"]) #input::placeholder {
+  color: transparent;
+}
+.input-hint {
+  display: none;
+}
+body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
+  display: block;
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  right: 14px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  color: var(--vscode-input-placeholderForeground);
+  pointer-events: none;
+}
 #tools {
   display: flex;
   flex-wrap: wrap;

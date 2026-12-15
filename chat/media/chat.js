@@ -10275,6 +10275,17 @@
   inputMarks.setAttribute('aria-hidden', 'true');
   input.replaceWith(inputWrap);
   inputWrap.append(inputMarks, input);
+  /* A Claude Code or OpenCode page draws the box's placeholder itself, on one line cut with an ellipsis, as Claude
+     Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
+     textarea's placeholder, which stays for the screen reader. */
+  if (AGENT !== 'Codex') {
+    const inputHint = el('div', 'input-hint');
+    inputHint.setAttribute('aria-hidden', 'true');
+    inputWrap.append(inputHint);
+    const hintNow = () => { if (inputHint.textContent !== input.placeholder) inputHint.textContent = input.placeholder; };
+    hintNow();
+    new MutationObserver(hintNow).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+  }
   let marksKey = '';
   function paintMarks() {
     const text = input.value;
