@@ -88,6 +88,18 @@ function misreadNote(refused) {
   return `${list.length} paths were not added to the message box. Some paths can\u2019t be @-mentioned, such as one with # or a double quote in it. Describe the file or folder in your message instead.`;
 }
 
+/*
+ * The words before a notebook's reference that say which part of it Insert @-Mention means, as Claude Code's does:
+ * "cell 2 of", "cell 2, line 4 of" or "cell 2, lines 1 to 3 of" for cell `index` (0-based) with a selection `lines`
+ * ({ startLine, endLine }, 1-based) of its `lineCount` lines; '' with no selection.
+ */
+function cellWords(index, lines, lineCount) {
+  if (!lines || !(lines.startLine > 0)) return '';
+  const from = lines.startLine, to = Math.max(from, lines.endLine || from);
+  const span = from === 1 && to === lineCount ? '' : from === to ? `, line ${from}` : `, lines ${from} to ${to}`;
+  return `cell ${index + 1}${span} of`;
+}
+
 /* 1-based lines of a selection; one that ends at the start of a line does not take that line (as selection.js). */
 function linesOf(sel) {
   const start = sel.start.line + 1;
@@ -129,4 +141,4 @@ function fixDraft(ref, diagnostics) {
   return `Fix ${list.length === 1 ? 'this problem' : 'these problems'} in ${ref.token}:\n${lines.join('\n')}`;
 }
 
-module.exports = { refFor, relOf, refsOfFiles, misreadByClaude, misreadNote, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };
+module.exports = { refFor, relOf, refsOfFiles, misreadByClaude, misreadNote, cellWords, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };

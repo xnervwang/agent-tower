@@ -2198,10 +2198,25 @@ function start(context, log, gate, channel, core) {
       else await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
       return true;
     }),
+    /* A notebook cell's editor names its notebook, with the cell and the lines selected in it before the reference, and
+       a file's version that Source Control opens names the file, as Claude Code's command does. */
     vscode.commands.registerCommand(`${brand.prefix}.insertAtMention`, () => {
       const ed = vscode.window.activeTextEditor;
-      if (!ed || !ed.document || ed.document.uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
-      const ref = refOf(ed.document.uri.fsPath, ed);
+      const uri = ed && ed.document && ed.document.uri;
+      if (uri && uri.scheme === 'vscode-notebook-cell') {
+        const cell = (vscode.workspace.notebookDocuments || []).flatMap((d) => d.getCells()).find((c) => c.document === ed.document);
+        if (!cell || cell.notebook.uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
+        const ref = mentions.refFor(cell.notebook.uri.fsPath, { folders: folderPaths() });
+        if (!ref) return false;
+        const words = ed.selection && !ed.selection.isEmpty ? mentions.cellWords(cell.index, mentions.linesOf(ed.selection), ed.document.lineCount) : '';
+        return toFrontChat((c) => c.compose(words ? { refs: [ref], draft: `${words} ${ref.token}` } : { refs: [ref] }));
+      }
+      if (uri && uri.scheme === 'git' && uri.fsPath) {
+        const ref = mentions.refFor(uri.fsPath, { folders: folderPaths(), ...(ed.selection && !ed.selection.isEmpty ? mentions.linesOf(ed.selection) : {}) });
+        return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
+      }
+      if (!uri || uri.scheme !== 'file') { tell('Open a file in the editor first.'); return false; }
+      const ref = refOf(uri.fsPath, ed);
       return ref ? toFrontChat((c) => c.compose({ refs: [ref] })) : false;
     }),
     /* Called from an editor's context menu with that editor's file and selection, or from the Explorer's with the
