@@ -6348,8 +6348,11 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
   cursor: default;
   pointer-events: none;
 }
-#log .sys-line .time {
+#log .sys-line .time, #log .sys-line .elapsed {
   margin-right: 6px;
+}
+#log .sys-line .time:has(+ .elapsed) {
+  margin-right: 0;
 }
 #log .sys-line .task-kind, #log .sys-line .task-name {
   color: inherit;

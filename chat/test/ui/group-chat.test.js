@@ -127,6 +127,7 @@ test('a Claude Code conversation: SendMessage\'s message, a subagent\'s report a
   assert.deepEqual(items.find((i) => i.sender && i.sender.kind === 'job').sender, { kind: 'job', sourceId: '', sessionId: '', title: 'Nightly soak', job: 'a1b2c3d4' });
   const rest = items.find((i) => i.system && i.kind === 'aside');
   assert.equal(rest.raw, bg, 'the notice also tells of a session waiting, and opens to all of it');
+  assert.equal(rest.text, '"Deploy check" (e5f6a7b8) is waiting for an answer: a permission for Bash', 'its line says what else it tells of');
   assert.equal(items.find((i) => i.sender && i.sender.sessionId === PEER_CC).sender.nameOnly, true, 'SendMessage\'s sender, named in the list by its session');
   /* A transcript the engine replays without its marks (an older one) brings the envelope and the task's end as text, and
      its turns name nothing that began them. */
@@ -140,9 +141,9 @@ test('only a notice that tells of nothing but a session\'s result is left out as
   const only = claudeNotices.noticeText([{ type: 'session', kind: 'done', job: 'a1b2c3d4', name: 'Nightly soak', result: 'All passed.', endedAt: 0, goneAt: 1 }]);
   const s = live('claude', [{ type: 'userMessage', text: only, synthetic: true, at: 1 }, { type: 'turnStart', turnId: 'r1', at: 1, unsolicited: true }]);
   assert.deepEqual(rows(s), ['job Nightly soak: All passed.']);
-  assert.deepEqual(vm.jobResults(only), { jobs: [{ job: 'a1b2c3d4', title: 'Nightly soak', result: 'All passed.' }], other: false });
+  assert.deepEqual(vm.jobResults(only), { jobs: [{ job: 'a1b2c3d4', title: 'Nightly soak', result: 'All passed.' }], other: false, rest: [] });
   const failed = claudeNotices.noticeText([{ type: 'session', kind: 'failed', job: 'a1b2c3d4', name: 'Nightly soak', result: 'Out of memory.', endedAt: 0, goneAt: 1 }]);
-  assert.deepEqual(vm.jobResults(failed), { jobs: [], other: true }, 'a session that failed is news, not a result');
+  assert.deepEqual(vm.jobResults(failed), { jobs: [], other: true, rest: ['"Nightly soak" (a1b2c3d4) failed: Out of memory.'] }, 'a session that failed is news, not a result');
 });
 
 test('the page names each sender, says what it is to the conversation and what a click on its name does', () => {

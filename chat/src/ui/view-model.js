@@ -341,18 +341,18 @@ function handoffOf(text) {
 
 /* What the `claude --bg` sessions a conversation started handed back, in the notice Agent Tower sends it of them
    (src/engines/claude/notices.js sessionLine): `jobs`, [{ job, title, result }] for each that finished with a result,
-   and `other`, whether the notice tells of anything more (a session that failed, stopped or waits, a command that
-   ended). */
+   `other`, whether the notice tells of anything more (a session that failed, stopped or waits, a command that ended),
+   and `rest`, the words of those other news lines. */
 const JOB_RESULT = /^- (?:"(.*?)" )?\(([^)\s]+)\) finished(?: at [^\n]*?)?\. Its result: (.+)$/;
 function jobResults(text) {
   const jobs = [];
-  let other = false;
+  const rest = [];
   for (const line of String(text || '').split('\n')) {
     const m = JOB_RESULT.exec(line);
     if (m && m[3].trim()) jobs.push({ job: m[2], title: nameOf(m[1]) || m[2], result: m[3].trim() });
-    else if (/^- /.test(line)) other = true;
+    else if (/^- /.test(line)) rest.push(line.slice(2).trim());
   }
-  return { jobs, other };
+  return { jobs, other: rest.length > 0, rest };
 }
 
 /* ---------- formatting, shared with the tests ---------- */
@@ -1391,11 +1391,13 @@ function asideOf(ev) {
 
 /* A notice Agent Tower sent the agent (NOTICE_HEAD): what a `claude --bg` session handed back is a message of that
    session's (a user item whose `sender` has `kind` 'job', its title and its id), and the notice is a line the page
-   draws as the program's (`system`, with the notice as `raw`) when it tells of more than that. */
+   draws as the program's (`system`, with the notice as `raw`) when it tells of more than that, its line then saying
+   what else it tells of. */
 function agentTowerNotice(s, text, at) {
-  const { jobs, other } = jobResults(text);
+  const { jobs, other, rest } = jobResults(text);
   for (const j of jobs) s = addSpeech(s, { kind: 'job', sourceId: '', sessionId: '', title: j.title, job: j.job }, clip(j.result), at);
-  if (other || !jobs.length) s = addAside(s, { label: 'Agent Tower notice', text: clip(text.slice(NOTICE_HEAD.length).trim()), system: true, raw: clip(text) }, at);
+  const words = jobs.length && other ? rest.join('\n') : text.slice(NOTICE_HEAD.length).trim();
+  if (other || !jobs.length) s = addAside(s, { label: 'Agent Tower notice', text: clip(words), system: true, raw: clip(text) }, at);
   return s;
 }
 
