@@ -20,9 +20,10 @@ module.exports = async ({ eq, root }) => {
 
   {
     const said = props['agentTower.chat.codex.detachedEndNotices'].markdownDescription;
-    const engine = fs.readFileSync(path.join(root, 'src', 'engines', 'codex', 'background.js'), 'utf8');
-    eq([/codex exec/.test(said), /found\.detached\.map/.test(engine), /found\.codexExec\.map\(\(e\) => \[`\$\{e\.pid\}/.test(engine)], [false, true, false],
-      'the detached-command notice names only what the engine tells of: a detached command ends in a notice, a codex exec does not');
+    eq([/codex exec/.test(said), /claude --bg` session it started finishes, fails, stops, dies or waits for an answer/.test(said), /waits up to a day/.test(said)],
+      [false, true, true], 'the notice setting names what the engine tells of: a detached command and a claude --bg session, not a codex exec, kept a day for a closed conversation');
+    const row = rowOf(doc('token-costs.md'), '| Detached-command notices (Codex conversations) |');
+    eq(/claude --bg/.test(row), true, 'and so does the token chapter\'s row');
     eq([/open in this window/.test(said), /#agentTower\.chat\.runInBackground#/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)],
       [false, true, true], 'it tells the conversations Agent Tower has open, in a window or in the background process, and only in Custom');
   }
