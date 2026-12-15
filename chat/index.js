@@ -1758,7 +1758,8 @@ function start(context, log, gate, channel, core) {
     if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
   }));
 
-  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '' } = {}) {
+  async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
+    threadSource = '' } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar. */
     const model = pickedModel || named();
@@ -1772,6 +1773,9 @@ function start(context, log, gate, channel, core) {
     /* Codex records which conversations it started as temporary (src/engines/codex/temporary.js); the other engines
        ignore it. */
     if (temp) opts.temporary = true;
+    /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
+       Implement with Codex; the other engines ignore it. */
+    if (threadSource) opts.threadSource = String(threadSource);
     if (engine === 'codex') await beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
