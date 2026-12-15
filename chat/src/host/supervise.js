@@ -50,6 +50,8 @@ const KINDS = Object.freeze({
   draft: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined, row: undefined }) }),
   /* `ids`: the conversations named, each as the script reads its key, joined with single spaces. */
   archive: Object.freeze({ tool: 'steward-relay.py', text: false, fields: Object.freeze({ ids: undefined }) }),
+  /* `to`: the conversation they are moved to; `ids` as for archive; `text` the reason of a move with `auto`. */
+  transfer: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined, ids: undefined, auto: false }) }),
 });
 /* Codex reports an MCP tool's call as <server>_<tool>. */
 const CODEX_SERVER = 'work_plan';

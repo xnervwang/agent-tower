@@ -8,7 +8,7 @@
  * session table and stand-ins for what a window does: a supervisor's request confirmed by its own source and carried
  * out, signed with the line that names the supervisor, once per call; refused when the source does not confirm it, when
  * another supervisor leads, and for a list change the user did not ask for; a take-over asked, agreed and handed over; a
- * close, a handoff and a move refused; the notices of a turn the supervisor started and of a wait; the switches; and
+ * close, a handoff, and a move whose call does not match, refused; the notices of a turn the supervisor started and of a wait; the switches; and
  * what the core's stewardsOf() and managedBy() are given.
  */
 const crypto = require('crypto');
@@ -159,7 +159,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([answer(w, handoff).outcome, answer(w, handoff).steward, !!got], ['submitted', CL, true], 'a handoff reaches the conversation\'s lead as a notice');
     const move = request(w, { action: 'transfer', to: S(7), ids: [M], text: '', steward: CL, caller: CL, via: 'command', call: { tool: 'steward-relay.py', text: '' } });
     await w.svc.pass();
-    eq([answer(w, move).outcome, /does not move conversations/.test(answer(w, move).reason)], ['refused', true], 'a move to another supervisor is refused');
+    eq([answer(w, move).outcome, /does not ask for what the request says/.test(answer(w, move).reason)], ['refused', true],
+      'a move whose call does not name the conversations it moves is refused (64l carries one out)');
   }
 
   /* ── Notices ── */

@@ -496,6 +496,7 @@ def transfer(args):
             return 1
         if key not in keys:
             keys.append(key)
+    named = list(keys)
     if not keys:
         print("Not done: no conversation was named.")
         return 1
@@ -524,10 +525,11 @@ def transfer(args):
     if not keys:
         return 1
     directory = os.path.join(sup, RELAY_DIR)
-    request_file, result = write_request(directory, {
-        "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "text": "", "steward": me,
+    text = reason[:MAX_REASON] if auto else ""
+    request_file, result = write_request(directory, stamped({
+        "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "named": named, "text": text, "steward": me,
         "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000),
-        **({"auto": True, "text": reason[:MAX_REASON]} if auto else {})})
+        **({"auto": True} if auto else {})}, me, text, to=target, ids=" ".join(named), auto=auto))
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):

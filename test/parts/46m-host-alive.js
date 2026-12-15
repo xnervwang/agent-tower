@@ -134,7 +134,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(got, [[keys.keyOf('claude-code', CC), true, 'working', 'T 0001'], [keys.keyOf('opencode', OC), true, 'waiting', 'T iveQ']].sort(),
       "a window's session table has the conversations whose agents go on in the host with no window showing them, open, with what the host says they do");
     const m = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP });
-    eq(m.groups.map((g) => [g.label, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['OpenCode', ['T iveQ']]],
+    eq(m.groups.map((g) => [g.name, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['OpenCode', ['T iveQ']]],
       'and the Supervisor panel lists them for the supervisor in front, though no window shows them');
     listen.dispose();
     h.close();

@@ -223,8 +223,11 @@ function create(deps) {
   /* A supervisor is told when it takes a conversation over from another lead, or as the user chose; not for the first
      lead a conversation is given. */
   const TOLD_WHY = new Set(['takeover', 'panel', 'handover', 'dead', 'dropped', 'archived']);
+  /* While a move runs (transferFor), its target is told of the conversations moved in one notice, not one each. */
+  let moving = '';
   const tellLead = (c) => {
     if (!c.to || !deps.actsFor(c.to) || !TOLD_WHY.has(c.why)) return;
+    if (c.why === 'handover' && moving && c.to === moving) return;
     const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
       : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
@@ -234,6 +237,37 @@ function create(deps) {
       + 'message with a line saying how you came to lead it.');
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
+
+  /*
+   * Moves the conversations in `ids` that supervisor `asker` leads, or that have no lead, to conversation `to`, which
+   * relay.js has checked the user asked for in `asker` (with `auto`, the one conversation `asker` moves on its own, its
+   * reason `reason`), as Claude Code Plus does (table.js transfer): `to` leads them, becoming a supervisor if it was not
+   * one, and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
+   * steward-relay.py --transfer reads it: { outcome: 'submitted', results: [{ key, title, outcome, reason }], targetLine }.
+   */
+  const transferFor = async (asker, to, ids, { auto = false, reason = '' } = {}) => {
+    const into = table.read(dir)[to];
+    const room = into && into.manages.length + ids.length > table.MAX_MANAGED ? roomOf(to) : undefined;
+    moving = to;
+    let out;
+    try {
+      out = table.transfer(dir, asker, to, ids, { names: namesOf(ids), paths: pathsOf(ids), title: titleOf(to), now: now(), label: who, room, auto, reason });
+    } finally { moving = ''; }
+    const results = out.results.map((r) => ({ key: r.key, title: titleOf(r.key), outcome: r.outcome, reason: r.reason }));
+    const moved = results.filter((r) => r.outcome === 'moved');
+    if (moved.length) {
+      changed();
+      const them = moved.length === 1 ? 'it' : 'them';
+      const how = auto ? `${who(asker)} moved ${them} to you without the user's request${reason ? `, giving its reason: ${reason}` : ''}`
+        : `the user asked ${who(asker)} to move ${them} to you`;
+      notice(to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${moved.map((r) => who(r.key)).join(', ')}, as ${how}. `
+        + `Before you go on with what the user asked, send each a message with steward-relay.py; Agent Tower starts that message with a line saying how you came to lead it.`);
+    }
+    const made = out.unticked.length ? ` Its list was full, so ${out.unticked.length === 1 ? 'the conversation idle longest on it was' : `the ${out.unticked.length} conversations idle longest on it were`} `
+      + `unticked to make room: ${out.unticked.map(who).join(', ')}.` : '';
+    return { outcome: 'submitted', reason: '', results,
+      targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
+  };
 
   /* A conversation at work, waiting for the user or running background work is not archived, as Claude Code Plus leaves
      it, each with its reason; the others go to deps.archive. */
@@ -256,7 +290,7 @@ function create(deps) {
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
     knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
-    room: (s) => roomOf(s),
+    room: (s) => roomOf(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
     deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
     draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,

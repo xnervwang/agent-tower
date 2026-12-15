@@ -205,10 +205,41 @@ function archiveRequest(args, stdin) {
   return ids.length ? { kind: 'archive', text: '', fields: { ids: ids.join(' ') } } : null;
 }
 
+/* --transfer, as transfer() in steward-relay.py reads it: the target, then the conversations from the arguments or else
+   from standard input, `--auto` with exactly one and its reason on standard input (cut to MAX_REASON there), and a
+   last argument that is a path naming the plugin data directory. */
+const MAX_REASON = 500;
+function transferRequest(args, stdin) {
+  const rest = [];
+  let auto = false, said = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--auto') { auto = true; continue; }
+    if (a === '--said-at') { if (i + 1 >= args.length || said) return null; said = true; i++; continue; }
+    if (a !== '--transfer') rest.push(a);
+  }
+  if (!rest.length || rest.some((a) => FLAGS.includes(a) || MODIFIERS.includes(a) || a === '--effort')) return null;
+  if (rest.length > 1 && isAbs(rest[rest.length - 1])) rest.pop();
+  const to = managedId(rest[0]);
+  if (!to || to.includes(':')) return null;
+  if (auto && (said || rest.length !== 2)) return null;
+  const input = typeof stdin === 'string' ? pyStrip(stdin) : '';
+  if (auto && !input) return null;
+  let names = rest.slice(1);
+  if (!names.length && !auto) names = input.split(/[\s\u0085]+/).filter(Boolean);
+  const ids = [];
+  for (const n of names) {
+    const id = managedId(n);
+    if (!id) return null;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids.length ? { kind: 'transfer', text: auto ? [...input].slice(0, MAX_REASON).join('') : '', fields: { to, ids: ids.join(' '), auto } } : null;
+}
+
 /*
  * The supervisor request one run of steward-relay.py writes, as { kind, text, fields }, the way its main() and model()
- * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume, handoff, draft
- * or archive, which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
+ * read their arguments: one of the five kinds it writes through supervising.py, or close, open, resume, handoff, draft,
+ * archive or transfer, which it writes itself with the fields its stamped() gives them. null for a run that writes none of these or that
  * the script would refuse as wrongly used. `text` is null when the script read standard input from something other than a
  * here-document on its line.
  */
@@ -216,6 +247,7 @@ function relayRequest(args, stdin) {
   /* A resume's message is optional, and without a here-document the script reads none. */
   if (args.includes('--resume') && stdin === null) stdin = '';
   if (args.includes('--archive')) return archiveRequest(args, stdin);
+  if (args.includes('--transfer')) return transferRequest(args, stdin);
   if (stdin === undefined) return null;
   const read = () => (stdin === null ? null : pyStrip(stdin));
   if (args.includes('--model')) {
