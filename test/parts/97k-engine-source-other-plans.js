@@ -158,8 +158,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     check(/The plans shown are the ones that copy keeps/.test((codex.planNotice() || {}).detail || ''), 'and the row says the plans shown are that copy\'s', codex.planNotice());
     eq([cxSource.planPath(CX), cxSource.planReadDirs()], [path.join(codexOther, `${CX}.json`), [codexOther]], 'the Codex source points planPath() into that folder');
     check(watched().includes(codexOther), 'and the core watches it', watched());
-    check(codex.statusLines({ planDir: codexOwn }).includes(`Codex plans: ${codexOther}, read from the other copy`), 'Show Status names the folder the Codex plans are read from',
-      codex.statusLines({ planDir: codexOwn }));
+    const cxStatus = await codex.statusLines({ planDir: codexOwn });
+    check(cxStatus.includes(`Codex plans: ${codexOther}, read from the other copy`), 'Show Status names the folder the Codex plans are read from', cxStatus);
 
     /* ── what the core draws from there ── */
     await ccSource.listSessions({ folders: [ws] });
