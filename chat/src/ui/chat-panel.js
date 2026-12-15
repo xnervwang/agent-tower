@@ -171,6 +171,8 @@ const MAX_NOTE_WORDS = 2000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../shared/notice-time');
+/* What a click on a supervisor's name says when Agent Tower knows of no such conversation. */
+const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
 const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
@@ -2183,7 +2185,8 @@ ${hl}<script src="${media('kit.js')}"></script>
         const sourceId = /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(msg.sourceId || '')) ? String(msg.sourceId) : '';
         const own = typeof this.conversation.id === 'string' ? this.conversation.id : '';
         Promise.resolve().then(() => this.supervisor.open(sessionId, title, own, sourceId)).then((r) => {
-          if (r === 'nowhere') this.showError(new Error(`The supervisor's conversation ${title ? `"${title}" ` : ''}(${sessionId}) was not found in any window Agent Tower reads.`));
+          /* In Codex Plus's words, as information: the page cannot reach it, and nothing went wrong here. */
+          if (r === 'nowhere') Promise.resolve(noticeTime.info(this.vscode, SUPERVISOR_UNKNOWN)).catch(() => {});
         }, (err) => this.showError(err));
         break;
       }

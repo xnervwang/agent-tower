@@ -206,8 +206,9 @@ test("a click on the badge opens the supervisor's conversation, and an error say
   try {
     lost.panel.fromPage({ type: 'openSupervisor', sessionId: SUP, title: 'Fleet lead' });
     await settle(10);
-    const said = lost.vscode.rec.errors.join('\n');
-    assert.match(said, /supervisor's conversation "Fleet lead" \(5b1f0c2e-7d3a-4e8b-9c41-2a6d8e0f1b73\) was not found/);
+    /* As Codex Plus says it, in an information box. */
+    assert.deepEqual([lost.vscode.rec.infos, lost.vscode.rec.errors],
+      [["Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of."], []]);
   } finally { lost.chat.dispose(); }
 });
 
