@@ -548,11 +548,11 @@
     const list = (Array.isArray(names) ? names : []).map((n) => String(n || 'a file'));
     return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
   }
-  /* The note under the message box for files the page did not attach, '' for none. `empty` and `unsupported` are
-     said as Claude Code's panel says them, its list of the files that work keeping only those this agent takes
-     (`takes`: { images, pdf, text, files }, files meaning the agent reads files named with an @); `tooMany`, `tooLarge`
-     and `overTotal` are the documents past the limits above. */
-  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [] } = {}, takes = {}) {
+  /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
+     says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
+     files }, files meaning the agent reads files named with an @); `tooMany`, `tooLarge` and `overTotal` are the
+     documents past the limits above; `more` the page's own sentences for images past its limits, each said once. */
+  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
     const docs = takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
     const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
@@ -567,7 +567,29 @@
     if (tooMany.length) notes.push(`Couldn’t attach ${namesShown(tooMany)} because a message can have at most ${MAX_DOCUMENTS} ${docs}.`);
     if (tooLarge.length) notes.push(`Couldn’t attach ${namesShown(tooLarge)} because ${they(tooLarge)} larger than ${MAX_DOCUMENT_BYTES / 1048576} MB.`);
     if (overTotal.length) notes.push(`Couldn’t attach ${namesShown(overTotal)} because the ${docs} of a message can be at most ${MAX_DOCUMENTS_BYTES / 1048576} MB together.`);
+    notes.push(...new Set((Array.isArray(more) ? more : []).filter((s) => typeof s === 'string' && s)));
     return notes.join(' ');
+  }
+  /* The banner at the top of the message box that says which files were left out, as Claude Code's panel keeps it:
+     `state` { text, fromFiles }, text what it shows ('' when hidden) and fromFiles the note of the files added last.
+     `note` is the note of the files just added, '' when all of them went in, as when a message is sent: a note
+     replaces what the banner shows, and none takes the banner away while it still shows the note of the add before. */
+  function leftOutBanner(state, note) {
+    const s = state && typeof state === 'object' ? state : {};
+    const was = typeof s.text === 'string' ? s.text : '';
+    const fresh = typeof note === 'string' ? note : '';
+    return { text: fresh || (was === (s.fromFiles || '') ? '' : was), fromFiles: fresh };
+  }
+  /* A notice split as Claude Code's panel shows it, its first sentence brighter: [head, rest], the head ending at the
+     first period or colon followed by a space (looked for from the eighth character to the ninetieth, then anywhere),
+     with that space after a period that ends a sentence (not one after vs, e.g, i.e, etc or cf); the whole notice the
+     head where it has no such end. */
+  function noticeHead(text) {
+    const t = String(text || '');
+    const r = /^(?:“[^]*”)?(?:[^]{8,90}?[:.](?=\s)|[^]*?[:.](?=\s)|[^]*)/.exec(t)[0];
+    const sentence = r.endsWith('.') && t[r.length] === ' ' && !/\b(?:vs|e\.g|i\.e|etc|cf)\.$/.test(r);
+    const at = r.length + (sentence ? 1 : 0);
+    return [t.slice(0, at), t.slice(at)];
   }
   /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has: 'tooMany', 'tooLarge',
      'overTotal' or '' when it fits. */
@@ -580,7 +602,8 @@
   }
 
   /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
-     image as an image, a PDF or a text file as one (where the agent takes them) and any other file by its path, and
+     image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
+     one is, and
      Mention file, which starts an @ in the box, where the agent reads files. Browse the web is left out: it needs Claude
      in Chrome, which Agent Tower does not connect. */
   function addMenu({ images = false, files = false, pdf = false, text = false } = {}) {
@@ -1212,5 +1235,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip };
 }));

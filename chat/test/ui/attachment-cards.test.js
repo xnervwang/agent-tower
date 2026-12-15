@@ -117,8 +117,8 @@ test("a sent card names the file and the selection's lines, without the file's t
 });
 
 test('images pasted or dropped together count against the limit of eight while they are still being read', () => {
-  const add = /function addImageFile\(file\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(add, /if \(images\.length \+ imagesReading >= MAX_IMAGES\) \{ showNote\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/,
+  const add = /function addImageFile\(file, more\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/,
     'the ninth of nine pasted at once is refused, though none has been read yet');
   assert.ok(add.indexOf('imagesReading++;') < add.indexOf('reader.readAsDataURL(file);'), 'a read counts from when it is asked for');
   assert.match(add, /reader\.onerror = \(\) => \{ imagesReading--;/);

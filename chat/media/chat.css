@@ -3635,6 +3635,66 @@ body[data-off~="turnFigures"] .tool-clock {
   font-size: 0.9em;
   color: var(--vscode-editorWarning-foreground);
 }
+/* The banner at the top of the message box for files left out (chat.js leftOutEl), as Claude Code's panel draws it:
+   across the box over a hairline, on a red tint, its error sign red, its first sentence brighter, and a × at the end. A
+   long one scrolls. */
+.att-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 8px 6px 8px 11px;
+  border-bottom: 1px solid var(--at-hairline-strong);
+  border-radius: calc(var(--at-radius) - 1px) calc(var(--at-radius) - 1px) 0 0;
+  background: oklch(from var(--at-bg) calc(l + 0.055) 0.03 18);
+  color: var(--at-ink-read);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.att-banner[hidden] {
+  display: none;
+}
+body.vscode-light .att-banner {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 8%, var(--at-bg));
+}
+body.vscode-high-contrast .att-banner {
+  background: transparent;
+}
+.att-banner > .codicon-error {
+  flex: none;
+  margin-top: 2px;
+  font-size: 16px;
+  color: var(--vscode-errorForeground);
+}
+.att-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+.att-banner-head {
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+.att-banner-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  color: var(--at-ink-quiet);
+  background: none;
+  cursor: pointer;
+}
+.att-banner-close:hover {
+  color: var(--at-fg);
+  background: var(--at-fill-hover);
+}
+.att-banner-close > .codicon {
+  font-size: 12px;
+}
 
 #composer {
   margin: 0;

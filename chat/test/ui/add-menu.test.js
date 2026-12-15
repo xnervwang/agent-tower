@@ -40,7 +40,8 @@ test('on the page "+" opens that menu; Attach file asks the extension, Mention f
   assert.match(PAGE, /const takes = \(\) => \(\{ images: caps\.images, files: caps\.files, pdf: caps\.pdf, text: caps\.text \}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'add'\) \{\n\s*closeMenu\(\);\n\s*if \(it\.id === 'upload'\) api\.postMessage\(\{ type: 'attachPick' \}\);\n\s*else startMention\(\);/);
   assert.match(PAGE, /input\.setRangeText\(`\$\{before && !\/\\s\$\/\.test\(before\) \? ' ' : ''\}@`, at, input\.selectionEnd, 'end'\);/);
-  assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*for \(const img of Array\.isArray\(m\.images\) \? m\.images\.slice\(0, MAX_IMAGES\) : \[\]\) addPickedImage\(img\);/);
+  assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*addPicked\(m\);/);
+  assert.match(PAGE, /for \(const img of Array\.isArray\(m\.images\) \? m\.images : \[\]\) addPickedImage\(img, refused\.more\);/);
   assert.match(PAGE, /else attachBtn\.title = 'Add';/);
 });
 

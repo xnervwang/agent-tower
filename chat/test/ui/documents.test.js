@@ -116,12 +116,12 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
   assert.match(add, /if \(kind === 'image' && caps\.images\) \{\n\s*if \(!file\.size\) refused\.empty\.push/, 'an empty image is refused as empty');
   assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused\);\n\s*else refused\.unsupported\.push/,
     'a kind the agent does not take is one that does not work');
-  assert.match(add, /const note = C\.attachRefusal\(refused, takes\(\)\);\n\s*if \(note\) showNote\(note\);/, 'one note under the box for all of them');
+  assert.match(add, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/, 'one note for all of them');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*addFiles\(files\);\n\s*input\.focus\(\);/, 'a drop');
   assert.match(PAGE, /addFiles\(withWords \? files\.filter\(\(f\) => C\.attachKind\(f\.type, f\.name\) === 'image'\) : files\);/, 'a paste');
   assert.match(PAGE, /attachFile\.addEventListener\('change', \(\) => \{\n\s*addFiles\(\[\.\.\.\(attachFile\.files \|\| \[\]\)\]\);/, 'Codex\'s own picker');
   assert.match(PAGE, /attachFile\.accept = caps\.pdf \|\| caps\.text \? '' : 'image\/\*';/);
-  assert.match(PAGE, /if \(Array\.isArray\(m\.documents\)\) addPickedDocuments\(m\.documents\);/, 'Attach file\'s, read by the extension');
+  assert.match(PAGE, /for \(const d of Array\.isArray\(m\.documents\) \? m\.documents : \[\]\) \{/, 'Attach file\'s, read by the extension');
   const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\)\);/);
   assert.ok(doc.indexOf('documentsReading.push(file.size);') < doc.indexOf('reader.readAsDataURL(file);'), 'a read counts toward the limits from when it is asked for');
