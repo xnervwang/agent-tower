@@ -319,9 +319,10 @@ test("a link in the plan's tab opens with Ctrl held, Cmd on a Mac; a plain click
   assert.equal(P.linkOpens({ detail: 1, metaKey: true }, false), false, 'Cmd is not the key off a Mac');
   assert.equal(P.linkOpens({ detail: 1, metaKey: true }, true), true, 'Cmd+click on a Mac');
   assert.equal(P.linkOpens({ detail: 1, ctrlKey: true }, true), false, 'Ctrl+click on a Mac does not');
-  assert.equal(P.linkOpens({ detail: 0 }, false), true, 'Enter on the link opens it');
-  assert.match(PAGE, /const link = e\.target\.closest\('a\[href\]'\);\n\s*if \(!link\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*if \(!P\.linkOpens\(e, mac\)\) return;/,
-    'a plain click goes no further than the page, which leaves the words to be selected');
-  assert.match(CSS, /#content a \{\n\s*-webkit-user-drag: none;\n\}/, 'a drag over the words selects them, not the link');
+  assert.match(PAGE, /const link = e\.target\.closest\('a\[data-href\]'\);\n\s*if \(!link \|\| !P\.linkOpens\(e, mac\)\) return;/, 'a plain click leaves the words to be selected');
+  assert.match(PAGE, /a\.dataset\.href = a\.getAttribute\('href'\) \|\| '';\n\s*a\.removeAttribute\('href'\);\n\s*a\.setAttribute\('role', 'link'\);\n\s*\}/,
+    'the address kept out of href, and the link taking no focus: Chromium starts no selection on the words of either');
+  assert.doesNotMatch(PAGE, /a\.tabIndex =/);
+  assert.match(CSS, /#content a\[data-href\] \{\n\s*color: var\(--vscode-textLink-foreground\);/, 'in the colour of a link');
   assert.doesNotMatch(PAGE, /link\.title =|setAttribute\('title'/, "no tip on the link: the Claude Code panel's preview has none");
 });

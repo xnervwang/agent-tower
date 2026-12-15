@@ -583,12 +583,9 @@
     return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
   }
   /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
-     (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. A
-     click the keyboard makes (Enter on the link, `detail` 0) opens it too. */
+     (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
   function linkOpens(e, mac) {
-    if (!e) return false;
-    if (e.detail === 0) return true;
-    return mac ? !!e.metaKey : !!e.ctrlKey;
+    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
   }
   /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
      back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */

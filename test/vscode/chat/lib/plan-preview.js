@@ -153,7 +153,7 @@ async function run(t) {
   // and Ctrl+click (Cmd+click on a Mac) opens the file in the editor, at its line.
   const folder = await call('return vscode.workspace.workspaceFolders[0].uri.fsPath;');
   await call(`await vscode.workspace.fs.writeFile(vscode.Uri.file(arg), Buffer.from("one\\ntwo\\nthree\\nfour\\n")); return true;`, `${folder}/${LINKED}`);
-  const linked = `#content a[href="${LINKED}:3"]`;
+  const linked = `#content a[data-href="${LINKED}:3"]`;
   const editorOpen = () => call('return vscode.window.visibleTextEditors.some((e) => e.document.uri.path.endsWith(arg));', `/${LINKED}`);
   await f.evaluate(() => window.getSelection().removeAllRanges());
   await f.click(linked);
@@ -164,12 +164,12 @@ async function run(t) {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 });
   await page.mouse.up();
-  const dragged = await until(() => f.evaluate(() => {
+  const dragState = () => f.evaluate(() => {
     const b = document.querySelector('.plan-note-btn');
-    const sel = window.getSelection().toString();
-    return b && !b.hidden && /notes/.test(sel) ? { sel, button: b.textContent } : null;
-  }), 5000);
-  check(!!dragged && dragged.button === 'Add comment' && !(await editorOpen()), "a drag over the link's words selects them and brings Add comment, as other words do", dragged);
+    return { sel: window.getSelection().toString(), button: b ? b.textContent : null, shown: !!b && !b.hidden };
+  });
+  const dragged = await until(async () => { const d = await dragState(); return d.shown && /notes/.test(d.sel) ? d : null; }, 5000);
+  check(!!dragged && dragged.button === 'Add comment' && !(await editorOpen()), "a drag over the link's words selects them and brings Add comment, as other words do", dragged || { ...(await dragState()), box });
   await f.evaluate(() => window.getSelection().removeAllRanges());
   await f.click('#content h1');
   await sleep(300);

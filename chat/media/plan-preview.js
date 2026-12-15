@@ -53,27 +53,36 @@
     text = plan;
     if (md) content.innerHTML = P.markdownHtml(md, C.driveSlashes(plan), false);
     else { content.textContent = plan; content.classList.add('plain'); }
+    /* A link keeps its address in data-href, and takes no focus: Chromium starts no selection on the words of an
+       element that takes the focus, as one with an href does, while these select, and take a comment, as the rest of
+       the plan's do. A screen reader still reads it as a link. */
+    for (const a of content.querySelectorAll('a[href]')) {
+      a.dataset.href = a.getAttribute('href') || '';
+      a.removeAttribute('href');
+      a.setAttribute('role', 'link');
+    }
   }
   function paint() {
     PN.lightAll(window, PN.paintMarks([content], notes));
   }
 
-  /* A link clicked with Ctrl (Cmd on a Mac), or pressed with the keyboard, opens (P.linkOpens): one to a file in the
-     editor, at its line, through the host as the chat page's links do (openFile); one to a web page in the browser; any
-     other goes nowhere. A plain click leaves the link's words to be selected, as any other words of the plan, and so
-     does a selection that takes the link in: both are for a comment. */
-  content.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href]');
-    if (!link) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!P.linkOpens(e, mac)) return;
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(link, true)) return;
-    const href = link.getAttribute('href') || '';
+  /* A link opens when clicked with Ctrl (Cmd on a Mac, P.linkOpens): one to a file in the editor, at its line, through
+     the host as the chat page's links do (openFile); one to a web page in the browser; any other goes nowhere. A plain
+     click is the words', to be selected as any other words of the plan, and a selection that takes the link in is for
+     a comment. */
+  function follow(link) {
+    const href = link.dataset.href || '';
     const file = P.linkFile(href);
     if (file) api.postMessage({ type: 'openFile', path: file.path, line: file.line, col: file.col });
     else if (/^https?:\/\//i.test(href)) api.postMessage({ type: 'openLink', href });
+  }
+  content.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-href]');
+    if (!link || !P.linkOpens(e, mac)) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(link, true)) return;
+    e.preventDefault();
+    follow(link);
   });
 
   /* ---------- Find in plan ---------- */
