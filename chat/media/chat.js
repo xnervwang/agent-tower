@@ -6120,22 +6120,25 @@
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
   }
+  /* The kinds of subagent the Claude Code panel's details leave unnamed. */
+  const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
   /* Field `name` of the input of the call a subagent was started by (P.inputField). */
   const inputField = (item, name) => P.inputField(item && item.input, name);
   /* A subagent's details, which take the list's place, in the Claude Code panel's order: how it is doing, for how long
-     and its tokens, the model it runs on (else its kind), its last step while it works, its report once it ended with
-     one, the prompt it was given, its tool calls, and the buttons that open its transcript where the engine names the
-     file, and stop it. */
+     and its tokens, its kind and the model it runs on, its last step while it works, its report once it ended with one,
+     the prompt it was given, its tool calls, and the buttons that show its call in the conversation, open its transcript
+     where the engine names the file, and stop it. */
   function subDetail(e) {
-    const { item, child } = subRow(e);
+    const { row, item, child } = subRow(e);
     const out = [];
     const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : 'Working',
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    /* The model it runs on where the engine names it, else its kind: "Sonnet 5.5 · background", as the Claude Code
-       panel's. */
-    const kind = [e.model ? P.modelLabel(e.model) : typeof type === 'string' ? type : '', inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether it runs in the
+       background: "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '',
+      inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);
@@ -6161,6 +6164,14 @@
       out.push(subFold(`${e.key}:tools`, `Tool calls (${tools.length})`, [list], true));
     }
     const acts = el('div', 'map-acts');
+    /* The Claude Code panel's details have no way to the call; without this one the map would have none. */
+    if (row) {
+      const show = el('button', 'map-act map-show', 'Show in conversation');
+      show.type = 'button';
+      show.dataset.item = row;
+      show.title = 'Closes the map and shows the call that started it.';
+      acts.append(show);
+    }
     if (e.transcript) {
       const open = el('button', 'map-act map-transcript', 'Open transcript');
       open.type = 'button';
@@ -6498,7 +6509,7 @@
       api.postMessage({ type: 'openConversation', sourceId: card.dataset.source || '', sessionId: card.dataset.session });
       return;
     }
-    const row = e.target.closest('.map-card');
+    const row = e.target.closest('.map-card, .map-show');
     const entry = row && row.dataset.item ? nodes.get(row.dataset.item) : null;
     if (!entry) return;
     /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */

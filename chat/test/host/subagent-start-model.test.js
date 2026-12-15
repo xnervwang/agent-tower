@@ -74,8 +74,9 @@ test('a background subagent that ended, heard of first at its end as a replay gi
   done();
 });
 
-test("the subagent's details name its model, else its kind", () => {
-  assert.match(PAGE, /const kind = \[e\.model \? P\.modelLabel\(e\.model\) : typeof type === 'string' \? type : '', inputField\(item, 'run_in_background'\) === true \? 'background' : ''\]\.filter\(Boolean\);/);
+test("the subagent's details name its kind but for the default ones, then its model, as the Claude Code panel's", () => {
+  assert.match(PAGE, /const kind = \[typeof type === 'string' && !SUB_DEFAULT_KINDS\.includes\(type\) \? type : '', e\.model \? P\.modelLabel\(e\.model\) : '',\n\s*inputField\(item, 'run_in_background'\) === true \? 'background' : ''\]\.filter\(Boolean\);/);
+  assert.match(PAGE, /const SUB_DEFAULT_KINDS = Object\.freeze\(\['general-purpose', 'worker'\]\);/);
   const P = require('../../media/chat.js');
   assert.equal(P.modelLabel('claude-sonnet-5-5-20251001'), 'Sonnet 5.5');
 });
