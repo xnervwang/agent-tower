@@ -89,7 +89,8 @@
   /*
    * The messages that get the line over them, as Codex's page picks them: the first of yours when it is over an hour
    * old, and a message of yours over an hour, or a reply over ten minutes, after the reply before it. `items` are the
-   * log's items in order; a Map of item id to dayParts' words.
+   * log's items in order; a Map of item id to dayParts' words. A quiet reply (one that says only "-", which the page
+   * draws as any reply) is a reply here as well, as Codex's page knows no quiet replies.
    */
   const HOUR = 3600e3;
   function daySeparators(items, now) {
@@ -97,7 +98,7 @@
     let prev = null;
     let sawUser = false;
     for (const it of Array.isArray(items) ? items : []) {
-      if (!it || !(it.kind === 'user' || (it.kind === 'text' && it.quiet !== true))) continue;
+      if (!it || !(it.kind === 'user' || it.kind === 'text')) continue;
       const at = Number(it.at);
       if (!Number.isFinite(at) || at <= 0) continue;
       const user = it.kind === 'user';
@@ -648,13 +649,14 @@
   }
   /* The heading of the summary of reasoning that heads what a running turn does now, as Codex's page heads its live
      line with it: the last summary with a heading of its own since the turn's last message (yours or its own), calls
-     after it or not; '' for none. `items` are the turn's rows after your last message. */
+     after it or not; '' for none. `items` are the turn's rows after your last message. A quiet reply is a message of its
+     own too. */
   function liveHeading(items) {
     const list = Array.isArray(items) ? items : [];
     for (let i = list.length - 1; i >= 0; i--) {
       const it = list[i];
       if (!it) continue;
-      if (it.kind === 'user' || (it.kind === 'text' && it.quiet !== true)) break;
+      if (it.kind === 'user' || it.kind === 'text') break;
       if (it.kind !== 'reasoning') continue;
       const title = reasoningTitle(it.text);
       if (title && title !== 'Thinking') return title;
@@ -2979,8 +2981,9 @@
       const live = liveReasoning(items);
       const liveTitle = working ? liveHeading(tail) : '';
       const liveGroup = working ? groups.find((g) => g.live) || null : null;
+      /* A quiet reply shows as any reply does on this page, so it too is something of the turn that shows. */
       const shownInTail = tail.some((it) => it.id !== live && !unshown(it, live) && it.hidden !== true
-        && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary' && it.quiet !== true)));
+        && (it.kind === 'tool' || (it.kind === 'other' && it.otherKind !== 'reasoning') || (it.kind === 'text' && it.phase !== 'commentary')));
       /* The conversation's first message, sent and waiting for its turn to start: the last row of the log, in no turn
          yet, the conversation not running, nothing ended before it. */
       const users = items.filter((it) => it.kind === 'user');

@@ -435,3 +435,23 @@ test('the line between messages far apart is a separator named by its words, its
   assert.equal(time.getAttribute('datetime'), new Date(at).toISOString());
   assert.match(CSS, /\.cx-day-day \{\n\s*font-weight: 500;/);
 });
+
+/* ---------- a quiet reply ---------- */
+
+test("a quiet reply is a reply as any other: the line between messages, the turn's live words and what of the turn shows", () => {
+  const base = new Date(2026, 10, 10, 9, 0).getTime();
+  const items = [
+    { kind: 'user', id: 'u1', turn: 't1', at: base },
+    { kind: 'text', id: 'q1', turn: 't1', at: base + 60e3, quiet: true, text: '-' },
+    { kind: 'text', id: 'x2', turn: 't2', at: base + 30 * 60e3, text: 'Later.' },
+  ];
+  assert.ok(CT.daySeparators(items, base + 3600e3 * 2).has('x2'), 'a reply 29 minutes after a quiet one gets the line, as after any reply');
+  const reasoning = { kind: 'reasoning', id: 'r1', turn: 't1', text: '**Checking the totals**' };
+  assert.equal(CT.liveHeading([reasoning, { kind: 'text', id: 'q2', turn: 't1', quiet: true, text: '-' }]), '', 'the summary before a quiet reply no longer heads the live line');
+  /* While the turn runs, a quiet reply shows, so the Thinking line is not drawn under it. */
+  const user = { el: el('div', 'msg user'), item: { kind: 'user', id: 'u1', turn: 't1', at: 4000 } };
+  const reply = { el: el('div', 'msg reply tl'), item: { kind: 'text', id: 'q3', turn: 't1', at: 4500, quiet: true, text: '-' } };
+  const { p, log } = page(() => [user, reply], { head: () => ({ status: 'working' }), clock: () => 5000 });
+  p.paintTimeline();
+  assert.equal(findIn(log, /\bcx-think-line\b/), null, 'no Thinking line under a quiet reply');
+});
