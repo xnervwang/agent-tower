@@ -245,4 +245,10 @@ function withModelChoice(inner, deps) {
   return facade;
 }
 
-module.exports = { withModelChoice };
+/* Whether a conversation's history has a turn or a message in it: one that has not asks for a model before its first
+   message, whatever else its history holds, such as its options or its model. */
+function hadTurn(events) {
+  return Array.isArray(events) && events.some((ev) => !!ev && (ev.type === 'turnStart' || ev.type === 'userMessage'));
+}
+
+module.exports = { withModelChoice, hadTurn };

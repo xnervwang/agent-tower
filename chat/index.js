@@ -74,7 +74,7 @@ const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
-const { withModelChoice } = require('./src/host/model-choice');
+const { withModelChoice, hadTurn } = require('./src/host/model-choice');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider } = require('./src/host/chat-editor');
@@ -526,8 +526,8 @@ function start(context, log, gate, channel, core) {
       if ((inner.engine || 'opencode') !== 'codex') await listing;
       const conv = withModelChoice(inner, {
         /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-           wants. */
-        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !(Array.isArray(events) && events.length),
+           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model). */
+        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !hadTurn(events),
         choose: () => models.pick(),
         tell,
       });
