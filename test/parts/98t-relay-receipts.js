@@ -127,9 +127,20 @@ module.exports = async ({ eq, root, wait }) => {
       c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
       await pass();
       const before = r.decided;
-      c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
+      c.fire({ type: 'userMessageTaken', messageId: 'm1' });
       eq([before, await r.result], [null, { taken: true, how: 'taken' }],
-        'a message that begins a turn is not taken as it is written, but when the engine gives its userMessage again, as the program takes it');
+        "a message that begins a turn is not taken as it is written, but at the engine's userMessageTaken of its messageId, as the program takes it");
+    }
+    {
+      const c = signalling();
+      const r = hand(c);
+      c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
+      await pass();
+      c.fire(msg('From the lead: go on.', { messageId: 'm1', at: 5 }));
+      c.fire({ type: 'userMessageTaken', messageId: 'm9' });
+      await pass();
+      eq(r.decided, null, 'its userMessage given again, or a userMessageTaken of another message, is not that');
+      r.cancel('done looking', { unsure: true });
     }
     {
       const c = signalling();
