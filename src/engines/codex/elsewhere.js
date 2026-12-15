@@ -54,8 +54,8 @@
  *                      for the confirmation: the rollout and how many sub-agent conversations,
  *                      with their size on disk, or that Codex has none (one sent no message, which Codex never writes
  *                      down), the work plan and the wake-up in `planDir` when the caller, which removes those, gives it,
- *                      the long pastes it was sent (pasted.js), and a word when it or a sub-agent is open elsewhere and
- *                      so cannot be deleted now.
+ *                      the long pastes and the text documents it was sent (pasted.js, documents.js), and a word when
+ *                      it or a sub-agent is open elsewhere and so cannot be deleted now.
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
@@ -66,6 +66,7 @@ const os = require('os');
 const path = require('path');
 const H = require('./holders');
 const { pastesOf } = require('./pasted');
+const documents = require('./documents');
 
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WATCH_FAST_MS = 2000;
@@ -399,6 +400,8 @@ function create(api) {
           if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('the wake-up');
           const pastes = pastesOf(api.codexHomeOf(s), id).length;
           if (pastes) side.push(pastes === 1 ? 'the pasted text' : `${pastes} pasted texts`);
+          const docs = documents.foldersOf(api.codexHomeOf(s), id).length;
+          if (docs) side.push(docs === 1 ? 'the attached document' : `${docs} attached documents`);
           if (side.length) what += `${kept ? ',' : '; and'} ${side.join(', ')}`;
           if (kept) what += ` (${sizeText(bytes)})`;
           for (const x of [id, ...subs]) {
