@@ -339,7 +339,7 @@ async function run(t) {
   let long = f[f.length - 1];
   check(!!long && long.lines === 14 && long.folded && long.more && !long.less && Math.abs(long.height - 8 * long.line) <= 1 && long.full > long.height,
     'a fourteen-line message folds to eight lines with Show more and no Show less', long);
-  check(!!long && long.meta === 0, 'in the new look a message has no time beside it, so its lines start at its left edge', long);
+  check(!!long && Math.abs(long.meta - long.line) <= 1, "a message has its time in front of its first line, one line high, as Claude Code Plus writes it", long);
   check(f.slice(0, -1).every((u) => u.lines <= 8 && !u.folded && !u.more && !u.less && u.height >= u.full - 1),
     'a message of eight lines or fewer is shown whole, with neither Show more nor Show less', f.slice(0, -1));
   await lastUser().scrollIntoViewIfNeeded();
