@@ -618,11 +618,13 @@ function start(context, log, gate, channel, core) {
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* Its hooks are offered for trust only once a conversation started or opened here is Codex's, as OpenCode is offered
      for download only once one is OpenCode's. */
-  /* Whether a conversation of `engine` can be a supervisor here: the token mode does not unload the work plan plugin,
-     which gives a supervisor its tools and its list each turn; for Codex, as Codex Plus lists one, also while the work
-     plan is on and Codex loads this copy of the plugin (nothing on the row above the plan). */
+  /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
+     plugin, which gives a supervisor its tools and its list each turn, as Claude Code Plus lists one; for Codex, as
+     Codex Plus lists one, also while the work plan is on and Codex loads this copy of the plugin (nothing on the row
+     above the plan). OpenCode's plugin gives its tools in every mode, as OpenCode Agent Plus lists it. */
   const supervisesWith = (engine) => {
     try {
+      if (engine === 'opencode') return true;
       if (tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))) return false;
       if (engine === 'codex') return codexPlan.settings().workPlan !== false && !codexPlan.planNotice();
       return true;
