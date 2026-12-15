@@ -465,6 +465,14 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
+/* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
+   ExitPlanMode once took them; '' for each it does not have. */
+function planInput(input) {
+  let v = null;
+  try { v = typeof input === 'string' && input.trim().startsWith('{') ? JSON.parse(input) : null; } catch (_) { v = null; }
+  return { plan: v && typeof v.plan === 'string' ? v.plan : '', file: v && typeof v.planFilePath === 'string' ? fileRef(v.planFilePath) : '' };
+}
+
 /* A text or reasoning delta with nothing beside its text and time. */
 const bareDelta = (ev) => typeof ev.delta === 'string' && ev.delta !== '' && Object.keys(ev).every((k) => k === 'type' || k === 'delta' || k === 'at');
 /* Whether the view `state` shows another model than `model`, as after a replay whose last turn ran on an earlier one. */
@@ -1219,17 +1227,69 @@ ${hl}<script src="${media('kit.js')}"></script>
      not on Codex's page, which draws Codex's own. Once the events of the moment are in, and only while it is still open. */
   previewPlan(ev) {
     const plan = ev.request && typeof ev.request.plan === 'string' ? ev.request.plan : '';
-    const win = this.vscode && this.vscode.window;
-    if (!plan.trim() || this.state.engine === 'codex' || !win || typeof win.createWebviewPanel !== 'function') return;
+    if (!plan.trim() || this.state.engine === 'codex' || !this.canPreview()) return;
     const requestId = String(ev.requestId || '');
     setTimeout(() => {
       if (this.disposed || !this.openPlanRequest(requestId)) return;
-      if (!this.planPreview) {
-        this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
-          onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
-      }
-      this.planPreview.show(requestId, plan, this.planNotes.get(requestId) || []);
+      this.planTab().show(requestId, plan, this.planNotes.get(requestId) || []);
     }, 0);
+  }
+
+  canPreview() {
+    const win = this.vscode && this.vscode.window;
+    return !!win && typeof win.createWebviewPanel === 'function';
+  }
+
+  planTab() {
+    if (!this.planPreview) {
+      this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
+        onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
+    }
+    return this.planPreview;
+  }
+
+  /*
+   * The plan's row on the chat page was pressed (`itemId`, the plan call's item, or the plan request's when its call has
+   * no row): its tab opens again, or comes to the front, as the Claude Code panel's new look opens it from the row. While
+   * a plan request of this conversation is open, the tab shows that request's plan with its comments, as the panel shows
+   * the open request's plan for a row naming the same plan file; a row naming another file opens that file. With no
+   * request open, the tab shows the row's own plan without comments; a row whose plan has no words opens its file.
+   */
+  showPlan(itemId) {
+    if (this.disposed || !this.canPreview()) return;
+    const items = this.state.items;
+    const it = itemId ? items.find((x) => x.id === itemId) : null;
+    if (!it || (it.kind !== 'tool' && it.kind !== 'permission')) return;
+    const req = it.kind === 'permission' ? it : items.find((x) => x.kind === 'permission' && x.toolItem === it.id) || null;
+    const own = planInput(it.kind === 'tool' ? it.input : '');
+    const plan = req && req.request && typeof req.request.plan === 'string' && req.request.plan.trim() ? req.request.plan : own.plan;
+    const file = (req && req.request && typeof req.request.path === 'string' && req.request.path) || own.file;
+    const open = [...items].reverse().find((x) => x.kind === 'permission' && !x.decision && x.request && typeof x.request.plan === 'string' && x.request.plan.trim());
+    if (open && (open === req || !file || !open.request.path || open.request.path === file)) {
+      this.planTab().show(open.requestId, open.request.plan, this.planNotes.get(open.requestId) || [], { focus: true });
+      return;
+    }
+    if (!open && plan.trim()) { this.planTab().view(plan); return; }
+    if (file) this.openFile(fileRef(file), 0, 0).catch((err) => this.showError(err));
+  }
+
+  /* The comments the chat page kept for open request `msg.requestId` from before the window was loaded again, while
+     the request is open and has none here: taken as the page gives them, each as addPlanNote takes one. */
+  restorePlanNotes(msg) {
+    const requestId = String(msg.requestId || '');
+    if (!this.openPlanRequest(requestId) || this.planNotes.has(requestId) || !Array.isArray(msg.notes)) return;
+    const list = [];
+    for (const n of msg.notes.slice(0, MAX_PLAN_NOTES)) {
+      if (!n || typeof n !== 'object') continue;
+      const start = Number(n.start), end = Number(n.end);
+      const selectedText = typeof n.selectedText === 'string' ? n.selectedText.trim().slice(0, MAX_NOTE_WORDS) : '';
+      const comment = typeof n.comment === 'string' ? n.comment.trim().slice(0, MAX_NOTE_WORDS) : '';
+      if (!selectedText || !comment || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) continue;
+      list.push({ id: `n${++this.planNoteSeq}`, selectedText, comment, start, end });
+    }
+    if (!list.length) return;
+    this.planNotes.set(requestId, list);
+    this.postPlanNotes(requestId);
   }
 
   /* Request `requestId` was answered: its comments go, and its plan's tab closes on an allow, or takes no more comments. */
@@ -2390,6 +2450,13 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'planNoteRemove':
         this.removePlanNote(String(msg.requestId || ''), String(msg.id || ''));
+        break;
+      /* The plan's row pressed: its tab again (showPlan). */
+      case 'showPlan':
+        this.showPlan(String(msg.item || ''));
+        break;
+      case 'planNotesKept':
+        this.restorePlanNotes(msg);
         break;
       case 'openLink': {
         const href = String(msg.href || '');

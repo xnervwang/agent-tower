@@ -117,7 +117,8 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.ok(!(await source.listSessions({ folders: [folder] })).sessions.some((s) => s.sessionId === id), 'gone from the list');
   assert.ok(!fs.existsSync(path.join(plans, `${id}.json`)), 'and its plan file with it');
 
-  const entry = JSON.parse(fs.readFileSync(path.join(plans, 'windows', `${process.pid}.json`), 'utf8'));
+  const own = require('../../src/shared/window-entries').fileName(process.pid, require('../../src/claude-workplan/pythons').ownDomain());
+  const entry = JSON.parse(fs.readFileSync(path.join(plans, 'windows', own), 'utf8'));
   assert.ok(Array.isArray(entry.sessions) && typeof entry.name === 'string', 'the window entry Agent Tower reads');
   assert.ok(typeof entry.pageAt === 'number' && Date.now() - entry.pageAt < 60000, 'and it says when a chat page last reported in');
   assert.strictEqual(entry.pageAt % 30000, 0, 'to the half minute, so that a page reporting in again does not rewrite the entry each time');

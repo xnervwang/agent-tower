@@ -35,7 +35,7 @@
  *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan,
- *               savePlan { text }, branch { itemId }.
+ *               savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -648,6 +648,52 @@
       .map((c) => `[Re: "${c.selectedText}"] ${c.comment.trim()}`);
     if (!lines.length) return said;
     return `${said ? `${said}\n\n` : ''}Comments on the plan:\n${lines.join('\n')}`.slice(0, DENY_MAX);
+  }
+  /* Whether a click on a link in the plan's tab opens it, as the Claude Code panel's plan preview has it: with Ctrl held
+     (Cmd on a Mac, `mac`); a plain click is the words', to select and comment on as any other words of the plan. */
+  function linkOpens(e, mac) {
+    return !!e && (mac ? !!e.metaKey : !!e.ctrlKey);
+  }
+  /* The words and the comments that keep planning sent (planFeedback), as the Claude Code panel's new look reads them
+     back on the plan call's row: { said, comments: [{ quote, comment }] }, `comments` empty when it sent none. */
+  function planFeedbackParts(text) {
+    const t = String(text == null ? '' : text);
+    const head = 'Comments on the plan:\n';
+    const at = t.startsWith(head) ? 0 : t.indexOf(`\n\n${head}`);
+    if (at < 0) return { said: t.trim(), comments: [] };
+    const rest = t.slice(at === 0 ? head.length : at + 2 + head.length);
+    const comments = rest.split(/\n(?=\[Re: ")/).map((line) => {
+      const m = /^\[Re: "([\s\S]*?)"\] ([\s\S]*)$/.exec(line);
+      return m ? { quote: m[1], comment: m[2].trim() } : { quote: '', comment: line.trim() };
+    }).filter((c) => c.comment);
+    return { said: t.slice(0, at).trim(), comments };
+  }
+  /* The words a plan's row names the plan by, as the Claude Code panel's new look reads them: the plan's first line
+     with words, when it is a heading of one # of at most 200 characters, its runs of spaces made one and a leading
+     "Plan:" or "Implementation plan -" left out; none for a heading that only says Plan, Context, Overview or Summary.
+     { title, whole }: `title` cut to PLAN_ROW_MAX characters at a word, `whole` before the cut; '' for both when none. */
+  const PLAN_ROW_MAX = 80;
+  function planRowTitle(plan) {
+    const none = { title: '', whole: '' };
+    if (typeof plan !== 'string') return none;
+    let heading = '';
+    for (const raw of plan.trimStart().slice(0, 500).split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const m = /^#(?!#)\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
+      const t = m ? m[1].trim() : '';
+      if (t && !/^#+$/.test(t) && t.length <= 200) heading = t;
+      break;
+    }
+    const whole = heading.replace(/[\s\u2800]+/g, ' ').replace(/^(?:implementation )?plan(?::| [-\u2013\u2014]) /i, '');
+    if (!whole || !/[\p{L}\p{N}]/u.test(whole) || /[\p{Cc}\p{Cf}]/u.test(whole)
+      || /^(?:(?:implementation |claude['’]s )?plan|context|overview|summary)[:.]?$/i.test(whole)) return none;
+    const chars = [...whole];
+    if (chars.length <= PLAN_ROW_MAX) return { title: whole, whole };
+    const head = chars.slice(0, PLAN_ROW_MAX - 1).join('');
+    const space = head.search(/\s\S*$/);
+    const words = space === -1 ? '' : head.slice(0, space).trimEnd();
+    return { title: `${words.length > PLAN_ROW_MAX / 2 ? words : head.trimEnd()}…`, whole };
   }
   /* What a key in a request's deny box does: 'deny' for Enter, which denies with its words, 'leave' for Escape, which
      only leaves the box (a second Esc then stops the turn), and '' for any other key or one typed into an IME. */
@@ -1363,7 +1409,7 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX };
 }));
 
 (function () {
@@ -2416,6 +2462,24 @@
       setText(entry, 'tailShown', entry.outTail, fold.tail);
     }
   }
+  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
+     each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  function showPlanFeedback(entry, parts) {
+    entry.outShown = null;
+    entry.outMore.hidden = true;
+    entry.outTail.hidden = true;
+    const list = el('div', 'plan-notes plan-feedback');
+    list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
+      const row = el('div', 'plan-note');
+      const body = el('div', 'plan-note-body');
+      const quote = [...c.quote];
+      if (quote.length) body.append(el('div', 'plan-note-quote', `“${quote.length > 80 ? `${quote.slice(0, 80).join('').trimEnd()}…` : c.quote}”`));
+      body.append(el('div', null, c.comment));
+      row.append(el('span', 'plan-note-n', PN.noteNumber(i)), body);
+      return row;
+    }));
+    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), list);
+  }
   /* The editor's problems in a getDiagnostics call's OUT box, a row each: line and column, severity, message, source
      and code, after the file's path for a file other than the one asked about; the rows left out are counted. */
   function showProblems(entry, problems) {
@@ -2449,16 +2513,49 @@
   const SILENT_SHELL = /^\(Bash completed with no output\)$/;
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
-     is "Claude's plan" with the plan's title; a WebFetch is "Web fetch" and its address; going into plan mode is a line,
-     "Plan mode" and then "Entered", with nothing to open. */
+     is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
+     address; going into plan mode is a line, "Plan mode" and then "Entered", with nothing to open. */
   const PLAN_FILE = /[\\/]\.claude[\\/]plans[\\/][^\\/]+\.md$/;
   function ownRow(item) {
     const path = item.file && typeof item.file.path === 'string' ? item.file.path : '';
     if ((item.name === 'Write' || item.name === 'Edit') && PLAN_FILE.test(path)) return { name: item.name, summary: 'plan', planFile: true };
-    if (item.name === 'ExitPlanMode') return { name: 'Claude’s plan', summary: String(item.summary || '').replace(/^#{1,6}\s*/, '').replace(/^Plan:\s*/i, '').trim() };
+    if (item.name === 'ExitPlanMode') return planRow(item);
     if (item.name === 'WebFetch') return { name: 'Web fetch', summary: String(item.summary || '') };
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     return null;
+  }
+  /* The plan a plan call presents: from the call's input when that carries the plan, as Claude Code's ExitPlanMode
+     once took it, else from the call's request, which Claude Code's engine gives the plan with. { plan, file }, '' for
+     what neither has. */
+  function planOfCall(item) {
+    let v = null;
+    try { v = typeof item.input === 'string' && item.input.trim().startsWith('{') ? JSON.parse(item.input) : null; } catch (_) { v = null; }
+    const ask = [...nodes.values()].find((e) => e.item && e.item.kind === 'permission' && e.item.toolItem === item.id && e.item.request);
+    const req = ask ? ask.item.request : {};
+    const plan = typeof req.plan === 'string' && req.plan.trim() ? req.plan : v && typeof v.plan === 'string' ? v.plan : '';
+    const file = (typeof req.path === 'string' && req.path) || (v && typeof v.planFilePath === 'string' ? v.planFilePath : '');
+    return { plan, file };
+  }
+  /* A plan call's row as the Claude Code panel's new look draws it: "Claude's plan" and the plan's title, which opens
+     the plan's tab (`planLink.to` 'tab': ChatPanel.showPlan), its whole title as the tip when cut; without a title, the
+     name of the plan's file, which opens the file ('file'); "Plan mode" alone for a call whose plan is not known, as a
+     replayed one that carried none. */
+  function planRow(item) {
+    const { plan, file } = planOfCall(item);
+    if (!plan.trim() && !file) return { name: 'Plan mode', summary: '', planLink: null };
+    const { title, whole } = P.planRowTitle(plan);
+    if (title) return { name: 'Claude’s plan', summary: title, planLink: { to: 'tab', tip: title === whole ? '' : whole } };
+    const name = file ? P.pathParts(file).name : '';
+    return { name: 'Claude’s plan', summary: name, planLink: name ? { to: 'file', path: file, tip: file } : null };
+  }
+  /* What the summary of a plan call's row opens (planRow): the plan's tab, or the plan's file as a file's row opens it. */
+  function paintPlanLink(entry, link) {
+    const s = entry.summary;
+    const tab = !!link && link.to === 'tab';
+    s.classList.toggle('plan-link', tab);
+    if (tab) s.dataset.item = entry.item.id; else delete s.dataset.item;
+    if (link && link.to === 'file') { s.classList.add('file-link'); s.dataset.path = link.path; }
+    if (link) s.title = link.tip;
   }
   function diffCell(r, side, numbered) {
     const c = el('div', `diff-row diff-cell ${!r ? 'd-none' : r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
@@ -2592,6 +2689,10 @@
     /* Codex's own rows around approvals (codex-composer.js). */
     if (CX && CX.ownsOther(item)) { CX.createOther(entry, item); return; }
     const style = O.otherStyle(item);
+    /* A Claude Code page in the new look shows a plan to review only by its call's row, which opens the plan's tab
+       (planOfCall): the plan Claude Code's engine puts beside the call takes no room of its own. A plan Codex proposes
+       stays a card on any page, as Codex's own page draws it. */
+    if (style === 'plan' && NEW_LOOK && AGENT === 'Claude Code') { entry.planHidden = true; entry.el = el('div', 'plan-held'); entry.el.hidden = true; return; }
     if (style === 'plan') { createPlan(entry); return; }
     if (style === 'review') { createReview(entry); return; }
     if (style === 'changes') { createChanges(entry); return; }
@@ -2668,6 +2769,7 @@
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
+    if (entry.planHidden) return;
     if (entry.plan) { fillPlan(entry, item); return; }
     if (entry.review) { fillReview(entry, item); return; }
     if (entry.changes) { fillChanges(entry, item); return; }
@@ -3006,6 +3108,7 @@
   /* A plan request whose plan has no card of its own (Claude Code gives the plan only with the request, not with the
      call): the plan shows in the request, where its text takes comments as a card's does. */
   function paintAskPlan(entry, req, decided) {
+    if (NEW_LOOK) { paintAskLine(entry, req, decided); return; }
     const turn = entry.item && entry.item.turn;
     const carded = [...nodes.values()].some((e) => e.plan && e.item && e.item.turn === turn);
     const shown = !decided && typeof req.plan === 'string' && !!req.plan.trim() && !carded;
@@ -3022,9 +3125,53 @@
     if (shown && entry.askPlanText !== req.plan) { entry.askPlanText = req.plan; renderMarkdown(entry.body, req.plan, false); entry.noteMarks = null; }
   }
 
+  /* The new look shows the plan of a plan request only in its tab, as the Claude Code panel's new look does: where the
+     plan showed, an open request keeps one line naming it, "Claude's plan" and its title, which opens the tab, when its
+     call has no row to name it (planRow); the name of the plan's file, which opens the file, for a plan without a title. */
+  function paintAskLine(entry, req, decided) {
+    const item = entry.item;
+    const rowed = !!(item && item.toolItem && nodes.has(item.toolItem));
+    const plan = typeof req.plan === 'string' ? req.plan : '';
+    const { title, whole } = P.planRowTitle(plan);
+    const file = typeof req.path === 'string' ? req.path : '';
+    const shown = !decided && !rowed && !!plan.trim() && (!!title || !!file);
+    if (!entry.askLine) {
+      if (!shown) return;
+      entry.askLine = el('div', 'ask-plan-line');
+      entry.askLink = el('span', 'plan-link');
+      entry.askLink.setAttribute('role', 'link');
+      entry.askLink.tabIndex = 0;
+      entry.askLine.append(el('span', 'ask-plan-name', 'Claude’s plan'), entry.askLink);
+      entry.path.after(entry.askLine);
+    }
+    entry.askLine.hidden = !shown;
+    if (!shown) return;
+    const s = entry.askLink;
+    put(s, title || P.pathParts(file).name);
+    s.classList.toggle('plan-link', !!title);
+    s.classList.toggle('file-link', !title);
+    if (title) { s.dataset.item = item.id; delete s.dataset.path; s.title = title === whole ? '' : whole; }
+    else { s.dataset.path = file; delete s.dataset.item; s.title = file; }
+  }
+
   /* The comments on each open plan request, by request id, as the host keeps them ('planNotes'): [{ id, selectedText,
      comment, start, end }]. */
   const planNotes = new Map();
+  /* They go into the page's saved state too, as the host last gave them: the host's go with the window when it is loaded
+     again, while the request stays open, so the page loaded then gives them back (planNotesKept, once a request it
+     kept comments for is open on it and the host has none for it). */
+  const PLAN_NOTES_KEPT = 5;
+  const keptNotes = kept.planNotes && typeof kept.planNotes === 'object' && !Array.isArray(kept.planNotes) ? { ...kept.planNotes } : {};
+  function keepPlanNotes() {
+    keep({ planNotes: Object.fromEntries([...planNotes].slice(-PLAN_NOTES_KEPT)) });
+  }
+  function giveNotesBack(entry, req, decided) {
+    const id = entry.item && entry.item.requestId;
+    const back = id && !decided && typeof req.plan === 'string' ? keptNotes[id] : null;
+    if (!back) return;
+    delete keptNotes[id];
+    if (!planNotes.has(id) && Array.isArray(back) && back.length) api.postMessage({ type: 'planNotesKept', requestId: id, notes: back });
+  }
   /* The open request that asks to accept a plan, for an agent that takes words with a denial; null when none. */
   function openPlanAsk() {
     if (!caps.denyMessage) return null;
@@ -3040,6 +3187,8 @@
   function notesFromHost(requestId, notes) {
     const list = Array.isArray(notes) ? notes.filter((n) => n && typeof n.id === 'string' && typeof n.comment === 'string') : [];
     if (list.length) planNotes.set(requestId, list); else planNotes.delete(requestId);
+    delete keptNotes[requestId];
+    keepPlanNotes();
     const e = askEntry(requestId);
     if (e) fill(e, e.item);
     else paintNoteMarks(requestId, list);
@@ -3076,6 +3225,7 @@
      its number, its quote and a button that removes it, and only "Send feedback and keep planning", which key 1 presses;
      without comments its own answers. */
   function paintPlanNotes(entry, req, decided) {
+    giveNotesBack(entry, req, decided);
     const plan = typeof req.plan === 'string';
     const notes = plan && !decided ? planNotes.get(entry.item.requestId) || [] : [];
     const marked = notes.map((n) => n.id).join(' ');
@@ -4350,11 +4500,17 @@
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
+        if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
         /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
            (P.outcomeOf). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
         const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : item.result || '';
+        /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
+           words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
+           is not shown. */
+        const fed = own && 'planLink' in own && declined && item.outcome === 'kept' ? P.planFeedbackParts(declined.reason || item.result || '') : null;
+        const feedback = fed && fed.comments.length ? { said: declined.reason ? fed.said : '', comments: fed.comments } : null;
         const lines = result ? result.split('\n').length : 0;
         const label = problems && problems.label ? problems.label : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = item.change || null;
@@ -4404,7 +4560,7 @@
         const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
         /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
            new look draws an edit, without the sentence the call told the model. */
-        entry.outBox.hidden = !(result || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
+        entry.outBox.hidden = !(result || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || (NEW_LOOK && !!change && item.state === 'done')
           || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
         entry.outBox.classList.toggle('no-output', ended.noOutput);
@@ -4438,12 +4594,13 @@
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
-        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason)) setOpen(entry, true);
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
           if (problems && problems.rows.length) showProblems(entry, problems);
+          else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
         }
         if (item.child) {
@@ -4544,6 +4701,8 @@
         entry.diffBtn.hidden = !req.hasDiff;
         /* The change of the call it asks for: the whole file's when the request brought its texts. */
         const call = item.toolItem ? nodes.get(item.toolItem) : null;
+        /* The row of a plan call names the plan its request brings (planRow). */
+        if (typeof req.plan === 'string' && call && call.item && call.item.kind === 'tool' && entry.planRowFor !== req.plan) { entry.planRowFor = req.plan; fill(call, call.item); }
         const change = decided ? null : item.change || (call && call.item && call.item.change) || null;
         if (entry.change !== change) { entry.change = change; drawChange(entry.cardDiff, change); }
         entry.cardDiff.hidden = !change;
@@ -8600,6 +8759,13 @@
       api.postMessage({ type: 'openFile', path: changed.dataset.path, line: 0, col: 0 });
       return;
     }
+    /* A plan's title opens its tab again, or brings it to the front (ChatPanel.showPlan). */
+    const planLink = target.closest('.plan-link');
+    if (planLink && planLink.dataset.item) {
+      e.preventDefault();
+      api.postMessage({ type: 'showPlan', item: planLink.dataset.item });
+      return;
+    }
     const file = target.closest('.file-link');
     if (file && file.dataset.path) {
       e.preventDefault();
@@ -8751,6 +8917,7 @@
     }
   });
   log.addEventListener('keydown', (e) => {
+    if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();

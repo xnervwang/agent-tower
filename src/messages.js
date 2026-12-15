@@ -18,6 +18,13 @@
  * in it, since that source confirms the request. A window that shows the sender takes it at once and the others after
  * CLAIM_LATER_MS. It writes <key>.result.json and removes <key>.claimed.
  *
+ * Machines that share a home folder (a home on NFS) share this folder, and the request carries the pid domain of the
+ * machine it was written on (`domain`), which is the sender's: messaging.py runs beside the sender's agent. A window or
+ * conversation host of another machine takes it only after ELSEWHERE_LATER_MS, once the sender's own machine had the
+ * time to: a conversation open in Agent Tower confirms its calls only where it runs (its checks read its events
+ * there), while a message from a window reaches a conversation shown on any machine, through the answers folder that
+ * every window reads (src/answers.js). A request without a domain, from an earlier plugin, is taken as before.
+ *
  * No editor API here: the tests load this file directly.
  */
 const crypto = require('crypto');
@@ -26,6 +33,7 @@ const path = require('path');
 const sources = require('./sources');
 const line = require('./message-line');
 const { writeAtomic, privateDir } = require('./files');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 
 const DIR = 'messages';
 const FORMAT = 1;
@@ -36,6 +44,9 @@ const PAIRS = 'pairs.json';
 const MAX_TEXT = 19000;
 const DEFAULT_MAX = 5;
 const CLAIM_LATER_MS = 2000;
+/* How long a request written on another machine waits before a window or host here takes it. messaging.py waits at
+   least 15 seconds for it to be taken. */
+const ELSEWHERE_LATER_MS = 10000;
 /* How long the sender's source has to confirm a request: an agent writes the call to its record a moment after making
    it, so a source may read the record again until it appears. */
 const VERIFY_MS = 10000;
@@ -212,7 +223,8 @@ function readRequest(dir, name) {
   const from = r.from || {};
   if (!sources.usableId(from.sourceId) || !sources.usableId(from.sessionId)) return null;
   return { key, kind: r.kind, from: { sourceId: from.sourceId, sessionId: from.sessionId }, to: typeof r.to === 'string' ? r.to : '',
-    text: typeof r.text === 'string' ? r.text : '', at: Number.isFinite(r.at) ? r.at : 0, via: r.via === 'tool' ? 'tool' : 'command' };
+    text: typeof r.text === 'string' ? r.text : '', at: Number.isFinite(r.at) ? r.at : 0, via: r.via === 'tool' ? 'tool' : 'command',
+    domain: typeof r.domain === 'string' ? r.domain : '' };
 }
 
 /* `key` as { sourceId, sessionId }, split at its first colon, or null. */
@@ -248,11 +260,11 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
  * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
  * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]; `showsSender(sourceId, sessionId)`
  * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
- * Restricted Mode, not closing).
+ * Restricted Mode, not closing); `domain` this machine's pid domain.
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
-  claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, verifyMs = VERIFY_MS,
-  later = setTimeout, cancel = clearTimeout }) {
+  claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,
+  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout }) {
   const dir = path.join(home, DIR);
   const handling = new Set();
   /* request file -> the timer that looks at it again once the other windows' wait is over */
@@ -348,10 +360,12 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
         try { fs.renameSync(path.join(dir, n), file(dir, r.key, '.claimed')); fs.unlinkSync(file(dir, r.key, '.claimed')); } catch (_) { /* another window took it */ }
         continue;
       }
+      const elsewhere = !!r.domain && r.domain !== domain;
       let shows = false;
-      try { shows = showsSender(r.from.sourceId, r.from.sessionId) === true; } catch (_) { shows = false; }
-      if (!shows && age < claimLaterMs) {
-        if (!timers.has(n)) timers.set(n, later(() => { timers.delete(n); pump(); }, claimLaterMs - age + 50));
+      if (!elsewhere) { try { shows = showsSender(r.from.sourceId, r.from.sessionId) === true; } catch (_) { shows = false; } }
+      const wait = elsewhere ? elsewhereLaterMs : shows ? 0 : claimLaterMs;
+      if (age < wait) {
+        if (!timers.has(n)) timers.set(n, later(() => { timers.delete(n); pump(); }, wait - age + 50));
         continue;
       }
       try { fs.renameSync(path.join(dir, n), file(dir, r.key, '.claimed')); } catch (_) { continue; }
@@ -387,5 +401,5 @@ function writeRequest(home, request, at = Date.now()) {
   return key;
 }
 
-module.exports = { DIR, FORMAT, GENERIC, PAIRS, MAX_TEXT, DEFAULT_MAX, CLAIM_LATER_MS, VERIFY_MS, LATE_MS, KEEP_MS, MAX_LIST,
+module.exports = { DIR, FORMAT, GENERIC, PAIRS, MAX_TEXT, DEFAULT_MAX, CLAIM_LATER_MS, ELSEWHERE_LATER_MS, VERIFY_MS, LATE_MS, KEEP_MS, MAX_LIST,
   messagingOf, receivesGeneric, route, readPairs, countMessage, giveBack, writeMax, limitReason, parseKey, madeRequestOf, createMessages, writeRequest };

@@ -10,12 +10,18 @@
  * twice; this record keeps the two sides from working at once at all, so that the notices and the switches of the
  * supervisors' table are not kept twice either.
  *
- *   <shared folder>/host-modules.json   { format: 1, by: 'host', pid, start, instanceId, at }
+ *   <shared folder>/host-modules/<machine>.json   { format: 1, by: 'host', pid, start, domain, instanceId, at }
  *
  * It is written under src/supervisors/lock.js's lock. The host writes it when a window asks it to take over and
  * removes it when one asks it to stop or when it closes; a record whose process is gone (pid and start, as
  * src/supervisors/proc-start.js reads them) holds nothing, so a host that dies hands everything back to the windows.
  * A window reads it before each pass.
+ *
+ * Each machine has a record of its own: machines that share a home folder (a home on NFS) share the folder, while
+ * each runs its own host and windows, and a pid names a process only on the machine that wrote it. <machine> is the
+ * file name of this machine's pid domain (chat/src/claude-workplan/pythons.js machineName(); the plugin's
+ * messaging.py reads the same file), and the record carries the domain itself; one of another domain holds nothing
+ * here.
  *
  * No editor API here.
  */
@@ -24,11 +30,13 @@ const path = require('path');
 const { sharedHome } = require('../files');
 const { withLock, writeLocked } = require('../supervisors/lock');
 const { startOf, alive } = require('../supervisors/proc-start');
+const { ownDomain, nameOf } = require('../../chat/src/claude-workplan/pythons');
 
-const NAME = 'host-modules.json';
+const DIR = 'host-modules';
 const FORMAT = 1;
 
-const fileOf = (home = sharedHome()) => path.join(home, NAME);
+/* The record of the machine of pid domain `domain`, this one's by default. */
+const fileOf = (home = sharedHome(), domain = ownDomain()) => path.join(home, DIR, `${nameOf(domain)}.json`);
 
 function read(file) {
   try {
@@ -40,7 +48,8 @@ function read(file) {
 /* The live host's record, or null: the windows carry the requests out. */
 function holder(file) {
   const r = read(file);
-  return r && alive(Number(r.pid), r.start === undefined ? null : r.start) ? r : null;
+  if (!r || (r.domain !== undefined && r.domain !== ownDomain())) return null;
+  return alive(Number(r.pid), r.start === undefined ? null : r.start) ? r : null;
 }
 
 /* Writes the record for the host `self` ({ pid, instanceId }); true once it is this host's. */
@@ -49,7 +58,7 @@ function take(file, self, now = Date.now()) {
   return withLock(file, () => {
     const had = holder(file);
     if (had && had.instanceId !== self.instanceId) return false;
-    writeLocked(file, JSON.stringify({ format: FORMAT, by: 'host', pid: self.pid, start: startOf(self.pid), instanceId: self.instanceId, at: now }) + '\n');
+    writeLocked(file, JSON.stringify({ format: FORMAT, by: 'host', pid: self.pid, start: startOf(self.pid), domain: ownDomain(), instanceId: self.instanceId, at: now }) + '\n');
     return true;
   });
 }
@@ -65,4 +74,4 @@ function give(file, self) {
   });
 }
 
-module.exports = { NAME, FORMAT, fileOf, read, holder, take, give };
+module.exports = { DIR, FORMAT, fileOf, read, holder, take, give };

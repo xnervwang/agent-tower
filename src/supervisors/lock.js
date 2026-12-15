@@ -7,13 +7,16 @@
  * A lock around a read-change-write of a file that every VS Code window on this machine writes (stewards.json, and the
  * relay's shared JSON files, src/supervisors/): Claude Code Plus's src/file-lock.js, which takes the same lock on the
  * same files, so a window of either extension waits for the other's: the directory <file>.lock, which mkdir creates for only one process at a time.
- * Its owner.json names the holder, { pid, start, token, at }, with start as src/proc-start.js reads it and token 16
- * random hex digits.
+ * Its owner.json names the holder, { pid, start, domain, token, at }, with start as src/proc-start.js reads it, domain
+ * the holder's pid domain (chat/src/claude-workplan/pythons.js ownDomain()) and token 16 random hex digits.
  *
  * A waiter takes the lock over only from a holder that is gone (its pid not running, or running with another start,
  * so given to a later process), from one that has held it for STALE_MS, or, when owner.json cannot be read, once the
  * directory is OWNERLESS_MS old: a holder writes owner.json right after making the directory. A holder that is only
- * slow, or stopped for a while, keeps the lock. A holder whose lock was taken over finds out when it writes:
+ * slow, or stopped for a while, keeps the lock. Machines that share a home folder (a home on NFS) share these files,
+ * and a pid names a process only on the machine that wrote it: a holder of another pid domain is taken over only once
+ * it has held the lock for STALE_MS. A holder without a domain (Claude Code Plus, an earlier build) is checked by its
+ * pid as before. A holder whose lock was taken over finds out when it writes:
  * writeLocked checks the token just before its rename and throws LockLost instead, so the file keeps what the new
  * holder wrote.
  *
@@ -30,6 +33,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { startOf, alive } = require('./proc-start');
+const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
 const STALE_MS = 30000;
 const OWNERLESS_MS = 1000;
@@ -133,7 +137,7 @@ function acquire(dir, token, start) {
     throw e;
   }
   try {
-    return claim(dir, JSON.stringify({ pid: process.pid, start, token, at: Date.now() }) + '\n');
+    return claim(dir, JSON.stringify({ pid: process.pid, start, domain: ownDomain(), token, at: Date.now() }) + '\n');
   } catch (e) {
     try { fs.rmdirSync(dir); } catch (_) { /* not empty: another owner.json is in it */ }
     throw e;
@@ -155,7 +159,8 @@ function why(seen, now) {
     const age = now - seen.mtime;
     return age > OWNERLESS_MS ? `it names no holder and was made ${Math.round(age)} ms ago` : '';
   }
-  if (!alive(o.pid, o.start)) return `process ${o.pid}, which held it, is no longer running`;
+  const elsewhere = typeof o.domain === 'string' && o.domain !== '' && o.domain !== ownDomain();
+  if (!elsewhere && !alive(o.pid, o.start)) return `process ${o.pid}, which held it, is no longer running`;
   const age = now - o.at;
   return age > STALE_MS ? `process ${o.pid} has held it for ${Math.round(age / 1000)} s` : '';
 }

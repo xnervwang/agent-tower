@@ -31,7 +31,7 @@ test('the row puts the mark in place of its line count, keeps the text it hides 
   assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? declined\.reason : item\.result \|\| '';/);
   assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declined\.label;/);
   assert.match(PAGE, /entry\.state\.title = declined \? String\(item\.result \|\| ''\)\.trim\(\) : opensPage \? 'Open the page it got in an editor' : '';/);
-  assert.match(PAGE, /&& !\(declined && !declined\.reason\)\) setOpen\(entry, true\);/, 'a decline with words of yours opens to them');
+  assert.match(PAGE, /&& !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);/, "a decline with words of yours opens to them, as a kept plan's comments do");
 });
 
 test("the outcome the engine gives names the row's end in Claude Code's words, with the words you gave", () => {

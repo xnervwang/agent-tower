@@ -39,6 +39,13 @@ body.plan-preview {
 #content {
   line-height: 1.5;
 }
+/* A link of the plan, its address kept in data-href (media/plan-preview.js draw), in the colour of a link. */
+#content a[data-href] {
+  color: var(--vscode-textLink-foreground);
+}
+#content a[data-href]:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
 #holder .plan-note-form {
   position: relative;
   margin-top: 12px;

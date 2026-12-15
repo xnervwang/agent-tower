@@ -43,7 +43,7 @@ test('a command output over the limit shows its first three and last five lines 
   assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" while it waits or runs');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
-  assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return \{ name: 'Claude’s plan', summary: /, 'the call that presents it is "Claude’s plan"');
+  assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return planRow\(item\);/, 'the call that presents it is "Claude’s plan" and its title (planRow)');
 });
 
 test('a file on a row is named by its name and then its folder', () => {

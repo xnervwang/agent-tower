@@ -70,10 +70,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([answer.outcome, madeRequests.length && madeRequests[0].slice(0, 3)], ['submitted', [X1, 'relay', 'Run the tests.']],
       'a supervisor\'s request is confirmed by its source in this window and delivered through the core');
     await wait(3100);
-    const entry = JSON.parse(fs.readFileSync(path.join(dir, 'windows', `${process.pid}.json`), 'utf8'));
+    const own = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js')).fileName(process.pid,
+      require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js')).ownDomain());
+    const entry = JSON.parse(fs.readFileSync(path.join(dir, 'windows', own), 'utf8'));
     eq([entry.pid, entry.sessions.sort()], [process.pid, [`codex:${X1}`, `codex:${X2}`].sort()], 'the window writes the conversations it shows beside the table, by key');
     listen.dispose();
     b.close();
-    eq(fs.existsSync(path.join(dir, 'windows', `${process.pid}.json`)), false, 'and takes its entry away when it closes');
+    eq(fs.existsSync(path.join(dir, 'windows', own)), false, 'and takes its entry away when it closes');
   }
 };

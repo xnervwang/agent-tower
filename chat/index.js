@@ -150,6 +150,7 @@ const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
 const { createTabRecord } = require('./src/host/tab-record');
 const windowEntries = require('./src/shared/window-entries');
+const { ownDomain } = require('./src/claude-workplan/pythons');
 const { writeAtomic } = require('./src/shared/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 /* Agent names by engine id (src/engines). */
@@ -2687,9 +2688,9 @@ function start(context, log, gate, channel, core) {
         dir = kept ? place.dir() : '';
       } catch (_) { dir = ''; }
       const was = publishers.get(place.engine);
-      if (was && was.dir !== dir) { windowEntries.withdraw(was.dir); publishers.delete(place.engine); }
+      if (was && was.dir !== dir) { windowEntries.withdraw(was.dir, process.pid, ownDomain()); publishers.delete(place.engine); }
       if (!dir) continue;
-      if (!publishers.has(place.engine)) publishers.set(place.engine, { dir, write: windowEntries.publisher(dir, entryOf(place.engine), { log }) });
+      if (!publishers.has(place.engine)) publishers.set(place.engine, { dir, write: windowEntries.publisher(dir, entryOf(place.engine), { log, domain: ownDomain() }) });
       publishers.get(place.engine).write();
     }
   };
@@ -2697,7 +2698,7 @@ function start(context, log, gate, channel, core) {
   const entryTimer = setInterval(() => { writeEntry(); crowns.check(); }, 30000);
   if (entryTimer.unref) entryTimer.unref();
   subs.push(manager.onDidChange(() => writeEntry()), vscode.window.tabGroups.onDidChangeTabs(() => writeEntry()),
-    { dispose: () => { clearInterval(entryTimer); for (const p of publishers.values()) windowEntries.withdraw(p.dir); publishers.clear(); } });
+    { dispose: () => { clearInterval(entryTimer); for (const p of publishers.values()) windowEntries.withdraw(p.dir, process.pid, ownDomain()); publishers.clear(); } });
   writeEntry();
   /* The token mode decides whether the conversations keep a brief, which Agent Tower reads with their list. */
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.tokenMode')) link.changed(); }));
