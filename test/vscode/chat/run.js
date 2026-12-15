@@ -2544,8 +2544,8 @@ async function main() {
             check(running && stopped && (await figures()) > beforeEsc, 'Esc stops the running turn', { running, stopped });
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
-                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot and nothing after it, no figures; the square stop button under the message box is back to the send arrow.'
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row and is open on its box, "$ sleep 45" with nothing under it; after it an Interrupted row with a hollow grey dot and nothing after it, no figures; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.

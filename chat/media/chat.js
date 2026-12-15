@@ -4891,8 +4891,9 @@
     return said;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
-     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. */
-  const unfigured = (item) => NEW_LOOK && item.reason === 'error';
+     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor
+     has a turn you stopped or that ended as you declined a request: it ends with its Interrupted row (paintInterrupted). */
+  const unfigured = (item) => NEW_LOOK && (item.reason === 'error' || item.reason === 'aborted');
   function placeFigures(entry, item) {
     const host = unfigured(item) ? null : figuresHost(item);
     if (host) {

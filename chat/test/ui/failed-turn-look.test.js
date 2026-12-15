@@ -94,8 +94,8 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);
 });
 
-test('a turn that failed has no figures on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {
-  assert.match(PAGE, /const unfigured = \(item\) => NEW_LOOK && item\.reason === 'error';/);
+test('a turn that failed or was stopped has no figures on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {
+  assert.match(PAGE, /const unfigured = \(item\) => NEW_LOOK && \(item\.reason === 'error' \|\| item\.reason === 'aborted'\);/);
   const place = body('placeFigures');
   assert.match(place, /const host = unfigured\(item\) \? null : figuresHost\(item\);/);
   assert.match(place, /\n\s*if \(unfigured\(item\)\) entry\.row\.classList\.add\('quiet'\);/);
