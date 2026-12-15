@@ -136,19 +136,54 @@ function projectName(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
 }
 
+/*
+ * The project folders of the projects folder `root`, as readdirSync gives them: { dirs: [name], view(platform) }, the
+ * names of its folders and links in the order read, and view() those names folded for `platform`, { list: [{ name,
+ * key }], byKey: Map of folded name to [name] }. Every lookup of a transcript and every open conversation of a listing
+ * asks for them, and the folder holds thousands, so they are kept per root and read again only once the folder's
+ * modification time is another, as a project folder added or removed changes it. A reading made less than MTIME_SLACK_MS
+ * after that time is not kept for the next ask: a file system that keeps whole seconds would not change the time for a
+ * project folder added later in the same second. null when the folder cannot be read.
+ */
+const MTIME_SLACK_MS = 2000;
+const ROOTS_KEPT = 16;
+const rootsSeen = new Map();
+function rootFolders(root) {
+  let st;
+  try { st = fs.statSync(root); } catch (_) { rootsSeen.delete(root); return null; }
+  const had = rootsSeen.get(root);
+  if (had && had.trusted && had.mtimeMs === st.mtimeMs) return had;
+  let entries;
+  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { rootsSeen.delete(root); return null; }
+  const dirs = entries.filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name);
+  const views = new Map();
+  const view = (platform) => {
+    const k = fold('A', platform);
+    if (!views.has(k)) {
+      const list = dirs.map((name) => ({ name, key: fold(name, platform) }));
+      const byKey = new Map();
+      for (const e of list) { if (byKey.has(e.key)) byKey.get(e.key).push(e.name); else byKey.set(e.key, [e.name]); }
+      views.set(k, { list, byKey });
+    }
+    return views.get(k);
+  };
+  const out = { mtimeMs: st.mtimeMs, trusted: Date.now() - st.mtimeMs >= MTIME_SLACK_MS, dirs, view };
+  if (!had && rootsSeen.size >= ROOTS_KEPT) rootsSeen.delete(rootsSeen.keys().next().value);
+  rootsSeen.set(root, out);
+  return out;
+}
+/* How many project folders the roots read so far hold. */
+const projectsKnown = () => [...rootsSeen.values()].reduce((n, r) => n + r.dirs.length, 0);
+
 function projectFolders(cwd, { env = process.env, platform = process.platform } = {}) {
   const name = fold(projectName(cwd), platform);
   if (!name) return [];
   const root = projectsDir(env);
-  let entries;
-  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
-  const out = [];
-  for (const e of entries) {
-    const n = fold(e.name, platform);
-    const match = name.length <= NAME_MAX ? n === name : n.startsWith(name.slice(0, NAME_MAX) + '-');
-    if (match && (e.isDirectory() || e.isSymbolicLink())) out.push(path.join(root, e.name));
-  }
-  return out;
+  const r = rootFolders(root);
+  if (!r) return [];
+  const v = r.view(platform);
+  const names = name.length <= NAME_MAX ? v.byKey.get(name) || [] : v.list.filter((e) => e.key.startsWith(name.slice(0, NAME_MAX) + '-')).map((e) => e.name);
+  return names.map((n) => path.join(root, n));
 }
 
 /* `folder` and its real path where that differs, each once. */
@@ -179,8 +214,9 @@ function inside(dir, folder, platform = process.platform) {
  */
 function folderProjects(folder, { env = process.env, platform = process.platform, realpath } = {}) {
   const root = projectsDir(env);
-  let entries;
-  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
+  const r = rootFolders(root);
+  if (!r) return [];
+  const entries = r.view(platform).list;
   const out = [];
   /* The folders taken so far, by name: a home's .claude folder holds thousands of projects below it. */
   const taken = new Set();
@@ -189,8 +225,8 @@ function folderProjects(folder, { env = process.env, platform = process.platform
     if (!name || /^-+$/.test(name)) continue;
     const head = name.slice(0, NAME_MAX);
     for (const e of entries) {
-      if (taken.has(e.name) || (!e.isDirectory() && !e.isSymbolicLink())) continue;
-      const n = fold(e.name, platform);
+      if (taken.has(e.name)) continue;
+      const n = e.key;
       const match = name.length <= NAME_MAX ? n === name || n.startsWith(name + '-') : n.startsWith(head + '-');
       if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form }); }
     }
@@ -256,10 +292,10 @@ function transcriptOf(sessionId, { cwd = '', env = process.env, platform = proce
       if (fs.existsSync(path.join(dir, file))) return path.join(dir, file);
     }
   }
-  let entries;
-  try { entries = fs.readdirSync(projectsDir(env)); } catch (_) { return ''; }
+  const r = rootFolders(projectsDir(env));
+  if (!r) return '';
   const found = [];
-  for (const n of entries) {
+  for (const n of r.dirs) {
     const p = path.join(projectsDir(env), n, file);
     try { if (fs.statSync(p).isFile()) found.push(p); } catch (_) { /* not in this one */ }
   }
@@ -314,22 +350,20 @@ function duplicatesOf({ env = process.env, now = Date.now } = {}) {
   let ix = copyIndexes.get(root);
   if (ix && now() - ix.at < COPIES_MS) return ix.dup;
   if (!ix) { ix = { at: 0, dirs: new Map(), dup: new Map() }; copyIndexes.set(root, ix); }
-  let entries = [];
-  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { entries = []; }
+  const r = rootFolders(root);
   const seen = new Set();
   const byId = new Map();
-  for (const e of entries) {
-    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
-    const dir = path.join(root, e.name);
+  for (const name of r ? r.dirs : []) {
+    const dir = path.join(root, name);
     let st;
     try { st = fs.statSync(dir); } catch (_) { continue; }
-    seen.add(e.name);
-    let d = ix.dirs.get(e.name);
+    seen.add(name);
+    let d = ix.dirs.get(name);
     if (!d || d.mtimeMs !== st.mtimeMs) {
       let names = [];
       try { names = fs.readdirSync(dir); } catch (_) { names = []; }
       d = { mtimeMs: st.mtimeMs, ids: names.filter((n) => n.endsWith('.jsonl') && SESSION_ID.test(n.slice(0, -6))).map((n) => n.slice(0, -6)) };
-      ix.dirs.set(e.name, d);
+      ix.dirs.set(name, d);
     }
     for (const id of d.ids) {
       const f = path.join(dir, `${id}.jsonl`);
@@ -354,8 +388,17 @@ const entryOf = (file, skipped) => transcriptEntry(path.dirname(String(file || '
  * path (fromProjectName). '' when no folder is found, as for a name Claude Code cut short (NAME_MAX).
  */
 function folderOfCopy(file, { hints = [], platform = process.platform, realpath = fs.realpathSync.native || fs.realpathSync, read } = {}) {
+  const name = copyName(file, platform);
+  if (!name) return '';
+  return fromHints(name, hints, { platform, realpath }) || fromProjectName(name, { platform, read });
+}
+/* The name of the project folder of transcript `file`, folded, or '' for one no folder can be found from. */
+function copyName(file, platform) {
   const name = fold(path.basename(path.dirname(String(file || ''))), platform);
-  if (!name || name.length > NAME_MAX) return '';
+  return name && name.length <= NAME_MAX ? name : '';
+}
+/* The first of `hints`, or of the folders above one, whose real path projectName() makes `name`; ''. */
+function fromHints(name, hints, { platform = process.platform, realpath = fs.realpathSync.native || fs.realpathSync } = {}) {
   const P = platform === 'win32' ? path.win32 : path.posix;
   const named = (dir) => {
     try { const r = realpath(dir); return fold(projectName(r), platform) === name && fs.statSync(r).isDirectory(); } catch (_) { return false; }
@@ -368,25 +411,41 @@ function folderOfCopy(file, { hints = [], platform = process.platform, realpath 
       if (named(d)) return d;
     }
   }
-  return fromProjectName(name, { platform, read });
+  return '';
 }
 
 /*
  * folderOfCopy() kept per project folder: a list asks it for hundreds of rows, and every transcript of a project folder
- * starts in the same folder. A folder kept is checked to be a folder still each time; a project folder whose folder was
- * not found is looked at again after START_RETRY_MS.
+ * starts in the same folder. A folder kept is checked to be a folder still each time. For a project folder whose
+ * folder was not found, the hints are tried again each time, as they cost a few lookups of their own paths, while the
+ * walk down from the root (fromProjectName), which reads folders that can hold a hundred thousand entries, is made
+ * again only once the project folder's modification time is another (a transcript added to it or removed) or
+ * START_RECHECK_MS after the last walk; a time that was less than MTIME_SLACK_MS old at the walk is not relied on.
+ * As many project folders are kept as the roots read hold (rootFolders), START_KEPT at least.
  */
-const START_RETRY_MS = 60 * 1000;
+const START_RECHECK_MS = 10 * 60 * 1000;
 const START_KEPT = 4096;
 const startFolders = new Map();
 function startFolderOf(file, { hints = [], platform = process.platform, realpath, read, now = Date.now } = {}) {
   const key = path.dirname(String(file || ''));
   const had = startFolders.get(key);
   const there = (d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } };
-  if (had && (had.folder ? there(had.folder) : now() - had.at < START_RETRY_MS)) return had.folder;
-  const folder = folderOfCopy(file, { hints, platform, realpath, read });
-  if (!had && startFolders.size >= START_KEPT) startFolders.delete(startFolders.keys().next().value);
-  startFolders.set(key, { folder, at: now() });
+  if (had && had.folder && there(had.folder)) return had.folder;
+  const name = copyName(file, platform);
+  let folder = name ? fromHints(name, hints, { platform, realpath }) : '';
+  let missing = null;
+  if (name && !folder) {
+    let changed = -1;
+    try { changed = fs.statSync(key).mtimeMs; } catch (_) { changed = -1; }
+    const m = had && had.missing;
+    if (m && m.trusted && m.mtimeMs === changed && now() - m.at < START_RECHECK_MS) missing = m;
+    else {
+      folder = fromProjectName(name, { platform, read });
+      if (!folder) missing = { mtimeMs: changed, at: now(), trusted: Date.now() - changed >= MTIME_SLACK_MS };
+    }
+  }
+  if (!had && startFolders.size >= Math.max(START_KEPT, projectsKnown() + 256)) startFolders.delete(startFolders.keys().next().value);
+  startFolders.set(key, { folder, missing });
   return folder;
 }
 
@@ -395,10 +454,12 @@ function startFolderOf(file, { hints = [], platform = process.platform, realpath
  * matching it, WALK_MAX folders at most; '' when none does. A name can stand for several paths, as `-` stands for the
  * separator and for every other character that is not a letter or a digit (`a-b` and `a/b`): the first one found, in
  * the order of each folder's names, is given. Links are not followed, as a program names its project folder after a
- * real path. Compared folded on Windows and macOS.
+ * real path. Compared folded on Windows and macOS. projectName() turns each character into one, so a child's name
+ * only has to be looked up for the parts of `name` that end where it has a `-` (childFolders).
  */
 const WALK_MAX = 64;
-function fromProjectName(name, { platform = process.platform, read = (d) => fs.readdirSync(d, { withFileTypes: true }) } = {}) {
+const readFolder = (d) => fs.readdirSync(d, { withFileTypes: true });
+function fromProjectName(name, { platform = process.platform, read } = {}) {
   const want = fold(String(name || ''), platform);
   const P = platform === 'win32' ? path.win32 : path.posix;
   const drive = /^([a-z])--/i.exec(want);
@@ -407,18 +468,55 @@ function fromProjectName(name, { platform = process.platform, read = (d) => fs.r
   const walk = (dir) => {
     if (reads >= WALK_MAX) return '';
     reads++;
-    let entries;
-    try { entries = read(dir); } catch (_) { return ''; }
-    for (const n of entries.filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    const kids = read ? childFolders(dir, read, platform) : childFoldersNow(dir, platform);
+    if (!kids) return '';
+    /* The name projectName() makes of `dir` with a separator after it, which every child's begins with. */
+    const head = fold(projectName(P.join(dir, '-')), platform).slice(0, -1);
+    if (!want.startsWith(head)) return '';
+    const rest = want.slice(head.length);
+    const found = [];
+    for (let j = 1; j <= rest.length; j++) {
+      if (j < rest.length && rest[j] !== '-') continue;
+      const names = kids.get(rest.slice(0, j));
+      if (names) found.push(...names);
+    }
+    for (const n of found.sort()) {
       const child = P.join(dir, n);
-      const got = fold(projectName(child), platform);
-      if (got === want) return child;
-      if (want.startsWith(got + '-')) { const found = walk(child); if (found) return found; }
+      if (head + fold(projectName(n), platform) === want) return child;
+      const deeper = walk(child);
+      if (deeper) return deeper;
     }
     return '';
   };
   for (const r of roots) { const found = walk(r); if (found) return found; }
   return '';
+}
+/* The folders in `dir` as read by `read`, by the name projectName() makes of each, folded: a Map of that name to
+   [folder name]; null when `dir` cannot be read. */
+function childFolders(dir, read, platform) {
+  let entries;
+  try { entries = read(dir); } catch (_) { return null; }
+  const out = new Map();
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    const k = fold(projectName(e.name), platform);
+    if (out.has(k)) out.get(k).push(e.name); else out.set(k, [e.name]);
+  }
+  return out;
+}
+/* childFolders() with the file system's own reading, kept until the event loop's next turn: the rows of one listing
+   look for the folders of many project folders in the same folders above them (all of a system's temporary folder,
+   say), which is then read once for the listing. */
+let foldersThisTurn = null;
+function childFoldersNow(dir, platform) {
+  if (!foldersThisTurn) {
+    foldersThisTurn = new Map();
+    const t = setImmediate(() => { foldersThisTurn = null; });
+    if (t && typeof t.unref === 'function') t.unref();
+  }
+  const key = `${fold('A', platform)}\0${dir}`;
+  if (!foldersThisTurn.has(key)) foldersThisTurn.set(key, childFolders(dir, readFolder, platform));
+  return foldersThisTurn.get(key);
 }
 
 /*
@@ -429,13 +527,12 @@ function fromProjectName(name, { platform = process.platform, read = (d) => fs.r
  */
 function transcriptCopies(sessionId, { env = process.env } = {}) {
   if (!SESSION_ID.test(String(sessionId || ''))) return [];
-  let entries;
-  try { entries = fs.readdirSync(projectsDir(env), { withFileTypes: true }); } catch (_) { return []; }
+  const r = rootFolders(projectsDir(env));
+  if (!r) return [];
   const out = [];
   const there = (p) => { try { fs.lstatSync(p); return true; } catch (_) { return false; } };
-  for (const e of entries) {
-    if (!e.isDirectory() && !e.isSymbolicLink()) continue;
-    const file = path.join(projectsDir(env), e.name, `${sessionId}.jsonl`);
+  for (const name of r.dirs) {
+    const file = path.join(projectsDir(env), name, `${sessionId}.jsonl`);
     if (there(file) || there(file.slice(0, -6))) out.push(file);
   }
   return out;
@@ -691,12 +788,11 @@ function list(cwd, opts = {}) {
  */
 function recentTranscripts({ env = process.env, limit = 200, keep = () => false, skipped } = {}) {
   const root = projectsDir(env);
-  let dirs;
-  try { dirs = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return []; }
+  const r = rootFolders(root);
+  if (!r) return [];
   const out = [];
-  for (const d of dirs) {
-    if (!d.isDirectory() && !d.isSymbolicLink()) continue;
-    const dir = path.join(root, d.name);
+  for (const name of r.dirs) {
+    const dir = path.join(root, name);
     let names;
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
     for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
