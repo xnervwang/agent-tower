@@ -111,6 +111,7 @@ const STANDBY_REFUSAL = 'This conversation has no thread yet: its first message 
 const standbyRefusal = (at) => ({ type: 'turnEnd', turnId: '', reason: 'error', at, error: { kind: 'unavailable', message: STANDBY_REFUSAL, standby: true } });
 const { mcpServerTitleOf } = require('./items');
 const pasted = require('./pasted');
+const documents = require('./documents');
 const firstTitle = require('./first-title');
 const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
@@ -372,7 +373,8 @@ function markAsks(events) {
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
  * standsBy); memories ({ useMemories,
  * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
- * first message, for the next new conversation).
+ * first message, for the next new conversation); codexHome() (the CODEX_HOME of its app-server, under which a
+ * message's text documents are written: documents.js).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -863,7 +865,8 @@ function createConversation(opts) {
   /* A message's words, with the files and selections that go with it listed before them as Codex's own panel lists
      them (mapper.js filesHead): by name, path and lines, for Codex to read itself, and its long pastes after them by
      the start of their words (pasted.js). A selection's own text does not go, as it does not from Codex's panel, and no
-     mention item goes for a file: Codex gives the model nothing for one. */
+     mention item goes for a file: Codex gives the model nothing for one. send() gives the text documents it wrote
+     (writeDocuments) as files after those of `extra`. */
   function inputOf(text, extra = {}) {
     const input = [];
     const words = String(text == null ? '' : text);
@@ -915,8 +918,23 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
+  /* A message's text documents (send's extra.documents), [] for none. A PDF among them is not sent: attachments()
+     takes none. */
+  const textDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && d.kind === 'text') : []);
+  /* How many messages are having their documents written now. */
+  let writing = 0;
+  /* Writes `list` (textDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
+  async function writeDocuments(list) {
+    if (!list.length) return [];
+    let home = '';
+    try { home = typeof opts.codexHome === 'function' ? String(opts.codexHome() || '') : ''; } catch (_) { home = ''; }
+    const written = await documents.write(list, documents.folderOf(home, thread.cwd, id));
+    return written.map((d) => ({ path: d.path, name: d.name }));
+  }
+
   /* The attachments of a message as a replay gives them (mapper.js userInputOf), with the names the page gave its
-     images, which Codex does not keep: inputOf sends the images of `extra`, in their order. */
+     images, which Codex does not keep: inputOf sends the images of `extra`, in their order. A document comes as a
+     replay gives it too, by the name of its file (documents.js). */
   function attachmentsOf(input, extra) {
     const images = (Array.isArray(extra) ? extra : (extra && extra.images) || []).filter((img) => img && img.data && img.mediaType);
     let k = 0;
@@ -1293,7 +1311,19 @@ function createConversation(opts) {
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
-    const input = inputOf(text, extra);
+    /* The text documents go as files of the conversation's own (documents.js), named in the message's list of files
+       after the files it names; the message is not sent when one cannot be written. A message with none goes on at
+       once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
+    let docs = [];
+    const texts = textDocumentsOf(extra);
+    if (texts.length) {
+      writing++;
+      try { docs = await writeDocuments(texts); } catch (e) {
+        log(`codex could not write a document of a message to ${id}: ${e.message}`);
+        return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: `The attached file could not be kept for Codex to read: ${e.message}` } };
+      } finally { writing--; }
+    }
+    const input = inputOf(text, docs.length ? { ...extra, files: [...(Array.isArray(extra.files) ? extra.files : []), ...docs] } : extra);
     const more = contextOf(extra);
     /* What started the turn, given by the caller (a TODO's CodeLens gives implement_todo): only on a turn it starts. */
     const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
@@ -1558,11 +1588,12 @@ function createConversation(opts) {
     return startTurn(input, { turnTrigger: 'edit_user_message' }, clientId);
   }
 
-  /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
-     turn's turnEnd, or with null when the notice was not sent. The notice ends with Agent Tower's end line
-     (chat/src/notices.js withEnd), so that words the user types while it waits are not taken as part of it. */
+  /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs, nothing waits and no message is having
+     its documents written: resolves with the turn's turnEnd, or with null when the notice was not sent. The notice ends
+     with Agent Tower's end line (chat/src/notices.js withEnd), so that words the user types while it waits are not taken
+     as part of it. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || opts.standby || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
+    if (disposed || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
     const body = withEnd(String(text || ''));
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
@@ -2130,8 +2161,9 @@ function createConversation(opts) {
         ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
     commands: commandList,
-    /* ideContext: a message may carry the IDE's state for the model (contextOf). */
-    attachments: () => ({ images: true, files: true, selection: true, ideContext: true }),
+    /* ideContext: a message may carry the IDE's state for the model (contextOf). `text`: a text file goes as a file
+       Codex reads (documents.js); no `pdf`, since Codex cannot read one. */
+    attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true }),
     respondPermission,
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
