@@ -7029,7 +7029,8 @@
       }
       return;
     }
-    const r = head.retry;
+    /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. */
+    const r = AGENT === 'Codex' ? null : head.retry;
     statusEl.hidden = head.status === 'waiting' && !r;
     if (r) {
       const left = Math.ceil((r.at + r.waitMs - hostNow()) / 1000);
