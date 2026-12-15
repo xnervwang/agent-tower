@@ -144,19 +144,42 @@ function codexProgram(env = process.env, platform = process.platform, o = {}) {
   return require('../../../src/engines/codex/index').defaultProgram({ ...o, env, platform });
 }
 
+/* What the app-server says as it ends (src/engines/codex/app-server.js). */
+const ENDED = /^codex app-server ended:/;
+/* The last such line the window logged for an app-server that ended on its own, in the extension's global storage. */
+const ENDED_FILE = 'codex-app-server-ended.txt';
+/* The line without what changes from one start to the next: times, and the terminal colours of the stderr quoted. */
+const endedKey = (line) => String(line).replace(/\x1b\[[0-9;]*m/g, '').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '').replace(/\s+/g, ' ').trim();
+
 /*
  * Runs fn(engine) with the Codex engine's work plan methods (plugin.js create) against an app-server of Codex's first
  * channel (agentTower.chat.codex.channels), started by the first method that needs one and stopped when fn is done.
  * `home` stands for <home>/.agent-tower, where the plugin is staged and its plans backed up; `start` replaces
  * startAppServer for the tests; `extension()` gives the folder of Codex's extension VS Code reports (defaultProgram).
+ * The app-server's end is not logged when this stopped it; one that ended on its own is logged once for each reason,
+ * not again on each window load (ENDED_FILE in `storage`).
  */
 function localOpener({ channels = () => [], env = process.env, storage = '', home, log = () => {}, start, extension = () => '' } = {}) {
+  const endedFile = storage ? path.join(storage, ENDED_FILE) : '';
+  const loggedEnd = (line) => {
+    const key = endedKey(line);
+    let was = '';
+    try { was = endedFile ? fs.readFileSync(endedFile, 'utf8') : ''; } catch (_) { was = ''; }
+    if (was === key) return;
+    log(`codex app-server: ${line}`);
+    if (!endedFile) return;
+    try { fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(endedFile, key); } catch (_) { /* logged again next time */ }
+  };
+  /* An app-server this stopped had not ended on its own: the next one that does is logged whatever its reason. */
+  const clearEnd = () => { if (endedFile && fs.existsSync(endedFile)) { try { fs.unlinkSync(endedFile); } catch (_) { /* logged once more */ } } };
   return async function open(fn) {
     const plugin = require('../../../src/engines/codex/plugin');
     const { pick, launchOf } = require('../../../src/engines/channels');
     const list = (() => { try { return channels(); } catch (_) { return []; } })();
     const channel = pick(Array.isArray(list) && list.length ? list : [{ name: 'Codex', program: '', args: [], env: {} }]);
     let starting = null;
+    let stopping = false;
+    let endedOwn = false;
     const server = () => starting || (starting = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : codexProgram(env, process.platform, { extension: String(extension() || '') }), args: ['app-server'], baseEnv: env });
       if (!launch) throw Object.assign(new Error('no codex program was found on PATH or in Codex\'s VS Code extension'), { code: NO_CODEX });
@@ -164,14 +187,20 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
       let version = '0';
       try { version = require('../../../package.json').version; } catch (_) { /* unknown */ }
       return run({ program: launch.command, args: launch.args, env: launch.env }, { clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
-        log: (line) => log(`codex app-server: ${line}`) });
+        log: (line) => {
+          if (!ENDED.test(line)) log(`codex app-server: ${line}`);
+          else if (!stopping) { endedOwn = true; loggedEnd(line); }
+        } });
     })());
     const api = { ctx: { agentTowerHome: home, storageDir: storage, env }, pick: () => channel, server,
       codexHomeOf: (s) => (s && s.info && s.info.codexHome) || '' };
     try {
       return await fn(plugin.create(api).engine);
     } finally {
-      if (starting) { try { await (await starting).stop(); } catch (_) { /* never started */ } }
+      if (starting) {
+        stopping = true;
+        try { await (await starting).stop(); if (!endedOwn) clearEnd(); } catch (_) { /* never started */ }
+      }
     }
   };
 }
