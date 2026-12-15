@@ -506,7 +506,9 @@ function start(context, log, gate, channel, core) {
       let events = [];
       /* What comes while the rest is read below goes with the history: nothing else here listens to it yet. */
       let took = () => [];
-      try { ({ events, took } = await historyFrom(inner)); } catch (e) { log(`history of ${id}: ${(e && e.message) || e}`); }
+      /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
+      let historyFailed = '';
+      try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
       if (typeof inner.achievedGoal === 'function') {
@@ -538,6 +540,7 @@ function start(context, log, gate, channel, core) {
       const since = took();
       events = [...events, ...since];
       conv.saved = historyFor(events);
+      conv.historyFailed = historyFailed;
       /* What the engine sent while the history was read, such as the background terminals Codex reports for a
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
@@ -900,6 +903,7 @@ function start(context, log, gate, channel, core) {
       history: conv.saved ? conv.saved.records : [],
       /* Earlier turns a tab loaded are kept, for the conversation's tabs opened later in this window. */
       onEarlier: (older, before) => { conv.saved = keepEarlier(conv.saved, older, before); },
+      reloadHistory: async () => { conv.saved = historyFor(await conv.reload()); return conv.saved.events; },
       model: conv.model || infoOf(conv.modelName),
       modelInfo: (providerId, modelId) => models.cached(providerId ? `${providerId}/${modelId}` : modelId) || models.cached(modelId),
       findFiles: (vscode.workspace.workspaceFolders || []).some((f) => f.uri.scheme === 'file') ? (query) => files.search(query) : undefined,

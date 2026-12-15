@@ -542,6 +542,10 @@ class ChatPanel {
     this.conversation = opts.conversation;
     this.listModels = opts.listModels;
     this.respond = opts.respond;
+    /* Reads the conversation's history again for Retry on the page's Couldn't load messages bar: a Promise of the
+       events to draw, which the panel shows while the conversation's `historyFailed` names why the first read failed. */
+    this.reloadEvents = typeof opts.reloadHistory === 'function' ? opts.reloadHistory : null;
+    this.reloadingHistory = false;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
     this.extensionUri = opts.extensionUri;
@@ -1323,6 +1327,26 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.ready) this.sendReset();
   }
 
+  /* Retry on the page's Couldn't load messages bar: the history read again and the view built from it, with the bar
+     gone; the bar back, out of its wait, when that read fails too. */
+  async reloadHistory() {
+    if (this.disposed || this.reloadingHistory || !this.reloadEvents) return;
+    this.reloadingHistory = true;
+    this.post({ type: 'historyFailed', failed: true, busy: true });
+    let events = null;
+    try {
+      events = await this.reloadEvents();
+    } catch (e) {
+      this.logLine(`reading the history again: ${(e && e.message) || e}`);
+    }
+    this.reloadingHistory = false;
+    if (this.disposed) return;
+    if (!Array.isArray(events)) { this.post({ type: 'historyFailed', failed: true, busy: false }); return; }
+    if (this.conversation) this.conversation.historyFailed = '';
+    this.replaceHistory(events);
+    this.post({ type: 'historyFailed', failed: false });
+  }
+
   /* After a rewind: rebuilds the view from `events`, sends it whole, and offers `draft` for the input. */
   replaceHistory(events, draft) {
     if (this.disposed) return;
@@ -2016,6 +2040,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         this.readClaudeQueue();
         this.postTrust();
         this.startProgram();
+        if (this.conversation && this.conversation.historyFailed && this.reloadEvents) this.post({ type: 'historyFailed', failed: true, busy: this.reloadingHistory });
+        break;
+      /* Retry on the Couldn't load messages bar. */
+      case 'reloadHistory':
+        this.reloadHistory();
         break;
       /* The Review trust of the page's line about a folder that is not trusted: asked again. */
       case 'reviewTrust':

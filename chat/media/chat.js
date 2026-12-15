@@ -8875,6 +8875,27 @@
     if (window.ResumeFailed) window.ResumeFailed.composer(form);
   }
 
+  /* 'historyFailed' { failed, busy }: the conversation opened but its messages could not be read, and a bar above the
+     log says Couldn't load messages with Retry, as Codex's own page has it; Retry asks the extension to read them again
+     ('reloadHistory') and waits while `busy`. The bar goes once they are read. */
+  let loadBar = null;
+  function applyHistoryFailed(m) {
+    if (m.failed !== true) { if (loadBar) loadBar.hidden = true; return; }
+    if (!loadBar) {
+      loadBar = el('div', 'held-bar load-bar');
+      loadBar.id = 'loadBar';
+      loadBar.setAttribute('role', 'alert');
+      const retry = el('button', 'held-retry load-retry', 'Retry');
+      retry.type = 'button';
+      retry.title = 'Read the messages of this conversation again';
+      retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'reloadHistory' }); });
+      loadBar.append(icon('warning'), el('span', 'held-text', "Couldn't load messages"), retry);
+      document.body.insertBefore(loadBar, $('middle'));
+    }
+    loadBar.hidden = false;
+    loadBar.querySelector('.load-retry').disabled = m.busy === true;
+  }
+
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
      conversation that started it, as Codex's own page has; a click opens that conversation. */
   let parentBar = null;
@@ -9005,6 +9026,8 @@
       if (claudeBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+    } else if (m.type === 'historyFailed') {
+      applyHistoryFailed(m);
     } else if (m.type === 'parent') {
       applyParent(m);
     } else if (m.type === 'editFailed') {
