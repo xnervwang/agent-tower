@@ -2073,6 +2073,9 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
+    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough. */
+    vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => vscode.commands.executeCommand('workbench.action.openWalkthrough',
+      `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agent-tower-chat`, false)),
     /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */
     vscode.commands.registerCommand(`${brand.prefix}.showHistory`, async () => {
       await sidebar.show();

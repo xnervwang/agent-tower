@@ -43,6 +43,10 @@ If VS Code disables the agent's extension in an untrusted window, Agent Tower sh
 - In the work plan and the Conversations panel: the pen on a plan row, the brief, and a supervisor's suggested answers
 - Messages between conversations
 
+## Terminal
+
+You can view conversations in Agent Tower only in editor chat tabs or in the **Agent Tower Chat** view in the sidebar. Claude Code's own VS Code extension lets you run Claude Code in VS Code's integrated terminal with `claudeCode.useTerminal`; Agent Tower has no terminal mode or setting for it. To use Claude Code in a terminal, run `claude` yourself; those conversations appear in Agent Tower's **Conversations** sidebar.
+
 ## VS Code versions
 
 You need VS Code 1.96 or later to use Agent Tower. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
