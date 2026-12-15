@@ -78,14 +78,22 @@ module.exports = async ({ eq, tmp, root }) => {
   /* Another window reads after this one: the lock is let go of meanwhile. */
   fs.writeFileSync(path.join(proc, 'locks'), '');
   clock += 4000;
-  const secondApi = apiOf([]);
+  const secondApi = { ...apiOf([]), isQuiet: () => true };
   const secondLeft = bg.create(secondApi);
   const second = elsewhere.create(secondApi);
   secondApi.features.push(secondLeft, second);
+  /* A window's own listing, which is not in the background. */
+  const thirdApi = apiOf([]);
+  const thirdLeft = bg.create(thirdApi);
+  const third = elsewhere.create(thirdApi);
+  thirdApi.features.push(thirdLeft, third);
   try {
     eq(await placeOf(second, A), ['another VS Code window in ~/proj'],
-      'a window takes the lock list from the reading another window shared four seconds ago, rather than read /proc/locks itself');
+      'a listing in the background takes the lock list from the reading another window shared four seconds ago, rather than read /proc/locks itself');
+    eq(await placeOf(third, A), [], 'a window\'s own listing reads /proc/locks itself, which no longer has the lock');
   } finally {
+    third.dispose();
+    thirdLeft.dispose();
     second.dispose();
     secondLeft.dispose();
     first.dispose();

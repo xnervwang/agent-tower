@@ -56,4 +56,20 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([H.hostAlive(30, { proc }), H.hostAlive(30, { proc, since: at(1000) }), H.hostAlive(41, { proc, since: at(100) }), H.hostAlive(99, { proc, since: at(1000) })],
     [false, true, false, false], 'a desktop extension host runs for a record it wrote after it started, and not for one written before its pid was taken, nor when it is gone');
   eq([H.startedAt(11, { proc }), H.startedAt(77, { proc })], [at(400), 0], 'a start time is read from /proc as ms since the epoch');
+
+  /* The extension host a holder runs under, for the window asking to tell whether Codex's panel there is its own. */
+  fake(12, 10, ['/usr/local/bin/codex', 'app-server'], [...HOST], 410);
+  fake(13, 12, ['/opt/codex/bin/codex', 'app-server'], [...HOST], 420);
+  fake(60, 1, ['/srv/node', '/srv/out/bootstrap-fork', '--type=extensionHost'], [], 430);
+  fake(61, 60, ['/srv/ext/codex', 'app-server'], ['PATH=/usr/bin'], 440);
+  eq([H.hostOf(11, { proc }), H.hostOf(13, { proc }), H.hostOf(61, { proc }), H.hostOf(22, { proc })], [10, 10, 60, 0],
+    'a holder\'s extension host is the parent of the last process with what an extension host passes on, through a launcher too, or one with an extension host\'s command line; a codex in the integrated terminal has none');
+  const place = (host) => ({ kind: 'vscode', label: 'another VS Code window', detail: [], running: false, official: 'codex', pid: 11, extensionHost: host });
+  const rows = [{ id: 'a', elsewhere: [place(10)] }, { id: 'b', elsewhere: [{ kind: 'terminal', label: 'terminal pts/1', detail: [], running: false }] }, { id: 'c' }];
+  const here = H.forWindow(rows, 10);
+  const there = H.forWindow(rows, 30);
+  eq([here[0].elsewhere[0], there[0].elsewhere[0], here[1] === rows[1], here[2] === rows[2], rows[0].elsewhere[0].extensionHost],
+    [{ kind: 'other', label: 'Codex\'s panel in this window', detail: [], running: false, official: 'codex', pid: 11, thisWindow: true },
+      { kind: 'vscode', label: 'another VS Code window', detail: [], running: false, official: 'codex', pid: 11 }, true, true, 10],
+    'the window under that extension host sees the panel as its own, another sees it as another window\'s, rows with nothing to change are the same, and the shared rows are not changed');
 };

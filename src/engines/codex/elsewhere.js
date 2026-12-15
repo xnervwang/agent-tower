@@ -208,21 +208,30 @@ function create(api) {
   let snap = null;
   /* The part that reads /proc for what conversations left running, whose reading keeps the lock list. */
   const leftPart = () => (api.features || []).find((x) => x && typeof x.lockList === 'function' && typeof x.renewReading === 'function') || null;
-  /* The lock list and the lock files now, read once for a listing: the list is read only while some lock file exists,
-     and taken from the machine's shared reading while that is young enough and was made while one did. */
+  /* The lock list and the lock files now, read once for a listing: the list is read only while some lock file exists.
+     A listing in the background (api.isQuiet()) takes it from the machine's shared reading while that is young enough
+     and was made while one did. A window's listing reads /proc/locks itself, a small file, since that reading may be from
+     before a process took its lock, as Codex's own panel does when it opens a conversation; it takes the shared reading
+     only when /proc/locks cannot be read. */
   function snapshot() {
-    if (snap && Date.now() - snap.at < SNAPSHOT_MS) return snap;
+    const quietNow = typeof api.isQuiet === 'function' && api.isQuiet() === true;
+    if (snap && Date.now() - snap.at < SNAPSHOT_MS && (quietNow || !snap.shared)) return snap;
     const opts = optsFor(null);
     let files = new Set();
     try { files = new Set(fs.readdirSync(path.join(opts.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), H.LOCK_DIR)).map((n) => n.replace(/\.lock$/i, '').toLowerCase())); } catch (_) { files = new Set(); }
     let text = null;
+    let shared = false;
     if (sees()) {
-      const part = files.size ? leftPart() : null;
-      const shared = part ? part.lockList() : null;
-      if (shared && typeof shared.text === 'string') text = shared.text;
-      else { try { text = files.size ? fs.readFileSync(path.join(proc, 'locks'), 'utf8') : ''; } catch (_) { text = null; } }
+      const fromShared = () => {
+        const part = files.size ? leftPart() : null;
+        const got = part ? part.lockList() : null;
+        return got && typeof got.text === 'string' ? got.text : null;
+      };
+      if (quietNow) { text = fromShared(); shared = text !== null; }
+      if (text === null) { try { text = files.size ? fs.readFileSync(path.join(proc, 'locks'), 'utf8') : ''; } catch (_) { text = null; } }
+      if (text === null) { text = fromShared(); shared = text !== null; }
     }
-    snap = { at: Date.now(), files, text, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
+    snap = { at: Date.now(), files, text, shared, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
     return snap;
   }
   /* The holder of `id` that keeps it open, or null. */
