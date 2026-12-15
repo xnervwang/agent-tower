@@ -234,19 +234,20 @@ const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
 const { execFile } = require('child_process');
 /* The branches /review compares with, as Codex's own page lists them: the remote's default branch first (origin/main),
-   or main when there is no remote, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
+   or main when there is none, then the local branches by their latest commit, at most REVIEW_BRANCHES, each once,
    without the one checked out. `remoteHead` is origin/HEAD's branch, `locals` the local branches newest first. */
 const REVIEW_BRANCHES = 100;
 function reviewBranches({ remoteHead = '', locals = [], current = '' } = {}) {
   const local = (Array.isArray(locals) ? locals : []).filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim());
-  const first = remoteHead || (local.includes('main') ? 'main' : '');
+  const first = remoteHead || 'main';
   const out = [];
   for (const b of [first, ...local]) if (b && b !== current && !out.includes(b) && out.length < REVIEW_BRANCHES + 1) out.push(b);
   return out;
 }
 const git = (cwd, args) => new Promise((resolve) => {
-  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? '' : String(out || '')));
+  execFile('git', args, { cwd, timeout: 5000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => resolve(err ? null : String(out || '')));
 });
+/* The branches of the repository at `cwd`; it rejects when git cannot list them, for the page's Unable to load branches. */
 async function branchesIn(cwd) {
   if (typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) return [];
   const [head, refs, current] = await Promise.all([
@@ -254,11 +255,13 @@ async function branchesIn(cwd) {
     git(cwd, ['for-each-ref', '--sort=-committerdate', `--count=${REVIEW_BRANCHES}`, '--format=%(refname:short)', 'refs/heads']),
     git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
   ]);
-  return reviewBranches({ remoteHead: head.trim(), locals: refs.split('\n'), current: current.trim() });
+  if (refs == null) throw new Error('Unable to load branches');
+  return reviewBranches({ remoteHead: String(head || '').trim(), locals: refs.split('\n'), current: String(current || '').trim() });
 }
 
 /* Codex's page's question before a goal takes the place of another. */
-const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal' });
+const GOAL_ASKS = Object.freeze({ replace: 'Replace current goal?', replaceGo: 'Replace goal',
+  replaceSays: 'This will keep the chat but replace the saved goal with your current composer text' });
 /* Codex's page's words when a message is sent while its queue waits after the user stopped a turn. */
 const PAUSED_ASK = Object.freeze({ title: 'Send message?', detail: 'The queue is paused because you interrupted. Clear the queued messages first, or send this message and keep them queued.',
   clear: 'Clear queue', send: 'Send message' });
@@ -276,8 +279,17 @@ const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
-const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', confirm: 'Confirm',
-  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission.' });
+/* As Codex's own confirmation words it: what Full access allows, item by item, and for a Cyber model (one whose name has
+   "cyber" or "daybreak" in it, as Codex tells them) its own title and warning first. */
+const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitle: 'Enable Full Access for Cyber model?', confirm: 'Confirm',
+  detail: 'Codex will be able to run commands, use the internet, and create and edit files anywhere on this computer without your permission. This includes but is not limited to:\n\n'
+    + 'Files and folders: Read, create, modify, upload, or delete files anywhere on this computer\n'
+    + 'Terminal commands: Run commands, install software, and change system settings\n'
+    + 'Internet and connected apps: Access websites, send data, and use enabled plugins',
+  cyber: 'Cyber models carry a higher risk of dangerous actions. Ensure proper safeguards are in place before granting full access.' });
+const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
+/* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
+const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when Claude Code's program did not do what a queued message's button asked. */
 const CLAUDE_QUEUE_NOTES = Object.freeze({
   remove: 'Claude Code has already started on that message.',
@@ -764,6 +776,8 @@ class ChatPanel {
        end before the send button, in that order, where Codex's composer has them. */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
+    /* ℹ and ♪: on a Codex page in the left group, after the approval mode's button, as Codex Plus places them. */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const codex = engine === 'codex';
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -818,7 +832,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
       <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
-        <input id="attachFile" type="file" accept="image/*" multiple hidden>
+        <input id="attachFile" type="file" accept="image/*" multiple hidden>${codex ? infoSound : ''}
         <button id="slashBtn" class="tool-btn slash" type="button" title="Commands (/)" hidden><span>/</span></button>
         ${codex ? '' : ring}
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
@@ -826,9 +840,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Do not send this with the message" aria-label="Do not send this with the message" hidden>×</button></span>
         ${codex ? '' : ideCtx}
-        <span class="spacer"></span>
-        <button id="infoBtn" class="tool-btn" type="button" title="About this conversation" hidden>&#8505;</button>
-        <button id="sound" class="tool-btn" type="button" hidden></button>
+        <span class="spacer"></span>${codex ? '' : infoSound}
         <button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label>${codex ? ring + modelPill + ideCtx : ''}<span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
@@ -1415,7 +1427,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      hideOnboarding: c.hideOnboarding === true });
+      hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -1601,9 +1613,14 @@ ${hl}<script src="${media('kit.js')}"></script>
           .map((r) => ({ pid: Number(r.pid), command: String(r.command || ''), startedAt: Number(r.startedAt) || 0, sessionId: String(r.sessionId || ''), title: String(r.title || '') }));
         const codexExec = (found && Array.isArray(found.codexExec) ? found.codexExec : []).filter(valid)
           .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0 }));
-        this.found = { detached: list, runs, codexExec };
+        /* A Codex conversation's claude -p workers and claude --bg sessions (its engine's `workers` and `sessions`),
+           with their names and a session's job id; the map keeps them apart from a Claude Code conversation's own. */
+        const claudeOf = (k) => (found && Array.isArray(found[k]) ? found[k] : []).filter(valid)
+          .map((d) => ({ pid: Number(d.pid), command: String(d.command || ''), startedAt: Number(d.startedAt) || 0, name: String(d.name || ''), job: String(d.job || '') }));
+        const claudeWorkers = claudeOf('workers'), claudeBg = claudeOf('sessions');
+        this.found = { detached: list, runs, codexExec, claudeWorkers, claudeBg };
         this.postMap();
-        const count = list.length + runs.length + codexExec.length;
+        const count = list.length + runs.length + codexExec.length + claudeWorkers.length + claudeBg.length;
         try { if (this.onDetached) this.onDetached(count); } catch (_) { /* nobody listening */ }
         if (count && this.recheck && !this.detachedTimer) this.lookForDetached(DETACHED_RECHECK_MS);
       }, () => {});
@@ -1941,7 +1958,8 @@ ${hl}<script src="${media('kit.js')}"></script>
        the question go unanswered. */
     let answer = { action: msg.action === 'decline' ? 'decline' : 'cancel' };
     if (msg.action === 'accept') {
-      const { content, errors } = vm.formContent(item.fields, msg.values);
+      /* A Codex form says what is wrong in the words of Codex's own. */
+      const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
       if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       answer = { action: 'accept', content };
     }
@@ -2265,7 +2283,7 @@ ${hl}<script src="${media('kit.js')}"></script>
       /* The branches /review can compare with, for its list under Review against a base branch. */
       case 'reviewBranches': {
         const seq = Number(msg.seq) || 0;
-        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [] }));
+        branchesIn(this.conversation && this.conversation.cwd).then((branches) => this.post({ type: 'reviewBranches', seq, branches }), () => this.post({ type: 'reviewBranches', seq, branches: [], error: true }));
         break;
       }
       case 'findFiles': {
@@ -2369,7 +2387,11 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
         Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => (go ? this.conversation.setOption(id, value) : undefined)).then(
           () => { this.options = this.readOptions(); this.postOptions(); },
-          (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
+          (err) => {
+            this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
+            this.options = this.readOptions();
+            this.postOptions();
+          });
         break;
       }
       case 'reloadModels':
@@ -2470,14 +2492,19 @@ ${hl}<script src="${media('kit.js')}"></script>
     const text = String(objective || '').trim();
     const c = this.conversation;
     if (!text || typeof c.setGoal !== 'function') return;
-    /* Edit goal's Save changes the goal it was opened on. */
-    if (edit) { await c.setGoal({ objective: text, status: 'active' }); return; }
+    /* Edit goal's Save changes the goal it was opened on; the page's box waits for the answer. */
+    if (edit) {
+      let ok = true;
+      try { ok = (await c.setGoal({ objective: text, status: 'active' })) !== false; } catch (_) { ok = false; }
+      this.post({ type: 'goalSaved', ok });
+      return;
+    }
     let now = null;
     try { now = await Promise.resolve(typeof c.goal === 'function' ? c.goal() : null); } catch (_) { now = null; }
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
       const w = this.vscode.window;
       const pick = w && typeof w.showWarningMessage === 'function'
-        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `Codex is working toward: ${now.objective.trim()}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `${GOAL_ASKS.replaceSays}\n\n${text}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
         : GOAL_ASKS.replaceGo;
       if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
     }
@@ -2557,8 +2584,8 @@ ${hl}<script src="${media('kit.js')}"></script>
       await c.editQueued(id, text);
     } else if (action === 'resume' && typeof c.resumeQueue === 'function') {
       await c.resumeQueue();
-    } else if (action === 'turnOff') {
-      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
+    } else if (action === 'turnOff' || action === 'turnOn') {
+      await this.vscode.workspace.getConfiguration('agentTower.chat').update('codex.followUpQueueMode', action === 'turnOn' ? 'queue' : 'steer', this.vscode.ConfigurationTarget ? this.vscode.ConfigurationTarget.Global : true);
     }
   }
 
@@ -2593,7 +2620,11 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     const w = this.vscode && this.vscode.window;
     if (!w || typeof w.showWarningMessage !== 'function') return true;
-    return Promise.resolve(w.showWarningMessage(FULL_ACCESS_ASK.title, { modal: true, detail: FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
+    let model = '';
+    try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
+    const cyber = cyberModel(model);
+    return Promise.resolve(w.showWarningMessage(cyber ? FULL_ACCESS_ASK.cyberTitle : FULL_ACCESS_ASK.title,
+      { modal: true, detail: cyber ? `${FULL_ACCESS_ASK.cyber}\n\n${FULL_ACCESS_ASK.detail}` : FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
       .then((pick) => pick === FULL_ACCESS_ASK.confirm, () => false);
   }
 

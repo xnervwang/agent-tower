@@ -2885,6 +2885,21 @@ body.vscode-light .rail-btn {
   font-style: italic;
   color: var(--muted);
 }
+/* A Codex conversation's compaction: a rule across the list with its words in the middle. */
+.outline-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.outline-rule .outline-text {
+  flex: 0 1 auto;
+}
+.outline-rule .outline-line {
+  flex: 1 1 12px;
+  height: 1px;
+  background: var(--vscode-panel-border, var(--vscode-widget-border));
+}
 .outline-none {
   padding: 4px 12px;
   color: var(--muted);
@@ -3092,6 +3107,12 @@ body.vscode-light .rail-btn {
 .chip-act .codicon {
   font-size: 14px;
 }
+/* Steer on a queued Codex message: its arrow and the word, as Codex's own row has it. */
+.chip-act.queue-steer {
+  width: auto;
+  gap: 4px;
+  padding: 0 6px;
+}
 .chip-edit {
   flex: 1 1 auto;
   min-width: 0;
@@ -3263,18 +3284,28 @@ body[data-off~="turnFigures"] .tool-clock {
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* In the toolbar, after a divider, as Codex's own Goal mark. */
 .goal-chip {
   display: inline-flex;
+  flex: none;
   width: fit-content;
   align-items: center;
   gap: 4px;
-  align-self: flex-start;
-  margin: 4px 8px 0;
+  margin: 0 0 0 4px;
   padding: 0 4px 0 8px;
+  position: relative;
   font-size: var(--small);
   border-radius: 6px;
   background: var(--vscode-inputOption-activeBackground, var(--pill));
   color: var(--vscode-foreground);
+}
+.goal-chip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 3px;
+  bottom: 3px;
+  border-left: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
 }
 .goal-chip[hidden] {
   display: none;
@@ -3914,6 +3945,11 @@ body[data-agent="Codex"] .ring-label:not(:empty) {
   outline-offset: -2px;
   border-radius: 50%;
 }
+/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px, as Codex Plus draws it. */
+body[data-agent="Codex"] .ring.low {
+  outline-offset: 1px;
+  border-radius: 4px;
+}
 
 /* ---------- popups over the message box: the / and @ lists, the info box, background work ---------- */
 
@@ -4498,6 +4534,10 @@ button.ctx-compact {
 .map-card[data-item], .map-card[data-detail], .map-card[data-session] {
   cursor: pointer;
 }
+/* A Codex sub-agent's card is a button, which keeps the dialog's font. */
+button.map-card {
+  font: inherit;
+}
 /* The envelope after a Codex sub-agent's name while it has a reply nobody has read, as Codex Plus draws it. */
 .map-env {
   flex-shrink: 0;
@@ -4689,6 +4729,34 @@ button.ctx-compact {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
+   of 4px on the cards and their buttons, and a card's whole text a step in under it. */
+body[data-agent="Codex"] #background > summary::before,
+body[data-agent="Codex"] .map-dot.dot-working {
+  background: #22c55e;
+}
+body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
+body[data-agent="Codex"] .map-dot.dot-waiting {
+  background: #ef4444;
+}
+body[data-agent="Codex"] .map-dot.dot-background {
+  border-color: #22c55e;
+}
+body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
+  border-radius: 4px;
+}
+body[data-agent="Codex"] .map-full-wrap {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  margin: 6px 0 2px;
+  padding-left: 14px;
+}
+body[data-agent="Codex"] .map-full-wrap > .map-full {
+  width: 100%;
+  margin: 0;
+  border-radius: 4px;
 }
 .map-acts {
   display: flex;
@@ -5746,6 +5814,12 @@ body.read-only #welcome {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
   box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
+}
+/* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
+body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  box-shadow: none;
 }
 #tools .turn-toggle:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);

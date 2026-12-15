@@ -18,5 +18,5 @@ test("an OpenCode page shows / and its hint only with OpenCode's own commands", 
   assert.match(PAGE, /const anyCommand = AGENT === 'OpenCode' \? commands\.length > 0 : slashCommands\(''\)\.length > 0;/);
   assert.match(PAGE, /if \(anyCommand\) hints\.push\('\/ for commands'\);/);
   assert.match(PAGE, /if \(anyCommand\) more\.push\('\/ for commands'\);/);
-  assert.match(PAGE, /slashBtn\.hidden = !anyCommand;/);
+  assert.match(PAGE, /slashBtn\.hidden = !anyCommand \|\| AGENT === 'Codex';/, 'a Codex page has no / button, as Codex\'s own has none');
 });

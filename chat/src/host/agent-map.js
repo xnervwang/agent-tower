@@ -65,7 +65,7 @@ const STOP_BY_KIND = Object.freeze({ command: 'signal', detached: 'signal', run:
 const SUBAGENT_STOPS = Object.freeze({ subagent: 'id' });
 /* What a conversation whose engine stops its own work (Codex) can stop: a command Codex still runs after its turn, by
    its id (Codex gives no pid), and one that left Codex or a `codex exec`, by pid. */
-const ENGINE_STOPS = Object.freeze({ command: 'id', detached: 'pid', codexExec: 'pid' });
+const ENGINE_STOPS = Object.freeze({ command: 'id', detached: 'pid', codexExec: 'pid', claudeWorker: 'pid', claudeBg: 'pid' });
 /* What a conversation with stopBackground() stops itself by id (Claude Code: its background commands, Monitors, background
    subagents and claude --bg sessions, and its subagents); the rest of its map is stopped by signal where it can be. */
 const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id', worker: 'id', session: 'id' });
@@ -77,7 +77,7 @@ const SUB_DOTS = Object.freeze(['working', 'waiting', 'background', 'stopped']);
 const SESSION_STATES = Object.freeze(['working', 'blocked', 'done', 'failed', 'stopped', 'died']);
 const MAX_REPORT = 4000;
 const GOAL_ACTIONS = Object.freeze(['pause', 'resume', 'clear']);
-const MAX_COMMAND = 300;
+const MAX_COMMAND = 1000;
 const MAX_NAME = 200;
 /* A goal's objective and a wake-up's prompt, which the dialog shows whole when its card is opened. */
 const MAX_TEXT = 10000;
@@ -130,7 +130,10 @@ function sessionOf(b, stops, ended) {
    agent whose conversation it is, which the dialog opens in a tab as Codex Plus does. */
 function codexSubOf(x, stops) {
   const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
-  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs), unseen: x.unseen === true, source: 'codex' };
+  /* `threadTitle`: the thread's own name (the engine's `name`), which its card's hover starts with where it is not the
+     card's title. */
+  return { ...e, dot: SUB_DOTS.includes(x.dot) ? x.dot : 'stopped', lastActiveMs: num(x.lastActiveMs), unseen: x.unseen === true, source: 'codex',
+    ...(str(x.name, MAX_NAME) ? { threadTitle: str(x.name, MAX_NAME) } : {}) };
 }
 const withPid = (v) => objects(v).filter((x) => num(x.pid) > 0);
 
@@ -193,6 +196,11 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const runs = withPid(scan.runs)
     .map((r) => entryOf('run', { pid: r.pid, command: r.command, title: r.title, sessionId: r.sessionId, startMs: r.startedAt }, stops)).sort(order);
   const execs = withPid(scan.codexExec).map((d) => entryOf('codexExec', { pid: d.pid, command: d.command, startMs: d.startedAt }, stops)).sort(order);
+  /* The claude -p workers and claude --bg sessions a Codex conversation started, which its engine finds: each with the
+     name Claude Code gives it, and a session its job id. */
+  const claudeWorkers = withPid(scan.claudeWorkers).map((d) => entryOf('claudeWorker', { pid: d.pid, command: d.command, title: d.name, startMs: d.startedAt }, stops)).sort(order);
+  const claudeBg = withPid(scan.claudeBg).map((d) => ({ ...entryOf('claudeBg', { id: d.job, pid: d.pid, command: d.command, title: d.name, startMs: d.startedAt }, stops),
+    job: str(d.job, MAX_NAME) })).sort(order);
   const workers = own.filter((b) => b.kind === 'worker')
     .map((b) => ({ ...entryOf('worker', { id: b.id, pid: b.pid, command: b.command, title: b.title, startMs: b.since }, stops), sessionId: str(b.sessionId, MAX_NAME),
       state: str(b.state, 40) })).sort(order);
@@ -201,10 +209,12 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   const scheduled = scheduledOf(snapshot.scheduled);
   const timers = wakeupsOf(wakeups);
   const target = goalOf(goal);
-  if (![background, subagents, detached, runs, execs, workers, sessions, scheduled, timers].some((l) => l.length) && !target) return NO_MAP;
+  if (![background, subagents, detached, runs, execs, claudeWorkers, claudeBg, workers, sessions, scheduled, timers].some((l) => l.length) && !target) return NO_MAP;
   const me = { title: str(snapshot.title, MAX_NAME), dot: dotOf(snapshot.activity, snapshot.asks) };
   const map = { type: TYPE, shown: true, me, background, detached, runs, subagents };
   if (execs.length) map.codexExec = execs;
+  if (claudeWorkers.length) map.claudeWorkers = claudeWorkers;
+  if (claudeBg.length) map.claudeBg = claudeBg;
   if (workers.length) map.workers = workers;
   if (sessions.length) map.sessions = sessions;
   if (scheduled.length) map.scheduled = scheduled;

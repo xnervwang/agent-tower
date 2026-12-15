@@ -79,7 +79,7 @@ test('a ring with a compaction point is outlined from 15% of the window before t
   assert.equal(R.lowBeforeCompact(codexHead({ compactAt: 400000, compactSource: 'limit', input: 300000, contextUsed: 300000 })), true, 'from a limit too');
   assert.equal(R.lowBeforeCompact({ ...codexHead(), compactAt: null }), null, "no point: the page's own rule");
   assert.equal(R.lowBeforeCompact({ ...codexHead(), contextWindow: 0 }), null);
-  assert.match(PAGE, /const early = R\.lowBeforeCompact\(h\);\n\s*ring\.classList\.toggle\('low', early != null \? early : C\.ringLow\(pct\)\);/);
+  assert.match(PAGE, /const early = AGENT === 'Codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);\n\s*ring\.classList\.toggle\('low', early != null \? early : C\.ringLow\(pct\)\);/);
 });
 
 test("the page writes the meter's lines into the box over the ring, with the effort the conversation is set to, and loads the ring's script before its own", () => {

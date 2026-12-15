@@ -47,8 +47,20 @@
   /* Where the degree counts a word as starting: wordStart, the name's start, or after a digit. */
   const startsHere = (name, i) => i === 0 || isDigit(name[i - 1]) || wordStart(name, i);
 
-  function codexMatcher(words) {
-    const pat = `*${String(words || '').trim()}`.split('');
+  /* The degree to which a name answers `pattern` (the words with a * in front, or as the path form makes them), null
+     where it does not. A pattern of more than LONG characters is looked for as it is, case aside, anywhere in the name
+     when it starts with *, as Codex's matcher does with one that long. */
+  const LONG = 100;
+  function patternMatcher(pattern) {
+    const whole = pattern.length > LONG ? pattern.replace(/\*/g, '') : '';
+    const fold = (s) => s.toLowerCase().replace(/ς/g, 'σ');
+    const substring = pattern.length > LONG ? (name) => {
+      if (name.length < whole.length) return null;
+      if (!whole) return [{ start: 0, end: 0 }];
+      const at = fold(name).indexOf(fold(whole));
+      return at >= 0 && (pattern.startsWith('*') || at === 0) ? [{ start: at, end: at + whole.length }] : null;
+    } : null;
+    const pat = (substring ? whole : pattern).split('');
     const n = pat.length;
     const upper = pat.map(isUpper);
     const lower = pat.map(isLower);
@@ -157,6 +169,7 @@
       return null;
     }
     function runs(name) {
+      if (substring) return substring(name);
       if (name.length < key.length / 2) return null;
       const lastPair = key.length - 2;
       if (lastPair >= 0 && !name.includes(key[lastPair]) && !name.includes(key[lastPair + 1])) return null;
@@ -192,7 +205,7 @@
         for (let k = run.start; k < run.end; k++) {
           pos = k + 1;
           const c = name[k];
-          at = pat.findIndex((p, j) => j > at && (p === c.toLowerCase() || p === c.toUpperCase()));
+          at = substring ? at + 1 : pat.findIndex((p, j) => j > at && (p === c.toLowerCase() || p === c.toUpperCase()));
           if (at < 0) break;
           const word = startsHere(name, k);
           if (word) sawCapital = c === pat[at] && upper[at];
@@ -204,10 +217,29 @@
       const atWordStart = s === 0 || (wordStart(name, s) && !wordStart(name, s - 1));
       return (atWordStart ? 1000 : 0) + cases - found.length - 10 * skipped + (pathBefore ? 0 : 2) + (s === 0 ? 10001 : 0) + (found[0].end === name.length ? 1 : 0);
     }
+    return degree;
+  }
+  /* Words with a / or \ in them are a path, as Codex's matcher takes them: each part may start a later part of the name,
+     whose own separators count as the parts' boundaries; failing that, the words' last part alone is matched. */
+  const PATH_SEPARATORS = ['/', '\\'];
+  function codexMatcher(words) {
+    const n = String(words || '').trim();
+    if (!n) return () => 0;
+    const path = PATH_SEPARATORS.some((c) => n.includes(c));
+    let pattern = `*${n}`;
+    if (path) for (const c of PATH_SEPARATORS) pattern = pattern.split(c).join('*\0*');
+    const main = patternMatcher(pattern);
+    let last = -1;
+    if (path) for (const c of PATH_SEPARATORS) { const i = n.lastIndexOf(c); if (i >= 0 && i < n.length - 1) last = Math.max(last, i); }
+    const base = path ? n.slice(last + 1) : n;
+    const fallback = base === n ? null : patternMatcher(base);
     return (name) => {
-      if (!String(words || '').trim()) return 0;
-      const d = degree(String(name || ''));
-      return d == null ? 0 : Math.max(1, 10 * d - String(name || '').length);
+      const full = String(name || '');
+      let t = full;
+      if (path) for (const c of PATH_SEPARATORS) t = t.split(c).join('\0');
+      let d = main(t);
+      if (d == null && fallback) d = fallback(t);
+      return d == null ? 0 : Math.max(1, 10 * d - full.length);
     };
   }
   /* A command's score: the best of its names' (its title, its id and any other name Codex searches it by); 0 where

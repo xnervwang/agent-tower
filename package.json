@@ -1067,8 +1067,18 @@
       "editor/title/context": [
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "resourceScheme == agenttowerchat-session && agentTower.chat.canRename",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.renamableTabs && resourcePath not in agentTower.chat.codexTabs",
           "group": "1_agentTower.chat@1"
+        },
+        {
+          "command": "agentTower.chat.markUnread",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.codexTabs",
+          "group": "agentTower.codex@1"
+        },
+        {
+          "command": "agentTower.chat.renameConversation",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath in agentTower.chat.renamableTabs && resourcePath in agentTower.chat.codexTabs",
+          "group": "agentTower.codex@2"
         },
         {
           "command": "agentTower.chat.forkConversation",
@@ -1077,7 +1087,7 @@
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "resourceScheme == agenttowerchat-session",
+          "when": "resourceScheme == agenttowerchat-session && resourcePath not in agentTower.chat.codexTabs",
           "group": "1_agentTower.chat@3"
         },
         {
@@ -1186,13 +1196,23 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "1_agentTower.chat@0"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && !agentTower.chat.codexInFront",
           "group": "1_agentTower.chat@3"
+        },
+        {
+          "command": "agentTower.chat.markUnread",
+          "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && agentTower.chat.codexInFront",
+          "group": "agentTower.codex@1"
+        },
+        {
+          "command": "agentTower.chat.renameConversation",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && agentTower.chat.codexInFront",
+          "group": "agentTower.codex@2"
         }
       ],
       "editor/context": [

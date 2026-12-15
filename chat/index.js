@@ -165,6 +165,12 @@ const CONTEXT_AGENT_TOWER = `${brand.prefix}.agentTower`;
 const CONTEXT_RENAME = `${brand.prefix}.canRename`;
 const ZONE_KEY = `${brand.prefix}.timeZone`;
 const CONTEXT_FORK = `${brand.prefix}.canFork`;
+/* The paths of the chat tabs' URIs whose conversation can be renamed, and of those of Codex conversations, for a tab's
+   right-click menu (`resourcePath in …`); and whether the chat tab in front is a Codex conversation's, for the page's.
+   A Codex conversation has Mark as Unread and then Rename at the foot of those menus, as Codex Plus has them. */
+const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
+const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
+const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
 /* True while the Claude Code panel was in front after this extension's chat tab, so that Cmd+Esc and Alt+K in an
    editor go to that panel and not here (package.json keybindings). */
 const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
@@ -373,11 +379,27 @@ function start(context, log, gate, channel, core) {
     let id = '';
     try { const tab = activeTab(); id = ap.isChatTab(tab) ? ap.sessionOfUri(tab.input.uri) || '' : ''; } catch (_) { id = ''; }
     const rename = canRenameHere(id), fork = backend.canFork(id || undefined) === true;
-    const key = `${rename}:${fork}`;
+    let codexFront = false;
+    try { codexFront = !!id && backend.engineOf(id) === 'codex'; } catch (_) { codexFront = false; }
+    /* Each chat tab is judged by its own conversation, so a tab behind the one in front gets the right entries. */
+    const renamable = [], codexTabs = [];
+    try {
+      for (const g of vscode.window.tabGroups.all) for (const tab of g.tabs) {
+        if (!ap.isChatTab(tab)) continue;
+        const sid = ap.sessionOfUri(tab.input.uri) || '';
+        if (!sid) continue;
+        if (canRenameHere(sid)) renamable.push(tab.input.uri.path);
+        if (backend.engineOf(sid) === 'codex') codexTabs.push(tab.input.uri.path);
+      }
+    } catch (_) { /* no tab groups yet */ }
+    const key = JSON.stringify([rename, fork, codexFront, renamable, codexTabs]);
     if (key === capsShown) return;
     capsShown = key;
     Promise.resolve().then(() => Promise.all([vscode.commands.executeCommand('setContext', CONTEXT_RENAME, rename),
-      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork)])).catch(() => { capsShown = ''; });
+      vscode.commands.executeCommand('setContext', CONTEXT_FORK, fork),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_FRONT, codexFront),
+      vscode.commands.executeCommand('setContext', CONTEXT_RENAME_TABS, renamable),
+      vscode.commands.executeCommand('setContext', CONTEXT_CODEX_TABS, codexTabs)])).catch(() => { capsShown = ''; });
   };
   const noteFork = noteRename;
   /* The version is known once a conversation has started OpenCode in this window. OpenCode 1 keeps no work plan, and
@@ -853,17 +875,20 @@ function start(context, log, gate, channel, core) {
       /* Slash commands the host runs for this tab. */
       pageCommands: () => {
         const engine = conv.engine || 'opencode';
-        const list = [{ name: 'new', description: `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
+        const codex = engine === 'codex';
+        /* A Codex conversation's /new and /goal are worded as Codex's own, and it has no /rename, /archive or
+           /extension-settings, which Codex's own page does not have either. */
+        const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
-        if (canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
+        if (!codex && canRenameHere(entry.id)) list.push({ name: 'rename', description: 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
         if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
-        if (archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
+        if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
-        if (engine === 'codex') list.push({ name: 'goal', description: 'Set a goal Codex keeps working toward on its own', icon: 'target', args: true });
+        if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         if (cxComposer) {
-          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: "List Codex's MCP servers", icon: 'server' },
+          list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
@@ -872,8 +897,8 @@ function start(context, log, gate, channel, core) {
           list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || INSTRUCTIONS.opencode}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
-        list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' },
-          { name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
+        if (!codex) list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
+        list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
           { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
           { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
@@ -1054,7 +1079,7 @@ function start(context, log, gate, channel, core) {
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false, hideOnboarding: cfg().get('hideOnboarding') === true });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
+    if (['useCtrlEnterToSend', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
 
   /* The chat tab that was active last, and whether the Claude Code panel became active after it. */
