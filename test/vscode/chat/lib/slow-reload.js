@@ -10,7 +10,8 @@
  * chat's look at the tabs in front (chat/src/host/orphan-tabs.js) comes late, before VS Code has resolved the restored
  * tab. It looks again a moment later, by when VS Code has, and leaves the tab as it is rather than closing it and
  * opening it again; and a message typed into the tab after each reload is answered. AGENT_TOWER_CHAT_SLOW_RELOADS sets
- * how many reloads there are, 2 by default.
+ * how many reloads there are, 2 by default. Last, with the conversation behind the page let go of in the window, a
+ * message typed there goes back to the box and the page says it was not sent.
  */
 const fs = require('fs');
 const path = require('path');
@@ -101,6 +102,22 @@ async function run(t) {
     console.log(`  note  slow reloads: the tab was opened again after ${reopened} of ${times}`);
     await shot('slow-reload-01-answered', { features: ['slow reload'], part: EDITOR,
       expect: `A chat tab in front; the end of its page shows the message "Reply with only the word slowword${times}." and under it the reply "slowword${times}".` });
+    /* The page left with a conversation this window let go of, as one that lost it: a message typed there goes back to
+       the box, and the page says it was not sent. */
+    if (f) {
+      const dropped = await ext('return api.test.dropConversationOf(arg);', id);
+      const LOST = 'Reply with only the word slowlost.';
+      await f.fill('#input', LOST);
+      await f.press('#input', 'Enter');
+      const back = await until(() => f.evaluate((w) => {
+        const n = document.getElementById('note');
+        return document.getElementById('input').value === w && n && !n.hidden && /sent/.test(n.textContent) ? n.textContent.trim() : null;
+      }, LOST).catch(() => null), 15000);
+      check(dropped && !!back, 'a message typed into a page whose conversation this window let go of goes back to the box, and the page says it was not sent',
+        { dropped, back, page: await look(f) });
+      await shot('slow-reload-02-not-sent', { features: ['message not sent'], part: EDITOR,
+        expect: `The same chat tab; the message box holds "${LOST}", the log does not show it as a message, and the line above the box says "Your message wasn’t sent. It’s back in the message box."` });
+    }
   } finally {
     if (id) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
     await setting('agentTower.chat.runInBackground', false);
