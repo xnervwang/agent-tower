@@ -11,25 +11,26 @@
  * at all. An extension counts as installed when this editor has it (vscode.extensions) or another editor on this
  * machine holds a copy of it.
  *
- *   settle(engine, status, { vscode, python, say })   Promise of the plugin status to go on with: `status` when nothing
- *                                                     was taken out, else the status read again
+ *   settle(engine, status, { vscode, python, say, failed })   Promise of the plugin status to go on with: `status` when
+ *                                                     nothing was taken out, else the status read again. failed() is
+ *                                                     called for each step that failed or left a copy registered.
  */
 const strays = require('../../../src/engines/codex/plugin-strays');
 
 const msgOf = (e) => String((e && e.message) || e || 'no reason was given');
 
-async function settle(engine, status, { vscode, python, say = () => {} } = {}) {
+async function settle(engine, status, { vscode, python, say = () => {}, failed = () => {} } = {}) {
   if (!engine || typeof engine.dropStrayPlugins !== 'function') return status;
   const installed = (id) => {
     try { if (vscode && vscode.extensions && vscode.extensions.getExtension(id)) return true; } catch (_) { /* asked of the machine below */ }
     return strays.installedHere(id);
   };
   let r;
-  try { r = await engine.dropStrayPlugins({ installed }); } catch (e) { say(`taking out the copies of the plugin no installed extension keeps failed: ${msgOf(e)}`); return status; }
-  for (const l of (r && r.left) || []) say(`${l.id} is still registered in config.toml: ${l.said}`);
+  try { r = await engine.dropStrayPlugins({ installed }); } catch (e) { failed(); say(`taking out the copies of the plugin no installed extension keeps failed: ${msgOf(e)}`); return status; }
+  for (const l of (r && r.left) || []) { failed(); say(`${l.id} is still registered in config.toml: ${l.said}`); }
   if (!r || !r.dropped.length) return status;
   say(`took out of config.toml ${r.dropped.join(', ')}, the same plugin from the marketplace of an extension no editor here has installed`);
-  try { return await engine.pluginStatus({ python }); } catch (e) { say(`reading the plugin's status again failed: ${msgOf(e)}`); return status; }
+  try { return await engine.pluginStatus({ python }); } catch (e) { failed(); say(`reading the plugin's status again failed: ${msgOf(e)}`); return status; }
 }
 
 module.exports = { settle };

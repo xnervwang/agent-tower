@@ -19,6 +19,13 @@
  * Restricted Mode nothing runs until the workspace is trusted, and the commands say so. Once disposed, nothing more is
  * asked of Codex or of the user: a pass under way stops before its next step.
  *
+ * What a pass found is kept in the extension's global storage with what it rests on (codex-plan-store.js): config.toml,
+ * Codex's copy of the plugin, the staged marketplace and the plugin's own files in its data folder, by time and size,
+ * the plugin this extension carries, the codex program, the Python found and the settings the pass writes. A pass that
+ * finds all of it as it was takes those findings up and starts no app-server; one that met a failure, or found any of
+ * it different after its look at Codex than before, keeps nothing, and the next pass looks again. The commands, the
+ * trust dialog and a change of the settings always go to Codex, and once they have, what was kept is dropped.
+ *
  * While Codex's config.toml has Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies), a pass does none of that: a conversation would run both copies' hooks, with two plans and two
  * of every reminder. The row above the plan names the other copy. Every EVERY_MS, once config.toml has changed since
@@ -47,6 +54,8 @@ const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../shared/notice-time');
 const codexSettings = require('./codex-settings');
 const codexStrays = require('./codex-strays');
+const planStore = require('./codex-plan-store');
+const pythons = require('../claude-workplan/pythons');
 const names = require('../../../src/engines/codex/plugin-names');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
@@ -144,6 +153,18 @@ function codexProgram(env = process.env, platform = process.platform, o = {}) {
   return require('../../../src/engines/codex/index').defaultProgram({ ...o, env, platform });
 }
 
+/* The channel a session's app-server is started for: the first of `channels()`, else Codex with no program of its own. */
+function channelFrom(channels) {
+  const { pick } = require('../../../src/engines/channels');
+  const list = (() => { try { return channels(); } catch (_) { return []; } })();
+  return pick(Array.isArray(list) && list.length ? list : [{ name: 'Codex', program: '', args: [], env: {} }]);
+}
+/* What is started for `channel` (src/engines/channels.js launchOf), or null with no codex program to start. */
+function launchFor(channel, env, extension = () => '') {
+  const { launchOf } = require('../../../src/engines/channels');
+  return launchOf(channel, { program: channel.program ? '' : codexProgram(env, process.platform, { extension: String(extension() || '') }), args: ['app-server'], baseEnv: env });
+}
+
 /* What the app-server says as it ends (src/engines/codex/app-server.js). */
 const ENDED = /^codex app-server ended:/;
 /* The last such line the window logged for an app-server that ended on its own, in the extension's global storage. */
@@ -174,14 +195,12 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
   const clearEnd = () => { if (endedFile && fs.existsSync(endedFile)) { try { fs.unlinkSync(endedFile); } catch (_) { /* logged once more */ } } };
   return async function open(fn) {
     const plugin = require('../../../src/engines/codex/plugin');
-    const { pick, launchOf } = require('../../../src/engines/channels');
-    const list = (() => { try { return channels(); } catch (_) { return []; } })();
-    const channel = pick(Array.isArray(list) && list.length ? list : [{ name: 'Codex', program: '', args: [], env: {} }]);
+    const channel = channelFrom(channels);
     let starting = null;
     let stopping = false;
     let endedOwn = false;
     const server = () => starting || (starting = (async () => {
-      const launch = launchOf(channel, { program: channel.program ? '' : codexProgram(env, process.platform, { extension: String(extension() || '') }), args: ['app-server'], baseEnv: env });
+      const launch = launchFor(channel, env, extension);
       if (!launch) throw Object.assign(new Error('no codex program was found on PATH or in Codex\'s VS Code extension'), { code: NO_CODEX });
       const run = start || require('../../../src/engines/codex/app-server').startAppServer;
       let version = '0';
@@ -207,8 +226,8 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
 
 /*
  * deps:
- *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json, and where a
- *                        Python may have been downloaded)
+ *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json, where a
+ *                        Python may have been downloaded, and where a pass's findings are kept)
  *   log(line), zone()    optional: the log, and the reader's time zone
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, download, env, home   for tests: in place of localOpener's, python-runtime's findPython and
@@ -218,9 +237,11 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
  *                        the trust was written by another app-server than those of the open conversations
  *                        (codex-config-reload.js)
+ *   source               for tests: the plugin tree whose version and digest the kept findings go by, in place of the
+ *                        one this extension carries
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS } = {}) {
+  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, source } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -258,6 +279,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let lastSaid = '';
   let disposed = false;
   const problems = { others: null, install: null, python: null, trust: null };
+  /* The findings of passes, kept between window loads (codex-plan-store.js), and how many steps of the pass under way
+     failed: a pass with any is not kept. */
+  const store = planStore.createStore(storage);
+  let faults = 0;
+  const fault = (line) => { faults++; say(line); };
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const blocked = () => others.length > 0;
@@ -335,12 +361,16 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return r;
   });
 
-  /* Runs fn(engine) in a session of its own, after the ones before it. */
-  function run(fn) {
-    const task = queue.then(() => (disposed ? null : opener(fn)));
+  /* Runs fn() after the sessions before it. */
+  function queued(fn) {
+    const task = queue.then(() => (disposed ? null : fn()));
     queue = task.catch(() => {});
     return task;
   }
+  /* Runs fn(engine) in a session of its own, after the ones before it. */
+  const run = (fn) => queued(() => opener(fn));
+  /* fn for a session that can change what Codex holds: once it has run, the findings kept from passes are dropped. */
+  const changing = (fn) => async (e) => { try { return await fn(e); } finally { store.drop(); } };
 
   const configStat = () => {
     if (!codexHome) return null;
@@ -365,8 +395,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try {
       const r = await e.pluginTokenMode({ unload: interfaceMode(), python });
       if (r !== 'left') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${typeof r === 'string' ? r : JSON.stringify(r)}`);
+      if (r === 'failed') faults++;
       return r;
-    } catch (err) { say(`following the token mode failed: ${msgOf(err)}`); return 'failed'; }
+    } catch (err) { fault(`following the token mode failed: ${msgOf(err)}`); return 'failed'; }
   }
 
   async function writeSettingsIn(e) {
@@ -375,18 +406,18 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const wrote = await e.writePluginSettings({ settings: settings(), marker: storage });
       if (wrote) say(`settings: ${JSON.stringify(settings())}`);
       return !!wrote;
-    } catch (err) { say(`writing the settings failed: ${msgOf(err)}`); return false; }
+    } catch (err) { fault(`writing the settings failed: ${msgOf(err)}`); return false; }
   }
   async function writeZoneIn(e, z) {
     if (!z || !writable()) return false;
-    try { return !!(await e.writePluginTimeZone({ zone: z })); } catch (err) { say(`writing the time zone failed: ${msgOf(err)}`); return false; }
+    try { return !!(await e.writePluginTimeZone({ zone: z })); } catch (err) { fault(`writing the time zone failed: ${msgOf(err)}`); return false; }
   }
 
   async function listHooks(e) {
     try {
       const st = await e.pluginHooks({ cwds: cwds() });
       review = st && Array.isArray(st.review) ? st.review : [];
-    } catch (err) { say(`listing the hooks failed: ${msgOf(err)}`); review = []; }
+    } catch (err) { fault(`listing the hooks failed: ${msgOf(err)}`); review = []; }
     listed = true;
     problems.trust = review.length ? NOT_TRUSTED : null;
   }
@@ -408,7 +439,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!r) return;
     for (const m of Array.isArray(r.moved) ? r.moved : []) say(`moved the plans of ${m.id} into this copy's plan directory (${(m.copied || []).length} conversation(s))`);
     if (r.took) say(`took ${r.took.files} file(s) of ${(r.took.conversations || []).length} conversation(s) from the plan copies ${(r.took.copies || []).join(', ')}`);
-    if (r.takeError) say(r.takeError);
+    if (r.takeError) fault(r.takeError);
   }
 
   /* What a window does for the plugin. `load` goes to installPlugin; true is the Install command's, which installs
@@ -420,7 +451,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (disposed) return;
     sayTaken(st);
     if (st && st.home) codexHome = st.home;
-    if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say });
+    if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say, failed: () => { faults++; } });
     const loadedHere = st && st.load === 'loaded';
     if (st && Array.isArray(st.others) && st.others.length) { holdBack(st.others, loadedHere); return; }
     others = [];
@@ -459,10 +490,70 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     }
   }
 
-  /* Python is looked for on every pass: one may have been installed or removed since the last. */
-  async function pass(e) {
+  /* What the findings of a pass rest on now (codex-plan-store.js facts), with the Codex home they were read in, or null
+     when they cannot be read. The digest of the plugin this extension carries is taken once. */
+  let carried = null;
+  function factsNow() {
+    try {
+      const plugin = require('../../../src/engines/codex/plugin');
+      const channel = channelFrom(channels);
+      const runEnv = { ...env, ...((channel && channel.env) || {}) };
+      const launch = launchFor(channel, env, () => codexSettings.extensionPathOf(vscode));
+      if (!carried) { const tree = source || plugin.SOURCE; carried = { version: plugin.pluginVersion(tree), digest: plugin.sourceDigest(tree) }; }
+      const at = names.codexHomeIn(runEnv);
+      const extensions = vscode.extensions && Array.isArray(vscode.extensions.all) ? vscode.extensions.all.map((x) => String(x && x.id).toLowerCase()).sort() : [];
+      return { home: at, facts: planStore.facts({ home: at, stage: names.stageDir(home), source: carried, inputs: {
+        home: at, program: launch ? [launch.command, planStore.statOf(launch.command)] : '', channel, python, settings: settings(),
+        unload: interfaceMode(), runs: workPlanRuns(), zone: String(zone() || ''), cwds: cwds(), machine: pythons.machineName(runEnv),
+        platform: process.platform, extensions } }) };
+    } catch (err) { say(`what a look at Codex goes by could not be read: ${msgOf(err)}`); return null; }
+  }
+  const found = () => ({ codexHome, others: others.slice(), heldLoaded, heldOff, listed, review: review.slice() });
+  const isHook = (h) => !!h && typeof h === 'object' && typeof h.key === 'string' && typeof h.currentHash === 'string';
+  /* The state a pass with findings `f` (found(), above) leaves, as keep() leaves it; false for findings not in that form. */
+  function takeUp(f) {
+    if (!f || typeof f.codexHome !== 'string' || !f.codexHome || !Array.isArray(f.others) || !f.others.every(names.isOtherCopy)
+      || !Array.isArray(f.review) || !f.review.every(isHook)) return false;
+    keptOnce = true;
+    codexHome = f.codexHome;
+    if (f.others.length) { holdBack(f.others, !!f.heldLoaded); return true; }
+    others = [];
+    seenConfig = null;
+    problems.others = null;
+    problems.install = null;
+    heldOff = !!f.heldOff;
+    review = heldOff ? [] : f.review.slice();
+    if (f.listed) listed = true;
+    problems.python = heldOff || python ? null : noPython();
+    problems.trust = review.length ? NOT_TRUSTED : null;
+    return true;
+  }
+
+  /*
+   * Python is looked for on every pass: one may have been installed or removed since the last. Then, when what an
+   * earlier pass found is kept and nothing it went by has changed, that is taken up; otherwise Codex is looked at, and
+   * what is found kept when no step failed and nothing it goes by changed while it was looked at.
+   */
+  async function pass() {
     await locate();
-    await keep(e);
+    if (disposed) return;
+    const before = factsNow();
+    if (before) {
+      const kept = store.find(before.facts);
+      if (kept.found && takeUp(kept.found)) {
+        say(`nothing the look at Codex of ${new Date(kept.at).toISOString()} went by has changed, so what it found stands and Codex is not started`);
+        return;
+      }
+      say(`looking at Codex: ${kept.why || 'the kept findings are not in a form this build reads'}`);
+    }
+    faults = 0;
+    await opener((e) => keep(e));
+    if (disposed || !before || faults || problems.install || !codexHome) return;
+    const after = factsNow();
+    if (after && JSON.stringify(after.facts) === JSON.stringify(before.facts) && require('../../../src/engines/codex/plugin').samePath(codexHome, after.home)) {
+      const not = store.keep(after.facts, found());
+      say(not ? `what it found is not kept: ${not}` : 'what it found is kept for the next window load');
+    } else say('what the look goes by changed while Codex was looked at, so what it found is not kept');
   }
 
   /* One pass; a pass already waiting or running is joined rather than run twice. While another copy of the plugin held
@@ -472,7 +563,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) { note(); return Promise.resolve(null); }
     if (blocked() && seenConfig !== null && seenConfig === configStat()) { note(); return Promise.resolve(null); }
     if (running) return running;
-    running = run((e) => pass(e))
+    running = queued(pass)
       .catch((err) => { say(msgOf(err)); return null; })
       .finally(() => { running = null; note(); offer({ modal: takeFresh() }); if (started) watchConfig(); });
     return running;
@@ -579,11 +670,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const shown = hooks.map((h) => ({ key: h.key, currentHash: h.currentHash }));
       let r;
       try {
-        r = await run(async (e) => {
+        r = await run(changing(async (e) => {
           const st = await e.pluginStatus({ python });
           if (home && st && st.home && st.home !== home) return { moved: st.home };
           return e.trustPluginHooks({ cwds: cwds(), shown });
-        });
+        }));
       } catch (err) {
         ask('error', `Could not trust the work plan hooks: ${msgOf(err)}`);
         return false;
@@ -611,7 +702,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         + `(11 MB), saved in ${runtime.home()}? Nothing is installed system-wide.` }, GET_PYTHON, 'Not now');
       if (pick === GET_PYTHON && await getPython()) await locate();
     }
-    try { await run((e) => keep(e, { load: true })); } catch (err) { problems.install = failedAt(INSTALL_STEP, err); }
+    try { await run(changing((e) => keep(e, { load: true }))); } catch (err) { problems.install = failedAt(INSTALL_STEP, err); }
     note();
     const problem = planNotice();
     if (problem && problem !== NOT_TRUSTED) {
@@ -637,7 +728,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   async function stopCommand() {
     if (restricted()) return false;
-    try { await run((e) => e.setPluginLoaded({ enabled: false })); } catch (err) { ask('error', `Codex was not told to stop loading the work plan plugin: ${msgOf(err)}`); return false; }
+    try { await run(changing((e) => e.setPluginLoaded({ enabled: false }))); } catch (err) { ask('error', `Codex was not told to stop loading the work plan plugin: ${msgOf(err)}`); return false; }
     review = [];
     problems.trust = null;
     if (blocked()) { heldLoaded = false; problems.others = othersNotice(others, false); }
@@ -704,7 +795,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const mode = e.affectsConfiguration(tokenMode.SETTING);
       if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
-      run(async (en) => {
+      run(changing(async (en) => {
         let again = false;
         if (mode) {
           if (!interfaceMode()) await locate();
@@ -713,7 +804,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         }
         await writeSettingsIn(en);
         return again;
-      }).then((again) => { if (again) sync(); }, (err) => say(msgOf(err)))
+      })).then((again) => { if (again) sync(); }, (err) => say(msgOf(err)))
         .finally(() => { note(); offer({ modal: takeFresh() }); });
     }),
     tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }),
