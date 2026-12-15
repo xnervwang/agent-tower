@@ -1145,6 +1145,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'renameGroup', title: 'Rename Group', group: '2_group', when: 'group && made' },
       { name: 'moveGroupUp', title: 'Move Up', group: '2_group', when: 'group && made && !first' },
       { name: 'moveGroupDown', title: 'Move Down', group: '2_group', when: 'group && made && !last' },
+      /* As the Claude Code panel's group menu: the group's conversations the list shows, or while a search is on those
+         it matches. The page sends them as an archive of those rows (session-list-page.js openGroupMenu). */
+      { name: 'archiveGroup', title: 'Archive Conversations', group: '8_archive', when: 'group && archivable && !searching' },
+      { name: 'archiveMatching', title: 'Archive Matching Conversations', group: '8_archive', when: 'group && archivable && searching' },
       { name: 'deleteGroup', title: 'Delete Group', group: '9_delete', when: 'group && made' },
     ];
   }
