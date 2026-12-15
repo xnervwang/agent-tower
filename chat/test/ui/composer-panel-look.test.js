@@ -1,0 +1,74 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The message box and the lists over it on a Claude Code or OpenCode page, drawn as Claude Code's panel's new look
+ * draws its own: no line between the text and the buttons, the model's name unfilled, the / and @ lists as wide as the
+ * panel's and at the box's left end, the @ list's lit row ringed and its folder after the name. A Codex page keeps its
+ * own look.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+/* The declarations of the rule whose selector is exactly `selector`. */
+const rule = (selector) => {
+  const at = CSS.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, `chat.css has a rule for ${selector}`);
+  return CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));
+};
+
+test('no line between the text and the row of buttons, the row starting where the text\'s space ends', () => {
+  const r = rule('body:not([data-agent="Codex"]) #tools');
+  assert.match(r, /border-top: none;/);
+  assert.match(r, /padding-top: 0;/);
+  assert.match(rule('#tools'), /border-top: 0\.5px solid var\(--rule\);/, 'a Codex page keeps its line');
+});
+
+test("the model's name has no fill but under the pointer", () => {
+  assert.match(rule('body:not([data-agent="Codex"]) .model-pill'), /background: transparent;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .model-pill:hover'), /background: var\(--pill-hover\);/);
+});
+
+test('the / list is at most 44em wide and the @ list 56em, at the left end, as wide as the box when it has no room', () => {
+  assert.match(rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"]'), /--menu-widest: 44em;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #menu[data-kind="at"]'), /--menu-widest: 56em;/);
+  const r = rule('body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"])');
+  assert.match(r, /max-width: clamp\(var\(--menu-widest\), calc\(\(var\(--menu-widest\) \+ 76px - 100%\) \* 999\), 100%\);/);
+  assert.match(r, /box-sizing: border-box;/, 'the width counts the border, as the panel\'s does');
+  assert.match(PAGE, /menuEl\.dataset\.kind = menu\.kind;\n {4}menuEl\.hidden = false;/, 'the list says which kind it is as it shows');
+  assert.match(PAGE, /menuEl\.replaceChildren\(\);\n {4}delete menuEl\.dataset\.kind;/, 'and forgets it as it closes');
+});
+
+/* The width the rule gives a list of at most `widest` px in a box `box` px wide, as the browser works out clamp(). */
+const listWidth = (widest, box) => Math.min(box, Math.max(widest, Math.min((widest + 76 - box) * 999, box)));
+
+test('the widths at the three widths the panel was compared at', () => {
+  const em = 13;
+  /* A wide editor group (a box of 1278px), a middle one (726px) and a narrow one (353px). */
+  assert.deepEqual([1278, 726, 353].map((box) => listWidth(44 * em, box)), [572, 572, 353]);
+  assert.deepEqual([1278, 726, 353].map((box) => listWidth(56 * em, box)), [728, 726, 353]);
+});
+
+test("the @ list's lit row is ringed in the theme's accent round a light fill, its icon and folder quiet", () => {
+  const r = rule('body:not([data-agent="Codex"]) #menu .menu-item.at.active');
+  assert.match(r, /background: var\(--at-fill\);/);
+  assert.match(r, /outline: 1px solid var\(--at-accent\);/);
+  assert.match(r, /outline-offset: -1px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) #menu .menu-item.at.active :is(.codicon, .menu-desc)'), /color: var\(--muted\);/);
+});
+
+test('a file in the @ list is followed by the folder it is in, nothing for one at the top', () => {
+  const m = /const dir = (rel\.slice\(0, Math\.max\(rel\.lastIndexOf\('\/'\), rel\.lastIndexOf\('\\\\'\)\) \+ 1\));/.exec(PAGE);
+  assert.ok(m, 'the folder is the path up to its last separator');
+  const dirOf = new Function('rel', `return ${m[1]};`);
+  assert.deepEqual(['expenses/report.py', 'tests/test_report.py', 'README.md', 'a/b/c', 'win\\dir\\x.py'].map(dirOf),
+    ['expenses/', 'tests/', '', 'a/b/', 'win\\dir\\']);
+  assert.match(PAGE, /el\('span', 'menu-desc', dir\)/);
+});

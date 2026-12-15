@@ -9354,6 +9354,7 @@
     clearTimeout(fileTimer);
     menuEl.hidden = true;
     menuEl.replaceChildren();
+    delete menuEl.dataset.kind;
   }
 
   /* The slash commands this page runs itself. The host names the ones it carries out (the `page` list of the
@@ -9511,7 +9512,13 @@
         const title = CH ? CH.slashTitle(it) : '';
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
-      } else row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
+      } else {
+        /* A file or folder by its name, then the folder it is in ("expenses/"), as Claude Code's panel lists them; none
+           for one at the top of the folder. */
+        const rel = String(it.rel || '');
+        const dir = rel.slice(0, Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\')) + 1);
+        row.append(icon(it.folder ? 'folder' : 'file'), matchName('', it.name, menu.token.query), el('span', 'menu-desc', dir));
+      }
       rows.push(row);
     });
     if (!rows.length && menu.kind === 'at') rows.push(el('div', 'menu-empty', menu.loading ? 'Looking for files…' : menu.error ? 'Unable to search files' : 'No file matches'));
@@ -9530,6 +9537,8 @@
       }
     }
     if (!rows.length) { closeMenu(); return; }
+    /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
+    menuEl.dataset.kind = menu.kind;
     menuEl.hidden = false;
     menuEl.replaceChildren(...rows);
     /* Only the list scrolls: scrollIntoView would move the page too. */

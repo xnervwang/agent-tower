@@ -4094,6 +4094,30 @@ body[data-agent="Codex"] .ring.low {
 #menu .menu-item {
   line-height: 18px;
 }
+/* On a Claude Code or OpenCode page the / list is at most 44em wide and the @ list 56em, at the box's left end, as
+   Claude Code's panel's new look draws them; in a box less than 76px wider than that, each is as wide as the box. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  --menu-widest: 44em;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="at"] {
+  --menu-widest: 56em;
+}
+body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+  box-sizing: border-box;
+  max-width: clamp(var(--menu-widest), calc((var(--menu-widest) + 76px - 100%) * 999), 100%);
+}
+/* The @ list's lit row as the panel marks it: a ring in the theme's accent round a light fill, its icon and folder
+   staying quiet. */
+body:not([data-agent="Codex"]) #menu .menu-item.at.active {
+  background: var(--at-fill);
+  color: var(--at-ink-strong);
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) #menu .menu-item.at.active :is(.codicon, .menu-desc) {
+  color: var(--muted);
+  opacity: 1;
+}
 /* As wide as the Claude Code panel's model popup, over the left end of the message box where the model pill is. */
 #modelMenu {
   max-width: min(100%, 480px);
