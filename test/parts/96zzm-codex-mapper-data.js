@@ -50,7 +50,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const tell = (ev) => { for (const fn of listeners) fn(ev); };
       tell({ type: 'subagent', childId: 'k1', title: 'Verify totals', status: 'running' });
       tell({ type: 'subagent', childId: 'k1', title: 'Verify totals', sent: true });
-      eq((part.sessionInfo({ id: 'p1' }).hover || []).filter((l) => /Verify totals/.test(l)).length, 1,
+      /* The row's hover has one line for the sub-agents running, there while any is. */
+      eq((part.sessionInfo({ id: 'p1' }).hover || []).filter((l) => l === background.HOVER_WORDS.subagent).length, 1,
         'a sub-agent the conversation sent a message to is still one it has running');
     } finally { if (typeof part.dispose === 'function') part.dispose(); }
   });
