@@ -3487,6 +3487,13 @@ function start(context, log, gate, channel, core) {
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
+      /* Lets go in this window of the conversation behind the chat page of `id` while the page stays, as a page left
+         with a conversation this window closed: whether there was such a page. */
+      dropConversationOf: (id) => {
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id);
+        if (c && typeof c.conversation.dispose === 'function') c.conversation.dispose();
+        return !!c;
+      },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),

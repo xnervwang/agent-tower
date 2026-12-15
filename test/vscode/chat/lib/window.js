@@ -94,6 +94,23 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
     return r.value;
   };
+  /* Leaves `body` for the next extension host to run as it activates (helper/ <id>.next.json); returns a function of
+     `ms` that resolves with its result. */
+  const callNext = (body, arg) => {
+    const id = `n${process.pid}-${++next}`;
+    const tmp = path.join(profile.control, `.${id}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
+    fs.renameSync(tmp, path.join(profile.control, `${id}.next.json`));
+    const res = path.join(profile.control, `${id}.res.json`);
+    return async (ms = 120000) => {
+      const got = await until(() => fs.existsSync(res), ms, 100);
+      if (!got) throw new Error(`no answer from the next extension host in ${ms / 1000} s to: ${body.slice(0, 120)}`);
+      const r = JSON.parse(fs.readFileSync(res, 'utf8'));
+      fs.rmSync(res, { force: true });
+      if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
+      return r.value;
+    };
+  };
   const reload = async () => {
     const before = Date.now();
     await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
@@ -125,7 +142,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     if (exited === null) stop('SIGKILL');
     out.end();
   };
-  return { browser, page, call, reload, hostUp, close, another, proc };
+  return { browser, page, call, callNext, reload, hostUp, close, another, proc };
 }
 
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame

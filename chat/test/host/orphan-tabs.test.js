@@ -67,3 +67,23 @@ test('the first look waits three seconds after the start, a look after a tab cha
   t.listeners[0]();
   assert.deepEqual(t.delays, [3000, 1000]);
 });
+
+test('a look that comes late, the extension host too busy to run it on time, looks again a moment later instead', async () => {
+  const t = setup();
+  t.tick(3000 + 2000);
+  await t.run();
+  assert.deepEqual([t.closed, t.opened], [[], []], 'what VS Code asked meanwhile, the restored tab\'s resolving among it, goes first');
+  assert.deepEqual(t.delays, [3000, 1000]);
+  await t.run();
+  assert.deepEqual(t.closed, ['chat:/a'], 'on time, it opens the tab again');
+});
+
+test('a look late again and again acts after the third time', async () => {
+  const t = setup();
+  for (let i = 0; i < 3; i++) { t.tick(5000); await t.run(); }
+  assert.deepEqual(t.closed, []);
+  t.tick(5000);
+  await t.run();
+  assert.deepEqual(t.closed, ['chat:/a']);
+  assert.deepEqual(t.delays, [3000, 1000, 1000, 1000]);
+});

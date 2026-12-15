@@ -1128,6 +1128,9 @@ ${hl}<script src="${media('kit.js')}"></script>
     if (this.disposed) return;
     /* Each turn that ended in error is a row of the log (view-model endTurn), which send below counts. */
     if (ev && ev.type === 'turnEnd' && ev.reason === 'error') this.errorEnds = (this.errorEnds || 0) + 1;
+    /* Each message of the conversation given or withdrawn, which send below counts to tell one with nothing of it in the
+       conversation. */
+    if (ev && ((ev.type === 'userMessage' && ev.synthetic !== true) || ev.type === 'userMessageWithdrawn')) this.echoes = (this.echoes || 0) + 1;
     if (this.claudeExtras && ev && typeof ev.type === 'string' && !ev.type.startsWith('ui.')) {
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
@@ -2457,7 +2460,8 @@ ${hl}<script src="${media('kit.js')}"></script>
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
-        if (this.state.status !== 'idle') {
+        const queued = this.state.status !== 'idle';
+        if (queued) {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
@@ -2467,15 +2471,27 @@ ${hl}<script src="${media('kit.js')}"></script>
            turn's last row there. A send a Codex conversation refuses with no turn of the log's (a sub-agent's, one
            closed) comes back as a turn that ended in error with no row for it, and that one is a notification. */
         const errorsBefore = this.errorEnds || 0;
+        /* A message the conversation did not take, with nothing of it in the conversation since it was sent (it gave no
+           userMessage and withdrew none), goes back to the page as not sent, as one the engine withdraws unsent does;
+           without that its words would be gone from the box with nothing to say so. A Codex conversation keeps its own
+           handling of a send it refuses. */
+        const echoesBefore = this.echoes || 0;
+        const notTaken = () => {
+          if (this.disposed || this.conversation.engine === 'codex' || (this.echoes || 0) !== echoesBefore) return false;
+          this.dispatch({ type: 'ui.unsent', text });
+          this.giveBack(text, queued);
+          return true;
+        };
         Promise.resolve().then(() => (this.beforeSend ? this.beforeSend() : undefined)).catch(() => {})
           .then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, ide ? { ...extra, ideContext: ide } : extra) : this.conversation.send(text)))
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
             if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if ((r === null || (r && r.type === 'turnEnd' && (r.reason === 'error' || r.reason === 'aborted'))) && notTaken()) return;
             if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })
-          .catch((err) => this.showError(err));
+          .catch((err) => { notTaken(); this.showError(err); });
         break;
       }
       /* A button of a held message: Remove from queue, Edit (its words go back into the message box) and Send now, as

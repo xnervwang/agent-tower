@@ -65,6 +65,7 @@ const NEEDS = {
   'plan-preview': [],
   'first-turn': [],
   'restored-reveal': [],
+  'slow-reload': [],
   'kept-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

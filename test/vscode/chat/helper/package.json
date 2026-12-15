@@ -5,7 +5,7 @@
   "private": true,
   "engines": { "vscode": "^1.96.0" },
   "capabilities": { "untrustedWorkspaces": { "supported": true } },
-  "activationEvents": ["*"],
+  "activationEvents": ["*", "onView:agentTower.sessions", "onCustomEditor:agentTower.chat.chat"],
   "main": "./extension.js",
   "contributes": {
     "commands": [

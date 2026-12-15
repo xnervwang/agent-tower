@@ -8,7 +8,9 @@
  * API from outside. run.js writes <id>.req.json into the folder AGENT_TOWER_CHAT_UI_CONTROL names; this runs its body as
  * an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the window
  * is reloaded during a run and a request left in the folder waits for the next extension host, which announces itself
- * in host-<pid>.json.
+ * in host-<pid>.json. A request written as <id>.next.json is run only by an extension host that starts after it was
+ * written, as it activates, for what has to happen as the window comes back from a reload. Agent Tower's own
+ * activation events activate this too, so that such a request starts while Agent Tower activates.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +28,7 @@ function activate(context) {
   };
   const busy = new Set();
   const take = async (name) => {
-    const id = name.slice(0, -'.req.json'.length);
+    const id = name.slice(0, name.endsWith('.next.json') ? -'.next.json'.length : -'.req.json'.length);
     const taken = path.join(dir, `${id}.taken-${process.pid}`);
     try { fs.renameSync(path.join(dir, name), taken); } catch (_) { return; }
     let reply;
@@ -50,6 +52,9 @@ function activate(context) {
   }, 150);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });
   write(`host-${process.pid}.json`, { pid: process.pid, at: Date.now(), version: vscode.version });
+  let next = [];
+  try { next = fs.readdirSync(dir).filter((n) => n.endsWith('.next.json')); } catch (_) { next = []; }
+  for (const n of next) take(n);
 }
 
 module.exports = { activate, deactivate() {} };
