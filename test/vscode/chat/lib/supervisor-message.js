@@ -268,9 +268,12 @@ async function run(t) {
   await longTurn('nine');
   const ten = await holdOne(TEN);
   await chat.press('#input', 'Escape');
-  const stopped = await until(async () => { const l = await look(chat); return l.status === 'idle' && (await heldRows(chat)).length === 0 ? l : null; }, 15000);
-  check(!!ten && !!stopped && stopped.input.trim() === TEN && (await ownRows(chat, TEN)) === 0,
-    'Esc stops the turn, drops the message held behind it and puts its words back in the box', stopped && { input: stopped.input });
+  const stopped = await until(async () => { const l = await look(chat); return l.status === 'idle' && (await heldRows(chat)).length === 0 && l.input.trim() ? l : null; }, 15000);
+  const unsentNote = await chat.evaluate(() => { const n = document.getElementById('note'); return n && !n.hidden ? n.textContent : ''; });
+  check(!!ten && !!stopped && stopped.input.trim() === TEN && (await ownRows(chat, TEN)) === 0 && unsentNote === 'Your queued message wasn’t sent. It’s back in the message box.',
+    'Esc stops the turn, drops the message held behind it and puts its words back in the empty box, saying it was not sent', stopped && { input: stopped.input, unsentNote });
+  await picture('sm2d-own-unsent-back', { features: ['queue', 'queued message buttons'],
+    expect: 'The turn was stopped (no reply "nine"); the message box holds "Reply with only the word ten." and, over it, a line reads "Your queued message wasn’t sent. It’s back in the message box." Nothing waits at the end of the conversation.' });
   await setBox(chat, DRAFT2);
 
   // S5. The badge follows VS Code's display language (English here), not the language of the user's messages; the setting picks one.
