@@ -6879,10 +6879,11 @@
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
-    /* The new look writes the key that leaves the request at the right of No: Esc declines it whether or not it also
-       stops the turn. */
+    /* The new look writes the key that leaves the request at the right of No where Esc declines it: on a Claude Code
+       page, where stopping the turn declines it too, and on the others while Esc does not stop the turn (C.escapeAction);
+       there Esc stops the turn, as the request's hint says. */
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
-    if (no && NEW_LOOK) no.dataset.esc = 'Esc';
+    if (no && NEW_LOOK) no.dataset.esc = AGENT === 'Claude Code' || composerSet.escapeStops === false ? 'Esc' : '';
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or
@@ -7618,7 +7619,9 @@
     attachBtn.hidden = CX ? !caps.images : !C.addMenu({ images: caps.images, files: caps.files }).length;
     /* Whether what "+" attaches includes images, which shows only in its menu. */
     attachBtn.dataset.images = caps.images ? 'true' : 'false';
-    const anyCommand = slashCommands('').length > 0;
+    /* An OpenCode page has / and its hint only while OpenCode offers commands, as OpenCode Agent Plus has them; the
+       page's own commands still come with a typed /. */
+    const anyCommand = AGENT === 'OpenCode' ? commands.length > 0 : slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = !!head && head.status !== 'idle';

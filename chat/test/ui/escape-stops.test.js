@@ -70,7 +70,8 @@ test('Esc declines a waiting permission request and cancels a waiting question w
   assert.match(PAGE, /request: !!waiting, ask: !!asked \}\);/);
   assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny'\); \}/);
   assert.match(PAGE, /else if \(act === 'cancelAsk'\) \{ e\.preventDefault\(\); answerAsk\(asked, false\); \}/);
-  assert.match(PAGE, /if \(no && NEW_LOOK\) no\.dataset\.esc = 'Esc';/, 'No names Esc with the setting off too');
+  assert.match(PAGE, /if \(no && NEW_LOOK\) no\.dataset\.esc = AGENT === 'Claude Code' \|\| composerSet\.escapeStops === false \? 'Esc' : '';/,
+    'No names Esc on a Claude Code page, where stopping the turn declines it too, and on the others only while Esc does not stop the turn');
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.match(props['agentTower.chat.escapeStops'].description, /declines permission requests and questions/);
 });
