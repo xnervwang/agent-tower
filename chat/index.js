@@ -75,6 +75,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createModels, visibleModels } = require('./src/host/models');
 const { withModelChoice, hadTurn } = require('./src/host/model-choice');
+const { gateTurns, createTrustReload } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
 const { historyFor, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
@@ -310,10 +311,14 @@ function start(context, log, gate, channel, core) {
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered, a dialog asking about them answered first; a notification, which may be left unanswered, is not
-     waited for (codexPlan, below, sets `wait`). */
-  const codexReady = { wait: async () => {} };
-  const beforeCodex = async () => { usedEngine('codex'); await codexReady.wait(); };
+     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
+     sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
+     trust to reach Codex (`turn`). */
+  const codexReady = { wait: async () => {}, turn: async () => {} };
+  const beforeCodex = () => {
+    usedEngine('codex');
+    Promise.resolve().then(() => codexReady.wait()).catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
+  };
   const usedEngine = (engine, e) => {
     if (engine === 'codex' && !codexUsed) { codexUsed = true; codexUsedChanged.fire(); }
     if (engine !== 'opencode') return;
@@ -545,7 +550,7 @@ function start(context, log, gate, channel, core) {
         try {
           /* The window's folders, none or more: where a Codex conversation whose own folder is gone goes on. */
           const here = (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
-          if (backend.engineOf(id) === 'codex') await beforeCodex();
+          if (backend.engineOf(id) === 'codex') beforeCodex();
           inner = await backend.session(id, { ...(folders.has(id) ? { cwd: folders.get(id) } : {}), folders: here });
         } catch (e) {
           if (e && e.code === 'notKept') replaceNotKept(id, e);
@@ -580,6 +585,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(),
         tell,
       });
+      if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn());
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
          choose, is not kept. */
@@ -705,12 +711,15 @@ function start(context, log, gate, channel, core) {
       return true;
     } catch (_) { return true; }
   };
+  /* Codex reading config.toml again once the hooks are trusted, which the messages the window sends wait for. */
+  const trustReload = createTrustReload(require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }));
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
     wanted: () => codexUsed,
     /* The conversations already open then run the hooks from their next turn (src/host/codex-config-reload.js). */
-    onTrusted: require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }) });
+    onTrusted: () => trustReload.run() });
   codexReady.wait = () => codexPlan.beforeConversation();
+  codexReady.turn = async () => { await codexPlan.beforeConversation(); await trustReload.settled(); };
   subs.push(codexPlan, plan.onDidChangeNotice(() => { if (plan.python && !codexPlan.python) codexPlan.sync(); }),
     codexUsedChanged.event(() => codexPlan.offerTrust()));
   codexPlan.start().catch((e) => log(`Codex work plan: ${(e && e.message) || e}`));
@@ -1945,7 +1954,7 @@ function start(context, log, gate, channel, core) {
     /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
        Implement with Codex; the other engines ignore it. */
     if (threadSource) opts.threadSource = String(threadSource);
-    if (engine === 'codex') await beforeCodex();
+    if (engine === 'codex') beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
     /* `inFolder`, a workspace folder its caller picked, such as that of the file Implement with Codex is over. */

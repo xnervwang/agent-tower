@@ -462,10 +462,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   }
 
   /*
-   * Before the window starts or opens a Codex conversation: the hooks waiting for trust are offered, and a dialog is
-   * answered first. Codex settles which hooks a conversation runs as it starts or resumes it, and a trust given later
-   * reaches it from its next turn (onTrusted); a notification, which may be left unanswered, is not waited for. Until
-   * a pass has listed the hooks, one under way is waited for up to PASS_WAIT_MS first.
+   * As the window starts or opens a Codex conversation, which does not wait for it, and before each message the window
+   * sends one (codex-turn-gate.js): the hooks waiting for trust are offered, and a dialog is answered first. A trust
+   * given once the conversation is open reaches it from its next turn (onTrusted); a notification, which may be left
+   * unanswered, is not waited for. Until a pass has listed the hooks, one under way is waited for up to PASS_WAIT_MS
+   * first.
    */
   async function beforeConversation() {
     if (disposed || !trusted()) return;
