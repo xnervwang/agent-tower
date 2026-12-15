@@ -449,6 +449,8 @@ function contextOf(u) {
  *                    and the name the user gave it there ('' when the program did not say)
  *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
  *                    entered)
+ *   onWorkStopped(id, work, pid)   optional: after handOver(), hears the background work that ended with the process
+ *                    `pid` as it exited (mapper.js stoppedWork(): [{ id, type, description, command }], maybe none)
  *   onMessage(msg), onProtocol(proto), initialize()   optional: hear each message of the program's, get its control
  *                    channel at each start, and give fields of the initialize request (extras.js)
  *   planCategory(file)   optional: Promise of the part of the context the work plan plugin's notes take in transcript
@@ -507,6 +509,8 @@ function createConversation(opts) {
   /* Whether the program that runs was started allowing Bypass permissions. */
   let launchedAllowing = false;
   let proc = null, proto = null, starting = null, info = null, commands = [];
+  /* Whether the process running now is let go for another window that takes the conversation over (handOver()). */
+  let handedOver = false;
   /* How long the transcript was when the running program started: what it holds up to there, the program read as it
      went on from it (catchUp()). */
   let procKnows = -1;
@@ -963,6 +967,7 @@ function createConversation(opts) {
 
   const onExit = (code, signal) => {
     const message = stderrTail() || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
+    const pid = proc ? proc.pid : 0;
     proc = null;
     if (proto) proto.close();
     proto = null;
@@ -972,6 +977,11 @@ function createConversation(opts) {
     ranOn = '';
     failTurn(message);
     for (const ev of mapper.processEnded()) emit(ev);
+    /* Told directly: the listeners went with dispose() before the process exited. */
+    if (handedOver) {
+      handedOver = false;
+      if (typeof opts.onWorkStopped === 'function') { try { opts.onWorkStopped(id, mapper.stoppedWork(), pid); } catch (_) { /* the engine's own */ } }
+    }
     const left = [...inbox.values()].filter((e) => !e.taken);
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
@@ -1917,6 +1927,10 @@ function createConversation(opts) {
 
   /* Resolves when the process exits, or right away when none runs. */
   conv.stopped = () => (proc ? new Promise((resolve) => proc.onExit(() => resolve())) : Promise.resolve());
+  /* Another window takes the conversation over and this one lets it go: once its process has exited, the background work
+     that ended with it is told to opts.onWorkStopped(id, work, pid), so that the window taking it up can say so. False
+     when no process runs, which leaves nothing to tell. */
+  conv.handOver = () => { handedOver = !!proc; return handedOver; };
   conv.dispose = () => { disposed = true; if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } conv.stop('the conversation was closed'); listeners.clear(); };
   /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
   conv.reuse = () => { disposed = false; };

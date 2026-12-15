@@ -90,6 +90,7 @@ const MAX_SUMMARY = 4000;
 const MAX_OUTPUT_BYTES = 1 << 20;
 const TAIL_BYTES = 256 * 1024;
 const AGENT_TYPES = /agent/;
+/* The job states after which a `claude --bg` session's work is over, though its process may stay. */
 const ENDED_STATES = new Set(['done', 'failed', 'stopped']);
 const AUTONOMOUS = /^<<autonomous-loop(?:-dynamic)?>>$/;
 /* What is kept of a tool call's input, and how many calls and ended tasks are kept. */
@@ -925,4 +926,4 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
 }
 
 module.exports = { createWork, createJobs, launchesIn, durableJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, EARLY_MS, STALE_MS,
-  DEAD_AFTER_MS };
+  DEAD_AFTER_MS, ENDED_STATES };

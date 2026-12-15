@@ -1235,6 +1235,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       notePending(out);
       return out;
     },
+    /* The background work that was still running when the program last exited, which ended with it (background.js
+       stopped()): [{ id, type, description, command }]. */
+    stoppedWork: () => work.stopped(),
     /* What the conversation waits for now, as a `pending` event, taken as sent. */
     pendingNow() {
       const items = work.pending();

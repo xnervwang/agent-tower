@@ -44,12 +44,28 @@
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
- *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
- *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
+ *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog', a closable card closed with no choice,
+ *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw that card
+ *     (setUserDialogs), so that the programs started after it put it to the user;
+ *   - Report a problem: /feedback (/bug), offered while the program takes reports, opens the page's feedback box with
+ *     the words typed after it ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
+ *     button, which 'claudeDialog' { kind: 'feedback' } reads too); the box's 'claudeOp' feedbackSubmit { text } sends
+ *     the report, and how it went is said in a notification as the panel says it, a report saved on this machine with
+ *     Show folder, which feedbackShow { bundlePath } does too;
+ *   - the messages from other sessions the program holds for review: each `heldMessage` event ('claudeHeld' { held }),
+ *     the open ones when the page loads ('claudeHeldMessages' { cards }), "always deliver" as it is and as it changes
+ *     ('claudeAlwaysDeliver' { scope, paused }, scope '' once it is off), and the page's answers: 'claudeAnswerHeld'
+ *     { seq, holdId, choice, confirmed? } and 'claudeStopAlwaysDeliver' { seq }, answered with 'claudeAnswerHeldDone' and
+ *     'claudeStopAlwaysDeliverDone' { seq, ok, data, error }; "Switch to bypass permissions?" answered with
+ *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'); and the MCP servers dialog's 'claudeOp' mcpToggle
+ *     { name, enabled } and mcpReconnect { name }.
  */
+const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const url = require('url');
 const noticeTime = require('../shared/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
 
@@ -74,7 +90,8 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * names the panel takes it by, and `program` the program's command it stands in for, offered only while the program
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
- * them, when the page hands it over (createClaudeExtras' passesWords).
+ * them, when the page hands it over (createClaudeExtras' passesWords). An `offeredBy` command is offered only while the
+ * conversation's field of that name says `offered: true`: /feedback while the program takes reports (feedback.js).
  */
 const COMMANDS = Object.freeze([
   { name: 'hooks', kind: 'hooks', call: 'hooksInfo', description: 'View and edit hooks', icon: 'symbol-event' },
@@ -93,10 +110,16 @@ const COMMANDS = Object.freeze([
   { name: 'model', kind: 'model', call: '', program: 'model', bare: true, description: 'Set the AI model for Claude Code', icon: 'sparkle' },
   { name: 'effort', kind: 'model', page: 'effort', call: '', program: 'effort', bare: true, description: "Set the model's effort level", icon: 'dashboard' },
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
+  { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
 ]);
 /* The dialogs whose data the page asks for ('claudeDialog'). */
-const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle']);
+const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback']);
 const MAX_ERROR = 2000;
+/* The longest report the page's feedback box sends, and the button of the notice that a report was saved here. */
+const FEEDBACK_MAX = 100000;
+const SHOW_FOLDER = 'Show folder';
+/* How long the file manager of a remote window's machine may take to be asked to show a folder. */
+const FILE_MANAGER_MS = 10000;
 
 /* The texts of the changes tabs open now, by their documents' uri; the sets in the order they were opened. */
 const docs = new Map();
@@ -195,6 +218,35 @@ function styleFile(d) {
   return `---\n${head.join('\n')}\n---\n\n${String(d.instructions || '').trim()}\n`;
 }
 
+/* The command that has the file manager of this machine, on `platform`, show path `p`, as Claude Code's panel asks it
+   in a remote window; null for a path Explorer cannot be given. */
+function fileManagerCommand(platform, p) {
+  if (platform === 'darwin') return { command: 'open', args: ['-R', '--', p] };
+  if (platform === 'win32') return /[,=]/.test(p) ? null : { command: path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), args: [`/select,${p}`] };
+  return { command: 'dbus-send', args: ['--session', '--print-reply', '--dest=org.freedesktop.FileManager1', '--type=method_call', '/org/freedesktop/FileManager1',
+    'org.freedesktop.FileManager1.ShowItems', `array:string:${url.pathToFileURL(p).href.replace(/,/g, '%2C')}`, 'string:'] };
+}
+/*
+ * Shows `folder` in a file manager as Claude Code's panel shows a saved report's: in a local window VS Code reveals it in
+ * the operating system's; in a remote one, where the folder is on the machine the extension runs on, that machine's file
+ * manager is asked, which a machine with no desktop does not have. Rejects with the panel's words when it cannot.
+ */
+async function showFolder(vscode, folder, { execFile = childProcess.execFile, platform = process.platform } = {}) {
+  const fail = () => new Error(`Couldn’t show ${folder} in a file manager on this machine.`);
+  if (!(vscode.env && vscode.env.remoteName)) {
+    try { await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(folder)); } catch (_) { throw fail(); }
+    return;
+  }
+  const c = fileManagerCommand(platform, folder);
+  if (!c) throw fail();
+  /* Explorer exits with a code of its own even when it shows the folder. */
+  await new Promise((resolve, reject) => {
+    try {
+      execFile(c.command, c.args, { cwd: os.tmpdir(), windowsHide: false, timeout: FILE_MANAGER_MS }, (e) => (e && !(platform === 'win32' && typeof e.code === 'number') ? reject(fail()) : resolve()));
+    } catch (_) { reject(fail()); }
+  });
+}
+
 /*
  * conversation  the page's Claude Code conversation
  * engine()      the Claude Code engine, or null while it has not started
@@ -205,13 +257,17 @@ function styleFile(d) {
  *               ('draft') for the user to send
  * passesWords   whether run(name, text) is given what was typed after a command: the commands that take words
  *               (COMMANDS' `words`) say so to the page only then, so that none of what is typed is lost
+ * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), dispose() }, or null
  * for a conversation whose engine gives none of this.
  */
-function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false }) {
+function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
+  execFile = childProcess.execFile }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
+  /* Throws for a call the conversation does not have. */
+  const own = (name) => { if (!has(name)) throw Object.assign(new Error('Claude Code does not give this here.'), { code: 'unavailable' }); };
   const read = (name) => { try { return has(name) ? conv[name]() : null; } catch (_) { return null; } };
   const say = (m) => { try { post(m); } catch (_) { /* the page has gone */ } };
   const eng = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -241,11 +297,27 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (e && typeof e.setUserDialogs === 'function') Promise.resolve().then(() => e.setUserDialogs(DIALOG_KINDS.slice())).catch((err) => log(`the dialog kinds could not be given to Claude Code: ${messageOf(err)}`));
   }
 
+  /* The messages from other sessions the program holds for the user's review, as a page that opens after they were held
+     draws them ('claudeHeldMessages' { cards }), and what of "always deliver" is on ('claudeAlwaysDeliver'). */
+  function postHeld() {
+    if (has('heldMessages')) {
+      Promise.resolve().then(() => conv.heldMessages()).then((cards) => { if (!disposed) say({ type: 'claudeHeldMessages', cards: Array.isArray(cards) ? cards : [] }); },
+        (e) => log(`the held messages could not be read: ${messageOf(e)}`));
+    }
+    if (has('alwaysDeliver')) { const a = read('alwaysDeliver'); say({ type: 'claudeAlwaysDeliver', ...(a && typeof a === 'object' ? a : { scope: '' }) }); }
+  }
+
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
     postAuto(true);
     tellDialogs();
+    postHeld();
+  }
+  /* Runs `fn` for a page's message and answers it with `type` { seq, ok, data } or { seq, ok: false, error }. */
+  function answerWith(type, seq, fn) {
+    Promise.resolve().then(fn).then((data) => { if (!disposed) say({ type, seq, ok: true, data: data === undefined ? null : data }); },
+      (err) => { log(`a Claude Code page's ${type} failed: ${messageOf(err)}`); if (!disposed) say({ type, seq, ok: false, error: errorFor(err) }); });
   }
 
   /* Opens the session's changes in a multi-file diff, replacing the tab `replaces` (a set of an earlier opening). */
@@ -324,6 +396,12 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       } catch (err) { answer({ state: 'more', data: { available: [], error: messageOf(err) } }); }
       return;
     }
+    /* The feedback box's words and whether a report is taken: the conversation's feedback field, read now. */
+    if (kind === 'feedback') {
+      const f = read('feedback');
+      answer({ state: 'ready', data: f && typeof f === 'object' ? f : null, ...(f && typeof f === 'object' ? {} : { error: 'Claude Code does not take reports here.' }) });
+      return;
+    }
     const c = COMMANDS.find((x) => x.kind === kind);
     if (!c || !has(c.call)) { answer({ state: 'ready', data: null, error: 'Claude Code does not give this here.' }); return; }
     try {
@@ -339,7 +417,6 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const id = str(m.id);
     const scope = SCOPE_NAMES.includes(m.scope) ? m.scope : undefined;
     const need = (name) => { if (!e || typeof e[name] !== 'function') throw Object.assign(new Error('Claude Code has not started yet.'), { code: 'unavailable' }); return e; };
-    const own = (name) => { if (!has(name)) throw Object.assign(new Error('Claude Code does not give this here.'), { code: 'unavailable' }); };
     switch (kind) {
       case 'pluginInstall': return need('installPlugin').installPlugin({ id, scope: scope || 'user', ...where });
       case 'pluginUninstall': return need('uninstallPlugin').uninstallPlugin({ id, scope, keepData: m.keepData === true, ...where });
@@ -358,6 +435,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (!r || r.error || !Array.isArray(r.mcpServers)) throw Object.assign(new Error(String((r && r.error) || 'Claude Code gave nothing.')), { code: 'unavailable' });
         return { mcpServers: r.mcpServers };
       }
+      /* An MCP server of the running program turned on or off, or connected again: the servers as they are after it. */
+      case 'mcpToggle': own('mcpToggle'); return conv.mcpToggle(str(m.name, 200), m.enabled === true);
+      case 'mcpReconnect': own('mcpReconnect'); return conv.mcpReconnect(str(m.name, 200));
+      case 'feedbackSubmit': own('submitFeedback'); return submitReport(str(m.text, FEEDBACK_MAX));
+      case 'feedbackShow': own('feedbackFolder'); return showReport(str(m.bundlePath, 4096));
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
       case 'tagsFind': own('spendTags'); return conv.spendTags(plainOf(m.find, RESULT_MAX));
@@ -415,7 +497,35 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const CHANGES = Object.freeze(['pluginInstall', 'pluginUninstall', 'pluginEnable', 'pluginList', 'pluginReload', 'marketAdd', 'marketRemove', 'marketRefresh', 'mcpStatus',
     'restart', 'sandbox', 'skill', 'hookEdit', 'ruleAdd', 'ruleRemove', 'memorySetting', 'memoryRead', 'memoryWrite', 'memoryDelete', 'memoryOpen',
     'instructionsOpen', 'memoryFolderOpen', 'settingsFileOpen', 'pluginUpdate', 'pluginOptions', 'pluginOptionsSave', 'tagsFind', 'tagsSet',
-    'outputStyleSet', 'outputStyleCreate']);
+    'outputStyleSet', 'outputStyleCreate', 'feedbackSubmit', 'feedbackShow', 'mcpToggle', 'mcpReconnect']);
+  /*
+   * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
+   * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
+   * report's id. Resolves to submitFeedback()'s answer, { feedbackId, notice, bundlePath? }; rejects with its error.
+   */
+  async function submitReport(text) {
+    const r = await conv.submitFeedback(text);
+    if (!r || typeof r !== 'object' || r.error || typeof r.notice !== 'string') {
+      const why = String((r && r.error) || "Couldn't send feedback: Claude Code did not answer.").slice(0, MAX_ERROR);
+      Promise.resolve(noticeTime.error(vscode, why)).catch(() => {});
+      throw Object.assign(new Error(why), { code: 'failed' });
+    }
+    if (typeof r.bundlePath === 'string' && r.bundlePath) {
+      Promise.resolve(noticeTime.info(vscode, r.notice, SHOW_FOLDER)).then((pick) => {
+        if (pick !== SHOW_FOLDER || disposed) return;
+        showReport(r.bundlePath).catch((e) => Promise.resolve(noticeTime.error(vscode, messageOf(e))).catch(() => {}));
+      }, () => {});
+    } else Promise.resolve(noticeTime.info(vscode, r.notice)).catch(() => {});
+    return r;
+  }
+  /* A saved report's folder shown in a file manager (Show folder): resolves to { folder }; rejects with the panel's words
+     for a file that is not a report of this conversation's Claude Code folder, or a folder no file manager here shows. */
+  async function showReport(file) {
+    const r = await conv.feedbackFolder(file);
+    if (!r || r.error || typeof r.folder !== 'string' || !r.folder) throw Object.assign(new Error(String((r && r.error) || 'The report cannot be shown.').slice(0, MAX_ERROR)), { code: 'unavailable' });
+    await showFolder(vscode, r.folder, { execFile });
+    return { folder: r.folder };
+  }
   /* A row of the Memory dialog as the page sends it back: a copy of its plain fields. */
   const rowOf = (row) => plainOf(row, RESULT_MAX) || {};
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
@@ -465,9 +575,11 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   };
   /* The names of the program's commands, as it lists them now. */
   const programCommands = () => new Set((Array.isArray(read('commands')) ? read('commands') : []).filter((c) => c && typeof c.name === 'string').map((c) => c.name));
+  /* Whether the conversation's field `name` says `offered: true` now. */
+  const offered = (name) => { const v = read(name); return !!v && typeof v === 'object' && v.offered === true; };
   const shown = () => {
     const theirs = programCommands();
-    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)));
+    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.offeredBy || offered(c.offeredBy)));
   };
   const named = (name) => shown().find((c) => c.name === name || (c.aliases || []).includes(name));
   /* Text the page sends as its message box sends it; without `send`, it goes back to the box. */
@@ -578,6 +690,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       const words = typeof text === 'string' ? text.trim() : '';
       if (c.kind === 'plan') return plan(words);
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
+      /* /feedback [report] opens the feedback box with the words typed after it, and its words and button. */
+      if (c.kind === 'feedback') { say({ type: 'claudeOpenDialog', kind: 'feedback', report: words, feedback: read('feedback') }); return true; }
       if (c.bare && words) return passOn(`/${name} ${words}`);
       say({ type: 'claudeOpenDialog', kind: c.kind, ...(c.page ? { page: c.page } : {}) });
       return true;
@@ -593,6 +707,14 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       else if (ev.type === 'promptCache') {
         const { type, ...record } = ev;
         say({ type: 'claudeCache', record });
+      }
+      else if (ev.type === 'heldMessage') {
+        const { type, ...held } = ev;
+        say({ type: 'claudeHeld', held });
+      }
+      else if (ev.type === 'alwaysDeliver') {
+        const { type, ...always } = ev;
+        say({ type: 'claudeAlwaysDeliver', ...always });
       }
       if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
     },
@@ -621,10 +743,31 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
           (err) => { log(`a Claude Code dialog's ${kind || 'change'} failed: ${messageOf(err)}`); done({ ok: false, error: errorFor(err) }); });
         return true;
       }
+      /* A dialog card answered with one of its choices, or a closable one closed with none (''); an MCP form's accept
+         brings the form's `content`. */
       if (msg.type === 'claudeRespondDialog') {
         const id = typeof msg.requestId === 'string' ? msg.requestId.slice(0, 200) : '';
         const choice = typeof msg.choice === 'string' ? msg.choice.slice(0, 40) : '';
-        if (id && choice && has('respondDialog')) Promise.resolve().then(() => conv.respondDialog(id, choice)).catch((e) => log(`answering a dialog failed: ${messageOf(e)}`));
+        const content = plainOf(msg.content, RESULT_MAX);
+        if (id && has('respondDialog')) Promise.resolve().then(() => conv.respondDialog(id, choice, content)).catch((e) => log(`answering a dialog failed: ${messageOf(e)}`));
+        return true;
+      }
+      /* A held message answered: deliver, drop, always-in-session or always-on-computer, the last two with `confirmed`,
+         the holds the user accepted the confirmations for; answered with the engine's { result, line } or, before the
+         confirmations, { result: 'confirm', confirm, holds }. */
+      if (msg.type === 'claudeAnswerHeld') {
+        const confirmed = Array.isArray(msg.confirmed) ? msg.confirmed.filter((x) => typeof x === 'string').slice(0, 100).map((x) => x.slice(0, 200)) : null;
+        answerWith('claudeAnswerHeldDone', Number(msg.seq) || 0, () => { own('answerHeldMessage'); return conv.answerHeldMessage(str(msg.holdId, 200), str(msg.choice, 40), confirmed ? { confirmed } : {}); });
+        return true;
+      }
+      /* "Always deliver" turned off for this session. */
+      if (msg.type === 'claudeStopAlwaysDeliver') {
+        answerWith('claudeStopAlwaysDeliverDone', Number(msg.seq) || 0, () => { own('stopAlwaysDeliver'); return conv.stopAlwaysDeliver(); });
+        return true;
+      }
+      /* "Switch to bypass permissions?" answered with one of its choices' ids: { outcome, line }. */
+      if (msg.type === 'claudeBypassSwitch') {
+        answerWith('claudeBypassSwitchDone', Number(msg.seq) || 0, () => { own('answerBypassSwitch'); return conv.answerBypassSwitch(str(msg.answer, 40)); });
         return true;
       }
       return false;
@@ -690,4 +833,4 @@ function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 })
   return { dispose() { disposed = true; clearTimeout(timer); } };
 }
 
-module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };

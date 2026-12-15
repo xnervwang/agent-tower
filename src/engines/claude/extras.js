@@ -53,6 +53,8 @@
  *                             drop, always-in-session, always-on-computer, the last two confirmed first), turning
  *                             "always deliver" off, and what of it is on ({ scope, paused } or null). While a card is
  *                             open the conversation waits for the user (waitingKind 'heldMessage').
+ *   feedback(), submitFeedback(text), feedbackFolder(file)
+ *                             Claude Code's Report a problem, /feedback and /bug (feedback.js)
  *   hooksInfo(), editHook(edit), permissionRulesInfo(), addPermissionRules(rules, behavior, destination),
  *   removePermissionRule(rule, behavior, source), memoryInfo(), setMemorySetting(setting, enabled), readMemoryFile(row),
  *   writeMemoryFile(row, content, version), deleteMemoryFile(row, version), memoryFileToOpen(row), memoryFolderToOpen(row)
@@ -65,8 +67,9 @@
  * { toolId, reason } when auto mode's classifier refused a call, as the call's result says; `alwaysDeliver`
  * { scope, paused } when what of "always deliver" is on changes, { scope: '' } once it is off. An MCP server's request
  * that cannot be put to the user is cancelled with a line saying so. The fields go to a window through the
- * conversation host as remoteFields, the calls as remoteCalls (src/engines/contract.js); answerBypassSwitch, the
- * conversation's own (conversation.js), is named among them too.
+ * conversation host as remoteFields, the calls as remoteCalls (src/engines/contract.js); the conversation's own calls
+ * (conversation.js) that the panel's dialogs and slash commands need are named among them too: answerBypassSwitch,
+ * readPlan, spendTags, setSpendTags, outputStyles, setOutputStyle and reloadOutputStyles.
  *
  * The engine adds listPlugins({ cwd, channel, available, dataSizeOf }) (program-dialogs.js), whose row of Agent
  * Tower's own work plan plugin says `workPlan: true`; installPlugin({ id, scope, cwd, channel }),
@@ -74,7 +77,9 @@
  * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }), removeMarketplace({ name, cwd, channel }) and
  * refreshMarketplace({ name, cwd, channel }) for the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
  * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
- * reloadPlugins(), which tells them only; setUserDialogs(kinds): the dialog
+ * updatePlugin({ id, scope, cwd, channel }), the same with `update`, what the program said of the update;
+ * pluginOptions({ id, cwd, channel }) and savePluginOptions({ id, values, cwd, channel }), a plugin's options read and
+ * saved (plugin-ops.js); reloadPlugins(), which tells them only; setUserDialogs(kinds): the dialog
  * kinds a page draws, which the programs started after it are told in initialize (supportedDialogKinds, the program's
  * own kinds: mcp_form is the engine's), so that a program never waits on a dialog no page shows; and
  * showHeldMessages(on): whether a page shows the messages programs hold from other sessions, which the programs are
@@ -93,6 +98,7 @@ const dialogs = require('./program-dialogs');
 const { heldMessageOf } = require('./mapper');
 const ops = require('./plugin-ops');
 const cfg = require('./config-dialogs');
+const { createFeedback, SUBMIT_MS: FEEDBACK_MS } = require('./feedback');
 
 const CHECKPOINTS_VAR = 'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING';
 const AUTO_FILE = 'claude-auto-mode.json';
@@ -103,9 +109,10 @@ const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
+  'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
   ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
-  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages']);
+  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions']);
 /* What Claude Code's panel says when an MCP server's request for input cannot be put to the user: its link is not one
    to open, or no page draws the form. */
 const MCP_UNSAFE = (s) => `The MCP server “${s}” asked you to open a link that may be unsafe, so its request was canceled.`;
@@ -134,6 +141,8 @@ const errorOf = (e) => ({ error: String((e && e.message) || e || 'Claude Code di
  */
 function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', channels = () => [], env = process.env, program = async () => '', conversations = () => [], run = ops.runCommand, trusted = () => true } = {}) {
   const states = new WeakMap();
+  /* Claude Code's Report a problem (feedback.js). */
+  const feedback = createFeedback();
   /* The dialog kinds the pages draw, and whether they show the messages programs hold from other sessions. */
   let userDialogs = [];
   let showsHeld = false;
@@ -233,6 +242,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
 
   const feed = (c, msg) => {
     const s = stateOf(c);
+    /* Each turn's system/init says whether the organization takes reports. */
+    feedback.note(c, msg);
     s.cache.note(msg, Date.now());
     s.changes.note(msg);
     if (msg && msg.type === 'result') s.changes.schedule();
@@ -517,6 +528,10 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         return true;
       };
       cfg.attach(c, { ask: (subtype) => ask(c, subtype), queued: (fn) => queued(c, fn), launch: () => launcher(c.channel(), c.cwd), run, configHome: () => homeOf(c), log });
+      /* `ready` is c.start(), which settles once the program has answered initialize, where the report's mode is said;
+         asker() settles as soon as the control channel is there. */
+      feedback.attach(c, { ask: (subtype, fields) => asker(c).then((p) => p.request(subtype, fields, { timeout: FEEDBACK_MS })),
+        ready: () => c.start(), configHome: () => homeOf(c) });
       c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), ...FIELDS])];
       c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...CALLS])];
       /* A conversation opened again knows what its transcript says before a call of its own. */
@@ -533,6 +548,26 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       addMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.addMarketplace({ launch, run, cwd, source: x.source, fromLink: x.fromLink === true })),
       removeMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.removeMarketplace({ launch, run, cwd, name: x.name })),
       refreshMarketplace: (o) => pluginWrite(o, (launch, cwd, x) => ops.refreshMarketplace({ launch, run, cwd, name: x.name })),
+      /* An update resolves to listPlugins()'s answer after it with `update`, what the program said of it
+         (plugin-ops.js updatePlugin: needsRestart, updateOutcome, skippedBecause, refreshFailed, tagListingFailed). */
+      updatePlugin: async (o) => {
+        let update = null;
+        const list = await pluginWrite(o, async (launch, cwd, x) => { update = await ops.updatePlugin({ launch, run, cwd, id: x.id, scope: x.scope }); });
+        return { ...list, update };
+      },
+      /* A plugin's options and their values, and saving them: { saved, needsRestart }; a value the program refuses
+         rejects with `refused` { option, message }. Neither tells the programs that run: a program takes the options
+         once restarted. */
+      pluginOptions: async (o) => {
+        const x = o && typeof o === 'object' ? o : {};
+        const cwd = typeof x.cwd === 'string' && x.cwd ? x.cwd : process.cwd();
+        return ops.pluginOptions({ launch: await launcher(typeof x.channel === 'string' ? x.channel : '', cwd), run, cwd, id: x.id });
+      },
+      savePluginOptions: async (o) => {
+        const x = o && typeof o === 'object' ? o : {};
+        const cwd = typeof x.cwd === 'string' && x.cwd ? x.cwd : process.cwd();
+        return ops.savePluginOptions({ launch: await launcher(typeof x.channel === 'string' ? x.channel : '', cwd), run, cwd, id: x.id, values: x.values });
+      },
       reloadPlugins: () => reloadAll(),
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];

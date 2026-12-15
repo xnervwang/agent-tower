@@ -68,13 +68,16 @@
  * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
  * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
  * time of its call (`startedAt`), from which the agent map tells how long it ran. Records of subagents kept in the main transcript (isSidechain) and
- * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown.
+ * the ones Claude Code adds for the model only (isMeta) are not part of the conversation shown. The new problems an edit
+ * brought, which the editor's tools gave the model as a hook's additional context (ide-tools.js) and the program keeps
+ * only as an attachment record, show as the Editor problems line they were while the turn ran.
  */
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
+const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 
 const INTERRUPTED = '[Request interrupted by user';
@@ -328,6 +331,22 @@ async function eachLine(file, take) {
 }
 
 const wanted = (line) => WANTED.some((w) => line.indexOf(w) >= 0);
+/* An attachment record of a hook's additional context that holds the problems an edit brought (ide-tools.js), which the
+   program writes to the transcript alone: the other hooks' contexts, often many, are not read. */
+const hookProblems = (line) => line.indexOf('"hook_additional_context"') >= 0 && line.indexOf('<ide_diagnostics>') >= 0;
+
+/* The Editor problems line of attachment record `r`, as conversation.js gives it while the turn runs (the problems
+   PostToolUse's additional context gave the model after an edit), at `at`; null for any other record. */
+function problemsLineOf(r, at) {
+  const a = r && r.type === 'attachment' && r.isSidechain !== true && r.attachment && typeof r.attachment === 'object' ? r.attachment : null;
+  if (!a || a.type !== 'hook_additional_context') return null;
+  const parts = Array.isArray(a.content) ? a.content : [a.content];
+  const rows = parts.flatMap((p) => (typeof p === 'string' ? problemsOfContext(p) : []));
+  if (!rows.length) return null;
+  const toolId = typeof a.toolUseID === 'string' ? a.toolUseID : '';
+  const found = problemsFound(rows);
+  return { ...found, type: 'other', id: `${found.kind}:${toolId || r.uuid || ''}`, detail: { ...found.detail, toolId }, at };
+}
 
 /* The record of a line cut at HEAD_KEEP: a user record's tool result, told by its size, is all that is kept. */
 function cutRecord(head, size) {
@@ -482,7 +501,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     /* Reading back from the end, a record that may begin a turn is counted; the window ends at the turn it begins once
        there are `turns` of them, or once READ_MAX bytes are behind. */
     await eachLineBack(fh, end, (line, offset, cut, length) => {
-      const r = cut ? cutRecord(line, length) : wanted(line) ? parse(line.toString('utf8')) : null;
+      const r = cut ? cutRecord(line, length) : wanted(line) || hookProblems(line) ? parse(line.toString('utf8')) : null;
       if (!r) return true;
       if (r.type === 'cost-state') { if (!cost) { cost = r; costAt = offset; } return true; }
       if (r.type === 'custom-title') { if (!custom && typeof r.customTitle === 'string') custom = r.customTitle.trim(); return true; }
@@ -667,6 +686,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           }
         }
       }
+      continue;
+    }
+    /* The problems an edit brought, shown in the turn of the edit as they were while it ran: the line names the edit's
+       call by its id (`detail.toolId`), wherever in the turn the transcript writes it. */
+    if (r.type === 'attachment') {
+      const line = open ? problemsLineOf(r, at) : null;
+      if (line) out.push(line);
       continue;
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
