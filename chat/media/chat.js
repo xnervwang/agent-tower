@@ -923,6 +923,40 @@
     }
     return out.join('\n\n');
   }
+  /* A Codex conversation as Codex's own page copies it with Copy as Markdown: its title as the heading, Conversation
+     without one; then each turn, your message as you wrote it, the turn's work before its answer folded under
+     "N previous messages" (its narration, and each command it ran with how that ended), and its answer. */
+  function codexMarkdown(items, title) {
+    const out = [`# ${String(title || '').trim() || 'Conversation'}`];
+    let turn = null;
+    const end = () => {
+      if (!turn) return;
+      if (turn.user) out.push(turn.user);
+      if (turn.work.length) out.push(`<details><summary>${turn.work.length} previous ${turn.work.length === 1 ? 'message' : 'messages'}</summary>\n\n${turn.work.join('\n\n')}\n</details>`);
+      if (turn.answer) out.push(turn.answer);
+      turn = null;
+    };
+    for (const it of items || []) {
+      if (!it) continue;
+      const text = String(it.text || '').trim();
+      if (it.kind === 'user' && !it.sender) { end(); turn = { user: text, work: [], answer: '' }; continue; }
+      if (it.kind !== 'text' && !(it.kind === 'tool' && isShell(it.name))) continue;
+      if (!turn) turn = { user: '', work: [], answer: '' };
+      if (it.kind === 'text') {
+        if (!text) continue;
+        if (it.phase === 'commentary') turn.work.push(text);
+        else { if (turn.answer) turn.work.push(turn.answer); turn.answer = text; }
+        continue;
+      }
+      const cmd = commandOf(it.input);
+      if (!cmd) continue;
+      const code = exitCode(it.name, it.result);
+      const how = it.state === 'running' || it.state === 'pending' ? 'Running' : code !== null ? `Failed with exit code ${code}` : 'Success';
+      turn.work.push(`\`\`\`bash\n$ ${cmd}\n\`\`\`\n\n${how}`);
+    }
+    end();
+    return out.join('\n\n');
+  }
   /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
      the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
      knows the folder of. */
@@ -1276,7 +1310,7 @@
   const WARNING_LEAD = /^(?:Couldn't \w+(?= ")|[^"\u201c\n]{1,64}?(?=[:;,.](?:\s|$)|[\uff1a\uff0c\u3002]| \u00b7| because |\s*$|\r?\n))/;
   const warningLead = (text) => (WARNING_LEAD.exec(String(text || '')) || [''])[0];
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField, compactShown, warningLead };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, badgeWords, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, codexMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, outcomeOf, codeSpans, inputField, compactShown, warningLead };
 }));
 
 (function () {
@@ -1487,11 +1521,16 @@
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), secs: seconds, repaint: () => placeholder() }) : null;
+  /* The conversation as Copy as Markdown copies it: on Codex's page in Codex's own page's form (P.codexMarkdown). */
+  function convMarkdown() {
+    const items = ordered.map((e) => e.item);
+    return AGENT === 'Codex' ? P.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
+  }
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). */
   const CH = AGENT === 'Codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
     items: () => ordered.map((e) => e.item),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
-    markdown: () => P.conversationMarkdown(ordered.map((e) => e.item), AGENT), addImageFile: (f) => addImageFile(f),
+    markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderEffort(); } }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
      mode cards (claude-extras.js). */
@@ -3999,7 +4038,7 @@
     if (what === 'branch') { if (host.branchBtn && !host.branchBtn.hidden) host.branchBtn.click(); return; }
     if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
     const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
-      : what === 'conv-md' ? P.conversationMarkdown(ordered.map((e) => e.item), AGENT) : item.text || '';
+      : what === 'conv-md' ? convMarkdown() : item.text || '';
     api.postMessage({ type: 'copy', text });
   }
   window.addEventListener('keydown', (e) => {
