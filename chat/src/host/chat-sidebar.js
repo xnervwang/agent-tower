@@ -17,14 +17,16 @@
  * conversation over from another window.
  *
  * The conversation shown is kept in the workspace state, so that the view opens it again after a reload or once the view
- * is shown again. With none, while New Conversation starts Claude Code (deps.standby), the view shows a new
+ * is shown again. With none, while New Conversation starts Claude Code or Codex (deps.standby), the view shows a new
  * conversation's page, as the Claude Code panel's sidebar does: one made for the view, whose program waits for the user
  * (src/ui/chat-panel.js waitToStart), kept in the workspace state as well and shown again while it has had no message,
- * which its first message makes the conversation shown. Until then the view has no Close button, and it waits on an empty
- * page while the conversation is made. Otherwise the view shows its home page, as Codex's sidebar does: Chats, the three
- * conversations of the history list (src/host/history-list.js) active last, which open in the view, and View all (N),
- * which opens that list; and a message box at the bottom whose message starts a conversation in the view, of the agent
- * New Conversation starts. Its send button with the box empty starts one with no message.
+ * which its first message makes the conversation shown. A Codex one has no thread (its standsBy()): its first message
+ * starts another conversation in its place, which open() then shows, and it is never the conversation shown
+ * (`startsAnew`). Until then the view has no Close button, and it waits on an empty page while the conversation is made.
+ * Otherwise (OpenCode, Codex wanting a sign-in, none made) the view shows its home page, as Codex's sidebar does: Chats,
+ * the three conversations of the history list (src/host/history-list.js) active last, which open in the view, and View
+ * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
+ * the agent New Conversation starts. Its send button with the box empty starts one with no message.
  *
  * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box, drawn by
  * media/codex-home.js, which the page embeds with codex-composer.js and codex-chrome.js: a settings button at the top
@@ -511,8 +513,9 @@ function viewPanel(vscode, view, show) {
  *                   (src/host/codex-cmds.js homeAsk())
  *   standby         optional: { key(), start(kept) } for the empty view while it is a new conversation's page: key()
  *                   names the choices a conversation New Conversation starts is made with, '' while the view shows its
- *                   home page instead; start(kept) resolves { id, key, at } of the conversation to show, `kept` the one
- *                   it gave before or null, or null when the view shows its home page after all
+ *                   home page instead; start(kept) resolves { id, key, at, startsAnew? } of the conversation to show,
+ *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
+ *                   startsAnew true for one whose first message starts another conversation in its place
  *   log(line)       optional
  */
 function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
@@ -586,7 +589,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!view || view.webview !== w || holder) return;
       if (!made) { homePage(); return; }
       shown = k.id;
-      attach(k.id, true);
+      attach(k.id, true, k.startsAnew === true);
     });
   }
   /* The conversation made for the empty view had its first message: it is the conversation shown from now on. */
@@ -715,16 +718,18 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (p) { try { p.dispose(); } catch (e) { log(`closing the sidebar's conversation: ${(e && e.message) || e}`); } }
     flag();
   }
-  /* `asStandby`: the conversation made for the empty view (stand()), before its first message. */
-  function attach(id, asStandby = false) {
+  /* `asStandby`: the conversation made for the empty view (stand()), before its first message; `anew`: one whose first
+     message starts another conversation in its place (standby.start()'s `startsAnew`). */
+  function attach(id, asStandby = false, anew = false) {
     offBlank();
     const p = viewPanel(vscode, view, (keep) => { showView(keep); });
     holder = p;
     standing = asStandby === true;
     /* Its page's program waits for the user meanwhile (src/ui/chat-panel.js waitToStart), and its first message makes
-       it the conversation shown. */
+       it the conversation shown; or, `anew`, the conversation started for that message is opened in the view (open()),
+       and this one is never kept as the one shown. */
     p.waitsToStart = () => holder === p && standing;
-    if (standing) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p) promote(); });
+    if (standing && !anew) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p) promote(); });
     flag();
     /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page, which does
        not show the empty view's conversation again. */
@@ -809,8 +814,12 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       Promise.resolve(view.webview.postMessage(msg)).catch(() => {});
       return true;
     },
-    /* Draws the home page anew from home(), as after Codex was signed in on it. */
-    refreshHome() { tellHome(); },
+    /* Draws the home page anew from home(), as after Codex was signed in on it; where a new conversation's page is
+       wanted now (standby.key()), the empty view is drawn again, which shows that page once one is made. */
+    refreshHome() {
+      if (view && !holder && !making && standbyKey()) { blank(); return; }
+      tellHome();
+    },
     /* The conversation made for the empty view while the view shows it before its first message, or ''. */
     standbyOne: () => (holder && standing ? shown : ''),
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view

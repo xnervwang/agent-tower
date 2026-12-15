@@ -22,6 +22,11 @@
  * the chat pages to start a new one in its place. It is not looked for in other processes: the
  * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway. One
  * started with no folder open has no thread at all and opens again as it was (src/engines/codex/no-folder.js).
+ *
+ * A conversation made for a page that waits for its first message (createSession opts.standby), as the chat sidebar's
+ * empty view has one, starts no thread either: Codex's thread/start takes no id of the client's, and a thread it starts
+ * runs the MCP servers of config.toml from then on. It sends nothing (its standsBy()); the window starts a conversation
+ * of its own for that message, with what was picked on the page (standby()).
  */
 const fs = require('fs');
 const os = require('os');
@@ -43,6 +48,7 @@ const { createUnsentIds } = require('../unsent-ids');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
+const { configSettings } = require('./permission-picks');
 const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
 const { UNSENT_NAME } = require('./first-title');
@@ -51,7 +57,7 @@ const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'resumable', 'memories']);
+const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
@@ -695,6 +701,7 @@ function createEngine(ctx = {}) {
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => models,
       noFolder: extra.noFolder || '',
+      standby: extra.standby === true,
       windowSent: windowSentOf(extra.config),
       keepMode,
       keptMode: readMode,
@@ -784,6 +791,9 @@ function createEngine(ctx = {}) {
           const late = /initialize timed out after (\d+)\s*s/.exec(m);
           throw notMoved(late ? `its Codex program did not answer within ${seconds(Number(late[1]))}` : `its Codex program did not start (${m.replace(/^codex app-server (?:did not|could not) start: /, '')})`, e);
         }
+        /* One made for a page that waits for its first message has no thread and no record: it only takes the other
+           channel's app-server. */
+        if (typeof conv.standsBy === 'function' && conv.standsBy()) return to;
         if (typeof conv.sendBlocked === 'function' && conv.sendBlocked()) {
           const kept = unsent.get(conv.id);
           if (kept) unsent.add(conv.id, { ...kept, channel: toName });
@@ -847,7 +857,8 @@ function createEngine(ctx = {}) {
       onDispose: (tid) => {
         open.delete(tid);
         missing.forget(tid);
-        conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
+        /* One made for a page that waits has no thread to let go of. */
+        if (extra.standby !== true) conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
       },
     });
     conv.engine = ID;
@@ -962,7 +973,8 @@ function createEngine(ctx = {}) {
   /*
    * Conversation `id` with no folder (no-folder.js) on handle `s` of channel `channelName`: no thread is started, and
    * it takes the model and effort asked for, else config.toml's, else model/list's default, and the approval mode a
-   * new conversation starts with. `opts` are createSession's, or the unsent entry it was kept with.
+   * new conversation starts with. `opts` are createSession's, or the unsent entry it was kept with. One made for a page
+   * that waits for its first message (opts.standby) is not kept: nothing opens it again.
    */
   async function folderless(s, channelName, id, opts = {}) {
     await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s)]);
@@ -975,8 +987,32 @@ function createEngine(ctx = {}) {
     const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
       : config.approval_policy ? { approvalPolicy: config.approval_policy, sandbox: null } : null;
     const conv = wrap(s, channelName, { id, cwd: '', name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, noFolder: noFolder.NO_FOLDER });
-    unsent.add(id, { cwd: '', channel: channelName, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: opts.temporary === true });
+    if (opts.standby !== true) unsent.add(id, { cwd: '', channel: channelName, model: opts.model ? String(opts.model).replace(/^codex\//, '') : '', effort: opts.effort, temporary: opts.temporary === true });
     return conv;
+  }
+
+  /*
+   * A conversation in folder `cwd` on handle `s` of channel `channelName` for a page that waits for its first message
+   * (createSession opts.standby): no thread is started and nothing of it is kept. It takes the model and effort asked
+   * for, else config.toml's for the folder, else model/list's default; the approval mode a new conversation starts
+   * with, else, where config.toml sets how Codex asks, the settings it sets, which Codex reports for a thread it starts
+   * there; and the memory switches of config.toml with the ones picked last for a new conversation, as createSession
+   * gives them to thread/start. A mode or memory switch picked on it is kept for the next new conversation, as on any
+   * conversation before its first message; the window starts that one for the message (conversation.js standsBy).
+   */
+  async function standby(s, channelName, cwd, opts = {}) {
+    const [, , config] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), folderConfig(s, cwd)]);
+    const own = config || {};
+    const def = models.find((m) => m && m.isDefault);
+    const model = (opts.model ? String(opts.model).replace(/^codex\//, '') : '') || String(own.model || '') || (def ? String(def.model || def.id || '') : '');
+    const effort = String(opts.effort || own.model_reasoning_effort || '');
+    const approval = await startSettings(s, cwd);
+    const fromConfig = !approval && (own.approval_policy != null || own.sandbox_mode != null) ? configSettings(own) : null;
+    const policy = approval ? { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions }
+      : fromConfig ? { approvalPolicy: fromConfig.approvalPolicy, approvalsReviewer: fromConfig.approvalsReviewer, sandbox: fromConfig.sandbox } : null;
+    const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
+    const memories = { ...memoriesOfConfig(config), ...(picked || {}) };
+    return wrap(s, channelName, { id: noFolder.threadId(), cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
   }
 
   const engine = {
@@ -1011,16 +1047,19 @@ function createEngine(ctx = {}) {
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
-       would run it in the app-server's own working folder, which is the extension host's (no-folder.js). */
+       would run it in the app-server's own working folder, which is the extension host's (no-folder.js). With
+       opts.standby, for a page that waits for its first message, no thread is started (standby()), and the session
+       list is not told of it. */
     async createSession(folder, opts = {}) {
       const cwd = String(folder || '');
       const channel = pick(opts.channel);
       const s = await server(channel.name);
       if (!cwd || cwd === '/') {
         const conv = await folderless(s, channel.name, noFolder.threadId(), opts);
-        fireSessions({ sessionId: conv.id });
+        if (opts.standby !== true) fireSessions({ sessionId: conv.id });
         return conv;
       }
+      if (opts.standby === true) return standby(s, channel.name, cwd, opts);
       const [, , here] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), collabList(s), prepareWindow(s, cwd)]);
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
