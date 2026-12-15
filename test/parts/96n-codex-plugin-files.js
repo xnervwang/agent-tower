@@ -82,6 +82,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'the supervisor skill says a waiting row\'s notice comes for all three agents\' conversations, not only OpenCode\'s');
     eq([/archive conversations, move conversations to another supervisor, or put a suggested answer/.test(sup), /No supervisor can move conversations/.test(sup)], [true, false],
       'and lists moving conversations to another supervisor among what only a Claude Code supervisor does');
+    eq(/or has a background session or\n`claude -p` worker of its own that ended without finishing/.test(sup), true,
+      'and says a lead is told when a background session or claude -p worker of a conversation ended without finishing');
   }
   const all = [];
   const walk = (rel) => {

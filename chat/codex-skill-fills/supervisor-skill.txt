@@ -427,7 +427,8 @@ comes when the user moved the conversation to another supervisor in the Supervis
 
 === notices-intro
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
-conversation you lead starts waiting for the user or has a new question for the user. You also get a notice when the
+conversation you lead starts waiting for the user, has a new question for the user, or has a background session or
+`claude -p` worker of its own that ended without finishing. You also get a notice when the
 conversation finishes a turn you started with a message. The same applies if a row of your own plan named the
 conversation while the turn ran.
 
