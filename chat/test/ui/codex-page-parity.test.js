@@ -41,3 +41,15 @@ test("on a Codex page a notice opened shows its whole text in place of its line,
   assert.match(rule('body[data-agent="Codex"] #log details.sys-line[open] > summary'), /display: none;/);
   assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
 });
+
+test("on a Codex page a wake-up's badge heads the message on a line of its own, a pill in Codex Plus's greys with no hover, as Codex Plus draws it", () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*entry\.wake\.removeAttribute\('title'\);/,
+    'the first thing in the message, with no hover');
+  const pill = rule('body[data-agent="Codex"] .msg.user .bubble > .wake-badge');
+  for (const d of ['display: block;', 'margin: 0 0 6px;', 'padding: 0 9px;', 'font-size: 0.85em;', 'line-height: 1.6;', 'border: 1px solid #6b7280;', 'background: #2d2f33;', 'color: #d4d4d8;', 'border-radius: 9999px;']) {
+    assert.ok(pill.includes(d), d);
+  }
+  const light = rule('body.vscode-light[data-agent="Codex"] .msg.user .bubble > .wake-badge');
+  assert.match(light, /border-color: #9ca3af;[\s\S]*background: #eef0f3;[\s\S]*color: #374151;/);
+  assert.match(CSS, /body\.vscode-high-contrast\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge,\nbody\.vscode-high-contrast-light\[data-agent="Codex"\] \.msg\.user \.bubble > \.wake-badge \{\n\s*border-color: var\(--vscode-contrastBorder\);\n\s*background: transparent;\n\s*color: var\(--vscode-foreground\);/);
+});

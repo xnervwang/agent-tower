@@ -3363,11 +3363,19 @@
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
-    if (!entry.wake) { entry.wake = el('span', 'wake-badge'); entry.meta.appendChild(entry.wake); }
+    if (!entry.wake) entry.wake = el('span', 'wake-badge');
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
     entry.wake.lang = zh ? 'zh-CN' : 'en';
     put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
-    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    /* A Codex page heads the message with it, on a line of its own and with no hover, as Codex Plus does; other pages put
+       it after the time. The message's words are drawn again on each fill, so it goes back in front each time. */
+    if (AGENT === 'Codex') {
+      if (entry.body.firstChild !== entry.wake) entry.body.prepend(entry.wake);
+      entry.wake.removeAttribute('title');
+    } else {
+      if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
+      entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    }
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
      those words on a line of their own above the prompt (chat.css .msg.user.fired). */
