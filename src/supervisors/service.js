@@ -47,8 +47,6 @@ const MAX_TITLE = 200;
 /* Why a conversation in each of these states is not archived, in Claude Code Plus's words. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
-const shownOf = (c) => !!c && (typeof c.shown === 'boolean' ? c.shown : c.open === true);
-
 function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -57,7 +55,6 @@ function create(deps) {
   const changed = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the others still run */ } } };
   const startedAt = now();
   const seenOpen = new Map();
-  const seenShown = new Map();
   const lastSent = new Map();
   let sessions = [], byKey = new Map();
 
@@ -67,7 +64,7 @@ function create(deps) {
     sessions = list.filter((c) => c && typeof c.key === 'string' && c.key);
     byKey = new Map(sessions.map((c) => [c.key, c]));
     const at = now();
-    for (const c of sessions) { if (c.open) seenOpen.set(c.key, at); if (shownOf(c)) seenShown.set(c.key, at); }
+    for (const c of sessions) if (c.open) seenOpen.set(c.key, at);
   };
   const titleOf = (k) => {
     const c = byKey.get(k);
@@ -80,13 +77,14 @@ function create(deps) {
   const namesOf = (list) => { const out = {}; for (const k of list) { const n = titleOf(k); if (n) out[k] = String(n).slice(0, MAX_TITLE); } return out; };
   const pathsOf = (list) => { const out = {}; for (const k of list) { const c = byKey.get(k); if (c && keys.planFileOk(k, c.plan)) out[k] = c.plan; } return out; };
   const openNow = (k) => { const c = byKey.get(k); return !!c && c.open === true; };
-  /* Whether a window shows it: the conversation host keeps a conversation open after its tab closes, and its rows say
-     whether a window shows it (`shown`); a window's rows are of conversations the windows show. As Claude Code Plus,
-     a supervisor whose tab has been closed DEAD_AFTER_MS gives up its leads. */
-  const shownNow = (k) => shownOf(byKey.get(k));
-  const goneNow = (k) => (shownNow(k) || now() - (seenShown.get(k) || startedAt) < DEAD_AFTER_MS ? false : 'dead');
 
-  table.setLiveness({ alive: (s) => shownNow(s), gone: (s) => goneNow(s) });
+  table.setLiveness({
+    alive: (s) => openNow(s),
+    gone: (s) => {
+      const at = seenOpen.get(s) || startedAt;
+      return openNow(s) || now() - at < DEAD_AFTER_MS ? false : 'dead';
+    },
+  });
 
   /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. */
   const roomOf = (s) => {
@@ -242,7 +240,7 @@ function create(deps) {
 
   const relayer = relay.create({
     dir, pid: deps.pid || process.pid, now: deps.now, log: deps.log,
-    showsKey: (k) => deps.actsFor(k), shownAnywhere: shownNow, gone: goneNow,
+    showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
     confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
     lastTyped: (k) => (deps.lastTyped ? deps.lastTyped(k) : null),
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
