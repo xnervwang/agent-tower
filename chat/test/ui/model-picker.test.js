@@ -81,6 +81,7 @@ test('the listed model a conversation runs is the one of its id, else the one on
   assert.equal(C.listedCurrent([{ id: 'a/x[1m]' }, { id: 'a/x[2m]' }], 'a/x'), '', 'two it could be: neither');
   assert.equal(C.listedCurrent(list, 'claude/other'), '', 'none: In use');
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /const current = C\.listedCurrent\(models\.list, given\) \|\| given;/);
-  assert.match(PAGE, /if \(current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/);
+  assert.match(PAGE, /return \(AGENT === 'Claude Code' \? C\.claudeCurrent\(models\.list, given\) : C\.listedCurrent\(models\.list, given\)\) \|\| given;/);
+  assert.match(PAGE, /if \(AGENT !== 'Claude Code' && current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/,
+    "an OpenCode page's In use; a Claude Code page checks Default instead (claude-model-menu.test.js)");
 });

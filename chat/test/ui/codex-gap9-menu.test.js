@@ -338,7 +338,8 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
 test('a Codex page hands its popup to codex-chrome.js; the home page builds the same views and embeds their style', () => {
   const page = read('media', 'chat.js');
   assert.match(page, /if \(CH\) CH\.paintModels\(\{ list: models\.list, error: models\.error, current, speed: CX \? CX\.speedRows\(modelRow\) : \[\] \}\);/);
-  assert.match(page, /if \(!\(CH && CH\.modelsOpened\(\)\)\) modelFilter\.focus\(\);/, 'a Claude Code or OpenCode page keeps its filter and its focus');
+  assert.match(page, /if \(!\(CH && CH\.modelsOpened\(\)\)\) \(modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);/,
+    'an OpenCode page keeps its filter and its focus, a Claude Code page its menu');
   assert.match(page, /const CH = AGENT === 'Codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /const shell = menuEl \? pickerShell\(menuEl, \{ doc: document, win: window, close: closeModels \}\) : null;/);

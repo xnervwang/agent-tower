@@ -3709,6 +3709,10 @@ body:not([data-agent="Codex"]) #modelMenu {
   max-width: none;
   border-radius: 8px;
 }
+/* A Claude Code page's menu has no filter box and takes the keys itself, with no ring around it, as the panel's. */
+body[data-agent="Claude Code"] #modelMenu:focus {
+  outline: none;
+}
 body:not([data-agent="Codex"]) .model-effort-box {
   justify-content: space-between;
   border-top-color: var(--at-hairline);
