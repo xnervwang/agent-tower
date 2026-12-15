@@ -130,8 +130,14 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       }
       s.kill(host.records.get(key));
       r = await api.deliver(key, 'relay-exited');
-      eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'relay-exited')], ['notReceived', 'says it exited', false],
-        `${label}, through the host: with the program killed just before, it is not received, and the reason says the program exited`);
+      /* Claude Code's engine writes a message its program exited before taking to the next process. */
+      if (engine === 'claude') {
+        eq([r.outcome, await reached(r, 'relay-exited')], ['submitted', true],
+          `${label}, through the host: with the program killed just before, it is submitted, and the next process gets it`);
+      } else {
+        eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'relay-exited')], ['notReceived', 'says it exited', false],
+          `${label}, through the host: with the program killed just before, it is not received, and the reason says the program exited`);
+      }
       await idle(key);
       await api.send(key, 'warm again');
       await idle(key);
@@ -210,8 +216,13 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         await idle(key2);
         s.kill(host.records.get(key2));
         r = await m.deliver('win-exited');
-        eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'win-exited')], ['notReceived', 'says it exited', false],
-          `${label}, through a window: with the program killed just before, it is not received, and the reason says the program exited`);
+        if (engine === 'claude') {
+          eq([r.outcome, await reached(r, 'win-exited')], ['submitted', true],
+            `${label}, through a window: with the program killed just before, it is submitted, and the next process gets it`);
+        } else {
+          eq([r.outcome, exitedWhy(engine, r.reason), await reached(r, 'win-exited')], ['notReceived', 'says it exited', false],
+            `${label}, through a window: with the program killed just before, it is not received, and the reason says the program exited`);
+        }
         await idle(key2);
         m.manager.disposeAll({ abort: false });
         await m.backend.dispose();

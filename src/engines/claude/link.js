@@ -18,6 +18,10 @@
  *   onErrorOutput(fn)      fn(text) for each piece of its error output
  *   end()                  closes its input: the program finishes the turn it is in and exits
  *   kill(signal)           ends it
+ *   leave(state)           for a program in a runner (the spawned child has checkpoint() and detach()): keeps `state`
+ *                          with the runner, closes the program's input, and once the runner has that, lets go of it,
+ *                          so that the program goes on and a later host takes it on; resolves true, or false, doing
+ *                          nothing, for any other program
  * It throws when the program cannot be started at all.
  *
  * No shell is started, since `spawn` may be a runner's (src/agent-host/runners.js), which starts none. On Windows a
@@ -66,6 +70,21 @@ function startLink(launch, { cwd, spawn = childProcess.spawn, platform = process
     onErrorOutput(fn) { if (child.stderr) child.stderr.on('data', fn); },
     end() { try { if (child.stdin) child.stdin.end(); } catch (_) { /* gone */ } },
     kill(signal) { try { child.kill(signal); } catch (_) { /* gone */ } },
+    leave(state) {
+      if (exited || typeof child.checkpoint !== 'function' || typeof child.detach !== 'function') return Promise.resolve(false);
+      let kept = false;
+      try { kept = child.checkpoint(state) === true; } catch (_) { kept = false; }
+      if (!kept) return Promise.resolve(false);
+      /* The input's end reaches the runner before the connection to it closes. */
+      return new Promise((resolve) => {
+        const go = () => { try { child.detach(); } catch (_) { /* gone */ } resolve(true); };
+        const input = child.stdin;
+        if (!input || input.writableFinished || input.destroyed) { go(); return; }
+        input.once('finish', go);
+        input.once('error', go);
+        try { input.end(); } catch (_) { go(); }
+      });
+    },
   };
 }
 
