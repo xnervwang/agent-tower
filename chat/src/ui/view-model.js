@@ -864,7 +864,8 @@ function asksAlone(s, ev) {
 }
 /* The call of such a question, as a call of the turn comes (case 'toolCall'): its time the question's, its id the
    request's item when Codex names one, the figures a call takes. A question that comes settled (a replay's) has its
-   call settled with it, with no end: a replay does not say when the question was answered. Returns { s, id }. */
+   call settled with it and without an end, which the questionSettled the replay gives after it brings. Returns
+   { s, id }. */
 function askCall(s, ev, at, settled) {
   const toolId = typeof ev.toolId === 'string' && ev.toolId ? ev.toolId : `ask:${String(ev.requestId || '')}`;
   const figures = callFigures(s);
@@ -877,15 +878,15 @@ function askCall(s, ev, at, settled) {
   return { s: { ...r.s, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [toolId]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id] } }, id: r.id };
 }
 /* Question `itemId` settled at `at`: the call askCall made for it ends there, done when it was answered (`accepted`),
-   else failed, as a Claude Code question's call ends with its result, and the question's row runs to that time. Codex
-   gives the question and its settling no time of their own, so a page drawn again from the events kept (the window's
-   history, src/host/history.js historyFor) gives both the time of the event before them: a settling no later than the
-   question says nothing of when it was answered, and the row is left without an end. */
+   else failed, as a Claude Code question's call ends with its result, and the question's row runs to that time; a
+   replayed question's call, settled already, takes only that end. A settling no later than the question says nothing
+   of when it was answered (a page drawn again from events kept without a time of their own gives each the time of the
+   event before it: src/host/history.js historyFor), and the row is left without an end. */
 function endAskCall(s, itemId, accepted, at) {
   const q = s.items[indexOf(itemId)];
   const callId = s.engine === 'codex' && q && q.toolId ? toolItemOf(s, q.toolId) : null;
   const call = callId ? s.items[indexOf(callId)] : null;
-  if (!call || call.name !== ASK_CALL || call.questionItem !== itemId || call.state !== 'running') return s;
+  if (!call || call.name !== ASK_CALL || call.questionItem !== itemId || (call.state !== 'running' && call.doneAt != null)) return s;
   const end = Number(at) > Number(q.at) ? at : null;
   s = replace(s, callId, { state: accepted ? 'done' : 'error', doneAt: end });
   return end ? replace(s, itemId, { doneAt: end }) : s;

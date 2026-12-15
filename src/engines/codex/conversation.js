@@ -805,7 +805,7 @@ function createConversation(opts) {
       if (p.timer) clearTimeout(p.timer);
       const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';
       p.resolve(p.answerFor(a));
-      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a });
+      emit(p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a, at: now() });
     }
     refreshWaiting();
     return count;
@@ -1592,7 +1592,7 @@ function createConversation(opts) {
             if (picked.length) answers[q.id] = { answers: picked };
           }
           return { answers };
-        } }, { type: 'question', requestId: key, message, schema, source: 'requestUserInput', ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
+        } }, { type: 'question', requestId: key, message, schema, source: 'requestUserInput', at: now(), ...(p.itemId ? { toolId: String(p.itemId) } : {}), ...questionFields(wait) });
         return;
       }
       if (method === 'mcpServer/elicitation/request') {
@@ -1618,7 +1618,7 @@ function createConversation(opts) {
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), source: 'elicitation', ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
-        { type: 'question', requestId: key, message, schema, source: 'elicitation', ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
+        { type: 'question', requestId: key, message, schema, source: 'elicitation', at: now(), ...questionFields(wait), ...(suggestionOf(p._meta) ? { suggestion: suggestionOf(p._meta) } : {}),
           ...(form && p.serverName ? { server: String(p.serverName), ...(mcpServerTitleOf(p.serverName) ? { serverTitle: mcpServerTitleOf(p.serverName) } : {}) } : {}) });
         return;
       }
@@ -1655,7 +1655,7 @@ function createConversation(opts) {
     refreshWaiting();
     if (p.kind === 'permission') { emit({ type: 'permissionSettled', requestId: key, decision: 'deny', timedOut: true }); return; }
     const words = answerWordsOf(p, p.timeout.answer);
-    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, ...(words ? { answer: words } : {}) });
+    emit({ type: 'questionSettled', requestId: key, action: p.timeout.action, timedOut: true, at: now(), ...(words ? { answer: words } : {}) });
   }
 
   /* What the model's questions (request_user_input) were answered with, as the page writes it again for the conversation
@@ -1681,7 +1681,7 @@ function createConversation(opts) {
     p.resolve(given);
     refreshWaiting();
     const words = answerWordsOf(p, given);
-    emit({ type: 'questionSettled', requestId: String(requestId), action, ...(words ? { answer: words } : {}) });
+    emit({ type: 'questionSettled', requestId: String(requestId), action, at: now(), ...(words ? { answer: words } : {}) });
     if (action === 'cancel' && p.source === 'requestUserInput' && p.blocking !== false && !p.waitKind && turnId) abort();
     return true;
   }
@@ -1711,7 +1711,7 @@ function createConversation(opts) {
         if (entry.timer) clearTimeout(entry.timer);
         entry.resolve(entry.answerFor('cancel'));
         refreshWaiting();
-        emit(entry.kind === 'permission' ? { type: 'permissionSettled', requestId: key, decision: 'deny' } : { type: 'questionSettled', requestId: key, action: 'cancel' });
+        emit(entry.kind === 'permission' ? { type: 'permissionSettled', requestId: key, decision: 'deny' } : { type: 'questionSettled', requestId: key, action: 'cancel', at: now() });
       }
       return;
     }

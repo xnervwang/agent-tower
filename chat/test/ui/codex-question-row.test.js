@@ -94,8 +94,13 @@ test('a question Codex answers by itself when nobody does ends its call when its
   assert.equal(questionOf(s).doneAt, 62000);
 });
 
-test('a replayed question, which comes settled with its answer, has its call settled too', () => {
-  const s = run('codex', [...codexStart, { type: 'question', requestId: 'ask:t1:call_1', message: MESSAGE, schema: SCHEMA, settled: 'accept', answer: { date_format: 'US' }, at: 2000 }]);
+test('a replayed question, which comes settled with its answer, has its call settled too, and its end from the settling after it', () => {
+  const replayed = { type: 'question', requestId: 'ask:t1:call_1', message: MESSAGE, schema: SCHEMA, settled: 'accept', answer: { date_format: 'US' }, at: 2000 };
+  const timed = run('codex', [...codexStart, replayed, { type: 'questionSettled', requestId: 'ask:t1:call_1', action: 'accept', answer: { date_format: 'US' }, at: 7000 }]);
+  assert.deepEqual([callOf(timed).state, callOf(timed).doneAt, questionOf(timed).doneAt, questionOf(timed).decision], ['done', 7000, 7000, 'answered'],
+    'the time Codex gave the model the answer, which a replay gives with its settling, ends the call and the row');
+  assert.equal(timed.items.filter((it) => it.kind === 'tool').length, 1, 'still one call');
+  const s = run('codex', [...codexStart, replayed]);
   const call = callOf(s);
   const q = questionOf(s);
   assert.ok(call);
@@ -105,8 +110,8 @@ test('a replayed question, which comes settled with its answer, has its call set
   assert.deepEqual(q.answer, { date_format: 'US' });
   assert.equal(P.questionAsking(call, q), false);
   assert.match(call.callFigures, /gpt-5\.5 high/, "the answered row's figures");
-  assert.equal(q.doneAt, undefined, 'a replay does not say when it was answered');
-  assert.equal(call.doneAt, null, 'nor when its call ended');
+  assert.equal(q.doneAt, undefined, 'without that settling (a call with no output), no end');
+  assert.equal(call.doneAt, null, 'nor for its call');
 });
 
 test("Codex's request and its settling come untimed: timed as they reach the page, the row runs to the answer; drawn again from the events kept, it has no end", () => {

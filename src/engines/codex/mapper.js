@@ -809,7 +809,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * before it, at its end when none of what came before is there), and the files the turn changed, from its applied file
  * changes, as the turn/diff/updated row after its first. The questions come settled, with the answers Codex gave the
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
- * answer provided".
+ * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
+ * rollout has them, as a question answered live ends then.
  */
 function historyEvents(thread) {
   const out = [];
@@ -902,7 +903,9 @@ function historyEvents(thread) {
         const words = given.filter((a) => a != null && String(a).trim()).map(String);
         if (words.length) answer[q.id] = words.join(', ');
       }
-      out.push({ type: 'question', requestId: `ask:${turnId}:${p.callId}`, message, schema, settled: 'accept', answer, at: p.at });
+      const requestId = `ask:${turnId}:${p.callId}`;
+      out.push({ type: 'question', requestId, message, schema, settled: 'accept', answer, at: p.at });
+      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: 'accept', answer, at: p.answeredAt });
       return;
     }
     const id = `plan:${turnId}:${p.callId}`;
