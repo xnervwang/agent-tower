@@ -9,8 +9,9 @@
  * its tab closes. Agent Tower's openConversation, which a conversation link, the arrow on a Conversations row and a
  * notice's Open run, opens its tab again in this window at once, asking no other window first, and the page has the
  * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
- * a turn without its tab coming back, a supervisor's model change applies to it at once, Alive lead as its supervisor
- * sees it open in managedBy() and passes it a message with supervise_relay. Once Stop Background Conversations has
+ * a turn without its tab coming back, a supervisor's model change applies to it at once, and with Alive lead in front the
+ * Supervisor panel lists it, a tick there makes Alive lead its lead, and supervise_relay passes it a message, a window
+ * then showing it. Once Stop Background Conversations has
  * stopped the host, openConversation goes the way it went before: it asks the other windows first, then opens the
  * conversation here. The setting goes back off.
  */
@@ -108,28 +109,33 @@ async function run(t) {
   check(!!changed && changed.outcome === 'set' && !/when it opens/.test(changed.reason || '') && Date.now() - mAt < 4000 && !(await shownHere(D)),
     'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: Date.now() - mAt });
 
-  // A7. Alive lead supervises it: managedBy() has it open, and supervise_relay passes it a message.
+  // A7. With Alive lead in front, the Supervisor panel lists Alive docs, which no window shows, and a tick makes Alive
+  //     lead its lead; then supervise_relay passes it a message, and a window shows it for the user to see.
   const data = path.join(shared, 'supervisors');
-  fs.mkdirSync(data, { recursive: true });
   const tableFile = path.join(data, 'stewards.json');
-  const writeTable = (x) => { fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify(x)); fs.renameSync(`${tableFile}.tmp`, tableFile); };
-  const leadKey = `${OC}:${L}`, docsKey = `${OC}:${D}`;
-  writeTable({ version: 5, stewards: { [leadKey]: { manages: [docsKey], at: Date.now(), title: 'Alive lead', names: { [docsKey]: 'Alive docs' }, paths: {} } },
-    leads: { [docsKey]: { lead: leadKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} });
-  const managed = await until(async () => {
-    const m = await call(`${CORE} return ap.managedBy(${JSON.stringify(OC)}, arg);`, L).catch(() => null);
-    const row = m && Array.isArray(m.leads) ? m.leads.find((x) => x.sessionId === D) : null;
-    return row && row.open === true ? m : null;
-  }, 30000);
-  check(!!managed, 'Alive lead sees Alive docs open among the conversations it leads, though no window shows it', managed);
-  const lf = await frameWith(page, '#input', 5000, L) || (await (async () => {
-    await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
-    return frameWith(page, '#input', 30000, L);
-  })());
-  if (lf) await say(lf, `Use the supervise_relay tool to pass ${docsKey} this message: Reply with only the word relayed.`);
+  const writeTable = (x) => { fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify(x)); fs.renameSync(`${tableFile}.tmp`, tableFile); };
+  const docsKey = `${OC}:${D}`;
+  await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
+  const lf = await frameWith(page, '#input', 30000, L);
+  await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+  const row = `input[data-key$=${JSON.stringify(`:${D}`)}]`;
+  const panel = await frameWith(page, row, 30000);
+  check(!!panel && !(await shownHere(D)), 'with Alive lead in front, the Supervisor panel lists Alive docs, though no window shows it', { panel: !!panel, shown: await shownHere(D) });
+  if (panel) await panel.click(row).catch(() => {});
+  const ticked = panel ? await until(async () => {
+    const got = await call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, D).catch(() => null);
+    return Array.isArray(got) && got.some((x) => x.sessionId === L && x.lead === true) ? got : null;
+  }, 20000) : null;
+  check(!!ticked, 'ticking it there makes Alive lead its lead supervisor', ticked);
+  if (lf) {
+    await lf.fill('#input', `Use the supervise_relay tool to pass ${docsKey} this message: Reply with only the word relayed.`);
+    await lf.press('#input', 'Enter');
+  }
   const relayed = await until(() => (/relayed/.test(said(D)) ? true : null), 60000);
-  check(!!relayed && !(await shownHere(D)), 'supervise_relay passes it the message, which it answers, its tab still closed', { relayed });
+  const showed = relayed ? await until(() => shownHere(D), 20000) : null;
+  check(!!relayed && !!showed, 'supervise_relay passes it the message, which it answers, and a window opens its tab to show it', { relayed, showed });
   writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
+  await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
   // A8. Once the host is stopped, openConversation goes the way it did before: the other windows first, then here.
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
