@@ -99,6 +99,21 @@ const ROW_FIELDS_WAIT_MS = 1500;
    of the same folders asked for while one runs share it, and one that ended less than LIST_REUSE_MS ago is given again
    while the engine has said nothing changed since (onDidChangeSessions). */
 const LIST_REUSE_MS = 3000;
+/* A window's listing is also given again, for up to QUIET_LIST_MS, while the engine has said nothing changed and Codex's
+   own files the list comes from are as they were when it was made: its state database and the index of conversation
+   names, by their modification time and size alone, never their contents. It then starts no app-server and does not
+   count as a use of one, so an app-server no conversation runs on is let go (SERVER_IDLE_MS) while windows keep asking. */
+const QUIET_LIST_MS = 10 * 60 * 1000;
+const LIST_FILES = /^(state_\d+\.sqlite(-wal)?|session_index\.jsonl)$/;
+/* The modification time and size of the files of LIST_FILES in Codex's home `home`, as one string; '' when there are
+   none or the folder cannot be read. */
+function listFilesStamp(home) {
+  if (!home) return '';
+  let names;
+  try { names = fs.readdirSync(home).filter((n) => LIST_FILES.test(n)).sort(); } catch (_) { return ''; }
+  if (!names.length) return '';
+  return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
+}
 /* A channel's app-server is stopped once no conversation of that channel is open and nothing but background reads
    (listSessions with opts.background, the conversation host's own parts, and the engine's own scans) has used it for
    this long: a conversation host no window is attached to then has no program left running for Codex, and can end. */
@@ -249,7 +264,7 @@ function modelInfoOf(m) {
  * reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
  * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this
  * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
- * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), initTimeoutMs (how long
+ * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs (how long
  * an app-server has to answer initialize: app-server.js), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
  * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
  * left running, src/engines/codex/background.js).
@@ -309,8 +324,20 @@ function createEngine(ctx = {}) {
   /* Bumped by every change the engine tells of, so that a listing kept from before it is not given again. */
   let listChanges = 0;
   const fireSessions = (ev) => { listChanges++; for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
-  /* key -> { changes, running, rows, at, next }: the listing of those folders running or last ended (listShared). */
+  /* key -> { changes, stamp, running, rows, at, next }: the listing of those folders running or last ended
+     (listShared); `stamp` Codex's list files as they were when it started (listFilesStamp). */
   const listings = new Map();
+  /* Codex's home of each channel, as its app-server named it at the last listing. */
+  const listHomes = new Map();
+  const listStampNow = () => listFilesStamp(listHomes.get(pick().name) || '');
+  /* The rows a window's listing of `opts` is given again with no app-server (QUIET_LIST_MS), or null. */
+  const quietRows = (opts) => {
+    const k = listings.get(JSON.stringify(opts || {}));
+    if (!k || !k.rows || k.running || k.changes !== listChanges || !k.stamp) return null;
+    const quietMs = Number.isFinite(ctx.quietListMs) ? ctx.quietListMs : QUIET_LIST_MS;
+    if (Date.now() - k.at >= quietMs) return null;
+    return k.stamp === listStampNow() ? rowsCopy(k.rows) : null;
+  };
   const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
   /* The rows the last listing of the same folders gave, else the newest listing's, else none. */
   const lastListed = (opts) => {
@@ -328,7 +355,7 @@ function createEngine(ctx = {}) {
     }
     const reuseMs = Number.isFinite(ctx.listReuseMs) ? ctx.listReuseMs : LIST_REUSE_MS;
     if (k && k.rows && k.changes === listChanges && Date.now() - k.at < reuseMs) return rowsCopy(k.rows);
-    const entry = { changes: listChanges, running: null, rows: null, at: 0, next: null };
+    const entry = { changes: listChanges, stamp: listStampNow(), running: null, rows: null, at: 0, next: null };
     entry.running = listNow(opts).then((rows) => { entry.rows = rows; entry.at = Date.now(); entry.running = null; return rows; },
       (e) => { entry.running = null; if (listings.get(key) === entry) listings.delete(key); throw e; });
     listings.delete(key);
@@ -343,6 +370,8 @@ function createEngine(ctx = {}) {
     if (!part) throw new EngineError('unsupported', 'The Codex engine has no session list part');
     const rows = await part.listing.rows(s, opts);
     const channel = pick().name;
+    const home = codexHomeOf(s);
+    if (home) listHomes.set(channel, home);
     /* A part's sessionInfo() may answer with a Promise, for a row whose fields it has to read first: the listing
        waits for those a little (ROW_FIELDS_WAIT_MS) and goes on without the ones that take longer. */
     const later = [];
@@ -1002,6 +1031,9 @@ function createEngine(ctx = {}) {
       const mine = (rows) => forWindow(rows, asker);
       const entry = servers.get(pick().name);
       if (background !== true) {
+        /* Nothing changed since the last listing (quietRows): its rows, with no app-server started or kept. */
+        const kept = quietRows(o);
+        if (kept) return Promise.resolve(mine(kept));
         if (entry) entry.usedAt = Date.now();
         return listShared(o, listNow).then(mine);
       }
