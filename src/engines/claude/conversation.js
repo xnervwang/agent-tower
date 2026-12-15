@@ -294,8 +294,8 @@ function readFromText(text, f, cwd) {
  * before the text, which says only where it is, and the program does not read it. The blocks go in the panel's order:
  * the editor's, then the images, then the text.
  *
- * `attachments` are what a page draws for the message: an image with the data: URL of it (attachments.js), and a file
- * unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
+ * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), and a
+ * file, or lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the message's words as a page shows them,
  * without the line of a file the text mentions (withoutNamedFiles()), as a replay shows them.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
@@ -320,7 +320,9 @@ function contentOf(text, extra, { cwd = '' } = {}) {
       ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
       : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...imageAttachmentsOf(imageBlocks, images.map((i) => i.name)),
-    ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => ({ kind: typeof f.text === 'string' ? 'selection' : 'file', name: nameOf(f), path: f.path })),
+    ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => (typeof f.text === 'string'
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}) }
+      : { kind: 'file', name: nameOf(f), path: f.path })),
   ];
   return { blocks, attachments, shown: withoutNamedFiles(userText(blocks)) };
 }

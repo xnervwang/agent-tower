@@ -7,7 +7,8 @@
  * What a Claude Code message carries besides its words (src/engines/claude/conversation.js contentOf(), attachments.js,
  * history.js, mapper.js): a file the words name with @ goes with the words alone, as Claude Code's own panel sends it,
  * since the program reads the file from the mention (with #L<lines>, those lines of it); an image's attachment carries
- * the image as a data: URL, live and replayed alike, for the page to draw it small. The messages are shaped like those
+ * its media type and base64 data, live and replayed alike, for the page to draw it small, and lines of a file the words
+ * do not name carry the lines they are. The messages are shaped like those
  * of Claude Code 2.1.346 run with stream-json, with made-up ids; the program is a stand-in in this process.
  */
 const fs = require('fs');
@@ -93,12 +94,17 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ---------- an image carries what its card is drawn from ---------- */
   {
-    const r = C.contentOf('What is this?', { images: [{ mediaType: 'image/png', data: PNG, name: 'shot.png' }, { mediaType: 'image/jpeg', data: 'A'.repeat(A.IMAGE_URL_MAX + 4) }] });
-    eq(r.attachments, [{ kind: 'image', name: 'shot.png', url: `data:image/png;base64,${PNG}` }, { kind: 'image', name: 'image 2' }],
-      'an image\'s attachment carries the image as a data: URL, unless its base64 is over IMAGE_URL_MAX');
+    const r = C.contentOf('What is this?', { images: [{ mediaType: 'image/png', data: PNG, name: 'shot.png' }, { mediaType: 'image/jpeg', data: 'A'.repeat(A.IMAGE_DATA_MAX + 4) }] });
+    eq(r.attachments, [{ kind: 'image', name: 'shot.png', mediaType: 'image/png', data: PNG }, { kind: 'image', name: 'image 2' }],
+      'an image\'s attachment carries its media type and base64 data, unless the data is over IMAGE_DATA_MAX');
     eq(r.blocks.map((b) => b.type), ['image', 'image', 'text'], 'the images still go to the program whole, before the text as in Claude Code\'s panel');
     eq(A.imageAttachmentsOf([{ type: 'image', source: { type: 'url', url: 'https://example.com/a.png' } }, { type: 'image', source: { type: 'base64', media_type: 'text/plain', data: 'x' } }]),
       [{ kind: 'image', name: 'image 1', url: 'https://example.com/a.png' }, { kind: 'image', name: 'image 2' }], 'an image sent by its web address carries that address, and a block that is no image carries nothing');
+    eq(A.imageAttachmentsOf([{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBO\nRw0K\r\nGgo=' } }]),
+      [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'iVBORw0KGgo=' }], 'an image\'s data is base64 with no line breaks in it');
+    const sel = C.contentOf('Why?', { files: [{ path: '/w/b.js', name: 'b.js', text: 'x = 1', startLine: 3, endLine: 4 }, { path: '/w/c.js', name: 'c.js', text: 'y', startLine: 7 }] });
+    eq(sel.attachments, [{ kind: 'selection', name: 'b.js', path: '/w/b.js', startLine: 3, endLine: 4 }, { kind: 'selection', name: 'c.js', path: '/w/c.js', startLine: 7, endLine: 7 }],
+      'lines of a file the words do not name carry the lines they are');
   }
 
   /* ---------- live: what the program gets and what the page shows ---------- */
@@ -117,10 +123,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(sent.map((content) => content.map((b) => (b.type === 'text' ? b.text : b.type))), [['image', 'Why is @expenses/report.py slow?']],
       'the program gets the image and then the words as typed');
     const shown = evs.filter((e) => e.type === 'userMessage');
-    eq(shown.map((e) => [e.text, e.attachments]), [['Why is @expenses/report.py slow?', [{ kind: 'image', name: 'image.png', url: `data:image/png;base64,${PNG}` }]]],
+    eq(shown.map((e) => [e.text, e.attachments]), [['Why is @expenses/report.py slow?', [{ kind: 'image', name: 'image.png', mediaType: 'image/png', data: PNG }]]],
       'the message shows as typed, with the image to draw');
     const items = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => T0).items.filter((it) => it.kind === 'user');
-    eq(items.map((it) => (it.attachments || []).map((a) => [a.kind, a.url])), [[['image', `data:image/png;base64,${PNG}`]]], 'and the page keeps the data: URL of it');
+    eq(items.map((it) => (it.attachments || []).map((a) => [a.kind, a.url])), [[['image', `data:image/png;base64,${PNG}`]]], 'and the page draws it from a data: URL of them');
     c.dispose();
   }
 
@@ -147,9 +153,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const events = await H.historyOf(file);
     const shown = events.filter((e) => e.type === 'userMessage');
     eq(shown.map((e) => [e.text, e.attachments || []]), [
-      ['What is this?', [{ kind: 'image', name: 'image 1', url: `data:image/png;base64,${PNG}` }]],
+      ['What is this?', [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: PNG }]],
       ['Why is @expenses/report.py slow?', []], ['What does @b.js#L3-4 do?', []], ['Look.\n\n@/w/a.js', []],
-    ], 'a replayed image carries its data: URL as it did live, and a message shows without the line or the lines of a file its words mention');
+    ], 'a replayed image carries its media type and data as it did live, and a message shows without the line or the lines of a file its words mention');
     eq((await H.userMessagesOf(file)).map((m) => m.text), ['What is this?', 'Why is @expenses/report.py slow?', 'What does @b.js#L3-4 do?', 'Look.\n\n@/w/a.js'],
       'the list of messages to go back to shows them so too');
   }
@@ -161,7 +167,7 @@ module.exports = async ({ eq, tmp, root }) => {
       { type: 'text', text: 'And this?' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } }];
     const evs = m.feed({ type: 'user', message: { role: 'user', content }, session_id: SID, parent_tool_use_id: null, uuid: 'r1', isReplay: true });
     eq(evs.filter((e) => e.type === 'userMessage').map((e) => [e.text, e.attachments]),
-      [['And this?', [{ kind: 'file', name: 'cli.py', path: '/w/cli.py', opened: true }, { kind: 'image', name: 'image 1', url: `data:image/png;base64,${PNG}` }]]],
+      [['And this?', [{ kind: 'file', name: 'cli.py', path: '/w/cli.py', opened: true }, { kind: 'image', name: 'image 1', mediaType: 'image/png', data: PNG }]]],
       'carries the editor\'s file and the image as a replay of the transcript gives them');
   }
 

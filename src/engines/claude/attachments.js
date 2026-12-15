@@ -5,30 +5,30 @@
 'use strict';
 /*
  * What a user message of Claude Code's carries besides its words, as a chat page draws it: its images, each with the
- * data: URL its card is drawn from (imageAttachmentsOf()), and the files its words mention with @, which the program
- * reads itself and which the words show as typed (mentions(), withoutNamedFiles()).
+ * media type and base64 data its card is drawn from (imageAttachmentsOf()), and the files its words mention with @,
+ * which the program reads itself and which the words show as typed (mentions(), withoutNamedFiles()).
  */
 const path = require('path');
 
-/* The most base64 an image's data: URL holds on its attachment; the card of a larger image is drawn without the image. */
-const IMAGE_URL_MAX = 2 * 1024 * 1024;
+/* The most base64 an image's attachment holds; the card of a larger image is drawn without the image. */
+const IMAGE_DATA_MAX = 2 * 1024 * 1024;
 
-/* What the `source` of an image block is drawn from: a data: URL of the image, or the web address it was sent as; '' for
-   neither. */
-function imageUrlOf(source) {
+/* What the `source` of an image block gives the image's attachment: its `mediaType` and its base64 `data`, with no
+   whitespace in it; or the `url`, the web address it was sent as; {} for neither, or for data over IMAGE_DATA_MAX. */
+function imageFieldsOf(source) {
   const s = source && typeof source === 'object' ? source : {};
   if (s.type === 'base64' && typeof s.data === 'string' && /^image\/[\w.+-]+$/i.test(String(s.media_type || ''))) {
-    return s.data.length <= IMAGE_URL_MAX ? `data:${s.media_type};base64,${s.data}` : '';
+    const data = s.data.replace(/\s+/g, '');
+    return data && data.length <= IMAGE_DATA_MAX ? { mediaType: String(s.media_type), data } : {};
   }
-  return s.type === 'url' && typeof s.url === 'string' && /^https?:\/\/\S+$/i.test(s.url) ? s.url : '';
+  return s.type === 'url' && typeof s.url === 'string' && /^https?:\/\/\S+$/i.test(s.url) ? { url: s.url } : {};
 }
 
 /* The image blocks of a message's content as its attachments, the n-th named `names[n]`, else `image <n + 1>`. */
 function imageAttachmentsOf(content, names = []) {
   const blocks = Array.isArray(content) ? content.filter((b) => b && b.type === 'image') : [];
   return blocks.map((b, i) => {
-    const url = imageUrlOf(b.source);
-    return { kind: 'image', name: String(names[i] || `image ${i + 1}`), ...(url ? { url } : {}) };
+    return { kind: 'image', name: String(names[i] || `image ${i + 1}`), ...imageFieldsOf(b.source) };
   });
 }
 
@@ -93,4 +93,4 @@ function withoutNamedFiles(text) {
   }
 }
 
-module.exports = { imageAttachmentsOf, imageUrlOf, mentionsIn, mentions, withoutNamedFiles, IMAGE_URL_MAX };
+module.exports = { imageAttachmentsOf, imageFieldsOf, mentionsIn, mentions, withoutNamedFiles, IMAGE_DATA_MAX };

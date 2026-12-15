@@ -720,7 +720,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
       'a slash command shows as typed and its output as a line of its own, a stopped turn ends as aborted, a compaction carries its summary, a turn that called the model ends with its usage, and the title closes the replay');
     const img = h.find((e) => e.text === 'What is this?');
     const last = h.filter((e) => e.type === 'turnStart').pop();
-    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1', url: 'data:image/png;base64,AAA' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
+    eq([img.attachments, last.modelId, last.effort], [[{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'AAA' }], 'claude/claude-y', 'high'], 'a message with an image lists it as an attachment, and a replayed turn names its model and effort');
     eq((await S.userMessagesOf(path.join(dir, `${D}.jsonl`))).map((m) => [m.messageId, m.text]), [['u-1', '/review the parser'], ['u-3', 'Count to a million'], ['u-img', 'What is this?']],
       'the user\'s messages are listed with their ids');
   }
