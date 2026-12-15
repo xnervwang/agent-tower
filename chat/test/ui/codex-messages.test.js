@@ -280,7 +280,7 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
   assert.deepEqual([prev.hidden, next.hidden, count.textContent], [true, false, '']);
   assert.match(PAGE, /if \(CM\) CM\.dressViewer\(imageView, closeImage\);/);
   assert.match(PAGE, /if \(CM\) CM\.paintViewer\(imageView, i, list\.length\);\n\s*paintZoom\(\);/);
-  assert.match(PAGE, /e\.preventDefault\(\); if \(!CM \|\| CM\.viewerZoomKey\(\)\) zoomImage\(/);
+  assert.match(PAGE, /e\.preventDefault\(\); if \(CM && CM\.viewerZoomKey\(\)\) zoomImage\(/);
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView \{\n\s*background: rgba\(0, 0, 0, 0\.88\);/, 'an almost black cover');
   assert.match(CSS, /body\[data-agent="Codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
 });

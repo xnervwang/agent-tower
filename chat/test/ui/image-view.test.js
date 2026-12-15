@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * Tests for the larger view of a reply's image as Codex's own page has it beside what Claude Code Plus's has: any
- * image opens, also one drawn at its own size; Download image saves it where the user picks; - and + step the zoom
- * (media/chat.js zoomStep), 0 fits it again; its alt text shows under it; Previous and Next image (and the arrow keys)
- * go through the images of its reply. Esc or a click anywhere else still closes it.
+ * Tests for the larger view of a reply's image. On a Codex page, as Codex's own page has it beside what Claude Code
+ * Plus's has: any image opens, also one drawn at its own size; Download image saves it where the user picks; - and +
+ * step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the arrow keys) go
+ * through the images of its reply. On a Claude Code or OpenCode page it is Claude Code Plus's: an image drawn smaller
+ * than it is opens, alone, on black. Esc or a click anywhere else closes it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -61,13 +62,25 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.match(PAGE, /put\(imageView\.alt, img\.alt \|\| ''\);/);
   assert.match(PAGE, /put\(imageView\.count, list\.length > 1 \? `\$\{i \+ 1\} of \$\{list\.length\}` : ''\);/);
   assert.match(PAGE, /imageView\.prev\.hidden = list\.length < 2;/, 'a reply with one image has no paging');
-  assert.match(PAGE, /const list = md \? \[\.\.\.md\.querySelectorAll\('img'\)\]\.filter\(\(x\) => x\.getAttribute\('src'\) && !x\.hidden\) : \[\];/, 'the images of its reply that are drawn');
+  assert.match(PAGE, /const list = md && AGENT === 'Codex' \? \[\.\.\.md\.querySelectorAll\('img'\)\]\.filter\(\(x\) => x\.getAttribute\('src'\) && !x\.hidden\) : \[\];/, 'the images of its reply that are drawn');
   assert.match(PAGE, /else if \(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\) \{ e\.preventDefault\(\); showImageAt\(imageView\.at \+ \(e\.key === 'ArrowLeft' \? -1 : 1\)\); \}/);
-  assert.match(PAGE, /else if \(e\.key === '\+' \|\| e\.key === '=' \|\| e\.key === '-' \|\| e\.key === '0'\) \{ e\.preventDefault\(\); if \(!CM \|\| CM\.viewerZoomKey\(\)\) zoomImage\(e\.key === '0' \? 0 : e\.key === '-' \? -1 : 1\); \}/,
-    'a Codex page has no zoom keys, as Codex\'s own (codex-messages.js)');
+  assert.match(PAGE, /else if \(e\.key === '\+' \|\| e\.key === '=' \|\| e\.key === '-' \|\| e\.key === '0'\) \{ e\.preventDefault\(\); if \(CM && CM\.viewerZoomKey\(\)\) zoomImage\(e\.key === '0' \? 0 : e\.key === '-' \? -1 : 1\); \}/,
+    'a Codex page has no zoom keys, as Codex\'s own (codex-messages.js), and the other pages\' view has no zoom');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'saveImage', dataUrl, name: P\.imageFileName\(img\.dataset\.src \|\| img\.getAttribute\('src'\), dataUrl\) \}\);/);
   assert.match(PAGE, /put\(imageView\.pct, now > 0 \? `\$\{Math\.round\(now \* 100\)\}%` : ''\);/, 'the zoom in percent of its own size');
   assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button, as Claude Code Plus has none');
+});
+
+test('on a Claude Code or OpenCode page the view is Claude Code Plus\'s: an image drawn smaller opens, alone, on black', () => {
+  assert.match(PAGE, /box\.append\(stage, \.\.\.\(AGENT === 'Codex' \? \[tools, prev, next, foot\] : \[\]\)\);/, 'no buttons, alt text or zoom');
+  assert.match(PAGE, /function opensLarger\(img\) \{\n\s*return !!img\.getAttribute\('src'\) && \(AGENT === 'Codex' \|\| P\.imageShrunk\(img\)\);\n\s*\}/);
+  assert.match(PAGE, /const shown = target\.closest\('\.md img'\);\n\s*if \(shown && !shown\.hidden && opensLarger\(shown\)\) \{/, 'a click opens only such an image');
+  assert.match(PAGE, /if \(img\) img\.classList\.toggle\('zoomable', opensLarger\(img\)\);/, 'and only such an image has the zoom-in pointer');
+  assert.equal(P.imageShrunk({ naturalWidth: 1382, naturalHeight: 832, clientWidth: 640, clientHeight: 385 }), true);
+  assert.equal(P.imageShrunk({ naturalWidth: 300, naturalHeight: 200, clientWidth: 300, clientHeight: 200 }), false, 'one at its own size stays');
+  const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+  assert.match(rule('body:not([data-agent="Codex"]) #imageView'), /padding: 16px;\n\s*background: color-mix\(in srgb, black 78%, transparent\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .image-view-img'), /border: none;\n\s*border-radius: 4px;/);
 });
 
 test('the view\'s controls use theme colours, the small radius and the page\'s spacing', () => {

@@ -103,6 +103,7 @@ test('a sub-agent\'s tab whose conversation takes no messages says why in its ba
 
 test('a send the agent turns down as a turn ended in error is shown', async () => {
   const conv = createFakeConversation({ turns: [] });
+  conv.engine = 'codex';
   conv.send = async () => ({ type: 'turnEnd', reason: 'error', error: { kind: 'unavailable', message: READ_ONLY } });
   const { vscode, panel, chat } = panelFor(conv);
   try {
@@ -112,4 +113,20 @@ test('a send the agent turns down as a turn ended in error is shown', async () =
     await settle();
     assert.ok(vscode.rec.errors.some((e) => e.includes('only through the conversation that started it')));
   } finally { chat.dispose(); }
+});
+
+test('a Claude Code or OpenCode turn that ends in error is told in the log alone, with no notification', async () => {
+  for (const engine of ['claude', 'opencode']) {
+    const conv = createFakeConversation({ turns: [] });
+    conv.engine = engine;
+    conv.send = async () => ({ type: 'turnEnd', reason: 'error', error: { message: 'Claude Code exited on SIGKILL.' } });
+    const { vscode, panel, chat } = panelFor(conv);
+    try {
+      panel.fromPage({ type: 'ready' });
+      await settle();
+      panel.fromPage({ type: 'send', text: 'hello' });
+      await settle();
+      assert.deepEqual(vscode.rec.errors, [], engine);
+    } finally { chat.dispose(); }
+  }
 });

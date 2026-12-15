@@ -2903,6 +2903,18 @@ button.iv-ctl:disabled {
 #imageView:focus {
   outline: none;
 }
+/* A Claude Code or OpenCode page's view is Claude Code Plus's: the image alone, 16px clear of the panel's edges, on
+   black at 78%. */
+body:not([data-agent="Codex"]) #imageView {
+  padding: 16px;
+  background: color-mix(in srgb, black 78%, transparent);
+}
+body:not([data-agent="Codex"]) .image-view-img {
+  border: none;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+}
 /* An image a Codex conversation's page cannot show (chat.js imageBlank): a grey block, as on Codex's own page. */
 .image-blank {
   display: block;
@@ -7339,6 +7351,33 @@ body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
   border: 1px solid var(--vscode-widget-border, var(--rule));
   border-radius: 6px;
   color: var(--vscode-descriptionForeground);
+}
+/* A part of a Claude Code or OpenCode conversation that could not be drawn, as the Claude Code panel's new look draws
+   one in its place: a large error mark, the two lines, a rule, and the error in code. */
+.turn-broken.part-broken {
+  display: block;
+  margin: 1em;
+  padding: 0;
+  border: none;
+  color: var(--vscode-foreground);
+}
+.part-broken > .codicon {
+  font-size: 3em;
+  color: var(--vscode-errorForeground);
+}
+.part-broken-head {
+  margin: 0.4em 0 0.3em;
+  font-weight: 600;
+}
+.part-broken-rule {
+  margin: 0.8em 0;
+  border-top: 1px solid var(--rule);
+}
+.part-broken-why {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* Codex's page's notifications (chat.js toast): at the top of the page, in the middle, at most three, 8px apart. */

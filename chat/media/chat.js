@@ -6053,11 +6053,12 @@
 
   /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
      keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
-     closes it, as in Claude Code Plus, and the focus goes back to where it was. As on Codex's own page it also has, each
-     a button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
-     them (the view opens fitted to the panel, and 0 fits it again), the image's alt text under it, and Previous and Next
-     image when its reply has more than one (also the arrow keys). While it is open the page's own keys do nothing, and
-     its Esc does not stop the turn. */
+     closes it, as in Claude Code Plus, and the focus goes back to where it was. On a Claude Code or OpenCode page the
+     view is Claude Code Plus's: the image alone, on black. On a Codex page, as on Codex's own, it also has, each a
+     button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
+     them (the view opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply
+     has more than one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop
+     the turn. */
   let imageView = null;
   let imageBack = null;
   function ivButton(cls, name, label, run) {
@@ -6098,18 +6099,23 @@
     zoom.append(out, pct, inn);
     zoom.addEventListener('click', (e) => e.stopPropagation());
     foot.append(caption, zoom);
-    box.append(stage, tools, prev, next, foot);
+    box.append(stage, ...(AGENT === 'Codex' ? [tools, prev, next, foot] : []));
     box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
     imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, list: [], at: 0, scale: 0, fit: 0 };
     if (CM) CM.dressViewer(imageView, closeImage);
   }
+  /* Whether a click on a reply's image opens it larger: on a Codex page any image does, also one drawn at its own size,
+     as on Codex's own page; elsewhere one drawn smaller than it is, as in Claude Code Plus. */
+  function opensLarger(img) {
+    return !!img.getAttribute('src') && (AGENT === 'Codex' || P.imageShrunk(img));
+  }
   function openImage(img) {
     if (!imageView) buildImageView();
     imageBack = document.activeElement;
     const md = img.closest('.md');
-    const list = md ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
+    const list = md && AGENT === 'Codex' ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
     imageView.list = list.length ? list : [img];
     imageView.box.hidden = false;
     showImageAt(Math.max(0, imageView.list.indexOf(img)));
@@ -6180,20 +6186,27 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
-    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (!CM || CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
+    else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (CM && CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
   }, true);
   log.addEventListener('mouseover', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img) img.classList.toggle('zoomable', !!img.getAttribute('src'));
+    if (img) img.classList.toggle('zoomable', opensLarger(img));
   });
   /* A press on such an image leaves the focus where it is, so that closing the view gives it back there. */
   log.addEventListener('mousedown', (e) => {
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
-    if (img && e.button === 0 && img.getAttribute('src')) e.preventDefault();
+    if (img && e.button === 0 && opensLarger(img)) e.preventDefault();
   });
 
   function upsert(item) {
+    /* A part that could not be drawn on a Claude Code or OpenCode page is drawn anew when it changes, as the Claude Code
+       panel's new look draws a part again once its content does. */
+    if (AGENT !== 'Codex' && brokenTurns.has(brokenKey(item))) {
+      brokenTurns.get(brokenKey(item)).failed.set(item.id, item);
+      retryTurn(brokenKey(item));
+      return;
+    }
     let entry = nodes.get(item.id);
     try {
       if (!entry) {
@@ -6212,37 +6225,46 @@
       turnBroke(item, err);
       return;
     }
-    if (brokenTurns.has(P.turnKey(item))) hideTurn(P.turnKey(item));
+    if (brokenTurns.has(brokenKey(item))) hideTurn(brokenKey(item));
     if (thinking.size) paintThinking(item.at);
   }
 
   /* ---------- a turn that could not be drawn ---------- */
 
-  /* The turns one of whose rows threw while it was drawn, by P.turnKey, with the items of the rows that threw. A card
-     takes such a turn's place, as on Codex's own page, until Try again draws those rows anew; the turn's rows still
-     get their updates meanwhile, hidden. */
+  /* What a row that throws while it is drawn takes with it (brokenKey): on a Codex page its turn, as on Codex's own
+     page, whose place a card takes, This turn couldn't render with Try again, until Try again draws those rows anew.
+     Elsewhere the row alone, as the Claude Code panel's new look draws a part it could not show: in its place the error
+     mark, Something went wrong, Couldn't show this part. and the error, until the row changes (upsert). Kept by that
+     key with the items of the rows that threw; the hidden rows still get their updates meanwhile. */
   const brokenTurns = new Map();
+  const brokenKey = (item) => (AGENT === 'Codex' ? P.turnKey(item) : `row:${item ? item.id : ''}`);
   function turnBroke(item, err) {
-    const key = P.turnKey(item);
+    const key = brokenKey(item);
     let broken = brokenTurns.get(key);
     if (!broken) {
       try { console.error(err); } catch (_) { /* no console */ }
       const card = el('div', 'turn-broken');
       card.setAttribute('role', 'alert');
-      const again = el('button', 'error-act turn-broken-again', 'Try again');
-      again.type = 'button';
-      again.addEventListener('click', () => retryTurn(key));
-      card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      if (AGENT === 'Codex') {
+        const again = el('button', 'error-act turn-broken-again', 'Try again');
+        again.type = 'button';
+        again.addEventListener('click', () => retryTurn(key));
+        card.append(el('span', 'turn-broken-words', "This turn couldn't render"), again);
+      } else {
+        card.classList.add('part-broken');
+        card.append(icon('error'), el('div', 'part-broken-head', 'Something went wrong'), el('div', 'part-broken-what', "Couldn't show this part."),
+          el('div', 'part-broken-rule'), el('code', 'part-broken-why', `Error rendering content: ${(err && err.message) || 'Unknown'}`));
+      }
       broken = { card, failed: new Map() };
       brokenTurns.set(key, broken);
     }
     if (item) broken.failed.set(item.id, item);
     hideTurn(key);
   }
-  /* The rows of a broken turn hidden, and its card before the first of them. */
+  /* The rows of a broken turn (or the broken row) hidden, and its card before the first of them. */
   function hideTurn(key) {
     const broken = brokenTurns.get(key);
-    const rows = ordered.filter((e) => e.item && P.turnKey(e.item) === key);
+    const rows = ordered.filter((e) => e.item && brokenKey(e.item) === key);
     for (const e of rows) e.el.classList.add('turn-hidden');
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
@@ -6254,9 +6276,9 @@
     if (!broken) return;
     brokenTurns.delete(key);
     broken.card.remove();
-    for (const e of ordered) if (e.item && P.turnKey(e.item) === key) e.el.classList.remove('turn-hidden');
+    for (const e of ordered) if (e.item && brokenKey(e.item) === key) e.el.classList.remove('turn-hidden');
     for (const item of broken.failed.values()) redrawRow(item);
-    for (const e of ordered) if (e.item && P.turnKey(e.item) === key && e.text != null) scheduleRender(e);
+    for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
   }
   /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows. */
   function redrawRow(item) {
@@ -10177,9 +10199,8 @@
 
   log.addEventListener('click', (e) => {
     const target = e.target;
-    /* Any image of a reply opens larger, also one drawn at its own size, as on Codex's own page. */
     const shown = target.closest('.md img');
-    if (shown && shown.getAttribute('src') && !shown.hidden) {
+    if (shown && !shown.hidden && opensLarger(shown)) {
       e.preventDefault();
       openImage(shown);
       return;
