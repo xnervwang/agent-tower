@@ -62,6 +62,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       ctx = (runners, contexts) => createRouter({ engines: contexts.contexts(), log: () => {} });
       win = { codex: { channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log } }], storageDir: base, codexSettings: () => ({}) } };
       got = (t) => json(log).some((r) => (r.method === 'turn/start' || r.method === 'turn/steer') && JSON.stringify((r.params && r.params.input) || []).includes(t));
+      /* How many times its app-servers were asked to run `t`: a killed one logs nothing. */
+      runs = (t) => json(log).filter((r) => (r.method === 'turn/start' || r.method === 'turn/steer') && JSON.stringify((r.params && r.params.input) || []).includes(t)).length;
       kill = (rec) => { const s = rec && rec.conv && rec.conv._server; try { process.kill(s.pid, 'SIGKILL'); } catch (_) { /* gone */ } };
     } else {
       const chat = path.join(base, 'chat');
@@ -132,8 +134,9 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       }
       s.kill(host.records.get(key));
       r = await api.deliver(key, 'relay-exited');
-      /* Claude Code's engine writes a message its program exited before taking to the next process. */
-      if (engine === 'claude') {
+      /* Claude Code's engine writes a message its program exited before taking to the next process; Codex's sends one its
+         app-server exited before answering to the next app-server, when that one's record does not have it. */
+      if (engine !== 'opencode') {
         eq([r.outcome, await reached(r, 'relay-exited')], ['submitted', true],
           `${label}, through the host: with the program killed just before, it is submitted, and the next process gets it`);
       } else {
@@ -219,7 +222,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         await idle(key2);
         s.kill(host.records.get(key2));
         r = await m.deliver('win-exited');
-        if (engine === 'claude') {
+        if (engine !== 'opencode') {
           eq([r.outcome, await reached(r, 'win-exited')], ['submitted', true],
             `${label}, through a window: with the program killed just before, it is submitted, and the next process gets it`);
         } else {
