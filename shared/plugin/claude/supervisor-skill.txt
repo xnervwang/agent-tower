@@ -86,9 +86,11 @@ user has to give approval in the other conversation, follow this copy instead.
 
 === step7
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
-   say why in the same line; do not send it another way. The one exception is a conversation that no window shows: open
-   it with `--resume` and the message (below), if the user named it. When the script cannot confirm whether it sent the
-   message, check with `steward-peek.py --said` and the session id. Resend the message only if it is missing. Follow
+   say why in the same line; do not send it another way. A plain send still reaches a conversation whose agent is
+   running in Agent Tower's background process after its tab closes. If the user named a conversation that no VS Code
+   window shows and its agent is not running in the background process, open it with `--resume` and the message
+   (below). When the script cannot confirm whether it sent the message, check with `steward-peek.py --said` and the
+   session id. Resend the message only if it is missing. Follow
    "Leading and observing" below when the script reports that another supervisor leads the conversation or that it has
    no lead.
 
@@ -139,9 +141,10 @@ answer is in this window's Answer view for them to check and send. Never tell th
 conversation received it.
 
 === open-close
-Use the script to rename or close a conversation you lead, to open a new one, or to open one that no window shows. Only
-close or reopen a conversation at the user's request, except when you close and reopen a tab once because it is stuck
-loading (see the `Still opening` item below). Renaming, below, says when to rename one.
+Use the script to rename or close a conversation you lead, to open a new one, or to reopen a conversation if no VS Code
+window shows it and its agent is not running in Agent Tower's background process. Only close or reopen a conversation
+at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
+item below). Renaming, below, says when to rename one.
 
 To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
 work". You may give a conversation you have just opened a short title naming its task without asking. Renaming, closing
@@ -193,8 +196,8 @@ then temporary: the session list does not show it, its tab title starts with ⏳
 it from disk after a grace period (`agentTower.temporaryConversations.deleteAfterMinutes`, 10 minutes by default). Only
 the user makes an existing conversation temporary, in the session list; the script cannot.
 
-To open a conversation that no window shows, so that you can pass something to it, use `--resume` with its session id,
-and the message, if there is one, in a here-document:
+To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
+the message, if there is one, in a here-document:
 
 ```bash
 python3 <this plugin>/hooks/steward-relay.py --resume <session id> <<'EOF'
@@ -202,9 +205,9 @@ python3 <this plugin>/hooks/steward-relay.py --resume <session id> <<'EOF'
 EOF
 ```
 
-With no message, leave out the here-document. Use it when a plain send says no window shows the conversation. The
-Supervisor panel lists only conversations that some window has open, so a conversation that is not open cannot be ticked
-there.
+With no message, leave out the here-document. Use `--resume` when a plain send says the conversation is not open. The
+Supervisor panel lists conversations that a VS Code window shows or whose agents are running in Agent Tower's background
+process.
 
 Open a conversation only if the user named it and asked you to open it or pass something to it. The user may have said
 it to you this turn, or in another conversation whose transcript you have read to check the user's own words, as with a
@@ -469,8 +472,8 @@ A plain message sent with `steward-relay.py` goes through Agent Tower and reache
 message in the VS Code window where it is open. The script waits up to 55 seconds, about the longest a delivery takes,
 for Agent Tower to report whether it was delivered. `--rename`, `--suggest-title`, `--close`, `--resume` and `--archive`
 take the key and work as they do for a Claude Code conversation. Use `--resume` only when no VS Code window shows the
-conversation. If the conversation is still loading when the script stops waiting, it prints "Still opening" and tells you to check later
-with `steward-peek.py` and the key.
+conversation and its agent is not running in Agent Tower's background process. If the conversation is still loading when
+the script stops waiting, it prints "Still opening" and tells you to check later with `steward-peek.py` and the key.
 
 While the conversation waits for the user to approve a tool or answer a question, it does not accept your message.
 `steward-relay.py` prints the reason. Tell the user the prompt is waiting in that window and only they can answer it
@@ -492,8 +495,9 @@ python3 <this plugin>/hooks/steward-peek.py --said <key>
 ```
 
 An OpenCode conversation is told each turn which supervisor leads it. It puts its questions for the user in its work
-plan. Like a Claude Code conversation, it can hand its lead a message it thinks belongs elsewhere. The conversation must
-be open in a VS Code window for the handoff to reach you.
+plan. Like a Claude Code conversation, it can hand its lead a message it thinks belongs elsewhere. The handoff reaches
+you while a VS Code window shows the OpenCode conversation or while its agent is still running in Agent Tower's
+background process after the tab closes.
 
 The handoff appears as a message typed into this conversation. It starts with "Handoff from", gives the conversation key
 in parentheses, and says Agent Tower passed it on. The handoff is not a message from the user (see "What counts
@@ -541,7 +545,8 @@ send nothing, do not tell the user and reply `[[quiet]]`.
 === handoff-where
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
-   - If the user names a conversation and no window shows it, use `--resume` with the message (above).
+   - If the user names a conversation that no VS Code window shows and its agent is not running in Agent Tower's
+     background process, use `--resume` with the message (above).
    - Otherwise, open a new conversation with `--open` in the folder of the project the words are about, but only if the
      user asks for a new conversation or agrees to one you propose.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the

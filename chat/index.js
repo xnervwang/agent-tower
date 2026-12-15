@@ -329,6 +329,8 @@ function start(context, log, gate, channel, core) {
   const hostEngine = (id) => { try { const a = hostAlive(); return a ? a.engineOf(id) : ''; } catch (_) { return ''; } };
   /* Whether the host has conversation `id` open with no window attached to it: no VS Code window shows it, and a
      message, a model change or a rename reaches it once this window opens it with no page (openUnshown below). */
+  /* The conversations of `engine` the host has open with no window attached. */
+  const hostUnshownOf = (engine) => { try { const a = hostAlive(); return a ? a.list().filter((x) => x.engine === engine && x.attached === 0) : []; } catch (_) { return []; } };
   const hostUnshown = (id) => {
     try { const a = hostAlive(); const r = a ? a.list().find((x) => x.sessionId === id) : null; return !!r && r.attached === 0; } catch (_) { return false; }
   };
@@ -2619,13 +2621,15 @@ function start(context, log, gate, channel, core) {
     manager.onDidChange(() => messageChecks.forget(manager.ids())), manager.onDidChange(() => superviseChecks.forget(manager.ids())));
   const stewards = createStewards({
     dir: () => workplan.planDir(),
-    ids: () => manager.ids(),
-    title: (id) => { const s = manager.snapshot(id); return s ? plainTitle(s.title) : ''; },
+    /* Also the OpenCode conversations whose agents go on in the conversation host with no window showing them: their
+       handoffs reach their leads, and their lead files stay current. */
+    ids: () => [...new Set([...manager.ids(), ...hostUnshownOf('opencode').map((r) => r.sessionId)])],
+    title: (id) => { const s = manager.snapshot(id); if (s) return plainTitle(s.title); const h = hostUnshownOf('opencode').find((r) => r.sessionId === id); return h ? plainTitle(h.title) : ''; },
     /* A Claude Code or Codex conversation's supervisors are under that agent's source. */
     sourceOf: (id) => { const a = engineAgents.AGENTS.find((x) => x.engine === backend.engineOf(id)); return a ? a.id : ''; },
     log,
   });
-  subs.push(stewards, manager.onDidChange(() => stewards.opened()));
+  subs.push(stewards, manager.onDidChange(() => stewards.opened()), hostChanged.event(() => stewards.opened()));
   supervisorsOf = (id) => stewards.supervisorsOf(id);
   subs.push(stewards.onDidChange(() => { for (const fn of [...supervisorsMoved]) { try { fn(); } catch (_) { /* the others still run */ } } }));
   subs.push(stewards.onDidChange(() => crowns.check()),

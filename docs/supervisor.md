@@ -38,7 +38,7 @@ If no window shows the current lead when you confirm, the supervisor in front ta
 
 ## Ask a supervisor to act
 
-You can ask a supervisor to pass on a message; rename, close, open or resume a conversation; take or hand over the lead; change a conversation's model; or change its own list. You can also ask a Claude Code supervisor to suggest a draft answer in the Answer view or archive conversations. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
+You can ask any supervisor to pass on a message, rename a conversation, take or hand over the lead, change a conversation's model or change its own list. Only a Claude Code supervisor can open a new conversation, resume a conversation that is not open, close a conversation's tab, archive conversations or suggest a draft answer in the Answer view. The VS Code window that shows the supervisor carries out the request unless the background process carries it out instead, as described in [Supervisors in the background](#supervisors-in-the-background). It first asks the supervisor's own agent extension to confirm that the request came from the supervisor conversation itself.
 
 For a change to the supervisor's own list, a model change, an archive or a rename you asked for, you must have typed in the supervisor conversation in the 30 minutes before the request. The latest message there must also be one you typed yourself. Agent Tower refuses the request if the latest message is an answer from the Answer view that Agent Tower typed into the conversation within the last day. When the supervisor passes on your message, the receiving conversation gets it as a message from you, with a first line naming the supervisor.
 
@@ -72,7 +72,7 @@ To move conversations from one supervisor to another, you must untick them in on
 
 When VS Code windows carry out requests, a supervisor can open a new conversation only in the VS Code window that shows the supervisor, and only if that window's first folder is the folder requested. In that case Agent Tower carries out requests only while the supervisor is open in a VS Code window; for requests that the background process carries out, see [Supervisors in the background](#supervisors-in-the-background).
 
-With every VS Code window closed, a supervisor sees each Codex or OpenCode conversation it manages as `idle, or not open in any window`, even if the conversation is working in the background process. If a conversation asks to rename itself, its name stays the same and it receives a notice that no VS Code window handled its request. A supervisor can still rename a conversation. Open a VS Code window to see what the conversations are doing and let a conversation retry its rename request.
+A supervisor sees what each conversation it manages is doing, such as working, waiting for you or running background work, even when all VS Code windows are closed. If a conversation asks to rename itself, its name stays the same and it receives a notice that no VS Code window handled its request. A supervisor can still rename a conversation. Open a VS Code window to let a conversation retry its rename request.
 
 ## See also
 
