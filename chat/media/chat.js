@@ -2867,9 +2867,13 @@
   }
   function fillForked(entry, item) {
     const f = O.forkedLine(item);
-    put(entry.label, f.label);
-    put(entry.link, f.title);
-    entry.link.hidden = !f.title;
+    /* Codex's page makes Continued from chat itself the link, without the other conversation's title, so it opens
+       that conversation whether or not its title is known. */
+    const own = AGENT === 'Codex' && !!f.sessionId;
+    put(entry.label, own ? '' : f.label);
+    entry.label.hidden = own;
+    put(entry.link, own ? f.label : f.title);
+    entry.link.hidden = own ? false : !f.title;
     entry.link.dataset.session = f.sessionId;
     entry.link.title = f.sessionId ? `Open ${f.title || 'the conversation this one was forked from'}` : '';
   }
