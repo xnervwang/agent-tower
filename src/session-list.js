@@ -397,7 +397,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* One whose agent still runs it is not closed, whenever its tab closed: it is not in Recently closed, and its
            row has the stripe of one running with no tab open (stripeOf). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere, procs,
-          group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, pinned: rec.pinned, color: rec.color,
+          group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || own.live ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
       }
@@ -466,6 +466,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     store.seen(r.sourceId, r.sessionId, r.lastReplyAt || 0);
     Object.assign(r, { seenAt: Math.max(+r.seenAt || 0, +r.lastReplyAt || 0), unreadMark: false });
     tellSeen([r], true);
+  }
+
+  /* An archived conversation the user has written in since it was archived, here or in another program, is unarchived
+     as Unarchive does it (rules.writtenSinceArchived); opening one is not enough. Nothing is written in Restricted Mode.
+     Returns whether any was. */
+  function unarchiveWritten() {
+    if (host.trusted && !host.trusted()) return false;
+    const back = [...rows.values()].filter((r) => !r.temp && rules.writtenSinceArchived(r));
+    if (!back.length) return false;
+    store.archive(back.map((r) => [r.sourceId, r.sessionId]), false);
+    say(`session list: unarchived ${back.map((r) => `"${r.title || r.sessionId}"`).join(', ')}, written in since ${back.length === 1 ? 'it was' : 'they were'} archived`);
+    return true;
   }
 
   /* A new conversation started for a group is put there once it shows in this window. */
@@ -1417,6 +1429,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       noteClosed(was, look);
       elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
       build();
+      if (unarchiveWritten()) build();
       checkTemps(was);
       publishShown(false);
       tellDue();

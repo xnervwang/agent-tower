@@ -6,7 +6,7 @@ Archiving moves a conversation to **Archived** in the **Conversations** sidebar,
 
 Click the `Archive` button on the conversation's row or choose `Archive` from the row menu. You can archive any conversation, even if it's open or running. It leaves its group and loses its pin.
 
-In **Archived**, the most recently archived conversations appear first. You can open and run a conversation there without taking it out of **Archived**. To restore it to **Ungrouped**, choose `Unarchive`.
+In **Archived**, the most recently archived conversations appear first. Opening a conversation leaves it in **Archived**. In a trusted workspace, sending it a message from an Agent Tower tab or another program moves it to **Ungrouped**. To move it to **Ungrouped** without sending a message, choose `Unarchive`.
 
 To archive or restore conversations together, [select several conversations](organize-conversations.md#select-several-conversations).
 
@@ -25,7 +25,7 @@ By default, the list archives a conversation after 14 days without a message and
 
 When more than one row applies, a No in any of them wins. Both automatic and manual deletion require support from the agent's extension.
 
-`agentTower.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off.
+`agentTower.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off. After you unarchive a conversation or send a message that unarchives it, the list counts from the later of its last message and the time it was unarchived.
 
 `agentTower.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentTower.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
 
@@ -35,7 +35,7 @@ You don't receive a notification. The **Agent Tower** channel of the **Output** 
 
 ### See when a conversation is deleted
 
-Rows in **Archived** end with the time left, such as `23d left`, and their [details](conversations.md#see-the-details-of-a-row) give the deletion date. If `agentTower.sessions.deleteArchived` is off, the conversation is pinned, or deletion is due while it's open, running or waiting for you, the row shows the time since its last message and the details say why.
+Rows in **Archived** end with the time left, such as `23d left`, and their [details](conversations.md#see-the-details-of-a-row) give the deletion date. If `agentTower.sessions.deleteArchived` is off or the conversation is pinned, the row shows the time since its last message and the details say why. The row also shows the time since the last message if the conversation is open in any window, terminal or program, is running, or is waiting for you. In that case, the details give the due date and say that the conversation won't be deleted while it's open or running.
 
 ### Claude Code's own cleanup of old conversations
 
