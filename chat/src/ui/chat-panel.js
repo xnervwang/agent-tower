@@ -199,6 +199,8 @@ const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code',
    word, so a sentence for either would be dropped. */
 const DENY_MESSAGE_ENGINES = new Set(['claude']);
 const MAX_DENY_MESSAGE = 4000;
+/* The places a page may ask an allowSession grant to be kept in (PermissionRequest.allowSession.places). */
+const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark on the empty page, as Agent Tower draws it beside the agent's conversations (images/sidebar.svg and
    images/marks/), in the page's text colour. */
 const AGENT_MARKS = Object.freeze({
@@ -2256,8 +2258,10 @@ ${hl}<script src="${media('kit.js')}"></script>
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const input = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
           if (input) this.showReviewed(requestId);
-          Promise.resolve().then(() => (message ? this.respond(requestId, msg.decision, { message })
-            : input ? this.respond(requestId, msg.decision, { input }) : this.respond(requestId, msg.decision)))
+          /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
+          const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}) };
+          Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
         break;

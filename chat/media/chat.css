@@ -6044,6 +6044,10 @@ body:not([data-agent="Codex"]) .perm-actions button .perm-place {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
+/* A place the user may change: a click goes to the next one. */
+body:not([data-agent="Codex"]) .perm-actions button .perm-place.turns {
+  cursor: pointer;
+}
 body:not([data-agent="Codex"]) .perm-actions button .perm-more {
   margin-left: auto;
   padding-left: 8px;

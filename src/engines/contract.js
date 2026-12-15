@@ -466,7 +466,7 @@
  *   diff?: { path: string, before: string, after: string },
  *   allowSession?: {
  *     label: string, rules: string[], directories: string[], mode?: string,
- *     destination: string, where: string, file: string
+ *     destination: string, where: string, file: string, places?: string[]
  *   },
  *   choices?: Array<{ id: string, label: string, description?: string }>,
  *   plan?: string,
@@ -480,8 +480,9 @@
  * "Bash(npm test *) for this project (just you)", for a button that reads "Allow <label>"; `rules` each rule as the
  * settings file writes it, `directories` the folders it opens, `mode` a permission mode it switches to; `destination`
  * the program's name for where it is kept (localSettings, projectSettings, userSettings, session), `where` that place in
- * words and `file` the settings file ('' for the session). Without it the program offered nothing a page can name, and
- * a page may leave that choice out.
+ * words and `file` the settings file ('' for the session); `places`, when the user may keep it elsewhere, those places by
+ * the same names in the order a page goes through them (Claude Code's own: localSettings, userSettings, projectSettings,
+ * session). Without it the program offered nothing a page can name, and a page may leave that choice out.
  * `cwd`, from Codex, is the folder of the command it asks about. Codex's `tool` is the name its hooks give the tool:
  * Bash or write_stdin for a command, request_permissions for permissions, mcp__<server>__<tool> for an MCP tool.
  * `choices`, from Codex, are the answers it offers, in its order, for a page to draw in place of the three decisions:
@@ -782,7 +783,8 @@
  *                    instead"); without it a denial stops the turn. It also takes, as `opts`, { message, input }: with an
  *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
  *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
- *                    edits). Codex's takes, in place of the decision, the `id`
+ *                    edits); with allowSession, `destination`, one of the request's allowSession.places, keeps the
+ *                    grant there in place of the place it suggests. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -915,7 +917,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object }): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
