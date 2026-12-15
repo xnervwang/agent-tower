@@ -2026,3 +2026,14 @@ test("a row in a group stays in it when chat.js draws it anew on a click that op
   f.page.paintTool(row, row.item);
   assert.ok(row.el.classList.contains('cx-in-group') && row.el.classList.contains('cx-group-out'), "chat.js's own classes written anew, the row keeps its place");
 });
+
+test("a turn whose only work is the model's answered question has no Worked for, as Codex's page leaves the question in the log", () => {
+  const ask = { id: 'q1', kind: 'other', otherKind: 'agentMessage', answered: true, turn: 't1' };
+  const figures = { id: 'f1', kind: 'figures', turn: 't1', durationMs: 3000 };
+  const asked = [{ id: 'u1', kind: 'user', turn: 't1' }, ask, figures];
+  assert.equal(CT.workFolds(asked).size, 0, 'the answered question stands in the log');
+  const worked = [{ id: 'u1', kind: 'user', turn: 't1' }, ask, { id: 'c1', kind: 'tool', name: 'shell', turn: 't1' }, figures];
+  assert.deepEqual([...CT.workFolds(worked).values()][0].ids, ['q1', 'c1'], 'with other work in the turn it folds with that work');
+  const open = [{ id: 'u1', kind: 'user', turn: 't1' }, { ...ask, answered: false }, figures];
+  assert.equal(CT.workFolds(open).size, 0, 'an unanswered question stays out of the fold');
+});
