@@ -212,11 +212,11 @@ test('the page loads codex-timeline.js and its styles, and draws with it on a Co
   assert.match(CSS, /\.cx-work-out,\n\.cx-group-out,\n\.cx-rep-out \{\n  display: none !important;/);
 });
 
-test("a request's answers are laid out as on Codex's page: Deny, Allow once, and every answer but Deny under its ⌄, numbered", () => {
-  const b = CT.requestButtons([{ id: 'accept', label: 'Allow once' }, { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }]);
+test("a request's answers are laid out as on Codex's page: Deny, Allow once, and under its ⌄ Allow once and the request's own scoped answer, unnumbered", () => {
+  const b = CT.requestButtons([{ id: 'accept', label: 'Allow once' }, { id: 'acceptWithExecpolicyAmendment', label: 'Allow similar commands' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }], { heading: 'Terminal' });
   assert.equal(b.allow.id, 'accept');
   assert.equal(b.deny.id, 'decline');
-  assert.deepEqual(b.menu.map((c) => `${c.key} ${c.label}`), ['1 Allow once', '2 Allow similar commands', '4 Deny and stop the turn'], 'each keeps the number its key answers it by');
+  assert.deepEqual(b.menu.map((c) => [c.key, c.label]), [[undefined, 'Allow once'], [undefined, 'Allow similar commands'], [undefined, 'Deny and stop the turn']], 'none of them numbered');
   const common = CT.requestButtons([{ id: 'allowOnce', label: 'Allow once' }, { id: 'allowSession', label: 'Allow in this project' }, { id: 'deny', label: 'Deny' }]);
   assert.deepEqual([common.allow.id, common.deny.id], ['allowOnce', 'deny']);
   assert.equal(CT.headedRequest({ heading: 'Internet access', title: 'Connect to the internet?', summary: 'network' }), true, 'a request headed by its heading and question draws no summary');
@@ -1725,12 +1725,12 @@ test("in the everyday detail mode a command's request is headed Ask permission, 
   const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => [entry], head: () => null, now: () => 0 });
   const menu = () => entry.cxMenu.children.map((c) => findIn(c, /cx-req-label/).textContent);
   page.paintRequest(entry, item);
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny and stop the turn']], 'in the default as before');
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow similar commands', 'Deny and stop the turn']], 'in the default as before');
   page.setDetail('STEPS_PROSE');
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Ask permission', true, ['Allow once', 'Allow this conversation', 'Deny and stop the turn']]);
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Ask permission', true, ['Allow once', 'Deny and stop the turn']]);
   assert.equal(entry.cardDiff.hidden, false, "a command's request has no diff to put away");
   page.setDetail('STEPS_COMMANDS');
-  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow this conversation', 'Allow similar commands', 'Deny and stop the turn']], 'back in the default, as before');
+  assert.deepEqual([label.textContent, entry.what.hidden, menu()], ['Terminal', false, ['Allow once', 'Allow similar commands', 'Deny and stop the turn']], 'back in the default, as before');
 });
 
 test("the page takes the detail mode the host sends it ('cxTimelineDetail'), and its stylesheet keeps the everyday mode's rows from opening", () => {

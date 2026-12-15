@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The host's side of a Codex page's log drawn as Codex's own page draws it (chat/media/codex-timeline.js): Open on a
- * plan Codex proposed, which shows the plan's Markdown in an editor tab of its own, as Codex's page opens a plan beside
- * the conversation; and View changes on a turn's change card, which opens the turn's files in the editor's diff of
+ * plan Codex proposed, which shows the plan rendered in a tab of its own, as Codex's page opens a plan beside the
+ * conversation; and View changes on a turn's change card, which opens the turn's files in the editor's diff of
  * several files, as Codex's page opens its own: titled as that page heads it ("2 files changed +5 -1", diffTitle), each
  * file side by side, the lines it left alone folded, the editor's own buttons switching to one column. The editor puts
  * the count of files after the title itself.
@@ -29,14 +29,20 @@ const PLAN_MAX = 200000;
 const SCHEME = 'agent-tower-codex-diff';
 const KEPT = 400;
 
-/* Opens `text`, a proposed plan, as an untitled Markdown document in the editor; false when there is nothing to open
-   or the editor cannot. */
+/* Opens `text`, a proposed plan, rendered in a tab of its own, as Codex's page opens it (a tab of the plan's card
+   drawn as Markdown): the editor's Markdown preview of an untitled document that holds it, or where the editor has no
+   preview, that document itself. The tab's title is the preview's, not Codex's page's "Codex Plan". False when there
+   is nothing to open or the editor cannot. */
 async function openPlan(vscode, text) {
   const body = typeof text === 'string' ? text.slice(0, PLAN_MAX) : '';
   const ws = vscode && vscode.workspace;
   const w = vscode && vscode.window;
   if (!body.trim() || !ws || !w || typeof ws.openTextDocument !== 'function' || typeof w.showTextDocument !== 'function') return false;
   const doc = await ws.openTextDocument({ language: 'markdown', content: body });
+  const run = vscode.commands && typeof vscode.commands.executeCommand === 'function' ? vscode.commands.executeCommand.bind(vscode.commands) : null;
+  if (run) {
+    try { await run('markdown.showPreview', doc.uri); return true; } catch (_) { /* the document itself, below */ }
+  }
   await w.showTextDocument(doc, { preview: true });
   return true;
 }
