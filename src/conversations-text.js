@@ -27,7 +27,7 @@ const TEXT = {
     folder: (cwd) => `Folder: ${cwd}`,
     status: (n) => (n === 1 ? '1 conversation needs you' : `${n} conversations need you`),
     statusIdle: (n) => `Conversations ${n}`,
-    statusTip: 'Show the conversations of this workspace',
+    statusTip: 'Agent Tower: show the conversations of this workspace',
     statusWho: (n) => (n === 1 ? '1 conversation needs you:' : `${n} conversations need you:`),
     statusMore: (n) => `and ${n} more`,
     statusAsking: 'Waiting for your answer to a question in their plan:',
