@@ -26,6 +26,8 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-stripe { flex: none; width: 4px; height: 16px; border-radius: 2px; box-sizing: border-box; margin-right: 2px; }
 .sl-stripe.s-here { background: var(--sl-here); }
 .sl-stripe.s-elsewhere { border: 1.5px solid var(--sl-here); }
+/* Its agent still runs it with no tab open: the blue of an open row, faded. */
+.sl-stripe.s-live { background: color-mix(in srgb, var(--sl-here) 50%, transparent); }
 .sl-stripe.s-closed { background: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
 /* Clicking a row that a terminal or another program has open only says where it is. */
 .sl-row[data-away="terminal"] { cursor: not-allowed; }
