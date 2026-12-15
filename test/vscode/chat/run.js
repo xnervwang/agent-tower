@@ -779,7 +779,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side; in its row of buttons under the text, a model pill showing ${real ? 'the Grok model' : 'Fake Small'} and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark and a one-line hint; at the bottom a rounded message box as wide as the page less a margin of about 20 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -1957,7 +1957,7 @@ async function main() {
             await chat.evaluate(() => { const x = [...document.querySelectorAll('#attachments button[data-remove^="img:"]')].pop(); if (x) x.click(); });
             await until(() => chat.evaluate(() => document.querySelectorAll('#attachments .att-image img').length === 1), 5000);
             await shot('10-pasted-image', { features: ['pasted image'],
-              expect: `Inside the message box, above the empty text area, a chip with a small blue square thumbnail, the name square.png and a × button; the model pill under the box shows ${SEEING.name}.`,
+              expect: `Inside the message box, above the empty text area, a small chip on a light fill, no taller than a line of text: a blue thumbnail about 24 by 18 pixels, the name square.png in small type and a × button; under the box the model's name ${SEEING.name}, unfilled.`,
               part: '#workbench\\.parts\\.editor' });
             await turn('What colour is this image? Answer with one word and do not use any tool.', '10b');
             const colour = await lastReply();
@@ -1971,7 +1971,7 @@ async function main() {
             const atList = await until(async () => { const l = await menuItems(); return l.includes('codeword.txt') ? l : null; }, 20000);
             check(!!atList, 'typing @ lists the workspace files that match', atList || await menuItems());
             await shot('11-at-menu', { features: ['@ file list'],
-              expect: 'Above the message box, which holds "What is the code word in @codew", a list with codeword.txt highlighted (a file at the top of the folder has no folder written after its name).',
+              expect: 'Above the message box, which holds "What is the code word in @codew", a list from the box\'s left end, narrower than the box where the page is wide, with codeword.txt highlighted by a thin ring in the theme\'s accent colour round a light fill rather than a solid fill (a file at the top of the folder has no folder written after its name).',
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Enter');
             const withFile = await chat.inputValue('#input');
