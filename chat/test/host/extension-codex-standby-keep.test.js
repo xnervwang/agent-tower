@@ -143,6 +143,7 @@ test('the sidebar\'s new Codex conversation can be renamed on its page, as Claud
   control.state.inputAnswer = 'Parser work';
   view.fromPage({ type: 'pageCommand', name: 'rename' });
   assert.ok(await until(() => (context.workspaceState.get(sidebarMod.STANDBY_KEY, null) || { picks: {} }).picks.name === 'Parser work'), 'the name is kept with it');
+  assert.ok(await until(() => view.webview.posted.slice(at).some((m) => JSON.stringify(m).includes('Chat renamed to: Parser work'))), 'its page says so in a line');
   assert.deepStrictEqual([view.description, requests().filter((q) => q.params && q.params.threadId === id).map((q) => q.method)], ['Parser work', []],
     'the view\'s title takes it, and Codex is asked nothing about it: it has no thread');
   view.fromPage({ type: 'send', text: 'go on' });

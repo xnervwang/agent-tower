@@ -2302,8 +2302,8 @@ function start(context, log, gate, channel, core) {
     try { return !!c && typeof c.standsBy === 'function' && c.standsBy() === true; } catch (_) { return false; }
   };
   /* Renames the sidebar's Codex conversation that waits, as Claude Code's /rename names the conversation of its new
-     conversation page: the view's title takes the name, which is kept with it for the view after a reload, and the one
-     its first message starts is given it (startFromStandby). */
+     conversation page and says so in a line: the view's title takes the name, which is kept with it for the view after
+     a reload, and the one its first message starts is given it (startFromStandby). */
   function nameStandby(id, title) {
     const plain = plainTitle(title);
     if (!plain.trim()) return;
@@ -2311,6 +2311,7 @@ function start(context, log, gate, channel, core) {
     titles.set(id, plain);
     const p = manager.panelOf(id);
     if (p) { try { p.title = plain; } catch (_) { /* closed */ } }
+    lineIn(id, `Chat renamed to: ${plain}`);
     const e = manager.get(id);
     if (e && e.conversation) sidebar.noteStandbyPicks(id, standbyPicks(e.conversation));
   }
