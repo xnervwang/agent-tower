@@ -81,12 +81,17 @@ function create(deps) {
   /* A supervisor is alive while it is open: a window shows it or its agent goes on in the conversation host
      (src/host.js openAnywhere, which a window's session table and the host's both give as `open`); one that is not
      gives up its leads once DEAD_AFTER_MS has passed. */
+  /* An archived supervisor is gone at once, open or not, as in Claude Code Plus (its row's `archived`, from the session
+     list). */
+  const archivedNow = (s) => !!(byKey.get(s) && byKey.get(s).archived === true);
+  const goneNow = (s) => {
+    if (archivedNow(s)) return 'archived';
+    const at = seenOpen.get(s) || startedAt;
+    return openNow(s) || now() - at < DEAD_AFTER_MS ? false : 'dead';
+  };
   table.setLiveness({
-    alive: (s) => openNow(s),
-    gone: (s) => {
-      const at = seenOpen.get(s) || startedAt;
-      return openNow(s) || now() - at < DEAD_AFTER_MS ? false : 'dead';
-    },
+    alive: (s) => openNow(s) && !archivedNow(s),
+    gone: goneNow,
   });
 
   /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. A conversation keeps
@@ -284,7 +289,7 @@ function create(deps) {
 
   const relayer = relay.create({
     dir, pid: deps.pid || process.pid, now: deps.now, log: deps.log,
-    showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: (k) => (openNow(k) ? false : now() - (seenOpen.get(k) || startedAt) >= DEAD_AFTER_MS ? 'dead' : false),
+    showsKey: (k) => deps.actsFor(k), shownAnywhere: openNow, gone: goneNow,
     confirm: (...a) => deps.confirm(...a), userAt: (k) => Number((byKey.get(k) || {}).lastUserAt) || 0, titleOf,
     lastTyped: (k) => (deps.lastTyped ? deps.lastTyped(k) : null),
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),

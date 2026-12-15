@@ -47,6 +47,16 @@ module.exports = async ({ eq, tmp, root }) => {
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],
   'the two switches have Claude Code Plus\'s hovers');
 
+  /* ── Agents in a fixed order ── */
+  {
+    const mixed = [conv('S1', 'Lead desk', true, 0), { ...conv('X1', 'Codex newest', true, 0), key: 'codex:X1' },
+      { key: 'opencode:O1', sourceId: 'opencode', sessionId: 'O1', label: 'OpenCode', title: 'OpenCode one', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },
+      { key: 'C1aude00-0000-4000-8000-000000000001', sourceId: 'claude-code', sessionId: 'C1aude00-0000-4000-8000-000000000001', label: 'Claude Code', title: 'Claude oldest', open: true,
+        activity: 'stopped', lastActiveAt: NOW - 3600000, supervises: true }];
+    const mm = view.model({ ...svc({}), sessions: () => mixed }, front, { windows: [] });
+    eq(mm.groups.map((g) => g.name), ['Claude Code', 'Codex', 'OpenCode'], 'the agents\' groups come Claude Code, Codex, OpenCode, whichever was active last');
+  }
+
   /* ── Groups ── */
   const tbl1 = { 'codex:S1': sup(['codex:A1']), 'codex:O2': sup(['codex:A2']) };
   const m1 = view.model(svc(tbl1), front, { windows });
