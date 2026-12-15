@@ -69,6 +69,15 @@ test('Stop: a command Codex still runs by its id, a detached command or a codex 
   assert.equal(calls.length, 3, 'nothing else is asked to stop');
 });
 
+test('Stop: a claude -p worker by its pid and start time, a claude --bg session by its pid and job', async () => {
+  const { conv, engine, calls } = fakes();
+  const { stop } = codexMap({ conversation: conv, engine });
+  await stop({ kind: 'worker', id: '', pid: 931, startMs: 4 });
+  await stop({ kind: 'session', id: '', pid: 932, startMs: 6, job: '0a1b2c3d' });
+  assert.equal((await stop({ kind: 'session', id: '', pid: 933, startMs: 6 })).ok, false, 'a session with no job is not stopped');
+  assert.deepEqual(calls, [['stopDetached', { pid: 931, startedAt: 4 }], ['stopDetached', { pid: 932, job: '0a1b2c3d' }]]);
+});
+
 test('a conversation that cannot stop its work offers no Stop; one without a goal or an engine without wake-ups gives none', () => {
   const { conv } = fakes();
   const bare = { id: THREAD, engine: 'codex' };
