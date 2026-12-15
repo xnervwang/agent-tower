@@ -338,7 +338,7 @@ If you used Claude Code Plus, Agent Tower copies your changed user settings to t
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or you allow a permission request, so that the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages |
-| `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it by clicking the pill that shows the file name in the row under the message box, or with Alt+K |
+| `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it with Alt+K. With this and `agentTower.chat.attachOpenFile` both off, no pill shows under the message box |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | Sends with Ctrl+Enter (Cmd+Enter on macOS), and Enter starts a new line |
 | `agentTower.chat.contextUsageThreshold` | `0` | The context meter shows once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the turn while the agent works. Off, only the Stop button stops it. Either way, Esc closes menus and boxes, and declines a permission request or question waiting for an answer |

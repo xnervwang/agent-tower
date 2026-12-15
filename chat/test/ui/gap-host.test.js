@@ -99,12 +99,12 @@ test('what goes along from the editor: the selection, else the open file, unless
   assert.equal(C.autoContext(ctx, all, new Set(['/w/a.js:2-3'])), null, 'removed for this message');
   assert.equal(C.autoContext(ctx, all, new Set(), new Set(['/w/a.js:2-3'])), null, 'the same lines were added with the button');
   assert.equal(C.autoContext({}, all), null);
-  /* The pill shows the item either way: lit while it goes with the message, plain once removed or added, or when it is
-     only offered. */
+  /* The pill shows the item either way: lit while it goes with the message, plain once removed or added. */
   assert.deepEqual(C.contextPill(ctx, all), { item: { kind: 'selection', ...ctx.selection }, goes: true });
   assert.deepEqual(C.contextPill(ctx, all, new Set(['/w/a.js:2-3'])), { item: { kind: 'selection', ...ctx.selection }, goes: false });
   assert.deepEqual(C.contextPill(ctx, all, new Set(), new Set(['/w/a.js:2-3'])), { item: { kind: 'selection', ...ctx.selection }, goes: false, pinned: true });
-  assert.deepEqual(C.contextPill(ctx, { selection: false, file: false }), { item: { kind: 'selection', ...ctx.selection }, goes: false }, 'a selection is still offered to add');
+  assert.equal(C.contextPill(ctx, { selection: false, file: false }), null, 'with both settings off, no pill, as on Claude Code\'s panel');
+  assert.equal(C.contextPill(ctx, { selection: false, file: true }).item.kind, 'file', 'with attachSelection off, the open file\'s pill');
   assert.equal(C.contextPill({ file: ctx.file }, { selection: true, file: false }), null);
 });
 

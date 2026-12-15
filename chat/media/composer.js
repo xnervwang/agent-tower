@@ -396,7 +396,7 @@
     const file = c.file && c.file.key ? { kind: 'file', ...c.file } : null;
     if (sel && s.selection) return { item: sel, goes: !has(dropped, sel.key) };
     if (file && s.file) return { item: file, goes: !has(dropped, file.key) };
-    if (sel) return { item: sel, goes: false };
+    /* With both settings off nothing is offered, as on Claude Code's panel. */
     return null;
   }
 
