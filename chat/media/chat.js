@@ -1683,7 +1683,14 @@
     return { head, text: text === undefined ? null : text };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown };
+  /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
+     Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
+  function exitWords(agent, exited) {
+    const by = exited && typeof exited.by === 'string' ? exited.by : '';
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
+  }
+
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, outputFold, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, turnKey, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, exitWords };
 }));
 
 (function () {
@@ -4808,8 +4815,11 @@
     }
     return said;
   }
+  /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
+     look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. */
+  const unfigured = (item) => NEW_LOOK && item.reason === 'error';
   function placeFigures(entry, item) {
-    const host = figuresHost(item);
+    const host = unfigured(item) ? null : figuresHost(item);
     if (host) {
       host.meta.classList.add('with-figures');
       if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
@@ -4824,6 +4834,7 @@
     /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
        look, one that only compacted the conversation or whose message a hook blocked. */
     entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
+    if (unfigured(item)) entry.row.classList.add('quiet');
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
@@ -7481,6 +7492,7 @@
     document.body.dataset.status = h.status;
     paintSend();
     placeholder();
+    applyExit(h.exited);
 
     const pct = typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
     /* RING_CAPS comes off the dash, or the caps would close the gap of a nearly full window. Even a dash of length 0
@@ -10815,6 +10827,68 @@
     }
     loadBar.hidden = false;
     loadBar.querySelector('.load-retry').disabled = m.busy === true;
+  }
+
+  /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
+     ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
+     unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
+     what the engine said, Show logs, and × at the right, which closes it for that exit while the page lives. The next
+     message takes it away (view-model reduce). */
+  let exitBox = null;
+  let exitClosed = null;
+  function applyExit(exited) {
+    const x = NEW_LOOK && exited && typeof exited === 'object' ? exited : null;
+    if (!x || x.at === exitClosed) { if (exitBox) exitBox.box.hidden = true; return; }
+    if (!exitBox) {
+      const box = el('div', 'exit-box');
+      box.id = 'exitBox';
+      box.setAttribute('role', 'alert');
+      const words = el('div', 'exit-words');
+      const title = el('div', 'exit-title');
+      const next = el('div', 'exit-next');
+      const fold = el('button', 'exit-fold');
+      fold.type = 'button';
+      fold.setAttribute('aria-expanded', 'false');
+      const foldWords = el('span', 'exit-fold-words');
+      fold.append(foldWords, icon('chevron-right'));
+      const detail = el('pre', 'exit-detail');
+      detail.hidden = true;
+      fold.addEventListener('click', () => {
+        detail.hidden = !detail.hidden;
+        fold.setAttribute('aria-expanded', detail.hidden ? 'false' : 'true');
+      });
+      const logs = el('button', 'exit-logs', 'Show logs');
+      logs.type = 'button';
+      logs.addEventListener('click', () => api.postMessage({ type: 'showLogs' }));
+      const acts = el('div', 'exit-acts');
+      acts.append(logs);
+      words.append(title, next, fold, detail, acts);
+      const close = el('button', 'exit-close');
+      close.type = 'button';
+      close.title = 'Dismiss error';
+      close.setAttribute('aria-label', 'Dismiss error');
+      close.append(icon('close'));
+      close.addEventListener('click', () => {
+        if (!exitBox || exitBox.at == null) return;
+        exitClosed = exitBox.at;
+        box.hidden = true;
+      });
+      box.append(icon('error'), words, close);
+      document.body.insertBefore(box, $('middle'));
+      exitBox = { box, title, next, foldWords, fold, detail, at: null };
+    }
+    const said = P.exitWords(AGENT, x);
+    put(exitBox.title, said.title);
+    put(exitBox.next, said.next);
+    put(exitBox.foldWords, said.fold);
+    if (exitBox.at !== x.at) {
+      exitBox.detail.hidden = true;
+      exitBox.fold.setAttribute('aria-expanded', 'false');
+    }
+    exitBox.at = x.at;
+    put(exitBox.detail, String(x.details || ''));
+    exitBox.fold.hidden = !x.details;
+    exitBox.box.hidden = false;
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
