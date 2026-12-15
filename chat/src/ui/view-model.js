@@ -2475,9 +2475,12 @@ function reduce(s, ev, now) {
     }
 
     case 'ui.unsent': {
-      /* A message the page could not send goes back to the box: its row goes. */
+      /* A message the page could not send goes back to the box: its row goes, or its copy in the queue (ui.queued). */
       const si = queuedIndex(s.sending || [], String(ev.text || ''));
-      if (si < 0) return s;
+      if (si < 0) {
+        const qi = queuedIndex(s.queued, String(ev.text || ''));
+        return qi < 0 ? s : { ...s, queued: [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] };
+      }
       const id = s.sending[si].id;
       return replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, id, { sending: false, hidden: true });
     }
