@@ -76,7 +76,8 @@ test('reading, listing and searching commands, web searches and file changes are
     { type: 'toolCall', id: 'p2', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: report.py\n@@\n-a\n+b\n*** End Patch', path: 'report.py' }, at: 8 }, done('p2', 8),
   ]);
   const words = tools(items).map((it) => { const w = CT.callWords(it); return `${w.name}|${w.summary}`; });
-  assert.deepEqual(words, ['Read|report.py', 'Listed|files in no-such-folder-here', 'Searched|for total in src',
+  /* The listing and the search have no result yet: they still run, as Codex's page says of them. */
+  assert.deepEqual(words, ['Read|report.py', 'Listing|files in no-such-folder-here', 'Searching|for total in src',
     'Searched the web|for python decimal quantize', 'Searching the web|for rounding', 'Created file|', 'Edited file|']);
   assert.equal(CT.callWords(tools(itemsOf([mcp('m1')]))[0]), null, 'an MCP call keeps its server and tool words');
 });
@@ -289,7 +290,7 @@ test("a compaction, a sub-agent and what a Codex conversation left running are n
 test("a review's prompt is drawn as the message of yours it answers, and a hook's feedback on the right with its label under it", () => {
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(SRC, /entry\.el\.classList\.toggle\('cx-review-bubble', !!prompt\);/);
-  assert.match(SRC, /const hook = String\(\(entry\.item && entry\.item\.label\) \|\| ''\) === 'Hook feedback';/);
+  assert.match(SRC, /const hook = String\(item\.label \|\| ''\) === 'Hook feedback';/);
   assert.match(CSS, /body\.cx-tl #log \.review-start\.cx-review-bubble > \.compaction-line,/, "the review's line gives way to its prompt");
   assert.match(CSS, /body\.cx-tl #log details\.aside\.cx-hook \{\n  padding: 6px 0;\n  text-align: right;/);
 });
@@ -1616,7 +1617,7 @@ test("a turn's change card, which comes in where the turn first changed a file, 
 
 test("in the everyday detail mode a running line speaks of a command only as one, and of a search with its words in quotes, as Codex's page writes them there", () => {
   const start = { type: 'turnStart', turnId: 't', at: 1 };
-  const search = (id, query) => shell(id, `rg -n '${query}' report.py`, [{ type: 'search', command: `rg -n '${query}' report.py`, query, path: 'report.py' }], 4);
+  const search = (id, query) => shell(id, `rg -n '${query}'`, [{ type: 'search', command: `rg -n '${query}'`, query }], 4);
   const [first, sleeper, slow, words, three, pattern] = tools(itemsOf([start, echo('c1', 'echo first', 2), done('c1', 3), echo('c2', 'sleep 6; echo second', 4),
     shell('r1', 'cat slow.txt', [{ type: 'read', command: 'cat slow.txt', name: 'slow.txt', path: 'slow.txt' }], 5), search('s1', 'total|rent'), search('s2', 'a|b|c'), search('s3', 'tot.*l')]));
   assert.equal(CT.runningLabel(sleeper), 'Running sleep 6; echo second');

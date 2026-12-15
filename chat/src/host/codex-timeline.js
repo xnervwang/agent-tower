@@ -176,12 +176,17 @@ function detailMode(vscode) {
   return DETAIL_MODES.includes(v) ? v : 'STEPS_COMMANDS';
 }
 
+/* How a turn the busy server failed is started again when its Retry is clicked, as Codex's page starts it: a turn with
+   nothing typed, that says what started it. */
+const CAPACITY_RETRY = 'capacity_retry_manual';
+
 /*
  * A Codex page's part (`part`, the page's codex-composer part, as src/host/codex-cmds.js takes it): its onMessage and
  * dispose then take this part's messages first and let it go with the page. `post(msg)` sends to the page. The part
- * is returned.
+ * is returned. `conversation` is the page's conversation, which Retry under a turn the busy server failed
+ * ('cxRetryCapacity') starts again through its resumeTurn({ turnTrigger }), when it has that.
  */
-function detailPage(part, { vscode, post = () => {} } = {}) {
+function detailPage(part, { vscode, post = () => {}, conversation = null } = {}) {
   if (!part || !vscode || !vscode.workspace) return part;
   const tell = () => { try { post({ type: 'cxTimelineDetail', mode: detailMode(vscode) }); } catch (_) { /* the page is gone */ } };
   let sub = null;
@@ -191,6 +196,12 @@ function detailPage(part, { vscode, post = () => {} } = {}) {
   const inner = { onMessage: part.onMessage, dispose: part.dispose };
   part.onMessage = (msg) => {
     if (msg && msg.type === 'cxTimelineReady') { tell(); return true; }
+    if (msg && msg.type === 'cxRetryCapacity') {
+      if (conversation && typeof conversation.resumeTurn === 'function') {
+        Promise.resolve().then(() => conversation.resumeTurn({ turnTrigger: CAPACITY_RETRY })).catch(() => { /* the turn says why it did not start */ });
+      }
+      return true;
+    }
     return typeof inner.onMessage === 'function' ? inner.onMessage.call(part, msg) : false;
   };
   part.dispose = () => {
@@ -200,4 +211,4 @@ function detailPage(part, { vscode, post = () => {} } = {}) {
   return part;
 }
 
-module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage };
+module.exports = { openPlan, PLAN_MAX, parseDiff, diffTitle, undo, changesOf, openChanges, SCHEME, DETAIL, DETAIL_MODES, detailMode, detailPage, CAPACITY_RETRY };
