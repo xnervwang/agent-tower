@@ -1182,15 +1182,19 @@ function jobNameOf(root, jobId) {
  * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
  * label, detail, running }, `label` a few words that read after "open in". `kind` is 'vscode' for a process that
  * another window of this extension drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
- * Claude Code's own panel is 'other', since that window's session list does not show it; then 'desktop' for Claude
- * Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code folder, has its
- * record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a terminal:
- * named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one, else, on
- * Windows, by the terminal its ancestors name (`terminal(p)` reads what its environment says, terminalOf). `detail`
- * holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its record's
- * startedAt, against `now()`), and the folder.
+ * Claude Code's own panel is 'other', since that window's session list does not show it, with `official: 'claude'`; a
+ * panel process under one of `hostPids` (the extension host of the window the list is for: its claude descends from it,
+ * `descends(pid, hostPids)`, processes.js descendsFrom) is the panel of this window, and its entry also carries
+ * `thisWindow: true` and the process's `pid`, so that the window can offer to move the conversation over. Then
+ * 'desktop' for Claude Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code
+ * folder, has its record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a
+ * terminal: named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one,
+ * else, on Windows, by the terminal its ancestors name (`terminal(p)` reads what its environment says, terminalOf).
+ * `detail` holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its
+ * record's startedAt, against `now()`), and the folder.
  */
-function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now } = {}) {
+function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now, hostPids = [],
+  descends = descendsFrom } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
   const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
   const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
@@ -1198,7 +1202,11 @@ function placeOf(p, { drivenElsewhere = () => false, tty = ttyOf, home = os.home
     running: p.status === 'busy' });
   if (p.machine) return at('other', 'another machine sharing this home folder');
   if (drivenElsewhere(p.pid)) return at('vscode', 'another VS Code window');
-  if (e === 'claude-vscode') return at('other', 'Claude Code\'s panel');
+  if (e === 'claude-vscode') {
+    const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
+    if (pids.length && descends(p.pid, pids)) return { ...at('other', 'Claude Code\'s panel in this window'), pid: p.pid, official: 'claude', thisWindow: true };
+    return { ...at('other', 'Claude Code\'s panel'), official: 'claude' };
+  }
   if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');
   if (k === 'bg') { const name = jobNameOf(root, p.jobId); return at('exec', name ? `claude --bg job "${name}"` : 'a claude --bg session', [], p.jobId ? [`Job ${p.jobId}`] : []); }
   if (k === 'daemon' || k === 'daemon-worker') return at('exec', 'a Claude Code daemon');

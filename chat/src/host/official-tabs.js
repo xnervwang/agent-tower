@@ -82,6 +82,88 @@ function matchClaude(tabs, procs, titleOf, titled = () => []) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /*
+ * Closes the official tabs `tabs` (officialTabs() entries with their `session`), waits for the Claude Code processes of
+ * their conversations in `procs` ([{ sessionId, pid }]) to end, ending those still running after GONE_WAIT_MS, then
+ * opens each conversation in Agent Tower's chat page in its tab's group. Resolves { moved, missed }, missed by label.
+ */
+async function moveTabs(tabs, procs, { vscode, alive, end = () => {}, chatTabs, open, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
+  try { await vscode.window.tabGroups.close(tabs.map((t) => t.tab), true); } catch (e) { log(`official tabs: closing them failed: ${(e && e.message) || e}`); }
+  /* A Claude Code tab's process ends when its panel closes; the conversation opens here once it has. */
+  const pids = procs.filter((p) => tabs.some((t) => t.session === p.sessionId)).map((p) => p.pid);
+  for (let waited = 0; waited < GONE_WAIT_MS && pids.some((p) => alive(p)); waited += 500) await wait(500);
+  /* One a closed tab left running (an older Claude Code Plus kept them on) is ended, as closing the tab would. */
+  const still = pids.filter((p) => alive(p));
+  if (still.length) {
+    log(`official tabs: ending the Claude Code processes the closed tabs left running: ${still.join(', ')}`);
+    for (const p of still) { try { end(p); } catch (_) { /* gone */ } }
+    for (let waited = 0; waited < GONE_WAIT_MS && still.some((p) => alive(p)); waited += 500) await wait(500);
+  }
+  let moved = 0;
+  const missed = [];
+  for (const t of tabs) {
+    try {
+      /* A tab of ours that already tried to open the conversation while it was held there starts again. */
+      const ours = chatTabs(t.session);
+      if (ours.length) await vscode.window.tabGroups.close(ours, true);
+      await open(t.session, t.viewColumn);
+      moved++;
+    } catch (e) { missed.push(t.label); log(`official tabs: opening ${t.session} failed: ${(e && e.message) || e}`); }
+  }
+  return { moved, missed };
+}
+
+/*
+ * The official tab of this window that holds conversation `id`, an officialTabs() entry with `session` and `busy`, or
+ * null: a Codex tab by the conversation its resource names, a Claude Code tab as matchClaude() matches it to the panel's
+ * processes (`panelProcesses()`, `titleOf`, `titled` as for offer()).
+ */
+function tabOf(vscode, id, { panelProcesses = () => [], titleOf = () => '', titled = () => [] } = {}) {
+  if (typeof id !== 'string' || !id) return null;
+  const tabs = officialTabs(vscode);
+  const codex = tabs.find((t) => t.engine === 'codex' && t.thread === id);
+  if (codex) return { ...codex, session: id, busy: false };
+  if (!tabs.some((t) => t.engine === 'claude')) return null;
+  matchClaude(tabs, panelProcesses(), titleOf, titled);
+  return tabs.find((t) => t.engine === 'claude' && t.session === id) || null;
+}
+
+/* The commands that focus the editor groups in their order on the screen, as the API's view columns count them. */
+const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
+
+/* Brings official tab `t` (tabOf()) to the front of its group, that group focused. VS Code's API has no call that
+   shows another extension's tab, so its group is focused by its place and the tab opened by its index there. Resolves
+   whether the tab is in front then. */
+async function bringForward(vscode, t) {
+  const g = vscode.window.tabGroups.all.find((x) => x.tabs.includes(t.tab));
+  if (!g) return false;
+  const focus = GROUP_FOCUS[g.viewColumn - 1];
+  if (focus) await vscode.commands.executeCommand(focus);
+  await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', g.tabs.indexOf(t.tab));
+  return !!t.tab.isActive;
+}
+
+const MOVE = 'Move to Agent Tower';
+/* What is said when official tab `t` (tabOf()) of the conversation titled `title` has been brought forward. */
+function moveText(t, title) {
+  const where = t.engine === 'codex' ? 'Codex\'s page' : 'Claude Code\'s panel';
+  return `${title ? `"${title}"` : 'This conversation'} is open in ${where}, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?`
+    + (t.busy ? ' Moving it stops the turn it is running.' : '')
+    + (t.engine === 'codex' ? ' Codex lets go of it about a minute after its tab closes; Agent Tower\'s page opens it then.' : '');
+}
+
+/*
+ * Moves conversation `id` from its official tab to Agent Tower's chat page, the tab looked for again now (tabOf()):
+ * moveTabs() with Claude Code's processes of it. With no such tab any more the conversation opens all the same. deps are
+ * offer()'s. Resolves whether it opened.
+ */
+async function moveOne(id, deps) {
+  const t = tabOf(deps.vscode, id, deps);
+  if (!t) { await deps.open(id, 0); return true; }
+  const procs = t.engine === 'claude' ? deps.panelProcesses().filter((p) => p.sessionId === id) : [];
+  return (await moveTabs([t], procs, deps)).moved === 1;
+}
+
+/*
  * Offers the move once. deps:
  *   vscode, state (the workspace's Memento), log(line)
  *   panelProcesses()        [{ sessionId, pid, busy }]: Claude Code's panel processes in this extension host
@@ -124,29 +206,9 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
   if (pick !== MOVE) { log(`official tabs: ${tabs.length} left where they are`); return { asked: true, moved: 0, missed: [] }; }
 
   /* A tab no conversation could be found for stays where it is. */
-  const movable = tabs;
-  const missed = unmatched.slice();
-  try { await vscode.window.tabGroups.close(movable.map((t) => t.tab), true); } catch (e) { log(`official tabs: closing them failed: ${(e && e.message) || e}`); }
-  /* A Claude Code tab's process ends when its panel closes; the conversation opens here once it has. */
-  const pids = procs.filter((p) => movable.some((t) => t.session === p.sessionId)).map((p) => p.pid);
-  for (let waited = 0; waited < GONE_WAIT_MS && pids.some((p) => alive(p)); waited += 500) await wait(500);
-  /* One a closed tab left running (an older Claude Code Plus kept them on) is ended, as closing the tab would. */
-  const still = pids.filter((p) => alive(p));
-  if (still.length) {
-    log(`official tabs: ending the Claude Code processes the closed tabs left running: ${still.join(', ')}`);
-    for (const p of still) { try { end(p); } catch (_) { /* gone */ } }
-    for (let waited = 0; waited < GONE_WAIT_MS && still.some((p) => alive(p)); waited += 500) await wait(500);
-  }
-  let moved = 0;
-  for (const t of movable) {
-    try {
-      /* A tab of ours that already tried to open the conversation while it was held there starts again. */
-      const ours = chatTabs(t.session);
-      if (ours.length) await vscode.window.tabGroups.close(ours, true);
-      await open(t.session, t.viewColumn);
-      moved++;
-    } catch (e) { missed.push(t.label); log(`official tabs: opening ${t.session} failed: ${(e && e.message) || e}`); }
-  }
+  const got = await moveTabs(tabs, procs, { vscode, alive, end, chatTabs, open, wait, log });
+  const moved = got.moved;
+  const missed = [...unmatched, ...got.missed];
   log(`official tabs: moved ${moved} of ${tabs.length}${missed.length ? `; not moved: ${missed.join(', ')}` : ''}`);
   if (missed.length) {
     noticeTime.info(vscode, `${plural(missed.length, 'tab')} stayed where ${missed.length === 1 ? 'it was' : 'they were'}, since Agent Tower could not tell which conversation ${missed.length === 1 ? 'it holds' : 'they hold'}: ${missed.join(', ')}. Close ${missed.length === 1 ? 'it' : 'them'} there and open the conversation from Agent Tower's list.`);
@@ -154,4 +216,4 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
   return { asked: true, moved, missed };
 }
 
-module.exports = { offer, officialTabs, matchClaude, threadOf, ASKED, CLAUDE_VIEW, CODEX_EDITOR };
+module.exports = { offer, officialTabs, matchClaude, threadOf, tabOf, bringForward, moveText, moveOne, moveTabs, MOVE, ASKED, CLAUDE_VIEW, CODEX_EDITOR };

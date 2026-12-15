@@ -109,6 +109,9 @@ function sessionOf(raw) {
     kind: ELSEWHERE_KINDS.includes(sources.get(e, 'kind')) ? sources.get(e, 'kind') : 'other',
     label: str(sources.get(e, 'label'), 80) || 'another program',
     detail: lines(sources.get(e, 'detail'), 6, 200), running: sources.get(e, 'running') === true,
+    ...(['claude', 'codex'].includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
+    ...(sources.get(e, 'thisWindow') === true ? { thisWindow: true } : {}),
+    ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
   }));
   const badges = (Array.isArray(g('badges')) ? g('badges') : []).slice(0, 20)
     .map((b) => ({ text: str(sources.get(b, 'text'), 40), tooltip: str(sources.get(b, 'tooltip'), 300), dim: sources.get(b, 'dim') === true }))
@@ -876,8 +879,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tell(`"${r.title || r.sessionId}" is open in ${vs.label}, which did not answer. Close it there, or reload that window, to open it here.`);
       return { outcome: 'elsewhere', reason: `it is open in ${vs.label}, which did not answer` };
     }
-    const out = r.elsewhere.find((x) => x.kind !== 'vscode');
+    const out = r.elsewhere.find((x) => x.thisWindow === true) || r.elsewhere.find((x) => x.kind !== 'vscode');
     if (out) {
+      /* Another program's tab in this window holds it, as Claude Code's panel (`thisWindow`): the source brings that tab
+         to the front, with its own offer to move the conversation. */
+      if (out.thisWindow === true && !quiet && (await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false)) === true) {
+        return { outcome: 'here', reason: '' };
+      }
       if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${out.label}. Close it there first, so that two programs do not write the same conversation.`);
       return { outcome: 'elsewhere', reason: `it is open in ${out.label}; close it there first, so that two programs do not write the same conversation` };
     }
