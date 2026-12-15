@@ -61,7 +61,8 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A message you send while a Claude Code turn runs waits above the message box, marked Queued. Hover over it for **Remove from queue**, **Edit**, which puts its words back in the message box, and on the last one **Send now** (**Send all now** for more than one), which has Claude stop what it is doing and start on it.
 - The history button under the message box, or `/history`, opens the list of your conversations above the message box, with the ones running and the ones waiting for you marked.
 - `/instructions` opens the folder's `AGENTS.md`, made empty if there is none; in a Claude Code conversation it opens the Memory dialog at its `CLAUDE.md` files. `/extension-settings` opens Agent Tower's settings, and `/docs` this help. `/copy` copies the latest reply, `/copy 2` the one before it. `/export` saves the conversation as Markdown, to the file you name after it or one you pick.
-- Click an image in a reply that is shown smaller than its size to see it larger. Esc or a click closes it.
+- Click any image shown in a reply, even one already at full size, to open it over the chat page as large as the panel allows, with its alt text underneath. Use **Download image** to save it to a file you choose, or use **Zoom out** and **Zoom in** to change the zoom percentage shown between them; press 0 to fit the image to the panel again.
+- If the reply has several images, use **Previous image** and **Next image** or the Left and Right arrow keys to move between them; press Esc or click anywhere except on a button to close the view.
 - A very long Claude Code transcript opens with its latest turns. **Load earlier messages** at the top reads the turns before them.
 - The subagent filter under the message box shows all rows, only the main agent's (**Main**), or one subagent's.
 - Hover over or focus the context ring under the message box to see how much of the context window is in use and how much is left before the agent compacts on its own. **Compact now** compacts the conversation when its agent has a compact command.
@@ -69,6 +70,30 @@ The view remembers its conversation for the workspace and reopens it when you sh
 - A Claude Code conversation's Agent map has a section for each kind of work it left: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. A `claude --bg` session stays after it ends; click its card for what it waits for, its result, its task, and the `claude attach` and `claude logs` commands. A background subagent that handed back its report stays too; click its card to read the report.
 - When `claude --bg` or `claude -p` stops because Claude Code hasn't trusted the folder, a notification offers **Trust Folder**. Trusting it records the answer in Claude Code's `.claude.json`, as answering Claude Code's own question does, and tells the conversation it can start the command again.
 - Right-click a web link in a reply and choose **Open in Integrated Browser** to open it in VS Code's integrated browser (or its Simple Browser if your version has no integrated browser). For a file link, choose **Reveal in Explorer View** to show the file in the Explorer, or use **Copy Link** on either kind of link to copy it. To quote words from a reply, select them, right-click the selection, and choose **Quote Reply Text** to put them in the message box with `> ` before each line. Right-click elsewhere on the page and choose **Add to Group...** to add an unarchived conversation to a group in the Conversations sidebar: pick an existing group or choose **New Group...** and type a name.
+- On a Claude Code or OpenCode page, each thinking row reads "Thinking…" while the model thinks, then shows how long it took, for example "Thought for 12s"; if you reopen the conversation from its record, the row reads "Thought". Click a row to read the reasoning. When focus is outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
+- If a tool call's **IN** or **OUT** box cuts off text at the bottom, contains a line wider than the box, or folds long command output, click the box to open the full text in a read-only editor tab. The editor wraps lines when you open a single line or a command.
+- If a turn ends in an error, you see **Copy error**, **Try again** and **Show Logs** under the error. Use **Try again** to resend the turn's message when the conversation is idle.
+- In a Claude Code conversation, `/model` opens the model list and `/effort` opens the same list with the effort options underneath. If you add words after either command, the page sends it to Claude Code. Use `/context` to open the context usage box under the context ring; the box tells you while it's reading what fills the context window and shows the reason if it fails.
+- Use `/focus` to toggle Focus view, or `/focus on` and `/focus off` to set it. These commands work whether or not `agentTower.chat.focusViewButton` shows the button under the message box.
+- Select words in a reply to see a small bar beside them. Click **Quote** to put the selection in the message box with `> ` before each line. In a Claude Code conversation, the bar also has **Side question**.
+- In a Claude Code conversation, use `/btw <question>`, click **Side question** on the selection bar, or choose **Ask Side Question About Reply Text** from the right-click menu to open the Side question box above the message box. Claude answers there beside the conversation without interrupting a running turn; you can ask one question at a time, and a new question replaces one that's waiting. Answers already in the box go with your next question unless you empty the box with its clear button.
+- After Claude replies in a Claude Code conversation, the empty message box can show the message Claude Code expects you to send next. Press Tab to put the suggestion in the box. Claude Code makes suggestions only while the tab is visible and `agentTower.chat.promptSuggestions` is on.
+
+## Images in replies
+
+You can see a local PNG, JPEG, GIF, WebP or SVG image in a reply if it uses an absolute path or a `file://` URL. A relative path doesn't identify which folder the reply means, so the page can't resolve it. The limit per image is 8 MB in OpenCode and Claude Code conversations and 32 MB in Codex conversations.
+
+Over Remote-SSH, Agent Tower reads the file on the remote machine where the agent wrote it. If it can't read the file, you see the reason and the path in place of the image, or a grey block in a Codex conversation.
+
+The page doesn't load images from `http` or `https` addresses. You see a link with the image's alt text, or its address if it has no alt text. Hover over the link to see "Web images are not loaded here. Click to open in the browser." Click it to open the address in your browser.
+
+The work plan plugin tells the agent to save images it wants to show you in the conversation's own folder:
+
+- OpenCode: `~/.agent-tower-chat/scratch/<session id>/`
+- Claude Code: `~/.claude/scratch/<project folder>/<session id>/`, where `<project folder>` is the folder under `~/.claude/projects/` that holds the conversation's transcript
+- Codex: `$CODEX_HOME/scratch/<folder>/<session id>/`, where `<folder>` is the conversation's folder with each character other than a letter or digit replaced by `-`
+
+The plugin sends the note once per conversation and again after context compaction. `agentTower.chat.replyImages` is on by default. If you turn it off, you see each reply image's alt text and path instead of the image, and the plugin stops telling the agent where to save images. Images you send yourself still appear.
 
 ## Conversations in the background
 
@@ -88,7 +113,11 @@ If the process stops unexpectedly, the next window that needs it starts another.
 
 Without Node.js 20 or later on `PATH`, the process uses VS Code's executable. On Windows, stop it with the command before updating VS Code.
 
-If you turn the setting off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn. For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation.
+### With the setting off
+
+If you turn `agentTower.chat.runInBackground` off, select **Reload Window** in the notification to apply the change. The three agents' conversations then run in the VS Code window, and closing or reloading the window stops a running OpenCode or Codex turn.
+
+For Claude Code, closing or reloading the window closes the input that Agent Tower sends to `claude`, so `claude` finishes its turn and exits; when you reopen the conversation, the reply is there, or if the turn is still in progress, the tab waits for `claude` to exit before continuing the conversation. For all three agents, if you close a conversation's chat tab or close the conversation in the sidebar view, you stop its running turn.
 
 ## What a Claude Code conversation shows
 

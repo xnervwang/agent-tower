@@ -47,8 +47,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const table = section ? section[1].split('\n').filter((l) => l.startsWith('|')).join('\n') : '';
     eq(!!table && tm.MODES.every((m) => table.includes(`| ${m.label} |`)), true,
       'the token chapter has a table of what each feature adds, with a column for each of the four modes');
-    /* Skill search follows Agent Tower's own setting in every mode but Interface, so its row names that setting instead. */
-    const named = [...table.matchAll(/`(agentTower\.chat(?:\.\w+)+)`/g)].map((m) => m[1]);
+    /* Skill search follows Agent Tower's own setting in every mode but Interface, so its row names that setting instead;
+       so does the image note, which agentTower.chat.replyImages turns off in those modes. */
+    const named = [...table.matchAll(/`(agentTower\.chat(?:\.\w+)+)`/g)].map((m) => m[1]).filter((k) => k !== 'agentTower.chat.replyImages');
     eq(named.sort(), tm.SWITCHES.map((sw) => sw.key).sort(), 'whose Custom column names each setting for each feature, once');
     const skillRow = table.split('\n').find((l) => l.startsWith('| [Skill search](skill-search.md) |')) || '';
     eq(skillRow.split('|').slice(-5, -1).map((c) => c.trim()), ['Off', '`agentTower.skillSearch`', '`agentTower.skillSearch`', '`agentTower.skillSearch`'],

@@ -61,7 +61,7 @@ Choose `Add to Group` from a row's menu and pick the group, or drag rows onto a 
 
 To start a conversation in a group, right-click its header, choose `New Conversation in This Group` and pick an agent.
 
-The group header's menu also includes `Rename Group`, `Move Up` and `Move Down`. Choosing `Delete Group` removes the group without confirmation and moves its conversations to **Ungrouped**.
+The group header's menu also includes `Rename Group`, `Move Up` and `Move Down`. Use `Archive Conversations` in the group header's menu to archive the group's conversations shown in the list; while you search, the item reads `Archive Matching Conversations` and archives the group's conversations that match your search. Choosing `Delete Group` removes the group without confirmation and moves its conversations to **Ungrouped**.
 
 ## The row menu
 
