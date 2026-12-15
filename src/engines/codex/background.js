@@ -4,58 +4,71 @@
 
 'use strict';
 /*
- * What a Codex conversation open in this window started that has left Codex and still runs. Codex sets
- * CODEX_THREAD_ID to the thread's id in the environment of every command it runs; whatever such a command starts
- * inherits it, and /proc/<pid>/environ keeps the environment a process started with. So on Linux a process outside
- * every codex and claude process that carries an open conversation's id is that conversation's work. The kinds:
+ * What a Codex conversation started that has left Codex and still runs. Codex sets CODEX_THREAD_ID to the thread's id
+ * in the environment of every command it runs; whatever such a command starts inherits it, and /proc/<pid>/environ
+ * keeps the environment a process started with. So on Linux a process that carries a conversation's id is that
+ * conversation's work. The kinds, by where the process sits:
  *
- *   detached   a shell or `timeout` by argv[0] (`nohup … &` from a shell that has since exited, a script), or the
- *              leader of a session of its own (`setsid <program>`). Only the top of each tree is listed. A leader
- *              with a word after its program's name that starts with `__`, the form tools' helper modes take
- *              (`<tool> __otel-server`), is the tool's helper, not the conversation's work.
- *   codexExec  a `codex exec`.
+ *   command       a child of a codex process: a command Codex still runs for the thread, in this window's app-server
+ *                 or another process's. Codex kills these when its app-server exits.
+ *   detached      outside every codex and claude process, and either a shell or `timeout` by argv[0] (`nohup … &` from a
+ *                 shell that has since exited, a script) or the leader of a session of its own (`setsid <program>`).
+ *                 Only the top of each tree is listed. A leader that is not a shell is the conversation's only when one
+ *                 of its commands named the program (src/engines/codex/detached-owner.js); the others are `foreign`.
+ *   codexExec     a `codex exec` outside every codex and claude process.
+ *   claudeWorker  a `claude -p` whose Claude Code record says it is not idle (src/engines/codex/claude-left.js).
+ *   claudeBg      a `claude --bg` session whose record says it is busy, launched by one of the conversation's commands,
+ *                 as its rollout shows (claude-left.js launches()).
  *
- * A command Codex itself still runs after its turn is a child of the app-server, and the conversation has it from
- * Codex (backgroundWork() in src/engines/codex/conversation.js), so it is not listed here. Codex does not say which
- * process runs such a command (thread/backgroundTerminals/list gives no osPid), so commandProcesses() finds the
- * processes under this window's app-servers that Codex started for a conversation, for the conversation to name each
- * command's process.
+ * A command Codex itself still runs after its turn is a child of this window's app-server, and the conversation has it
+ * from Codex (backgroundWork() in src/engines/codex/conversation.js). Codex does not say which process runs such a
+ * command (thread/backgroundTerminals/list gives no osPid), so commandProcesses() finds the processes under this
+ * window's app-servers that Codex started for a conversation, for the conversation to name each command's process.
  *
- * /proc is read when a turn that ran a command ends, when the page asks (detached()), every RECHECK_MS while some
- * open conversation has detached work, and when the session list is read and the last reading is older than ROW_MS.
- * A reading covers every conversation on the machine, and the windows share it: each writes the one it made to
- * <storage folder>/left-running/<machine>/reading.json (machines that share a home folder share the storage folder,
- * and a pid means something only on its own machine), and a window that would read /proc takes that file instead while
- * it is younger than SHARE_MS, unless it needs the processes as they are now (a turn that ran a command ended, a
- * stop). One reading serves every open conversation for KEEP_MS, and each process's environment is read once while it
+ * /proc is read every LEFT_EVERY_MS, when a turn that ran a command ends, when the page asks (detached()), and when the
+ * session list is read and the last reading is older than ROW_MS. A reading covers every conversation on the machine,
+ * and the windows share it: each writes the one it made to <storage folder>/left-running/<machine>/reading.json
+ * (machines that share a home folder share the storage folder, and a pid means something only on its own machine),
+ * and a window that would read /proc takes that file instead while it is younger than SHARE_MS, or IDLE_SHARE_MS while
+ * the window is not focused (ctx.focused()), the last reading could read /proc and no open conversation has written for
+ * QUIET_MS, unless it needs the processes as they are now (a turn that ran a command ended, a stop). The reading also
+ * keeps /proc/locks while Codex's lock folder holds a lock file, for the session list's places (elsewhere.js), and the
+ * verdicts on whose work each detached leader is, so a verdict holds while the program runs, whichever window reads
+ * next. One reading serves every open conversation for KEEP_MS, and each process's environment is read once while it
  * keeps its start time and name. A reading goes through every process on the machine, tens of milliseconds where
  * thousands run, so it runs in a worker thread (this file, started with WORKER_MARK), and in the extension host only
- * where no worker can start. A process whose environment cannot be read (another user's) is skipped. Other systems
- * have no such list.
+ * where no worker can start. A process whose environment cannot be read (another user's) is skipped. Other systems have
+ * no such list.
  *
  * When a reading no longer finds a detached command that an earlier one listed, and notices are on
- * (ctx.codexSettings().detachedEndNotices, which the token mode decides), the conversation is told with a turn of its
- * own (sendNotice()) once it is idle, at most once every BATCH_MS; ends that come meanwhile wait for the next. This
- * extension did not start the process, so its exit code cannot be known.
+ * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
+ * (src/engines/codex/left-ends.js), open here or not, and the conversation is told with a turn of its own
+ * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the next.
+ * This extension did not start the process, so its exit code cannot be known. A `claude --bg` session a conversation
+ * launched is told the same way when it finishes, fails, is stopped, dies or waits for an answer, unless the
+ * conversation stopped it itself (claude-left.js signature(), stoppedBy()); the states last seen are kept in the same
+ * folder, so that every window tells a change once.
  *
  * A conversation's sub-agents, at any depth (src/engines/codex/subagent-work.js kinOf), are its own as well: what a
  * reading finds of theirs is listed with its own, each with the sub-agent's `threadId`, and stopped as its own; the end
  * of one is no notice to this conversation, since the command was the sub-agent's.
  *
- * A listed row of a conversation open here gets `hover`, a line for each thing it left running: what it is
- * (HOVER_WORDS), then the command or the sub-agent's name: the commands Codex still runs after their turn, the
- * ones that left Codex, the `codex exec`s and the sub-agents still running, at most HOVER_MAX lines. A row of a
- * conversation not open here gets, from the last reading, the lines of what left Codex and its `codex exec`s, and
- * `leftRunning`, { detached, codexExec }, how many of each still run.
+ * A listed row gets `hover`, one line for each kind of thing its conversation left running (HOVER_WORDS, in KINDS
+ * order), and a row of a conversation not open here, from the last reading, also `leftRunning`, { detached, codexExec,
+ * workers, sessions, commands }, how many of each still run (commands: those another Codex process still runs for it).
  *
- * stopDetached() signals one of them and the processes under it that carry the conversation's id: SIGTERM, and SIGKILL
- * to any still there GRACE_MS later. Its start time must still be the one the reading found, so a pid the system has
- * since given to another process is left alone, and this extension host and the app-servers are never signalled.
+ * stopDetached() signals one of them: SIGTERM to its whole process group when it leads one (a command started with
+ * setsid), else to the process alone; a `claude --bg` session is stopped with
+ * `claude stop <job>`, run with the session's own program, and counts as stopped once it answers `stopped <job>` or
+ * `removed <job>`. Its start time must still be the one the reading found, so a pid the system has since given to
+ * another process is left alone, and this extension host, its parents and the app-servers are never signalled.
  */
 const fs = require('fs');
 const path = require('path');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
-const { NOTICE_HEAD } = require('./conversation');
+const owner = require('./detached-owner');
+const claude = require('./claude-left');
+const { createEnds } = require('./left-ends');
 
 const WORKER_MARK = 'agent-tower-codex-left-running';
 
@@ -69,32 +82,43 @@ const CMD_MAX = 1000;
 /* /proc's clock ticks per second (USER_HZ), the unit of a stat file's start time. */
 const TICKS = 100;
 const KEEP_MS = 2000;
-const RECHECK_MS = 12000;
-/* How long another window's reading stands for this one's, and how old the reading the session list's rows take may
-   be before /proc is read again for them. */
-const SHARE_MS = 10000;
+/* How often /proc is read. */
+const LEFT_EVERY_MS = 10000;
+/* How long another window's reading stands for this one's; while this window is not focused and nothing is written,
+   IDLE_SHARE_MS, so the fifth timer after a reading finds it under a minute old and the sixth renews it; and how old the
+   reading the session list's rows take may be before /proc is read again for them. */
+const SHARE_MS = 9000;
+const IDLE_SHARE_MS = 57000;
+const QUIET_MS = 60000;
 const ROW_MS = 60000;
 const SHARE_DIR = 'left-running';
+/* The shared file's format: 2 added the commands, the Claude Code work, the verdicts and the lock list. */
+const SHARE_FORMAT = 2;
 /* A reading's file is read again at most this often for the rows of one listing. */
 const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
-const GRACE_MS = 3000;
 const POLL_MS = 100;
 /* The reading and the check before a stop compute a start time the same way; the slack covers only rounding. */
 const START_SLACK_MS = 1000;
 const MAX_TREE = 200;
-/* What a row's hover says of each thing its conversation left running, before its command or name. */
+/* The rollouts read for launches and verdicts: the open conversations' and those of the listed rows written lately. */
+const ROLLOUTS_MAX = 100;
+const ROLLOUT_RECENT_MS = 2 * 24 * 3600e3;
+/* The kinds in the order a row's hover lists them, and what it says of each, one line each. */
+const KINDS = Object.freeze(['subagent', 'command', 'detached', 'codexExec', 'claudeWorker', 'claudeBg']);
 const HOVER_WORDS = Object.freeze({
   subagent: 'A sub-agent is still running',
   command: 'A background command is still running',
   detached: 'A command it detached is still running',
   codexExec: 'A codex exec it started is still running',
+  claudeWorker: 'A claude -p worker it started is still running',
+  claudeBg: 'A claude --bg session it started is still busy',
 });
-/* The protocol's limits for a row's hover (docs/protocol.md Session.hover). */
-const HOVER_MAX = 6;
-const HOVER_LINE_MAX = 200;
+const LOCK_DIR = 'thread-writer-locks';
 
 const readText = (file) => { try { return fs.readFileSync(file, 'latin1'); } catch (_) { return null; } };
+const NO_WORK = () => ({ detached: [], codexExec: [], commands: [], workers: [], sessions: [] });
+const keyOf = (thread, e) => `${thread}.${e.pid}.${e.start}`;
 
 /* A stat file read with one read call into a shared buffer: readFileSync needs a second call to find the end of a file
    that /proc reports as empty, and a reading opens every process's. One that fills the buffer is read again whole. */
@@ -109,14 +133,14 @@ function readStat(file) {
   return n < STAT_BUF.length ? STAT_BUF.toString('latin1', 0, n) : readText(file);
 }
 
-/* { comm, state, ppid, sid, start } from /proc/<pid>/stat, `start` in clock ticks after boot, or null. */
+/* { comm, state, ppid, pgrp, sid, start } from /proc/<pid>/stat, `start` in clock ticks after boot, or null. */
 function statOf(proc, pid) {
   const s = readStat(path.join(proc, String(pid), 'stat'));
   if (!s) return null;
   const open = s.indexOf('('), close = s.lastIndexOf(')');
   if (open < 0 || close < open) return null;
   const rest = s.slice(close + 2).split(' ');
-  return { comm: s.slice(open + 1, close), state: rest[0] || '', ppid: Number(rest[1]) || 0, sid: Number(rest[3]) || 0, start: rest[19] || '' };
+  return { comm: s.slice(open + 1, close), state: rest[0] || '', ppid: Number(rest[1]) || 0, pgrp: Number(rest[2]) || 0, sid: Number(rest[3]) || 0, start: rest[19] || '' };
 }
 
 function bootMs(proc) {
@@ -150,18 +174,33 @@ function isCodexExec(argv) {
   return false;
 }
 
+/* Whether one of `dirs` holds a lock file. */
+const anyLock = (dirs) => (dirs || []).some((d) => { try { return fs.readdirSync(d).some((n) => n.endsWith('.lock')); } catch (_) { return false; } });
+
 /*
  * One reading of `proc` for the conversations whose ids (lower case) are in `want`, or for every conversation when
- * `want` is null: a Map from each id that has any
- * to { detached, codexExec }, each a list of { pid, start, startedAt, command }, oldest first, at most MAX_LISTED.
- * `environs` maps a pid to { start, comm, id } from earlier readings. Returns null when /proc cannot be read.
+ * `want` is null: { found, foreign, checked, launched, live, locks }, or null when /proc cannot be read.
+ *   found     Map from each id that has any to { detached, codexExec, commands, workers, sessions }, each a list of
+ *             { pid, start, startedAt, command } oldest first, at most MAX_LISTED; a worker also has name, sessionId and
+ *             state, a session job, name, sessionId and state
+ *   foreign   the detached leaders that are not their conversation's work, each with its `threadId`
+ *   checked   the verdicts on whose work each detached leader is, by `<thread>.<pid>.<start>`
+ *   launched  [[thread id, [job id]]], the `claude --bg` sessions each rollout of `rollouts` launched
+ *   live      the job ids of the `claude --bg` sessions whose process is alive
+ *   locks     /proc/locks, or null when no folder of `lockDirs` holds a lock file
+ * `environs` maps a pid to { start, comm, id } from earlier readings; `rollouts` is { [thread id]: rollout path };
+ * `checked` the verdicts of the last reading; `sessionsDir` and `jobsDir` Claude Code's folders of process records and
+ * job states; `cache` keeps how far each rollout has been read for launches.
  */
-function scanThreads({ proc = '/proc', want, environs = null }) {
+function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = {}, checked = {}, sessionsDir = '', jobsDir = '', cache = null, lockDirs = [] } = {}) {
   let names;
   try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return null; }
   const all = new Map();
   for (const n of names) { const st = statOf(proc, n); if (st) all.set(Number(n), st); }
   const comm = (pid) => (all.get(pid) || {}).comm;
+  const records = sessionsDir ? claude.readRecords(sessionsDir, all) : [];
+  const recordPids = new Set(records.map((r) => r.pid));
+  const isAgent = (pid) => recordPids.has(pid) || AGENTS.has(comm(pid));
   const memo = new Map();
   /* Whether a codex or claude process is among the ancestors of `pid`, not counting itself. */
   const under = (pid) => {
@@ -170,7 +209,7 @@ function scanThreads({ proc = '/proc', want, environs = null }) {
     for (let p = (all.get(pid) || {}).ppid, hops = 0; p > 1 && hops < MAX_DEPTH; hops++) {
       if (memo.has(p)) { found = memo.get(p); break; }
       trail.push(p);
-      if (AGENTS.has(comm(p))) { found = true; break; }
+      if (isAgent(p)) { found = true; break; }
       const info = all.get(p);
       if (!info) break;
       p = info.ppid;
@@ -180,32 +219,42 @@ function scanThreads({ proc = '/proc', want, environs = null }) {
   };
   const threadOf = (pid) => {
     const st = all.get(pid);
-    const kept = environs && st ? environs.get(pid) : null;
+    if (!st) return '';
+    const kept = environs ? environs.get(pid) : null;
     if (kept && kept.start === st.start && kept.comm === st.comm) return kept.id;
     const id = envValue(readText(path.join(proc, String(pid), 'environ')), THREAD_KEY).toLowerCase();
-    if (environs && st) environs.set(pid, { start: st.start, comm: st.comm, id });
+    if (environs) environs.set(pid, { start: st.start, comm: st.comm, id });
     return id;
   };
   const boot = bootMs(proc);
   const counted = new Map();
+  const leaders = new Set();
   const execs = [];
+  const commands = [];
   for (const [pid, st] of all) {
-    if (st.state === 'Z' || st.state === 'X' || comm(st.ppid) === 'codex' || under(pid)) continue;
-    const agent = AGENTS.has(st.comm);
-    if (agent && st.comm !== 'codex') continue;
+    if (st.state === 'Z' || st.state === 'X') continue;
+    const self = isAgent(pid);
+    let kind = '';
+    if (comm(st.ppid) === 'codex' && !self) kind = 'command';
+    else if (!under(pid)) kind = self ? (st.comm === 'codex' ? 'codexExec' : '') : 'detached';
+    if (!kind) continue;
     const id = threadOf(pid);
     if (!THREAD_ID.test(id) || (want && !want.has(id))) continue;
+    /* A process whose codex parent carries the same id got it from that codex, a `codex exec`: its own command. */
+    if (kind === 'command') { if (threadOf(st.ppid) !== id) commands.push([pid, id, argvOf(proc, pid)]); continue; }
     const argv = argvOf(proc, pid);
-    if (agent) { if (isCodexExec(argv)) execs.push([pid, id, argv]); continue; }
-    if (!STARTERS.has(path.basename(argv[0] || ''))) {
-      if (st.sid !== pid || argv.slice(1).some((a) => a.startsWith('__'))) continue;
-    }
+    if (kind === 'codexExec') { if (isCodexExec(argv)) execs.push([pid, id, argv]); continue; }
+    const leader = !STARTERS.has(path.basename(argv[0] || ''));
+    if (leader && st.sid !== pid) continue;
     counted.set(pid, { id, argv });
+    if (leader) leaders.add(pid);
   }
   if (environs) for (const [pid, kept] of environs) { const st = all.get(pid); if (!st || st.start !== kept.start || st.comm !== kept.comm) environs.delete(pid); }
   const entry = (pid, argv) => ({ pid, start: all.get(pid).start, startedAt: startMsOf(all.get(pid), boot), command: argv.join(' ').slice(0, CMD_MAX) });
-  const out = new Map();
-  const bucket = (id) => { if (!out.has(id)) out.set(id, { detached: [], codexExec: [] }); return out.get(id); };
+  const found = new Map();
+  const bucket = (id) => { if (!found.has(id)) found.set(id, NO_WORK()); return found.get(id); };
+  const foreign = [];
+  const verdicts = {};
   for (const [pid, { id, argv }] of counted) {
     let top = true;
     for (let q = (all.get(pid) || {}).ppid, hops = 0; q > 1 && hops < MAX_DEPTH; hops++) {
@@ -214,15 +263,55 @@ function scanThreads({ proc = '/proc', want, environs = null }) {
       if (!info) break;
       q = info.ppid;
     }
-    if (top) bucket(id).detached.push(entry(pid, argv));
+    if (!top) continue;
+    const e = entry(pid, argv);
+    if (leaders.has(pid)) {
+      const key = keyOf(id, e);
+      let v = typeof checked[key] === 'boolean' ? checked[key] : null;
+      if (v === null) {
+        const file = Object.prototype.hasOwnProperty.call(rollouts, id) ? rollouts[id] : null;
+        v = owner.owns(e, file === null ? null : (/\.(zst|gz)$/i.test(String(file)) ? '' : file));
+      }
+      if (typeof v === 'boolean') verdicts[key] = v;
+      if (v === false) { foreign.push({ ...e, threadId: id }); continue; }
+    }
+    bucket(id).detached.push(e);
   }
   for (const [pid, id, argv] of execs) bucket(id).codexExec.push(entry(pid, argv));
-  const order = (a, b) => a.startedAt - b.startedAt || a.pid - b.pid;
-  for (const b of out.values()) {
-    b.detached = b.detached.sort(order).slice(0, MAX_LISTED);
-    b.codexExec = b.codexExec.sort(order).slice(0, MAX_LISTED);
+  for (const [pid, id, argv] of commands) bucket(id).commands.push(entry(pid, argv));
+  for (const r of records) {
+    if (!claude.isWorker(r)) continue;
+    const id = threadOf(r.pid);
+    if (!THREAD_ID.test(id) || (want && !want.has(id))) continue;
+    bucket(id).workers.push({ ...entry(r.pid, argvOf(proc, r.pid)), name: r.name, sessionId: r.sessionId, state: r.status });
   }
-  return out;
+  /* Each rollout is read for launches only while Claude Code keeps a job, so a machine that runs no claude --bg session
+     reads none. */
+  const jobs = jobsDir ? new Set(claude.jobIds(jobsDir)) : new Set();
+  const launched = [];
+  if (jobs.size && cache) {
+    for (const [id, file] of Object.entries(rollouts || {})) {
+      if (!THREAD_ID.test(id) || !file) continue;
+      const mine = [...claude.launches(file, cache)].filter((j) => jobs.has(j));
+      if (mine.length) launched.push([id.toLowerCase(), mine]);
+    }
+    const keep = new Set(Object.values(rollouts || {}));
+    for (const f of [...cache.keys()]) if (!keep.has(f)) cache.delete(f);
+  }
+  const busy = new Map(records.filter(claude.isBusyBg).map((r) => [r.jobId, r]));
+  for (const [id, mine] of launched) {
+    if (want && !want.has(id)) continue;
+    for (const j of mine) {
+      const r = busy.get(j);
+      if (!r) continue;
+      const st = all.get(r.pid);
+      bucket(id).sessions.push({ pid: r.pid, start: st ? st.start : '', startedAt: startMsOf(st, boot) || r.startedAt, command: '', job: j, name: r.name, sessionId: r.sessionId, state: r.status });
+    }
+  }
+  const order = (a, b) => a.startedAt - b.startedAt || a.pid - b.pid;
+  for (const b of found.values()) for (const k of Object.keys(b)) b[k] = b[k].sort(order).slice(0, MAX_LISTED);
+  const locks = anyLock(lockDirs) ? readText(path.join(proc, 'locks')) : null;
+  return { found, foreign, checked: verdicts, launched, live: claude.liveJobs(records), locks };
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -237,52 +326,38 @@ function span(ms) {
   return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
+/* The words a notice starts with (src/engines/codex/conversation.js NOTICE_HEAD), read when the first notice is made:
+   the worker thread never makes one. */
+const noticeHead = () => require('./conversation').NOTICE_HEAD;
+
 /* The notice for `ends`, [{ pid, startedAt, endedAt, command }]: what it is, then a line for each command. */
 function noticeText(ends) {
   const one = ends.length === 1;
   const head = one
-    ? `${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`
-    : `${NOTICE_HEAD} ${ends.length} commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the results.`;
+    ? `${noticeHead()} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`
+    : `${noticeHead()} ${ends.length} commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the results.`;
   const lines = ends.map((e) => `- ${String(e.command || '').slice(0, 300)} (pid ${e.pid}, started ${e.startedAt ? utc(e.startedAt) : 'at an unknown time'}`
     + `${e.startedAt && e.endedAt ? `, ran for about ${span(e.endedAt - e.startedAt)}` : ''})`);
   return [head, ...lines].join('\n');
 }
 
 /*
- * The processes stopping `pid` signals: [{ pid, start }], `pid` first, then the processes under it that carry
- * `threadId`; [] when `pid` is not that conversation's process now. `startedAt` 0 skips the start time check.
+ * The process stopping `pid` signals, { pid, start, pgrp }, or null when `pid` is not that conversation's process now:
+ * it must carry `threadId`, have the start time `startedAt` (0 skips that check) and be none of `protect`, this process
+ * and its parents.
  */
-function ownedTree({ proc = '/proc', pid, threadId, startedAt = 0, protect = [] }) {
+function ownedProcess({ proc = '/proc', pid, threadId, startedAt = 0, protect = [] }) {
   const root = Math.floor(Number(pid));
   const id = String(threadId || '').toLowerCase();
-  if (!THREAD_ID.test(id) || !(root > 1)) return [];
-  const carries = (p) => envValue(readText(path.join(proc, String(p), 'environ')), THREAD_KEY).toLowerCase() === id;
+  if (!THREAD_ID.test(id) || !(root > 1)) return null;
   const guarded = new Set([process.pid, process.ppid, ...protect].map(Number).filter((p) => p > 0));
+  for (let p = process.ppid, hops = 0; p > 1 && hops < MAX_DEPTH; hops++) { guarded.add(p); const s = statOf(proc, p); p = s ? s.ppid : 0; }
   const st = statOf(proc, root);
-  if (!st || st.state === 'Z' || guarded.has(root) || !carries(root)) return [];
+  if (!st || st.state === 'Z' || guarded.has(root)) return null;
+  if (envValue(readText(path.join(proc, String(root), 'environ')), THREAD_KEY).toLowerCase() !== id) return null;
   const at = startMsOf(st, bootMs(proc));
-  if (Number(startedAt) > 0 && at && Math.abs(at - Number(startedAt)) > START_SLACK_MS) return [];
-  let names = [];
-  try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { names = []; }
-  const kids = new Map();
-  for (const n of names) {
-    const s = statOf(proc, n);
-    if (!s || s.state === 'Z') continue;
-    if (!kids.has(s.ppid)) kids.set(s.ppid, []);
-    kids.get(s.ppid).push({ pid: Number(n), start: s.start });
-  }
-  const out = [{ pid: root, start: st.start }];
-  const seen = new Set([root]);
-  const queue = [root];
-  while (queue.length && out.length < MAX_TREE) {
-    for (const k of kids.get(queue.shift()) || []) {
-      if (seen.has(k.pid) || guarded.has(k.pid)) continue;
-      seen.add(k.pid);
-      queue.push(k.pid);
-      if (carries(k.pid)) out.push(k);
-    }
-  }
-  return out;
+  if (Number(startedAt) > 0 && at && Math.abs(at - Number(startedAt)) > START_SLACK_MS) return null;
+  return { pid: root, start: st.start, pgrp: st.pgrp };
 }
 
 /*
@@ -332,25 +407,39 @@ function commandProcesses({ proc = '/proc', roots = [], threadId }) {
 
 const NOT_OURS = 'It has already ended, or it is no longer a process of this conversation.';
 
-/* Stops ownedTree()'s processes: { ok, signalled, killed, said }, `said` a sentence for the user when nothing was
-   stopped. `kill(pid, signal)` and `wait(ms)` are process.kill and a timer, which the checks replace. */
-async function stopProcess({ proc = '/proc', kill = (p, sig) => process.kill(p, sig), wait = (ms) => new Promise((r) => setTimeout(r, ms)), graceMs = GRACE_MS, ...rest }) {
-  const tree = ownedTree({ proc, ...rest });
-  if (!tree.length) return { ok: false, signalled: [], killed: [], said: NOT_OURS };
-  const there = (t) => { const s = statOf(proc, t.pid); return !!s && s.state !== 'Z' && s.start === t.start; };
-  const signalled = [];
-  for (const t of tree) {
-    try { kill(t.pid, 'SIGTERM'); signalled.push(t.pid); } catch (e) {
-      if (t === tree[0] && !(e && e.code === 'ESRCH')) return { ok: false, signalled, killed: [], said: `Process ${t.pid} could not be stopped: ${(e && e.message) || e}` };
+/* Stops ownedProcess()'s process: SIGTERM to its process group when it leads one and this process is not in it, else to
+   the process alone, and nothing more: { ok, signalled, killed, group, said }, `said` a sentence for the user when
+   nothing was stopped. `kill(pid, signal)` is process.kill, which the checks replace. */
+async function stopProcess({ proc = '/proc', kill = (p, sig) => process.kill(p, sig), ...rest }) {
+  const p = ownedProcess({ proc, ...rest });
+  if (!p) return { ok: false, signalled: [], killed: [], group: false, said: NOT_OURS };
+  const own = statOf(proc, process.pid);
+  if (p.pgrp === p.pid && !(own && own.pgrp === p.pid)) {
+    try { kill(-p.pid, 'SIGTERM'); return { ok: true, signalled: [p.pid], killed: [], group: true, said: '' }; } catch (e) {
+      if (e && e.code === 'ESRCH') return { ok: false, signalled: [], killed: [], group: true, said: NOT_OURS };
     }
   }
-  for (let waited = 0; waited < graceMs && tree.some(there); waited += POLL_MS) await wait(POLL_MS);
-  const killed = [];
-  for (const t of tree) {
-    if (!there(t)) continue;
-    try { kill(t.pid, 'SIGKILL'); killed.push(t.pid); } catch (_) { /* it ended meanwhile */ }
+  try { kill(p.pid, 'SIGTERM'); return { ok: true, signalled: [p.pid], killed: [], group: false, said: '' }; } catch (e) {
+    if (e && e.code === 'ESRCH') return { ok: false, signalled: [], killed: [], group: false, said: NOT_OURS };
+    return { ok: false, signalled: [], killed: [], group: false, said: `Process ${p.pid} could not be stopped: ${(e && e.message) || e}` };
   }
-  return { ok: true, signalled, killed, said: '' };
+}
+
+/* Stops `claude --bg` session `job`, whose process the reading found at `pid` with start `start`: `claude stop <job>`
+   run with that process's own program. Promise of { ok, said }. `run(file, args)` is claude-left.js runFile. */
+async function stopSession({ proc = '/proc', pid, start, job, run = claude.runFile }) {
+  if (!claude.JOB_ID.test(String(job || ''))) return { ok: false, said: 'This is not a claude --bg session.' };
+  const st = statOf(proc, pid);
+  if (!st || !start || String(st.start) !== String(start)) return { ok: false, said: NOT_OURS };
+  let file = '';
+  try { file = fs.readlinkSync(path.join(proc, String(pid), 'exe')); } catch (_) { file = ''; }
+  let onDisk = false;
+  try { onDisk = fs.statSync(file).isFile(); } catch (_) { onDisk = false; }
+  if (!claude.isClaude(file) || !onDisk) return { ok: false, said: `Claude Code's own program for it was not found; \`claude stop ${job}\` in a terminal stops it.` };
+  const r = await run(file, ['stop', job]);
+  if (claude.stopConfirmed(r, job)) return { ok: true, said: '' };
+  const said = String((r && (r.stderr || r.stdout)) || '').trim().split('\n')[0].slice(0, 200);
+  return { ok: false, said: `claude stop did not stop it: ${said || `it exited with ${r ? r.code : 'nothing'}`}` };
 }
 
 function supported(proc) {
@@ -359,22 +448,23 @@ function supported(proc) {
 
 const timeOf = (ms) => new Date(ms).toISOString().slice(11, 19);
 
-/* Readings of `proc` in a worker thread, or here where none can start: read(want) resolves with scanThreads()'s
+/* Readings of `proc` in a worker thread, or here where none can start: read(opts) resolves with scanThreads()'s
    answer. */
 function createReader(proc, log) {
   const environs = new Map();
+  const cache = new Map();
   const waiting = new Map();
   let worker = null;
   let broken = false;
   let seq = 0;
-  const here = (want) => scanThreads({ proc, want, environs });
+  const here = (o) => scanThreads({ ...o, proc, environs, cache });
   const start = () => {
     try {
       worker = new Worker(__filename, { workerData: { mark: WORKER_MARK } });
       worker.unref();
       worker.on('message', (m) => {
         const w = waiting.get(m && m.seq);
-        if (w) { waiting.delete(m.seq); w(m.found ? new Map(m.found) : null); }
+        if (w) { waiting.delete(m.seq); w(m.reading ? { ...m.reading, found: new Map(m.reading.found) } : null); }
       });
       const fail = (e) => {
         if (e && e.message) log(`left running reader: ${e.message}`);
@@ -388,13 +478,13 @@ function createReader(proc, log) {
     } catch (e) { log(`left running reader: ${e.message}`); worker = null; broken = true; }
   };
   return {
-    read(want) {
+    read(o = {}) {
       if (!worker && !broken) start();
-      if (!worker) return Promise.resolve(here(want));
+      if (!worker) return Promise.resolve(here(o));
       return new Promise((resolve) => {
         const n = ++seq;
-        waiting.set(n, (found) => resolve(found === undefined ? here(want) : found));
-        worker.postMessage({ seq: n, proc, want: want ? [...want] : null });
+        waiting.set(n, (r) => resolve(r === undefined ? here(o) : r));
+        worker.postMessage({ seq: n, proc, ...o, want: o.want ? [...o.want] : null });
       });
     },
     dispose() {
@@ -409,8 +499,10 @@ function createReader(proc, log) {
 
 /*
  * ctx (src/engines/codex/index.js) may also give, for the checks: proc (the /proc folder), now(), timers
- * ({ setInterval, clearInterval }), kill(pid, signal) and wait(ms) for stopDetached(), leftRowMs (in place of
- * ROW_MS), and platform (in place of process.platform: without proc, /proc is read only on Linux).
+ * ({ setInterval, clearInterval }), kill(pid, signal) for stopDetached(), run(file, args) for `claude stop`, leftRowMs (in
+ * place of ROW_MS), platform (in place of process.platform: without proc, /proc is read only on Linux), claudeHome (in
+ * place of CLAUDE_CONFIG_DIR or ~/.claude), and focused(), whether a window of the extension is focused (focused when
+ * not given).
  */
 function create(api) {
   const ctx = api.ctx || {};
@@ -421,9 +513,9 @@ function create(api) {
   const stopTimer = timers.clearInterval || clearInterval;
   const can = ctx.proc ? true : (ctx.platform || process.platform) === 'linux' && supported(proc);
   const reader = createReader(proc, (line) => api.log(line));
-  /* Per conversation id: { found: { detached, codexExec }, family (the same of its sub-agents, each entry with
-     threadId), seen (key -> detached entry), ends (waiting for a notice), toldAt, key (of the last list told), ran (a
-     command ran in its running turn) }. */
+  const claudeHome = () => ctx.claudeHome || claude.claudeHomeOf(ctx.env || process.env);
+  /* Per open conversation id: { found, family (the same of its sub-agents, each entry with threadId), key (of the last
+     list told), ran (a command ran in its running turn) }. */
   const state = new Map();
   const listeners = new Set();
   /* The sub-agents each open conversation has running: id → Map(childId → title). */
@@ -434,15 +526,23 @@ function create(api) {
   let readingAgain = null;
   let timer = null;
   let disposed = false;
+  /* The newest reading taken in, by its time, and the detached commands it listed on the machine (key → entry), whose
+     ends are written down. */
+  let appliedAt = 0;
+  let appliedLast = null;
+  const seen = new Map();
+  /* When an open conversation last did anything, for the idle rate. */
+  let activeAt = now();
 
   const noticesOn = () => {
     try { return !!(typeof ctx.codexSettings === 'function' && (ctx.codexSettings() || {}).detachedEndNotices === true); } catch (_) { return false; }
   };
   const fire = (id) => { for (const fn of [...listeners]) { try { fn({ sessionId: id }); } catch (e) { api.log(`left running listener: ${e.message}`); } } };
   /* The key take() gives a reading that found nothing for a conversation, so that a first such reading is no change. */
-  const NOTHING_FOUND = JSON.stringify([[], [], [], []]);
+  const workKey = (found, family) => JSON.stringify([found, family].flatMap((b) => Object.keys(NO_WORK()).map((k) => (b[k] || []).map((e) => `${e.pid}:${e.start}`))));
+  const NOTHING_FOUND = workKey(NO_WORK(), NO_WORK());
   const stateOf = (id) => {
-    if (!state.has(id)) state.set(id, { found: { detached: [], codexExec: [] }, family: { detached: [], codexExec: [] }, seen: new Map(), ends: [], toldAt: 0, key: NOTHING_FOUND, ran: false });
+    if (!state.has(id)) state.set(id, { found: NO_WORK(), family: NO_WORK(), key: NOTHING_FOUND, ran: false });
     return state.get(id);
   };
   /* The sub-agents of open conversation `id`, in lower case (subagent-work.js). */
@@ -452,40 +552,78 @@ function create(api) {
   };
   /* What reading `r` found of the sub-agents of conversation `id`, each entry with its sub-agent's threadId. */
   const familyIn = (r, id) => {
-    const out = { detached: [], codexExec: [] };
+    const out = NO_WORK();
     for (const k of kinOf(id)) {
       const b = r.found.get(k);
       if (!b) continue;
-      for (const e of b.detached) out.detached.push({ ...e, threadId: k });
-      for (const e of b.codexExec) out.codexExec.push({ ...e, threadId: k });
+      for (const kind of Object.keys(out)) for (const e of b[kind] || []) out[kind].push({ ...e, threadId: k });
     }
     return out;
   };
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
   const convOf = (id) => { for (const [k, c] of api.open) if (String(k).toLowerCase() === id) return c; return null; };
 
+  /* ── the conversations' rollouts, for the verdicts and the claude --bg launches ── */
+  /* Rows listed lately: id → { path, at }; and the open conversations' asked of their app-server once. */
+  const rows = new Map();
+  const asked = new Map();
+  function rolloutOf(id) {
+    const conv = convOf(id);
+    const own = conv && typeof conv.rolloutPath === 'function' ? String(conv.rolloutPath() || '') : '';
+    if (own) return own;
+    if (asked.has(id) && asked.get(id)) return asked.get(id);
+    const row = rows.get(id);
+    if (row && row.path) return row.path;
+    if (conv && !asked.has(id) && conv._server && typeof conv._server.request === 'function' && typeof conv.hasThread === 'function' && conv.hasThread()) {
+      asked.set(id, '');
+      conv._server.request('thread/read', { threadId: conv.id, includeTurns: false })
+        .then((r) => { asked.set(id, String((r && r.thread && r.thread.path) || '')); }, () => {});
+    }
+    return '';
+  }
+  /* { [id]: rollout } for a reading: the open conversations' and their sub-agents', and the listed rows' written in the
+     last ROLLOUT_RECENT_MS, at most ROLLOUTS_MAX. */
+  function rollouts() {
+    const out = {};
+    const add = (id) => { if (Object.keys(out).length >= ROLLOUTS_MAX || out[id]) return; const f = rolloutOf(id); if (f) out[id] = f; };
+    for (const id of openIds()) { add(id); for (const k of kinOf(id)) add(k); }
+    for (const [id, row] of [...rows].sort((a, b) => b[1].at - a[1].at)) if (now() - row.at < ROLLOUT_RECENT_MS) add(id);
+    return out;
+  }
+  const lockDirs = () => {
+    if (typeof api.codexHomeOf !== 'function') return [];
+    const own = typeof api.ownServers === 'function' ? api.ownServers() : [];
+    return [...new Set(own.map((o) => api.codexHomeOf(o)).concat([api.codexHomeOf(null)]).filter(Boolean))].map((h) => path.join(h, LOCK_DIR));
+  };
+
   /* ── the reading the windows of this machine share ── */
   const shareDir = ctx.storageDir ? require('./holders').recordFolder(path.join(ctx.storageDir, SHARE_DIR)) : '';
   const shareFile = shareDir ? path.join(shareDir, 'reading.json') : '';
   let shared = { checkedAt: 0, reading: null };
-  /* The reading in the shared file, { at, found }, or null; the file is read at most every SHARED_READ_MS. */
+  /* The reading in the shared file, or null; the file is read at most every SHARED_READ_MS. One of an earlier format
+     is not taken: it lacks the verdicts. */
   function readShared() {
     if (!shareFile) return null;
     if (now() - shared.checkedAt < SHARED_READ_MS) return shared.reading;
-    let reading = null;
+    let r = null;
     try {
       const d = JSON.parse(fs.readFileSync(shareFile, 'utf8'));
-      if (d && Number(d.at) > 0 && Array.isArray(d.found)) reading = { at: Number(d.at), found: new Map(d.found) };
-    } catch (_) { reading = null; }
-    shared = { checkedAt: now(), reading };
-    return reading;
+      if (d && d.format === SHARE_FORMAT && Number(d.at) > 0 && Array.isArray(d.found)) {
+        r = { at: Number(d.at), found: new Map(d.found.map(([id, b]) => [id, { ...NO_WORK(), ...b }])), foreign: Array.isArray(d.foreign) ? d.foreign : [],
+          checked: d.checked && typeof d.checked === 'object' ? d.checked : {}, launched: Array.isArray(d.launched) ? d.launched : [],
+          live: Array.isArray(d.live) ? d.live : [], locks: typeof d.locks === 'string' ? d.locks : null, shared: true };
+      }
+    } catch (_) { r = null; }
+    shared = { checkedAt: now(), reading: r };
+    return r;
   }
   function writeShared(r) {
     if (!shareFile) return;
     try {
       fs.mkdirSync(shareDir, { recursive: true });
       const tmp = `${shareFile}.${process.pid}`;
-      fs.writeFileSync(tmp, JSON.stringify({ at: r.at, found: [...r.found] }));
+      fs.writeFileSync(tmp, JSON.stringify({ format: SHARE_FORMAT, at: r.at, found: [...r.found], foreign: r.foreign, checked: r.checked,
+        launched: r.launched, live: r.live, locks: r.locks }));
       fs.renameSync(tmp, shareFile);
       shared = { checkedAt: now(), reading: r };
     } catch (e) { api.log(`left running: the shared reading could not be written: ${e.message}`); }
@@ -495,11 +633,85 @@ function create(api) {
     const sh = readShared();
     return sh && (!last || sh.at > last.at) ? sh : last;
   };
-  /* What `r` found for each open conversation, and the timer for what still runs. */
+
+  /* ── the ends told to the conversations ── */
+  const ends = createEnds({ folder: () => (shareDir ? path.join(shareDir, 'detached-ends') : ''), now });
+  const bgEnds = createEnds({ folder: () => (shareDir ? path.join(shareDir, 'background-ended') : ''), now });
+  const bgSeenFile = shareDir ? path.join(shareDir, 'background-seen.json') : '';
+  let bgSeenHere = null;
+  const jobCache = new Map();
+
+  /* The detached commands of the machine that reading `r` no longer lists: each written down for its conversation. */
+  function observe(r) {
+    const live = new Map();
+    for (const [id, b] of r.found) for (const e of b.detached) live.set(keyOf(id, e), { ...e, thread: id });
+    const foreign = new Set((r.foreign || []).map((e) => keyOf(e.threadId, e)));
+    for (const [k, e] of seen) {
+      if (live.has(k)) continue;
+      seen.delete(k);
+      if (foreign.has(k) || !noticesOn()) continue;
+      ends.record(k, { thread: e.thread, pid: e.pid, start: e.start, startedAt: e.startedAt, command: e.command, endedAt: now() });
+    }
+    for (const [k, e] of live) if (!seen.has(k)) seen.set(k, e);
+  }
+
+  /* The changes of the `claude --bg` sessions the conversations launched since the states last seen, written down. The
+     first look only notes the states; while notices are off nothing is written, so turning them on does not tell what
+     happened meanwhile. */
+  function observeSessions(r) {
+    const jobsDir = path.join(claudeHome(), 'jobs');
+    const ids = new Set(claude.jobIds(jobsDir));
+    if (!ids.size) return;
+    const was = bgSeenFile ? (() => { try { return JSON.parse(fs.readFileSync(bgSeenFile, 'utf8')); } catch (_) { return null; } })() : bgSeenHere;
+    const before = was && was.jobs && typeof was.jobs === 'object' ? was.jobs : null;
+    const live = new Set(r.live || []);
+    const cur = {};
+    const changes = [];
+    for (const [thread, jobs] of r.launched || []) {
+      for (const id of jobs) {
+        if (!ids.has(id) || id in cur) continue;
+        const e = claude.jobState(jobsDir, id, jobCache);
+        if (!e) continue;
+        const sig = claude.signature(e, live.has(id), now());
+        cur[id] = sig || e.state;
+        if (sig) changes.push({ thread, id, sig, e });
+      }
+    }
+    if (before && noticesOn()) {
+      for (const { thread, id, sig, e } of changes) {
+        if (before[id] === sig) continue;
+        if (before[id] === undefined && claude.ENDED.has(e.state) && e.endedAt < (Number(was.at) || 0) - claude.SEEN_SLACK_MS) continue;
+        if (e.state === 'stopped' && claude.stoppedBy(claude.tailLines(rolloutOf(thread)), id)) continue;
+        const key = `${thread}.${id}.${Buffer.from(sig).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(-24)}`;
+        bgEnds.record(key, { thread, job: id, kind: sig.slice(0, sig.indexOf('@')), name: e.name, detail: e.detail, needs: e.needs, result: e.result,
+          endedAt: e.endedAt, goneAt: now() });
+      }
+    }
+    const sorted = (o) => JSON.stringify(Object.keys(o).sort().reduce((x, k) => { x[k] = o[k]; return x; }, {}));
+    if (before && sorted(before) === sorted(cur)) return;
+    const next = { at: now(), jobs: JSON.parse(sorted(cur)) };
+    if (!bgSeenFile) { bgSeenHere = next; return; }
+    try {
+      fs.mkdirSync(shareDir, { recursive: true });
+      const tmp = `${bgSeenFile}.${process.pid}`;
+      fs.writeFileSync(tmp, JSON.stringify(next));
+      fs.renameSync(tmp, bgSeenFile);
+    } catch (e) { api.log(`left running: the claude --bg states could not be written: ${e.message}`); }
+  }
+
+  /* What `r` found for each open conversation, and the ends it shows; a reading older than the last one taken in is
+     not taken in, and the ends of one are looked for once. */
   function apply(r) {
-    const open = openIds();
-    for (const id of open) take(id, r.found.get(id) || { detached: [], codexExec: [] }, familyIn(r, id));
-    sync();
+    if (r.at < appliedAt) return;
+    if (r !== appliedLast) {
+      appliedAt = r.at;
+      appliedLast = r;
+      observe(r);
+      try { observeSessions(r); } catch (e) { api.log(`left running: claude --bg sessions: ${e.message}`); }
+    }
+    for (const id of openIds()) take(id, r.found.get(id) || NO_WORK(), familyIn(r, id));
+    for (const id of [...state.keys()]) if (!openIds().has(id)) state.delete(id);
+    for (const id of openIds()) tellAll(id);
   }
   /* Reads /proc for every conversation on the machine, one reading at a time, and shares it. A reading under way began
      before the call, so a `fresh` caller, which needs the processes as they are now (one just stopped, a command that
@@ -512,10 +724,12 @@ function create(api) {
     }
     if (reading) return reading;
     const before = latest();
-    reading = reader.read(null).then((found) => {
+    const was = before && before.checked ? before.checked : {};
+    reading = reader.read({ rollouts: rollouts(), checked: was, sessionsDir: path.join(claudeHome(), 'sessions'), jobsDir: path.join(claudeHome(), 'jobs'),
+      lockDirs: lockDirs() }).then((r) => {
       reading = null;
-      if (!found || disposed) return null;
-      last = { at: now(), found };
+      if (!r || disposed) return null;
+      last = { ...r, at: now() };
       writeShared(last);
       apply(last);
       if (rowsKey(before) !== rowsKey(last) && typeof api.fireSessions === 'function') api.fireSessions({});
@@ -528,81 +742,111 @@ function create(api) {
   const rowsKey = (r) => {
     if (!r) return '[]';
     const open = openIds();
-    return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, b.detached.map((e) => e.pid), b.codexExec.map((e) => e.pid)]));
+    return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, ...Object.keys(NO_WORK()).map((k) => (b[k] || []).map((e) => e.pid))]));
   };
 
   /* Notes what each open conversation has and what ended: from this window's reading younger than KEEP_MS, or the
-     shared one younger than SHARE_MS, else from /proc read now; `fresh` reads it now whatever there is. Resolves with
+     shared one younger than `shareMs`, else from /proc read now; `fresh` reads it now whatever there is. Resolves with
      whether /proc could be read. */
-  function scan({ fresh = false } = {}) {
+  function scan({ fresh = false, shareMs = SHARE_MS } = {}) {
     if (!can || disposed) return Promise.resolve(false);
-    const want = openIds();
-    for (const id of [...state.keys()]) if (!want.has(id)) state.delete(id);
-    for (const id of [...children.keys()]) if (!want.has(id)) children.delete(id);
-    if (!want.size) { sync(); return Promise.resolve(false); }
+    for (const id of [...children.keys()]) if (!openIds().has(id)) children.delete(id);
     if (!fresh) {
       if (last && now() - last.at < KEEP_MS) { apply(last); return Promise.resolve(true); }
       const sh = readShared();
-      if (sh && now() - sh.at < SHARE_MS) { apply(sh); return Promise.resolve(true); }
+      if (sh && now() - sh.at < shareMs) { apply(sh); return Promise.resolve(true); }
+      if (last && now() - last.at < shareMs) { apply(last); return Promise.resolve(true); }
     }
     return readNow({ fresh }).then((r) => !!r);
   }
 
-  function take(id, found, family = { detached: [], codexExec: [] }) {
-    const s = stateOf(id);
-    const live = new Map(found.detached.map((e) => [`${e.pid}:${e.start}`, e]));
-    for (const [k, e] of s.seen) {
-      if (live.has(k)) continue;
-      s.seen.delete(k);
-      if (noticesOn()) s.ends.push({ ...e, endedAt: now() });
+  /* Whether the timer may take a reading up to IDLE_SHARE_MS old: no window focused, the last reading read /proc, and
+     no open conversation has done anything or written its rollout for QUIET_MS. */
+  function idle() {
+    if (typeof ctx.focused !== 'function') return false;
+    let focused = true;
+    try { focused = !!ctx.focused(); } catch (_) { focused = true; }
+    if (focused || !latest()) return false;
+    if (now() - activeAt < QUIET_MS) return false;
+    for (const id of openIds()) {
+      const c = convOf(id);
+      if (c && (c.status === 'working' || c.turnRunning === true)) return false;
+      const f = rolloutOf(id);
+      if (!f) continue;
+      try { if (now() - fs.statSync(f).mtimeMs < QUIET_MS) return false; } catch (_) { /* not written yet */ }
     }
-    for (const [k, e] of live) if (!s.seen.has(k)) s.seen.set(k, e);
+    return true;
+  }
+
+  function take(id, found, family = NO_WORK()) {
+    const s = stateOf(id);
     s.found = found;
     s.family = family;
-    const key = JSON.stringify([found.detached, found.codexExec, family.detached, family.codexExec].map((l) => l.map((e) => `${e.pid}:${e.start}`)));
+    const key = workKey(found, family);
     /* The session list too, whose row's hover names them. */
     if (key !== s.key) { s.key = key; fire(id); if (typeof api.fireSessions === 'function') api.fireSessions({ sessionId: id }); }
-    if (s.ends.length) setImmediate(() => tell(id));
   }
 
-  /* Sends the ends waiting for conversation `id` in one notice, once it is idle and BATCH_MS has passed since its
-     last one. Its next turn's end tries again. */
-  async function tell(id) {
-    const s = state.get(id);
+  /* Sends the ends written down for conversation `id` in one notice of each kind, once it is open here and idle and
+     BATCH_MS has passed since its last notice of that kind. Its next turn's end tries again. */
+  const telling = new Set();
+  async function tell(id, store, text) {
     const conv = convOf(id);
-    if (disposed || !s || !s.ends.length || !conv || typeof conv.sendNotice !== 'function') return;
-    if (!noticesOn()) { s.ends = []; return; }
-    if ((conv.status !== 'idle' && conv.turnRunning !== false) || now() - s.toldAt < BATCH_MS) return;
-    const ends = s.ends.slice().sort((a, b) => a.startedAt - b.startedAt || a.pid - b.pid);
-    s.toldAt = now();
-    s.ends = [];
-    const done = await conv.sendNotice(noticeText(ends));
-    if (done === null) { s.ends = ends.concat(s.ends); s.toldAt = 0; }
+    const mark = `${id}:${store === ends ? 'd' : 'b'}`;
+    if (disposed || !conv || typeof conv.sendNotice !== 'function' || telling.has(mark)) return;
+    if ((conv.status !== 'idle' && conv.turnRunning !== false) || now() - store.sentAt(id) < BATCH_MS) return;
+    if (!(store.waiting().get(id) || []).length) return;
+    telling.add(mark);
+    try {
+      const c = store.claim(id);
+      if (!c.ends.length) return;
+      if (!noticesOn()) { c.done(); return; }
+      const list = c.ends.slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || (a.pid || 0) - (b.pid || 0));
+      const done = await conv.sendNotice(text(list));
+      if (done === null) c.back();
+      else { c.done(); store.markSent(id); }
+    } finally { telling.delete(mark); }
   }
+  const tellAll = (id) => Promise.all([tell(id, ends, noticeText), tell(id, bgEnds, (l) => claude.noticeText(l, noticeHead()))]).catch((e) => api.log(`left running notice: ${e.message}`));
 
-  /* One timer, while some open conversation or one of its sub-agents has detached work, to notice when it ends. */
+  /* One timer, while the engine runs where /proc can be read: a reading every LEFT_EVERY_MS, the shared one while it is
+     young enough, and the ends it shows told. */
   function sync() {
-    const busy = [...state.values()].some((s) => s.seen.size || s.ends.length || s.family.detached.length);
-    if (busy && !timer && !disposed) {
-      timer = startTimer(() => { scan({ fresh: true }).then(() => { for (const id of state.keys()) tell(id); }); }, RECHECK_MS);
-      if (timer && typeof timer.unref === 'function') timer.unref();
-    } else if (!busy && timer) { stopTimer(timer); timer = null; }
+    if (timer || disposed || !can) return;
+    timer = startTimer(() => Promise.resolve().then(() => scan({ shareMs: idle() ? IDLE_SHARE_MS : SHARE_MS }))
+      .then(() => Promise.all([...openIds()].map(tellAll))).catch((e) => api.log(`left running: ${(e && e.message) || e}`)), LEFT_EVERY_MS);
+    if (timer && typeof timer.unref === 'function') timer.unref();
   }
+  sync();
 
+  const strip = (e) => ({ pid: e.pid, command: e.command, startedAt: e.startedAt, ...(e.threadId ? { threadId: e.threadId } : {}) });
   const listed = (id) => {
     const s = state.get(id);
-    const strip = (e) => ({ pid: e.pid, command: e.command, startedAt: e.startedAt, ...(e.threadId ? { threadId: e.threadId } : {}) });
-    return s ? { detached: s.found.detached.concat(s.family.detached).map(strip), runs: [], codexExec: s.found.codexExec.concat(s.family.codexExec).map(strip) }
-      : { detached: [], runs: [], codexExec: [] };
+    if (!s) return { detached: [], runs: [], codexExec: [], workers: [], sessions: [] };
+    const both = (k) => s.found[k].concat(s.family[k]);
+    return {
+      detached: both('detached').map(strip), runs: [], codexExec: both('codexExec').map(strip),
+      workers: both('workers').map((e) => ({ ...strip(e), name: e.name, sessionId: e.sessionId, state: e.state })),
+      sessions: both('sessions').map((e) => ({ pid: e.pid, job: e.job, startedAt: e.startedAt, name: e.name, sessionId: e.sessionId, state: e.state,
+        ...(e.threadId ? { threadId: e.threadId } : {}) })),
+    };
   };
-  /* The thread whose process `e` is, { pid, startedAt?, threadId? } of conversation `id`'s detached(): the sub-agent's
-     its reading found it under, else the conversation's own. */
-  const ownerOf = (id, e) => {
+  /* The entry of conversation `id`'s reading that `e` ({ pid, job?, threadId? }) is: its own or its sub-agents'. */
+  const entryOf = (id, e) => {
     const s = state.get(id);
-    const fam = s ? s.family.detached.concat(s.family.codexExec) : [];
-    const hit = fam.find((x) => x.pid === Number(e.pid) && (!e.threadId || x.threadId === String(e.threadId).toLowerCase()));
-    return hit ? hit.threadId : id;
+    if (!s) return null;
+    const pid = Number(e.pid);
+    const kinds = e.job ? ['sessions'] : ['detached', 'codexExec', 'workers'];
+    for (const k of kinds) {
+      for (const x of s.found[k]) if (x.pid === pid && (!e.job || x.job === e.job)) return { ...x, threadId: id };
+      for (const x of s.family[k]) if (x.pid === pid && (!e.job || x.job === e.job) && (!e.threadId || x.threadId === String(e.threadId).toLowerCase())) return x;
+    }
+    return null;
   };
+  /* The kinds a conversation not open here has, from reading `r`. */
+  const kindsOf = (b) => [
+    ...(b.commands.length ? ['command'] : []), ...(b.detached.length ? ['detached'] : []), ...(b.codexExec.length ? ['codexExec'] : []),
+    ...(b.workers.length ? ['claudeWorker'] : []), ...(b.sessions.length ? ['claudeBg'] : [])];
 
   return {
     engine: {
@@ -614,6 +858,7 @@ function create(api) {
     conversation(conv) {
       const id = String(conv.id).toLowerCase();
       conv.on((ev) => {
+        activeAt = now();
         if (ev.type === 'subagent' && ev.childId) {
           if (!children.has(id)) children.set(id, new Map());
           const kids = children.get(id);
@@ -626,21 +871,37 @@ function create(api) {
           const s = stateOf(id);
           const ran = s.ran;
           s.ran = false;
-          setImmediate(() => { (ran ? scan({ fresh: true }) : Promise.resolve()).then(() => tell(id)); });
+          setImmediate(() => { (ran ? scan({ fresh: true }) : Promise.resolve()).then(() => tellAll(id)); });
         }
       });
+      /* What an earlier reading found of it, and the ends written down for it while it was not open here. */
+      setImmediate(() => {
+        if (disposed) return;
+        const r = latest();
+        if (r) apply(r);
+        tellAll(id);
+      });
       return {
-        /* Promise of { detached, runs, codexExec }: the conversation's detached commands and `codex exec`s as
-           [{ pid, command, startedAt }], read from /proc ([] where it cannot be), then its sub-agents' with their
-           `threadId`; `runs` is always []. */
+        /* Promise of { detached, runs, codexExec, workers, sessions }: the conversation's detached commands and
+           `codex exec`s as [{ pid, command, startedAt }], its `claude -p` workers with { name, sessionId, state } and
+           its busy `claude --bg` sessions as [{ pid, job, startedAt, name, sessionId, state }], read from /proc ([]
+           where it cannot be), then its sub-agents' with their `threadId`; `runs` is always []. */
         async detached() { await scan(); return listed(id); },
-        /* Stops `entry`, one of detached()'s detached commands or `codex exec`s: Promise of { ok, signalled,
-           killed, said }. */
+        /* Stops `entry`, one of detached()'s entries ({ pid, startedAt, threadId? }, with `job` for a claude --bg
+           session): Promise of { ok, signalled, killed, said }. */
         async stopDetached(entry) {
           const e = entry && typeof entry === 'object' ? entry : {};
           if (!can) return { ok: false, signalled: [], killed: [], said: 'This cannot be stopped from here.' };
-          const r = await stopProcess({ proc, pid: e.pid, threadId: ownerOf(id, e), startedAt: Number(e.startedAt) || 0,
-            protect: api.ownServers().map((o) => o.pid), ...(ctx.kill ? { kill: ctx.kill } : {}), ...(ctx.wait ? { wait: ctx.wait } : {}) });
+          let r;
+          if (e.job) {
+            const x = entryOf(id, e);
+            r = x ? await stopSession({ proc, pid: x.pid, start: x.start, job: x.job, ...(ctx.run ? { run: ctx.run } : {}) }) : { ok: false, said: NOT_OURS };
+            r = { signalled: [], killed: [], ...r };
+          } else {
+            const x = entryOf(id, e);
+            r = await stopProcess({ proc, pid: e.pid, threadId: x ? x.threadId : id, startedAt: Number(e.startedAt) || 0,
+              protect: api.ownServers().map((o) => o.pid), ...(ctx.kill ? { kill: ctx.kill } : {}) });
+          }
           await scan({ fresh: true });
           return r;
         },
@@ -653,62 +914,86 @@ function create(api) {
       const r = latest();
       if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
       const b = r && r.found.get(String(id || '').toLowerCase());
-      return !!(b && (b.detached.length || b.codexExec.length));
+      return !!(b && (b.detached.length || b.codexExec.length || b.workers.length || b.sessions.length));
     },
-    /* For pending.js: the detached commands and `codex exec`s of conversation `id`, as the last reading found them, so
-       that the host keeps the conversation open to tell it when they end. */
+    /* For pending.js: the detached commands, `codex exec`s, workers and sessions of conversation `id`, as the last
+       reading found them, so that the host keeps the conversation open to tell it when they end. */
     pending(id) {
       const l = listed(String(id).toLowerCase());
-      return [...l.detached, ...l.codexExec].map((e) => ({ kind: 'command', label: String(e.command || '').split('\n')[0].slice(0, 80) || 'a command' }));
+      return [...l.detached, ...l.codexExec, ...l.workers].map((e) => ({ kind: 'command', label: String(e.command || '').split('\n')[0].slice(0, 80) || 'a command' }))
+        .concat(l.sessions.map((e) => ({ kind: 'command', label: `claude --bg session ${e.job}${e.name ? ` ${e.name}` : ''}`.slice(0, 80) })));
     },
-    /* The hover of a listed row: what its conversation left running, each as one line; for one not open here, what the
-       last reading found, and how many of each with `leftRunning`. */
-    sessionInfo(info) {
+    /* For elsewhere.js: the lock list of the newest reading younger than `maxMs` ({ at, text }, text null when Codex's
+       lock folder held no lock file), or null. */
+    lockList(maxMs = SHARE_MS) {
+      const r = can ? latest() : null;
+      return r && now() - r.at < maxMs && r.locks !== undefined ? { at: r.at, text: r.locks } : null;
+    },
+    /* For elsewhere.js: a reading no older than SHARE_MS, this window's or another's. */
+    renewReading: () => scan(),
+    /* The hover of a listed row: one line for each kind of thing its conversation left running; for one not open here,
+       what the last reading found, and how many of each with `leftRunning`. `t` is Codex's thread, whose rollout the
+       readings look into for the claude --bg sessions it launched. */
+    sessionInfo(info, t) {
       const key = String((info && info.id) || '').toLowerCase();
+      if (t && typeof t.path === 'string' && t.path && THREAD_ID.test(key)) {
+        rows.set(key, { path: t.path, at: (Number(t.updatedAt) || 0) * 1000 });
+        while (rows.size > 2 * ROLLOUTS_MAX) rows.delete(rows.keys().next().value);
+      }
       const conv = key ? convOf(key) : null;
-      const line = (kind, what) => `${HOVER_WORDS[kind]}: ${String(what || '').split('\n')[0]}`.slice(0, HOVER_LINE_MAX);
+      const lines = (kinds) => KINDS.filter((k) => kinds.includes(k)).map((k) => HOVER_WORDS[k]);
       if (!conv) {
         if (!can || !key) return {};
         const r = latest();
         if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
         const b = r && r.found.get(key);
-        if (!b || (!b.detached.length && !b.codexExec.length)) return {};
-        const rows = [...b.detached.map((e) => line('detached', e.command)), ...b.codexExec.map((e) => line('codexExec', e.command))];
-        return { hover: rows.slice(0, HOVER_MAX), leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length } };
+        const kinds = b ? kindsOf(b) : [];
+        if (!kinds.length) return {};
+        return { hover: lines(kinds), leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length, workers: b.workers.length, sessions: b.sessions.length,
+          commands: b.commands.length } };
       }
-      const lines = [];
-      for (const title of (children.get(key) || new Map()).values()) lines.push(line('subagent', title || 'unnamed'));
-      for (const b of typeof conv.backgroundWork === 'function' ? conv.backgroundWork() : []) lines.push(line('command', b.command));
+      const kinds = [];
+      if ((children.get(key) || new Map()).size) kinds.push('subagent');
+      if ((typeof conv.backgroundWork === 'function' ? conv.backgroundWork() : []).length) kinds.push('command');
       const l = listed(key);
-      for (const e of l.detached) lines.push(line('detached', e.command));
-      for (const e of l.codexExec) lines.push(line('codexExec', e.command));
-      return lines.length ? { hover: lines.slice(0, HOVER_MAX) } : {};
+      if (l.detached.length) kinds.push('detached');
+      if (l.codexExec.length) kinds.push('codexExec');
+      if (l.workers.length) kinds.push('claudeWorker');
+      if (l.sessions.length) kinds.push('claudeBg');
+      return kinds.length ? { hover: lines(kinds) } : {};
     },
-    /* Show Status: what this window's Codex conversations left running, the detached commands as the last reading
-       found them (scanLeftRunning() reads again). */
+    /* Show Status: what this window's Codex conversations run and left running, the detached commands as the last
+       reading found them (scanLeftRunning() reads again). */
     status() {
-      const rows = [];
+      const rows2 = [];
+      const inTurn = [];
       const work = [];
       for (const c of api.open.values()) {
+        for (const b of typeof c.turnCommands === 'function' ? c.turnCommands() : []) inTurn.push({ c, command: b.command, at: b.startedMs, pid: b.pid || 0 });
         for (const b of typeof c.backgroundWork === 'function' ? c.backgroundWork() : []) work.push({ c, command: b.command, at: b.startedMs, pid: b.pid || 0 });
       }
-      rows.push(`Commands Codex still runs after their turn: ${work.length ? work.sort((a, b) => a.at - b.at)
-        .map((w) => `${w.command.slice(0, 60)} (${w.pid ? `pid ${w.pid}, ` : ''}since ${timeOf(w.at)} UTC, in ${w.c.title || w.c.id})`).join('; ') : 'none'}`);
-      if (!can) { rows.push('Commands that left Codex: not looked for on this system (it has no /proc)'); return rows; }
+      const listOf = (l) => (l.length ? l.sort((a, b) => a.at - b.at)
+        .map((w) => `${String(w.command || '').slice(0, 60)} (${w.pid ? `pid ${w.pid}, ` : ''}since ${timeOf(w.at)} UTC, in ${w.c.title || w.c.id})`).join('; ') : 'none');
+      rows2.push(`Commands Codex runs in a turn now: ${listOf(inTurn)}`);
+      rows2.push(`Commands Codex still runs after their turn: ${listOf(work)}`);
+      if (!can) { rows2.push('Commands that left Codex: not looked for on this system (it has no /proc)'); return rows2; }
       const away = [];
       for (const [id, s] of state) {
         const c = convOf(id);
-        for (const e of s.found.detached.concat(s.found.codexExec, s.family.detached, s.family.codexExec)) away.push({ c, id, e });
+        for (const k of ['detached', 'codexExec', 'workers', 'sessions']) {
+          for (const e of s.found[k].concat(s.family[k])) away.push({ c, id, e: { ...e, command: k === 'sessions' ? `claude --bg session ${e.job}` : e.command } });
+        }
       }
-      rows.push(`Commands that left Codex: ${away.length ? away.sort((a, b) => a.e.startedAt - b.e.startedAt)
+      rows2.push(`Commands that left Codex: ${away.length ? away.sort((a, b) => a.e.startedAt - b.e.startedAt)
         .map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, since ${x.e.startedAt ? `${timeOf(x.e.startedAt)} UTC` : 'an unknown time'}, in ${(x.c && x.c.title) || x.id}${x.e.threadId ? `, by its sub-agent ${x.e.threadId}` : ''})`).join('; ') : 'none'}`);
       const r = latest();
       const open = openIds();
-      const others = r ? [...r.found].filter(([id]) => !open.has(id)).flatMap(([id, b]) => b.detached.concat(b.codexExec).map((e) => ({ id, e }))) : [];
-      rows.push(`Commands that left Codex in conversations not open here: ${!r ? 'not read yet'
+      const others = r ? [...r.found].filter(([id]) => !open.has(id)).flatMap(([id, b]) => b.detached.concat(b.codexExec, b.workers).map((e) => ({ id, e }))
+        .concat(b.sessions.map((e) => ({ id, e: { ...e, command: `claude --bg session ${e.job}` } })))) : [];
+      rows2.push(`Commands that left Codex in conversations not open here: ${!r ? 'not read yet'
         : `${others.length ? others.sort((a, b) => a.e.startedAt - b.e.startedAt).slice(0, 10).map((x) => `${x.e.command.slice(0, 60)} (pid ${x.e.pid}, in ${x.id})`).join('; ') : 'none'}`
           + ` (the reading this machine's windows share, of ${timeOf(r.at)} UTC)`}`);
-      return rows;
+      return rows2;
     },
     dispose() {
       disposed = true;
@@ -722,15 +1007,20 @@ function create(api) {
   };
 }
 
-/* In the worker thread: each message { seq, proc, want } is answered with { seq, found }, found as scanThreads()'s Map
-   in entries, or null. */
+/* In the worker thread: each message { seq, proc, want, ... } is answered with { seq, reading }, the reading as
+   scanThreads() gives it with `found` in entries, or null. */
 if (!isMainThread && workerData && workerData.mark === WORKER_MARK) {
   const environs = new Map();
+  const cache = new Map();
   parentPort.on('message', (m) => {
-    let found = null;
-    try { found = scanThreads({ proc: m.proc, want: Array.isArray(m.want) ? new Set(m.want) : null, environs }); } catch (_) { found = null; }
-    parentPort.postMessage({ seq: m.seq, found: found ? [...found] : null });
+    let r = null;
+    try {
+      r = scanThreads({ proc: m.proc, want: Array.isArray(m.want) ? new Set(m.want) : null, environs, cache, rollouts: m.rollouts || {}, checked: m.checked || {},
+        sessionsDir: m.sessionsDir || '', jobsDir: m.jobsDir || '', lockDirs: m.lockDirs || [] });
+    } catch (_) { r = null; }
+    parentPort.postMessage({ seq: m.seq, reading: r ? { ...r, found: [...r.found] } : null });
   });
 }
 
-module.exports = { create, scanThreads, commandProcesses, HOVER_WORDS, ownedTree, stopProcess, noticeText, isCodexExec, envValue, RECHECK_MS, BATCH_MS, KEEP_MS, GRACE_MS };
+module.exports = { create, scanThreads, commandProcesses, HOVER_WORDS, KINDS, ownedProcess, stopProcess, stopSession, noticeText, isCodexExec, envValue,
+  LEFT_EVERY_MS, SHARE_MS, IDLE_SHARE_MS, QUIET_MS, BATCH_MS, KEEP_MS };

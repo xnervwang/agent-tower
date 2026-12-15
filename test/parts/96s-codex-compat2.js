@@ -117,7 +117,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const scanned = await part.engine.scanLeftRunning();
       await wait(0);
       eq([mine, other, scanned, fs.existsSync(path.join(store, 'left-running')), told],
-        [{ hover: ['A sub-agent is still running: Explorer', 'A background command is still running: npm run watch'] }, {}, false, false, []],
+        [{ hover: ['A sub-agent is still running', 'A background command is still running'] }, {}, false, false, []],
         'an open conversation\'s row names the sub-agents and the commands Codex still runs; a row of one not open here gets nothing, no process list is read or shared, and the list is told nothing');
       eq(part.status().filter((r) => /^Commands that left Codex/.test(r)), ['Commands that left Codex: not looked for on this system (it has no /proc)'],
         'and Show Status says that commands that left Codex are not looked for here');

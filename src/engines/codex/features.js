@@ -47,6 +47,8 @@ module.exports = [
   require('./pending'),
   require('./session-list'),
   require('./background'),
+  /* The mode menu's choices from Codex's permission profiles and requirements. */
+  require('./permission-picks'),
   /* Everything a conversation left running, stopped at once when the user stops the background conversations. */
   require('./stop-left'),
   require('./native'),

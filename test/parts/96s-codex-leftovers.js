@@ -99,8 +99,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = conv.send('edit-choice');
       await until(() => evs.some((e) => e.type === 'permission'));
       const ask = evs.find((e) => e.type === 'permission');
-      eq([ask.request.choices.map((c) => c.id), /under \/w\/src for the rest of the conversation/.test(ask.request.detail)],
-        [['accept', 'acceptForSession', 'decline', 'cancel'], true], 'a file change offers Codex\'s four answers, and says when Codex asks to write anywhere under a folder');
+      eq([ask.request.choices.map((c) => c.id), /under \/w\/src for the rest of the conversation/.test(ask.request.detail || '')],
+        [['accept', 'acceptForSession', 'decline', 'cancel'], false], 'a file change offers Codex\'s four answers, and, as Codex\'s panel, says nothing of a folder Codex asks to write anywhere under');
       conv.respondPermission(ask.requestId, 'cancel');
       await end;
       eq([replyOf(evs), evs.find((e) => e.type === 'permissionSettled')], ['The file change was told cancel.', { type: 'permissionSettled', requestId: ask.requestId, decision: 'deny', choice: 'cancel' }],
