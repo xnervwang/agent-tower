@@ -40,9 +40,11 @@
  *   wakeupMessage(text)      { prompt } when `text` is a message a wake-up sent, the prompt without its first line;
  *                            null for any other
  * and each Conversation wakeup(), its WakeUp or null, and removeWakeup().
- * A WakeUp is { sessionId, prompt, everyMinutes, setAt, expiresAt, firedAt, nextAt, paused, open }: times in epoch
- * milliseconds, firedAt 0 before it was first sent, nextAt 0 while paused, and `open` whether its conversation is open
- * in this window, the only place it is sent from.
+ * A WakeUp is { sessionId, prompt, everyMinutes, setAt, expiresAt, firedAt, nextAt, paused, open, armed }: times in
+ * epoch milliseconds, firedAt 0 before it was first sent, nextAt 0 while paused, `open` whether its conversation is open
+ * in this window, the only place it is sent from, and `armed` whether it will be sent: open, not paused and wake-ups
+ * on. A conversation's pending list (pending.js) carries it, so that the session table knows the conversation set an
+ * alarm of its own.
  *
  * ctx.wakeupTiming, for tests: { now, tickMs, settleMs }, read each time; a tickMs of 0 starts no timer.
  */
@@ -185,7 +187,8 @@ function create(api) {
   function infoOf(dir, w) {
     const st = stateOf(dir, w);
     return { sessionId: w.thread, prompt: w.prompt, everyMinutes: w.everyMinutes, setAt: w.setMs, expiresAt: w.expiresMs,
-      firedAt: st.firedMs, nextAt: nextOf(w, st), paused: !!st.pausedMs, open: open.has(w.thread) };
+      firedAt: st.firedMs, nextAt: nextOf(w, st), paused: !!st.pausedMs, open: open.has(w.thread),
+      armed: !st.pausedMs && open.has(w.thread) && enabled() };
   }
 
   /* The wake-ups set and not expired, a conversation's first one found when two folders have one. */
@@ -242,6 +245,9 @@ function create(api) {
     if (st.pausedMs || now() < nextOf(w, st)) return false;
     const r = runOf(c);
     if (r.busy || (c.status !== 'idle' && c.turnRunning !== false)) return false;
+    /* While the conversation holds the turns it is not asked for (the suggestion of Approve for me stands), the
+       wake-up waits for the next look. */
+    if (typeof c.holdsAutomaticTurns === 'function' && c.holdsAutomaticTurns()) return false;
     const left = r.endMs + settleMs() - now();
     if (left > 0) { later(c, left); return false; }
     const release = claim(dir, c.id);

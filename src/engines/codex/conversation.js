@@ -38,7 +38,16 @@
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. Codex
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
- * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once.
+ * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once; the
+ * requests of its sub-agents are not counted. While that suggestion stands, the turns this extension starts on its own
+ * (a wake-up's, a notice's) wait, as Codex's panel defers its automatic turns: holdsAutomaticTurns() says so until the
+ * mode changes, the user sends a message, or dismissNudge() says the suggestion was answered.
+ *
+ * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
+ * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
+ * resume_interrupted_task, as that panel's Resume does, and resumeTurn({ turnTrigger }) one of another trigger. A
+ * conversation whose history Codex cannot read gives a `historyFailed` event before history() or reload() rejects, for
+ * the page's Couldn't load messages.
  *
  * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered by
  * the user's next message, which may come long after the turn: from the turn's end until then the conversation waits
@@ -73,7 +82,7 @@ const { randomUUID } = require('crypto');
 const { createLiveMapper, historyEvents, errorOf, userInputOf, diffOfChange, toolResultOf, subagentEventsOf } = require('./mapper');
 const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords, questionWaitOf, modelLabel, userInputFormOf } = require('./native');
 const { suggestionOf } = require('./tool-suggestion');
-const { mcpApprovalOf, urlRequestOf, createNudge } = require('./approvals');
+const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./approvals');
 const review = require('./review-init');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -195,6 +204,23 @@ const SUBAGENT_PAGES = 5;
 const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
 const posMs = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+/* The failures after which Codex's panel offers to resume a turn, by Codex's error info, and the words of an `other`
+   one that does: a model or a stream that was busy for a moment, not a limit of the account. */
+const RESUMABLE_ERRORS = Object.freeze(['serverOverloaded', 'policyCapacityUnavailable', 'internalServerError']);
+const RESUMABLE_TRANSPORT = Object.freeze(['httpConnectionFailed', 'responseStreamConnectionFailed', 'responseStreamDisconnected', 'responseTooManyFailedAttempts']);
+const BUSY_WORDS = /\bmodel\s+is\s+temporarily\s+unavailable\b|^stream\s+disconnected\s+before\s+completion:\s*we['’]re\s+currently\s+processing\s+too\s+many\s+requests\b/i;
+const LIMIT_WORDS = /\b(?:usage|quota|rate[\s_-]+limit(?:s|ed|ing)?|billing|credits?)\b/i;
+/* Whether a turn Codex reports as `turn` (its status and error) can be resumed with an empty turn, as Codex's panel
+   judges it: one the user stopped, or one that failed for a reason that may pass. */
+function resumableOf(turn) {
+  const t = turn && typeof turn === 'object' ? turn : {};
+  if (t.status === 'interrupted') return true;
+  if (t.status !== 'failed' || !t.error || typeof t.error !== 'object') return false;
+  const info = t.error.codexErrorInfo;
+  const message = String(t.error.message || '');
+  if (typeof info === 'string') return RESUMABLE_ERRORS.includes(info) || (info === 'other' && !LIMIT_WORDS.test(message) && BUSY_WORDS.test(message));
+  return !!info && typeof info === 'object' && RESUMABLE_TRANSPORT.some((k) => k in info);
+}
 /* The clientUserMessageIds of messages whose userMessage was given, kept at most. */
 const ECHOED_KEPT = 200;
 /* The client time context Codex's panel gives with each message: the reader's time zone and date there, which the
@@ -324,7 +350,9 @@ function markAsks(events) {
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
  * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
- * started with no folder refuses each message with, '' for one that sends: no-folder.js).
+ * started with no folder refuses each message with, '' for one that sends: no-folder.js); memories ({ useMemories,
+ * generateMemories }, the memory switches its thread runs with) and keepMemories(m) (the switches picked before its
+ * first message, for the next new conversation).
  */
 function createConversation(opts) {
   const { now = Date.now, log = () => {} } = opts;
@@ -336,8 +364,16 @@ function createConversation(opts) {
   const listeners = new Set();
   const pending = new Map();
   const items = new Map();
-  /* Approvals given by hand, for the suggestion of Approve for me. */
+  /* Approvals given by hand, for the suggestion of Approve for me, and whether that suggestion stands. */
   const nudge = createNudge();
+  let nudgeOpen = false;
+  /* Whether the last turn can be resumed with an empty turn (resumableOf), until another starts. */
+  let resumable = false;
+  /* The turn/completed Codex sent last, read before the mapper turns it into a turnEnd: { id, resumable }. */
+  let completed = null;
+  /* The conversation's memory switches as Codex's /memories dialog has them: whether it brings memories in (fixed when
+     its thread starts) and whether memories are made from it (thread/memoryMode/set). */
+  const memoryState = { useMemories: true, generateMemories: true, ...(opts.memories && typeof opts.memories === 'object' ? opts.memories : {}) };
   let model = modelIdOf(opts.model || thread.model || '');
   let effort = String(opts.effort || thread.reasoningEffort || '');
   /* The approval settings Codex last reported for the conversation (as it started or was opened, or as its settings
@@ -416,7 +452,14 @@ function createConversation(opts) {
   const replayOf = (t) => {
     const r = markAsks(markNotices(historyEvents(t).map(wordLimit)));
     if (!turnId && !starting) asksOpen = r.open;
-    return r.events;
+    /* A turn read back that failed in a way Codex's panel resumes says so as it did when it ended, and the last one
+       says whether the conversation can be resumed. */
+    const turns = t && Array.isArray(t.turns) ? t.turns : [];
+    const can = new Set(turns.filter((x) => x && x.status === 'failed' && resumableOf(x)).map((x) => String(x.id)));
+    const last = turns.length ? turns[turns.length - 1] : null;
+    if (!turnId && !starting) resumable = !!last && resumableOf(last);
+    const events = can.size ? r.events.map((ev) => (ev.type === 'turnEnd' && ev.error && can.has(String(ev.turnId)) ? { ...ev, error: { ...ev.error, resumable: true } } : ev)) : r.events;
+    return events;
   };
   if (thread.turns && thread.turns.length) replay = replayOf(thread);
   /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
@@ -504,6 +547,22 @@ function createConversation(opts) {
       text: 'Switching models mid-chat may affect response quality and compact context', detail: { fromModel: from, toModel: model }, status: 'done', at: now() });
   }
 
+  /* The slash commands offered now: /init only while no turn runs or is starting, as Codex's panel offers it. */
+  const commandList = () => [...COMMANDS, ...(review.inRepository(thread.cwd) ? [REVIEW_COMMAND] : []),
+    ...(!turnId && !starting && review.initOffered(thread.cwd, opts.home) ? [INIT_COMMAND] : [])].map((c) => ({ ...c }));
+  let commandsSaid = null;
+  /* A `commands` event when the list differs from the one last given, so that the page's slash menu follows it. */
+  function noteCommands() {
+    if (disposed) return;
+    const list = commandList();
+    const key = JSON.stringify(list.map((c) => c.name));
+    if (commandsSaid === null) commandsSaid = JSON.stringify([...COMMANDS, ...(review.inRepository(thread.cwd) ? [REVIEW_COMMAND] : []),
+      ...(review.initOffered(thread.cwd, opts.home) ? [INIT_COMMAND] : [])].map((c) => c.name));
+    if (key === commandsSaid) return;
+    commandsSaid = key;
+    emit({ type: 'commands', commands: list });
+  }
+
   const emit = (ev) => {
     if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = now();
     /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
@@ -530,6 +589,8 @@ function createConversation(opts) {
       /* Codex writes the thread down with its first turn, which may start before turn/start answers, or without one. */
       persisted = true;
       turnId = ev.turnId; turnStatus = 'working';
+      resumable = false;
+      Promise.resolve().then(noteCommands);
       if (noticeText !== null) {
         const text = noticeText;
         noticeText = null;
@@ -549,6 +610,9 @@ function createConversation(opts) {
       ev = wordLimit(ev);
       if (ev.turnId) endTurnId(ev.turnId);
       if (asksOpen) ev = { ...ev, waitingFor: 'question' };
+      resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
+      completed = null;
+      if (resumable && ev.error) ev = { ...ev, error: { ...ev.error, resumable: true } };
       if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
@@ -560,6 +624,7 @@ function createConversation(opts) {
       noteInTurn();
       if (!server.exited) for (const c of still) { left.set(c.id, c); emit(backgroundEvent(c, 'running')); }
       emit(ev);
+      noteCommands();
       const done = waiters;
       waiters = [];
       for (const w of done) w(ev);
@@ -745,8 +810,9 @@ function createConversation(opts) {
    *   ideContext          the IDE's state as text (the open file, its selection, the open tabs), which goes as the
    *                       untrusted entry ide_context, as Codex's panel sends it
    *   additionalContext   entries of the map as they are
-   * and each message carries, as Codex's panel's does, the application entry codex_apps_client_time_context with the
-   * reader's time zone and date (opts.clientZone(): the zone, or null when the user turned telling it off).
+   * and each message carries, as Codex's panel's does whatever the settings, the application entry
+   * codex_apps_client_time_context with the reader's time zone and date (opts.clientZone(): the zone, or null when the
+   * engine gives none).
    */
   function contextOf(extra) {
     const x = extra && !Array.isArray(extra) ? extra : {};
@@ -1049,10 +1115,12 @@ function createConversation(opts) {
     if (/^\/compact\s*$/.test(String(text || ''))) return compact();
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
-    if (command && command[1] === 'init' && !command[2] && review.initOffered(thread.cwd, opts.home)) return runInit();
+    if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
     const input = inputOf(text, extra);
     const more = contextOf(extra);
     asksOpen = false;
+    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes. */
+    nudgeOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const clientId = randomUUID();
@@ -1132,13 +1200,58 @@ function createConversation(opts) {
   }
 
   /* /init: Codex writes an AGENTS.md for the folder, as Codex's panel asks it to; with one there already, nothing is
-     sent and a row says so. */
+     sent and a `toast` event says so, as that panel's passing note does, with no row in the timeline. */
   async function runInit() {
     if (review.hasAgentsFile(thread.cwd)) {
-      commandRow('init', review.INIT_EXISTS);
+      emit({ type: 'toast', level: 'info', text: review.INIT_EXISTS, at: now() });
       return null;
     }
     return send(review.INIT_PROMPT);
+  }
+
+  /* Starts a turn with no input, as Codex's panel's startEmptyTurn does: `turnTrigger` resume_interrupted_task (its
+     Resume of a turn that was stopped or failed) unless another is given (capacity_retry_manual, its Retry after a busy
+     server), with the message's context. The app-server is started again first when it exited (live). Resolves as
+     send() does, or with null while a turn runs or starts, or nothing can be sent. */
+  async function resumeTurn(o = {}) {
+    if (disposed || opts.noFolder || turnId || starting || pending.size || noticeText !== null) return null;
+    const trigger = o && typeof o.turnTrigger === 'string' && o.turnTrigger ? o.turnTrigger : 'resume_interrupted_task';
+    resumable = false;
+    return startTurn([], { turnTrigger: trigger, ...contextOf({}) });
+  }
+  const resumeInterrupted = () => resumeTurn({ turnTrigger: 'resume_interrupted_task' });
+
+  /* Turns making memories from this conversation on or off (`mode` 'enabled' or 'disabled'), as Codex's /memories
+     dialog's Generate memories does: Promise that rejects when Codex refuses. */
+  async function setMemoryMode(mode) {
+    if (mode !== 'enabled' && mode !== 'disabled') throw new Error(`Unknown memory mode: ${mode}`);
+    await (await live()).request('thread/memoryMode/set', { threadId: id, mode });
+    memoryState.generateMemories = mode === 'enabled';
+  }
+
+  /* Sets the conversation's memory switches (`m`: { useMemories?, generateMemories? }), as Codex's /memories dialog
+     does: generateMemories with thread/memoryMode/set; useMemories only while no turn has run, Codex taking it as the
+     thread starts, so that it is kept for the conversations started after this one (opts.keepMemories). Promise of
+     whether Codex took them; the switches stay as they were when it did not. */
+  async function setMemories(m) {
+    const want = m && typeof m === 'object' ? m : {};
+    let ok = true;
+    if (typeof want.generateMemories === 'boolean' && want.generateMemories !== memoryState.generateMemories) {
+      try {
+        await setMemoryMode(want.generateMemories ? 'enabled' : 'disabled');
+      } catch (e) {
+        ok = false;
+        log(`codex thread/memoryMode/set of ${id}: ${e.message}`);
+      }
+    }
+    if (typeof want.useMemories === 'boolean' && want.useMemories !== memoryState.useMemories) {
+      if (persisted) ok = false;
+      else memoryState.useMemories = want.useMemories;
+    }
+    if (!persisted && typeof opts.keepMemories === 'function') {
+      try { opts.keepMemories({ ...memoryState }); } catch (e) { log(`keeping the memory switches: ${e.message}`); }
+    }
+    return ok;
   }
 
   /*
@@ -1177,7 +1290,7 @@ function createConversation(opts) {
   /* Starts a turn with `text`, which begins with NOTICE_HEAD, when no turn runs and nothing waits: resolves with the
      turn's turnEnd, or with null when the notice was not sent. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || turnId || starting || pending.size || queued.length || noticeText !== null) return null;
+    if (disposed || opts.noFolder || turnId || starting || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
     const body = String(text || '');
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */
@@ -1255,7 +1368,7 @@ function createConversation(opts) {
     const key = String(requestId);
     return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
-        const kept = { ...entry, resolve };
+        const kept = { ...entry, resolve, ...(from ? { from: String(from.childId) } : {}) };
         pending.set(key, kept);
         refreshWaiting();
         emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
@@ -1359,7 +1472,10 @@ function createConversation(opts) {
         }
         const form = p.mode !== 'url';
         const schema = form && p.requestedSchema && typeof p.requestedSchema === 'object' ? p.requestedSchema : { type: 'object', properties: {} };
-        const message = [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
+        /* Codex suggesting settings for the task (approvals.js settingsAskOf) keeps its own words, which the page reads
+           the current and proposed values from, as Codex's panel does. */
+        const message = form && settingsAskOf(p) ? String(p.message)
+          : [p.serverName ? `${p.serverName}: ${p.message || ''}` : String(p.message || ''), p.url ? String(p.url) : ''].filter(Boolean).join('\n');
         const wait = questionWaitOf(method, p);
         add({ kind: 'question', tool: (wait.approval && wait.approval.tool) || String(p.serverName || 'mcp'), ...waitOf(wait), ...(wait.timeout ? { timeout: wait.timeout } : {}),
           answerFor: (action, content) => ({ action, content: action === 'accept' && form ? (content || {}) : null, _meta: null }) },
@@ -1381,10 +1497,13 @@ function createConversation(opts) {
     refreshWaiting();
     const choice = p.choices && p.choices.find((c) => c.id === decision);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
-    /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand, not those of
-       MCP tools. */
-    const suggest = p.mcp ? null : nudge.note(choice ? choice.decision : decision, mode);
-    if (suggest) emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
+    /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
+       conversation itself, not those of MCP tools nor of its sub-agents. */
+    const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, mode);
+    if (suggest) {
+      nudgeOpen = true;
+      emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
+    }
     return true;
   }
 
@@ -1451,6 +1570,8 @@ function createConversation(opts) {
       return;
     }
     if (method === 'thread/status/changed' && p.status && p.status.type !== 'active' && turnId) return;
+    /* How the turn ended as Codex reports it, which its turnEnd does not keep: whether it can be resumed. */
+    if (method === 'turn/completed' && p.turn) completed = { id: String(p.turn.id || turnId || ''), resumable: resumableOf(p.turn) };
     /* A count while no turn runs is the one Codex sends as it loads the conversation, read back from its rollout: its
        context in use holds, its window is the last run's. The page gets the window Codex works with now, or none. */
     if (method === 'thread/tokenUsage/updated' && !turnId && !starting && p.tokenUsage && typeof p.tokenUsage === 'object') {
@@ -1474,7 +1595,7 @@ function createConversation(opts) {
         const next = { approvalPolicy: t.approvalPolicy, sandbox: t.sandboxPolicy || (policy && policy.sandbox) || null,
           approvalsReviewer: t.approvalsReviewer || (policy && policy.approvalsReviewer) || 'user',
           ...(t.activePermissionProfile && t.activePermissionProfile.id ? { profile: String(t.activePermissionProfile.id) } : {}) };
-        if (JSON.stringify(next) !== JSON.stringify(policy)) { policy = next; mode = modeOf(policy); changed = true; }
+        if (JSON.stringify(next) !== JSON.stringify(policy)) { policy = next; mode = modeOf(policy); changed = true; if (mode !== 'ask') nudgeOpen = false; }
       }
       if (changed) emit({ type: 'options', options: options() });
       return;
@@ -1554,6 +1675,7 @@ function createConversation(opts) {
     if (!settingsKept) turnSettings = { ...want };
     policy = target;
     mode = m;
+    if (m !== 'ask') nudgeOpen = false;
     return true;
   }
 
@@ -1632,7 +1754,7 @@ function createConversation(opts) {
       return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox ? { ...policy.sandbox } : null, approvalsReviewer: policy.approvalsReviewer || 'user',
         ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
-    commands: () => [...COMMANDS, ...(review.inRepository(thread.cwd) ? [REVIEW_COMMAND] : []), ...(review.initOffered(thread.cwd, opts.home) ? [INIT_COMMAND] : [])].map((c) => ({ ...c })),
+    commands: commandList,
     /* ideContext: a message may carry the IDE's state for the model (contextOf). */
     attachments: () => ({ images: true, files: true, selection: true, ideContext: true }),
     respondPermission,
@@ -1652,8 +1774,16 @@ function createConversation(opts) {
     /* A fork's turns taken over have their source's figures, and the replay of one this engine made says where it goes
        on from its source (forked.js). */
     async reload() {
-      const s = await live();
-      const r = await readWhole(s, id);
+      let r;
+      let s;
+      try {
+        s = await live();
+        r = await readWhole(s, id);
+      } catch (e) {
+        /* The page says it could not load the messages, with a Retry that reads them again (reload). */
+        emit({ type: 'historyFailed', message: String((e && e.message) || e || 'Codex could not read the conversation'), at: now() });
+        throw e;
+      }
       const t = r && r.thread;
       const fork = await forkOf(s, t);
       const made = typeof opts.forkMade === 'function' && opts.forkMade();
@@ -1691,6 +1821,19 @@ function createConversation(opts) {
     resumeQueue,
     clearQueue,
     editMessage,
+    resumeInterrupted,
+    resumeTurn,
+    /* Whether the last turn was stopped, or failed in a way Codex's panel resumes, and no turn has run since. */
+    resumable: () => resumable && !turnId && !starting,
+    /* The memory switches of Codex's /memories dialog: { useMemories, generateMemories, started }, `started` once a
+       turn has run, after which useMemories no longer changes. */
+    memories: () => ({ useMemories: memoryState.useMemories, generateMemories: memoryState.generateMemories, started: persisted }),
+    setMemories,
+    setMemoryMode,
+    /* Whether the turns this extension starts on its own wait, while the suggestion of Approve for me stands. */
+    holdsAutomaticTurns: () => nudgeOpen,
+    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on. */
+    dismissNudge: () => { nudgeOpen = false; },
     /* For the engine (index.js): starts the review it made this conversation for. */
     _startReview: startReview,
     dispose() {
@@ -1721,4 +1864,4 @@ function createConversation(opts) {
 }
 
 module.exports = { createConversation, MODES, MODE_SETTINGS, CUSTOM, modeOf, modelIdOf, scriptOf, pidOfCommand, markNotices, markAsks, NOTICE_HEAD,
-  isUpgrade, editedInput, clientTimeText, TIME_CONTEXT_KEY };
+  isUpgrade, editedInput, clientTimeText, TIME_CONTEXT_KEY, resumableOf };

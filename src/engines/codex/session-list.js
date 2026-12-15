@@ -8,7 +8,9 @@
  * hands the reading to this part). Besides the newest conversations on the machine, Codex is asked for every one whose
  * folder is one of the window's folders or another working tree of a folder's repository (Codex filters by exact folder,
  * matching a link and its target alike), for the `codex exec` runs and sub-agents there, and for the ones Codex
- * archived, which Codex lists only when asked for them.
+ * archived, which Codex lists only when asked for them. The folders below the window's that conversations were started
+ * in are read from Codex's state database (state-db.js) and asked for by name too, so that an older conversation of a
+ * sub-folder is listed whatever the newest ones on the machine are.
  *
  * Each row is SessionInfo (src/engines/contract.js) and these:
  *   kind        'user', 'subagent' (with `parentId`, the conversation that spawned it, and its nickname as title), or
@@ -51,18 +53,23 @@
  *                             the conversation or chosen the mark.
  *   importSessions({ folders })   Promise of { archived, groups, pinned, colors } for the session list's one-time import
  *                             (docs/protocol.md importSessions), or null when Codex cannot list them yet: the conversations
- *                             of the folders Codex archived, with `at` 0 since Codex does not say when; its sections as
- *                             groups, in Codex's order; its built-in Pinned section as the pinned ones. `colors` is empty:
- *                             Codex keeps a colour for a section, not for a conversation.
+ *                             of the folders Codex archived, with `at` when Codex archived them (its state database's
+ *                             archived_at; 0 where that cannot be read); its sections as groups, in Codex's order; the
+ *                             ones in its built-in Pinned section or with its pin mark (is_pinned) as the pinned ones,
+ *                             in no group. `colors` is empty: Codex keeps a colour for a section, not for a conversation.
  *   unarchive(id)             Promise: takes the conversation out of Codex's archive, which thread/resume and
  *                             thread/name/set refuse while it is there.
  *
- * Its line for Show Status counts the rows the last listing gave, by kind.
+ * Its line for Show Status counts the conversations by kind: user, subagent, guardian (reviews of approval requests),
+ * other (any other thread Codex starts) and background (`codex exec`), as the last listing gave them, or, when the list
+ * has not read them in this window, as Codex's state database has them now, else as a listing made then.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { realPath } = require('../../folders');
 const { sessionInfoOf, secondsToMs } = require('./mapper');
+const stateDb = require('./state-db');
 
 const LIST_LIMIT = 100;
 /* Pages of the newest conversations on the machine. */
@@ -96,6 +103,10 @@ const MAX_FOLDERS = 50;
 const MAX_WALK_UP = 64;
 /* What Codex answers to a read mark whose revision is not its receipt's. */
 const CHANGED = /read state changed/i;
+/* Folders below the window's asked for by name at most, from the state database. */
+const MAX_SUBFOLDERS = 200;
+/* The kinds Show Status counts, in its order. */
+const COUNTED_KINDS = Object.freeze(['user', 'subagent', 'guardian', 'other', 'background']);
 
 /* Whether `dir` is `folder` or below it; case-insensitive on Windows. Both are real paths. */
 function within(dir, folder, platform = process.platform) {
@@ -196,18 +207,20 @@ function lastEndOf(r) {
 }
 
 /* The import from the threads of the window's folders (docs/protocol.md importSessions). `sections` is Codex's
-   sections in order, [{ id, name }]. */
-function importOf(threads, archivedIds, sections) {
+   sections in order, [{ id, name }]; `marks` what Codex's state database says of each by id, { archivedMs, pinned }
+   (state-db.js). */
+function importOf(threads, archivedIds, sections, marks = new Map()) {
   const order = new Map((sections || []).map((s, i) => [String(s.id), i]));
   const names = new Map((sections || []).map((s) => [String(s.id), String(s.name || '')]));
   const archived = [];
   const pinned = [];
   const groups = new Map();
   for (const t of threads) {
-    if (archivedIds.has(t.id)) archived.push({ sessionId: t.id, at: 0 });
+    const mark = marks.get(String(t.id)) || null;
+    if (archivedIds.has(t.id)) archived.push({ sessionId: t.id, at: mark && mark.archivedMs > 0 ? mark.archivedMs : 0 });
     const sec = t.section && t.section.id ? String(t.section.id) : '';
+    if (sec === PINNED_SECTION || (mark && mark.pinned)) { pinned.push(t.id); continue; }
     if (!sec) continue;
-    if (sec === PINNED_SECTION) { pinned.push(t.id); continue; }
     const name = (names.get(sec) || String(t.section.name || '')).trim();
     if (!name) continue;
     if (!groups.has(sec)) groups.set(sec, { name, sessionIds: [] });
@@ -267,7 +280,7 @@ function create(api) {
    * receipts that came with them. When `strict` is false, only the list of the newest conversations failing fails the
    * reading; another list that fails, as one an older Codex refuses would, is left out.
    */
-  async function readThreads(s, scope, { strict = false } = {}) {
+  async function readThreads(s, scope, { strict = false, below = [] } = {}) {
     const readStates = {};
     const archived = new Set();
     const asked = [
@@ -276,7 +289,8 @@ function create(api) {
       { max: NEWEST_ARCHIVED_PAGES, params: { sourceKinds: LIST_SOURCES, archived: true } },
     ];
     if (scope.dirs.length) {
-      const cwd = scope.dirs;
+      /* With the folders below them that Codex's state database names (belowOf). */
+      const cwd = [...scope.dirs, ...below];
       asked.push(
         { max: FOLDER_PAGES, params: { sourceKinds: LIST_SOURCES, cwd } },
         { max: BACKGROUND_PAGES, params: { sourceKinds: BACKGROUND_SOURCES, cwd } },
@@ -302,6 +316,25 @@ function create(api) {
     }
     return { threads: [...byId.values()], archived, readStates };
   }
+
+  /* The folders below the window's, or below another working tree of their repositories, that Codex's state database
+     names for some thread (state-db.js threadRows' `rows`) and that are not asked for already: Codex filters thread/list
+     by exact folder, so each is asked for by name. At most MAX_SUBFOLDERS, none without the database. */
+  function belowOf(rows, scope) {
+    if (!Array.isArray(rows) || !scope.folders.length) return [];
+    const asked = new Set(scope.dirs);
+    const roots = [...scope.folders, ...scope.trees.map((t) => t.dir)];
+    const out = new Set();
+    for (const r of rows) {
+      const c = r && r.cwd;
+      if (!c || asked.has(c) || out.has(c) || !roots.some((f) => within(c, f))) continue;
+      out.add(c);
+      if (out.size >= MAX_SUBFOLDERS) break;
+    }
+    return [...out];
+  }
+  /* Codex's state database's threads for handle `s` (state-db.js), or null. */
+  const dbRows = (s) => stateDb.threadRows(api.codexHomeOf(s)).catch((e) => { log(`state database: ${e.message}`); return null; });
 
   /* Whether when its last reply landed is read for a row: the window's conversations, their sub-agents and exec runs. */
   const wanted = (info, t, scope) => (info.kind !== 'background' || t.source === 'exec') && inScope(info.cwd, scope);
@@ -363,7 +396,8 @@ function create(api) {
   async function rows(s, opts = {}) {
     const startedAt = Date.now();
     const scope = scopeFor(opts && opts.folders);
-    const { threads, archived, readStates } = await readThreads(s, scope);
+    const below = scope.folders.length ? belowOf(await dbRows(s), scope) : [];
+    const { threads, archived, readStates } = await readThreads(s, scope, { below });
     for (const [id, rs] of Object.entries(readStates)) if (rs && typeof rs === 'object') receipts.set(id, rs);
     const out = [];
     const rowOf = (t) => {
@@ -422,10 +456,29 @@ function create(api) {
       else if (named) renames.delete(info.id);
     }
     const counts = {};
-    for (const { info } of out) counts[info.kind] = (counts[info.kind] || 0) + 1;
+    for (const { info, thread: t } of out) { const k = countedKind(info, t); counts[k] = (counts[k] || 0) + 1; }
     lastCounts = { total: out.length, counts };
     return out;
   }
+
+  /* A row's kind as Show Status counts it: the background runs split into `codex exec` (background), the reviews of
+     approval requests (guardian) and the other threads Codex starts (other), as Codex's source names them. */
+  function countedKind(info, t) {
+    if (info.kind !== 'background') return info.kind;
+    if (t && t.source === 'exec') return 'background';
+    const sub = t && t.source && typeof t.source === 'object' ? t.source.subAgent : null;
+    return (t && t.threadSource === 'guardian_review') || (sub && sub.other === 'guardian') ? 'guardian' : 'other';
+  }
+  const kindsLine = (total, counts) => {
+    const kinds = COUNTED_KINDS.filter((k) => counts[k]).map((k) => `${counts[k]} ${k}`);
+    return `${total}${kinds.length ? ` (${kinds.join(', ')})` : ''}`;
+  };
+  /* The Codex home of this window's first app-server, else the one the engine starts Codex with. */
+  const homeNow = () => {
+    const own = typeof api.ownServers === 'function' ? api.ownServers() : [];
+    const env = (api.ctx && api.ctx.env) || process.env;
+    return (own.length && api.codexHomeOf(own[0])) || env.CODEX_HOME || path.join((api.ctx && api.ctx.home) || os.homedir(), '.codex');
+  };
 
   /* The receipt Codex has for `id` now, or null. */
   async function receiptOf(s, id) {
@@ -487,10 +540,13 @@ function create(api) {
         try {
           const s = await api.server();
           const scope = scopeFor(opts && opts.folders);
-          const { threads, archived } = await readThreads(s, scope, { strict: true });
+          const db = await dbRows(s);
+          const { threads, archived } = await readThreads(s, scope, { strict: true, below: belowOf(db, scope) });
           const mine = threads.filter((t) => inScope(realPath(String(t.cwd || '')), scope));
           const sections = await sectionsOf(s).catch((e) => { log(`threadSection/list: ${e.message}`); return []; });
-          const got = importOf(mine, archived, sections);
+          /* When Codex archived each and its pin mark, which only its state database keeps. */
+          const marks = new Map((db || []).map((r) => [r.id, { archivedMs: r.archivedMs, pinned: r.pinned }]));
+          const got = importOf(mine, archived, sections, marks);
           log(`import: ${got.archived.length} archived, ${got.groups.length} group(s), ${got.pinned.length} pinned`);
           return got;
         } catch (e) {
@@ -504,10 +560,20 @@ function create(api) {
         api.fireSessions({ sessionId: String(id) });
       },
     },
-    status() {
-      if (!lastCounts) return 'Codex conversations: the session list has not read them in this window yet';
-      const kinds = ['user', 'background', 'subagent'].filter((k) => lastCounts.counts[k]).map((k) => `${lastCounts.counts[k]} ${k}`);
-      return `Codex conversations the session list last read: ${lastCounts.total}${kinds.length ? ` (${kinds.join(', ')})` : ''}`;
+    /* Read now when the list has not read them in this window: from Codex's state database, every thread there, else
+       with a listing of every conversation. */
+    async status() {
+      if (!lastCounts) {
+        const home = homeNow();
+        const all = await stateDb.threadRows(home).catch(() => null);
+        if (all) {
+          const counts = {};
+          for (const r of all) counts[r.kind] = (counts[r.kind] || 0) + 1;
+          return `Codex conversations in ${home}: ${kindsLine(all.length, counts)}`;
+        }
+        try { await rows(await api.server(), {}); } catch (e) { return `Codex conversations: could not be read: ${e.message}`; }
+      }
+      return `Codex conversations the session list last read: ${kindsLine(lastCounts.total, lastCounts.counts)}`;
     },
     onNotification(method, p) {
       /* A new sub-agent, or a change in a listed one: its conversation's descendants are read with the next listing. */

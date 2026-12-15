@@ -45,7 +45,7 @@ function create(api) {
     const eng = engineOf();
     try {
       for (const w of typeof eng.wakeups === 'function' ? eng.wakeups(conv.id) || [] : []) {
-        items.push({ kind: 'wakeUp', ...(w.nextAt > 0 ? { until: w.nextAt } : {}), label: firstLine(w.prompt) || 'a wake-up' });
+        items.push({ kind: 'wakeUp', ...(w.nextAt > 0 ? { until: w.nextAt } : {}), label: firstLine(w.prompt) || 'a wake-up', prompt: String(w.prompt || ''), firedAt: Number(w.firedAt) || 0, armed: w.armed === true });
       }
     } catch (e) { api.log(`pending wake-ups of ${conv.id}: ${e.message}`); }
     try {
