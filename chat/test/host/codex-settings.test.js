@@ -57,21 +57,45 @@ test('in Restricted Mode neither starts a turn', () => {
   assert.deepEqual(pair(codexSettings(make({ 'agentTower.tokenMode': 'custom' }, false))), [false, false]);
 });
 
+test('when wake-ups are not sent, it says why: Restricted Mode, the switch in Custom, or the token mode', () => {
+  assert.equal('wakeUpsOff' in codexSettings(make()), false, 'nothing while they are sent');
+  assert.equal(codexSettings(make({}, false)).wakeUpsOff, 'restricted');
+  assert.equal(codexSettings(make({ 'agentTower.tokenMode': 'all' }, false)).wakeUpsOff, 'restricted', 'Restricted Mode first, whatever the mode');
+  assert.equal(codexSettings(make({ 'agentTower.tokenMode': 'custom', [KEYS.wakeUps]: false })).wakeUpsOff, 'switch');
+  assert.equal(codexSettings(make({ 'agentTower.tokenMode': 'essential' })).wakeUpsOff, `mode:${tokenMode.labelOf('essential')}`);
+  assert.equal(codexSettings(make({ 'agentTower.tokenMode': 'interface' })).wakeUpsOff, 'mode:Interface features');
+});
+
+test('a follow-up behavior of interrupt reads as steer and is written back as steer, as Codex\'s page does', async () => {
+  const { vscode, control } = fake.create();
+  control.state.config['agentTower.chat.codex.followUpQueueMode'] = 'interrupt';
+  assert.equal(codexSettings(vscode).followUpQueueMode, 'steer');
+  codexSettings(vscode);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(control.state.configWrites.map((w) => w.slice(0, 2)), [['agentTower.chat.codex.followUpQueueMode', 'steer']], 'once, however often it is read');
+  assert.equal(control.state.configWrites[0][2], vscode.ConfigurationTarget.Global, 'in the user\'s settings: the setting is the application\'s');
+  control.state.configWrites.length = 0;
+  codexSettings(vscode);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(control.state.configWrites, [], 'steer is left as it is');
+});
+
 test('a change of any of them is heard, and nothing else', () => {
   const { vscode, control } = fake.create();
   let heard = 0;
   const sub = onDidChangeSettings(vscode, () => { heard++; });
   for (const key of ['agentTower.chat.codex.contextWindow', 'agentTower.chat.codex.skillsListBudget', 'agentTower.chat.codex.disabledSkills',
+    'agentTower.chat.codex.reviewDelivery', 'agentTower.chat.codex.followUpQueueMode', 'agentTower.chat.tellCodexYourTimeZone',
     KEYS.wakeUps, KEYS.detachedEndNotices, tokenMode.SETTING]) control.setConfig(key, 'x');
-  assert.equal(heard, 6, 'each of the settings codexSettings() reads, and the token mode');
+  assert.equal(heard, 9, 'each of the settings codexSettings() reads, and the token mode: a conversation host keeps the last ones it was sent');
   control.setConfig('agentTower.chat.codex.channels', []);
   control.setConfig('agentTower.chat.fontSize', 14);
-  assert.equal(heard, 6, 'not the channels, which are sent again on their own, nor a setting the engine does not read');
+  assert.equal(heard, 9, 'not the channels, which are sent again on their own, nor a setting the engine does not read');
   control.grantTrust();
-  assert.equal(heard, 7, 'trusting the workspace changes whether wake-ups and notices run');
+  assert.equal(heard, 10, 'trusting the workspace changes whether wake-ups and notices run');
   sub.dispose();
   control.setConfig('agentTower.chat.codex.contextWindow', {});
-  assert.equal(heard, 7, 'nothing once disposed');
+  assert.equal(heard, 10, 'nothing once disposed');
 });
 
 test('the follow-up behaviour, where /review runs and the reader\'s time zone go to Codex with the other settings', () => {

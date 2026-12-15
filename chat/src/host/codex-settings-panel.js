@@ -11,39 +11,60 @@
  *   General           what Codex's General section sets, in this extension's own settings: App language (Auto detect:
  *                     the pages follow VS Code), Review delivery, Show context usage, Send message and Follow-up
  *                     behavior; read and written without Codex
- *   Configuration     config.toml, with Open config.toml
- *   Personalization   AGENTS.md (Codex instructions) with Save, and Codex's memories: Enable Codex memories, Allow
- *                     memories from tool-assisted chats, Delete Codex memories (after asking); left out when this Codex
- *                     has no memories feature
- *   MCP servers       config.toml's servers, each with its switch, and those plugins bring; tabs counting the plugins
- *                     installed, the servers and the marketplaces, a search, Add server (config.toml)
- *   Hooks             the hooks of config.toml, the project and the plugins, each source one line with its count and
- *                     issues that opens to its hooks, each with its switch, and Trust for one that is new or changed
- *                     since it was trusted (after asking: a hook runs outside the sandbox)
- *   Plugins           the plugins Codex installed, each with its switch, and in Marketplace (Browse directory) the
- *                     marketplaces' others; the same tabs and a search as MCP servers, Add (config.toml)
- *   Usage & billing   with a ChatGPT sign-in, the plan's limits with what is left and when each resets, the plan with View
- *                     plans, the credits and the gateway's spend limit, the usage resets with Use reset (asked twice on
- *                     the page, then spent once: the page gives the key a retry of that one attempt uses again) and
- *                     Codex's token counts; else the one line saying why there is none. Read again when the account
- *                     changes.
+ *   Configuration     config.toml, with Open config.toml, and a box for each warning Codex gave about it
+ *   Personalization   AGENTS.md drawn as Markdown or its source, with Save (Ctrl+S), and Codex's memories: Enable Codex
+ *                     memories, Allow memories from tool-assisted chats, Delete Codex memories (after asking); left out
+ *                     when this Codex has no memories feature
+ *   Usage & billing   listed with a ChatGPT sign-in or a model provider that reports its own usage: the plan's limits
+ *                     with what is left and when each resets, Your plan with View plans for a personal plan, the usage
+ *                     resets with Use reset (asked twice on the page, then spent once: the page gives the key a retry of
+ *                     that one attempt uses again), and the provider's spending. Read again when the account changes.
+ *   MCP servers       config.toml's servers, each with its switch, Settings and Authenticate, and those plugins bring; the
+ *                     tabs, a search, Add server (the server's form), Restart extension after a change
+ *   Hooks             the hooks of config.toml, the project and the plugins, each source one line with its count, its
+ *                     issues and what needs review, that opens to its hooks, each with its switch, and Trust for one that
+ *                     is new or changed since it was trusted (after asking: a hook runs outside the sandbox); Reload hooks
+ *   Plugins           while Codex's plugins feature is on: the plugins Codex installed, each with its switch and
+ *                     Uninstall, the skills, and in Marketplace the marketplaces, each to upgrade or remove (after
+ *                     asking); tabs as Codex's page shows them, a search, Browse directory (ChatGPT's, in the browser),
+ *                     Add (an MCP server, a marketplace)
+ *   Skills            in Plugins' place while that feature is off
+ *
+ * A write this Codex's engine has no method for is not offered: the page is told which it has (`can`).
  *
  * The tab is for one Codex: the one of the conversation it was opened from, or a channel's. With more than one channel
  * the page lets the user pick one. One tab at most; opening it again brings it to the front for the Codex asked for.
  *
- * Page messages: ready, read { section }, peek { section } (read without making it the section shown), setGeneral { key,
- * value }, openDocs { url }, channel { name }, setMcp { name, enabled }, setHook { key, enabled },
- * trustHooks { keys }, setPlugin { id, enabled }, saveInstructions { contents }, setMemories { enabled?,
- * fromToolAssisted? }, resetMemories, openConfig, openFile { path }, useReset { creditId?, key }, openPlans { url }. The host posts: target { channels, channel,
- * conversation, home }, section { section, data } or { section, error }, and notice { section, text } after a write
- * that did not take.
+ * Page messages: ready, read { section, refresh? }, peek { section } (read without making it the section shown),
+ * setGeneral { key, value }, openDocs { url }, channel { name }, setMcp { name, enabled }, saveMcp { name, config },
+ * removeMcp { name }, loginMcp { name }, restartMcp, setHook { key, enabled }, trustHooks { keys }, setPlugin { id,
+ * enabled }, uninstallPlugin { id }, addMarketplace { source, refName, sparsePaths }, removeMarketplace { name },
+ * upgradeMarketplace { name }, setSkill { path, enabled }, saveInstructions { contents }, setMemories { enabled?,
+ * fromToolAssisted? }, resetMemories, openConfig, openFile { path, line?, column? }, useReset { creditId?, key },
+ * openPlans { url }, openBrowse. The host posts: target { channels, channel, conversation }, nav { usage, plugins },
+ * section { section, data } or { section, error }, and notice { section, text, ok?, what? } after a write.
  */
 const path = require('path');
 const crypto = require('crypto');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
-const SECTIONS = Object.freeze(['general', 'configuration', 'personalization', 'mcp', 'hooks', 'plugins', 'usage']);
+const SECTIONS = Object.freeze(['general', 'configuration', 'personalization', 'usage', 'mcp', 'hooks', 'plugins', 'skills']);
+/* The engine's writes the page offers only where the engine has them. */
+const CAN = Object.freeze({
+  mcp: ['writeMcpServer', 'loginMcpServer', 'reloadMcpServers'],
+  plugins: ['addMarketplace', 'removeMarketplace', 'upgradeMarketplace', 'uninstallCodexPlugin'],
+  skills: ['setSkillEnabled'],
+});
+
+/* The fields of an MCP server's entry that its form changed, as Codex's page lists them for the write. */
+function changedFields(previous, value) {
+  const a = previous && typeof previous === 'object' ? previous : {};
+  const b = value && typeof value === 'object' ? value : {};
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+}
+/* Where Browse directory goes: Codex's directory of plugins on ChatGPT. */
+const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
@@ -56,15 +77,22 @@ const CTRL_ENTER = 'useCtrlEnterToSend';
 const SENDS = Object.freeze(['enter', 'cmdIfMultiline', 'cmdAlways']);
 /* Where Learn more of a section may go. */
 const DOCS = /^https:\/\/developers\.openai\.com\/codex\//;
-/* What each outcome of useLimitReset says, as Codex's page says the first. */
-const RESET_WORDS = Object.freeze({ reset: 'Usage limits reset', nothingToReset: 'Nothing to reset: none of the limits has been used',
-  noCredit: 'No usage reset is available', alreadyRedeemed: 'That usage reset was used already' });
+/* What each outcome of useLimitReset says, as Codex's page says them. */
+const RESET_WORDS = Object.freeze({ reset: 'Usage limits reset', nothingToReset: 'Your usage does not need a reset right now',
+  noCredit: 'No resets are available', alreadyRedeemed: 'This reset was already used' });
 /* Where View plans may go. */
 const PLANS = /^https:\/\/chatgpt\.com\//;
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
+/* markdown-it's browser build, which Personalization draws AGENTS.md's preview with. */
+const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 const TRUST = 'Trust';
+/* The computer Codex's page names in Personalization: in VS Code, the local one, Local. */
+const HOST_NAME = 'Local';
 const DELETE = 'Delete';
 const MAX_INSTRUCTIONS = 1024 * 1024;
+/* An MCP server's name as config.toml's mcp_servers table takes it, and the most its form may write. */
+const SERVER_NAME = /^[A-Za-z0-9_-]{1,100}$/;
+const MAX_SERVER = 64 * 1024;
 
 /* What a section says when another layer of Codex's configuration overrides the setting it wrote, as Codex's page
    words it for hooks. */
@@ -75,11 +103,22 @@ const OVERRIDDEN = Object.freeze({
   personalization: 'Memory settings are overridden by another config layer',
 });
 /* The section each of the engine's change events is about. */
-const SECTION_OF = Object.freeze({ mcpServers: 'mcp', hooks: 'hooks', plugins: 'plugins', memories: 'personalization', instructions: 'personalization' });
+const SECTION_OF = Object.freeze({ mcpServers: 'mcp', hooks: 'hooks', plugins: 'plugins', skills: 'skills', memories: 'personalization', instructions: 'personalization' });
 
 const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
+const pos = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+
+/* The warnings Codex gave about config.toml or its rules, as Configuration shows them: { summary, details, path, range }. */
+function configWarnings(list) {
+  return (Array.isArray(list) ? list : []).filter((w) => w && typeof w.summary === 'string' && w.summary).slice(0, 20).map((w) => {
+    const start = w.range && w.range.start && pos(w.range.start.line) ? { line: pos(w.range.start.line), column: pos(w.range.start.column) || 1 } : null;
+    return { summary: str(w.summary, 2000), details: str(w.details, 4000) || null, path: str(w.path, 4096) || null, range: start ? { start } : null };
+  });
+}
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
 const isOverridden = (e) => /overrides this setting/i.test(messageOf(e));
+/* A failure as Codex's page says it for an MCP server's form: Codex's own words when they say something, else `words`. */
+const codexWordsOr = (words) => (e) => (e && typeof e.message === 'string' && e.message.trim() ? e.message.slice(0, 400) : words);
 
 /* The words a failed write leaves in its section. */
 function writeError(section, e) {
@@ -150,7 +189,9 @@ function createCodexSettings(deps) {
     const set = three && typeof c.inspect === 'function' ? c.inspect(ENTER) : null;
     const chosen = set && (set.globalValue !== undefined || set.workspaceValue !== undefined || set.workspaceFolderValue !== undefined) ? c.get(ENTER) : '';
     return { reviewDelivery: own(GENERAL.reviewDelivery), followUp: own(GENERAL.followUp), contextMeter: own(GENERAL.contextMeter) !== false,
-      send: SENDS.includes(chosen) ? chosen : c.get(CTRL_ENTER, false) === true ? 'cmdAlways' : 'enter', threeSends: three, language: 'auto' };
+      send: SENDS.includes(chosen) ? chosen : c.get(CTRL_ENTER, false) === true ? 'cmdAlways' : 'enter', threeSends: three, language: 'auto',
+      /* The shortcuts' modifier is ⌘ on macOS, as Codex's page writes them for the platform its host runs on. */
+      platform: process.platform };
   }
   async function setGeneral(key, value) {
     const c = config();
@@ -166,21 +207,55 @@ function createCodexSettings(deps) {
     await read('general');
   }
 
-  async function read(name) {
-    if (!SECTIONS.includes(name)) return;
-    if (name === 'general') { post({ type: 'section', section: name, data: general() }); return; }
+  /* The channels whose MCP servers were changed here since they were last started again. */
+  const restartWanted = new Set();
+  const channelKey = () => {
+    const conv = target.sessionId ? deps.conversation(target.sessionId) : null;
+    return (conv && conv.channel) || target.channel || '';
+  };
+  const mcpChanged = () => { restartWanted.add(channelKey()); };
+  /* The plugins as last read, for Remove marketplace's question, and config.toml's entry of each server as last read,
+     the one a write replaces. */
+  let pluginsRead = [];
+  let serversRead = new Map();
+
+  /* Which sections this Codex has, as Codex's page lists them in VS Code: Usage & billing with a ChatGPT sign-in, and
+     Plugins, or else Skills, by Codex's plugins feature. */
+  let navAsked = 0;
+  async function postNav() {
     const e = engine();
-    if (!e) { post({ type: 'section', section: name, error: 'Codex has not started in this window.' }); return; }
+    if (!e) return;
+    const asked = ++navAsked;
+    const o = where();
+    const [p, u] = await Promise.all([
+      typeof e.pluginList === 'function' ? Promise.resolve(e.pluginList(o)).catch(() => null) : null,
+      typeof e.usageAndBilling === 'function' ? Promise.resolve(e.usageAndBilling(o)).catch(() => null) : null,
+    ]);
+    if (asked !== navAsked) return;
+    const usage = !!(u && u.signIn && u.signIn.kind === 'chatgpt');
+    post({ type: 'nav', usage, plugins: !(p && p.featureEnabled === false) });
+  }
+
+  /* Reads section `name` and gives it to the page; true when it was read. */
+  async function read(name) {
+    if (!SECTIONS.includes(name)) return false;
+    if (name === 'general') { post({ type: 'section', section: name, data: general() }); return true; }
+    const e = engine();
+    if (!e) { post({ type: 'section', section: name, error: 'Codex has not started in this window.' }); return false; }
     const o = where();
     try {
       let data;
       if (name === 'configuration') {
         const f = await e.configFile(o);
-        data = { path: str(f && f.path, 4096), exists: !!(f && f.exists) };
+        data = { path: str(f && f.path, 4096), exists: !!(f && f.exists), warnings: configWarnings(f && f.warnings) };
       } else if (name === 'personalization') {
         data = await e.personalization(o);
       } else if (name === 'mcp') {
-        data = await e.mcpServers(o);
+        /* Restart extension shows once a server was changed, until it is used. */
+        data = { ...(await e.mcpServers(o)), restart: restartWanted.has(channelKey()) };
+        serversRead = new Map((Array.isArray(data.servers) ? data.servers : []).filter((s) => s && s.name && s.configured).map((s) => [s.name, s.config || null]));
+      } else if (name === 'skills') {
+        data = await e.skillList({ ...o, all: true });
       } else if (name === 'hooks') {
         const [h, p] = await Promise.all([e.hookList(o), e.pluginList(o).catch(() => null)]);
         hooksRead = (h && Array.isArray(h.hooks)) ? h.hooks : [];
@@ -189,16 +264,23 @@ function createCodexSettings(deps) {
         data = { ...h, pluginNames: names };
       } else if (name === 'usage') {
         data = await e.usageAndBilling(o);
-      } else data = await e.pluginList(o);
+      } else {
+        data = await e.pluginList(o);
+        pluginsRead = data && Array.isArray(data.plugins) ? data.plugins : [];
+      }
+      if (CAN[name]) data = { ...data, can: Object.fromEntries(CAN[name].map((m) => [m, typeof e[m] === 'function'])) };
       post({ type: 'section', section: name, data });
+      return true;
     } catch (err) {
       log(`Codex Settings, ${name}: ${messageOf(err)}`);
       post({ type: 'section', section: name, error: messageOf(err).slice(0, 400) });
+      return false;
     }
   }
 
-  /* A write, then the section read again; a write that did not take leaves its words in the section. */
-  async function write(name, fn) {
+  /* A write, then the section read again; a write that did not take leaves its words in the section, or `failed`'s
+     (words, or a function of the error that gives them). */
+  async function write(name, fn, { failed = '' } = {}) {
     const e = engine();
     if (!e) { post({ type: 'notice', section: name, text: 'Codex has not started in this window.' }); return false; }
     let ok = true;
@@ -207,7 +289,8 @@ function createCodexSettings(deps) {
     } catch (err) {
       ok = false;
       log(`Codex Settings, writing ${name}: ${messageOf(err)}`);
-      post({ type: 'notice', section: name, text: writeError(name, err) });
+      const own = typeof failed === 'function' ? failed(err) : failed;
+      post({ type: 'notice', section: name, text: own && !isOverridden(err) ? own : writeError(name, err) });
     }
     await read(name);
     return ok;
@@ -219,10 +302,14 @@ function createCodexSettings(deps) {
       case 'ready':
         post({ type: 'show', section });
         postTarget();
-        await read(section);
+        await Promise.all([read(section), postNav()]);
         break;
       case 'read':
-        if (SECTIONS.includes(msg.section)) { section = msg.section; await read(section); }
+        if (SECTIONS.includes(msg.section)) {
+          section = msg.section;
+          /* Reload hooks says so once they are read again, as Codex's page does. */
+          if (await read(section) && msg.refresh === true && section === 'hooks') post({ type: 'notice', section: 'hooks', text: 'Refreshed hooks', ok: true });
+        }
         break;
       case 'peek':
         if (SECTIONS.includes(msg.section)) await read(msg.section);
@@ -241,11 +328,109 @@ function createCodexSettings(deps) {
         if (!names.includes(name)) break;
         target = { sessionId: '', channel: name };
         postTarget();
-        await read(section);
+        await Promise.all([read(section), postNav()]);
         break;
       }
       case 'setMcp':
-        await write('mcp', (e, o) => e.setMcpServerEnabled({ ...o, name: str(msg.name, 200), enabled: msg.enabled === true }));
+        await write('mcp', async (e, o) => { await e.setMcpServerEnabled({ ...o, name: str(msg.name, 200), enabled: msg.enabled === true }); mcpChanged(); });
+        break;
+      case 'saveMcp': {
+        const name = str(msg.name, 100);
+        const config = msg.config && typeof msg.config === 'object' && !Array.isArray(msg.config) && JSON.stringify(msg.config).length <= MAX_SERVER ? msg.config : null;
+        if (!SERVER_NAME.test(name) || !config) { post({ type: 'notice', section: 'mcp', text: 'Could not save MCP server' }); break; }
+        const previous = serversRead.has(name) ? serversRead.get(name) : null;
+        if (await write('mcp', async (e, o) => { await e.writeMcpServer({ ...o, name, value: config, previous, changedFields: changedFields(previous, config) }); mcpChanged(); },
+          { failed: codexWordsOr('Could not save MCP server') })) {
+          post({ type: 'notice', section: 'mcp', text: `${name} saved`, ok: true, what: 'mcpSaved' });
+        }
+        break;
+      }
+      case 'removeMcp': {
+        const name = str(msg.name, 100);
+        if (!name) break;
+        const previous = serversRead.has(name) ? serversRead.get(name) : null;
+        if (await write('mcp', async (e, o) => { await e.writeMcpServer({ ...o, name, value: null, previous }); mcpChanged(); }, { failed: codexWordsOr('Could not uninstall MCP server') })) {
+          post({ type: 'notice', section: 'mcp', text: `${name} uninstalled`, ok: true, what: 'mcpRemoved' });
+        }
+        break;
+      }
+      case 'loginMcp': {
+        const name = str(msg.name, 100);
+        if (!name) break;
+        /* Codex answers with the server's sign-in page, which opens in the browser. */
+        await write('mcp', async (e, o) => {
+          const r = await e.loginMcpServer({ ...o, name });
+          const url = str(r && r.authorizationUrl, 4000);
+          if (/^https?:\/\//i.test(url)) await Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))).catch(() => {});
+        });
+        break;
+      }
+      case 'restartMcp':
+        await write('mcp', async (e, o) => { await e.reloadMcpServers(o); restartWanted.delete(channelKey()); });
+        break;
+      case 'uninstallPlugin': {
+        const id = str(msg.id, 400);
+        if (!id) break;
+        await write('plugins', (e, o) => e.uninstallCodexPlugin({ ...o, id }));
+        break;
+      }
+      case 'addMarketplace': {
+        const source = str(msg.source, 2000).trim();
+        if (!source) break;
+        const refName = str(msg.refName, 200).trim();
+        const sparsePaths = (Array.isArray(msg.sparsePaths) ? msg.sparsePaths : []).map((p) => str(p, 400)).filter(Boolean).slice(0, 50);
+        let added = '';
+        let already = false;
+        if (await write('plugins', async (e, o) => {
+          const r = await e.addMarketplace({ ...o, source, ...(refName ? { refName } : {}), ...(sparsePaths.length ? { sparsePaths } : {}) });
+          added = str(r && r.marketplaceName, 200) || source;
+          already = !!(r && r.alreadyAdded);
+        }, { failed: 'Failed to add marketplace' })) {
+          /* As Codex's page says either. */
+          post(already ? { type: 'notice', section: 'plugins', text: `${added} is already added` }
+            : { type: 'notice', section: 'plugins', text: `${added} marketplace added`, ok: true, what: 'marketAdded' });
+        }
+        break;
+      }
+      case 'removeMarketplace': {
+        const name = str(msg.name, 200);
+        if (!name) break;
+        /* As Codex's page asks: the plugins of the marketplace that are installed are uninstalled with it. */
+        const installed = pluginsRead.filter((p) => p && p.installed && p.marketplace === name);
+        const detail = installed.length
+          ? ['The following plugins will be uninstalled, and can\'t be re-installed unless you add this marketplace again.', '',
+            ...installed.slice(0, 12).map((p) => p.displayName || p.name || p.id)].join('\n')
+          : 'Its plugins will not appear or be available for installation unless you add it again';
+        const go = installed.length ? 'Uninstall & remove' : 'Remove';
+        const yes = await vscode.window.showWarningMessage(`Remove ${name}?`, { modal: true, detail }, go);
+        if (yes !== go) break;
+        if (await write('plugins', async (e, o) => {
+          for (const p of installed) await e.uninstallCodexPlugin({ ...o, id: p.id });
+          await e.removeMarketplace({ ...o, name });
+        }, { failed: 'Failed to remove marketplace' })) post({ type: 'notice', section: 'plugins', text: `${name} marketplace removed`, ok: true });
+        break;
+      }
+      case 'upgradeMarketplace': {
+        const name = str(msg.name, 200);
+        if (!name) break;
+        /* An upgrade that reports errors did not take. */
+        const upgrade = async (e, o) => {
+          const r = await e.upgradeMarketplace({ ...o, name });
+          if (r && Array.isArray(r.errors) && r.errors.length) throw new Error('marketplace upgrade failed');
+        };
+        if (await write('plugins', upgrade, { failed: 'Failed to upgrade marketplace' })) {
+          post({ type: 'notice', section: 'plugins', text: `${name} marketplace upgraded`, ok: true });
+        }
+        break;
+      }
+      case 'setSkill': {
+        const file = str(msg.path, 4096);
+        if (!file) break;
+        await write('skills', (e, o) => e.setSkillEnabled({ ...o, path: file, enabled: msg.enabled === true }));
+        break;
+      }
+      case 'openBrowse':
+        await Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(BROWSE))).catch(() => {});
         break;
       case 'setHook':
         await write('hooks', (e, o) => e.setHookState({ ...o, hooks: [{ key: str(msg.key, 1000), enabled: msg.enabled === true }] }));
@@ -264,7 +449,10 @@ function createCodexSettings(deps) {
         break;
       case 'saveInstructions': {
         if (typeof msg.contents !== 'string' || msg.contents.length > MAX_INSTRUCTIONS) break;
-        await write('personalization', (e, o) => e.saveInstructions({ ...o, contents: msg.contents }));
+        /* As Codex's page says either. */
+        if (await write('personalization', (e, o) => e.saveInstructions({ ...o, contents: msg.contents }), { failed: 'Unable to save instructions' })) {
+          post({ type: 'notice', section: 'personalization', text: 'Instructions updated', ok: true, what: 'instructions' });
+        }
         break;
       }
       case 'setMemories': {
@@ -276,10 +464,10 @@ function createCodexSettings(deps) {
         break;
       }
       case 'resetMemories': {
-        const detail = 'This deletes all the memories Codex keeps on this computer. It cannot be undone.';
+        const detail = `This deletes all Codex memories for ${HOST_NAME}`;
         const yes = await vscode.window.showWarningMessage('Delete all Codex memories?', { modal: true, detail }, DELETE);
         if (yes !== DELETE) break;
-        if (await write('personalization', (e, o) => e.resetMemories(o))) post({ type: 'notice', section: 'personalization', text: 'Codex memories deleted', ok: true });
+        if (await write('personalization', (e, o) => e.resetMemories(o), { failed: 'Unable to delete Codex memories' })) post({ type: 'notice', section: 'personalization', text: 'Codex memories deleted', ok: true });
         break;
       }
       case 'openConfig':
@@ -306,7 +494,10 @@ function createCodexSettings(deps) {
       case 'openFile': {
         const file = str(msg.path, 4096);
         if (!file || !path.isAbsolute(file)) break;
-        await Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file))).catch((err) => post({ type: 'notice', section, text: messageOf(err) }));
+        /* At the line and column a warning names, when it names them. */
+        const line = pos(msg.line);
+        const at = line && typeof vscode.Range === 'function' ? { selection: new vscode.Range(line - 1, (pos(msg.column) || 1) - 1, line - 1, (pos(msg.column) || 1) - 1) } : undefined;
+        await Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file), at)).catch((err) => post({ type: 'notice', section, text: messageOf(err) }));
         break;
       }
       default:
@@ -326,10 +517,12 @@ function createCodexSettings(deps) {
         if (panel && name && name === section) read(name);
       });
     } catch (_) { off = null; }
-    /* The account's usage, credits or sign-in changed: Usage & billing is read again while it shows. */
+    /* The account's usage, credits or sign-in changed: whether Usage & billing is listed is asked again, and the
+       section is read again while it shows. */
     try {
       if (typeof e.onDidChangeAccountInfo === 'function') {
         offAccount = e.onDidChangeAccountInfo(() => {
+          if (panel) postNav().catch(() => {});
           if (!panel || section !== 'usage' || usageReading) return;
           usageReading = true;
           read('usage').finally(() => { usageReading = false; });
@@ -345,6 +538,7 @@ function createCodexSettings(deps) {
   function html(webview) {
     const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, 'media', name));
     const icons = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...CODICONS, 'codicon.css'));
+    const md = webview.asWebviewUri(vscode.Uri.joinPath(deps.extensionUri, ...MARKDOWN_IT, 'markdown-it.umd.min.js'));
     const nonce = crypto.randomBytes(16).toString('base64');
     const src = webview.cspSource;
     return `<!DOCTYPE html>
@@ -360,6 +554,7 @@ function createCodexSettings(deps) {
 <body>
 <nav id="nav" aria-label="Settings"></nav>
 <main id="main"></main>
+<script nonce="${nonce}" src="${md}"></script>
 <script nonce="${nonce}" src="${media('codex-settings.js')}"></script>
 </body>
 </html>`;
@@ -383,7 +578,7 @@ function createCodexSettings(deps) {
       const root = vscode.Uri.joinPath(deps.extensionUri, 'media');
       panel = vscode.window.createWebviewPanel(VIEW_TYPE, TITLE, vscode.ViewColumn.Active, {
         enableScripts: true, retainContextWhenHidden: true,
-        localResourceRoots: [root, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS)],
+        localResourceRoots: [root, vscode.Uri.joinPath(deps.extensionUri, ...CODICONS), vscode.Uri.joinPath(deps.extensionUri, ...MARKDOWN_IT)],
       });
       panel.iconPath = new vscode.ThemeIcon('settings-gear');
       panel.webview.html = html(panel.webview);
@@ -411,4 +606,5 @@ function createCodexSettings(deps) {
   };
 }
 
-module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS, GENERAL, SENDS };
+module.exports = { createCodexSettings, trustEdits, trustDetail, writeError, configWarnings, VIEW_TYPE, SECTIONS, OVERRIDDEN, TRUST, DELETE, RESET_WORDS,
+  GENERAL, SENDS, CAN, BROWSE };
