@@ -6,17 +6,23 @@
 /*
  * The banner at the top of the message box that says which files a drop, a paste or Attach file left out, as Claude
  * Code's panel keeps it on a Claude Code or OpenCode page: what it shows after each add, a send and its ×
- * (media/composer.js leftOutBanner), its first sentence (noticeHead), and the page's wiring and look.
+ * (media/composer.js leftOutBanner), its first sentence (noticeHead), the page's wiring and look, and Attach file
+ * leaving out what the page leaves out of a drop.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const C = require('../../media/composer.js');
+const { ChatPanel } = require('../../src/ui/chat-panel');
+const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
 const ZIP = 'Couldn’t attach a.zip. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.';
 const EMPTY = 'Couldn’t attach e.txt because it’s empty. Add content and try again.';
 
@@ -94,4 +100,47 @@ test('the banner is drawn as Claude Code\'s panel draws it: across the box over 
   assert.match(rule('.att-banner > .codicon-error'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('.att-banner-head'), /color: var\(--at-ink-strong\);\n\s*font-weight: 500;/);
   assert.match(rule('.att-banner-close'), /margin-left: auto;/);
+});
+
+/* A ChatPanel whose conversation takes what `takes` says, with VS Code's open dialog giving `files`. */
+async function pick(files, takes, t) {
+  const vscode = createFakeVscode();
+  vscode.window.showOpenDialog = async () => files.map((p) => Uri.file(p));
+  const panel = createFakePanel();
+  const added = [];
+  const conversation = { engine: 'claude', on: () => () => {}, send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    attachments: () => ({ images: true, files: true, selection: false, ...takes }) };
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {},
+    findFiles: async () => [], addFiles: (paths) => { added.push(...paths); return { refs: [], note: '' }; } });
+  t.after(() => chat.dispose());
+  panel.fromPage({ type: 'ready' });
+  panel.fromPage({ type: 'attachPick' });
+  await until(() => panel.posted.some((m) => m.type === 'attachPicked'));
+  await settle(60);
+  return { picked: panel.posted.filter((m) => m.type === 'attachPicked'), added, composed: panel.posted.filter((m) => m.type === 'compose' || m.type === 'note') };
+}
+
+test('Attach file leaves out a file of a type the agent does not take and an empty one by name, as Claude Code\'s panel does', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'attach-banner-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = (name, data) => { const p = path.join(dir, name); fs.writeFileSync(p, data); return p; };
+  const png = file('blue.png', Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const zip = file('bundle.zip', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]));
+  const empty = file('empty.txt', '');
+  const blank = file('blank.png', '');
+  const txt = file('notes.txt', 'hello');
+  const big = file('huge.png', Buffer.alloc(5 * 1024 * 1024 + 1, 1));
+  const all = await pick([png, zip, empty, blank, txt, big], { pdf: true, text: true }, t);
+  assert.equal(all.picked.length, 1, 'one message for the page');
+  const m = all.picked[0];
+  assert.deepEqual(m.images.map((i) => [i.name, !!i.dataUrl, i.size || 0]), [['blue.png', true, 0], ['huge.png', false, 5 * 1024 * 1024 + 1]], 'an image too large by its size alone');
+  assert.deepEqual(m.documents.map((d) => d.name), ['notes.txt']);
+  assert.deepEqual(m.refused, { empty: ['empty.txt', 'blank.png'], unsupported: ['bundle.zip'] });
+  assert.deepEqual(all.added, [], 'no file becomes an @ reference');
+  assert.deepEqual(all.composed, [], 'nothing goes into the box and no note over it');
+  const imagesOnly = await pick([png, txt], {}, t);
+  assert.deepEqual(imagesOnly.picked[0].refused, { empty: [], unsupported: ['notes.txt'] }, 'a text file where the agent takes images alone');
+  assert.deepEqual(imagesOnly.added, []);
+  const fine = await pick([png], {}, t);
+  assert.equal(fine.picked[0].refused, undefined, 'all of them taken: nothing left out, which takes the banner away');
 });

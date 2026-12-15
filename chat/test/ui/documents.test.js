@@ -199,7 +199,7 @@ test('the panel sends the PDF and text files as extra.documents, checking their 
   assert.deepEqual(sent.map((m) => [m.text, m.extra.documents.map((d) => d.name)]), [['', ['only.pdf']]], 'a message of files alone goes');
 });
 
-test('Attach file reads a picked PDF or text file for the page where the agent takes it, and leaves any other file an @ reference', async (t) => {
+test('Attach file reads a picked PDF or text file for the page where the agent takes it, and leaves out any other file by name', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'documents-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = (name, data) => { const p = path.join(dir, name); fs.writeFileSync(p, data); return p; };
@@ -219,21 +219,21 @@ test('Attach file reads a picked PDF or text file for the page where the agent t
     await until(() => added.length || p.panel.posted.some((m) => m.type === 'attachPicked'));
     await settle(60);
     const picked = p.panel.posted.filter((m) => m.type === 'attachPicked');
-    return { added, documents: picked.flatMap((m) => m.documents || []) };
+    return { added, documents: picked.flatMap((m) => m.documents || []), refused: picked.map((m) => m.refused || null) };
   };
   const both = await pick({ pdf: true, text: true });
   assert.deepEqual(both.documents.map((d) => [d.kind, d.name, d.size, d.data === undefined ? null : Buffer.from(d.data, 'base64').length]), [
     ['pdf', 'report.pdf', 14, 14],
     ['text', 'notes.txt', 10, 10],
     ['text', 'NOTES', 32, 32],
-    ['text', 'empty.md', 0, null],
     ['pdf', 'big.pdf', 32 * 1024 * 1024 + 1, null],
-  ], 'read whole, a file of no listed type when its start is text, and an empty or too large one named without its data');
-  assert.deepEqual(both.added, [bin], 'a binary file of no listed type is an @ reference, as before');
+  ], 'read whole, a file of no listed type when its start is text, and a too large one named without its data');
+  assert.deepEqual(both.refused, [{ empty: ['empty.md'], unsupported: ['blob.dat'] }], 'an empty file and a binary one of no listed type left out by name');
   const pdfOnly = await pick({ pdf: true });
   assert.deepEqual(pdfOnly.documents.map((d) => d.name), ['report.pdf', 'big.pdf']);
-  assert.deepEqual(pdfOnly.added, [txt, plain, bin, empty], 'text files by their path where the agent takes no text files');
+  assert.deepEqual(pdfOnly.refused, [{ empty: [], unsupported: ['notes.txt', 'NOTES', 'blob.dat', 'empty.md'] }], 'text files where the agent takes none, an empty one too');
   const neither = await pick({});
   assert.deepEqual(neither.documents, []);
-  assert.deepEqual(neither.added, [pdf, txt, plain, bin, empty, big]);
+  assert.deepEqual(neither.refused, [{ empty: [], unsupported: ['report.pdf', 'notes.txt', 'NOTES', 'blob.dat', 'empty.md', 'big.pdf'] }]);
+  for (const r of [both, pdfOnly, neither]) assert.deepEqual(r.added, [], 'no picked file becomes an @ reference');
 });
