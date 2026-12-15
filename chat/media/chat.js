@@ -4342,6 +4342,9 @@
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
           fillChild(entry.childC, item.child, result, true);
+          /* A Claude Code subagent that goes on after the call that started it, in the Claude Code panel's words. */
+          const line = AGENT === 'Claude Code' && item.state !== 'running' ? C.backgroundAgentLine(item.child, childWaits(item.child.childId)) : '';
+          if (line) { entry.childC.state.textContent = line; entry.childC.endState.textContent = line; }
         } else if (entry.childC) {
           entry.childC.box.hidden = true;
         }
@@ -6051,13 +6054,13 @@
   const TASKS_NOTE = 'Commands, Monitors and other tasks Claude Code runs in the background for this conversation. A card\'s hover text is its whole title.';
   const DETACHED_NOTE = 'This conversation, or a claude -p worker it started, left these commands running outside Claude Code: a shell or '
     + 'script that outlasted the command that started it, or a program started with setsid. They keep the conversation\'s dot green. '
-    + 'A card\'s hover text is its whole command line.';
+    + 'Claude Code does not wake the conversation when one stops. A card\'s hover text is its whole command line.';
   const WORKER_NOTE = 'claude -p sessions this conversation started that are still running, found from their session records. Each runs '
-    + 'in its own process and writes its output wherever the command that started it sent it.';
+    + 'in its own process and writes its output wherever the command that started it sent it. Stop ends one, and what it runs, with SIGTERM.';
   const BG_NOTE = 'Sessions this conversation started with claude --bg. Each runs in its own process; click one for its result and the '
-    + 'commands that reach it from a terminal.';
+    + 'commands that reach it from a terminal. Stop ends one that still runs, with claude stop, which keeps its conversation.';
   const SCHEDULED_NOTE = 'The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
-    + 'due, so a conversation that stays busy pushes it back. Click one to read it.';
+    + 'due, so a conversation that stays busy pushes it back indefinitely. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
   const GOAL_NOTE = 'Codex starts another turn each time the conversation is idle, until the goal is done. Click it to read the goal.';
@@ -6107,9 +6110,21 @@
   }
   /* `lead` is what the entry is and its pid; tickMap() redoes the start time after it. */
   function fillMeta(meta) {
-    metaParts(meta, [...(meta.lead || []), startedText(Number(meta.dataset.start) || 0)]);
+    const start = Number(meta.dataset.start) || 0;
+    metaParts(meta, [...(meta.lead || []), ...(meta.tail ? [...startedFor(start), ...meta.tail] : [startedText(start)])]);
     const c = meta.closest('.map-card');
-    if (c) c.title = [c.dataset.note, meta.textContent].filter(Boolean).join('\n');
+    if (c) c.title = cardTitle(c, meta);
+  }
+  /* "started 14:05" and how long since, as Claude Code Plus writes them on its cards. */
+  function startedFor(ms) {
+    if (!ms || !KIT) return [];
+    return [`started ${KIT.stamp(ms, false)}`.replace(/ /g, '\u00a0'), C.runSpan(hostNow() - ms)].filter(Boolean);
+  }
+  /* A card's hover text: its title in full, which a narrow card cuts short, then its note and its second line. */
+  function cardTitle(c, meta) {
+    const name = c.querySelector('.map-name');
+    const full = (name && name.dataset.full) || '';
+    return [full && full !== c.dataset.note ? full : '', c.dataset.note, meta.textContent].filter(Boolean).join('\n');
   }
   function tickMap() {
     for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
@@ -6121,16 +6136,21 @@
   function mapCard(kind, dot, title, meta, note, tag) {
     const c = el(tag || 'div', `map-card bg-row bg-${kind}`);
     const line = el('span', 'map-line');
-    line.append(el('span', `map-dot dot-${dot}`), el('span', 'map-name', title));
+    const name = el('span', 'map-name', title);
+    name.dataset.full = title || '';
+    line.append(el('span', `map-dot dot-${dot}`), name);
     c.dataset.note = note || '';
     c.append(line, meta);
     if (meta.dataset.lead !== undefined) fillMeta(meta);
-    else c.title = [c.dataset.note, meta.textContent].filter(Boolean).join('\n');
+    else c.title = cardTitle(c, meta);
     return c;
   }
-  const timedMeta = (lead, startMs) => {
+  /* `tail`, when given, comes after the start in Claude Code Plus's words (startedFor), for a detached command and a
+     claude -p session. */
+  const timedMeta = (lead, startMs, tail) => {
     const meta = el('span', 'map-meta');
     meta.lead = lead;
+    if (Array.isArray(tail)) meta.tail = tail;
     meta.dataset.lead = lead.join(' · ');
     meta.dataset.start = String(startMs || 0);
     return meta;
@@ -6229,6 +6249,11 @@
     return c;
   }
   const subDot = (e) => (!e.ended ? e.dot || 'working' : e.status === 'failed' ? 'failed' : 'idle');
+  /* Whether the subagent `childId` waits on a request of its own that is not answered yet. */
+  function childWaits(childId) {
+    return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
+      && n.item.subagent && n.item.subagent.childId === childId);
+  }
   /* Whether subagent `e` waits on a request of its own that is not answered yet (a request's `subagent`). */
   const subWaiting = (e) => [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
     && n.item.subagent && n.item.subagent.childId === e.id);
@@ -6356,16 +6381,20 @@
   }
   /* A detached command the engine reported: its program and main arguments, its pid, when it started, and the
      claude -p worker that left it. */
+  /* Both as Claude Code Plus draws them: "pid 4242 · started 14:05 · 5 min · by worker abcd1234". */
   function detachedItem(e) {
     const cmd = String(e.command || '');
     const title = cutTo(String(e.title || '') || C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
-    const lead = [`pid ${e.pid}`, e.byWorker ? `by worker ${String(e.byWorker).slice(0, 8)}` : ''].filter(Boolean);
-    return withStop(mapCard('detached', 'working', title, timedMeta(lead, e.startMs), cutTo(cmd, CMD_HOVER)), e);
+    const meta = timedMeta([`pid ${e.pid}`], e.startMs, e.byWorker ? [`by worker ${String(e.byWorker).slice(0, 8)}`] : []);
+    return withStop(mapCard('detached', 'working', title, meta, cutTo(cmd, CMD_HOVER)), e);
   }
+  /* A claude -p session: its name, or the start of its session id; its pid, when it started and for how long; and its
+     session and state for the hover text. */
   function workerItem(e) {
-    const lead = ['claude -p', `pid ${e.pid}`, WORKER_STATE[e.state] || e.state || ''].filter(Boolean);
-    const note = [`Session ${e.sessionId || 'not known yet'}`, cutTo(String(e.command || ''), CMD_HOVER)].filter(Boolean).join('\n');
-    return withStop(mapCard('worker', e.state === 'idle' ? 'background' : 'working', cutTo(String(e.title || '') || 'claude -p', CMD_SHOWN), timedMeta(lead, e.startMs), note), e);
+    const id = String(e.sessionId || '');
+    const note = `claude -p session ${id || '(not known yet)'} · ${WORKER_STATE[e.state] || e.state || 'state unknown'}`;
+    const title = cutTo(String(e.title || '') || (id ? id.slice(0, 8) : 'claude -p'), CMD_SHOWN);
+    return withStop(mapCard('worker', e.state === 'idle' ? 'background' : 'working', title, timedMeta([`pid ${e.pid}`], e.startMs, []), note), e);
   }
   /* A claude --bg session: what it waits for, what it is doing, its result once ended, its task, and the two commands
      that reach it from a terminal. One that ended stays, with how it ended. */
@@ -6477,7 +6506,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', `map-dot dot-${subDot(shown)}`), el('h3', 'map-title', cutTo(shown.title || 'Subagent', CMD_SHOWN)), shut);
+      top.append(back, el('span', `map-dot dot-${subDot(shown)}`), el('h3', 'map-title', shown.title || 'Subagent'), shut);
       body.append(subDetail(shown));
       dlg.append(top, body);
       return dlg;
@@ -6527,6 +6556,11 @@
     const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
     return rest || v.goal ? v : null;
   }
+  /* When you last sent a message of your own, 0 before the first. */
+  function lastAskedAt() {
+    const own = userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
+    return own.length ? Number(own[own.length - 1].item.at) || 0 : 0;
+  }
   function drawMap() {
     const m = C.pillMap(shownMap(agentMap), inTurn, head);
     bgEl.hidden = !m;
@@ -6537,12 +6571,14 @@
       bgList.replaceChildren();
       return;
     }
-    const dot = C.mapDot(m, inTurn) || 'working';
+    /* A Claude Code page tells of subagents that failed since your last message, as the Claude Code panel's pill does. */
+    const failures = AGENT === 'Claude Code' ? C.mapFailures(m, lastAskedAt()) : 0;
+    const dot = C.mapDot(m, inTurn, failures) || 'working';
     bgEl.dataset.dot = dot;
-    bgSum.textContent = C.mapSummary(m, AGENT, inTurn);
+    bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
-    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m) || PILL_TITLE[dot] : PILL_TITLE[dot];
+    const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || PILL_TITLE[dot] : PILL_TITLE[dot];
     bgSum.title = `${bgSum.textContent}\n${tip}`;
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');

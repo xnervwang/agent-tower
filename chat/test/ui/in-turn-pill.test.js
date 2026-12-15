@@ -81,6 +81,6 @@ test('the page counts the turn\'s commands from its head and draws the pill with
   assert.match(PAGE, /if \(C\.inTurnOf\(h\) !== inTurn \|\| \(inTurn && !agentMap\)\) \{ inTurn = C\.inTurnOf\(h\); drawMap\(\); \}/,
     'each head that changes the count draws the pill again, and each head while the map is the page\'s own, whose row tells of the head');
   assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);/);
-  assert.match(PAGE, /C\.mapDot\(m, inTurn\)/);
-  assert.match(PAGE, /C\.mapSummary\(m, AGENT, inTurn\)/);
+  assert.match(PAGE, /C\.mapDot\(m, inTurn, failures\)/);
+  assert.match(PAGE, /C\.mapSummary\(m, AGENT, inTurn, failures\)/);
 });

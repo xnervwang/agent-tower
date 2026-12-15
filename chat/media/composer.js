@@ -434,13 +434,14 @@
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
    * conversation being every command it still runs, in its turn or after it.
    */
-  function mapSummary(map, agent = '', inTurn = 0) {
+  function mapSummary(map, agent = '', inTurn = 0, failures = 0) {
     if (!map || map.shown !== true) return '';
     const n = (k) => listOf(map, k).length;
     const part = (count, one, many) => (count ? `${count} ${count === 1 ? one : many}` : '');
     const goal = map.goal && typeof map.goal === 'object' ? GOAL_SHORT[map.goal.status] || 'goal' : '';
     const commands = n('background') + (inTurn > 0 ? Math.floor(inTurn) : 0);
     if (agent === 'Claude Code') {
+      if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
@@ -472,8 +473,19 @@
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
      wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
      alone. */
-  function mapDot(map, inTurn = 0) {
+  /* How many of a Claude Code conversation's subagents failed since `since` (the user's last message), as the Claude
+     Code panel's new look counts the failures its pill tells of: none while a subagent still runs. */
+  function mapFailures(map, since = 0) {
+    if (!map || map.shown !== true) return 0;
+    const subs = listOf(map, 'subagents');
+    if (subs.some(runsNow)) return 0;
+    return subs.filter((x) => x.ended === true && x.status === 'failed' && (Number(x.endMs) || 0) > (Number(since) || 0)).length;
+  }
+
+  /* `failures` (mapFailures, a Claude Code conversation's) makes the dot red, as on the Claude Code panel. */
+  function mapDot(map, inTurn = 0, failures = 0) {
     if (!map || map.shown !== true) return '';
+    if (failures > 0) return 'failed';
     if (map.me && map.me.dot === 'waiting') return 'waiting';
     if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
     if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
@@ -597,13 +609,33 @@
      Claude Code Plus adds to the map runs (its detached commands, workers and sessions, its scheduled prompts): an
      agent waits for a permission while a subagent works and the conversation waits for the user; agents work while a
      subagent does; otherwise while background tasks run, how many. */
-  function claudePillTip(map) {
+  function claudePillTip(map, failures = 0) {
     if (!map || map.shown !== true) return '';
     const click = 'Click to open the agent map';
+    if (failures > 0) return `An agent failed · ${click}`;
     const working = listOf(map, 'subagents').filter(runsNow).length;
     if (working) return `${map.me && map.me.dot === 'waiting' ? 'An agent is waiting for your permission' : 'Agents are working'} · ${click}`;
     const tasks = listOf(map, 'background').filter(runsNow).length;
     return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
+  }
+
+  /* How long a detached command or a claude -p session has run, as Claude Code Plus words it on its card. */
+  function runSpan(ms) {
+    if (!(ms > 0)) return '';
+    const m = Math.round(ms / 60000);
+    if (m < 1) return 'under a minute';
+    if (m < 90) return `${m} min`;
+    const h = Math.round(m / 60);
+    return h < 36 ? `${h}h` : `${Math.round(h / 24)}d`;
+  }
+  /* A background subagent's line on the call that started it, as the Claude Code panel writes it: waiting for an answer
+     to one of its requests, or working, with what it is on; '' for a subagent whose line keeps its own words. */
+  function backgroundAgentLine(child, waiting) {
+    if (!child || typeof child !== 'object') return '';
+    if (waiting) return 'Waiting for your permission: see the request below';
+    if (child.status !== 'running') return '';
+    const on = [...String(child.last || '').trim()];
+    return on.length ? `Working in the background: ${on.length > 120 ? `${on.slice(0, 119).join('')}…` : on.join('')}` : 'Working in the background';
   }
 
   /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
@@ -867,5 +899,5 @@
     })).filter((g) => g.families.length);
   }
 
-  return { addMenu, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
+  return { addMenu, mapFailures, runSpan, backgroundAgentLine, slashToken, filterCommands, slashItems, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, chimeKind, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork };
 }));

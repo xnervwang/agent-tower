@@ -4337,6 +4337,10 @@ button.ctx-compact {
 #background[data-dot="waiting"] > summary::before {
   background: var(--vscode-charts-red, #ef4444);
 }
+/* A Claude Code conversation's subagent failed since your last message (composer.js mapFailures). */
+#background[data-dot="failed"] > summary::before {
+  background: var(--vscode-errorForeground);
+}
 /* Orange while all that is left is a wake-up that will be sent; grey for a paused one or a goal alone. */
 #background[data-dot="timer"] > summary::before {
   background: var(--vscode-charts-orange);
