@@ -2755,8 +2755,9 @@ function start(context, log, gate, channel, core) {
         hosted: async (engine) => (inHost ? require('./src/host/host-states').hostConversations({ engine,
           instancesDir: require('../src/agent-host/dirs').dirs().instances, readStates: require('../src/agent-host/state').readStates }) : []),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        /* Claude Code's plugin keeps a brief while the token mode gives it the plan and the brief. */
-        brief: (engine) => { if (engine !== 'claude') return false; const v = claudePlan.values(); return v.enabled === true && v.brief === true; },
+        /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
+        brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
+          settingsValues: require('../src/engines/codex/plugin').settingsValues }),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
