@@ -2312,13 +2312,22 @@ function start(context, log, gate, channel, core) {
   subs.push(...codexCommands.register());
 
   /* `opencode mcp list` in an output channel of its own; servers are added and removed in OpenCode's configuration. For a
-     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js). */
+     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
+     Code conversation, its program's (src/host/claude-extras.js mcpText). */
   let mcpChannel = null;
   async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
     const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
     if (of && backend.engineOf(of) === 'codex') {
       const listed = await codexCommands.mcpText(of);
+      mcpChannel.clear();
+      mcpChannel.appendLine(listed);
+      mcpChannel.show(true);
+      return listed;
+    }
+    if (of && backend.engineOf(of) === 'claude') {
+      const e = manager.get(of);
+      const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
       mcpChannel.clear();
       mcpChannel.appendLine(listed);
       mcpChannel.show(true);

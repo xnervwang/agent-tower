@@ -33,6 +33,8 @@
  *     it starts offers Restart Claude, which saves the memory files opened from the dialog first. The plugin calls name
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
  *     `error` is { message, code, failure, detail, result } as the engine gave it;
+ *   - what Show MCP Servers writes for a Claude Code conversation (mcpText): its program's MCP servers, worded as the
+ *     Status dialog words them;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes; the page's answer to the offer
  *     ('claudeAutoAnswer') and to a Continue / Stop card ('claudeRespondDialog'). Each page that loads tells the engine
  *     that pages draw that card (setUserDialogs), so that the programs started after it put it to the user.
@@ -40,6 +42,7 @@
 const fs = require('fs');
 const path = require('path');
 const noticeTime = require('../shared/notice-time');
+const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
 const CHANGES_LIST_SCHEME = 'agenttowerchat-changes-list';
@@ -514,4 +517,21 @@ function announceDialogs({ engine, log = () => {}, retryMs = 2000, tries = 30 })
   return { dispose() { disposed = true; clearTimeout(timer); } };
 }
 
-module.exports = { createClaudeExtras, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+/* What Show MCP Servers writes for conversation `conv` titled `title`: its program's MCP servers with their states, as the
+   page's Status dialog words them (statusSections). mcpStatus does not start the program; when it gives none, statusInfo
+   reads them as /status does, starting the program if it is not running. */
+async function mcpText(conv, { title = '', now = Date.now() } = {}) {
+  const head = `Claude Code MCP servers${title ? ` (${title})` : ''}, ${new Date(now).toLocaleString()}`;
+  const has = (name) => !!conv && typeof conv[name] === 'function';
+  if (!has('mcpStatus') && !has('statusInfo')) return `${head}\n\nClaude Code has not started in this window.`;
+  const read = async (name) => { try { return await conv[name](); } catch (e) { return { error: String((e && e.message) || e) }; } };
+  let r = has('mcpStatus') ? await read('mcpStatus') : null;
+  const servers = (x) => (x && !x.error && Array.isArray(x.mcpServers) ? x.mcpServers : null);
+  if ((!servers(r) || !servers(r).length) && has('statusInfo')) r = await read('statusInfo');
+  if (!servers(r)) return `Claude Code could not list its MCP servers: ${String((r && r.error) || 'Claude Code gave nothing.')}`;
+  const section = page.statusSections({ mcpServers: servers(r) }).find((x) => x.title === 'MCP servers');
+  const rows = section ? section.rows.map((x) => `  ${x.label}  ${x.value}`) : [];
+  return [head, '', ...(rows.length ? rows : ['  (none)']), '', 'Add a server with `claude mcp add` in a terminal, or in the project\'s .mcp.json.'].join('\n');
+}
+
+module.exports = { createClaudeExtras, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
