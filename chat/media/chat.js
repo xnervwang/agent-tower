@@ -2483,9 +2483,9 @@
      A row the subagent filter or Focus view hides, or a question's hidden call, neither ends a reply's rows nor joins
      them; anything else shown between rows ends them. Each shown entry also gets data-next for what follows it: "reply"
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
-     under your message and under an open call's box from it. A Claude Code or OpenCode page, drawn as the Claude Code
-     panel's new look, joins only the steps that follow one another, a reply's text ending them: each gets its place in
-     data-steps ("first", "mid" or "last"; none for a step alone). */
+     under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
+     joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
+     ("first", "mid" or "last"; none for a step alone). */
   const NEW_LOOK = !CH;
   function markLines() {
     const b = document.body.classList;
@@ -2519,12 +2519,12 @@
       before = n;
       if (row) run.push(n);
       else close();
-      if (NEW_LOOK && row && !n.classList.contains('reply')) steps.push(n);
-      else if (NEW_LOOK) { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
+      if (row && !n.classList.contains('reply')) steps.push(n);
+      else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
     }
     if (before) next(before, '');
     close();
-    if (NEW_LOOK) closeSteps();
+    closeSteps();
   }
   function showStaged(until, through) {
     if (!staged.lastChild) return false;
@@ -3075,15 +3075,13 @@
   /* A command's output on its row, its middle folded away while it is long and the row has not been asked for all of
      it. */
   function showOutput(entry, result) {
-    /* A command that printed nothing says so in its OUT box, as Codex's own command card does. */
     const it = entry.item || {};
-    if (O.commandEnd(AGENT, P.isShell(it.name), it.state, result).noOutput) result = 'No output';
     /* The exit code the row ends with is not written again here (P.exitLess). */
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
-    /* A Claude Code or OpenCode page folds a long output as the Claude Code panel's new look does (P.headFold), with
-       Open in editor beside the button and after the whole output once it shows. */
+    /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
+       button and after the whole output once it shows. */
     const shell = P.isShell(it.name);
-    const headed = shell && AGENT !== 'Codex';
+    const headed = shell;
     const fold = shell && !entry.outAll ? (headed ? P.headFold(result) : P.outputFold(result)) : null;
     setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     entry.outMore.hidden = !fold;
@@ -3144,8 +3142,13 @@
      compared; folded unchanged runs and the rows past the view model's limit are counted. `split` puts it side by side,
      as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
      right, each block of them paired row by row, an unchanged line on both sides. */
-  /* What Claude Code and OpenCode give as the result of a command that printed nothing. */
-  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\(Bash completed with no output\)$/, OpenCode: /^\(no output\)$/ });
+  /* The name a call's row starts with when nothing names it otherwise: the tool's name, and for a Codex call the
+     name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent). */
+  const CODEX_CALL_NAMES = Object.freeze({ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search', read: 'Read', task: 'Agent',
+    imageGeneration: 'Image', sleep: 'Sleep' });
+  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name] : item.name);
+  /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
+  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\(Bash completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
      is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
@@ -4669,23 +4672,6 @@
         const outRow = toolRow('tool-out', 'OUT');
         entry.inBox = inRow.row;
         entry.inPre = inRow.pre;
-        /* Copy command at the top right of the line a Codex command's card ran, `$ <command>`, while the pointer is
-           over it, as on Codex's Shell card: the command as the line shows it. */
-        entry.inCopy = el('button', 'in-copy');
-        entry.inCopy.type = 'button';
-        entry.inCopy.title = 'Copy command';
-        entry.inCopy.setAttribute('aria-label', 'Copy command');
-        entry.inCopy.append(icon('copy'));
-        entry.inCopy.hidden = true;
-        entry.inCopy.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const line = typeof entry.inputText === 'string' && entry.inputText.startsWith('$ ') ? entry.inputText.slice(2) : P.commandOf(entry.item && entry.item.input);
-          if (!line) return;
-          api.postMessage({ type: 'copy', text: line });
-          entry.inCopy.replaceChildren(icon('check'));
-          setTimeout(() => entry.inCopy.replaceChildren(icon('copy')), 1500);
-        });
-        entry.inBox.append(entry.inCopy);
         entry.outBox = outRow.row;
         entry.outPre = outRow.pre;
         /* A long command output folds its middle behind a button, with its last lines after it. */
@@ -4712,7 +4698,8 @@
         partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
-        /* How a command ended, under its output, as Codex's own command card ends (O.commandFooter). */
+        /* The line under a command's output that Codex's page ends the card of a command with whose turn was stopped
+           before its end was known (CodexTimeline paintTool). */
         entry.endLine = el('div', 'tool-end');
         entry.endWords = el('span', null, 'Success');
         entry.endLine.append(icon('check'), entry.endWords);
@@ -5382,9 +5369,8 @@
         const asking = P.questionAsking(item, asked && asked.item);
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
-        /* A shell call on a Claude Code or OpenCode page opens as Claude Code's panel shows one: "$ " and the command, the
-           output under it. */
-        const ccShell = AGENT !== 'Codex' && P.isShell(item.name) && prompt == null;
+        /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
+        const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}`;
         entry.el.hidden = !!item.questionItem && !asking;
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
@@ -5402,7 +5388,7 @@
         /* A ReportFindings call is the Claude Code panel's Code review card (P.codeReview). */
         const review = AGENT === 'Claude Code' ? P.codeReview(item) : null;
         const named = own || (review && review.head) || (problems && problems.head) || O.callHead(item) || (viewed ? { name: 'Viewed', summary: item.summary } : null);
-        entry.name.textContent = asking ? 'Question' : named ? named.name : item.name;
+        entry.name.textContent = asking ? 'Question' : named ? named.name : callName(item);
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
         const said = inFolder((named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
@@ -5416,8 +5402,8 @@
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
-        /* On a Claude Code or OpenCode page that code is not written again in the output (showOutput). */
-        entry.exitAtEnd = code != null && AGENT !== 'Codex';
+        /* That code is not written again in the output (showOutput). */
+        entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
@@ -5436,17 +5422,17 @@
         const change = item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
         /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
-        /* A Claude Code or OpenCode command that printed nothing says No output at the right of its row, with no output
-           box, as the Claude Code panel's new look has it; each agent's result for it is a sentence of its own. One that
-           failed shows only its command when that sentence is all that is left without its exit code (exitAtEnd). */
-        const silentWords = NEW_LOOK && P.isShell(item.name) ? SILENT_SHELL[AGENT] : null;
+        /* A command that printed nothing says No output at the right of its row, with no output box, as the Claude Code
+           panel's new look has it; each agent's result for it is a sentence of its own. One that failed shows only its
+           command when that sentence is all that is left without its exit code (exitAtEnd). */
+        const silentWords = P.isShell(item.name) ? SILENT_SHELL[AGENT] : null;
         const silent = !!silentWords && item.state === 'done' && silentWords.test(String(result || '').trim());
         const output = entry.exitAtEnd ? P.exitLess(item.name, result) : result;
         const quiet = !!silentWords && entry.exitAtEnd && silentWords.test(output.trim());
         /* In the new look a command's row shows what it ran and what it printed, as the Claude Code panel's new look shows
            a Bash row, except while its permission request waits: then it is closed, "Command ›" at its right, and it opens
            again once the request is answered. */
-        const shut = NEW_LOOK && P.isShell(item.name) && !named && prompt == null && !asking;
+        const shut = P.isShell(item.name) && !named && prompt == null && !asking;
         if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
         entry.el.classList.toggle('shut-row', (shut || !!(own && own.planFile)) && !entry.open);
         if (declined) entry.state.textContent = declined.label;
@@ -5456,10 +5442,11 @@
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
-        /* A call that ended says how many lines it gave back, except in the new look, whose rows do not count them. */
-        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label || (NEW_LOOK ? '' : `${lines} line${lines === 1 ? '' : 's'}`) : '');
+        /* A call that ended says what its result is called, where it has a name for it; the new look's rows do not count
+           its lines. */
+        else if (TOOL_STATE_WORDS[item.state] || !change) entry.state.textContent = TOOL_STATE_WORDS[item.state] || (result && !todos ? label : '');
         else changeLabel(entry.state, change);
-        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, NEW_LOOK && !!change && change.rows.some((r) => r.k === '-')); }
+        if (entry.change !== change) { entry.change = change; drawChange(entry.diffBox, change, !!change && change.rows.some((r) => r.k === '-')); }
         entry.diffBox.hidden = !change;
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
@@ -5478,7 +5465,6 @@
         if (reviewed && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
-        if (entry.inCopy) entry.inCopy.hidden = AGENT !== 'Codex' || !entry.copyCmd || entry.copyCmd.hidden;
         if (entry.diffAct) entry.diffAct.hidden = !P.opensDiff(item, AGENT);
         if (item.name === 'WebSearch' && AGENT === 'Claude Code') paintHits(entry, item);
         if (entry.artifactAct) {
@@ -5491,18 +5477,12 @@
           entry.bgBtn.hidden = !(item.movable && item.state === 'running');
           if (entry.bgBtn.hidden) entry.bgBtn.disabled = false;
         }
-        const ended = O.commandEnd(AGENT, P.isShell(item.name), item.state, result);
-        /* On a Claude Code or OpenCode page a change that went through shows only its lines, as the Claude Code panel's
-           new look draws an edit, without the sentence the call told the model. */
-        entry.outBox.hidden = !(output || feedback || ended.noOutput) || (!!todos && item.state !== 'error') || silent || quiet || (NEW_LOOK && !!change && item.state === 'done')
+        /* A change that went through shows only its lines, as the Claude Code panel's new look draws an edit, without the
+           sentence the call told the model. */
+        entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && item.state === 'done' && !problems.rows.length && !!problems.label) || (!!own && !!own.entered && item.state === 'done') || reviewed;
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
-        entry.outBox.classList.toggle('no-output', ended.noOutput);
-        const footer = O.commandFooter(AGENT, P.isShell(item.name), item.state, item.display);
-        entry.endLine.hidden = !footer;
-        entry.endLine.classList.toggle('failed', /^Exit code/.test(footer));
-        entry.endLine.firstChild.hidden = footer !== 'Success';
-        put(entry.endWords, footer);
+        entry.outBox.classList.remove('no-output');
         /* An image Codex made, or one it looked at, which shows small, as on Codex's own page. */
         const made = O.generatedImage(item.name, item.state, result, item.display) || viewed;
         /* An image Codex could not make says why in its place, as Codex's own page does. */

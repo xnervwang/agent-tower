@@ -664,12 +664,12 @@
     return '';
   }
   /*
-   * Whether the page draws no row for `it`: neither a plan update (update_plan) nor a sleep, as Codex's page lists
-   * neither, whatever its settings. A reasoning summary is a thinking row, as the Claude Code panel's new look draws
-   * one (chat.js paintThought).
+   * Whether the page draws no row for `it`: a sleep, which Codex's page leaves out of the log whatever its settings. A
+   * plan update is a row with its list, as the Claude Code panel's new look draws a list of todos, and a reasoning
+   * summary a thinking row (chat.js paintThought).
    */
   function unshown(it) {
-    return isPlanUpdate(it) || isSleep(it);
+    return isSleep(it);
   }
 
   /* ---------- a turn's work and the groups of calls ---------- */
@@ -1798,11 +1798,8 @@
     /* The part of a call whose row is chat.js's own, when Codex's page draws the call as several rows (callParts): the
        first that runs a command, whose card the row keeps, else the first; the others are rows of this page's
        (partRow). { parts, host }, or null for a call drawn as one row. */
-    function partsOf(item) {
-      const parts = callParts(item);
-      if (!parts) return null;
-      const n = parts.findIndex((p) => !p.actions);
-      return { parts, host: n >= 0 ? n : 0 };
+    function partsOf() {
+      return null;
     }
     /* A class the drawing of the log gives a row (in a group, folded away, not drawn), kept on the row as well: chat.js
        writes a row's classes anew whenever it draws the row, as on a click that opens or folds it, and paintTool puts
@@ -1898,32 +1895,23 @@
       if (entry.cxCopyOut.parentNode !== entry.outBox) entry.outBox.append(entry.cxCopyOut);
       entry.cxCopyOut.hidden = declinedCommand(item);
     }
-    /* Draws `entry`, a call's row chat.js has just filled from `item`, in Codex's words: for a call drawn as several
-       rows, the words of the part it is. */
+    /* What only Codex's page has on a call's row chat.js has just drawn from `item` as the Claude Code panel's new look
+       draws a call: in the everyday detail mode a command's card and a file change's diff do not open; an MCP call's
+       result in the parts Codex gives it, with its raw output; the images a turn looked at as one gallery; a command
+       whose turn was stopped before its end was known ending "Background terminal status unknown"; Copy output over a
+       command's output; and the command it ran without the shell's wrapper round it, on its card and its row. */
     function paintTool(entry, item) {
       if (!entry || !entry.head || !item) return;
-      const split = partsOf(item);
-      const one = split ? split.parts[split.host] : item;
       const mcp = item.mcp && typeof item.mcp === 'object' && item.mcp.serverTitle;
       entry.el.classList.add('cx-call');
       marksBack(entry.el);
-      entry.el.classList.toggle('cx-mcp', !!mcp);
       const shell = isShell(item.name);
-      const explored = shell && !!exploreWords(actionsOf(one), cwdOf(one));
-      entry.el.classList.toggle('cx-shell', shell && !explored);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
-      /* A command's card starts closed, as Codex's page draws it, also once the command failed; chat.js opens it then. */
-      if (shell && (entry.cxState === undefined || (item.state === 'error' && entry.cxState !== 'error')) && entry.open) shut();
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
          those rows there: the row is a line with nothing under it (cx-noopen), its clicks kept from chat.js, which
-         would open it. */
-      /* A read, a search or a listing is a line with nothing to open in either mode, as Codex's page draws it: an icon
-         and its words, no tip, nothing for a screen reader to expand. */
-      const noOpen = (prose() && ((shell && !explored) || item.name === 'apply_patch')) || explored;
+         would open it; a row it closed opens again once the default mode is back. */
+      const noOpen = prose() && (shell || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
-      entry.el.classList.toggle('cx-explore', explored);
-      /* A row it closed opens again once the default mode is back, as Codex's page keeps each row's fold across the
-         modes. */
       if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
       if (!noOpen && entry.cxProseShut) {
         entry.cxProseShut = false;
@@ -1934,91 +1922,43 @@
       if (noOpen && !entry.cxNoOpen) {
         entry.cxNoOpen = true;
         const keep = (e) => {
-          if (onLink(e)) return;
           if (entry.el.classList.contains('cx-noopen') && (e.type === 'click' || e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); }
         };
         entry.head.addEventListener('click', keep, true);
         entry.head.addEventListener('keydown', keep, true);
       }
-      entry.cxState = item.state;
-      const w = callWords(one, { background: bgRows.has(item.id), ...turnOf(item), now: now(), exploring: exploringNow.has(one.id), prose: prose(), open: !!entry.open });
-      markIcon(entry, rowIcon(one, w));
-      /* How long a command ran is part of its sentence, as on Codex's page: it follows the command in the same words,
-         which the row cuts off at its end, so that a long command's time goes with the end of it. */
-      if (!entry.cxAfter) { entry.cxAfter = el('span', 'cx-after'); entry.summary.after(entry.cxAfter); }
-      /* An MCP call that ran out of time says so after its words, as Codex's page writes it (mcpTimedOut). */
-      const after = mcp && mcpTimedOut(item) ? TIMED_OUT : '';
-      put(entry.cxAfter, after);
-      entry.cxAfter.hidden = !after;
       if (mcp) paintMcpResult(entry, item);
-      if (w) {
-        put(entry.name, w.name);
-        putSummary(entry.summary, w.after ? { ...w, summary: [w.summary, w.after].filter(Boolean).join(' ') } : w);
-        if (entry.dir) entry.dir.hidden = true;
-        /* chat.js links a row's words to the file it knows the row is of; here the file's name alone is the link. */
-        entry.summary.classList.remove('file-link');
-        delete entry.summary.dataset.path;
-        delete entry.summary.dataset.line;
-        const said = w.link ? '' : w.summary;
-        if (entry.summary.title !== said) entry.summary.title = said;
-      }
       if (item.name === 'read' && entry.madeBox && !entry.madeBox.hidden) { paintCount(entry, galleryCounts.get(item.id) || 1); put(entry.summary, ''); }
-      /* A file change's card is drawn as Codex's page draws it, once for each change chat.js draws: for a change to
-         several files, the file of the row's own part (callParts), the others' under their own rows (paintPart). */
-      /* A change that went through with no diff to show says so under its row (drawDiff). */
-      if (item.name === 'apply_patch' && !item.change && item.state === 'done' && entry.diffBox && !prose()) {
-        if (entry.cxDiffFor !== null) { entry.cxDiffFor = null; entry.cxDiffPart = ''; drawDiff(entry.diffBox, null); }
-        entry.diffBox.hidden = false;
-      }
-      if (item.name === 'apply_patch' && item.change && entry.diffBox) {
-        const part = one.cxFile ? String(one.cxPart) : '';
-        if (entry.cxDiffFor !== item.change || entry.cxDiffPart !== part) {
-          entry.cxDiffFor = item.change;
-          entry.cxDiffPart = part;
-          drawDiff(entry.diffBox, one.cxFile ? fileChange(item.change, one.cxFile, one.cxPart) : item.change);
-        }
-      }
-      paintStats(entry, one, item.name === 'apply_patch' && !prose() && !entry.open);
       /* A command still running once the user stopped its turn ends its card as Codex's page ends the card of a command
          whose turn was stopped before its end was known: its output, else No output, and under it Background terminal
-         status unknown in place of how it ended. Once Codex says it ended, the card ends as chat.js ends it. */
-      if (shell && !explored && entry.outBox && entry.outPre && entry.endLine && entry.endWords) {
+         status unknown. Once Codex says it ended, the card ends as chat.js ends it. */
+      if (shell && entry.outBox && entry.outPre && entry.endLine && entry.endWords) {
         const unknown = item.state === 'running' && stoppedNow.has(item.turn);
         entry.endLine.classList.toggle('cx-unknown', unknown);
+        entry.endLine.hidden = !unknown;
         if (unknown) {
           if (!String(item.result || '').trim()) {
             entry.outBox.hidden = false;
             entry.outBox.classList.add('no-output');
             put(entry.outPre, 'No output');
           }
-          entry.endLine.hidden = false;
           const tickMark = entry.endLine.children && entry.endLine.children[0];
           if (tickMark && tickMark !== entry.endWords) tickMark.hidden = true;
           put(entry.endWords, UNKNOWN_END);
         }
       }
-      /* The row says what it does; its state word and line count are Codex's card's, not the row's. */
-      if (entry.state && !entry.state.classList.contains('declined') && (!item.change || item.name === 'apply_patch')) entry.state.replaceChildren();
-      if (entry.exit) entry.exit.hidden = true;
-      /* The row's tips are drawn over the page, as Codex's page draws its own. */
-      tip(entry.head, entry.head.getAttribute('title') || entry.head.dataset.tip || '');
-      tip(entry.summary, entry.summary.getAttribute('title') || entry.summary.dataset.tip || '');
-      if (w && w.link) tip(entry.summary, '');
-      if (explored) {
-        tip(entry.head, '');
-        entry.head.removeAttribute('aria-expanded');
-        entry.head.removeAttribute('role');
-        entry.head.tabIndex = -1;
-      }
-      /* A command's card has Copy output over its output while the pointer is over it, as Codex's Shell card. */
-      if (shell && !explored && entry.outBox) copyOutput(entry, item);
-      /* A command's card opens on the line it ran, as Codex's Shell card: `$ <command>`. chat.js keeps the text it
-         shows for the call's input by the input it came from, so the line goes there, and an open card shows it now. */
-      if (shell && !explored && entry.inPre) {
-        const line = `$ ${declinedCommand(one) ? rawCommand(inputOf(one.input)) : shellCommand(one.input)}`;
+      /* Copy output over a command's output while the pointer is over it, as Codex's Shell card has it. */
+      if (shell && entry.outBox) copyOutput(entry, item);
+      /* The command it ran, without the shell's wrapper round it (`bash -lc '…'`), after the card's `$ `. chat.js keeps
+         the text it shows for the call's input by the input it came from, so the line goes there, and an open card
+         shows it now. */
+      if (shell && entry.inPre) {
+        const line = declinedCommand(item) ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
         entry.inputRaw = item.input;
         entry.inputText = line;
         if (entry.open && entry.inShown !== line) { entry.inShown = line; entry.inPre.textContent = line; }
+        /* So does the row's own line, where no read, search or listing names the row. */
+        if (entry.name.textContent === 'Shell' && entry.summary.textContent !== line) { entry.summary.textContent = line; entry.summary.title = line; }
       }
     }
     /*
@@ -3436,34 +3376,39 @@
     /* A sub-agent is one line of what it did, its name first, as Codex's page writes it. A sub-agent whose id is known
        is a button that opens its conversation in a tab of its own, as the agent map's card opens it, named Open <name>
        subagent; a message one sent is a line of its own with nothing to open. */
+    /* A sub-agent's row is the Claude Code panel's new look's Agent row with its box (chat.js fillChild); what only
+       Codex has is the sub-agent's own conversation, which a button at the right of the row opens in a tab of its own,
+       the sub-agent's dot on it (media/codex-dots.js), and a message sent to or from one, which says so in the box. */
     function paintChild(entry, child) {
       const c = child && typeof child === 'object' ? child : {};
       const message = c.said === 'message';
       const canOpen = !!c.childId && !message;
-      if (entry.cxChild && entry.cxChildOpen !== canOpen) { entry.cxChild.remove(); entry.cxChild = null; }
-      if (!entry.cxChild) {
-        entry.cxChild = el(canOpen ? 'button' : 'div', 'cx-child-line');
-        entry.cxChildOpen = canOpen;
-        entry.cxChildIcon = el('span', 'cx-row-icon');
-        /* The sub-agent's dot, as Codex's page marks the line (media/codex-dots.js); without its id, the robot. */
+      const host = entry.head || (entry.childC && entry.childC.head);
+      if (!host) return;
+      entry.el.classList.add('cx-child');
+      if (!entry.cxChildOpen) {
+        const b = el('button', 'tool-act cx-child-open');
+        b.type = 'button';
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = entry.cxChildId;
+          if (id && deps.api) deps.api.postMessage({ type: 'openConversation', sourceId: 'codex', sessionId: id });
+        });
+        entry.cxChildOpen = b;
+      }
+      const b = entry.cxChildOpen;
+      if (b.parentNode !== host) host.append(b);
+      if (entry.cxChildDot !== (c.childId || '')) {
+        entry.cxChildDot = c.childId || '';
         const D = typeof self !== 'undefined' ? self.CodexDots : null;
-        entry.cxChildIcon.append(message ? icon('comment') : D && c.childId ? D.dotEl(document, c.childId, 14) : icon('hubot'));
-        entry.cxChildWords = el('span', 'cx-child-words');
-        entry.cxChild.append(entry.cxChildIcon, entry.cxChildWords);
-        if (canOpen) {
-          entry.cxChild.type = 'button';
-          entry.cxChild.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const id = entry.cxChildId;
-            if (id && deps.api) deps.api.postMessage({ type: 'openConversation', sourceId: 'codex', sessionId: id });
-          });
-        }
-        entry.el.prepend(entry.cxChild);
+        b.replaceChildren(D && c.childId ? D.dotEl(document, c.childId, 12) : icon('link-external'));
       }
       entry.cxChildId = c.childId || '';
-      entry.el.classList.add('cx-child');
-      if (canOpen) entry.cxChild.setAttribute('aria-label', `Open ${String(c.title || '').trim() || 'Agent'} subagent`);
-      put(entry.cxChildWords, childLine(c));
+      b.hidden = !canOpen;
+      const name = String(c.title || '').trim() || 'Agent';
+      b.setAttribute('aria-label', `Open ${name} subagent`);
+      b.title = `Open ${name} in a tab`;
+      if (message && entry.childC) put(entry.childC.state, childLine(c));
     }
     /* What a row is in Codex's words, after chat.js has filled it. */
     function paintItem(entry, item) {
@@ -4123,8 +4068,9 @@
          page shows the form's line alone, and the call once the form is answered (heldCalls). */
       const held = heldCalls(items);
       const drawn = held.size ? items.filter((it) => !held.has(it.id)) : items;
-      const groups = activityGroups(drawn, { live: liveTurn == null ? null : liveTurn, prose: prose() });
-      const reps = repeatRuns(drawn, { prose: prose() });
+      /* Each call is a row of its own, as the Claude Code panel's new look draws a turn's calls: no line gathers them. */
+      const groups = [];
+      const reps = [];
       /* A turn's reconnects are part of its work, as Codex's page lists them: they fold under its Worked for line, which a
          turn that ended after reconnecting has even when nothing else of it folds. Where they came before the rest of
          the turn's work, the line comes after the row they came after (`after`), and they under it. */

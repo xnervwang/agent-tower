@@ -12,7 +12,7 @@
  * that opens to its text and its detail. Two kinds are drawn as Codex's own page draws them (otherStyle): a plan Codex
  * proposes is a card of its Markdown, and the start of a code review is a line across the log, with the prompt Codex
  * wrote for the review folded under it when the event carries it as its text. The kinds below are Codex's names
- * (src/engines/codex/native.js). commandEnd() says how a finished command's row ends.
+ * (src/engines/codex/native.js).
  */
 (function (root, factory) {
   const api = factory();
@@ -250,26 +250,8 @@
     return first ? `${label}: ${!whole && first.length > 200 ? `${first.slice(0, 200)}…` : first}` : label;
   }
 
-  /* What a command's row says when it has ended, as Codex's own page closes its command card: `noOutput` for one that
-     printed nothing, whose OUT box then says so, and `success` for one that ended well. `agent` is the page's agent
-     label, `shell` whether the call runs a command; the other agents' panels say neither, so their pages do not. */
-  const COMMAND_END_AGENTS = new Set(['Codex']);
-  function commandEnd(agent, shell, state, result) {
-    const own = COMMAND_END_AGENTS.has(String(agent || '')) && shell === true;
-    const ended = state === 'done' || state === 'error';
-    return { noOutput: own && ended && !String(result || '').trim(), success: own && state === 'done' };
-  }
-
-  /* The words under a finished command's output, as Codex's own command card ends: Success when it exited with 0 (or
-     ended well without a code), Exit code N when it did not, Stopped when it was stopped; '' while it runs, for any
-     other call, and on the other agents' pages. `display` is the result's (Codex's { exitCode }). */
-  function commandFooter(agent, shell, state, display) {
-    if (!COMMAND_END_AGENTS.has(String(agent || '')) || shell !== true) return '';
-    const code = display && typeof display === 'object' && Number.isInteger(display.exitCode) ? display.exitCode : null;
-    if (state === 'aborted') return 'Stopped';
-    if (code !== null && code !== 0) return `Exit code ${code}`;
-    return state === 'done' ? 'Success' : '';
-  }
+  /* The agents whose pages name a look at an image as Codex's page does (viewedImage). */
+  const VIEWING_AGENTS = new Set(['Codex']);
   /* The exit code a failed command's row names at its end: the one its result gives, else none. */
   function failedCode(display) {
     const code = display && typeof display === 'object' && Number.isInteger(display.exitCode) ? display.exitCode : null;
@@ -357,7 +339,7 @@
   /* The image a call looked at, which its row shows small: Codex's image view is a read call on an image file. */
   const VIEWED = /\.(?:png|jpe?g|gif|webp|svg)$/i;
   function viewedImage(agent, name, file) {
-    if (!COMMAND_END_AGENTS.has(String(agent || '')) || String(name || '') !== 'read') return '';
+    if (!VIEWING_AGENTS.has(String(agent || '')) || String(name || '') !== 'read') return '';
     const p = file && typeof file.path === 'string' ? file.path : '';
     return p && VIEWED.test(p) && (/^(?:\/|[A-Za-z]:[\\/]|file:\/\/)/.test(p)) ? p : '';
   }
@@ -383,5 +365,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, commandEnd, commandFooter, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt };
 }));

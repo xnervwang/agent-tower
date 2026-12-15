@@ -39,7 +39,7 @@
 :root[data-place="tab"]:has(> body.vscode-light) {
   --tab-well: rgb(0 0 0 / 0.031);
 }
-:root[data-place="tab"] body:not([data-agent="Codex"]):not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .plan-box, .md pre) {
+:root[data-place="tab"] body:not(.vscode-high-contrast) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form, .plan-box, .md pre) {
   background: var(--tab-well);
 }
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
@@ -1148,11 +1148,6 @@ body.vscode-high-contrast .exit-code {
 }
 .tool-out pre {
   background: var(--vscode-textCodeBlock-background);
-}
-/* A Codex command's card writes the line it ran and what it printed a pixel under the page's type, as Codex's Shell
-   card does. */
-body.cx-tl #log .tool.cx-shell .tool-row pre {
-  font-size: calc(var(--vscode-font-size, 13px) - 1px);
 }
 /* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: the position and the
    source in grey, the severity in its colour. */
@@ -6521,30 +6516,6 @@ body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user .user-box {
   border-left-width: 1px;
 }
 
-/* Copy command at the top right of the line a Codex command's card ran (chat.js), shown while the pointer is over the
-   line or the button has the focus, as on Codex's Shell card. */
-body[data-agent="Codex"] .tool-row.tool-in {
-  position: relative;
-}
-.in-copy {
-  position: absolute;
-  top: 2px;
-  right: 10px;
-  padding: 2px 4px;
-  color: var(--muted);
-  background: none;
-  border: none;
-  opacity: 0;
-  cursor: pointer;
-}
-.in-copy .codicon {
-  font-size: 12px;
-}
-.tool-in:hover .in-copy,
-.in-copy:focus-visible {
-  opacity: 1;
-}
-
 /* Copy command and Run in background on a call's row (chat.js): the copy button shows on pointing at the row. */
 .tool-head .tool-act {
   flex: none;
@@ -6887,57 +6858,57 @@ body .notice.level-error.turn-error.tl > .meta {
   background: var(--at-fill-hover);
 }
 
-/* ---------- the rest of the new look, on a Claude Code or OpenCode page; a Codex page draws these rows as Codex's page does ---------- */
+/* ---------- the rest of the new look, on every page ---------- */
 
 /* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
    arrow that opens it; a Claude Code page shows no Thinking rows. */
-body:not([data-agent="Codex"]) .tool-head .tool-name {
+body .tool-head .tool-name {
   font-weight: 400;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .tool-head .tool-summary:not(.file-link):not(.plan-link) {
+body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--at-ink-read);
 }
-body:not([data-agent="Codex"]) .tool-head .tool-state {
+body .tool-head .tool-state {
   order: 5;
   margin-left: auto;
 }
 /* A failed command's exit code is last on its row, after the arrow and the buttons that show on pointing at it, so that
    it ends the row as on the Claude Code panel's new look. */
-body:not([data-agent="Codex"]) .tool-head .exit-code {
+body .tool-head .exit-code {
   order: 8;
   margin-left: 0;
 }
-body:not([data-agent="Codex"]) .tool-head .chev {
+body .tool-head .chev {
   order: 6;
 }
 /* An open command's row has no arrow until it is pointed at, as the Claude Code panel's new look draws a Bash row. */
-body:not([data-agent="Codex"]) .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
 /* Its box is one well without a frame, "$ " and the command, then what it printed on the same fill (chat.js ccShell). */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
+body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+body .tool.cc-shell > .tool-body {
   margin-top: 4px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-in {
+body .tool.cc-shell .tool-in {
   padding: 3px 6px 2px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-out {
+body .tool.cc-shell .tool-out {
   padding: 0 6px 4px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-row pre {
+body .tool.cc-shell .tool-row pre {
   padding: 3px 4px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-out pre,
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-out .out-tail {
+body .tool.cc-shell .tool-out pre,
+body .tool.cc-shell .tool-out .out-tail {
   background: transparent;
 }
 /* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput). */
-body:not([data-agent="Codex"]) .out-foot {
+body .out-foot {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -6966,72 +6937,72 @@ body:not([data-agent="Codex"]) .out-foot {
   color: var(--at-ink-strong);
 }
 /* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
-body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head .chev::before {
+body .tool.shut-row:not(.open) > .tool-head .chev::before {
   opacity: 1;
 }
 /* A compaction's line opens its summary, an arrow after its words (chat.js), in place of the Summary under it. */
-body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line {
+body .compaction.has-summary > .compaction-line {
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+body .compaction.has-summary .compaction-label::after {
   content: '\eab6';
   margin-left: 4px;
   font-family: codicon;
   font-size: 12px;
   vertical-align: -1px;
 }
-body:not([data-agent="Codex"]) .compaction.has-summary.open .compaction-label::after {
+body .compaction.has-summary.open .compaction-label::after {
   content: '\eab4';
 }
-body:not([data-agent="Codex"]) .compaction-summary > summary {
+body .compaction-summary > summary {
   display: none;
 }
 /* The line once a rewind put the code back (chat.js fillOther): a dash before it, or a warning sign where it left
    files alone, its first words standing out. */
-body:not([data-agent="Codex"]) .notice.code-rewind {
+body .notice.code-rewind {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-body:not([data-agent="Codex"]) .notice.code-rewind .cr-dash {
+body .notice.code-rewind .cr-dash {
   flex: none;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .notice.code-rewind > .codicon {
+body .notice.code-rewind > .codicon {
   flex: none;
   font-size: 13px;
   color: var(--vscode-editorWarning-foreground, #cca700);
 }
-body:not([data-agent="Codex"]) .notice.code-rewind-skipped .cr-words {
+body .notice.code-rewind-skipped .cr-words {
   color: var(--at-ink-read);
 }
-body:not([data-agent="Codex"]) .notice.code-rewind-skipped b {
+body .notice.code-rewind-skipped b {
   font-weight: 600;
   color: var(--at-ink-strong);
 }
 /* Going into plan mode is a line with nothing to open (chat.js ownRow). */
-body:not([data-agent="Codex"]) .tool.bare-row > .tool-head {
+body .tool.bare-row > .tool-head {
   cursor: default;
 }
-body:not([data-agent="Codex"]) .tool.bare-row > .tool-head .chev {
+body .tool.bare-row > .tool-head .chev {
   display: none;
 }
-body:not([data-agent="Codex"]) .tool-head .tool-act {
+body .tool-head .tool-act {
   order: 7;
 }
 /* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
-body:not([data-agent="Codex"]) .diff-split {
+body .diff-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-body:not([data-agent="Codex"]) .diff-split > .diff-cell {
+body .diff-split > .diff-cell {
   padding: 2px 10px;
   font-size: var(--vscode-editor-font-size, 13px);
 }
-body:not([data-agent="Codex"]) .diff-split > .diff-cell + .diff-cell {
+body .diff-split > .diff-cell + .diff-cell {
   border-left: 1px solid var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .diff-split > .d-none {
+body .diff-split > .d-none {
   background: transparent;
 }
 

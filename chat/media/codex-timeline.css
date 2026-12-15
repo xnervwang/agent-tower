@@ -2,63 +2,19 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex conversation's log as Codex's own page draws its calls (codex-timeline.js marks the page body.cx-tl): rows
-   without the line and dots down the left side, a call's row an icon and a sentence, and calls next to each other under
-   the line that says what they did. Your messages, the thinking rows, the replies' times, the working line and the date
-   line are the Claude Code panel's new look, as on the other agents' pages (chat.css). Nothing here reaches the other
-   agents' pages. */
+/* What only a Codex conversation's log has (codex-timeline.js marks the page body.cx-tl). Its rows, your messages, the
+   thinking rows, the replies' times, the working line and the date line are the Claude Code panel's new look, as on
+   the other agents' pages (chat.css). Nothing here reaches the other agents' pages. */
 
-body.cx-tl #log .tl::before,
-body.cx-tl #log .tl::after {
-  display: none;
-}
-body.cx-tl #log .tl {
-  padding-left: 0;
-}
-/* A thinking row and the row that ends a turn you stopped have the new look's dot at their left and their words after
-   it, as on the other agents' pages. */
-body.cx-tl #log :is(details.reasoning, .interrupted-row).tl {
-  padding-left: 20px;
-}
-body.cx-tl #log :is(details.reasoning, .interrupted-row).tl::before {
-  display: block;
-}
-body.cx-tl #log .tool.tl,
-body.cx-tl #log details.reasoning.tl {
-  padding-top: 5px;
-  padding-bottom: 5px;
-}
-/* A call's row has no time of its own, nor the figures the other agents' pages put over it (Codex's page draws neither,
-   whatever the settings); a reply's text keeps its time and figures, without the delay after your
-   message, and without the turn's duration where its Worked for line says it (codex-timeline.js marks the figures of a
-   turn without one cx-own-dur). */
-body.cx-tl #log .tool.cx-call > .meta,
+/* A row of Codex's own and a turn's change card have no time of their own. */
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
-body.cx-tl #log .plan-card > .meta,
-body.cx-tl #log .tl:not(details.reasoning) .elapsed,
-body.cx-tl #log .figures:not(.cx-own-dur) .dur,
-body.cx-tl #log .figures:not(.cx-own-dur) .dur-sep {
+body.cx-tl #log .plan-card > .meta {
   display: none;
 }
 /* Nor the reasoning's raw text, which Codex's page does not show. */
 body.cx-tl #log details.other-raw {
   display: none;
-}
-body.cx-tl #log .tool.cx-call .tool-name {
-  font-weight: normal;
-  color: var(--muted);
-}
-body.cx-tl #log .tool.cx-call .tool-summary {
-  color: var(--muted);
-}
-/* An MCP call is named by its tool, in a group or by itself, as Codex's page names it. */
-body.cx-tl #log .tool.cx-mcp .tool-name {
-  display: none;
-}
-body.cx-tl #log .tool.cx-call:hover .tool-name,
-body.cx-tl #log .tool.cx-call:hover .tool-summary {
-  color: var(--vscode-foreground);
 }
 .cx-after {
   flex: none;
@@ -428,21 +384,6 @@ body.vscode-reduce-motion .cx-outgoing {
   min-width: 0;
 }
 
-/* A command's card, as Codex's Shell card: its title, the line it ran after `$`, what it printed, and how it ended,
-   without the IN and OUT labels and without a rule between them. */
-body.cx-tl #log .tool.cx-shell > .tool-body::before {
-  content: 'Shell';
-  display: block;
-  padding: 6px 8px 0;
-  font-size: var(--small);
-  color: var(--muted);
-}
-body.cx-tl #log .tool.cx-shell .tool-row-label {
-  display: none;
-}
-body.cx-tl #log .tool.cx-shell .tool-row + .tool-row {
-  border-top: none;
-}
 
 /* The lines over a turn's work, a group of calls and a run of MCP calls: grey words with a chevron, a click opens and
    folds what they hold. */
@@ -1653,31 +1594,14 @@ body.cx-tl #log .compaction.cx-compaction .compaction-line::after {
 body.cx-tl #log .compaction.cx-compaction .compaction-label {
   color: var(--muted);
 }
-body.cx-tl #log .tool.cx-child > :not(.cx-child-line) {
-  display: none;
-}
-.cx-child-line {
-  display: flex;
+/* The button at the right of a sub-agent's row that opens its conversation (codex-timeline.js paintChild), its dot
+   in it. */
+.cx-child-open {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--muted);
 }
-/* One that opens the sub-agent's conversation is a button the width of the line, its words lighter under the pointer. */
-button.cx-child-line {
-  width: 100%;
-  padding: 0;
-  font: inherit;
-  text-align: start;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-button.cx-child-line:hover {
-  color: var(--vscode-foreground);
-}
-button.cx-child-line:focus-visible {
-  outline: 2px solid var(--vscode-focusBorder);
-  outline-offset: 0;
+.cx-child-open[hidden] {
+  display: none;
 }
 
 /* A compaction under way shimmers as a running line does. */
@@ -1689,7 +1613,7 @@ button.cx-child-line:focus-visible {
 
 /* Copy output over a command's output, at its top right, shown while the pointer is over the output or the button has
    the focus, as on Codex's Shell card. */
-body.cx-tl #log .tool.cx-shell .tool-out {
+body.cx-tl #log .tool.cc-shell .tool-out {
   position: relative;
 }
 .cx-copy-out {
@@ -1711,10 +1635,6 @@ body.cx-tl #log .tool.cx-shell .tool-out {
   opacity: 1;
 }
 .cx-copy-out[hidden] {
-  display: none;
-}
-/* A read, a search or a listing is a line with nothing to open nor copy, as on Codex's page. */
-body.cx-tl #log .tool.cx-explore > .tool-head .tool-copy {
   display: none;
 }
 
