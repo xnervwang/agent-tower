@@ -5007,7 +5007,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         'after the reload one warning, starting with the time, says what came over, with Uninstall Them and Keep Them for Now', asked || await toasts());
       check(!!asked && /A backup of everything as it was is in .*\.agent-tower-migration[\\/]\d{4}-/.test(asked.text)
         && asked.text.includes('Earlier Claude and Earlier Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s')
-        && asked.text.includes('Uninstalling also puts Agent Tower in place of XnervWang.Agent-Plus in remote.SSH.defaultExtensions') && !asked.text.includes('Settings Sync'),
+        && asked.text.includes('Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.') && !asked.text.includes('Settings Sync'),
       'it says where the backup is, that they are still installed, and that Remote - SSH\'s list changes too; this window has no Settings Sync, so nothing about it', asked && asked.text);
       check(!(await toasts()).some((t) => t.text.includes('installed beside Agent Tower')), 'the old warning about them is not given as well', await toasts());
       const moved = [path.join(tower, `${sid(1)}.json`), path.join(tower, `${sid(2)}.json`),
@@ -5020,7 +5020,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       check(!!rec && (rec.gathers || []).length === 1 && !rec.done && !rec.answer, 'the record lists one gather, not the last one, and no answer yet', rec);
       await look('switchover-notice', { toasts: true, expect: `A warning notification at the bottom right that starts with a time in brackets and says "${MOVED}", then where the backup is, `
         + 'that Earlier Claude and Earlier Core are still installed and a second conversation list sits beside Agent Tower\'s, and that uninstalling also puts Agent Tower '
-        + 'in place of XnervWang.Agent-Plus in remote.SSH.defaultExtensions. Buttons Uninstall Them and Keep Them for Now. No other notification about them. No text cut off.' },
+        + 'in their place in remote.SSH.defaultExtensions. Buttons Uninstall Them and Keep Them for Now. No other notification about them. No text cut off.' },
       toastLoc('Agent Tower has copied over'));
       if (!asked) return;
       put(path.join(ccp, `${sid(3)}.json`), { rows: [{ id: 'r1', title: 'written after the first gather' }] });

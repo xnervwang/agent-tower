@@ -217,7 +217,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     + '2 records of the supervisors and 5 other files.';
   const STILL = 'Old Claude and Old Core are still installed, and while they are, a second conversation list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.';
   const SYNC = 'Settings Sync is on and syncs extensions, so uninstalling them here uninstalls them on your other machines signed in to the same account too.';
-  const SSH = 'Uninstalling also puts Agent Tower in place of XnervWang.Agent-Plus in remote.SSH.defaultExtensions, the extensions Remote - SSH installs on every remote.';
+  const SSH = 'Uninstalling also puts Agent Tower in their place in remote.SSH.defaultExtensions.';
   const asked = (control) => control.state.said.filter((s) => s.message.startsWith('Agent Tower has copied over') || s.message.includes('remote.SSH.defaultExtensions lists'));
   const warned = (control) => control.state.said.filter((s) => s.message.includes('installed beside Agent Tower'));
   const uninstalls = (control) => control.state.commands.filter((c) => c[0] === 'workbench.extensions.uninstallExtension').map((c) => c[1]);

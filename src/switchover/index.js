@@ -164,7 +164,7 @@ function wording({ list, counts, stamp, ssh, syncs, home = '~' }) {
       + 'sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels.'];
     if (syncs) parts.push(`Settings Sync is on and syncs extensions, so uninstalling ${single ? 'it' : 'them'} here uninstalls ${single ? 'it' : 'them'} `
       + 'on your other machines signed in to the same account too.');
-    if (sshIds.length) parts.push(`Uninstalling also puts Agent Tower in place of ${nameList(sshIds)} in ${SSH_SETTING}, the extensions Remote - SSH installs on every remote.`);
+    if (sshIds.length) parts.push(`Uninstalling also puts Agent Tower in ${single ? 'its' : 'their'} place in ${SSH_SETTING}.`);
     return { message: parts.filter(Boolean).join(' '), go: single ? 'Uninstall It' : 'Uninstall Them', keep: single ? 'Keep It for Now' : 'Keep Them for Now', warn: true };
   }
   const one = sshIds.length === 1;
