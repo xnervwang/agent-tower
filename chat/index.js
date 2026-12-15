@@ -2851,6 +2851,8 @@ function start(context, log, gate, channel, core) {
         return !!c;
       },
       sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId }),
+      /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
+      keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },
