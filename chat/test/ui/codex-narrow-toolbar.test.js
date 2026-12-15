@@ -7,7 +7,7 @@
  * The toolbar under the message box on a narrow page, as Codex's composer has it, on the sidebar's home page (src/host/
  * chat-sidebar.js, media/codex-home.js) and on a conversation's page (media/codex-chrome.js and .css): the approval
  * mode shows only its icon while the home page is no wider than 472px, where Codex's composer footer is 440px (on a
- * conversation's page it is drawn as the other pages' mode, codex-shared-chrome.test.js); the model
+ * conversation's page it is drawn as the other pages' mode, with its name, codex-shared-chrome.test.js); the model
  * and IDE context show only theirs once the row has no room for their words; the approval mode's hover is "Change
  * permissions" and the model's "Select model" ("Select effort" while the choice is explicit) with Ctrl+Shift+M.
  */

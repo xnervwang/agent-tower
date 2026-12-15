@@ -7352,106 +7352,71 @@ body .perm-actions button .perm-more:hover {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
-/* The row of buttons under the message box keeps its buttons on one row however narrow the box: the model's name goes
-   over them first (below), then is cut short, and only in a box narrower than a side bar ever is do the changes,
-   history and context buttons give way; the send button stays at the end. */
-body:not([data-agent="Codex"]) #tools {
+/* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
+   the model's name goes over them first (below), then is cut short, and only in a box narrower than a side bar ever is
+   do the changes, history and context buttons give way; the send button stays at the end. */
+body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
 }
-body:not([data-agent="Codex"]) #tools .model-pill {
+body[data-agent] #tools .model-pill {
   flex: 0 1 auto;
   min-width: 40px;
   overflow: hidden;
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model {
+body[data-agent] #tools .model-pill #model {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-body:not([data-agent="Codex"]) #tools .send-group {
+body[data-agent] #tools .send-group {
   flex: none;
   min-width: 0;
 }
-/* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
-   Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
-   and sound buttons stay. */
-body:not([data-agent="Codex"]) #composer {
-  container: composer / inline-size;
+/* On a Codex page the model's words are cut short down to the room of its icon, and Retry loading models is written in
+   full, the row going on to a second line where it has no room, as Codex's composer footer does. */
+body[data-agent="Codex"] #tools .model-pill {
+  min-width: 26px;
 }
-@container composer (max-width: 400px) {
-  body:not([data-agent="Codex"]) #tools {
-    flex-wrap: wrap;
-  }
-  body:not([data-agent="Codex"]) #tools::before {
-    content: "";
-    order: -1;
-    flex: 0 0 100%;
-    height: 0;
-  }
-  body:not([data-agent="Codex"]) #tools .model-pill {
-    order: -2;
-  }
-}
-@container tools (max-width: 290px) {
-  body:not([data-agent="Codex"]) #tools .cl-review {
-    display: none;
-  }
-}
-@container tools (max-width: 240px) {
-  body:not([data-agent="Codex"]) #tools #historyBtn {
-    display: none;
-  }
-}
-@container tools (max-width: 200px) {
-  body:not([data-agent="Codex"]) #tools #ring {
-    display: none;
-  }
-}
-/* On a Codex page the row stays one row too, as Codex's composer footer does: the approval mode, the model and IDE
-   context keep only their icons on a narrow page (codex-chrome.css), the model's words are cut short before that, and
-   the buttons this extension adds give way at the widths they do on the other agents' pages; the send button stays at
-   the end. */
-body[data-agent="Codex"] #tools {
-  flex-wrap: nowrap;
-  container: tools / inline-size;
-}
-/* Retry loading models is written in full, the row going on to a second line where it has no room, as Codex's
-   composer footer does. */
 body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
   flex-wrap: wrap;
 }
 body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
   min-width: max-content;
 }
-body[data-agent="Codex"] #tools .model-pill {
-  flex: 0 1 auto;
-  min-width: 26px;
-  overflow: hidden;
+/* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the
+   Claude Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view
+   and sound buttons stay. */
+body[data-agent] #composer {
+  container: composer / inline-size;
 }
-body[data-agent="Codex"] #tools .model-pill #model {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+@container composer (max-width: 400px) {
+  body[data-agent] #tools {
+    flex-wrap: wrap;
+  }
+  body[data-agent] #tools::before {
+    content: "";
+    order: -1;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  body[data-agent] #tools .model-pill {
+    order: -2;
+  }
 }
-body[data-agent="Codex"] #tools .send-group {
-  flex: none;
-  min-width: 0;
-}
-@container tools (max-width: 380px) {
-  body[data-agent="Codex"] #tools :is(#infoBtn, #focusBtn, #sound) {
+@container tools (max-width: 290px) {
+  body[data-agent] #tools .cl-review {
     display: none;
   }
 }
 @container tools (max-width: 240px) {
-  body[data-agent="Codex"] #tools #historyBtn {
+  body[data-agent] #tools #historyBtn {
     display: none;
   }
 }
 @container tools (max-width: 200px) {
-  body[data-agent="Codex"] #tools #ring {
+  body[data-agent] #tools #ring {
     display: none;
   }
 }

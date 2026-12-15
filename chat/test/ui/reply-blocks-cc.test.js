@@ -84,11 +84,12 @@ test("a thinking row on every agent's page shows its arrow without the pointer o
   assert.doesNotMatch(CSS, /details\.reasoning[^{]*\.label::after[^{]*\{[^}]*opacity/, 'shown alike with the pointer on it or off it');
 });
 
-test('a narrow message box on a Claude Code or OpenCode page puts the model over its buttons and keeps them all, the mode with its words', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #composer \{\n\s*container: composer \/ inline-size;\n\}/);
+test("a narrow message box on every agent's page puts the model over its buttons and keeps them all, the mode with its words", () => {
+  assert.match(CSS, /\nbody\[data-agent\] #composer \{\n\s*container: composer \/ inline-size;\n\}/);
   const narrow = CSS.slice(CSS.indexOf('@container composer (max-width: 400px) {'));
-  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick select \{\n\s*max-width: 0;/);
+  assert.match(narrow, /^@container composer \(max-width: 400px\) \{\n\s*body\[data-agent\] #tools \{\n\s*flex-wrap: wrap;\n\s*\}\n\s*body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;\n\s*\}\n\s*body\[data-agent\] #tools \.model-pill \{\n\s*order: -2;\n\s*\}\n\}/);
+  assert.doesNotMatch(CSS, /#tools \.mode-pick select \{\n\s*max-width: 0;/);
+  assert.doesNotMatch(read('media', 'codex-chrome.css'), /\.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too');
 });
 
 test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange; an OpenCode page and high contrast keep the theme's", () => {

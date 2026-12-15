@@ -433,8 +433,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 
 /* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
-   the mode's icon, then its name, no fill but under the pointer; in a row of buttons no wider than 460px only its icon,
-   as the mode's pill keeps only its icon there. The select it stands for is not shown. */
+   the mode's icon, then its name, at any width, no fill but under the pointer. The select it stands for is not shown. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -464,14 +463,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 .cx-mode:hover, .cx-mode[aria-expanded="true"] {
   background: var(--pill);
-}
-@container tools (max-width: 460px) {
-  body.cx-chrome #tools .cx-mode .cx-mode-words {
-    display: none;
-  }
-  body.cx-chrome #tools .cx-mode {
-    padding-right: 4px;
-  }
 }
 .cx-mode.warn {
   color: var(--vscode-editorWarning-foreground);
