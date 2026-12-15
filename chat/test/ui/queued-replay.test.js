@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for the Queued row above the message box: a message sent while a turn runs leaves it once the agent takes
- * it, also when Claude Code gives the message back with the files that went with it after its text.
+ * Tests for the queue of the messages sent while a turn runs: a message leaves it once the agent takes it, also when
+ * Claude Code gives the message back with the files that went with it after its text.
  */
 
 const test = require('node:test');

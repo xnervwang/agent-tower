@@ -123,7 +123,7 @@ async function run(t) {
   const frameOf = async (id) => { await front(`${SCHEME}/${id}`); await until(async () => ((await inFront()) === id ? true : null), 10000); return frameWith(page, '#input', 10000); };
   const look = (f) => f.evaluate(() => {
     const probe = (css) => { const d = document.createElement('div'); d.style.cssText = `color: ${css}; position: absolute; width: 0; height: 0;`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-    const rows = [...document.querySelectorAll('#log .msg.user.peer')].map((m) => {
+    const rows = [...document.querySelectorAll('#log .msg.user.peer:not(.queued-msg)')].map((m) => {
       const box = m.querySelector('.user-box'), name = m.querySelector('a.peer-name'), from = m.querySelector('.peer-from');
       const mark = m.querySelector('.peer-mark'), meta = m.querySelector('.meta'), time = m.querySelector('.time'), tag = m.querySelector('.peer-tag');
       return { name: name ? name.textContent : '', tag: tag && !tag.hidden ? tag.textContent : '', label: from ? from.title : '', lang: from ? from.lang : '',
@@ -263,18 +263,19 @@ async function run(t) {
   await yf.press('#input', 'Enter');
   const working = await until(() => yf.evaluate(() => document.body.dataset.status === 'working' || null), 20000);
   const queuedAnswer = request('codex', CX, 'Check the docs once this turn is over.');
-  const chips = () => yf.evaluate(() => [...document.querySelectorAll('#queued .chip')].map((c) => {
-    const from = c.querySelector('.chip-from');
-    return { peer: c.classList.contains('chip-peer'), from: from ? from.textContent : '', tip: from ? from.title : '',
-      text: (c.querySelector('.chip-text') || {}).textContent || '', edge: getComputedStyle(c).boxShadow, fill: getComputedStyle(c).backgroundColor };
+  /* The queue, the log's last row: the message drawn as Docs pass's messages are, with a dashed edge and Queued. */
+  const chips = () => yf.evaluate(() => [...document.querySelectorAll('#queued .queued-msg')].map((c) => {
+    const from = c.querySelector('.queued-from'), box = c.querySelector('.user-box'), mark = c.querySelector('.peer-mark');
+    return { peer: c.classList.contains('peer'), from: from ? from.textContent : '', tip: from ? from.title : '', mark: mark ? mark.textContent : '',
+      text: (c.querySelector('.bubble') || {}).textContent || '', edge: getComputedStyle(box).borderTopStyle, fill: getComputedStyle(box).backgroundColor,
+      state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(), last: document.getElementById('log').lastElementChild === document.getElementById('queued') };
   }));
   const chip = await until(async () => (await chips()).find((c) => c.peer) || null, 15000);
-  const grey = (await look(yf)).grey;
   check(!!working && !!chip && chip.from === 'Docs pass' && chip.tip === 'Message from Docs pass' && chip.text === 'Check the docs once this turn is over.'
-    && chip.fill === 'rgba(128, 128, 128, 0.12)' && chip.edge.includes(grey),
-  "during a turn Docs pass's message waits in the queue with its name, on a grey fill with a grey edge", { working: !!working, chip, grey });
+    && chip.mark === 'D' && chip.fill === 'rgba(128, 128, 128, 0.12)' && chip.edge === 'dashed' && chip.state === 'Queued' && chip.last,
+  "during a turn Docs pass's message waits at the end of the conversation, drawn as its messages are, with its name, a dashed edge and Queued", { working: !!working, chip });
   await picture('mc5-message-queued', { features: ['message from another conversation', 'queue'],
-    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. Just above the message box one queued row on a faint grey background with a thin grey edge on its left: "Queued", then "Docs pass" in grey and the words "Check the docs once this turn is over.". The message box is empty.' });
+    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. At the end of the conversation, after its last row, one queued message drawn as Docs pass\'s messages are: a round mark with "D", "Docs pass" in grey above a faint grey box with a dashed edge holding "Check the docs once this turn is over.", and "Queued" in small grey words at the box\'s top right. Nothing of it shows over the message box, which is empty.' });
   const fromQueue = await queuedAnswer;
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];
@@ -299,11 +300,11 @@ async function run(t) {
     && (await yf.evaluate(() => document.getElementById('log').textContent.includes('Step 40 of the plan'))) ? x : null; }, 30000);
   check(!!longAsk && longAsk.outcome === 'submitted' && !!longTurn, "Release work's next message is submitted, and the long demo turn answers it", { longAsk, rows: longTurn && longTurn.rows.length });
   /* As one member's message in a group chat, both of its lines show. */
-  const both = await yf.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.peer')][6]; return m ? m.querySelector('.bubble').innerText : null; });
+  const both = await yf.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.peer:not(.queued-msg)')][6]; return m ? m.querySelector('.bubble').innerText : null; });
   check(both === 'The release notes have a plan.\nDemo: page-long', "Release work's two-line message shows both of its lines", both);
   const past = await yf.evaluate(() => {
     const log = document.getElementById('log');
-    const box = [...log.querySelectorAll('.msg.user.peer .user-box')][6];
+    const box = [...log.querySelectorAll('.msg.user.peer:not(.queued-msg) .user-box')][6];
     if (!box) return null;
     const below = box.getBoundingClientRect().bottom - log.getBoundingClientRect().top + log.scrollTop;
     if (below + 2 + log.clientHeight > log.scrollHeight) return { fits: false };

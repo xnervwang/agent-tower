@@ -3098,6 +3098,27 @@ body[data-agent="Codex"] #outline {
 #queued .msg.user.queued-msg {
   margin: 0 0 3px;
 }
+/* On a Claude Code or OpenCode page the queue is the log's last row (chat.js keepQueuedLast), and each message in it
+   is spaced as your messages are, as the Claude Code panel keeps them at the end of its transcript. */
+#log > #queued {
+  gap: 0;
+  margin: 0;
+}
+#log > #queued .msg.user.queued-msg {
+  margin: 16px 0 8px;
+}
+/* Who passed it on or sent it, before its time (chat.js queuedBox). */
+.queued-from {
+  margin-right: 6px;
+  color: var(--muted);
+}
+/* One from another conversation keeps that conversation's look (#log .msg.user.peer) with the queue's dashed edge, as
+   wide as the log so that Queued sits at its top right. */
+#log > #queued .msg.user.peer.queued-msg .user-box {
+  width: auto;
+  padding-right: 64px;
+  border: 1px dashed var(--muted);
+}
 #queued .msg.user.queued-msg .user-box {
   padding-right: 64px;
   border-top: 1px dashed var(--muted);

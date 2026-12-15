@@ -1716,6 +1716,13 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* On a Claude Code or OpenCode page the messages sent while a turn runs wait at the end of the log, under its last
+     row, as the Claude Code panel keeps them at the end of its transcript; a Codex page keeps its queue over the
+     message box, as Codex's own page does. */
+  const QUEUE_IN_LOG = AGENT !== 'Codex';
+  function keepQueuedLast() {
+    if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);
+  }
   /* Claude Code's panel's second answer when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
@@ -6062,7 +6069,7 @@
         if (item.kind === 'user') userEntries.push(entry);
         /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
         else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
-        if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
+        if (item.kind !== 'figures') { (resetting ? staged : log).appendChild(entry.el); if (!resetting) keepQueuedLast(); }
       }
       fill(entry, item);
     } catch (err) {
@@ -6103,7 +6110,7 @@
     for (const e of rows) e.el.classList.add('turn-hidden');
     const first = rows.find((e) => e.el.parentNode);
     if (first) first.el.before(broken.card);
-    else if (!broken.card.parentNode) (resetting ? staged : log).appendChild(broken.card);
+    else if (!broken.card.parentNode) { (resetting ? staged : log).appendChild(broken.card); if (!resetting) keepQueuedLast(); }
   }
   function retryTurn(key) {
     const broken = brokenTurns.get(key);
@@ -6968,8 +6975,6 @@
       row.dataset.queued = it.id;
       const busy = claudeBusy.get(it.id) || '';
       if (busy) row.dataset.busy = busy; else row.dataset.canChange = '';
-      /* Queued is said once, under the last of the messages queued together. */
-      if (i < q.items.length - 1 && !claudeBusy.has(q.items[i + 1].id)) row.dataset.saidBelow = '';
       const box = el('div', 'user-box');
       const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
       /* The time it was sent before its words, as your messages have it. */
@@ -7018,27 +7023,68 @@
     }
     queuedNow = h.queued || [];
     const held = h.claudeQueue && h.claudeQueue.items.length ? claudeQueueRows(h.claudeQueue, h) : [];
-    queuedEl.replaceChildren(...held, ...(h.queued || []).map((q) => {
-      const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
-      const words = C.queuedText(q);
-      const text = el('span', 'chip-text', words);
-      text.title = words;
-      row.append(el('span', 'chip-label', 'Queued'));
-      if (q.supervisor) {
-        const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
-        const from = el('span', 'chip-from', w.full);
-        from.title = w.full;
-        row.append(from);
-      } else if (q.sender) {
-        const w = P.senderWords(supLang(), senderTitle(q.sender), supervises(q.sender));
-        const from = el('span', 'chip-from', w.name);
-        from.title = w.full;
-        row.append(from);
-        markSender(row, q.sender);
-      }
-      row.append(text);
+    const rows = [...held, ...(h.queued || []).map((q) => (QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q)))];
+    /* Queued is said once, under the last of the messages queued together. */
+    rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
+    queuedEl.replaceChildren(...rows);
+    keepQueuedLast();
+  }
+  /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
+     the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
+     at its top right. One a supervisor passed on names the supervisor before its time; one from another conversation
+     is drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
+  function queuedBox(q) {
+    const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);
+    const box = el('div', 'user-box');
+    const { meta, time } = metaRow();
+    time.textContent = q.at ? stamp(q.at) : '';
+    const clip = el('div', 'fold-clip');
+    if (q.supervisor) {
+      const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
+      const from = el('span', 'queued-from', w.full);
+      from.title = w.full;
+      meta.prepend(from);
+    }
+    if (q.sender) {
+      const title = senderTitle(q.sender);
+      const w = P.senderWords(supLang(), title, supervises(q.sender));
+      const from = el('span', 'peer-from queued-from', w.name);
+      from.title = w.full;
+      meta.prepend(from);
+      const mark = el('span', 'peer-mark', P.speakerInitial(title));
+      mark.setAttribute('aria-hidden', 'true');
+      markSender(row, q.sender);
+      clip.append(el('div', 'bubble', C.queuedText(q)));
+      box.append(clip);
+      row.append(mark, meta, box, el('span', 'queued-state', 'Queued'));
       return row;
-    }));
+    }
+    clip.append(meta, el('div', 'bubble', C.queuedText(q)));
+    box.append(clip);
+    row.append(box, el('span', 'queued-state', 'Queued'));
+    return row;
+  }
+  /* The same over a Codex page's message box: a row with Queued and the words. */
+  function queuedChip(q) {
+    const row = el('div', q.supervisor ? 'chip chip-sup' : q.sender ? 'chip chip-peer' : 'chip');
+    const words = C.queuedText(q);
+    const text = el('span', 'chip-text', words);
+    text.title = words;
+    row.append(el('span', 'chip-label', 'Queued'));
+    if (q.supervisor) {
+      const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
+      const from = el('span', 'chip-from', w.full);
+      from.title = w.full;
+      row.append(from);
+    } else if (q.sender) {
+      const w = P.senderWords(supLang(), senderTitle(q.sender), supervises(q.sender));
+      const from = el('span', 'chip-from', w.name);
+      from.title = w.full;
+      row.append(from);
+      markSender(row, q.sender);
+    }
+    row.append(text);
+    return row;
   }
 
   /* The ring's hover as applyHead writes it for every agent. */
@@ -10404,6 +10450,7 @@
       plainOpen.clear();
       for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       log.replaceChildren();
+      keepQueuedLast();
       staged.replaceChildren();
       focusLineOf.clear();
       scheduleSide();

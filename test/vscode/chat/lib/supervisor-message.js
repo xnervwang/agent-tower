@@ -75,7 +75,7 @@ async function run(t) {
     const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
     const log = document.getElementById('log');
     const kids = [...log.children];
-    const sups = [...log.querySelectorAll('.msg.user.supervisor')].map((m) => {
+    const sups = [...log.querySelectorAll('.msg.user.supervisor:not(.queued-msg)')].map((m) => {
       const box = m.querySelector('.user-box'), by = m.querySelector('.relay-by'), name = m.querySelector('a.relay-name');
       const time = m.querySelector('.time'), own = m.querySelector('.sup-own');
       return {
@@ -89,7 +89,7 @@ async function run(t) {
         ownFg: own ? getComputedStyle(own).color : '', words: getComputedStyle(m.querySelector('.bubble')).color,
       };
     });
-    const own = [...log.querySelectorAll('.msg.user:not(.supervisor)')].map((m) => ({ at: kids.indexOf(m), text: m.querySelector('.bubble').textContent,
+    const own = [...log.querySelectorAll('.msg.user:not(.supervisor):not(.queued-msg)')].map((m) => ({ at: kids.indexOf(m), text: m.querySelector('.bubble').textContent,
       timeLeft: Math.round(m.querySelector('.time').getBoundingClientRect().left), timeShown: m.querySelector('.time').getClientRects().length > 0,
       bar: getComputedStyle(m.querySelector('.user-box')).borderLeftColor, words: getComputedStyle(m.querySelector('.bubble')).color,
       tint: getComputedStyle(m.querySelector('.user-box')).backgroundColor }));
@@ -106,10 +106,11 @@ async function run(t) {
     probe2.remove();
     const replies = [...log.querySelectorAll('.msg.reply')].map((m) => ({ at: kids.indexOf(m), text: m.textContent }));
     return {
-      sups, own, replies, blue, pageBg, focus, inputBg, grey, users: log.querySelectorAll('.msg.user').length, input: document.getElementById('input').value, status: document.body.dataset.status,
-      queued: [...document.querySelectorAll('#queued .chip')].map((c) => ({ sup: c.classList.contains('chip-sup'), from: ((c.querySelector('.chip-from') || {}).textContent || '').trim(),
-        fill: getComputedStyle(c).backgroundColor, edge: getComputedStyle(c).boxShadow,
-        text: (c.querySelector('.chip-text') || {}).textContent || '' })),
+      sups, own, replies, blue, pageBg, focus, inputBg, grey, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
+      /* The queue, the log's last row: each message in it your message's box with a dashed edge and Queued. */
+      queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
+        edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(),
+        text: (c.querySelector('.bubble') || {}).textContent || '', last: log.lastElementChild === document.getElementById('queued') })),
       line: log.textContent.includes('Sent by the supervisor'), width: log.clientWidth, light: document.body.classList.contains('vscode-light'),
       contrast: document.body.classList.contains('vscode-high-contrast'), fg: getComputedStyle(document.body).color,
     };
@@ -183,10 +184,11 @@ async function run(t) {
   const r2 = await deliver(id, signed(`opencode:${lead.id}`, 'Fleet lead', QUEUED_BODY), 'window-supervisor-2');
   const waiting = await until(async () => { const l = await look(chat); return l.queued.some((q) => q.sup) ? l : null; }, 5000);
   check(!!busy && !!r2 && r2.outcome === 'submitted' && !!waiting && waiting.status === 'working' && waiting.sups.length === 1
-    && waiting.queued.length === 1 && waiting.queued[0].from === 'Relayed by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n'),
-  "during a turn a supervisor's message is queued under the words naming the supervisor, and does not show in the conversation yet", { r2, waiting });
+    && waiting.queued.length === 1 && waiting.queued[0].from === 'Relayed by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n')
+    && waiting.queued[0].last && waiting.queued[0].edge === 'dashed' && waiting.queued[0].state === 'Queued',
+  "during a turn a supervisor's message waits at the end of the conversation, a dashed box with Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
-    expect: `A turn is running (the status shows it working). Above the message box one queued row, drawn as a queued message of the user's: "Queued", then "Relayed by Fleet lead" in small grey words and the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill or edge. The message box holds "${DRAFT2}".` });
+    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a blue bar and a dashed edge, "Queued" in small grey words at its top right: "Relayed by Fleet lead" in small grey words, then the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill. Nothing of it shows over the message box, which holds "${DRAFT2}".` });
   const after2 = await until(async () => { const l = await look(chat); return l.sups.length === 2 && l.status === 'idle' && l.replies.some((r) => /four/.test(r.text)) ? l : null; }, turnMs);
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
