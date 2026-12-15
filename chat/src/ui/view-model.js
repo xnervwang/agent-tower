@@ -456,7 +456,8 @@ function contextPct(used, window) {
    without usage are left out; they would show as 0s and ctx 0%. */
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it, "opus-5-5 medium". */
+   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
+   "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [f.durationMs >= 1000 ? fmtDuration(f.durationMs) : ''];
@@ -464,7 +465,7 @@ function figuresText(f, engine) {
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
   const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
-  if (model) parts.push(f.effort ? `${model} ${f.effort}` : model);
+  if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -479,7 +480,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   return figuresText({
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, turn.contextWindow), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '',
+    model: shortModel(turn.replyModel || turn.modelId), effort: turn.effort || '', fast: turn.fast === true,
   }, s.engine);
 }
 
@@ -853,6 +854,7 @@ function endTurn(s, ev, at) {
     model: shortModel(turn.replyModel || turn.modelId),
     modelId: turn.replyModel || turn.modelId,
     effort: turn.effort || '',
+    ...(turn.fast === true ? { fast: true } : {}),
     reason: ev.reason || 'endTurn',
   };
   figures.text = figuresText(figures, s.engine);
@@ -1828,6 +1830,8 @@ function reduce(s, ev, now) {
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
             ...(replied ? { replyModel: replied } : {}),
+            /* Whether the reply came in fast mode, as the Claude engine says on its usage (`fast`). */
+            fast: ev.fast === true,
           },
         };
         /* The calls made since the last usage came from the reply this usage is of, and take its figures. */
