@@ -1592,6 +1592,10 @@ function createOpenCode(opts = {}) {
       open: !!h,
     };
     if (h && h.status === 'waiting') out.waitingFor = h.waitingKind === 'question' ? { kind: 'question' } : { kind: 'permission', tool: h.waitingTool };
+    /* Open here and loaded on the OpenCode that runs now, whether or not a window shows it (src/engines/contract.js
+       listSessions). One whose OpenCode stopped is loaded again on the next with its next message. */
+    const p = proc;
+    if (h && !h.disposed && p && !p.conn.closed && h.loadedGen === p.gen) out.live = true;
     return out;
   }
 
