@@ -54,3 +54,9 @@ test('Shift+Tab moves the permission mode on to the next one, round to the first
   assert.match(PAGE, /const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(\[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled\)\.map\(\(o\) => o\.value\), sel\.value\) : null;/);
   assert.match(PAGE, /sel\.value = next;\n\s*sel\.dispatchEvent\(new Event\('change'\)\);/, 'as if picked in the pill');
 });
+
+test('a mode the requirements or config.toml keep from being picked (its disabledBy) is a disabled option, which Shift+Tab passes over', () => {
+  assert.match(PAGE, /const opt = option\(v\.value, v\.name \|\| v\.value\);\n\s*if \(v\.description\) opt\.title = v\.description;\n\s*\/\*[^*]*\*\/\n\s*if \(id === 'mode' && typeof v\.disabledBy === 'string' && v\.disabledBy\) opt\.disabled = true;/);
+  const sel = { options: [{ value: 'read-only' }, { value: 'auto', disabled: true }, { value: 'full-access' }], value: 'read-only' };
+  assert.equal(C.nextMode(sel.options.filter((o) => !o.disabled).map((o) => o.value), sel.value), 'full-access');
+});

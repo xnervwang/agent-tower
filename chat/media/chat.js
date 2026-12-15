@@ -8714,6 +8714,8 @@
       sel.replaceChildren(...values.map((v) => {
         const opt = option(v.value, v.name || v.value);
         if (v.description) opt.title = v.description;
+        /* A mode Codex's requirements or config.toml keep from being picked is one Shift+Tab passes over. */
+        if (id === 'mode' && typeof v.disabledBy === 'string' && v.disabledBy) opt.disabled = true;
         return opt;
       }));
       /* Setting a value the list does not hold leaves the select empty, and a select sized to its text then has no
