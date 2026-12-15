@@ -16,7 +16,9 @@ const fs = require('fs');
 const path = require('path');
 
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
-const HERE = 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]';
+/* This machine has a domain of its system's own form: off Linux only a domain of Linux's form names another machine for
+   a Claude Code record (proc_alive.claude_record_elsewhere), so there one of Linux's form would be another machine's. */
+const HERE = process.platform === 'linux' ? 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]' : `${process.platform}:checks-here`;
 const THERE = 'linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]';
 /* A pid no process has here. */
 const GONE = 2147483000;
