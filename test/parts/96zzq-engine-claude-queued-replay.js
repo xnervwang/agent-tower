@@ -144,12 +144,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await withTimeout(Promise.all([first, second, third]), 5000, 'the turn');
     await wait(20);
     c.dispose();
-    const [u1, u2, u3] = users(live).map((e) => e.messageId);
-    eq(shape(live), [`start turn-${u1}`, 'user: Run the long check.', 'result toolu_live1', 'user: Also look at the logs.', 'user: Then summarize.', 'text Both are done.', `end turn-${u1} endTurn`],
-      'while the conversation runs, the messages sent during the turn come into it once the program takes them up, after the result they came with');
+    const [u1, u2, u3] = users(live).filter((e) => !e.held).map((e) => e.messageId);
+    eq(shape(live), [`start turn-${u1}`, 'user: Run the long check.', 'user: Also look at the logs.', 'user: Then summarize.', 'result toolu_live1', 'user: Also look at the logs.', 'user: Then summarize.',
+      'text Both are done.', `end turn-${u1} endTurn`],
+    'while the conversation runs, the messages sent during the turn are given as they are written, and again once the program takes them up, after the result they came with');
+    eq(users(live).map((e) => !!e.held), [false, true, true, false, false], 'the first as it begins the turn; the two sent during it held, then taken');
+    const taken = live.filter((e) => !(e.type === 'userMessage' && e.held));
     const replay = await H.historyOf(file);
-    eq(shape(replay), shape(live), 'replayed, they are in that turn where the model read them, as they came while it ran');
-    eq(users(replay), users(live), 'each with the fields it had while the conversation ran: its words, the time the program took it up, its own id, and the editor\'s file and image it carried');
+    eq(shape(replay), shape(taken), 'replayed, they are in that turn where the model read them, as they came while it ran once taken');
+    const timeless = (evs) => users(evs).map((e) => ({ ...e, at: 0 }));
+    eq(timeless(replay), timeless(taken), 'each with the fields it had while the conversation ran: its words, its own id, and the editor\'s file and image it carried');
+    eq([users(taken).map((e) => e.at), users(replay).map((e) => e.at)], [[T0, T0, T0], [T0 + 1000, T0 + 32010, T0 + 32020]],
+      'while it ran each was given at the time the engine wrote it or the program started on it (the stand-in\'s clock stands still); replayed, at the time its record has');
     eq(users(replay)[1], { type: 'userMessage', text: 'Also look at the logs.', at: T0 + 32010, messageId: u2,
       attachments: [{ kind: 'file', name: 'parse.js', path: '/w/src/parse.js', opened: true }, { kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'iVBORw0KGgo=' }] },
     'a message with the file open in the editor and an image has them as its attachments, the editor\'s file first');
