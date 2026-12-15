@@ -458,11 +458,13 @@ test('Ctrl+Shift+M is Codex\'s with Ctrl itself, also on a Mac, on both pages', 
     p.form.append(m);
     let clicks = 0;
     m.addEventListener('click', () => { clicks++; });
-    const key = (more) => { const ev = { key: 'M', shiftKey: true, ctrlKey: false, metaKey: false, altKey: false, preventDefault() { this.prevented = true; }, ...more }; for (const fn of p.doc.listeners.keydown || []) fn(ev); return ev; };
+    /* The key is taken on the window, where VS Code would also open its Problems panel for one that bubbles there. */
+    const key = (more) => { const ev = { key: 'M', shiftKey: true, ctrlKey: false, metaKey: false, altKey: false, preventDefault() { this.prevented = true; },
+      stopImmediatePropagation() { this.stopped = true; }, ...more }; for (const fn of p.win.listeners.keydown || []) fn(ev); return ev; };
     assert.equal(key({ metaKey: true }).prevented, undefined);
     assert.equal(clicks, 0);
-    assert.equal(key({ ctrlKey: true }).prevented, true);
-    assert.equal(clicks, 1);
+    const taken = key({ ctrlKey: true });
+    assert.deepEqual([taken.prevented, taken.stopped, clicks], [true, true, 1], 'Ctrl+Shift+M opens the model popup and goes no further');
   });
   assert.match(read('media', 'codex-home.js'), /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;/);
 });

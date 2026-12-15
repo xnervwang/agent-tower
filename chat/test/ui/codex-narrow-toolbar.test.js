@@ -53,7 +53,7 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   assert.match(own, /hover\(modeBtn, \(\) => MODE_HOVER, \{ center: true, gap: TIP_GAP_MENU \}\);/);
   assert.match(own, /const \[words, key\] = modelHover\(CH\.sliderOf\(\{ set, model: H\.model, effort: H\.effort, picked: H\.picked \|\| H\.explicit === true \}\)\.kind !== 'default'\);\n\s+return \[\[words, \{ kbd: key, variant: 'tooltip' \}\]\];\n\s+\}, \{ center: true, gap: TIP_GAP_MENU \}\);/);
   assert.match(own, /hover\(ideBtn, ideTip, \{ center: true, tight: true \}\);/);
-  assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+openModel\(\);/);
+  assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+e\.stopImmediatePropagation\(\);\n\s+openModel\(\);/);
 });
 
 test('a conversation\'s page shows only the model\'s and IDE context\'s icons at the width where Codex\'s composer does', () => {
