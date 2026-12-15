@@ -1571,12 +1571,12 @@ ${hl}<script src="${media('kit.js')}"></script>
      { kind: 'said' | 'error', text }), a list to pick one of (`choices` [{ label, description?, code?, picked? }]) and
      `buttons` ([{ label, description?, disabled? }]), numbered, then Cancel ('ask' { id, title, quote, detail, note,
      choices, buttons } out, 'askAnswer' { id, pick } back). With choices, the first button answers with the choice
-     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (Codex's, one not
-     loaded or not in view), for the caller to ask in a modal. */
+     picked. Resolves with the label picked, or undefined for Cancel; null when this page cannot ask (one not loaded or
+     not in view), for the caller to ask in a modal. */
   ask({ title, quote = '', detail = '', note = null, choices = [], buttons = [] } = {}) {
     const list = (Array.isArray(buttons) ? buttons : []).map((b) => (typeof b === 'string' ? { label: b } : b)).filter((b) => b && typeof b.label === 'string' && b.label);
     const options = (Array.isArray(choices) ? choices : []).filter((c) => c && typeof c.label === 'string' && c.label);
-    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false) || (this.conversation && this.conversation.engine === 'codex')) return Promise.resolve(null);
+    if (this.disposed || !this.ready || !list.length || (this.panel && this.panel.visible === false)) return Promise.resolve(null);
     const id = `a${++this.prefillSeq}`;
     const can = new Set(options.length ? options.map((c) => c.label) : list.filter((b) => !b.disabled).map((b) => b.label));
     return new Promise((resolve) => {

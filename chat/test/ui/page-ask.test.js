@@ -75,7 +75,8 @@ test('the page draws the question at its top: the title, the message quoted, the
 });
 
 test('the host asks on the page only where the page can show it, and in a modal of the window otherwise', () => {
-  assert.match(PANEL, /if \(this\.disposed \|\| !this\.ready \|\| !list\.length \|\| \(this\.panel && this\.panel\.visible === false\) \|\| \(this\.conversation && this\.conversation\.engine === 'codex'\)\) return Promise\.resolve\(null\);/);
+  assert.match(PANEL, /if \(this\.disposed \|\| !this\.ready \|\| !list\.length \|\| \(this\.panel && this\.panel\.visible === false\)\) return Promise\.resolve\(null\);/,
+    'a Codex conversation\'s page asks too, as the other agents\' do');
   assert.match(PANEL, /const can = new Set\(options\.length \? options\.map\(\(c\) => c\.label\) : list\.filter\(\(b\) => !b\.disabled\)\.map\(\(b\) => b\.label\)\);/, 'only a choice offered, or a button not greyed, is an answer');
   assert.match(PANEL, /case 'askAnswer': \{/);
   assert.match(HOST, /if \(asked === null\) return showModal\('warning', message, detail, \.\.\.buttons\.map/, 'a page that cannot ask leaves it to a modal');
@@ -117,4 +118,25 @@ test('a Claude Code fork from the first message is a new conversation, left unti
   assert.match(fork, /const from = backend\.engineOf\(id\) === 'claude' && !\(await firstMessage\(id, mid, target\)\) \? plainTitle\(titleOf\(id\)\) : '';/,
     'no " (fork)" name for the copy made from before the first message');
   assert.ok(fork.indexOf('firstMessage(id, mid, target)') < fork.indexOf('renameConversation('), 'decided before the copy is named');
+});
+
+test('a Codex conversation\'s page asks its rewind question itself, with its list and keys, rather than a modal', async () => {
+  const { ChatPanel } = require('../../src/ui/chat-panel');
+  const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+  const { createFakeConversation } = require('./fake-conversation');
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'codex';
+  const panel = createFakePanel();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await new Promise((r) => setTimeout(r, 20));
+    const asked = chat.ask({ title: 'Rewind to here?', choices: [{ label: 'Code only' }, { label: 'Conversation only', picked: true }], buttons: ['Rewind'] });
+    await new Promise((r) => setTimeout(r, 20));
+    const q = panel.posted.filter((m) => m.type === 'ask').pop();
+    assert.ok(q, 'the page is asked');
+    assert.deepEqual(q.choices.map((c) => c.label), ['Code only', 'Conversation only']);
+    panel.fromPage({ type: 'askAnswer', id: q.id, pick: 'Conversation only' });
+    assert.equal(await asked, 'Conversation only');
+  } finally { chat.dispose(); }
 });
