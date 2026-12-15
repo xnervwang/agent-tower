@@ -265,6 +265,7 @@ const MAP_ASK_MS = 5000;
 const PAGE_DID_NOT_LOAD = 'The chat page couldn’t load. Reload the window to try again.';
 const RELOAD_WINDOW = 'Reload Window';
 const codexMentions = require('../host/codex-composer').mentionsOf;
+const mentionRules = require('../host/mentions');
 const codexFiles = require('../host/codex-files');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
@@ -1487,12 +1488,24 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* `payload` is { refs?: [{ token, path, name, rel, startLine?, endLine? }], draft?: string }. */
+  /* In a Claude Code conversation a reference whose path Claude Code would read as another mention is left out, and the
+     page says which (mentionRules.misreadByClaude), as Claude Code's panel does. */
   compose(payload) {
     if (this.disposed || !payload) return;
-    const refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
+    let refs = (Array.isArray(payload.refs) ? payload.refs : []).filter((r) => r && typeof r.token === 'string' && typeof r.path === 'string' && path.isAbsolute(r.path))
       .slice(0, MAX_FILES).map((r) => ({ token: r.token, path: r.path, name: String(r.name || path.basename(r.path)), rel: String(r.rel || r.path),
         ...(Number(r.startLine) > 0 ? { startLine: Number(r.startLine), endLine: Number(r.endLine) || Number(r.startLine) } : {}) }));
-    const msg = { type: 'compose', refs, draft: typeof payload.draft === 'string' ? payload.draft : '' };
+    const draft = typeof payload.draft === 'string' ? payload.draft : '';
+    if (this.conversation && this.conversation.engine === 'claude') {
+      const refused = refs.filter((r) => mentionRules.misreadByClaude(r.rel)).map((r) => r.rel);
+      if (refused.length) {
+        refs = refs.filter((r) => !mentionRules.misreadByClaude(r.rel));
+        const note = { type: 'note', text: mentionRules.misreadNote(refused) };
+        if (this.ready) this.post(note); else this.waiting.push(note);
+        if (!refs.length && !draft) return;
+      }
+    }
+    const msg = { type: 'compose', refs, draft };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 

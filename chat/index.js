@@ -2273,7 +2273,14 @@ function start(context, log, gate, channel, core) {
       if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
-      return toFrontChat((c) => c.compose({ refs, draft: mergeDraft(refs) }));
+      /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says
+         so, as Claude Code's own command does. */
+      return toFrontChat((c) => {
+        const kept = c.conversation && c.conversation.engine === 'claude' ? refs.filter((r) => !mentions.misreadByClaude(r.rel)) : refs;
+        const left = refs.length - kept.length;
+        if (left) tell(`${left === 1 ? '1 file was' : `${left} files were`} not added to the message box. Some paths can\u2019t be @-mentioned, such as one with # or a double quote in it.`);
+        if (kept.length) c.compose({ refs: kept, draft: mergeDraft(kept) });
+      });
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),

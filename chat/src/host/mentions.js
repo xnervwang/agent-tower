@@ -69,6 +69,25 @@ function refsOfFiles(files, { folders, linesIn = () => ({}), stat = fs.statSync 
   return { refs, folders: dirs, note };
 }
 
+/*
+ * Whether Claude Code would read `@<p>` as some other mention, or not as this path, so that it cannot be mentioned, as
+ * Claude Code's panel tells it: a double quote, '#', a space before an @, @terminal: or @browser in it, a space at
+ * either end, ~ or ~/ at its start, " (agent)" at its end.
+ */
+function misreadByClaude(p) {
+  const s = String(p == null ? '' : p);
+  return s === '' || s.includes('"') || s.includes('#') || /\s@/.test(s) || /@terminal:|@browser(?=[:\s]|$)/.test(s)
+    || /^\s|\s$/.test(s) || s === '~' || s.startsWith('~/') || s.endsWith(' (agent)');
+}
+/* What a page says of references `refused` (their paths) that were not added to a Claude Code message, as Claude Code's
+   panel says it: the path itself when there is one, the count when there are more. */
+function misreadNote(refused) {
+  const list = Array.isArray(refused) ? refused : [];
+  if (!list.length) return '';
+  if (list.length === 1) return `This path can't be @-mentioned, because Claude Code would read it as a different mention: ${list[0]}`;
+  return `${list.length} paths were not added to the message box. Some paths can\u2019t be @-mentioned, such as one with # or a double quote in it. Describe the file or folder in your message instead.`;
+}
+
 /* 1-based lines of a selection; one that ends at the start of a line does not take that line (as selection.js). */
 function linesOf(sel) {
   const start = sel.start.line + 1;
@@ -110,4 +129,4 @@ function fixDraft(ref, diagnostics) {
   return `Fix ${list.length === 1 ? 'this problem' : 'these problems'} in ${ref.token}:\n${lines.join('\n')}`;
 }
 
-module.exports = { refFor, relOf, refsOfFiles, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };
+module.exports = { refFor, relOf, refsOfFiles, misreadByClaude, misreadNote, linesOf, rangeText, fixDraft, MAX_CHARS, MAX_DIAGNOSTICS };
