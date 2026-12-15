@@ -56,6 +56,10 @@ const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanP
 /* True while the commands above can act: the workspace is trusted (package.json). */
 const CONTEXT = `${brand.prefix}.codexWorkPlan`;
 const EVERY_MS = 10 * 60 * 1000;
+/* As the Claude Code side does (claude-work-plan.js): a pass this soon after Codex's config.toml or the installed
+   extensions change, and how often the file is looked at. */
+const SOON_MS = 3000;
+const WATCH_MS = 5000;
 /* How long a Codex conversation about to start waits for a pass under way before it starts (beforeConversation). */
 const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
@@ -148,7 +152,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        (codex-config-reload.js)
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  env = process.env, home, wanted = () => true, onTrusted = () => {} } = {}) {
+  env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log });
@@ -332,7 +336,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (running) return running;
     running = run((e) => pass(e))
       .catch((err) => { say(msgOf(err)); return null; })
-      .finally(() => { running = null; note(); offerTrust(); });
+      .finally(() => { running = null; note(); offerTrust(); if (started) watchConfig(); });
     return running;
   }
 
@@ -471,13 +475,35 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     else note();
   }
 
+  /* A pass soonMs from now, after the one running, if any: another copy of the plugin may have come or gone. One
+     waiting already is enough. */
+  let soon = null;
+  const passSoon = () => {
+    if (!started || soon || disposed) return;
+    soon = setTimeout(async () => { soon = null; if (running) await running.catch(() => null); if (!disposed) sync(); }, soonMs);
+    if (soon.unref) soon.unref();
+  };
+  /* Codex's config.toml, where it records the copies it loads; watched once Codex has said where it keeps it. */
+  let watched = '';
+  const onConfig = (cur, prev) => { if (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size) passSoon(); };
+  const watchConfig = () => {
+    const f = codexHome ? path.join(codexHome, 'config.toml') : '';
+    if (f === watched || disposed) return;
+    if (watched) fs.unwatchFile(watched, onConfig);
+    watched = f;
+    if (f) fs.watchFile(f, { interval: watchMs, persistent: false }, onConfig);
+  };
+
   async function start() {
     note();
     if (started || !trusted()) return;
     started = true;
     await sync();
-    timer = setInterval(tick, EVERY_MS);
+    watchConfig();
+    timer = setInterval(() => { tick(); watchConfig(); }, EVERY_MS);
     if (timer.unref) timer.unref();
+    /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
+    if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));
   }
 
   subs.push(
@@ -538,9 +564,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     dispose() {
       disposed = true;
       if (timer) clearInterval(timer);
+      if (soon) clearTimeout(soon);
+      if (watched) fs.unwatchFile(watched, onConfig);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS };
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS };

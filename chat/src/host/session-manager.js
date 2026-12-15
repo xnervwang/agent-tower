@@ -16,8 +16,8 @@
  * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
  * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
  * not. A message that comes before its
- * turnStart, as Codex sends it, counts in that turn. A turn that answered with quiet replies only (a dash or [[quiet]],
- * with no tool call) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
+ * turnStart, as Codex sends it, counts in that turn. A turn whose reply after its last tool call is quiet only (a dash or
+ * [[quiet]]) leaves `unseen` and lastReplyAt as they were: there is nothing in it to read.
  */
 const { supervisorOf, senderOf, taskNoticeOf, isQuietReply } = require('../ui/view-model');
 const { isNotice } = require('../notices');
@@ -327,8 +327,13 @@ function createSessionManager(deps) {
         if (!ev.requestId) break;
         e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
         e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
-      case 'permissionSettled':
+      /* The user answered a question card: the turn is the user's too, as Claude Code Plus counts it. */
       case 'questionSettled':
+        if (ev.action === 'accept' && e.asking.has(ev.requestId)) e.turnUser = true;
+        e.asking.delete(ev.requestId);
+        stillAsking(e);
+        break;
+      case 'permissionSettled':
       case 'dialogSettled':
         e.asking.delete(ev.requestId);
         stillAsking(e);
@@ -426,7 +431,7 @@ function createSessionManager(deps) {
         if (ev.type === 'text') {
           e.reply = `${e.reply || ''}${typeof ev.delta === 'string' ? ev.delta : ''}`;
           if (e.reply.length > QUIET_MAX) { e.reply = ''; e.loud = true; }
-        } else if (ev.type === 'toolCall') e.loud = true;
+        } else if (ev.type === 'toolCall') { e.reply = ''; e.loud = false; }
         return;
     }
     fire(e.id);

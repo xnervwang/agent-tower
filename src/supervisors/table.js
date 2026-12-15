@@ -701,8 +701,8 @@ function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now
 }
 
 /* The reason given when no conversation on a full list can make room (src/supervisors/view.js roomOf). */
-const ROOMLESS = 'none of them can make room: each is in use (open in a VS Code window, at work or waiting for the user), '
-  + 'was put on the list in the last hour, or is another agent\'s closed conversation';
+const ROOMLESS = 'none of them can make room: each is in use (open, at work, waiting for the user, asking the user a question in its plan '
+  + 'or running background work it started) or was put on the list in the last hour';
 /* The first conversation of `room` that is on supervisor `t`'s list and not among `keep`, or ''. */
 const roomIn = (t, room, keep = []) => (Array.isArray(room) ? room.map((x) => keys.managedId(x))
   .find((x) => x && !keep.includes(x) && t.manages.includes(x)) : '') || '';
@@ -890,7 +890,7 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
     said.add(c.id);
     const more = [`  Now: ${d.state}${d.doing && d.doing.length ? '; doing: ' + d.doing.join(' · ') : ''}`];
     /* A conversation waiting for the user takes no message meanwhile (the deliver() of the place that runs it). */
-    if (d.waitingOn) more.push(`  Waiting on ${d.waitingOn} in its chat tab; only the user can answer it there, and a message from you does not reach it meanwhile`);
+    if (d.waitingOn) more.push(`  Waiting on ${d.waitingOn}`);
     for (const q of d.asks || []) more.push(`  Question for the user: ${q}`);
     for (const h of d.held || []) {
       more.push(`  Already given to the supervisor ${h.title ? `"${h.title}" ` : ''}(${h.steward}), which asks the user: ${h.text}`);

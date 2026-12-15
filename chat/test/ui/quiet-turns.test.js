@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Quiet replies and turns that are not the user's: a turn that answers with a dash or [[quiet]] only is hidden on the
- * page, plays no chime and leaves the conversation read; a turn a scheduled prompt started plays no chime and counts
- * as nobody's, as one another session's message started does.
+ * Quiet replies and turns that are not the user's: a turn whose reply after its last tool call is a dash, [[quiet]] or
+ * nothing is hidden on the page with its calls, plays no chime and leaves the conversation read, as Claude Code Plus
+ * reads one; a turn a scheduled prompt started plays no chime and counts as nobody's, as one another session's message
+ * started does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,14 +42,24 @@ test('a turn that answers with quiet replies only marks its figures quiet, and t
   assert.equal(vm.head(thought).quietEnd, true, 'thinking beside it does not count');
 });
 
-test('a turn with a reply that says something, a tool call, or no reply at all is not quiet', () => {
+test('a turn whose reply after its last tool call is quiet is quiet, and its calls are hidden with the reply', () => {
+  const s = run(turn({ type: 'text', delta: 'Reading it.' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'steward-peek.py' } },
+    { type: 'toolResult', id: 'c1', output: 'ok' }, { type: 'text', delta: '[[quiet]]' }));
+  assert.deepEqual([figuresOf(s).quiet, vm.head(s).quietEnd], [true, true], 'as Claude Code Plus reads only what follows the last tool call');
+  assert.deepEqual(s.items.filter((it) => it.kind === 'tool').map((it) => it.quietTurn), [true], 'its call carries quietTurn');
+  assert.deepEqual(s.items.filter((it) => it.kind === 'text').map((it) => [it.text, it.quiet === true]), [['Reading it.', false], ['[[quiet]]', true]],
+    'the text before the call still shows');
+  assert.equal(vm.isQuietReply('  '), true, 'an empty reply is quiet, as Claude Code Plus reads one');
+});
+
+test('a turn with a reply that says something, one after its last tool call, or no reply at all is not quiet', () => {
   const loud = [
     run(turn({ type: 'text', delta: 'Done.' })),
-    run(turn({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: '-' })),
+    run(turn({ type: 'text', delta: '-' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } })),
     run(turn({ type: 'text', delta: '-' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'ls' } }, { type: 'text', delta: 'Listed.' })),
     run(turn()),
   ];
-  for (const [i, s] of loud.entries()) assert.deepEqual(['quiet' in figuresOf(s), vm.head(s).quietEnd], [false, false], `case ${i}`);
+  for (const [i, s] of loud.entries()) assert.deepEqual(['quiet' in figuresOf(s), vm.head(s).quietEnd, s.items.some((it) => it.quietTurn)], [false, false, false], `case ${i}`);
   const running = run([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'text', delta: '-' }]);
   assert.equal(vm.head(running).quietEnd, false, 'not while the turn runs');
   const next = run([...turn({ type: 'text', delta: '-' }), { type: 'turnStart', turnId: 't2', at: T0 + 20 }, { type: 'text', delta: 'Real.' },
@@ -83,7 +94,9 @@ test('the page hides a quiet reply, and the figures of a quiet turn, and puts no
   assert.match(PAGE, /if \(item\.kind === 'text'\) entry\.el\.classList\.toggle\('quiet', item\.quiet === true\);/);
   assert.match(PAGE, /last\.item\.kind === 'text' && last\.item\.quiet !== true && last\.meta/);
   assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
-  assert.match(CSS, /\.msg\.reply\.quiet,\s*\.figures-row\.quiet \{\s*display: none;\s*\}/);
+  assert.match(CSS, /\.msg\.reply\.quiet,\s*\.figures-row\.quiet,\s*\.tool\.tl\.quiet \{\s*display: none;\s*\}/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('quiet', item\.quietTurn === true\);/, 'and the calls of a quiet turn');
+  assert.match(PAGE, /!hidden\.has\(it\.id\) \|\| it\.quietTurn === true\) continue;/, 'which Focus view\'s line does not count');
 });
 
 function manager(looking = false) {
@@ -120,7 +133,14 @@ test('a quiet turn leaves the conversation read and its last reply time as they 
   c.fire({ type: 'toolCall', id: 'x', name: 'Bash', input: {} });
   c.fire({ type: 'text', delta: '-' });
   c.fire({ type: 'turnEnd', turnId: 't3', reason: 'endTurn', at: 60 });
-  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [true, 60], 'a turn that ran a tool is not quiet');
+  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [false, 20], 'nor does one whose reply after its last tool call is quiet');
+  c.fire({ type: 'turnStart', turnId: 't3b', at: 62 });
+  c.fire({ type: 'text', delta: '-' });
+  c.fire({ type: 'toolCall', id: 'y', name: 'Bash', input: {} });
+  c.fire({ type: 'text', delta: 'Found it.' });
+  c.fire({ type: 'turnEnd', turnId: 't3b', reason: 'endTurn', at: 64 });
+  assert.deepEqual([m.snapshot(A).unseen, m.snapshot(A).lastReplyAt], [true, 64], 'one that says something after its last tool call is not quiet');
+  m.seen(A);
   c.fire({ type: 'turnStart', turnId: 't4', at: 70 });
   c.fire({ type: 'text', delta: `-${' '.repeat(80)}` });
   c.fire({ type: 'turnEnd', turnId: 't4', reason: 'endTurn', at: 80 });

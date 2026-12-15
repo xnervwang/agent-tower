@@ -24,8 +24,11 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead as Claude Code Plus does.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer) is refused: Agent Tower does not carry it
- * out, and the user ticks them in the other supervisor's Supervisor panel instead.
+ * Moving conversations to another supervisor (steward-relay.py --transfer), as Claude Code Plus does: a Claude Code
+ * supervisor moves conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most
+ * TRANSFER_MAX, when the user asked for it typing there in the last 30 minutes (the message --said-at names); with
+ * `auto` it moves exactly one that New conversations brought it to a supervisor, on its own, giving its reason as `text`
+ * (deps.transfer, service.js, table.js transfer).
  *
  *   <dir>/relay/<id>.v4.json        the request
  *   <dir>/relay/<id>.taken-<pid>-<machine>    taken by the window of process <pid> on that machine
@@ -61,6 +64,8 @@ const MAX_AGE_MS = 60000;
 const MAX_TEXT = 4000;
 /* How long after the user typed in the asking conversation a request only the user may ask for is carried out. */
 const SAID_MS = 30 * 60000;
+/* How much later than the request the message --said-at names may be stamped: the engine stamps it as it is sent. */
+const SLACK_MS = 2000;
 const SCRIPT = 'steward-relay.py';
 const FLAGS = { rename: '--rename', close: '--close', open: '--open', resume: '--resume', handoff: '--handoff', take: '--take', drop: '--drop',
   all: '--all', new: '--new', archive: '--archive', 'take-lead': '--take-lead', 'hand-over': '--hand-over', transfer: '--transfer',
@@ -75,18 +80,19 @@ const ARCHIVE_MAX = 50;
 /* The kind of confirmRequest() for each action (docs/protocol.md, "Supervisor request kinds"). The actions only
    steward-relay.py makes are confirmed under their own names. */
 const KIND_OF = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead',
-  'hand-over': 'hand-over', model: 'model', close: 'close', open: 'open', resume: 'resume', handoff: 'handoff', draft: 'draft', archive: 'archive' };
+  'hand-over': 'hand-over', model: 'model', close: 'close', open: 'open', resume: 'resume', handoff: 'handoff', draft: 'draft', archive: 'archive',
+  transfer: 'transfer' };
 const TOOL_OF = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead', 'hand-over': 'supervise_hand_over',
   model: 'supervise_model' };
 /* What only the user may ask for, typing in the supervisor conversation. */
-const USER_ONLY = [...LIST, 'archive', 'model'];
+const USER_ONLY = [...LIST, 'archive', 'model', 'transfer'];
+/* How many conversations one move takes, as steward-relay.py --transfer gives at most. */
+const TRANSFER_MAX = 100;
 const SENT_FILE = 'sent.json';
 const SENT_KEEP_MS = 24 * 3600000;
 const SENDS_FILE = 'sends.json';
 const SENDS_KEEP_MS = 60 * 60000;
 const MAX_SENT_TEXT = 300;
-const NOT_MOVED = 'Agent Tower does not move conversations from one supervisor to another; the user unticks them in this supervisor\'s '
-  + 'Supervisor panel and ticks them in the other\'s';
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : '');
 /* The fields of the call each kind only steward-relay.py makes carries, worked out from the request. */
@@ -97,6 +103,8 @@ const SCRIPT_FIELDS = {
   handoff: () => ({}),
   draft: (req, to) => ({ to, row: String(req.row || '') }),
   archive: (req) => ({ ids: Array.isArray(req.ids) ? req.ids.join(' ') : '' }),
+  /* The conversations the command named (`named`), of which the script writes those it did not refuse itself (`ids`). */
+  transfer: (req, to) => ({ to, ids: (Array.isArray(req.named) ? req.named : Array.isArray(req.ids) ? req.ids : []).join(' '), auto: req.auto === true }),
 };
 const askerOf = (req) => keys.managedId(req.action === 'handoff' ? req.from : req.steward);
 const targetOf = (req) => {
@@ -193,6 +201,11 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   confirm(sourceId, sessionId, kind, text, details) -> Promise<boolean>, the core's confirmRequest()
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
+ *   latestOf(key, before), typedAt(key, at), knows(key, at)
+ *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
+ *                        message before it has to be one the user typed there, and the message --said-at names one
+ *                        the user typed there in the 30 minutes before it, as Claude Code Plus reads its transcript
+ *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
  *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
@@ -307,6 +320,27 @@ function create(deps) {
     return { at: last, why: '' };
   };
 
+  /* For a Claude Code supervisor, which asks with the script (via 'command'), as Claude Code Plus reads its transcript.
+     typedBefore: '' when the latest message in conversation `asker` at or before the request's time `at` is one the
+     user typed there, else why not (its typedBefore); '' as well when this place has seen no message there.
+     saidBefore: '' when the message --said-at names (`saidAt`) is one the user typed there no more than SAID_MS before
+     `at`, else why not (its saidBefore); '' as well when this place began to follow the conversation after that
+     message, and cannot tell. */
+  const typedBefore = (asker, at) => {
+    let m = null;
+    try { m = deps.latestOf ? deps.latestOf(asker, at) : null; } catch (_) { m = null; }
+    return m && m.why ? `the message before the call does not count: ${m.why}` : '';
+  };
+  const saidBefore = (asker, saidAt, at) => {
+    if (!(Number(saidAt) > 0) || !deps.typedAt) return '';
+    let m = null, known = false;
+    try { m = deps.typedAt(asker, saidAt); known = !!deps.knows && deps.knows(asker, saidAt) === true; } catch (_) { m = null; }
+    if (!m) return known ? 'the message --said-at names is not one the user typed in this supervisor conversation' : '';
+    if (at - m.at > SAID_MS) return 'the message --said-at names is more than 30 minutes older than the request';
+    if (m.at > at + SLACK_MS) return 'the message --said-at names came after the request';
+    return '';
+  };
+
   const leadQuestion = (asker, key, lead) => `Should I (${titled(asker)}) take over ${titled(key)}? It is led by ${lead ? titled(lead) : 'no supervisor'} now.`
     + (lead ? ` If you agree, ${titled(lead)} becomes an observer and I go on with what you asked.` : ' If you agree, I lead it and go on with what you asked.');
 
@@ -383,6 +417,10 @@ function create(deps) {
     return Object.assign({ outcome: 'kept', reason: `the note did not reach it (${(r && r.reason) || 'no answer'}), and it is told who leads it at its next turn` }, lead);
   };
 
+  /* Whether a conversation on supervisor `s`'s full list may give up its place (deps.room, service.js roomOf), as Claude
+     Code Plus lets a supervisor open one then; true when this place cannot tell. */
+  const roomFor = (s) => { try { return typeof deps.room !== 'function' || (deps.room(s) || []).length > 0; } catch (_) { return true; } };
+
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
     const text = String(raw || '').trim();
@@ -397,13 +435,13 @@ function create(deps) {
 
   async function carryOut(req, action, to, begin) {
     if (!ACTIONS.includes(action)) return { outcome: 'refused', reason: `there is no action "${action}"` };
-    if (action === 'transfer') return { outcome: 'refused', reason: NOT_MOVED };
     const handoff = action === 'handoff';
+    const transferring = action === 'transfer', auto = transferring && req.auto === true;
     const asker = askerOf(req);
     if (!asker) return { outcome: 'refused', reason: `the request does not say which ${handoff ? 'conversation' : 'supervisor'} sent it` };
     const t0 = table.read(deps.dir), mine = t0[asker];
     const listing = LIST.includes(action), archiving = action === 'archive';
-    const ids = archiving && Array.isArray(req.ids) ? [...new Set(req.ids.map((x) => keys.managedId(String(x))).filter(Boolean))] : [];
+    const ids = (archiving || transferring) && Array.isArray(req.ids) ? [...new Set(req.ids.map((x) => keys.managedId(String(x))).filter(Boolean))] : [];
     if (handoff) {
       if (!table.stewardsOf(t0, asker).length) return { outcome: 'refused', reason: 'no supervisor manages the conversation asking' };
       if (!leadNow(asker)) return { outcome: 'refused', reason: 'the conversation asking has no lead supervisor now' };
@@ -417,9 +455,19 @@ function create(deps) {
       if (!SWITCHES.includes(action) && !String(to || '').trim()) return { outcome: 'refused', reason: 'no conversation was named' };
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
+    } else if (transferring) {
+      if (req.via !== 'command') return { outcome: 'refused', reason: 'only a Claude Code supervisor moves conversations to another supervisor' };
+      if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
+      if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
+      if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };
+      if (ids.length > TRANSFER_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${TRANSFER_MAX} go in one request` };
+      const named = Array.isArray(req.named) ? req.named.map((x) => keys.managedId(String(x))) : ids;
+      if (ids.some((x) => !named.includes(x))) return { outcome: 'refused', reason: 'the request names conversations its command did not' };
+      if (auto && ids.length !== 1) return { outcome: 'refused', reason: `${ids.length} conversations are named, and a move with --auto takes exactly one` };
+      if (auto && !t0[to]) return { outcome: 'refused', reason: `${titled(to)} is not a supervisor, and a move without the user's request does not make one` };
     } else if (action === 'open') {
       if (!path.isAbsolute(String(to || ''))) return { outcome: 'refused', reason: 'the folder is not an absolute path' };
-      if (!mine.all && table.fullReason(mine)) return { outcome: 'refused', reason: `${table.fullReason(mine)}, and a conversation it opens is ticked for it; untick one first with ${FLAGS.drop}` };
+      if (!mine.all && table.fullReason(mine) && !roomFor(asker)) return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
     } else if (archiving) {
       if (!ids.length || ids[0] !== to || ids.some((x) => !keys.isClaude(x) && !keys.allowed(x))) return { outcome: 'refused', reason: 'the request names something that is not a conversation a supervisor can archive' };
       if (ids.length > ARCHIVE_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${ARCHIVE_MAX} go in one request` };
@@ -429,15 +477,17 @@ function create(deps) {
       return { outcome: 'refused', reason: `a supervisor cannot act on ${keys.labelOf(to)} conversations` };
     } else if (action !== 'take-lead' && action !== 'hand-over' && action !== 'resume' && !table.manages(t0, asker, to)) {
       return { outcome: 'refused', reason: 'that conversation is not one this supervisor manages' };
-    } else if (action === 'resume' && !table.manages(t0, asker, to) && table.fullReason(mine)) {
-      return { outcome: 'refused', reason: `${table.fullReason(mine)}, and a conversation it opens is ticked for it; untick one first with ${FLAGS.drop}` };
+    } else if (action === 'resume' && !table.manages(t0, asker, to) && table.fullReason(mine) && !roomFor(asker)) {
+      return { outcome: 'refused', reason: `${table.fullReason(mine)}, and ${table.ROOMLESS}; a conversation it opens is ticked for it, so untick one first with ${FLAGS.drop}` };
     }
     const model = action === 'model' ? trimmed(req.model) : '', effort = action === 'model' ? trimmed(req.effort) : '';
     if (action === 'model') {
       if ([model, effort].some((v) => v.length > 200 || /[\u0000-\u001f]/.test(v))) return { outcome: 'refused', reason: 'the model and the effort are strings of at most 200 characters' };
       if (!model && !effort) return { outcome: 'refused', reason: 'name a model, an effort or both' };
     }
-    const { text, why } = listing || archiving || action === 'take-lead' || action === 'model' ? { text: '' } : textFor(action === 'hand-over' || handoff ? 'send' : action, req.text);
+    const { text, why } = transferring ? { text: auto ? String(req.text || '').trim() : '' }
+      : listing || archiving || action === 'take-lead' || action === 'model' ? { text: '' } : textFor(action === 'hand-over' || handoff ? 'send' : action, req.text);
+    if (auto && !text) return { outcome: 'refused', reason: 'a move without the user\'s request needs its reason' };
     if (why) return { outcome: 'refused', reason: why };
     const row = action === 'draft' ? String(req.row || '') : '';
     if (action === 'draft' && !ROW.test(row)) return { outcome: 'refused', reason: 'the row is not a row number such as 3 or 2.1' };
@@ -448,9 +498,19 @@ function create(deps) {
     if (got.why) return { outcome: 'refused', reason: got.why };
     const at = Number(req.at) || now();
     const said = userSaid(asker, at);
-    if ((USER_ONLY.includes(action) || (action === 'rename' && (req.asked === true || Number(req.saidAt) > 0))) && said.why) {
-      const what = listing ? 'change its list' : archiving ? 'archive conversations' : action === 'model' ? 'change a conversation\'s model' : 'rename a conversation as asked';
+    const asked = action === 'rename' && (req.asked === true || Number(req.saidAt) > 0);
+    const what = listing ? 'change its list' : archiving ? 'archive conversations' : action === 'model' ? 'change a conversation\'s model'
+      : transferring ? 'move conversations to another supervisor' : 'rename a conversation as asked';
+    if ((USER_ONLY.includes(action) || asked) && !auto && said.why) {
       return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation in the last 30 minutes, can ${what}: ${said.why}` };
+    }
+    if (req.via === 'command' && (listing || archiving)) {
+      const not = typedBefore(asker, at);
+      if (not) return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation, can ${what}. ${not.charAt(0).toUpperCase()}${not.slice(1)}` };
+    }
+    if (req.via === 'command' && (action === 'model' || asked || (transferring && !auto))) {
+      const not = saidBefore(asker, req.saidAt, at);
+      if (not) return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation in the last 30 minutes, can ${what}: ${not}` };
     }
     if (action === 'take-lead') return takeLead(req, asker, to, said);
     const st = leadState();
@@ -496,6 +556,10 @@ function create(deps) {
               : Object.assign({}, got, { opened: got.opened === true });
       }
       else if (action === 'open') r = await deps.open(asker, to, signed, { temp: req.temp === true });
+      else if (transferring) {
+        r = deps.transfer ? await deps.transfer(asker, to, ids, { auto, reason: text })
+          : { outcome: 'refused', reason: 'this place cannot move conversations to another supervisor' };
+      }
       else if (action === 'model') r = await deps.setModel(to, { model, effort, by: { key: asker, title } });
       else if (action === 'draft') r = await deps.draft(to, row, text, title);
       else if (action === 'hand-over') r = await handOver(asker, to, signed, entry.pending.to);
@@ -547,7 +611,7 @@ function create(deps) {
     }
     if (Array.isArray(r.results)) out.results = r.results.concat(others);
     else if (others.length) out.results = others;
-    for (const k of ['steward', 'stewardTitle', 'lead', 'leadTitle', 'question']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
+    for (const k of ['steward', 'stewardTitle', 'lead', 'leadTitle', 'question', 'targetLine']) if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
     if (['label', 'model', 'effort'].some((k) => typeof r[k] === 'string')) for (const k of ['label', 'model', 'effort']) out[k] = typeof r[k] === 'string' ? r[k] : '';
     if (r.from && typeof r.from === 'object') out.from = { model: String(r.from.model || ''), effort: String(r.from.effort || '') };
     if (action === 'rename' && !said.why && (req.asked === true || Number(req.saidAt) > 0)) out.said = { at: said.at, text: '' };
@@ -650,4 +714,4 @@ function create(deps) {
   return { take, release, settled: () => Promise.all([...queues.values()]), dir };
 }
 
-module.exports = { create, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, NOT_MOVED, SENT_FILE, SENDS_FILE };
+module.exports = { create, handoffText, handOverAsked, introWhy, RELAY_DIR, MAX_AGE_MS, SAID_MS, FLAGS, ACTIONS, KIND_OF, LIST, TRANSFER_MAX, SENT_FILE, SENDS_FILE };

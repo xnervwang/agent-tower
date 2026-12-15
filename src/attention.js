@@ -142,6 +142,7 @@ function itemsOf(lists, shown = () => false) {
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
       if (Number.isFinite(c.lastReplyAt) && c.lastReplyAt > 0) it.lastReplyAt = c.lastReplyAt;
+      if (c.alarm === true) it.alarm = true;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
@@ -230,7 +231,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
         lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,
-        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null };
+        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
+        alarm: raw.alarm === true };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -239,6 +241,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.unseen = had.unseen || unseen;
       win.legacy = had.legacy && legacy;
       win.here = had.here || it.here;
+      win.alarm = had.alarm || it.alarm;
       /* When both reports are equally new, false wins: a report without lastTurnByUser can come from a source that does
          not write it. */
       win.lastTurnByUser = it.lastActiveAt > had.lastActiveAt ? it.lastTurnByUser

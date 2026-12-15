@@ -43,7 +43,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the window runs the supervisors over Agent Tower\'s folder and shows the panel');
     const front = { sourceId: 'codex', sessionId: X1 };
     const m0 = viewModule.model(svc, front);
-    eq([m0.why, m0.front.title, m0.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],
+    eq([m0.why, m0.front.title, m0.groups.map((g) => [g.name, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],
       'with a conversation that can supervise in front, the panel lists the other open conversations by agent, none ticked');
     const f = views()._parts.focus;
     f.sourceId = 'codex'; f.sessionId = X1;
@@ -53,7 +53,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([b.api.stewardsOf('codex', X2).map((s) => [s.sessionId, s.lead, s.title]), b.api.stewardOf('codex', X2)],
       [[[X1, true, 'Codex supervisor']], { sourceId: 'codex', sessionId: X1 }], 'the core\'s stewardsOf() and stewardOf() answer from Agent Tower\'s table');
     const html = viewModule.body(m1);
-    eq([/<h2>Supervisor: Codex supervisor<\/h2>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role">Lead<\/span>/.test(html)], [true, true, true],
+    eq([/Managed by <\/span><b><span class="t">Codex supervisor<\/span>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role lead"[^>]*>Lead<\/span>/.test(html)], [true, true, true],
       'the panel draws the supervisor, the ticked row and its role');
     await sup.view().act({ type: 'switch', which: 'new', on: true });
     eq(!!svc.state().table[`codex:${X1}`].newSince, true, 'a switch in the panel turns New conversations on');
@@ -77,5 +77,64 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listen.dispose();
     b.close();
     eq(fs.existsSync(path.join(dir, 'windows', own)), false, 'and takes its entry away when it closes');
+  }
+
+  /* ── A reply not read yet reaches the panel ── The core's list of every conversation carries no unseen, so the
+     session table takes it from what the windows report (the attention files), and the panel draws the envelope. */
+  {
+    const { b, views } = start();
+    const X3 = 'Conv0003';
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [conv(X1, 'Codex supervisor'), Object.assign(conv(X3, 'Finished run'), { unseen: true, state: 'unread' })],
+      shows: () => true, canDeliver: () => true });
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    const unseenOf = () => { const s = views()._parts.supervisors().service(); const c = s && s.sessions().find((x) => x.key === `codex:${X3}`); return !!(c && c.unseen); };
+    await until(unseenOf);
+    const svc = views()._parts.supervisors().service();
+    eq(unseenOf(), true, 'a conversation whose reply is not read yet is unseen in the window\'s session table');
+    const m = viewModule.model(svc, { sourceId: 'codex', sessionId: X1 });
+    const row = m.groups.flatMap((g) => g.rows).find((r) => r.key === `codex:${X3}`);
+    eq([!!row && row.unseen, /class="env"|envelope/i.test(viewModule.body(m))], [true, true], 'and the Supervisor panel draws its envelope');
+    listen.dispose();
+    b.close();
+  }
+
+  /* ── The messages this window's chat pages get ── A request only the user may make is refused when the latest
+     message typed in the supervisor is one Agent Tower typed there for someone else, as the conversation host checks it;
+     and a supervisor's message reaching a conversation is recorded beside the table for the other windows. */
+  {
+    /* Required after boot, which loads this repository's modules afresh. */
+    const { b, views } = start();
+    const windowEvents = require(path.join(root, 'src', 'supervisors', 'window-events.js'));
+    const typed = require(path.join(root, 'src', 'supervisors', 'typed.js'));
+    const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [Object.assign(conv(X1, 'Codex supervisor'), { lastUserAt: Date.now() }), conv(X2, 'Port the parser')],
+      shows: () => true, canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    await until(() => views()._parts.supervisors().service() && views()._parts.supervisors().service().sessions().length === 2);
+    const svc = views()._parts.supervisors().service();
+    const dir = svc.dir;
+    table.setManaged(`codex:${X1}`, [`codex:${X2}`], {}, { dir, title: 'Codex supervisor', now: Date.now() });
+    await svc.pass();
+    const answer = 'Stop managing the parser.';
+    typed.noteTyped(dir, answer);
+    windowEvents.emit({ key: `codex:${X1}`, ev: { type: 'userMessage', text: answer, at: Date.now() } });
+    const id = crypto.randomUUID();
+    fs.writeFileSync(path.join(dir, 'relay', `${id}.v4.json`), JSON.stringify({ id, action: 'drop', to: `codex:${X2}`, text: '', at: Date.now(), seq: 1,
+      steward: `codex:${X1}`, caller: `codex:${X1}`, via: 'tool', call: { op: 'drop', key: `codex:${X2}`, value: '' } }));
+    await svc.take();
+    await until(() => fs.existsSync(path.join(dir, 'relay', `${id}.result.json`)));
+    const r = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'relay', `${id}.result.json`), 'utf8')); } catch (_) { return null; } })();
+    eq([r && r.outcome, /Agent Tower typed it into this conversation/.test((r && r.reason) || '')], ['refused', true],
+      'in a window, a list change is refused when the latest message typed in the supervisor is one Agent Tower typed for someone else');
+    const came = Date.now() - 1000;
+    windowEvents.emit({ key: `codex:${X2}`, ev: { type: 'userMessage', text: table.withFrom(`codex:${X1}`, 'Codex supervisor', 'Run the tests.'), at: came } });
+    const other = typed.createLastTyped({ dir });
+    eq(other.arrivedAt(`codex:${X2}`), came,
+      'a supervisor\'s message reaching a conversation this window shows is recorded beside the table, for a window that does not show it');
+    other.dispose();
+    listen.dispose();
+    b.close();
   }
 };

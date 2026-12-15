@@ -2497,7 +2497,7 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'planBarOpen': {
         if (!this.planBar) break;
-        const part = msg.part === 'answer' ? 'answer' : 'plan';
+        const part = msg.part === 'answer' || msg.part === 'managed' ? msg.part : 'plan';
         const row = part === 'plan' && typeof msg.row === 'string' && ROW_NUMBER.test(msg.row) ? msg.row : '';
         Promise.resolve().then(() => (row ? this.planBar.open(part, row) : this.planBar.open(part))).catch((err) => this.showError(err));
         break;
@@ -2617,7 +2617,10 @@ ${hl}<script src="${media('kit.js')}"></script>
         break;
       case 'openLink': {
         const href = String(msg.href || '');
-        if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
+        /* A supervisor's link to a conversation (src/conversation-uri.js) opens it as a row of the Conversations view does. */
+        const target = require('../../../src/conversation-uri').targetOfHref(href);
+        if (target) Promise.resolve(this.vscode.commands.executeCommand('agentTower.openConversation', target)).catch(() => {});
+        else if (/^https?:\/\//i.test(href)) Promise.resolve(this.vscode.env.openExternal(this.vscode.Uri.parse(href))).catch(() => {});
         break;
       }
       default:

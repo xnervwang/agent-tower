@@ -141,6 +141,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
         return view;
       },
       registerWebviewViewProvider: (id, provider) => { state.webviews[id] = provider; return new Disposable(() => {}); },
+      registerUriHandler: (handler) => { state.uriHandler = handler; return new Disposable(() => { if (state.uriHandler === handler) state.uriHandler = null; }); },
       registerFileDecorationProvider: (provider) => {
         state.decorations.push(provider);
         return new Disposable(() => { const i = state.decorations.indexOf(provider); if (i >= 0) state.decorations.splice(i, 1); });

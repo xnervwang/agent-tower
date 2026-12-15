@@ -182,11 +182,12 @@ function create(host, opts = {}) {
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => migrate()));
 
   /* The first-install notice, shown once. When several windows start together, only the one that creates this client's
-     marker file in the shared folder asks. */
+     marker file in the shared folder asks. The marker names this extension too: other extensions that share the folder
+     (Agent Plus) ask for their own setting under the same machine id. */
   const ask = async () => {
     if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';
-    const mine = claimAsk(`token-mode:${(vscode.env && vscode.env.machineId) || ''}`, opts.home);
+    const mine = claimAsk(`token-mode:agent-tower:${(vscode.env && vscode.env.machineId) || ''}`, opts.home);
     start = 'asked';
     await memento.update(START_KEY, 'asked');
     if (!mine) { say('token mode: another window of this client is asking for the mode'); return ''; }

@@ -5858,9 +5858,10 @@ body[data-off~="timestamps"] .elapsed,
 body[data-off~="timestamps"] .day-line {
   display: none;
 }
-/* A quiet reply, and the figures of a turn that gave only quiet replies (chat.js). */
+/* A quiet reply, the figures of a turn that ended with one, and that turn's calls before it (chat.js). */
 .msg.reply.quiet,
-.figures-row.quiet {
+.figures-row.quiet,
+.tool.tl.quiet {
   display: none;
 }
 

@@ -318,6 +318,16 @@ function start(context, log, gate, channel, core) {
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
   const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
   if (inHost) log('conversations run in the background conversation host');
+  /* The conversations the conversation host has open, read from its state file (src/agent-host/alive.js): one whose tab
+     closed while its agent goes on counts as open, and its engine is known from there when this window has not listed
+     it. Nothing while the conversations run in this window. */
+  let aliveReader = null;
+  const hostAlive = () => {
+    if (!inHost) return null;
+    if (!aliveReader) aliveReader = require('../src/agent-host/alive').createAlive({ instancesDir: require('../src/agent-host/dirs').dirs().instances });
+    return aliveReader;
+  };
+  const hostEngine = (id) => { try { const a = hostAlive(); return a ? a.engineOf(id) : ''; } catch (_) { return ''; } };
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.runInBackground`)) return;
     ask('Reload the window to change where conversations run.', 'Reload Window')
@@ -551,6 +561,12 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
+      /* The messages it gets, for the supervisors this window carries out (src/supervisors/window-events.js). */
+      {
+        const key = require('../src/supervisors/keys').keyOf(require('../src/agent-host/module-api').sourceIdOf(inner.engine || 'opencode'), id);
+        const windowEvents = require('../src/supervisors/window-events');
+        if (key) conv.on((ev) => { if (ev && ev.type === 'userMessage') windowEvents.emit({ key, ev }); });
+      }
       replies.track(id, conv, events);
       retitles.track(id, conv, events);
       messageChecks.track(id, conv);
@@ -615,12 +631,33 @@ function start(context, log, gate, channel, core) {
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, log }).catch(() => {});
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
+  /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
+     (src/supervisors/process-stop.js). */
+  {
+    const claudeEngine = () => { try { return backend.engine('claude'); } catch (_) { return null; } };
+    subs.push(require('../src/supervisors/process-stop').offer(async (id, p) => {
+      const e = claudeEngine();
+      return !!e && typeof e.stopProcess === 'function' && (await e.stopProcess(id, p)) === true;
+    }, { can: () => { const e = claudeEngine(); return !!e && typeof e.stopProcess === 'function'; } }));
+  }
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* Its hooks are offered for trust only once a conversation started or opened here is Codex's, as OpenCode is offered
      for download only once one is OpenCode's. */
+  /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
+     plugin, which gives a supervisor its tools and its list each turn, as Claude Code Plus lists one; for Codex, as
+     Codex Plus lists one, also while the work plan is on and Codex loads this copy of the plugin (nothing on the row
+     above the plan). OpenCode's plugin gives its tools in every mode, as OpenCode Agent Plus lists it. */
+  const supervisesWith = (engine) => {
+    try {
+      if (engine === 'opencode') return true;
+      if (tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))) return false;
+      if (engine === 'codex') return codexPlan.settings().workPlan !== false && !codexPlan.planNotice();
+      return true;
+    } catch (_) { return true; }
+  };
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
     channels: createChannels({ vscode, section: brand.prefix, engine: { id: 'codex', label: 'Codex' }, log }).channels,
     wanted: () => codexUsed,
@@ -2663,7 +2700,7 @@ function start(context, log, gate, channel, core) {
   const sessionSource = createSessionSource({
     index: sessionIndex, elsewhere, manager, git: createGitInfo(),
     ours: (id) => manager.has(id),
-    isOpenCode: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
+    isOpenCode: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
@@ -2737,7 +2774,7 @@ function start(context, log, gate, channel, core) {
     restored: (id) => restoredTab(id),
     load: (id) => loadTab(id),
     sidebarFront: () => sidebar.visibleOne(),
-    isOwn: (id) => { const e = backend.engineOf(id); return !e || e === 'opencode'; },
+    isOwn: (id) => { const e = backend.engineOf(id) || hostEngine(id); return !e || e === 'opencode'; },
     deliver: (id, text) => deliverHere(id, text),
     planDir: () => workplan.planDir(),
     planPath: (id) => workplan.planPath(id),
@@ -2775,6 +2812,7 @@ function start(context, log, gate, channel, core) {
       draft: (id, text, deadline) => draftMessage(id, text, deadline),
     },
     supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
+    supervises: () => supervisesWith('opencode'),
     setModel: (id, args) => modelChanges.setModel(id, args),
     steward: (id) => crowns.has(id),
     log,
@@ -2915,7 +2953,7 @@ function start(context, log, gate, channel, core) {
           Promise.resolve(vscode.commands.executeCommand('setContext', 'agentTower.chat.codexFound', found === true)).catch(() => {});
           if (codexFoundNow !== (found === true)) { codexFoundNow = found === true; codexCmds.foundChanged(); }
         },
-        restored: (id) => restoredTab(id), load: (id) => loadTab(id),
+        restored: (id) => restoredTab(id), load: (id) => loadTab(id), hostEngine,
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
@@ -2937,6 +2975,7 @@ function start(context, log, gate, channel, core) {
           return chat && typeof chat.holdsForTrust === 'function' ? chat.holdsForTrust() : false;
         },
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
+        supervises: (engine) => supervisesWith(engine),
         prefill: (id, text, deadline) => prefill(id, text, deadline),
         steward: (id) => crowns.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),

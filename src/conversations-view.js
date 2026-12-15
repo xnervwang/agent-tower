@@ -23,6 +23,7 @@ const { ageSince } = require('./workplan-view');
 const { textFor } = require('./conversations-text');
 const { envelope, onEnvelopeChange } = require('./envelope');
 const { keyPart } = require('./sources');
+const titleMarks = require('./title-marks');
 
 /* The icon for each of the session list's dots (src/session-rules.js dotOf): red for a dialog or a question waiting for
    the user, hollow red for a question asked while the agent still runs, green for a turn running, hollow green for
@@ -161,7 +162,7 @@ class ConversationsProvider {
     if (element.kind === 'conversation') {
       const kids = c.questions.length + c.doing.length;
       const expanded = c.running && (c.state === 'needs' || c.state === 'prompt' || c.state === 'working');
-      const item = new vscode.TreeItem(c.title, !kids ? vscode.TreeItemCollapsibleState.None
+      const item = new vscode.TreeItem(c.steward ? titleMarks.withMarks(c.title, { steward: true }) : c.title, !kids ? vscode.TreeItemCollapsibleState.None
         : expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       item.id = 'conversations/' + where;
       const activity = ['working', 'background', 'waiting'].includes(c.activity) ? c.activity : 'stopped';

@@ -314,11 +314,36 @@ function start(context, log, opts = {}) {
        supervisor may give as OpenCode's other id. */
     return shown.keys.has(JSON.stringify([String(local(sourceId)), String(sessionId)]));
   };
+  /* The conversations the conversation host has open, its agent going on with no page of it (src/agent-host/alive.js),
+     as { has(sourceId, sessionId), list() }. Counted only while this window's chat pages run their conversations there
+     (agentTower.chat.runInBackground, read at activation as the chat pages read it): with the setting off, closing a tab
+     stops its agent. */
+  const inHost = (() => {
+    if (opts.hostAlive && typeof opts.hostAlive.has === 'function') return opts.hostAlive;
+    const none = { has: () => false, list: () => [] };
+    let on = true;
+    try { on = vscode.workspace.getConfiguration('agentTower.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
+    if (!on) return none;
+    let alive = null;
+    const reader = () => {
+      if (!alive) alive = require('./agent-host/alive').createAlive({ instancesDir: require('./agent-host/dirs').dirs().instances });
+      return alive;
+    };
+    return {
+      has: (sourceId, sessionId) => { try { return reader().has(String(sourceId), String(sessionId)); } catch (_) { return false; } },
+      list: () => { try { return reader().list(); } catch (_) { return []; } },
+    };
+  })();
+  const hostAlive = (sourceId, sessionId) => inHost.has(local(sourceId), sessionId) === true;
+  /* Whether a conversation is open: a VS Code window on this machine shows it, or its agent runs on in the conversation
+     host with no page of it. A link to it, a message, a supervisor's word, a model change and a rename go to it as to
+     one a tab shows; the Supervisor panel lists it. */
+  const openAnywhere = (sourceId, sessionId) => shownAnywhere(sourceId, sessionId) || hostAlive(sourceId, sessionId);
   const stewardsOf = (a, b) => {
     const q = stewardQuery(a, b);
     const out = q ? joinedStewards(q) : [];
     return Object.freeze(out.map((s) => Object.freeze({
-      sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId), lead: s.lead,
+      sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: openAnywhere(s.sourceId, s.sessionId), lead: s.lead,
     })));
   };
   /* Asks the sources with 'stewardManaged' about the supervisor in registration order and returns the first answer,
@@ -333,14 +358,14 @@ function start(context, log, opts = {}) {
       if (got) {
         const keys = require('./supervisors/keys');
         const withOpen = (list) => (list || []).map((s) => ({ p: keys.parse(s.key), title: String(s.title || '') })).filter((x) => x.p)
-          .map((x) => ({ sourceId: x.p.sourceId, sessionId: x.p.sessionId, title: x.title, open: shownAnywhere(x.p.sourceId, x.p.sessionId) }));
+          .map((x) => ({ sourceId: x.p.sourceId, sessionId: x.p.sessionId, title: x.title, open: openAnywhere(x.p.sourceId, x.p.sessionId) }));
         return { leads: withOpen(got.leads), observes: withOpen(got.observes) };
       }
     }
     for (const entry of registry.list()) {
       const got = sources.managedBy(entry.source, q.sourceId, q.sessionId);
       if (!got) continue;
-      const withOpen = (list) => list.map((s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId) }));
+      const withOpen = (list) => list.map((s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: openAnywhere(s.sourceId, s.sessionId) }));
       return { leads: withOpen(got.leads), observes: withOpen(got.observes) };
     }
     return null;
@@ -351,6 +376,9 @@ function start(context, log, opts = {}) {
   host.stewardsOf = stewardsOf;
   host.managedBy = managedBy;
   host.shownAnywhere = shownAnywhere;
+  host.openAnywhere = openAnywhere;
+  host.hostAlive = hostAlive;
+  host.hostAliveList = () => inHost.list();
   host.onStewards = (fn) => stewardChanges.event(fn);
   /* For src/supervisors/window.js: its table changed. */
   host.stewardsMoved = () => stewardsMoved();

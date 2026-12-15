@@ -99,6 +99,8 @@ function createReplyFiles(deps) {
 
   return {
     fileOf,
+    /* Writes `body` (createReplyState body()) as conversation `id`'s file now. */
+    write,
     /* Replays `history`, then rewrites the file at the end of each turn of `conversation`; call the returned function
        to stop. */
     track(id, conversation, history) {

@@ -85,6 +85,8 @@ function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current
     async open(sessionId, part, row) {
       if (closed || typeof sessionId !== 'string' || !sessionId || !usesCore()) return false;
       if (part === 'answer') await run('agentTower.answerQuestionOf', { sourceId: srcOf(sessionId), sessionId });
+      /* The Supervisor panel follows the conversation in front, which this one is: it opens at its list. */
+      else if (part === 'managed') await run('agentTower.supervisor.focus');
       else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId, row });
       else await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId });
       return true;
