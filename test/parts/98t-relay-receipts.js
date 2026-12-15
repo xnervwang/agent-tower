@@ -96,6 +96,21 @@ module.exports = async ({ eq, root, wait }) => {
     eq(outcomeOf(await r.result), { outcome: 'uncertain', reason: 'its tab was closed' }, "which deliver() answers as 'uncertain'");
   }
   {
+    const c = scripted('claude');
+    const r = hand(c);
+    r.cancel('the window closed', { unsure: true });
+    c.end(null);
+    eq(await r.result, { taken: false, unsure: true, reason: 'the window closed' },
+      'nor when its send() then ends with nothing, as it does when the window closes its connection after the message went to the host');
+  }
+  {
+    const c = scripted('claude');
+    const r = hand(c);
+    r.cancel('the window closed', { unsure: true });
+    c.end({ type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error: { kind: 'exited', message: 'Claude Code exited on SIGKILL.' } });
+    eq(await r.result, { taken: false, reason: 'the window closed' }, 'while one that ends in an error then was not taken');
+  }
+  {
     const c = scripted('claude', { queued: () => [{ messageId: 'q1', text: 'other' }, { messageId: 'q2', text: 'From the lead: go on.' }] });
     const r = hand(c);
     c.fire({ type: 'queue', messageIds: ['q1', 'q2'] });

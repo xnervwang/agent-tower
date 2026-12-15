@@ -47,7 +47,9 @@
  * engine shows the message itself then; and for one `written`, any turnEnd of an error or a stop in that pass); a
  * userMessageWithdrawn of that message's messageId; a Claude Code
  * conversation let go of before it gave the userMessage, and an OpenCode one let go of with nothing else known (cancel). Neither (`unsure`, the answer 'uncertain'): another conversation let go of
- * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`).
+ * with nothing known by closeMs after, or a window's view of a conversation the conversation host runs (`unsure`),
+ * unless its send() then ends in an error: one that ends with nothing then ended so as the window closed its connection,
+ * which says nothing of whether the host had the message.
  *
  * The text is compared without its white space, as Claude Code's engine matches a replayed message. A synthetic
  * userMessage (a line a plugin added) is not the message. Its timers keep the process up until it answers: none runs
@@ -166,14 +168,16 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (log) { try { log(`sending failed: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } }
     return { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'failed', message: String((e && e.message) || e) } };
   });
-  /* Set by cancel(): why the conversation was let go. */
+  /* Set by cancel(): why the conversation was let go, and whether it goes on where this one does not see it. */
   let letGo = null;
+  let elsewhere = false;
   end.then((ev) => {
     ended = ev;
     over = true;
     if (decided || soon) return;
     if (ev === undefined) { taken('sent'); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
+    else if (ev === null && letGo !== null && elsewhere) decide({ taken: false, unsure: true, reason: letGo });
     else notTaken(letGo !== null ? letGo : reasonOf(ev));
   });
 
@@ -206,6 +210,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     cancel(reason, { unsure = false, stopping = false, now = false } = {}) {
       if (decided || closeTimer) return;
       letGo = String(reason || 'the conversation was let go before it started on the message');
+      elsewhere = unsure;
       try { off(); } catch (_) { /* gone */ }
       off = () => {};
       if (soon) return;
