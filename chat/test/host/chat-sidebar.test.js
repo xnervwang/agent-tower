@@ -196,7 +196,7 @@ test('Restricted Mode: the sidebar view shows the trust page until the real view
   assert.deepStrictEqual(Object.keys(c.state.views).sort(), [...sidebarMod.VIEWS].sort());
   const view = c.view();
   c.state.views['agentTower.chat.sidebar'].provider.resolveWebviewView(view);
-  assert.match(view.webview.html, /does nothing in Restricted Mode/);
+  assert.match(view.webview.html, /chat pages and their commands do nothing in Restricted Mode/);
   assert.strictEqual(gate.waitingViews(), 1);
   view.fromPage({ type: 'manageTrust' });
   assert.ok(c.state.commands.some((x) => x[0] === 'workbench.trust.manage'));
