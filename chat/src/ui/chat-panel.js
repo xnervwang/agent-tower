@@ -2866,9 +2866,10 @@ ${hl}<script src="${media('kit.js')}"></script>
     }
   }
 
-  /* The information box's rows with the conversation's title first, as Codex Plus's box has it, unless they name it. */
+  /* The information box's rows; a Codex conversation's with its title first, as Codex Plus's box has it, unless they
+     name it. Claude Code Plus's box starts with the session, so the other conversations' rows go as they are. */
   titled(rows) {
-    if (rows.some((r) => r.label === 'Title')) return rows;
+    if (!this.conversation || this.conversation.engine !== 'codex' || rows.some((r) => r.label === 'Title')) return rows;
     let title = '';
     try { title = String(vm.head(this.state).title || (this.conversation && this.conversation.title) || '').trim(); } catch (_) { title = ''; }
     return title ? [{ label: 'Title', value: title }, ...rows] : rows;
