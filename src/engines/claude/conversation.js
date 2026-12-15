@@ -10,8 +10,10 @@
  *
  * The process starts with the first message, or with start(); a new conversation gets its session id here
  * (--session-id), so it has one before the program answers, and an existing one is resumed (--resume). The process
- * ends with dispose(), or when it fails; the next message starts it again on the same session. dispose() closes its
- * input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not killed meanwhile.
+ * ends with dispose(), when it fails, or once no window has shown the conversation for IDLE_STOP_MS while it had
+ * nothing to do (setShown(), from the conversation host); the next message starts it again on the same session.
+ * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
+ * killed meanwhile.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -32,13 +34,28 @@
  * yet, `held`, and again, with the same messageId and no `held`, once the program takes it up: at its command_lifecycle
  * `started` or its replay, whichever comes first, together with every message written before it that still waited, in
  * the order written, and at the time the replay gives when the replay comes first (takeUp()); the program's word that
- * it completed or refused one it had not started takes it up too. A message that does not reach the model is withdrawn
- * instead (userMessageWithdrawn, withdraw()): `takenBack` when the program cancels it (takeBack(), or its own
- * command_lifecycle `cancelled`), `discarded` when the program drops it (after an interrupt), `unsent` when it was never
- * written (the program could not start, or the conversation was let go first) or the conversation was let go before the
- * program took it. An interrupt or the program's exit gives nothing for the messages that wait: the program runs them
- * next, and a message the program had not taken when it exited is written again to the next process, unless the
- * conversation was let go (dispose()).
+ * it completed or refused one it had not started takes it up too. A message that begins a turn is the program's only
+ * once it takes it up so, too, or a model request names it, or, from a program whose init does not name the lifecycle,
+ * once it replies in the main thread: until then it is in the turn begun for it, given and not taken. A message that does not reach the model is withdrawn instead (userMessageWithdrawn, withdraw()): `takenBack`
+ * when the program cancels it (takeBack(), or its own command_lifecycle `cancelled`), `discarded` when the program drops
+ * it (after an interrupt), `unsent` when it was never written (the program could not start, or the conversation was let
+ * go first) or the conversation was let go before the program took it. An interrupt or the program's exit gives nothing
+ * for the messages that wait: the program runs them next, and a message the program had not taken when it exited is
+ * written again to the next process, under its uuid, unless the conversation was let go (dispose()). A turn begun for a
+ * message the program exited before taking does not end: the next process runs the message in it. That is done once,
+ * so that a program that exits on each start does not start again and again: a turn whose message two processes in a
+ * row exited without taking ends as the program's exit. A message sent while the program's output has ended and it has
+ * not exited yet waits for its exit, for EXIT_WAIT_MS at most, and goes to the next process.
+ *
+ * leaveRunning() is the conversation host's hand-over (the engine's suspend()): a program that runs a turn, or that has
+ * messages it was sent and has not started on, finishes them without the conversation, which tells nothing more of it:
+ * its input is closed, as dispose() closes it, and a program in a runner (src/agent-host/runners.js) is kept there with
+ * the checkpoint { engine, sessionId, finishing: true } and its runner let go of, for the host that comes next to take
+ * on (the engine's adopt()). Claude Code runs the messages that waited before it exits, so none of them is withdrawn;
+ * the send() of each message the program has resolves then with nothing, the turn that takes it ending where no one
+ * hears. A program with nothing to finish is stopped. unsent() lists the messages never written to the program, oldest
+ * first, as send() was given them: [{ text, extra, running }], `running` on the one its turn was begun for; once the
+ * conversation was left so they stay unwritten, their send() unresolved, for whoever sends them again.
  *
  * The file open in the editor, or the lines selected in it, that a message takes by itself (a
  * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
@@ -181,6 +198,10 @@ const SETTINGS_WAIT_MS = 5000;
 const ANNOUNCE_WAIT_MS = 10000;
 const STOP_WAIT_MS = 10000;
 const EXIT_WAIT_MS = 3000;
+/* How long the program of a conversation no window shows, with nothing to do, goes on before it is stopped (setShown). */
+const IDLE_STOP_MS = 5 * 60 * 1000;
+/* What the log says stopped a program as its conversation was let go, when dispose() is given no reason. */
+const CLOSED = 'the conversation was closed';
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
@@ -537,13 +558,18 @@ function contextOf(u) {
  *   spawn            optional: starts the program as child_process.spawn does; else ctx.spawn, which the conversation
  *                    host gives so that a runner of its own holds the program's input and output, else
  *                    child_process.spawn
+ *   onProcess()      optional: hears that the program started or exited, which changes whether running() is true
  *   now              for checks
  *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
+ *   idleStopMs       for checks: how long the program of a conversation no window shows, with nothing to do, goes on
+ *                    before it is stopped (setShown), else IDLE_STOP_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
+  const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
+  const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
   const envOf = (name) => ({ ...env, ...(pick(channelsOf(), name).env || {}) });
@@ -710,20 +736,27 @@ function createConversation(opts) {
   };
   /* The order messages are written in; a message waits only for the one before it to be written. */
   let queue = Promise.resolve();
-  /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent, opener, begun }, `waiters` resolving with its
-     turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
-     started on a message of it (ownResult()). */
+  /* The turn in progress: { turnId, waiters, aborting, stopTimer, sent, opener, begun, again }, `waiters` resolving with
+     its turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
+     started on a message of it (ownResult()); `again` is its message while that goes to the next process (resume()). */
   let current = null;
   /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged). */
   let ranLaunch = '';
   let relaunch = false;
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
-     { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn }, `text` the words as a page shows them
-     (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its held one was. */
+     { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn, turn, lost, sent }, `text` the words as a
+     page shows them (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its
+     held one was, `turn` the turn it is in (the one begun for it, before the program takes it), `lost` how many
+     processes exited without taking it, `sent` what send() was given ({ text, extra }). */
   const inbox = new Map();
   /* The messages sent and not written to the program yet: let go with the conversation, they are withdrawn. */
   const unwritten = new Set();
   let disposed = false;
+  /* Set once leaveRunning() left the program to finish without the conversation: nothing is written or withdrawn from
+     then on. */
+  let suspended = false;
+  /* What the log says stopped the program as the conversation was let go (dispose()). */
+  let closedWhy = CLOSED;
   /* While a `claude --bg` session the conversation started has not ended, its records are read again every JOB_CHECK_MS. */
   let jobTimer = null;
   const checkJobs = () => {
@@ -748,6 +781,7 @@ function createConversation(opts) {
     const changed = conv.status !== status || conv.waitingKind !== kind || conv.waitingTool !== tool || conv.waitingInput !== input;
     conv.status = status; conv.waitingKind = kind; conv.waitingTool = tool; conv.waitingInput = input;
     if (changed) { try { onChange(); } catch (_) { /* heard */ } }
+    reviewIdle();
   };
   /* After a prompt was answered: the one still waiting, last asked, else another wait (otherWaits), else the turn at
      work. */
@@ -816,6 +850,7 @@ function createConversation(opts) {
       if (said) afterEffortCommand(said.effortCommand);
     }
     if (ev.type === 'turnEnd' && !replaying) replyEffort(ev);
+    if (ev.type === 'pending') pendingList = Array.isArray(ev.items) ? ev.items : [];
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
@@ -858,6 +893,7 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd') { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
     if (ev.type === 'turnEnd' && relaunch && !current) { relaunch = false; conv.stop(RELAUNCH); }
+    reviewIdle();
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
@@ -928,9 +964,11 @@ function createConversation(opts) {
     return ev;
   };
   /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
-     without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). */
+     without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). Once the
+     conversation was left running (leaveRunning()) nothing is withdrawn: what it did not write goes to whoever sends it
+     again (unsent()). */
   const withdraw = (e, reason, finish = true) => {
-    if (!e || e.withdrawn) return;
+    if (!e || e.withdrawn || suspended) return;
     e.withdrawn = true;
     heldNow.delete(e.uuid);
     unwritten.delete(e);
@@ -1032,10 +1070,12 @@ function createConversation(opts) {
     if (EFFORTS.includes(said)) ev.effort = said;
   };
 
-  /* A message the program has taken belongs to the turn in progress, or to one begun for it. */
+  /* A message the program has taken belongs to the turn in progress, or to one begun for it; the one a turn was begun
+     for is in that turn already. */
   const take = (e) => {
     if (e.taken) return;
     e.taken = true;
+    if (e.turn && e.turn === current) return;
     if (!current) openTurn(e);
     e.turn = current;
     current.waiters.push(e.finish);
@@ -1061,7 +1101,7 @@ function createConversation(opts) {
 
   /*
    * The message a replay is of: the one it names by its uuid, or, for a replay without a known uuid, the one its text
-   * ends with, the text being what was sent of the messages not shown yet, the first of them or several together; null
+   * ends with, the text being what was sent of the messages not taken yet, the first of them or several together; null
    * when the replay is not of a message sent here.
    */
   const flat = (t) => String(t || '').replace(/\s+/g, '');
@@ -1071,7 +1111,7 @@ function createConversation(opts) {
     const want = flat(userText(msg.message && msg.message.content));
     let got = '';
     for (const e of inbox.values()) {
-      if (e.shown) continue;
+      if (e.taken) continue;
       got += flat(userText(e.blocks));
       if (got === want) return e;
       if (!want.startsWith(got)) break;
@@ -1081,21 +1121,21 @@ function createConversation(opts) {
   /*
    * The program takes message `hit` up (at `at`, the time it says, else now): it and every message written before it
    * that it had not taken are in the turn from then on, each given its userMessage, not held, in the order written,
-   * then the queue without them. A message it says it completed or refused without starting on it (`joins`) joins the
-   * turn in progress, or none: no turn is begun for it.
+   * then the queue without them; the one a turn was begun for was given as it was written. A message it says it
+   * completed or refused without starting on it (`joins`) joins the turn in progress, or none: no turn is begun for it.
    */
   const takeUp = (hit, at, { joins = false } = {}) => {
     const up = [];
     for (const e of inbox.values()) {
-      if (!e.shown && !e.withdrawn) up.push(e);
+      if (!e.taken && !e.withdrawn) up.push(e);
       if (e === hit) break;
     }
     if (!up.length) return;
     for (const e of up) {
-      if (joins && !current) { e.taken = true; inbox.delete(e.uuid); emit(shownMessage(e, at)); e.finish(null); continue; }
+      if (joins && !current) { e.taken = true; inbox.delete(e.uuid); if (!e.shown) emit(shownMessage(e, at)); e.finish(null); continue; }
       take(e);
       begun(e);
-      emit(shownMessage(e, at));
+      if (!e.shown) emit(shownMessage(e, at));
     }
     let changed = false;
     for (const e of up) if (queuedIds.delete(e.uuid)) changed = true;
@@ -1132,18 +1172,25 @@ function createConversation(opts) {
     /* The next process says again what it applies, maybe on another channel, and what it runs on in place of that. */
     applied = { ...applied, model: '', effort: '', ultracode: false, ultracodeAvailable: false };
     ranOn = '';
-    failTurn(message);
+    /* The messages written to it that it did not take; the one the turn in progress was begun for, among them, goes on
+       in that turn in the next process, the first time a process exits without taking it. */
+    const untaken = [...inbox.values()].filter((e) => !e.taken && !e.withdrawn);
+    for (const e of untaken) e.lost = (e.lost || 0) + 1;
+    const c = current;
+    const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
+    if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message);
     for (const ev of mapper.processEnded()) emit(ev);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
       handedOver = false;
       if (typeof opts.onWorkStopped === 'function') { try { opts.onWorkStopped(id, mapper.stoppedWork(), pid); } catch (_) { /* the engine's own */ } }
     }
+    /* The turn's own message is gone from the inbox once its turn ended above. */
     const left = [...inbox.values()].filter((e) => !e.taken && !e.withdrawn);
     if (disposed) for (const e of left) withdraw(e, 'unsent');
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
-    if (!disposed) for (const e of left) deliver(e);
+    if (!disposed && !suspended) for (const e of left) deliver(e);
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -1228,6 +1275,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    toldProcess();
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
@@ -1239,7 +1287,7 @@ function createConversation(opts) {
       child.onError((e) => {
         if (failed) return;
         failed = true;
-        if (proc === child) { proc = null; if (proto) proto.close(); proto = null; }
+        if (proc === child) { proc = null; if (proto) proto.close(); proto = null; toldProcess(); }
         reject(Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }));
       });
       child.onExit((code, signal) => {
@@ -1247,7 +1295,8 @@ function createConversation(opts) {
         const by = stopReasons.get(child);
         say(`claude (pid ${child.pid}) exited ${code !== null && code !== undefined ? `with code ${code}` : `on ${signal}`}${by ? `, stopped by the engine: ${by}` : ', not stopped by the engine'}`);
         if (opts.processes && Number.isInteger(child.pid)) opts.processes.ended(child.pid);
-        if (proc === child) onExit(code, signal);
+        if (proc === child) { onExit(code, signal); toldProcess(); }
+        reviewIdle();
       });
       child.onErrorOutput((d) => { stderr = (stderr + d).slice(-STDERR_KEPT); logErrorOutput(child, d); });
       proto = createProtocol({
@@ -1268,11 +1317,14 @@ function createConversation(opts) {
           /* The program says when it starts on a message it was sent; that one is in the turn from then on. */
           if (msg.type === 'command_lifecycle') {
             const e = inbox.get(String(msg.command_uuid || ''));
-            if (e && msg.state === 'queued' && !e.taken && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
+            /* The message a turn was begun for is that turn's, not one that waits: the program says it queued it before
+               it starts on it, and the turn's end says what became of it. */
+            const waits = !!e && !e.taken && !e.turn;
+            if (waits && msg.state === 'queued' && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
             /* A message taken back (takeBack, or the program's own word) or dropped after an interrupt is not run: it is
                withdrawn, and its send() resolves with nothing. */
-            if (e && !e.taken && msg.state === 'cancelled') withdraw(e, 'takenBack');
-            else if (e && !e.taken && msg.state === 'discarded') withdraw(e, 'discarded');
+            if (waits && msg.state === 'cancelled') withdraw(e, 'takenBack');
+            else if (waits && msg.state === 'discarded') withdraw(e, 'discarded');
             else if (e && msg.state === 'started') { begun(e); takeUp(e, now()); }
             else if (e && !e.taken && (msg.state === 'completed' || msg.state === 'refused')) takeUp(e, now(), { joins: true });
             if (e && msg.state !== 'queued') unqueue(e.uuid);
@@ -1280,9 +1332,21 @@ function createConversation(opts) {
             for (const ev of mapper.feed(msg)) emit(ev);
             return;
           }
-          /* The model request the program makes names the messages it is for. */
+          /* The model request the program makes names the messages it is for: it has started on them, the one the turn
+             was begun for among them. */
           if (msg.type === 'system' && msg.subtype === 'status' && Array.isArray(msg.user_message_uuids)) {
-            for (const u of msg.user_message_uuids) begun(inbox.get(String(u)));
+            for (const u of msg.user_message_uuids) {
+              const e = inbox.get(String(u));
+              begun(e);
+              if (e && e.turn && e.turn === current && !e.taken) take(e);
+            }
+          }
+          /* A program whose init does not name the lifecycle says neither when it starts on a message nor, maybe, its
+             replay: what it replies in the main thread answers the message the turn was begun for, which it took then.
+             One that names it says so (started), and may reply first to something of its own (ownResult()). */
+          if (current && !queueKnown && (msg.type === 'assistant' || msg.type === 'stream_event') && !msg.parent_tool_use_id) {
+            const own = [...inbox.values()].find((e) => e.turn === current && !e.taken);
+            if (own) take(own);
           }
           const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
           const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
@@ -1384,6 +1448,38 @@ function createConversation(opts) {
   let ending = null;
   /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
   let finishing = null;
+
+  /*
+   * A conversation no window shows (setShown(false), which the conversation host calls on each change of its state)
+   * stops its program once it has had nothing to do for idleStopMs: no turn runs or waits to start, no message waits to
+   * be written or taken up, no prompt, question or dialog waits for the user, no side question is asked, and the
+   * program's latest `pending` list is empty (no command, monitor or subagent left running, no `claude --bg` session it
+   * follows, no timer, loop or wake-up). Each of those coming back, and a window that shows it, stops the count; the
+   * conversation stays as it is, and the next message resumes it in a program started anew. One never told is taken as
+   * shown, as in a window, where it is never stopped so.
+   */
+  let shown = true;
+  let idleTimer = null;
+  /* The items of the latest `pending` event, and how many side questions are being asked. */
+  let pendingList = [];
+  let sideAsks = 0;
+  const idleNow = () => !shown && !disposed && !!proc && proc !== ending && !starting && !current && conv.status === 'idle'
+    && !inbox.size && !unwritten.size && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !pendingList.length && !sideAsks;
+  const idleWords = () => `no window showed it for ${idleStopMs >= 60000 ? `${Math.round(idleStopMs / 60000)} min` : `${Math.round(idleStopMs / 1000)} s`} and it had nothing to do`;
+  /* Starts the count when the conversation has become idle with no window, and stops it once it is not. */
+  const reviewIdle = () => {
+    const idle = idleNow();
+    if (idle && !idleTimer) {
+      idleTimer = setTimeout(() => { idleTimer = null; if (idleNow()) conv.stop(idleWords()); }, idleStopMs);
+      if (idleTimer.unref) idleTimer.unref();
+    } else if (!idle && idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  };
+  /* Whether a window shows the conversation now, as the conversation host tells it. */
+  conv.setShown = (on) => { shown = !!on; reviewIdle(); };
+
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
     if (!starting) {
@@ -1391,7 +1487,8 @@ function createConversation(opts) {
         const old = proc;
         if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
         return begin();
-      })().finally(() => { starting = null; });
+      })().finally(() => { starting = null; reviewIdle(); });
+      reviewIdle();
     }
     return starting;
   };
@@ -1400,19 +1497,76 @@ function createConversation(opts) {
   /* An event of the engine's own parts (extras.js), sent as the conversation's. */
   conv.emitOwn = (ev) => emit(ev);
 
+  /* What a turn whose program could not start ends with: what the program said, when that names a cause such as
+     signing in, else notStarted, since no model was asked anything. */
+  const notStartedOf = (err) => {
+    const said = errorOf({ result: err.message });
+    return err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : said.kind === 'unavailable' ? { kind: 'notStarted', message: err.message } : said;
+  };
+
+  /*
+   * Writes message `e`, the one the turn in progress was begun for, to the next process: the one it was written to
+   * exited before taking it. The turn goes on, neither begun nor given the message again. A program that cannot start
+   * ends the turn as a first start does, the message staying above what went wrong; a turn stopped meanwhile (abort())
+   * or let go of (dispose()) ends as stopped. In each, the message is not written.
+   */
+  const resume = async (e) => {
+    const c = current;
+    try {
+      try { await conv.start(); } catch (err) {
+        if (suspended || current !== c) return;
+        unwritten.delete(e);
+        mapper.startTurn('');
+        emit({ type: 'turnEnd', turnId: c.turnId, reason: 'error', at: now(), error: notStartedOf(err) });
+        return;
+      }
+      if (suspended || current !== c) return;
+      if (e.withdrawn || c.aborting) {
+        unwritten.delete(e);
+        clearTimeout(c.stopTimer);
+        mapper.startTurn('');
+        emit({ type: 'turnEnd', turnId: c.turnId, reason: 'aborted', at: now() });
+        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop('the conversation was closed');
+        return;
+      }
+      inbox.set(e.uuid, e);
+      c.sent = true;
+      if (!proto || proto.closed || !write(e)) { withdraw(e, 'unsent', false); failTurn('Claude Code is not running.'); return; }
+      unwritten.delete(e);
+      askTitle(e);
+    } finally {
+      c.again = null;
+    }
+  };
+
   /*
    * Writes a message: into the turn in progress, or while the program has messages it has not taken yet, at once (they
    * begin the program's next turn); else it begins a turn here, starting the program first if it does not run.
    */
   const deliver = (e) => {
     unwritten.add(e);
+    const enqueue = () => { queue = queue.then(run, run).then(() => {}, () => {}); };
+    reviewIdle();
     const run = async () => {
-      /* A message withdrawn before its turn to be written (dispose()) is not written. */
-      if (e.withdrawn) return;
-      /* A program whose input was closed finishes the turn it is in and exits; the message goes to the next one. */
+      /* A message withdrawn before its turn to be written (dispose()) is not written, nor is any once the conversation
+         was left running (leaveRunning()). */
+      if (e.withdrawn || suspended) return;
+      /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is going:
+         the message goes to the next one. One whose output ended is waited for EXIT_WAIT_MS at most. */
       const old = proc;
       if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
-      if (e.withdrawn) return;
+      else if (old && proto && proto.closed) {
+        await new Promise((resolve) => {
+          const t = setTimeout(resolve, EXIT_WAIT_MS);
+          if (t.unref) t.unref();
+          old.onExit(() => { clearTimeout(t); resolve(); });
+        });
+      }
+      if (e.withdrawn || suspended) return;
+      /* The message of the turn in progress, which the program exited before taking, goes to the next process in that
+         turn; one sent before that exit and not written yet follows it. */
+      if (current && current.again === e) { await resume(e); return; }
+      if (current && current.again) { enqueue(); return; }
       if (proto && !proto.closed && proc !== ending && (current ? current.sent : [...inbox.values()].some((x) => !x.taken))) {
         inbox.set(e.uuid, e);
         /* Given held once, as it is first written: before the write, since what the program says of it can come at once.
@@ -1442,15 +1596,13 @@ function createConversation(opts) {
         if (timer.unref) timer.unref();
       }
       try { await conv.start(); } catch (err) {
+        if (suspended) return;
         if (c.announce) c.announce();
         /* The message never reached the program: withdrawn as unsent; its send() resolves with the turn's end. */
         withdraw(e, 'unsent', false);
         mapper.startTurn('');
-        /* The program could not start, or quit before it was ready: what it said, when that names a cause such as
-           signing in, else notStarted, since no model was asked anything. */
-        const said = errorOf({ result: err.message });
-        const error = err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : said.kind === 'unavailable' ? { kind: 'notStarted', message: err.message } : said;
-        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error });
+        /* The program could not start, or quit before it was ready. */
+        emit({ type: 'turnEnd', turnId, reason: 'error', at: now(), error: notStartedOf(err) });
         return;
       }
       /* Let go while the program started (dispose()): the turn begun for the message ends, shown or not, and a program
@@ -1460,13 +1612,14 @@ function createConversation(opts) {
           mapper.startTurn('');
           if (c.announce) { c.announce = null; clearTimeout(timer); current = null; } else emit({ type: 'turnEnd', turnId, reason: 'aborted', at: now() });
         }
-        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop('the conversation was closed');
+        if (disposed && proc && proc !== ending && !turnGoesOn()) conv.stop(closedWhy);
         return;
       }
+      if (suspended) return;
       if (c.announce) c.announce();
       /* The turn begun for it ended while the program started (abort()): it is not written. */
       if (current !== c) { withdraw(e, 'unsent'); return; }
-      e.taken = true;
+      /* In the turn from now on; the program's, once it says it started on it or replays it (takeUp()). */
       e.turn = c;
       inbox.set(e.uuid, e);
       c.sent = true;
@@ -1478,7 +1631,7 @@ function createConversation(opts) {
       unwritten.delete(e);
       askTitle(e);
     };
-    queue = queue.then(run, run).then(() => {}, () => {});
+    enqueue();
   };
 
   /*
@@ -1511,7 +1664,7 @@ function createConversation(opts) {
     const { extra: ex, ide } = withIde(text, extra);
     const { blocks, attachments, shown } = contentOf(text, ex, { cwd });
     if (/^\s*\/model\s+\S+\s*$/.test(String(text || '')) && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) modelCommand = true;
-    const e = { uuid: crypto.randomUUID(), blocks, text: shown, attachments, finish, taken: false, shown: false };
+    const e = { uuid: crypto.randomUUID(), blocks, text: shown, attachments, finish, taken: false, shown: false, sent: { text, extra } };
     /* `/effort <words>`: the turn that takes it reads back the effort it leaves (afterEffortCommand()). */
     const effortTyped = /^\s*\/effort\s+(\S[^\n]*?)\s*$/.exec(String(text || ''));
     if (effortTyped && !((ex.images && ex.images.length) || (ex.files && ex.files.length))) e.effortCommand = effortTyped[1];
@@ -2133,6 +2286,7 @@ function createConversation(opts) {
     const child = proc;
     if (!child) return;
     ending = child;
+    reviewIdle();
     stopReasons.set(child, String(reason));
     if (!kill) {
       finishing = child;
@@ -2177,22 +2331,63 @@ function createConversation(opts) {
    * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
    * to be gone (VS Code gives its extensions up to 5 s to deactivate). A window that opens the conversation meanwhile
    * waits for the process (begin). The engine disposes the conversation again as the window goes; that leaves it so.
-   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped.
+   * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped. `o.why`, when given, is
+   * what the log says stopped the process (the conversation host's reason for letting the conversation go); else that
+   * the conversation was closed, unless an earlier dispose() said why. A process already stopping (its input closed)
+   * is not stopped again, as when the engine disposes its conversations after the host let them go.
    */
-  conv.dispose = () => {
+  conv.dispose = (o) => {
+    const why = o && typeof o.why === 'string' && o.why.trim() ? o.why.trim() : '';
+    closedWhy = why || (disposed ? closedWhy : CLOSED);
     disposed = true;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     /* A message not written to the program yet is not written: withdrawn while the conversation still has listeners. */
     for (const e of [...unwritten]) withdraw(e, 'unsent');
     relaunch = false;
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
-    if (proc && proc !== finishing) {
-      if (turnGoesOn()) endInput('the conversation was closed', false);
-      else conv.stop('the conversation was closed');
+    if (proc && proc !== finishing && proc !== ending) {
+      if (turnGoesOn()) endInput(closedWhy, false);
+      else conv.stop(closedWhy);
     }
     listeners.clear();
   };
-  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. */
-  conv.reuse = () => { disposed = false; };
+  /* A tab opens the conversation again after one let it go: messages left when its process exits are sent again. Until
+     the conversation host says otherwise, a window shows it. */
+  conv.reuse = () => { disposed = false; shown = true; };
+  /* The messages sent and never written to the program, oldest first, as send() was given them; `running` marks the one
+     the turn in progress was begun for. A notice of the engine's own is not one. */
+  conv.unsent = () => [...unwritten].filter((e) => !e.withdrawn && !e.notice && e.sent).map((e) => ({
+    text: e.sent.text, ...(e.sent.extra !== undefined ? { extra: e.sent.extra } : {}),
+    ...(current && !current.sent && current.turnId === turnOf(e) ? { running: true } : {}),
+  }));
+  /*
+   * The conversation host hands over (the engine's suspend()): a program that runs a turn, or has messages it was sent
+   * and has not started on, finishes them without this conversation, which tells nothing more of it; a program with
+   * nothing to finish is stopped. One in a runner is kept there with a checkpoint (link.js leave()) and its runner let go
+   * of, for the next host to take on, and the send() of each message it has resolves with nothing. What was never written
+   * stays unwritten (unsent()). Resolves whether a program was kept.
+   */
+  conv.leaveRunning = async () => {
+    suspended = true;
+    relaunch = false;
+    if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+    const child = proc;
+    if (!child) return false;
+    const goesOn = child === finishing || turnGoesOn();
+    if (!goesOn) { conv.stop('the conversation host handed over'); return false; }
+    stopReasons.set(child, 'the conversation host handed over');
+    const left = typeof child.leave === 'function' ? await child.leave({ engine: conv.engine, sessionId: id, finishing: true }) : false;
+    if (!left) { if (child !== finishing) endInput('the conversation host handed over', false); return false; }
+    say(`claude (pid ${child.pid}): left to the next conversation host, its input closed: it finishes what it runs, then exits`);
+    /* Its exit, which a runner let go of does not report here, is the next host's. */
+    if (proc === child) { proc = null; ending = null; finishing = null; if (proto) proto.close(); proto = null; }
+    /* The send() of each message the program has resolves now, with nothing: the turns that take them end where no one
+       here hears, and a window that sent one is answered before its host goes, so that it does not send it again to
+       the next one. */
+    for (const e of [...inbox.values()]) if (!e.withdrawn) e.finish(null);
+    if (current) for (const done of current.waiters.splice(0)) done(null);
+    return true;
+  };
   /* The program's answer to initialize (models, account, version), or null before it. */
   conv.programInfo = () => info;
   /* The engine knows more of its models' windows (opts.windowOf): while no turn has begun since, the newest replayed
@@ -2258,6 +2453,7 @@ function createConversation(opts) {
     const history = (o && Array.isArray(o.history) ? o.history : [])
       .filter((h) => h && typeof h.question === 'string' && typeof h.response === 'string')
       .map((h) => ({ question: h.question, response: h.response, ...(typeof h.fallbackNotice === 'string' && h.fallbackNotice ? { fallback_notice: h.fallbackNotice } : {}) }));
+    sideAsks += 1;
     try {
       if (!proto || proto.closed || proc === ending || starting) {
         const started = conv.start();
@@ -2280,6 +2476,8 @@ function createConversation(opts) {
       clearTimeout(timer);
       if (outer) outer.removeEventListener('abort', onOuter);
       if (sideAsking === ctl) sideAsking = null;
+      sideAsks -= 1;
+      reviewIdle();
     }
   };
 
@@ -2407,4 +2605,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };
+module.exports = { createConversation, contentOf, questionForm, contextOf, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, PLAN_KEEP };

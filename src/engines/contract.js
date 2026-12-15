@@ -59,7 +59,12 @@
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool, input? }, lastUserAt, lastReplyAt }, times in epoch milliseconds (`input`,
  *                              from Claude Code, what the call waited on is about: its command, file, address or pattern), plus
- *                              `channel`, the channel the conversation last ran on, if the engine knows, and
+ *                              `channel`, the channel the conversation last ran on, if the engine knows, `live: true`
+ *                              while the engine runs a program of the conversation's own now, whether a window shows the
+ *                              conversation or not (absent once that program has stopped: Claude Code's gives it, from
+ *                              its conversation's running(); an engine whose program keeps the conversation loaded, as
+ *                              Codex's app-server keeps a thread and OpenCode's server a session, can give it the same
+ *                              way), and
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
  *                              Code window (Claude Code's only for one another window of this extension drives, Codex's
@@ -480,7 +485,10 @@
  *   idleConversationMs); otherwise it stays open until the user stops the host. Closing stops the conversation's
  *   program, and the host looks at nothing but that list, so the list has to name everything the conversation left
  *   running that ends with the program. Closing is dispose() with no turn running; session(id) later opens it again
- *   from the engine's own record, maybe hours later, and history() gives what that record holds.
+ *   from the engine's own record, maybe hours later, and history() gives what that record holds. dispose() may be
+ *   given { why }, the host's reason for letting the conversation go, which an engine logs as what stopped its program
+ *   (Claude Code's does); one given nothing says the conversation was closed. A conversation that keeps an idle
+ *   program for no window can stop it before the host closes it, staying open (setShown below).
  *
  *   Whenever the host closes a conversation it calls dispose({ why }), `why` a few words for the engine's log: "nothing
  *   pending and not shown for 30 min" (the idle close above), "the conversation was deleted", "the conversation host
@@ -506,7 +514,12 @@
  *                                first event before the output is read on, and the host drops what it had logged of it
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
- *   records.
+ *   records. Claude Code's engine has both and keeps only the programs that have something to finish: one that runs a
+ *   turn, or has messages it was sent and has not started on, gets its input closed and finishes them, the send() of
+ *   each such message resolving with null as it is let go of, while the others stop. Its adopt() takes those programs
+ *   on and lets them run to their end, reading none of their output, and gives back no conversation: each opens again
+ *   from its transcript, a message sent to it waits until that program has exited, and the turns the program added
+ *   show once it has.
  *
  *   Beyond the calls the window's proxies make for every engine, an engine may list remoteCalls (names of its own
  *   async methods a window may call: each goes to the host and its answer comes back) and remoteEvents (names of its
@@ -1065,9 +1078,12 @@
  *                    the conversation's Goal as last known (null before the first read, or without one), readGoal() is
  *                    a Promise of it read anew, onGoal(fn) calls fn(goal) each time it changes and returns a function
  *                    that stops it; the other four are the engine's calls of the same names for this conversation.
- *   setShown         optional (Codex): setShown(shown), the conversation host telling the conversation whether a window
- *                    is attached to it now (src/agent-host/host.js); a Codex conversation sends its wake-ups only while
- *                    one is, and never told it takes one as attached.
+ *   setShown         optional (Codex, Claude Code): setShown(shown), the conversation host telling the conversation
+ *                    whether a window is attached to it now (src/agent-host/host.js), on each change of its state; never
+ *                    told, it takes one as attached. A Codex conversation sends its wake-ups only while one is. A Claude
+ *                    Code conversation with none stops its program once it has had nothing to do for five minutes (no
+ *                    turn, no message waiting, no prompt waiting, an empty `pending` list) and stays open: the next
+ *                    message resumes it in a program started anew.
  *   achievedGoal     optional (Codex): the Achievement of the goal achieved last while the conversation was open here,
  *                    null before one; setting a new goal keeps it, since the turn it labels is still there. Through the
  *                    conversation host it is a call, a Promise of the same.

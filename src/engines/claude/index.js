@@ -47,7 +47,10 @@
  * (conversation.js windowsChanged).
  *
  * A row has the Git branch its conversation's last message was written on (`branch`), and, listed for a folder, the
- * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf).
+ * name of the Claude Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf). The row of a
+ * conversation whose program this engine runs now has `live` true, whether a window shows it or not; in the
+ * conversation host one that no window shows stops its program once it has had nothing to do for a while
+ * (conversation.js setShown), and its row then has no `live`.
  *
  * A conversation another process has open is not renamed, deleted or copied here; renaming one the engine runs goes
  * through its program. Its list row says where in `elsewhere` (sessions.js openProcesses and placeOf): a terminal,
@@ -96,6 +99,16 @@
  * Code trusts a conversation's folder, and marking it trusted when a page asks, are folderTrust() and trustFolder()
  * (trust.js), of the engine and of each conversation; in a folder it does not trust, a conversation's program reads the
  * user's settings alone (trust.js startOf()).
+ *
+ * A conversation host that hands over calls suspend(): each program that runs a turn, or has messages it was sent and
+ * has not started on, is left to finish them (conversation.js leaveRunning()): its input closed, it is kept in its
+ * runner with the checkpoint { engine: 'claude', sessionId, finishing: true }, and its runner let go of, the send() of
+ * each message it has resolving with nothing; the other programs stop, and the engine lets go of the rest of what it
+ * runs, as dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its
+ * send() unresolved. The next host offers those runners to adopt(), which
+ * takes on each one so kept and lets it run to its end, reading none of its output: the conversation opens there from
+ * its transcript, a message sent to it waits for that program to exit (processes.js settle()), and the turns it added
+ * show once it has (catchUp()). adopt() gives back no conversation, and stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -371,6 +384,8 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
+      /* Its row's `live` follows whether its program runs; ctx.idleStopMs, for checks, shortens the idle stop. */
+      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
@@ -441,7 +456,7 @@ function createEngine(ctx = {}) {
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
-    c.dispose = () => { c.letGo = true; account.closed(c.id); dispose(); };
+    c.dispose = (o) => { c.letGo = true; account.closed(c.id); dispose(o); };
     attach(c, !o.sessionId || o.unsent === true);
     return c;
   };
@@ -920,6 +935,8 @@ function createEngine(ctx = {}) {
         }
         if (!row) continue;
         row.status = c.status;
+        /* Its program runs: the conversation is open here, shown in a window or not. */
+        if (c.running()) row.live = true;
         if (c.status === 'waiting' && c.waitingKind) row.waitingFor = { kind: c.waitingKind, tool: c.waitingTool, ...(c.waitingInput ? { input: c.waitingInput } : {}) };
         row.lastUserAt = Math.max(row.lastUserAt || 0, c.lastUserAt);
         /* A turn that runs has not answered yet. */
@@ -1210,6 +1227,41 @@ function createEngine(ctx = {}) {
       watchers.clear();
       account.dispose();
       editor.dispose();
+    },
+    /* The conversation host hands over: the programs that have something to finish go on for the next host to take
+       on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */
+    suspend: async () => {
+      let kept = 0;
+      for (const c of open.values()) {
+        try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
+      }
+      log(`left ${kept} program(s) running for the next conversation host`);
+      /* What the send() of their messages resolved with reaches whoever waits on it, a window through the host, before
+         this resolves and the host goes on to close what it has open: one pass of the event loop. */
+      await new Promise((resolve) => setImmediate(resolve));
+      if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
+      if (tableSub) tableSub.dispose();
+      listeners.clear();
+      for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
+      watchers.clear();
+      account.dispose();
+      editor.dispose();
+    },
+    /* The runners an earlier host left: one it kept finishing (suspend()) runs to its end, read from the end of its
+       output so that its exit comes; any other is stopped. No conversation comes back with them. */
+    adopt: async (children) => {
+      let n = 0;
+      for (const child of Array.isArray(children) ? children : []) {
+        const k = child && child.kept;
+        if (k && k.engine === PROVIDER && k.finishing === true && typeof child.follow === 'function') {
+          n += 1;
+          log(`claude (pid ${child.pid}), which an earlier host left finishing ${k.sessionId || 'a conversation'}, goes on until it exits`);
+          if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
+          child.follow(Number.MAX_SAFE_INTEGER);
+        } else if (child && typeof child.stop === 'function') child.stop(3000);
+      }
+      if (n) log(`took on ${n} program(s) an earlier host left finishing a turn`);
+      return { conversations: [], start: () => {} };
     },
   };
   /* A window reaches the rewinds and the copy from before a message with all their arguments through the conversation

@@ -166,6 +166,18 @@ test('2.x: list across folders, open a saved one, and the placeholder titles sta
   assert.ok((await s.history()).some((e) => e.type === 'userMessage'));
 });
 
+test('a background listing starts no OpenCode: it answers with the last listing, and one while OpenCode runs lists as before', async (t) => {
+  const { oc, agents } = setup(t, 'v2-load.jsonl', V2, { idleStopMs: 60000 });
+  assert.deepEqual([await oc.listSessions({ background: true }), agents.length], [[], 0], 'nothing listed yet, and nothing started for it');
+  const list = await oc.listSessions();
+  assert.deepEqual([list.length, agents.length], [3, 1], 'an ordinary listing starts OpenCode');
+  assert.deepEqual((await oc.listSessions({ background: true })).map((x) => x.id), list.map((x) => x.id), 'while it runs, a background listing lists');
+  await oc.restart({});
+  assert.equal(oc.info(), null, 'stopped');
+  assert.deepEqual([(await oc.listSessions({ background: true })).map((x) => x.id), agents.length], [list.map((x) => x.id), 1],
+    'with OpenCode stopped, the rows of the last listing, and still one start');
+});
+
 test('1.x has no session/delete: deleting runs `opencode session delete`', async (t) => {
   const calls = [];
   const execFile = (file, args, opts, cb) => { calls.push([file, args]); cb(null, '', ''); };

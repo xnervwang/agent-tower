@@ -146,6 +146,9 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     const factory = mod.createOpenCode || mod.createBackend || mod.create;
     if (typeof factory !== 'function') throw new Error('the agent backend exports no factory');
     made = factory(typeof options === 'function' ? options() : options);
+    /* The engines in this window answer a list of another engine's conversations without listing (list-wanted.js);
+       with `host`, the host's do, and the window passes the engines it wants on to it. */
+    if (!host) require('../../../src/list-wanted').wanted(made);
     /* Listeners added before the module was loaded are hooked up to it here. */
     if (listeners.size) { try { hook(); } catch (_) {} }
     if (typeof made.onDidReset === 'function') {

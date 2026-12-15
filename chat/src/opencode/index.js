@@ -90,6 +90,8 @@ const KINDS_KEPT = 5000;
 /* How long a choice OpenCode 1 has not recorded is kept (opencode-choices.json). */
 const CHOICES_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 const LOOKUP_ROWS = 200;
+/* How many folders' listings are kept for the listings that start no OpenCode. */
+const LISTED_KEPT = 20;
 const MAX_TITLE = 200;
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* Command lists kept for sessions not open yet: 2.4.1 sends one right after answering session/new or session/load. */
@@ -1599,6 +1601,28 @@ function createOpenCode(opts = {}) {
     return out;
   }
 
+  /* What session/list returned at the last listing, by the folder asked for ('' for all), for a listing that starts no
+     OpenCode (listSessions). */
+  const listed = new Map();
+  /* The rows of `sessions` (session/list's) and of the conversations open here in folder `cwd` (any when ''). */
+  function rowsOf(sessions, cwd) {
+    const seen = new Set();
+    const rows = [];
+    for (const s of sessions) {
+      if (seen.has(s.sessionId)) continue;
+      seen.add(s.sessionId);
+      rows.push(summary(s, handles.get(s.sessionId)));
+    }
+    for (const h of handles.values()) if (!seen.has(h.id) && (!cwd || h.cwd === cwd)) rows.push(summary(null, h));
+    return rows;
+  }
+  /* The first `limit` of `rows` that are no subagent's, newest first. */
+  function newestRoots(rows, limit) {
+    const out = rows.filter((r) => !isChild(r.id));
+    out.sort((a, b) => b.lastActiveAt - a.lastActiveAt);
+    return out.slice(0, limit);
+  }
+
   async function findSession(p, id, cwd) {
     if (!sessionCaps(p).list) return null;
     let cursor;
@@ -1713,15 +1737,24 @@ function createOpenCode(opts = {}) {
       return { path: p.found.path, version: p.found.version, line: (p.found.version && p.found.version.major) || 1, agent: p.info.agent, capabilities: p.info.capabilities };
     },
 
-    /* Root conversations, newest first. `cwd` limits them to one folder (OpenCode matches it exactly). */
-    async listSessions({ cwd, limit = 200 } = {}) {
+    /*
+     * Root conversations, newest first. `cwd` limits them to one folder (OpenCode matches it exactly). A listing the
+     * conversation host makes for its own parts (`background`, src/engines/contract.js) starts no OpenCode and keeps
+     * none running: with no process up, it answers with what the last listing of that folder returned and the
+     * conversations open here.
+     */
+    async listSessions({ cwd, limit = 200, background = false } = {}) {
+      if (background === true && !(proc && !proc.conn.closed)) {
+        noteKinds([]);
+        return newestRoots(rowsOf(listed.get(cwd || '') || [], cwd), limit);
+      }
       const p = await ensure();
-      armIdle();
-      let rows = [];
+      if (background !== true) armIdle();
+      const sessions = [];
       const seen = new Set();
       if (sessionCaps(p).list) {
         let cursor;
-        for (let page = 0; page < 20 && rows.length < limit; page++) {
+        for (let page = 0; page < 20 && sessions.length < limit; page++) {
           const params = {};
           if (cwd) params.cwd = cwd;
           if (cursor) params.cursor = cursor;
@@ -1730,20 +1763,20 @@ function createOpenCode(opts = {}) {
           for (const s of (r && Array.isArray(r.sessions) ? r.sessions : [])) {
             if (!s || typeof s.sessionId !== 'string' || seen.has(s.sessionId)) continue;
             seen.add(s.sessionId);
-            rows.push(summary(s, handles.get(s.sessionId)));
+            sessions.push(s);
             added += 1;
           }
           cursor = r && r.nextCursor;
           if (!cursor || !added) break;
         }
       }
-      for (const h of handles.values()) if (!seen.has(h.id) && (!cwd || h.cwd === cwd)) rows.push(summary(null, h));
+      if (!listed.has(cwd || '') && listed.size >= LISTED_KEPT) listed.delete(listed.keys().next().value);
+      listed.set(cwd || '', sessions);
+      const rows = rowsOf(sessions, cwd);
       noteKinds([]);
       const unknown = rows.filter((r) => !parents.has(r.id)).map((r) => r.id);
       if (unknown.length && ((p.found.version && p.found.version.major) || 1) >= 2) await lookUpParents(p, unknown);
-      rows = rows.filter((r) => !isChild(r.id));
-      rows.sort((a, b) => b.lastActiveAt - a.lastActiveAt);
-      return rows.slice(0, limit);
+      return newestRoots(rows, limit);
     },
 
     /* Whether OpenCode runs this session for a subagent of another one, as far as this window has learned. */
