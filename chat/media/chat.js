@@ -9838,6 +9838,14 @@
         return;
       }
     }
+    /* Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer
+       does: through the page's plan switch. */
+    if (AGENT === 'Codex' && e.key === 'Backspace' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+      && input.selectionStart === 0 && input.selectionEnd === 0 && !planBtn.hidden && T.planOn(lastOptions)) {
+      e.preventDefault();
+      planBtn.click();
+      return;
+    }
     /* Tab takes Claude Code's prompt suggestion into the empty box. */
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length) && P.takesSuggestion(input.value, suggestion)) {
       e.preventDefault();

@@ -60,3 +60,9 @@ test('a mode the requirements or config.toml keep from being picked (its disable
   const sel = { options: [{ value: 'read-only' }, { value: 'auto', disabled: true }, { value: 'full-access' }], value: 'read-only' };
   assert.equal(C.nextMode(sel.options.filter((o) => !o.disabled).map((o) => o.value), sel.value), 'full-access');
 });
+
+test("Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer does", () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
+  const at = PAGE.indexOf("if (AGENT === 'Codex' && e.key === 'Backspace'");
+  assert.ok(at > PAGE.indexOf("input.addEventListener('keydown', (e) => {"), 'in the box\'s own keys');
+});
