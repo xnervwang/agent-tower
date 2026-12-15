@@ -7391,8 +7391,8 @@
     const at = values.find((v) => v.value === value);
     return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
   }
-  /* The pill names the model and, after a dot, the effort, as the Claude Code panel's pill does, then "· Ultracode" while
-     Ultracode is on; the effort is picked in the model list's popup, under the models. */
+  /* The pill names the model and, after a space, the effort, as the Claude Code panel's pill does, then "· Ultracode"
+     while Ultracode is on; the effort is picked in the model list's popup, under the models. */
   /* A listed model's name as its row in the list names it: a Claude model the program calls Sonnet with "Sonnet 5.5 ·
      …" for its line is Sonnet 5.5 (C.modelWords). */
   const listedName = (m) => (m.description ? C.modelWords(m.name, m.description).name : m.name);
@@ -7402,7 +7402,7 @@
     const name = loading ? 'Loading models…' : current ? (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
     const effort = loading ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
-    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` · ${effort.name}`)] : []),
+    modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
@@ -7454,10 +7454,12 @@
     api.postMessage({ type: 'setOption', id: 'effort', value: b.dataset.effort });
   });
 
-  /* Claude Code's switches under the efforts, as its own model menu has them: Ultracode, Thinking and Switch models when
-     a message is flagged, each with its words and an on/off switch, flipped without closing the menu. Only those the
-     conversation offers, as on/off options. */
+  /* Claude Code's switches: Ultracode, Thinking and Switch models when a message is flagged, each with its words and an
+     on/off switch, flipped without closing the menu. Only those the conversation offers, as on/off options. The model
+     menu has those of MENU_SWITCH_IDS under the efforts, as the Claude Code panel's new look has them; Switch models
+     when a message is flagged is in the command menu only, as there. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
+  const MENU_SWITCH_IDS = Object.freeze(['ultracode', 'thinking']);
   /* The switches the command menu lists too, by the name it filters them by. */
   const SLASH_SWITCHES = Object.freeze({ thinking: { name: 'thinking', icon: 'lightbulb' }, switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
   const switchBox = el('div', 'model-switch-box');
@@ -7469,7 +7471,7 @@
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
   }
   function renderSwitches() {
-    const list = switchesNow();
+    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     switchBox.hidden = !list.length;
     switchBox.replaceChildren(...list.map((o) => {
       const on = o.value === 'on';
