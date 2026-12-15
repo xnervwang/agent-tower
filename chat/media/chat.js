@@ -4354,7 +4354,8 @@
           if (made) {
             const img = el('img');
             img.setAttribute('src', made);
-            img.alt = viewed ? P.pathParts(viewed).name : summarizedPrompt(item);
+            /* Codex's own page names an image it looked at Inspected image, whatever its file. */
+            img.alt = viewed ? 'Inspected image' : summarizedPrompt(item);
             entry.madeBox.append(img);
             placeImages(entry.madeBox);
           } else if (failed) entry.madeBox.append(el('div', 'image-failed', failed));
