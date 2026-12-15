@@ -193,6 +193,11 @@ module.exports = async ({ eq, root, wait }) => {
     eq(await r.result, { taken: false, reason: 'the conversation let the message go before it started on it' }, 'a synthetic userMessage is not the message; a send that ends with nothing did not take it');
   }
   {
+    const c = scripted('opencode');
+    const r = receive(c, () => Promise.resolve(), { engine: 'opencode', text: 'x', ...T });
+    eq(await r.result, { taken: true, how: 'sent' }, 'a send that ends with nothing at all, not even null, gives no receipt: taken as sent, as before receipts');
+  }
+  {
     const c = scripted('claude');
     const r = receive(c, () => { throw new Error('the conversation is closed'); }, { engine: 'claude', text: 'x', ...T });
     eq(await r.result, { taken: false, reason: 'the conversation could not start on it: the conversation is closed' }, 'a send that throws did not take it');

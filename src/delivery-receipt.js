@@ -37,6 +37,7 @@
  *             conversation whose turn runs, with nothing against it for graceMs: OpenCode's engine queues it for the
  *             next turn
  *   ran       send() ended with a turnEnd that is not an error or a stop
+ *   sent      send() ended with nothing at all, not even null: a conversation that gives no receipt, taken as sent
  *   handed    a Codex conversation let go of after it showed the message (cancel)
  * Not taken: send() ended with null or a turnEnd of reason 'error' or 'aborted' before it was taken (for Claude Code,
  * also in the same pass as the userMessage of the text when the turn's error says the program did not start: the
@@ -77,6 +78,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   let ours = false;
   let messageId = '';
   let ended;
+  /* Whether send() has ended. */
+  let over = false;
   let soon = null;
   let grace = null;
   let waitTimer = null;
@@ -125,7 +128,7 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (ev.held === true) { takenSoon('held'); return; }
       if (steering) { takenSoon('steered'); return; }
       if (kind !== 'codex' && !grace) {
-        grace = setTimeout(() => { grace = null; if (!decided && ended === undefined) taken('quiet'); }, graceMs);
+        grace = setTimeout(() => { grace = null; if (!decided && !over) taken('quiet'); }, graceMs);
       }
       return;
     }
@@ -150,7 +153,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
 
   let end;
   try { end = Promise.resolve(send()); } catch (e) { end = Promise.reject(e); }
-  end = end.then((ev) => ev || null, (e) => {
+  /* An engine's send() ends with a turnEnd or null; one that ends with nothing at all gives no receipt (`undefined`). */
+  end = end.then((ev) => (ev === undefined ? undefined : ev || null), (e) => {
     if (log) { try { log(`sending failed: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } }
     return { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'failed', message: String((e && e.message) || e) } };
   });
@@ -158,13 +162,15 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
   let letGo = null;
   end.then((ev) => {
     ended = ev;
+    over = true;
     if (decided || soon) return;
+    if (ev === undefined) { taken('sent'); return; }
     if (ev && ev.type === 'turnEnd' && ev.reason !== 'error' && ev.reason !== 'aborted') taken('ran');
     else notTaken(letGo !== null ? letGo : reasonOf(ev));
   });
 
   if (!decided && queuing) {
-    grace = setTimeout(() => { grace = null; if (!decided && ended === undefined && !ours) taken('queued'); }, graceMs);
+    grace = setTimeout(() => { grace = null; if (!decided && !over && !ours) taken('queued'); }, graceMs);
   }
   if (!decided) {
     waitTimer = setTimeout(() => {
