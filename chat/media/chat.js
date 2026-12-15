@@ -2348,12 +2348,12 @@
       target.classList.add('plain');
       return;
     }
-    const wrappedBlocks = wrappedCodeBlocks(target);
+    const unwrappedBlocks = unwrappedCodeBlocks(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
-    /* On a page other than Codex's a code block's long lines break at the panel's edge, as in the Claude Code panel's
-       new look, rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button. Done before the
-       paths in the block are linked. */
-    if (AGENT !== 'Codex') for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
+    /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
+       rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
+       Done before the paths in the block are linked. */
+    for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);
     placeImages(target);
     if (convLinksHere) linkConversations(target);
     linkFiles(target);
@@ -2365,7 +2365,7 @@
       wrap.appendChild(pre);
       /* Only Codex's page has a Wrap button, Codex's own, left of the copy button; the Claude Code panel's new look has
          the copy button alone. */
-      if (AGENT === 'Codex') addWrapButton(wrap, wrappedBlocks.has(block++));
+      if (AGENT === 'Codex') addWrapButton(wrap, !unwrappedBlocks.has(block++));
       const btn = el('button', 'copy');
       btn.type = 'button';
       btn.title = 'Copy code';
@@ -2426,13 +2426,13 @@
   const TABLE_STEP = 40;
 
   /* A Codex code block's Wrap button, left of its copy button as on the Codex page: pressed, the block's long lines
-     break at the edge of the panel instead of scrolling sideways; pressed again, they scroll. The blocks of `target`
-     that have it pressed (by their place in the reply) stay so when the reply is drawn again, as it is while it
-     streams. */
-  function wrappedCodeBlocks(target) {
-    const on = new Set();
-    target.querySelectorAll('.code').forEach((c, i) => { if (c.classList.contains('wrapped')) on.add(i); });
-    return on;
+     break at the edge of the panel, as they do on the other pages; let go, they scroll sideways. It starts pressed,
+     the block drawn as on the other pages; the blocks of `target` it was let go on (by their place in the reply) stay
+     so when the reply is drawn again, as it is while it streams. */
+  function unwrappedCodeBlocks(target) {
+    const off = new Set();
+    target.querySelectorAll('.code').forEach((c, i) => { if (c.querySelector('.wrap-code') && !c.classList.contains('wrapped')) off.add(i); });
+    return off;
   }
   function addWrapButton(wrap, on) {
     const btn = el('button', 'wrap-code');

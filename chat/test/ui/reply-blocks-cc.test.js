@@ -48,14 +48,17 @@ test('a tab counts to the next multiple of eight columns, an escaped character i
   assert.equal(P.codeLines(''), '<span class="code-line" style="--hang: 3ch"></span>', 'an empty block keeps one line');
 });
 
-test('a page other than Codex\'s splits its code blocks into lines before the paths in them are linked, and Codex\'s keeps its Wrap button', () => {
+test("every agent's page splits its code blocks into lines before the paths in them are linked; Codex's keeps its Wrap button, pressed to begin with, let go the lines scroll", () => {
   const at = PAGE.indexOf("for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);");
   assert.ok(at > 0);
-  assert.match(PAGE.slice(at - 200, at), /if \(AGENT !== 'Codex'\) $/);
+  assert.doesNotMatch(PAGE.slice(at - 200, at), /AGENT/, 'on every page');
   assert.ok(at < PAGE.indexOf('linkFiles(target);', at), 'before the files are linked');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, wrappedBlocks\.has\(block\+\+\)\);/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.md pre code \.code-line \{\n\s*display: block;\n\s*position: relative;\n\s*padding-left: var\(--hang\);\n\s*text-indent: calc\(-1 \* var\(--hang\)\);\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;\n\}/);
-  assert.match(CSS, /\.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'pressed unless it was let go before the reply was drawn again');
+  assert.match(PAGE, /function unwrappedCodeBlocks\(target\) \{\n\s*const off = new Set\(\);\n\s*target\.querySelectorAll\('\.code'\)\.forEach\(\(c, i\) => \{ if \(c\.querySelector\('\.wrap-code'\) && !c\.classList\.contains\('wrapped'\)\) off\.add\(i\); \}\);/);
+  assert.match(CSS, /\n\.md pre code \.code-line \{\n\s*display: block;\n\s*position: relative;\n\s*padding-left: var\(--hang\);\n\s*text-indent: calc\(-1 \* var\(--hang\)\);\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;\n\}/);
+  assert.match(CSS, /\nbody:not\(\.cx-prose\) \.md \.code:has\(> \.wrap-code\):not\(\.wrapped\) pre code \.code-line \{\n\s*white-space: pre;\n\s*overflow-wrap: normal;\n\}/, 'let go, they scroll');
+  assert.match(CSS, /\n\.md pre code \.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
+  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.code-line/, 'not only for the other pages');
 });
 
 test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head; Codex's keeps Copy table over it", () => {

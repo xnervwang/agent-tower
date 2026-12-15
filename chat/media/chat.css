@@ -780,10 +780,10 @@ body.vscode-high-contrast .md pre {
   background: none;
   padding: 0;
 }
-/* A code block's lines on a Claude Code or OpenCode page (chat.js P.codeLines): a long one breaks at the block's edge
-   and its broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before
-   it, as in the Claude Code panel's new look. */
-body:not([data-agent="Codex"]) .md pre code .code-line {
+/* A code block's lines on every agent's page (chat.js P.codeLines): a long one breaks at the block's edge and its
+   broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before it, as
+   in the Claude Code panel's new look. */
+.md pre code .code-line {
   display: block;
   position: relative;
   padding-left: var(--hang);
@@ -791,7 +791,13 @@ body:not([data-agent="Codex"]) .md pre code .code-line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) .md pre code .code-line::after {
+/* On a Codex page whose block has its Wrap button let go, the lines scroll sideways instead (chat.js setCodeWrap); in
+   Codex's everyday detail mode there is no such button and they always break (codex-timeline.css). */
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-line {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.md pre code .code-line::after {
   content: "";
   position: absolute;
   top: 1lh;
@@ -803,7 +809,7 @@ body:not([data-agent="Codex"]) .md pre code .code-line::after {
   mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .md pre code .code-line::after {
+body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
 :root {
