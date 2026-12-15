@@ -28,6 +28,8 @@
  *                     with `sending` true, which the userMessage that brings it back takes the place of; the row of
  *                     one the turn ends without giving back stays, as it was sent
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
+ *   { type: 'ui.sent', text }   the conversation answered the send of that message: with no turn running, a row of it
+ *                     still shown as being sent stays, as sent
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
  *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
@@ -2474,6 +2476,16 @@ function reduce(s, ev, now) {
       return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
     }
 
+    case 'ui.sent': {
+      /* The send of a message is over with no turn running and nothing that gave it back: its row stays as it was
+         sent. In a turn the row waits for its userMessage, which takes its place, or for the turn's end. */
+      if (s.turn) return s;
+      const si = queuedIndex(s.sending || [], String(ev.text || ''));
+      if (si < 0) return s;
+      const id = s.sending[si].id;
+      return replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, id, { sending: false });
+    }
+
     case 'ui.unsent': {
       /* A message the page could not send goes back to the box: its row goes. */
       const si = queuedIndex(s.sending || [], String(ev.text || ''));
@@ -2636,8 +2648,14 @@ function head(s) {
      the page chimes for a question in place of the turn's end. */
   const asking = openAsks(s);
   const asked = s.turn ? 0 : asking;
+  /* A message the page sent to a Claude Code conversation that runs no turn, before the conversation has it: the page is
+     busy from the moment it sends, as the Claude Code panel is, since the message can take a while to reach the
+     program (a conversation host busy listing, a program that starts). */
+  const sendingNow = s.status === 'idle' && !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
+  const sentAt = sendingNow ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
   return {
-    status: s.status,
+    status: sendingNow ? 'working' : s.status,
+    sending: sendingNow,
     title: s.title,
     model: s.model ? { id: s.model.id, name: s.model.name, short: shortModel(s.model.id) } : null,
     contextUsed: s.contextUsed,
@@ -2659,7 +2677,7 @@ function head(s) {
     held: (s.held || []).map(({ full, ...row }) => row),
     heldActions: s.heldActions || null,
     retry: s.retry,
-    turnStartedAt: s.turn ? s.turn.startedAt : null,
+    turnStartedAt: s.turn ? s.turn.startedAt : sentAt,
     thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
     pending: waits.length + asked,
     /* How many of the questions an agent left in its reply still wait for the user's next message. */
