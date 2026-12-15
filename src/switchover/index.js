@@ -216,7 +216,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     let pick;
     try { pick = await (w.warn ? noticeTime.warning : noticeTime.info)(vscode, w.message, w.go, w.keep); } finally {
       const answered = pick === w.go || pick === w.keep;
-      const ids = [...list.map((x) => lower(x.id)), ...ssh.old.map(lower)];
+      const ids = [...new Set([...list.map((x) => lower(x.id)), ...ssh.old.map(lower)])];
       record.update((d) => {
         d.asking = null;
         if (answered) d.answer = { pick: pick === w.go ? 'uninstall' : 'keep', at: new Date().toISOString(), ids };
