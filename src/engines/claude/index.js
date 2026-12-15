@@ -100,15 +100,19 @@
  * (trust.js), of the engine and of each conversation; in a folder it does not trust, a conversation's program reads the
  * user's settings alone (trust.js startOf()).
  *
- * A conversation host that hands over calls suspend(): each program that runs a turn, or has messages it was sent and
- * has not started on, is left to finish them (conversation.js leaveRunning()): its input closed, it is kept in its
- * runner with the checkpoint { engine: 'claude', sessionId, finishing: true }, and its runner let go of, the send() of
- * each message it has resolving with nothing; the other programs stop, and the engine lets go of the rest of what it
- * runs, as dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its
- * send() unresolved. The next host offers those runners to adopt(), which
- * takes on each one so kept and lets it run to its end, reading none of its output: the conversation opens there from
- * its transcript, a message sent to it waits for that program to exit (processes.js settle()), and the turns it added
- * show once it has (catchUp()). adopt() gives back no conversation, and stops a runner kept otherwise.
+ * A conversation host that hands over calls suspend(): each program that has answered initialize and has something
+ * going (a turn, messages, a prompt open, work in the background, a prompt it scheduled) is left as it runs for the next
+ * host (conversation.js leaveRunning()), its input open and its runner kept with the checkpoint
+ * { engine: 'claude', sessionId, live: LIVE_FORMAT, cut, open, state }; one still starting or whose input is closed
+ * already and that runs a turn, or has messages it was sent and has not started on, is left to finish them, its input
+ * closed, with the checkpoint { engine: 'claude', sessionId, finishing: true }; the send() of each message a program
+ * kept has resolves with nothing; the other programs stop, and the engine lets go of the rest of what it runs, as
+ * dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its send()
+ * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs
+ * and has it take the program on (conversation.js takeOver()), giving those conversations back to the host, whose
+ * start() has them go on (goOn()); it lets each one kept finishing run to its end, reading none of its output: that
+ * conversation opens there from its transcript, a message sent to it waits for that program to exit (processes.js
+ * settle()), and the turns it added show once it has (catchUp()). adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
  * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
@@ -119,7 +123,7 @@ const path = require('path');
 const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const { EngineError } = require('../contract');
-const { createConversation, modelName } = require('./conversation');
+const { createConversation, modelName, LIVE_FORMAT } = require('./conversation');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
   processWrapperOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
@@ -1247,13 +1251,25 @@ function createEngine(ctx = {}) {
       account.dispose();
       editor.dispose();
     },
-    /* The runners an earlier host left: one it kept finishing (suspend()) runs to its end, read from the end of its
-       output so that its exit comes; any other is stopped. No conversation comes back with them. */
+    /* The runners an earlier host left (suspend()): one it left as it runs comes back with its conversation, opened here
+       and taking the program on (conversation.js takeOver()), which start() lets go on (goOn()); one it kept finishing
+       runs to its end, read from the end of its output so that its exit comes; any other is stopped. */
     adopt: async (children) => {
       let n = 0;
+      const out = [];
       for (const child of Array.isArray(children) ? children : []) {
         const k = child && child.kept;
-        if (k && k.engine === PROVIDER && k.finishing === true && typeof child.follow === 'function') {
+        const live = !!k && k.engine === PROVIDER && k.live === LIVE_FORMAT && SESSION_ID.test(String(k.sessionId || '')) && typeof child.follow === 'function';
+        if (live && !open.has(k.sessionId)) {
+          let c = null;
+          try { c = await conversationOf(k.sessionId, typeof k.cwd === 'string' && k.cwd ? k.cwd : undefined); } catch (e) { log(`opening ${k.sessionId} to take its program on: ${(e && e.message) || e}`); }
+          if (c && typeof c.takeOver === 'function' && await c.takeOver(child, k)) {
+            log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}, goes on here with its conversation`);
+            out.push({ conv: c, replaysTurn: '' });
+            continue;
+          }
+          if (child.exitCode === null && !child.signalCode && typeof child.stop === 'function') child.stop(3000);
+        } else if (k && k.engine === PROVIDER && k.finishing === true && typeof child.follow === 'function') {
           n += 1;
           log(`claude (pid ${child.pid}), which an earlier host left finishing ${k.sessionId || 'a conversation'}, goes on until it exits`);
           if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
@@ -1261,7 +1277,8 @@ function createEngine(ctx = {}) {
         } else if (child && typeof child.stop === 'function') child.stop(3000);
       }
       if (n) log(`took on ${n} program(s) an earlier host left finishing a turn`);
-      return { conversations: [], start: () => {} };
+      if (out.length) log(`took on ${out.length} program(s) an earlier host left running, with their conversations`);
+      return { conversations: out, start: () => { for (const x of out) { try { x.conv.goOn(); } catch (e) { log(`going on with ${x.conv.id}: ${(e && e.message) || e}`); } } } };
     },
   };
   /* A window reaches the rewinds and the copy from before a message with all their arguments through the conversation

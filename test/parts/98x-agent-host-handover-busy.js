@@ -10,9 +10,10 @@
  *   - its engine leaves its programs to the next host (suspend()) and work is left running once the turn is over (a
  *     timer, a detached command): the host hands over at once, and the conversation goes on in the next host, of the
  *     newer build, a message sent there running once;
- *   - a turn runs, or waits for its user's answer, whatever the engine: the host waits, and hands over once the turn
- *     is over, the window's send answered with the turn's end;
- *   - its engine cannot leave its programs (no suspend()) and work is left running: the host waits until it is over;
+ *   - the same engine, a turn running or waiting for its user's answer: the host hands over at once, the window's send
+ *     of the message whose turn runs answered as sent, once;
+ *   - its engine cannot leave its programs (no suspend()): the host waits while a turn runs or work is left running,
+ *     and hands over once that is over;
  *   - a window of a build installed earlier, loaded later, leaves the host of the newer build where it is.
  *
  * The moments are fixed by the checks, not by waiting: a turn is held until the check lets it end (or the engine lets
@@ -164,7 +165,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await k.tearDown(); }
   }
 
-  /* ── The same engine, a turn running: the host waits for its end ── */
+  /* ── The same engine, a turn running: the host hands over at once, the engine leaving the turn to the next host ── */
   {
     const k = setUp('keeps-turn', true);
     try {
@@ -175,19 +176,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await c.history();
       const sending = c.send(HOLD);
       await until(() => k.holds.length === 1 && h1.busy(`opencode:${c.id}`));
-      eq(await k.askOver(), { yielding: false }, 'while a turn runs, a newer build\'s request has the host wait, though its engine could leave the program to the next host');
-      eq([h1.exited || false, k.counts.suspended], [false, 0], 'the host goes on with the turn');
-      k.release();
-      const end = await sending;
+      eq(await k.askOver(), { yielding: true }, 'while a turn runs, a newer build\'s request has the host hand over at once, its engine leaving the program to the next host');
       await until(() => h1.exited, 5000);
-      eq([end && end.type, end && end.reason, k.counts.holdSends, h1.exited === true], ['turnEnd', 'endTurn', 1, true],
-        'the turn ends in this host, the window\'s send answered with its end and sent once, and then the host hands over');
+      eq([h1.exited === true, k.counts.suspended, k.counts.released], [true, 1, 0], 'the host is gone, its engine suspended with the turn running');
+      eq([what(await Promise.race([sending, wait(3000).then(() => 'unanswered')])), k.counts.holdSends], ['sent', 1],
+        "the window's send of the message whose turn ran across is answered as sent before the host goes: neither dropped nor sent again");
     } catch (e) {
-      bad(`a handover after a turn: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
+      bad(`a handover while a turn runs: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }
   }
 
-  /* ── The same engine, a turn waiting for its user's answer: the host waits for the answer ── */
+  /* ── The same engine, a turn waiting for its user's answer: at once too, the prompt left to the next host ── */
   {
     const k = setUp('keeps-waiting', true);
     try {
@@ -198,15 +197,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await c.history();
       const seen = [];
       c.on((ev) => seen.push(ev));
-      const asking = c.send('ask');
+      c.send('ask').catch(() => {});
       const asked = await until(() => seen.find((e) => e.type === 'permission'));
-      eq(await k.askOver(), { yielding: false }, 'while a turn waits for its user\'s answer, a newer build\'s request has the host wait');
-      eq([h1.exited || false, k.counts.suspended], [false, 0], 'the host goes on, the request still open');
-      eq(c.respondPermission(asked.requestId, 'allow'), true, 'the user answers it');
-      const end = await asking;
+      eq([!!asked, await k.askOver()], [true, { yielding: true }], 'while a turn waits for its user\'s answer, a newer build\'s request has the host hand over at once, its engine leaving the prompt to the next host');
       await until(() => h1.exited, 5000);
-      eq([end && end.type, seen.filter((e) => e.type === 'text').map((e) => e.delta), h1.exited === true],
-        ['turnEnd', ['allowed'], true], 'the turn goes on with the answer, and once it is over the host hands over');
+      eq([h1.exited === true, k.counts.suspended], [true, 1], 'and the host is gone, its engine suspended');
     } catch (e) {
       bad(`a handover while a turn waits for an answer: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }

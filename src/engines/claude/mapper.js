@@ -1329,6 +1329,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     endingTurn() { const out = []; unhide(out); letGo(out); return out; },
     /* Marks the turn as stopped from here, so that its end is reported as aborted whatever the program says. */
     interrupted() { if (turn) turn.interrupted = true; },
+    get stopped() { return !!turn && turn.interrupted; },
+    /* A conversation host took the program on and read its output again (conversation.js takeOver()): the turn that
+       runs is the one the host before it named `turnId` ('' for none), marked stopped as that host had it. What the
+       messages read again told of the turn is kept. */
+    resumeTurn(turnId, stopped = false) {
+      if (!turnId) { turn = null; return; }
+      if (turn) turn.id = turnId;
+      else { turn = { id: turnId, interrupted: false }; opening = 0; callKey = ''; callModel = ''; lastText.clear(); failure = null; hidden = null; }
+      if (stopped) turn.interrupted = true;
+    },
     /* The program runs `model` from its next turn on (a set_model request, a /model message): a turn it begins before
        that turn's init names it, as a turn on that model; a turn that runs keeps its own. */
     switchedTo(model) { switched = typeof model === 'string' ? model : ''; },

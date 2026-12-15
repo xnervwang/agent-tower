@@ -14,10 +14,11 @@
  * on the message ends the turn as before, and nothing is sent again. Two processes in a row that exit without taking it
  * end the turn. A message sent while the program's output has ended and it has not exited yet waits for the next one.
  *
- * suspend() leaves a program that runs a turn to finish it, and the messages written to it that it has not started on,
- * without the host: its input closed, its runner kept with a checkpoint and let go of, nothing withdrawn; the next
- * host's adopt() takes such a runner on and lets it run to its end. A conversation's unsent() lists the messages never
- * written to its program. The program here is a stand-in in this process; ids and words are made up.
+ * suspend() leaves each program that has answered initialize and has something going as it runs, for the next host:
+ * its input open, its runner kept with a checkpoint and let go of, nothing withdrawn (what the next host does with it is
+ * 96zzq5's); an idle one and one still starting are stopped. The next host's adopt() takes a runner kept finishing (by a host that closed its input) on and
+ * lets it run to its end. A conversation's unsent() lists the messages never written to its program. The program here
+ * is a stand-in in this process; ids and words are made up.
  */
 const path = require('path');
 const { EventEmitter } = require('events');
@@ -365,10 +366,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (typeof engine.suspend === 'function') await withTimeout(engine.suspend(), 5000, 'suspend()');
     await wait(40);
     const [busyKid, idleKid, startKid] = fake.kids;
-    eq(fake.kept.filter((k) => k.pid === busyKid.child.pid).map((k) => [k.call, k.inputEnded, k.state || null]),
-      [['checkpoint', false, { engine: 'claude', sessionId: busy.id, finishing: true }], ['detach', true, null]],
-      'the program that runs a turn is kept with a checkpoint, its input closed, then its runner let go of');
-    eq([fake.kept.some((k) => k.pid !== busyKid.child.pid), idleKid.ended, startKid.ended], [false, true, true],
+    const keptOf = (kid) => fake.kept.filter((k) => k.pid === kid.child.pid).map((k) => [k.call, k.inputEnded, k.state ? [k.state.engine, k.state.sessionId, k.state.live, typeof k.state.cut, k.state.open] : null]);
+    eq(keptOf(busyKid), [['checkpoint', false, ['claude', busy.id, 1, 'number', []]], ['detach', false, null]],
+      'the program that runs a turn is kept as it runs, with a checkpoint, its input open, then its runner let go of');
+    eq([keptOf(idleKid), idleKid.ended, keptOf(startKid), startKid.ended], [[], true, [], true],
       'an idle program and one still starting are not kept: their input is closed, as they stop');
     eq([evs.filter((e) => e.type === 'userMessageWithdrawn').length, typeof busy.unsent === 'function' ? busy.unsent() : null], [0, []],
       'the message written while the turn ran is not withdrawn, nor listed as unsent: the program has it');
@@ -377,8 +378,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the send() of each message the program has resolves with nothing as it is let go of; the one never written stays unresolved');
     busyKid.toolDone();
     await wait(60);
-    eq([pids(fake.ran, 'Run the check.'), pids(fake.ran, 'QUICK then this.')], [[64100], [64100]],
-      'the program finishes its turn with its input closed, then runs the message that waited, as Claude Code does');
+    eq([pids(fake.ran, 'Run the check.'), pids(fake.ran, 'QUICK then this.'), busyKid.ended], [[64100], [64100], false],
+      'the program goes on with its turn, then runs the message that waited, its input still open');
     eq([evs.filter((e) => e.type === 'turnEnd').length, evs.filter((e) => e.type === 'userMessageWithdrawn').length], [0, 0], 'the conversation tells nothing more once its program is let go of');
 
     /* The next host takes the kept runner on and lets it run to its end; another it did not keep is stopped. */
