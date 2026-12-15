@@ -22,6 +22,7 @@
 const { supervisorOf, senderOf, isQuietReply } = require('../ui/view-model');
 const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
+const { receive } = require('../../../src/delivery-receipt');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -468,6 +469,8 @@ function createSessionManager(deps) {
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
         lastTurnByUser: true, owner: createTurnOwner(), reply: '', loud: false,
         afterTurn: false,
+        /* The receipts (src/delivery-receipt.js) of the messages sent to it that it is not known yet to have taken. */
+        receipts: new Set(),
         unsub: () => {},
       };
       e.inputs = new Map();
@@ -511,12 +514,18 @@ function createSessionManager(deps) {
     return opening.get(id);
   }
 
-  /* Lets go of a conversation here. The backend keeps it; a turn still running is stopped only with `abort`. */
-  function close(id, { abort = false, keepInterrupted = false } = {}) {
+  /* Lets go of a conversation here. The backend keeps it; a turn still running is stopped only with `abort`. A message
+     sent to it that it is not known to have taken is told why (`why`): what becomes of it then is for the end of its
+     send() to say, or, for one that goes on where it runs (deps.goesOn), unknown here. */
+  function close(id, { abort = false, keepInterrupted = false, why = '', goesOn } = {}) {
     const e = entries.get(id);
     if (!e) return;
     entries.delete(id);
     if (e.letGoTimer) { clearTimeout(e.letGoTimer); e.letGoTimer = null; }
+    if (e.receipts.size) {
+      const elsewhere = !abort && (typeof goesOn === 'boolean' ? goesOn : outlives(id));
+      for (const r of [...e.receipts]) r.cancel(why || 'the conversation was closed in this window before it started on the message', { unsure: elsewhere });
+    }
     e.unsub();
     if (abort && e.state !== 'stopped' && !e.afterTurn) {
       if (keepInterrupted && typeof deps.keepInterrupted === 'function') { try { deps.keepInterrupted(id); } catch (_) { /* best effort */ } }
@@ -546,7 +555,8 @@ function createSessionManager(deps) {
   function letGo(id) {
     const e = entries.get(id);
     if (!e || !e.unshown || e.panels.size) return false;
-    close(id, { abort: !outlives(id) });
+    const goesOn = outlives(id);
+    close(id, { abort: !goesOn, goesOn, why: 'this window let go of the conversation before it started on the message' });
     log(`let go of ${id}, opened here with no page`);
     return true;
   }
@@ -559,8 +569,8 @@ function createSessionManager(deps) {
   return {
     open,
     /* Opens `id` here with no page of it, for a message the window hands it, as open() does; the entry counts as
-       unshown until a page attaches. One that goes on without a page (deps.goesOn) is let go of here again once a
-       message has gone to it, or after unshownMs when none does: where it runs, it goes on. */
+       unshown until a page attaches. One that goes on without a page (deps.goesOn) is let go of here again once it has
+       taken the messages sent to it (send()), or after unshownMs: where it runs, it goes on. */
     async openUnshown(id) {
       const r = await open(id);
       const e = r.ok ? r.entry : null;
@@ -598,7 +608,7 @@ function createSessionManager(deps) {
       if (e.panels.size) return;
       let goesOn = false;
       try { goesOn = typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { goesOn = false; }
-      close(id, { abort: !goesOn });
+      close(id, { abort: !goesOn, goesOn, why: 'its tab was closed before it started on the message' });
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
@@ -615,15 +625,23 @@ function createSessionManager(deps) {
       e.detached = n;
       fire(id);
     },
-    /* A turn in progress queues the text. `extra` is { images, files } as conversation.send takes it. */
+    /* A turn in progress queues the text. `extra` is { images, files } as conversation.send takes it. Returns a Promise
+       of whether the conversation took it, as src/delivery-receipt.js tells it ({ taken, how } or { taken: false,
+       reason }), for one who hands on a message to say so. */
     send(id, text, extra) {
       const e = entries.get(id);
       if (!e) throw new Error('the conversation is not open in this window');
-      const r = extra && Object.keys(extra).length ? e.conversation.send(text, extra) : e.conversation.send(text);
-      if (r && typeof r.catch === 'function') r.catch((err) => log(`send to ${id} failed: ${(err && err.message) || err}`));
-      /* The message is on its way to where the conversation runs, which takes it from here; the messages sent in the
-         same pass go with it. */
-      if (e.unshown && outlives(id)) letGoLater(e, 0);
+      const conv = e.conversation;
+      const got = receive(conv, () => (extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
+        { engine: String(conv.engine || ''), text, log: (l) => log(`send to ${id}: ${l}`) });
+      e.receipts.add(got);
+      got.done.then((r) => {
+        e.receipts.delete(got);
+        if (r && r.taken === false) log(`${id} did not take a message${r.unsure ? ', as far as this window knows' : ''}: ${r.reason}`);
+        /* One opened here with no page goes on where it runs once that has the messages sent to it. */
+        if (entries.get(id) === e && e.unshown && !e.receipts.size && outlives(id)) letGoLater(e, 0);
+      });
+      return got.result;
     },
     /* For the window's shutdown: closes every conversation, aborting running turns when `abort` is set. `abort` is
        true, false, or a function of the conversation's id that answers for that conversation. A running turn whose
@@ -640,7 +658,7 @@ function createSessionManager(deps) {
             if (Array.isArray(left) && left.length) { deps.keepUnsent(id, left); kept = left; }
           } catch (err) { log(`keeping what ${id} had not sent failed: ${(err && err.message) || err}`); }
         }
-        close(id, { abort, keepInterrupted: abort && !(kept[0] && kept[0].running) });
+        close(id, { abort, keepInterrupted: abort && !(kept[0] && kept[0].running), why: 'this VS Code window closed or reloaded before the conversation started on the message' });
       }
       if (locks) locks.releaseAll();
     },

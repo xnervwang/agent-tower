@@ -20,8 +20,11 @@
  *                          or null when the host does not have it open
  *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
  *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
- *                          { outcome: 'submitted' }, or 'notReceived' when the host does not have it open or it waits
- *                          for an approval or an answer (`waiting` true). A Codex conversation takes it into the turn
+ *                          { outcome: 'submitted' } once the conversation took it or keeps it for its next turn
+ *                          (src/delivery-receipt.js), or 'notReceived' when the host does not have it open, it waits
+ *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
+ *                          it came, the host let go of it or is stopping), with the reason; 'uncertain' when that is not
+ *                          known. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
@@ -54,8 +57,11 @@ const path = require('path');
 const sourceIds = require('../source-ids');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const codexDeliver = require('./codex-deliver');
+const { outcomeOf, sameText } = require('../delivery-receipt');
 
 const LIST_MS = 15000;
+/* How long a window that went away while it delivered a message may still take to have handed it on. */
+const HANDED_WAIT_MS = 300;
 const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
 const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
 const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
@@ -99,8 +105,10 @@ function waitingWhy(conv) {
 
 /*
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
- * stateOf(rec), recordOut(rec), send(key, text, extra) (the host's send request), actions (window-actions.js),
- * runsUnasked(engine) (null when that cannot be told), now(), log(line).
+ * stateOf(rec), recordOut(rec), send(key, text, extra) (the host's send request), hand(key, text, extra) (the message
+ * handed to the conversation with its receipt, src/delivery-receipt.js; null when the host does not have it open),
+ * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line). A record's
+ * `handed` lists the latest messages handed to it with their receipts.
  */
 function createModuleApi(inner) {
   const log = (line) => { try { inner.log(line); } catch (_) { /* not logged */ } };
@@ -208,6 +216,9 @@ function createModuleApi(inner) {
     } catch (_) { return ''; }
   }
 
+  /* deliver()'s answer for a receipt's result, with a reason always. */
+  const answered = (r) => { const o = outcomeOf(r); return { outcome: o.outcome, reason: o.reason || '' }; };
+
   async function deliver(hostKey, text) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
@@ -239,10 +250,26 @@ function createModuleApi(inner) {
       return r;
     }
     /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the
-       message box while Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). */
+       message box while Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). What the
+       window hands on reaches the conversation through this host, whose receipt for it says whether it was taken; a
+       window that went away first may have handed it on already, which is looked for before the host sends it itself. */
     if (rec.engine === 'claude' && rec.clients && rec.clients.size > 0) {
+      const since = Number(rec.handedSeq) || 0;
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r && r.outcome !== 'noWindow') return r;
+      if (r && r.outcome === 'drafted') return r;
+      const handed = () => (Array.isArray(rec.handed) ? rec.handed : []).find((h) => h.seq > since && sameText(h.text, body));
+      let h = handed();
+      const windowSaid = r && !['noWindow', 'notHere', 'uncertain', 'failed'].includes(r.outcome);
+      if (!h && !windowSaid) { await new Promise((res) => setTimeout(res, HANDED_WAIT_MS)); h = handed(); }
+      if (h) return answered(await h.got.result);
+      if (windowSaid) return r;
+    }
+    /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
+       stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
+    if (typeof inner.hand === 'function') {
+      const got = inner.hand(rec.key, body, codexDeliver.extra(rec.engine));
+      if (!got) return { outcome: 'notReceived', reason: 'it is not running in the conversation host' };
+      return answered(await got.result);
     }
     try {
       Promise.resolve(inner.send(rec.key, body, codexDeliver.extra(rec.engine))).catch(() => {});

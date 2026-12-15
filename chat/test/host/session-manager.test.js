@@ -1039,6 +1039,63 @@ test('closing an unshown conversation drops its timer', async () => {
   assert.strictEqual(made.length, 2);
 });
 
+/* A Claude Code conversation whose send() ends when the check says, for what a sender is told (src/delivery-receipt.js). */
+function heldConversation(made) {
+  const c = made[0];
+  c.engine = 'claude';
+  c.send = (text) => { c.sent.push(text); return new Promise((r) => { c.finish = r; }); };
+  return c;
+}
+
+test('send gives whether the conversation took the message: what its engine shows of it, or the end of its send', async () => {
+  const { manager, made } = setup();
+  await manager.open(A);
+  const c = heldConversation(made);
+  const r1 = manager.send(A, 'Run the tests.');
+  c.fire({ type: 'userMessage', text: 'Run the tests.', at: 6000, messageId: 'm1', held: true });
+  assert.deepStrictEqual(await r1, { taken: true, how: 'held' }, 'written to its program while a turn runs');
+  const r2 = manager.send(A, 'Then the lint.');
+  c.finish({ type: 'turnEnd', turnId: 't2', reason: 'error', at: 6001, error: { kind: 'exited', message: 'Claude Code exited on SIGKILL.' } });
+  assert.deepStrictEqual(await r2, { taken: false, reason: 'the conversation could not start on it: Claude Code exited on SIGKILL.' }, 'its program stopped as it came');
+});
+
+test('one that goes on without a page is let go of only once it took the message sent to it', async () => {
+  const { manager, made } = setup({ goesOn: () => true, unshownMs: 60000 });
+  await manager.openUnshown(A);
+  const c = heldConversation(made);
+  const r = manager.send(A, 'Run the tests.');
+  await tick(20);
+  assert.strictEqual(manager.has(A), true, 'kept here while it has not taken it: letting go of it now would leave the answer unknown');
+  c.fire({ type: 'userMessage', text: 'Run the tests.', at: 6000, messageId: 'm1', held: true });
+  assert.deepStrictEqual(await r, { taken: true, how: 'held' });
+  await tick(20);
+  assert.strictEqual(manager.has(A), false, 'and let go of once it did');
+  assert.strictEqual(c.aborted, 0);
+});
+
+test('closing a conversation tells a message it had not taken why: unknown where it goes on, not taken where it stops', async () => {
+  {
+    const { manager, made } = setup({ goesOn: () => true });
+    await manager.open(A);
+    heldConversation(made);
+    const p = {};
+    manager.attach(A, p);
+    const r = manager.send(A, 'Run the tests.');
+    manager.detach(A, p);
+    assert.deepStrictEqual(await r, { taken: false, unsure: true, reason: 'its tab was closed before it started on the message' },
+      'a tab of a conversation that goes on where it runs: this window cannot tell');
+  }
+  {
+    const { manager, made } = setup({ goesOn: () => false });
+    await manager.open(A);
+    heldConversation(made);
+    const r = manager.send(A, 'Run the tests.');
+    manager.disposeAll({ abort: true });
+    assert.deepStrictEqual(await r, { taken: false, reason: 'this VS Code window closed or reloaded before the conversation started on the message' },
+      'the window closing with a conversation that runs here, before its engine wrote the message: not taken');
+  }
+});
+
 test("a turn a subagent's report or what a subagent sent while it ran began is not the user's, as one another conversation's message began", async () => {
   for (const origin of ['subagent-report', 'subagent-message', 'peer']) {
     const { manager, made } = setup();
