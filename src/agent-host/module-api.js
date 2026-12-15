@@ -23,7 +23,8 @@
  *                          { outcome: 'submitted' } once the conversation took it or keeps it for its next turn
  *                          (src/delivery-receipt.js), or 'notReceived' when the host does not have it open, it waits
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
- *                          it came, the host let go of it or is stopping), with the reason. A Codex conversation takes it into the turn
+ *                          it came, the host let go of it or is stopping), with the reason; 'uncertain' when that is not
+ *                          known. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
