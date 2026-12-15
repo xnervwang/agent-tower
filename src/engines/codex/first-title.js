@@ -24,6 +24,11 @@ const { requestOf } = require('./mapper');
 
 const MAX_CHARS = 60;
 const TEXT_CHARS = 2000;
+/* The name a conversation sent no message yet is given when it moves to another channel (index.js moveTo): Codex writes
+   a thread to disk with its first turn or with a name, and only one on disk can be resumed by another app-server. These
+   are the words the chat pages show for a conversation with no title. The conversation does not take them for its title,
+   and its first message names it as any first message does. */
+const UNSENT_NAME = 'New conversation';
 /* How long the message waits for Codex to keep the name before its turn starts anyway. */
 const NAME_TIMEOUT_MS = 5000;
 /* What Codex answers to a name for a thread it has not written down yet; Codex's page tries once more after RETRY_MS. */
@@ -108,4 +113,4 @@ async function nameFirst(request, id, name, { log = () => {}, wait = (ms) => new
   }
 }
 
-module.exports = { titleOf, oneLine, cut, nameFirst, MAX_CHARS };
+module.exports = { titleOf, oneLine, cut, nameFirst, MAX_CHARS, UNSENT_NAME };

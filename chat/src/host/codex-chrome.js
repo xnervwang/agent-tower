@@ -324,6 +324,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
       const o = conversation.on((ev) => {
         if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort();
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
+        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
+        else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
         if (ev && ev.type === 'turnStart') recent.record();
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;

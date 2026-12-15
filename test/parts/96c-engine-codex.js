@@ -305,14 +305,16 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const c2 = await two.createSession('/w', { channel: 'One' });
       const opt = c2.options().find((o) => o.id === 'channel');
       eq(opt && [opt.value, opt.values.map((v) => v.value)], ['One', ['One', 'Two']], 'with two channels a conversation offers the channel as an option');
-      let early = null;
-      try { await c2.setOption('channel', 'Two'); } catch (e) { early = e; }
-      eq([early && early.code, c2._channel], ['unsupported', 'One'], 'before its first message a conversation cannot move to another channel, since Codex has not kept it yet');
+      const early = await c2.setOption('channel', 'Two').then(() => null, (e) => e);
+      eq([early && early.message, c2._channel], [null, 'Two'],
+        'before its first message a conversation moves to another channel too, written down first so that the other channel can resume it (96zv-codex-channel-move has the rest)');
+      await c2.setOption('channel', 'One');
       await c2.send('hello');
       const onePid = c2._server.pid;
+      const resumesOnTwo = () => readJsonLines(logTwo).filter((r) => r.method === 'thread/resume' && r.params.threadId === c2.id).length;
+      const before = resumesOnTwo();
       await c2.setOption('channel', 'Two');
-      const twoLog = readJsonLines(logTwo);
-      eq([c2._channel, c2.options().find((o) => o.id === 'channel').value, c2._server.pid !== onePid, twoLog.some((r) => r.method === 'thread/resume' && r.params.threadId === c2.id)],
+      eq([c2._channel, c2.options().find((o) => o.id === 'channel').value, c2._server.pid !== onePid, resumesOnTwo() > before],
         ['Two', 'Two', true, true], 'after a turn the conversation moves: the first channel\'s app-server lets it go and the other one resumes it');
       const there = await c2.send('hello');
       eq(there.reason, 'endTurn', 'and its next message runs on the new channel');
