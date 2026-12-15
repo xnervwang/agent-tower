@@ -102,7 +102,10 @@ function readPage() {
         purple: r.querySelectorAll('.sup-own').length };
     }
     if (r.matches('.sys-line')) {
-      const line = r.matches('details') ? r.querySelector(':scope > summary') : r.querySelector('.sys-words');
+      const shown = r.matches('details') ? r.querySelector(':scope > summary') : r.querySelector('.sys-words');
+      /* Its words without the time and the delay in front, which the Claude Code panel's new look may hide. */
+      const line = shown.cloneNode(true);
+      for (const t of line.querySelectorAll('.time, .elapsed')) t.remove();
       const raw = r.querySelector('.sys-raw, .aside-text');
       return { kind: 'program', words: text(line), centred: style(r).textAlign === 'center', dot: style(r, '::before').display !== 'none',
         small: parseFloat(style(r).fontSize) < body, open: (r.matches('details') ? r : r.querySelector('details')).open,

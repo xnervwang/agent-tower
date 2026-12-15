@@ -4112,7 +4112,8 @@
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || (it.kind !== 'tool' && it.kind !== 'subagent')) continue;
-      if (toolId ? it.toolId === toolId : (it.child && it.child.title === title) || (it.kind === 'subagent' && it.title === title) || (it.prompt != null && it.summary === title)) found = e;
+      if (toolId ? it.toolId === toolId : (it.child && it.child.title === title) || (it.kind === 'subagent' && it.title === title)
+        || ((it.prompt != null || SUBAGENT_CALL.test(it.name || '')) && it.summary === title)) found = e;
     }
     if (found) {
       if ((subView === 'main' && found.share) || !C.subagentShown(found.item, subView)) setSubView('all');
@@ -4124,6 +4125,8 @@
     const sub = (toolId && subs.find((x) => String(x.id) === toolId)) || subs.find((x) => x.title === title);
     if (sub) { bgEl.open = true; showDetail(sub.key); }
   }
+  /* The calls that start a subagent: Claude Code's Agent (Task before it), OpenCode's task, which name it by what it does. */
+  const SUBAGENT_CALL = /^(?:Agent|Task|task|subagent)$/;
   /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */
   function showJob(job) {
     const one = agentMap ? listOf(agentMap.sessions).find((x) => String(x.id) === job) : null;

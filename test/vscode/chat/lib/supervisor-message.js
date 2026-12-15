@@ -116,11 +116,17 @@ async function run(t) {
   });
   const toLast = (f) => f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
 
-  // S1. The supervisor: another conversation of this extension, with one message so that it is listed.
+  // S1. The supervisor: another conversation of this extension, with one message so that it is listed, named Fleet lead.
+  //     The words under a relayed message name the supervisor by its title in the list now, as a sender is named.
   const lead = await fresh();
   check(!!lead.f && !!lead.id, 'a conversation opens to stand in for the supervisor', lead.id);
   if (!lead.f || !lead.id) return;
   await say(lead.f, 'Reply with only the word lead.');
+  const named = async (title) => {
+    await ext('return api.test.rename(arg.id, arg.title);', { id: lead.id, title });
+    return until(async () => (((await ext('return api.test.source.listConversations();')) || []).find((c) => c.sessionId === lead.id) || {}).title === title || null, 10000);
+  };
+  check(!!(await named('Fleet lead')), 'the supervisor is listed as Fleet lead');
 
   // S2. The conversation the supervisor looks after, with a message of the user's own in English.
   let { f: chat, id } = await fresh();
@@ -150,7 +156,7 @@ async function run(t) {
   const rgb = (c) => { const n = (String(c).match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(srgb/.test(String(c)) ? n.map((x) => x * 255) : n; };
   const mixed = (a, b, share) => rgb(a).map((x, i) => x * share + rgb(b)[i] * (1 - share));
   const near = (c, want) => rgb(c).length === 3 && want.length === 3 && rgb(c).every((x, i) => Math.abs(x - want[i]) <= 2);
-  check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.inputBg, 0.18)) && mine.tint !== s1.tint,
+  check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.inputBg, 0.18)),
     "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the input background",
     { mine, focus: after1.focus, blue: after1.blue, input: after1.inputBg, want: mixed(after1.blue, after1.inputBg, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
@@ -195,11 +201,14 @@ async function run(t) {
   await setting('chinese');
   const zh = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.full === '经 Fleet lead 转达' && s.lang === 'zh-CN') ? l : null; }, 10000);
   check(!!zh, "with the setting at chinese, every one reads 经 … 转达; the supervisor's title stays as it is", zh && zh.sups);
+  /* Renamed, the supervisor goes by its new title under its earlier messages too. */
+  check(!!(await named('构建主管')), 'the supervisor is renamed 构建主管');
   const r3 = await deliver(id, signed(`opencode:${lead.id}`, '构建主管', ZH_BODY), 'window-supervisor-3');
   const after3 = await until(async () => { const l = await look(chat); return l.sups.length === 3 && l.status === 'idle' ? l : null; }, turnMs);
   const s3 = after3 && after3.sups[2];
-  check(!!r3 && r3.outcome === 'submitted' && !!s3 && s3.full === '经 构建主管 转达' && s3.own.length === 1 && s3.own[0] === ZH_BODY[1],
-    "a supervisor's message in Chinese reads 经 构建主管 转达, and its sentence marked （主管的安排） has its patch", s3);
+  check(!!r3 && r3.outcome === 'submitted' && !!s3 && s3.full === '经 构建主管 转达' && s3.own.length === 1 && s3.own[0] === ZH_BODY[1]
+    && after3.sups.every((s) => s.full === '经 构建主管 转达'),
+  "a supervisor's message in Chinese reads 经 构建主管 转达, as the earlier ones now do, and its sentence marked （主管的安排） has its patch", after3 && after3.sups);
   await setting('auto');
   const auto = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Relayed by /.test(s.full)) ? l : null; }, 10000);
   await setting('english');
@@ -209,7 +218,7 @@ async function run(t) {
   check(!!auto && !!en && !!zh2, `the ${KEY} setting at auto follows VS Code's display language, and english or chinese puts every one in that language`, { auto: !!auto, en: !!en, zh: !!zh2 });
   await centreLast(chat);
   await picture('sm3-supervisor-chinese-dark', { features: ['supervisor message', 'supervisor badge', 'badge language'],
-    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn as the user's own: a box with the same blue bar and background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and no time. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 Fleet lead 转达" under it.` });
+    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn as the user's own: a box with the same blue bar and background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and no time. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
 
   // S6. The supervisor's name opens its conversation.
   await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
@@ -250,12 +259,12 @@ async function run(t) {
     return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const l = await look(chat); return l.width <= 480 && l.sups.length === 3 && l.sups.every((s) => s.byShown) ? l : null; }, 10000) : null;
-  check(!!narrow && narrow.sups[2].full === '经 构建主管 转达' && narrow.sups[0].full === '经 Fleet lead 转达' && narrow.sups.every((s) => s.byLines === 1),
+  check(!!narrow && narrow.sups.every((s) => s.full === '经 构建主管 转达' && s.byLines === 1),
     "in a narrow log the words under each one still name the supervisor on one line", narrow || (chat && await look(chat)));
   if (chat) {
     await centreLast(chat);
     await picture('sm5-supervisor-narrow-dark', { features: ['supervisor message', 'narrow log'],
-      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "经 构建主管 转达" on the latest, in the middle of the log, and "经 Fleet lead 转达" on any earlier one in sight. Nothing is squeezed into a sliver.' });
+      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "经 构建主管 转达", the latest in the middle of the log. Nothing is squeezed into a sliver.' });
     await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
     const opened2 = await until(async () => ((await inFront()) === lead.id ? true : null), 15000);
     check(!!opened2, "in a narrow log a click on the supervisor's name opens its conversation", { front: await inFront() });
