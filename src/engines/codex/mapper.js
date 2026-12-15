@@ -66,7 +66,8 @@ function errorOf(err) {
   const kind = isBio(err.message) ? 'refused' : ERROR_KIND[errorCode(err.codexErrorInfo)] || 'unavailable';
   if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
   const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
-  return { kind, message };
+  /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. */
+  return { kind, message, ...(BUSY.has(errorCode(err.codexErrorInfo)) ? { busy: true } : {}) };
 }
 
 /*

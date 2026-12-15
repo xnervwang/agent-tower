@@ -133,6 +133,18 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'and the error kind Codex gave');
   });
 
+  await section('a turn the busy server failed', async () => {
+    const of = (codexErrorInfo) => mapper.errorOf({ message: 'Server is overloaded', codexErrorInfo });
+    eq([of('serverOverloaded').busy, of('policyCapacityUnavailable').busy, of({ serverOverloaded: {} }).busy, of('internalServerError').busy, of(null).busy],
+      [true, true, true, undefined, undefined], 'an error of an overloaded server or of one out of capacity says the server is busy, and no other does');
+    const got = [];
+    const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 7 });
+    m.handle('turn/started', { threadId: 'th', turn: { id: 't1' } });
+    m.handle('turn/completed', { threadId: 'th', turn: { id: 't1', status: 'failed', error: { message: 'Server is overloaded', codexErrorInfo: 'serverOverloaded', additionalDetails: null } } });
+    const end = got.find((e) => e.type === 'turnEnd');
+    eq(end && [end.reason, end.error && end.error.kind, end.error && end.error.busy], ['error', 'unavailable', true], 'the turn it failed ends with that error');
+  });
+
   await section('the last call\'s whole token count', async () => {
     const u = mapper.usageOf({ last: { inputTokens: 1000, cachedInputTokens: 200, outputTokens: 500, totalTokens: 1500 }, modelContextWindow: 10000 });
     eq([u.input, u.output, u.contextUsed, u.lastTotal, u.contextWindow], [1000, 500, 1000, 1500, 10000],
