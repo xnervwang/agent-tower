@@ -698,6 +698,9 @@ function errorText(error, engine) {
 const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind === 'stuck';
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
+/* The engines whose page ends a turn you stopped with its own Interrupted row (chat.js paintInterrupted), as the Claude
+   Code panel's new look does, so that it takes no Stopped. notice besides. */
+const STOP_ROW_ENGINES = new Set(['claude', 'opencode']);
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -950,7 +953,7 @@ function endTurn(s, ev, at) {
     const busy = !limit && !!ev.error && ev.error.busy === true;
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
       ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}) }) }).s;
-  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && s.engine === 'claude')) {
+  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }

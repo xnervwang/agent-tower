@@ -2481,12 +2481,13 @@ async function main() {
             }
             await chat.focus('#input');
             await chat.press('#input', 'Escape');
-            const stopped = await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .notice')].some((n) => /^Stopped\.$/.test(n.textContent))), 20000);
+            const stopped = await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .interrupted-row')].some((n) => n.textContent === 'Interrupted')
+              && ![...document.querySelectorAll('#log .notice')].some((n) => /^Stopped\.$/.test(n.textContent))), 20000);
             check(running && stopped && (await figures()) > beforeEsc, 'Esc stops the running turn', { running, stopped });
             await shot('20-esc-stopped', { features: ['Esc stops'],
               expect: real
-                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
-                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it a "Stopped." notice and the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
+                ? 'The shell row for "sleep 45" ends in an error OpenCode gave it (a red dot; opened, its OUT says the command was interrupted by the user); after its answered permission row (allowed once), an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.'
+                : 'The shell row for "sleep 45" ends with the word "Stopped" in a faded row; after it an Interrupted row with a hollow grey dot, then the figures on a line of their own; the square stop button under the message box is back to the send arrow.',
               part: '#workbench\\.parts\\.editor' });
 
             // 3t. The info box.
@@ -2761,7 +2762,7 @@ async function main() {
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
       /* OpenCode's record of a session holds no requests and no stop reasons, so answered permission requests, a question
-         left open when its turn stopped and notices such as "Stopped." are not replayed. Nor is a /compact the user typed:
+         left open when its turn stopped, notices and the Interrupted row of a turn stopped are not replayed. Nor is a /compact the user typed:
          OpenCode records only the compaction. An answered or dismissed question comes back from its call; every other
          entry comes back too. */
       const afterReload = again ? await logShape(again).catch(() => null) : null;
@@ -2770,7 +2771,7 @@ async function main() {
       if (lost && lost.length) console.log(`  note  entries before and after the reload differ in: ${lost.join(', ')}`);
       const compacted = beforeReload ? beforeReload.kinds.compaction || 0 : 0;
       const users = beforeReload ? beforeReload.kinds.user || 0 : 0;
-      check(!!lost && lost.every((d) => /^(permission|question|notice) /.test(d) || (real && compacted > 0 && d === `user ${users}->${users - compacted}`)),
+      check(!!lost && lost.every((d) => /^(permission|question|notice|interrupted-row) /.test(d) || (real && compacted > 0 && d === `user ${users}->${users - compacted}`)),
         'after the reload the page has the same messages, replies, tool rows, subagent boxes and compaction lines as before', { before: beforeReload, after: afterReload && afterReload.kinds });
       if (beforeReload && beforeReload.answered.length) {
         check(!!afterReload && JSON.stringify(afterReload.answered) === JSON.stringify(beforeReload.answered) && afterReload.questionRows === beforeReload.questionRows,

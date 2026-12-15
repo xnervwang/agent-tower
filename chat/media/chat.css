@@ -6395,6 +6395,13 @@ body:not([data-agent="Codex"]) .tl::before {
   left: 3px;
   top: 11px;
 }
+/* The row that ends a turn you stopped (chat.js paintInterrupted), as the new look draws it: a hollow dot, then
+   Interrupted in the text's colour. */
+body:not([data-agent="Codex"]) .interrupted-row::before {
+  box-sizing: border-box;
+  background: none;
+  border: 1.5px solid var(--muted);
+}
 body:not([data-agent="Codex"]) .tl::after {
   display: none;
   left: 6px;

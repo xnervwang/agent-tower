@@ -4693,6 +4693,27 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
+     Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
+     the turn's figures when they have a row of their own. */
+  function paintInterrupted(entry, item) {
+    if (!(NEW_LOOK && item.reason === 'aborted')) {
+      if (entry.stopRow) { entry.stopRow.remove(); entry.stopRow = null; }
+      return;
+    }
+    if (!entry.stopRow) {
+      entry.stopRow = el('div', 'interrupted-row tl');
+      entry.stopRow.dataset.id = `${item.id}-interrupted`;
+      entry.stopRow.append(el('span', 'interrupted-words', 'Interrupted'));
+    }
+    const row = entry.row && entry.row.parentElement ? entry.row : null;
+    const last = turnLast.get(item.turn);
+    const after = last && last.el && last.el.parentElement ? last.el : null;
+    let moved = false;
+    if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }
+    else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }
+    if (moved) scheduleSide();
+  }
   /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the
      figures' goalAchieved, view-model markAchieved), after a rule and a check, as Codex's panel has it; on the turn's
      figures row when the turn has no reply. */
@@ -5480,6 +5501,7 @@
         endedTurns.add(item.turn);
         placeChanges();
         paintAchieved(entry, item);
+        paintInterrupted(entry, item);
         break;
       }
       case 'other':
