@@ -88,6 +88,22 @@ test('the page draws the question at its top: the title, the message quoted, the
   assert.match(CSS, /\.page-ask \.ask-answer::before \{\n\s*content: attr\(data-key\);/);
 });
 
+test('with no file to put back, what a rewind never undoes is a grey block with an info sign, and Cancel the main answer, as in the Claude Code panel', () => {
+  const rewinding = require('../../src/host/rewind');
+  const page = rewinding.codePage({ messageId: 'm1', tracked: true, files: [], modes: ['conversation'] });
+  assert.deepEqual([page.detail.split('\n'), page.buttons], [['No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'], [{ label: 'Rewind', disabled: true }]]);
+  const ASK_INFO = new RegExp(/const ASK_INFO = \/(.*)\/;/.exec(PAGE)[1].replace(/\\\\/g, '\\'));
+  assert.ok(ASK_INFO.test(page.detail.split('\n')[1]) && !ASK_INFO.test(page.detail.split('\n')[0]), "the page knows the core's second line, and only it");
+  const detail = /function askDetail\(detail\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(detail, /if \(ASK_INFO\.test\(line\)\) \{ blocks\.push\(el\('div', 'ask-info ask-code', line\)\); continue; \}/);
+  const show = /function showAsk\(m\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(show, /const main = list\[0\] && !list\[0\]\.disabled \? 0 : list\.length - 1;/, 'Cancel is the main answer where the first cannot be picked');
+  assert.match(show, /const row = el\('button', i === main \? 'ask-answer primary' : 'ask-answer'\);/);
+  assert.match(show, /\(answers\.querySelector\('\.ask-answer:not\(:disabled\)'\) \|\| answers\.lastChild\)\.focus\(\);/, 'and has the focus');
+  assert.match(CSS, /\.page-ask \.ask-info \{[^}]*border-radius: 6px;[^}]*background: var\(--at-fill\);/, 'grey, with the warning block\'s shape');
+  assert.match(CSS, /\.page-ask \.ask-info::before \{\n\s*content: '\\ea74';/, 'and the info sign');
+});
+
 test('the host asks on the page only where the page can show it, and in a modal of the window otherwise', () => {
   assert.match(PANEL, /if \(this\.disposed \|\| !this\.ready \|\| !list\.length \|\| \(this\.panel && this\.panel\.visible === false\)\) return Promise\.resolve\(null\);/,
     'a Codex conversation\'s page asks too, as the other agents\' do');

@@ -5913,6 +5913,8 @@
   }
   const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
   const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  /* With no file to put back, the Claude Code panel says what a rewind never undoes in a grey block with an info sign. */
+  const ASK_INFO = /^Changes by commands and agents aren\u2019t undone\.$/;
   function askDetail(detail) {
     const blocks = [];
     let files = null;
@@ -5925,6 +5927,7 @@
       }
       files = null;
       if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
+      if (ASK_INFO.test(line)) { blocks.push(el('div', 'ask-info ask-code', line)); continue; }
       const p = el('p', 'ask-line');
       const m = ASK_COUNTS.exec(line);
       if (m) {
@@ -5980,8 +5983,10 @@
     if (m.note && typeof m.note.text === 'string' && m.note.text) box.append(el('div', m.note.kind === 'error' ? 'ask-note ask-error' : 'ask-note ask-said', m.note.text));
     const answers = el('div', 'ask-answers');
     const list = [...(Array.isArray(m.buttons) ? m.buttons : []).filter((b) => b && typeof b.label === 'string'), { label: 'Cancel', cancel: true }];
+    /* The first answer is the main one; where it cannot be picked, Cancel is, as in the Claude Code panel. */
+    const main = list[0] && !list[0].disabled ? 0 : list.length - 1;
     list.forEach((b, i) => {
-      const row = el('button', i === 0 && !b.disabled ? 'ask-answer primary' : 'ask-answer');
+      const row = el('button', i === main ? 'ask-answer primary' : 'ask-answer');
       row.type = 'button';
       row.dataset.key = String(i + 1);
       row.disabled = b.disabled === true;

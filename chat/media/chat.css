@@ -7495,6 +7495,27 @@ body:not([data-agent="Codex"]) .question.cc-ask .perm-actions button.q-submit {
   line-height: 1.4;
   color: var(--vscode-editorWarning-foreground, #cca700);
 }
+/* What a rewind never undoes, when it has no file to put back: the warning's block in grey, with an info sign. */
+.page-ask .ask-info {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-info::before {
+  content: '\ea74';
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--at-ink-quiet);
+}
+body.vscode-high-contrast .page-ask .ask-info {
+  border: 1px solid var(--vscode-contrastBorder, var(--at-float-border));
+}
 /* The choices of what goes back, the picked one filled with a check at its end (chat.js pickAskChoice); the program's
    words in a grey or a red box. */
 .page-ask .ask-choices {
