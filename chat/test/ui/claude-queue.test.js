@@ -141,7 +141,7 @@ test('on a Claude Code or OpenCode page the queue is the log\'s last row, each m
   for (const words of ["const QUEUE_IN_LOG = AGENT !== 'Codex';", 'if (QUEUE_IN_LOG && log.lastElementChild !== queuedEl) log.appendChild(queuedEl);',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
     '      staged.replaceChildren();\n      keepQueuedLast();', '(QUEUE_IN_LOG ? queuedBox(q) : queuedChip(q))',
-    "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "row.append(box, el('span', 'queued-state', 'Queued'));",
+    "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
     "row.append(mark, meta, box, el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
     assert.ok(PAGE.includes(words), words);

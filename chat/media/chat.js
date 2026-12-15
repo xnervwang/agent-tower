@@ -7033,20 +7033,14 @@
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
      the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
-     at its top right. One a supervisor passed on names the supervisor before its time; one from another conversation
-     is drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
+     at its top right. One a supervisor passed on names the supervisor under it; one from another conversation is
+     drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
   function queuedBox(q) {
     const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);
     const box = el('div', 'user-box');
     const { meta, time } = metaRow();
     time.textContent = q.at ? stamp(q.at) : '';
     const clip = el('div', 'fold-clip');
-    if (q.supervisor) {
-      const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
-      const from = el('span', 'queued-from', w.full);
-      from.title = w.full;
-      meta.prepend(from);
-    }
     if (q.sender) {
       const title = senderTitle(q.sender);
       const w = P.senderWords(supLang(), title, supervises(q.sender));
@@ -7063,7 +7057,15 @@
     }
     clip.append(meta, el('div', 'bubble', C.queuedText(q)));
     box.append(clip);
-    row.append(box, el('span', 'queued-state', 'Queued'));
+    row.append(box);
+    /* The supervisor named in small words under the box, as under its messages in the log. */
+    if (q.supervisor) {
+      const w = P.relayWords(relayLang(), P.senderName(q.supervisor, titleBy) || q.supervisor.title);
+      const by = el('div', 'relay-by queued-from', w.full);
+      by.title = w.full;
+      row.append(by);
+    }
+    row.append(el('span', 'queued-state', 'Queued'));
     return row;
   }
   /* The same over a Codex page's message box: a row with Queued and the words. */
