@@ -1948,7 +1948,8 @@ function reduce(s, ev, now) {
       if (ev.synthetic === true) {
         if (ev.hook === true && ev.origin === 'stop-hook') return hookWentOn(s, at);
         if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) return originMessage(s, ev, at);
-        if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), String(ev.text), at);
+        /* Without the end line it was sent with (chat/src/notices.js withEnd), which the page does not draw. */
+        if (String(ev.text || '').startsWith(NOTICE_HEAD)) return agentTowerNotice(noticeBegan(s), splitEnd(String(ev.text))[0], at);
         return addAside(s, asideOf(ev), at);
       }
       /* A notice and the message after it, which Claude Code gives the model as one once both waited for a turn to end, as
