@@ -712,6 +712,9 @@
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
   const thoughtsOpen = (opens) => opens.some((o) => !o);
+  /* Whether a call's IN or OUT box shows only part of its text: one of its `pres` cut by its height or width, or its
+     long output `folded` behind a button. */
+  const partCut = (pres, folded) => folded || pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1);
   /* The last of `entries` that is your message or a reply's text and is shown, for Focus Last Message; null for none. */
   function lastMessage(entries) {
     for (let i = (entries || []).length - 1; i >= 0; i--) {
@@ -1291,7 +1294,7 @@
   }
 
   return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, allowLabel, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, outputFold, imageShrunk, toolClock, changesSpot, attachmentCard, conversationMarkdown, copyMenuRows, zoomStep, ZOOMS, imageFileName, ownColor, pathParts, inputText, OUT_OVER, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField,
-    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial };
+    thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut };
 }));
 
 (function () {
@@ -2480,6 +2483,19 @@
     row.append(el('div', 'tool-row-label', label), pre);
     return { row, pre };
   }
+  /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
+     Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
+  function partOpens(entry, box, part) {
+    const cut = () => P.partCut([...box.querySelectorAll('pre')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
+    box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
+    box.addEventListener('click', (e) => {
+      const pre = e.target.closest && e.target.closest('pre');
+      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
+      const sel = window.getSelection && window.getSelection();
+      if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
+      if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part });
+    });
+  }
 
   /* A long message from the user or a supervisor shows its first `foldAt` lines, the last of them fading out, as Claude
      Code's panel folds the user's messages. */
@@ -3653,6 +3669,8 @@
         const outWrap = el('div', 'out-wrap');
         outRow.pre.replaceWith(outWrap);
         outWrap.append(outRow.pre, entry.outMore, entry.outTail);
+        partOpens(entry, entry.inBox, 'input');
+        partOpens(entry, entry.outBox, 'output');
         entry.todoBox = el('div', 'todo-list');
         entry.diffBox = el('div', 'tool-diff');
         /* How a command ended, under its output, as Codex's own command card ends (O.commandFooter). */

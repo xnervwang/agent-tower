@@ -65,7 +65,7 @@ test('activate registers, and starts nothing', async () => {
     /* The key works in a chat tab, in the Agent Tower Chat view, and elsewhere unless the Claude Code panel came to the
        front after the chat tab, so it does not take the official panel's keys. */
     assert.ok(/activeCustomEditorId == 'agentTower.chat\.chat'/.test(k.when) || /^isWorkspaceTrusted && (?:editorTextFocus && )?!agentTower\.chat\.otherChatLast\b/.test(k.when)
-      || /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'\)( && !agentTower\.chat\.sidebarCodex)?$/.test(k.when),
+      || /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'\)( && config\.agentTower\.chat\.enableNewConversationShortcut)?( && !agentTower\.chat\.sidebarCodex)?$/.test(k.when),
       `${k.command} works only in a chat tab, the chat view, or where it gives way to the Claude Code panel: ${k.when}`);
   }
   const home = process.env.AGENT_TOWER_CHAT_HOME;
