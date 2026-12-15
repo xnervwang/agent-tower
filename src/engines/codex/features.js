@@ -66,6 +66,8 @@ module.exports = [
   require('./items'),
   /* A listed conversation waiting for the answer to questions Codex left in a reply. */
   require('./reply-questions'),
+  /* The answers to those questions, steered into the turn that asked as Codex's panel sends them. */
+  require('./async-answers'),
   /* The open conversations that keep the context window Codex loaded them with after the setting changed. */
   require('./context-window'),
   /* A sub-agent's conversation opened in its own tab: unloaded when Codex will not resume it, and naming its parent. */

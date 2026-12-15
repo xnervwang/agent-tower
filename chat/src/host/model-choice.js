@@ -154,6 +154,7 @@ function withModelChoice(inner, deps) {
     'answerAutoDefault',
     'answerBypassSwitch',
     'answerHeldMessage',
+    'answerQuestions',
     'approveDenied',
     'autoMode',
     'backgroundWork',

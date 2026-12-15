@@ -945,6 +945,8 @@ function start(context, log, gate, channel, core) {
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
     /* Its log's conversation detail mode, and Retry under a turn a busy server failed (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv });
+    /* The answers to the model's questions in a reply, sent at once (src/host/codex-ask.js). */
+    if (cxComposer) require('./src/host/codex-ask').answerPage(cxComposer, { conversation: conv, post: (m) => chat.post(m), log });
     /* A Claude Code page's session changes, prompt cache, /status, /sandbox, /skills and /plugin dialogs and auto mode
        cards (src/host/claude-extras.js). */
     const clExtras = conv.engine === 'claude' ? require('./src/host/claude-extras').createClaudeExtras({ vscode, conversation: conv,

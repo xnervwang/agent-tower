@@ -823,6 +823,7 @@ ${icons}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('codex-timeline.css')}">
 <link rel="stylesheet" href="${media('codex-composer.css')}">
 <link rel="stylesheet" href="${media('codex-mcp-reauth.css')}">
+<link rel="stylesheet" href="${media('codex-ask.css')}">
 <link rel="stylesheet" href="${media('codex-messages.css')}">
 <link rel="stylesheet" href="${media('codex-chrome.css')}">
 <link rel="stylesheet" href="${media('claude-extras.css')}">
@@ -880,6 +881,7 @@ ${engine === 'codex' ? '<div id="welcome" hidden><div id="recent" hidden></div><
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 <script src="${media('codex-agents.js')}"></script>
+<script src="${media('codex-ask.js')}"></script>
 <script src="${media('codex-hooks.js')}"></script>
 <script src="${media('codex-mcp-reauth.js')}"></script>
 <script src="${media('codex-undo.js')}"></script>
