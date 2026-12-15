@@ -305,8 +305,15 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question' });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
+      /* A box the agent's interface shows and waits on (Claude Code's auto mode Continue / Stop, Session paused, an MCP
+         server's form) waits for the user's choice until it is settled. */
+      case 'dialog':
+        if (!ev.requestId) break;
+        e.asking.set(ev.requestId, { tool: '', kind: 'choice' });
+        e.state = 'waiting'; e.waitingTool = ''; e.waitingKind = 'choice'; break;
       case 'permissionSettled':
       case 'questionSettled':
+      case 'dialogSettled':
         e.asking.delete(ev.requestId);
         stillAsking(e);
         break;
