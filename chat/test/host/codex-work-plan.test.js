@@ -512,6 +512,27 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   t.plan.dispose();
 });
 
+test('a change to config.toml made before the watch has taken its first look still starts a pass soon', async () => {
+  /* fs.watchFile takes the file as it is at its first look, made later than the call on a busy machine, and a change
+     before that look is not one it reports. Here the watch is put on 300 ms late, after the change. */
+  const realWatch = fs.watchFile;
+  fs.watchFile = (f, opts, fn) => { const t = setTimeout(() => realWatch(f, opts, fn), 300); if (t.unref) t.unref(); };
+  try {
+    const t = make({ timing: { soonMs: 20, watchMs: 20 } });
+    t.f.st.others = [OTHER_ID];
+    touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
+    await t.plan.start();
+    t.f.st.others = [];
+    touchConfig(t, '', 5000);
+    /* Waits for the install itself; the bound only ends a run that hangs. */
+    const end = Date.now() + 10000;
+    while (!t.f.names().includes('installPlugin') && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    await t.plan.whenIdle();
+    assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the change before the watch looked is seen, and this copy is installed');
+    t.plan.dispose();
+  } finally { fs.watchFile = realWatch; }
+});
+
 const TRUST_ASK = 'Trust the work plan hooks in Codex?';
 /* python.org's build stands in for this machine's while fn runs, as on Windows. */
 async function withBuild(fn) {
