@@ -207,8 +207,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 }
 /* A column, so that an open request can be pushed down to the message box when the conversation is short. The
    scrollbar's room is kept whether or not it shows, and chat.js puts its width in --sb for what lines up with it.
-   The log runs down behind the bottom bar, as in Claude Code. chat.js puts the bar's height in --float-h, which is
-   both the padding below the last row and the scroll padding, so a row scrolled into view is not left under the bar. */
+   The log runs down behind the bottom bar, as in Claude Code. chat.js floatH() makes the bar's height both the padding
+   below the last row and the scroll padding, written on the log itself, so a row scrolled into view is not left under
+   the bar; the parts placed by the bar get it as --float-h. */
 #log {
   flex: 1 1 auto;
   min-width: 0;
@@ -263,8 +264,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   line-height: 1.6;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
-   not count while the queue is empty. */
-#log:has(> :not(#status, #queued:empty)) ~ #welcome {
+   not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
+   the log would have the browser check every row of a long conversation again after each change in it. */
+#welcome.log-has-rows {
   display: none;
 }
 
@@ -5877,8 +5879,9 @@ body.vscode-high-contrast #composer, body.vscode-high-contrast #composer:focus-w
   cursor: default;
 }
 /* The header's history button opens the folder's other conversations, so the row under the message box has none, as
-   the Claude Code panel's has none. */
-body:has(> #pageHead) #tools #historyBtn {
+   the Claude Code panel's has none. The header and the bottom bar are both children of the body; a :has() rule on the
+   body would have the browser check the whole page again after any change in it. */
+#pageHead ~ #bottom #tools #historyBtn {
   display: none;
 }
 /* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it

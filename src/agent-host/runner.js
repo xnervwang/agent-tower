@@ -4,12 +4,17 @@
 
 'use strict';
 /*
- * The runner: one small process per engine program (opencode acp, claude, codex app-server) that holds the program's
- * standard input and output, so that the program goes on when the conversation host stops, crashes or is replaced.
- * It knows nothing of the program's protocol. It uses only Node's own modules and its protocol (RUNNER_PROTOCOL) is
- * meant to stay as it is: a host of any later version still has to speak it to the runners already running.
+ * The runner: a small process that holds the standard input and output of engine programs (opencode acp, claude, codex
+ * app-server), so that a program goes on when the conversation host stops, crashes or is replaced. It knows nothing of
+ * a program's protocol. It uses only Node's own modules and its protocol (RUNNER_PROTOCOL) is meant to stay as it is:
+ * a host of any later version still has to speak it to the runners already running.
  *
  *   <node> runner.js <runner folder> <spec>
+ *
+ * starts one program; a host may then have the same process start up to CARRY_MAX programs in all (`carry` below), so
+ * that a host with many conversations does not run a Node process for each of them. Each program keeps a folder, a
+ * key, a socket and a control protocol of its own, as if it had a runner of its own; what is said below is of one
+ * program and its folder. The process exits once every program it started has been released or has left.
  *
  * <spec> is base64 of JSON { id, command, args, cwd }. The program gets the runner's environment, less
  * AGENT_TOWER_RUNNER_ELECTRON and, when that is set, ELECTRON_RUN_AS_NODE (which only the runner needed). The folder
@@ -39,9 +44,21 @@
  *   host → signal { name }                        sends a signal to the program's process group
  *   host → stop { graceMs }                       closes standard input, waits graceMs, then SIGTERM to the group, 5 s
  *                                                 later SIGKILL; on Windows taskkill /T /F
- *   host → release                                once the program has exited: the runner removes its folder and exits
+ *   host → release                                once the program has exited: the runner removes its folder, and the
+ *                                                 process exits once it holds no other program
+ *   host → carry { dir, spec, env }               starts another program in this process: `dir` a folder beside this
+ *                                                 one with its `key` written, `spec` as on the command line, `env` the
+ *                                                 program's environment as the runner's own would be
+ *   runner → carried { dir, ok, refused?, error? } ok: started, as a runner of its own would have; refused: nothing was
+ *                                                 started (a full or stopping process, or a folder elsewhere), and the
+ *                                                 host starts a runner for it; error: the start failed as it would have
+ *                                                 in a runner of its own, and exit.json in `dir` says why
  *
- * After the program exits the runner waits up to KEEP_MS for a host to release it, then exits and leaves the folder.
+ * `hello` also carries `carries`, the most programs the process takes in all (CARRY_MAX); a runner that does not say
+ * it is not asked to carry. An error in what the runner does for one program (writing its output, reading it back)
+ * stops that program rather than the process.
+ *
+ * After the program exits the runner waits up to KEEP_MS for a host to release it, then lets it go and leaves the folder.
  * A runner that was asked to stop its program (`stop`, or SIGTERM to the runner) does not wait: once the program has
  * exited and no host is connected, it removes its folder and exits as if released. A host that stops tends to exit
  * before the exit of a program it stopped reaches it, and no host has a use for a stopped program.
@@ -61,6 +78,12 @@ const STDERR_TAIL = 16 * 1024;
 /* The most of the standard error written before any host followed that the first follow is sent. */
 const STDERR_EARLY = 64 * 1024;
 const MAX_LINE = 64 * 1024 * 1024;
+/* The most programs one runner process holds. */
+const CARRY_MAX = 8;
+
+/* The programs this process holds, each the run() that started it; the process exits once none is left. */
+const held = new Set();
+let signalsHooked = false;
 
 function socketOf(dir) {
   if (process.platform === 'win32') {
@@ -75,10 +98,10 @@ function socketOf(dir) {
   return path.join(require('os').tmpdir(), `agent-tower-runner-${crypto.createHash('sha256').update(`${user}\0${p}`).digest('hex').slice(0, 16)}.sock`);
 }
 
-function run(dir, specText) {
+function run(dir, specText, programEnv = process.env) {
   const spec = JSON.parse(Buffer.from(String(specText), 'base64').toString('utf8'));
   const key = fs.readFileSync(path.join(dir, 'key'), 'utf8').trim();
-  const env = { ...process.env };
+  const env = { ...programEnv };
   if (env.AGENT_TOWER_RUNNER_ELECTRON) { delete env.ELECTRON_RUN_AS_NODE; delete env.AGENT_TOWER_RUNNER_ELECTRON; }
   const socket = socketOf(dir);
   const conns = new Set();
@@ -93,6 +116,8 @@ function run(dir, specText) {
   let released = false;
   /* Set once the runner was asked to stop its program. */
   let stopping = false;
+  let finished = false;
+  const self = { stop: (graceMs) => stop(graceMs) };
 
   const send = (c, msg) => { if (!c.destroyed && c.writable) { try { c.write(`${JSON.stringify(msg)}\n`); } catch (_) { /* gone */ } } };
   const segments = () => fs.readdirSync(dir).map((n) => /^out-(\d+)\.log$/.exec(n)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
@@ -113,13 +138,17 @@ function run(dir, specText) {
   fs.writeFileSync(path.join(dir, 'runner.json'), JSON.stringify({ id: spec.id, protocol: RUNNER_PROTOCOL, pid: process.pid, childPid: child.pid || 0,
     command: path.basename(String(spec.command)), startedAt: Date.now(), socket }), { mode: 0o600 });
 
-  child.stdout.on('data', (buf) => {
+  /* What fails in the runner's work for this program stops the program, as it would end with a runner of its own. */
+  const guarded = (fn) => (...a) => {
+    try { fn(...a); } catch (e) { stderrTail = `${stderrTail}${(e && e.message) || e}\n`.slice(-STDERR_TAIL); stop(0); }
+  };
+  child.stdout.on('data', guarded((buf) => {
     const at = size;
     if (size - segStart >= SEGMENT) openSegment(size);
     fs.writeSync(segFd, buf);
     size += buf.length;
     for (const c of conns) if (c.following) send(c, { t: 'out', at, data: buf.toString('base64') });
-  });
+  }));
   child.stderr.on('data', (buf) => {
     stderrTail = (stderrTail + buf.toString('utf8')).slice(-STDERR_TAIL);
     if (early && earlyBytes < STDERR_EARLY) {
@@ -198,12 +227,30 @@ function run(dir, specText) {
   }
 
   function finish(removeDir) {
+    if (finished) return;
+    finished = true;
     for (const c of conns) { try { c.destroy(); } catch (_) { /* gone */ } }
     try { server.close(); } catch (_) { /* closed */ }
     if (segFd !== null) { try { fs.closeSync(segFd); } catch (_) { /* closed */ } }
     if (process.platform !== 'win32') { try { fs.unlinkSync(socket); } catch (_) { /* gone */ } }
     if (removeDir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* left for the host */ } }
-    process.exit(0);
+    held.delete(self);
+    if (!held.size) process.exit(0);
+  }
+
+  /* `carry`: another program in this process, in a folder beside this one. */
+  function carry(c, msg) {
+    const other = String(msg.dir || '');
+    const answer = (more) => send(c, { t: 'carried', dir: other, ...more });
+    if (!other || path.dirname(path.resolve(other)) !== path.dirname(path.resolve(dir)) || path.resolve(other) === path.resolve(dir)) { answer({ ok: false, refused: true }); return; }
+    if (held.size >= CARRY_MAX || finished) { answer({ ok: false, refused: true }); return; }
+    try {
+      run(other, String(msg.spec || ''), msg.env && typeof msg.env === 'object' ? msg.env : process.env);
+      answer({ ok: true });
+    } catch (e) {
+      try { fs.writeFileSync(path.join(other, 'exit.json'), JSON.stringify({ code: null, signal: null, size: 0, at: Date.now(), stderr: String((e && e.stack) || e) })); } catch (_) { /* nowhere */ }
+      answer({ ok: false, error: String((e && e.message) || e) });
+    }
   }
 
   function onLine(c, msg) {
@@ -216,6 +263,7 @@ function run(dir, specText) {
       return;
     }
     if (msg.t === 'follow') follow(c, msg.from);
+    else if (msg.t === 'carry') carry(c, msg);
     else if (msg.t === 'write') { if (!exited) { try { child.stdin.write(Buffer.from(String(msg.data || ''), 'base64')); } catch (_) { /* closed */ } } }
     else if (msg.t === 'end') { try { child.stdin.end(); } catch (_) { /* closed */ } }
     else if (msg.t === 'signal') group(String(msg.name || 'SIGTERM'));
@@ -241,17 +289,22 @@ function run(dir, specText) {
         buf = buf.slice(nl + 1);
         let msg;
         try { msg = JSON.parse(line); } catch (_) { c.destroy(); return; }
-        if (msg && typeof msg === 'object') onLine(c, msg);
+        if (msg && typeof msg === 'object') guarded(onLine)(c, msg);
       }
     });
     c.on('error', () => {});
     c.on('close', () => { conns.delete(c); leaveIfStopped(); });
-    send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce });
+    send(c, { t: 'hello', protocol: RUNNER_PROTOCOL, id: spec.id, nonce: c.nonce, carries: CARRY_MAX });
   });
   server.on('error', () => { stop(0); });
   server.listen(socket, () => { if (process.platform !== 'win32') { try { fs.chmodSync(socket, 0o600); } catch (_) { /* the folder is 0700 */ } } });
-  process.on('SIGHUP', () => {});
-  process.on('SIGTERM', () => stop(0));
+  held.add(self);
+  if (!signalsHooked) {
+    signalsHooked = true;
+    process.on('SIGHUP', () => {});
+    /* A runner asked to stop stops every program it holds. */
+    process.on('SIGTERM', () => { for (const h of [...held]) h.stop(0); });
+  }
 }
 
 if (require.main === module) {
@@ -261,4 +314,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { RUNNER_PROTOCOL, socketOf, run };
+module.exports = { RUNNER_PROTOCOL, CARRY_MAX, socketOf, run };

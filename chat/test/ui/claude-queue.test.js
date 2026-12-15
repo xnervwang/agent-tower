@@ -323,7 +323,12 @@ test('on every agent\'s page the queue is the log\'s last row, each message in i
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
-  assert.match(CSS, /#log:has\(> :not\(#status, #queued:empty\)\) ~ #welcome \{\n\s*display: none;/, 'the working line and the empty queue leave the empty page its mark and hint');
+  assert.match(CSS, /#welcome\.log-has-rows \{\n\s*display: none;/, 'the empty page loses its mark and hint once the log has a row');
+  for (const words of ['for (let n = log.firstElementChild; n && !rows; n = n.nextElementSibling) rows = n !== statusEl && !(n === queuedEl && blank(n));',
+    "const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));",
+    'rowsWatch.observe(log, { childList: true });', 'if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });']) {
+    assert.ok(PAGE.includes(words), `the working line and the empty queue leave the empty page its mark and hint: ${words}`);
+  }
   assert.match(CSS, /#log > #queued \.msg\.user\.peer\.queued-msg \.user-box \{\n\s*position: relative;\n\s*width: auto;\n\s*padding-right: 64px;\n\s*border: 1px dashed var\(--muted\);/,
     "another conversation's in its own look with the queue's dashed edge");
 });

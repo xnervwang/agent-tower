@@ -478,6 +478,29 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
 
+test('the opener logs no end of an app-server it stopped, and one that ended on its own once for each reason, across window loads', async () => {
+  const storage = tmp();
+  const lines = [];
+  const stamp = (n) => `\x1b[2m2026-12-15T16:0${n}:17.588832Z\x1b[0m`;
+  let n = 0;
+  /* As startAppServer logs it: the end of one stopped, or of one that exited by itself as it started. */
+  const start = (own) => async (launch, opts) => {
+    n++;
+    if (own) opts.log(`codex app-server ended: codex app-server exited (code 1); stderr: ${stamp(n)} ERROR no auth`);
+    return { info: {}, request: async () => ({}), stop: async () => { if (!own) opts.log(`codex app-server ended: codex app-server exited (code 0); stderr: ${stamp(n)} ERROR bubblewrap`); } };
+  };
+  const load = async (own) => {
+    const open = localOpener({ channels: () => [{ name: 'Test', program: process.execPath, args: [], env: {} }], env: process.env, storage, home: tmp(),
+      log: (l) => lines.push(l), start: start(own) });
+    await open(async (e) => { await e.pluginStatus({ python: null }).catch(() => null); });
+    return lines.filter((l) => l.includes('app-server ended')).length;
+  };
+  assert.deepEqual([await load(false), await load(false)], [0, 0], 'the end of an app-server the pass stopped is not logged');
+  assert.deepEqual([await load(true), await load(true)], [1, 1], 'one that ended on its own is logged at the first load, not at the next with the same reason');
+  assert.equal(await load(false), 1, 'an app-server that ran and was stopped logs nothing');
+  assert.equal(await load(true), 2, 'after it, the same reason is logged again');
+});
+
 test('agentTower.chat.replyImages goes with the settings config.json is written from, and the engine writes it whatever the token mode', async () => {
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;

@@ -95,7 +95,7 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   for (const decl of ['font-weight: 600;', 'text-overflow: ellipsis;', 'white-space: nowrap;', 'color: var(--at-ink-strong);']) assert.ok(title.includes(decl), decl);
   assert.match(rule('#pageHead .page-acts'), /gap: 6px;\n {2}margin-right: -6px;/, '24px buttons, their icons 30px apart');
   assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
-  assert.match(rule('body:has(> #pageHead) #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
+  assert.match(rule('#pageHead ~ #bottom #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
   assert.match(CSS, /\n#pinned::before \{[^}]*top: -9px;\s*height: 8px;/, 'the strip over the pinned message is laid out for its 1px top border');
   assert.match(CSS, /\nbody #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which every agent\'s page takes away');
   assert.match(CSS, /\n#pinned::before \{\n {2}top: -8px;\n\}/, 'so it starts at the box\'s edge, under the header\'s hairline');
@@ -121,7 +121,12 @@ test('the button back to the end shows once the log leaves its end, round over t
 
 test('the rail of a Claude Code or OpenCode page is in the middle of the whole panel, clear of the bottom bar and the log\'s top', () => {
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
-  assert.match(PAGE, /if \(mid\) document\.body\.style\.setProperty\('--mid-top', `\$\{mid\.offsetTop\}px`\);/, 'how far under the page\'s top the log\'s part starts');
+  for (const words of ["const midTop = mid ? `${mid.offsetTop}px` : '';", "if (midTop) putVar(e, '--mid-top', midTop);",
+    "const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);"]) {
+    assert.ok(PAGE.includes(words), `how far under the page's top the log's part starts, on the rail itself: ${words}`);
+  }
+  assert.ok(PAGE.includes('if (log.style.paddingBottom !== h) { log.style.paddingBottom = h; log.style.scrollPaddingBottom = h; }'),
+    "the log's room under its last row on the log, not as a custom property every row inherits");
   /* The rule's top in #middle, for a panel of `page` under a header of `head`, a bottom bar of `float`, its fade 24px. */
   const top = (page, head, float) => Math.max(166 / 2 + 4, Math.min((page - head) / 2 - head / 2, page - head - float + 24 - 4 - 166 / 2));
   assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high, where Claude Code Plus puts it');

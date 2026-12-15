@@ -388,6 +388,23 @@ function connectHost(options = {}) {
         if (p.resyncing) await p.resyncing;
         if (p.gone || !p.attached) await attach(p.attached ? p.seq : 0, p.seq > 0);
       },
+      /* After a host answered notOpen for this conversation: unless the window opened it again meanwhile, it opens it in
+         the host that answered. That host closed it, or is the next host, reached before the window opened it there. */
+      async reopen(epoch) {
+        if (p.disposed) throw new Error('the conversation was closed in this window');
+        if (p.epoch === epoch) p.closedByHost();
+        await p.live(true);
+      },
+      /* Request `method` for the conversation, with its key and `more`; answered notOpen, it goes once more once the
+         conversation is open again (reopen()). The host that answered so never had it, so nothing is done twice. */
+      async ask(method, more = {}) {
+        const epoch = p.epoch;
+        try { return await c.request(method, { key: p.key, ...more }); } catch (e) {
+          if (!e || e.code !== 'notOpen' || p.disposed) throw e;
+          await p.reopen(epoch);
+          return c.request(method, { key: p.key, ...more });
+        }
+      },
     });
 
     const conv = {
@@ -420,7 +437,7 @@ function connectHost(options = {}) {
       async history(opts) {
         if (opts && Number.isInteger(opts.before)) {
           await p.live();
-          const r = await c.request('history', { key: p.key, before: opts.before });
+          const r = await p.ask('history', { before: opts.before });
           return Array.isArray(r && r.events) ? r.events : [];
         }
         const events = await attach(0, false);
@@ -429,42 +446,49 @@ function connectHost(options = {}) {
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
          took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
          conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
-         the turn; it never sends it again. */
+         the turn; it never sends it again. One a host answered notOpen goes again once the conversation is open there
+         (reopen()). */
       async send(text, extra) {
         const op = crypto.randomBytes(8).toString('hex');
         const params = () => ({ key: p.key, text: String(text || ''), extra: Array.isArray(extra) ? { images: extra } : (extra || {}), op,
           ...(taken.has(op) ? { again: true } : {}) });
         const done = (end) => { taken.delete(op); return end; };
-        for (let i = 0; i < 2; i++) {
+        let lost = false;
+        let reopened = false;
+        for (;;) {
+          let epoch = p.epoch;
           try {
             await p.live();
+            epoch = p.epoch;
             const r = await c.request('send', params());
             /* The host took it but its turn gave no end: nothing, which a receipt counts as sent (src/delivery-receipt.js);
                null when it did not take it. */
             if (r && r.end) return done(r.end);
             return done(r && r.taken === true ? undefined : null);
           } catch (e) {
-            if (i === 0 && e && e.code === 'stopping') { await gone(20000); continue; }
-            if (i === 0 && e && e.code === 'disconnected') continue;
-            log(`sending to ${p.id}: ${(e && e.message) || e}`);
+            const code = e && e.code;
+            if (!lost && code === 'stopping') { lost = true; await gone(20000); continue; }
+            if (!lost && code === 'disconnected') { lost = true; continue; }
+            const why = !reopened && code === 'notOpen' && !p.disposed ? await p.reopen(epoch).then(() => null, (err) => err) : e;
+            if (!why) { reopened = true; continue; }
+            log(`sending to ${p.id}: ${(why && why.message) || why}`);
             return done(null);
           }
         }
-        return done(null);
       },
-      abort() { p.live().then(() => c.request('abort', { key: p.key })).catch((e) => log(`stopping ${p.id}: ${(e && e.message) || e}`)); },
+      abort() { p.live().then(() => p.ask('abort')).catch((e) => log(`stopping ${p.id}: ${(e && e.message) || e}`)); },
       async setModel(model) {
         const v = modelValue(model);
         if (v) p.snap = { ...p.snap, model: v };
         await p.live();
-        await c.request('setModel', { key: p.key, model: plain(model) });
+        await p.ask('setModel', { model: plain(model) });
       },
       getModel() { return String(p.snap.model || ''); },
-      preferEffort(value) { p.live().then(() => c.request('preferEffort', { key: p.key, value: String(value || '') })).catch(() => {}); },
+      preferEffort(value) { p.live().then(() => p.ask('preferEffort', { value: String(value || '') })).catch(() => {}); },
       options() { return Array.isArray(p.snap.options) ? p.snap.options : []; },
       async setOption(id, value) {
         await p.live();
-        await c.request('setOption', { key: p.key, id, value });
+        await p.ask('setOption', { id, value });
       },
       commands() { return Array.isArray(p.snap.commands) ? p.snap.commands : []; },
       /* As the engine's conversation answers it; undefined for an engine whose conversations do not say. */
@@ -472,7 +496,7 @@ function connectHost(options = {}) {
       /* The rows of its information box from the engine's conversation; none from an engine without them. */
       async info() {
         await p.live();
-        const rows = await c.request('info', { key: p.key });
+        const rows = await p.ask('info');
         return Array.isArray(rows) ? rows : [];
       },
       attachments() { return p.snap.attachments && typeof p.snap.attachments === 'object' ? p.snap.attachments : { images: false, files: true, selection: true }; },
@@ -488,30 +512,30 @@ function connectHost(options = {}) {
         const input = given && typeof given === 'object' && !Array.isArray(given) ? { input: plain(given) } : {};
         /* Where allowSession keeps the grant, when the page chose a place (src/engines/contract.js respondPermission). */
         const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
-        c.request('respondPermission', { key: p.key, requestId, decision, ...words, ...input, ...place }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
       async runInBackground(toolId) {
         await p.live();
-        const r = await c.request('runInBackground', { key: p.key, toolId: String(toolId || '') }).catch(() => 'failed');
+        const r = await p.ask('runInBackground', { toolId: String(toolId || '') }).catch(() => 'failed');
         return typeof r === 'string' ? r : 'failed';
       },
       /* The context window's use by category from the engine's conversation, or null. */
       async contextUsage(o) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
-        return c.request('contextUsage', { key: p.key, estimate: !!(o && o.estimate) }).catch(() => null);
+        return p.ask('contextUsage', { estimate: !!(o && o.estimate) }).catch(() => null);
       },
       /* A side question, where its engine's conversation answers them (the snap's `asksAside`): `o.signal` aborted
          withdraws it in the host. Resolves, never rejects, as the conversation's does. */
       ...(p.snap.asksAside ? { async sideQuestion(question, o = {}) {
         try { await p.live(); } catch (e) { return { error: (e && e.message) || 'The conversation host is not running.', code: 'notStarted' }; }
         const sig = o && o.signal && typeof o.signal.addEventListener === 'function' ? o.signal : null;
-        const cancel = () => { c.request('cancelSideQuestion', { key: p.key }).catch(() => {}); };
+        const cancel = () => { p.ask('cancelSideQuestion').catch(() => {}); };
         if (sig) { if (sig.aborted) return { error: 'Side question cancelled', code: 'cancelled' }; sig.addEventListener('abort', cancel, { once: true }); }
         try {
           const history = o && Array.isArray(o.history) ? plain(o.history) : [];
-          const r = await c.request('sideQuestion', { key: p.key, question: String(question || ''), history });
+          const r = await p.ask('sideQuestion', { question: String(question || ''), history });
           return r && typeof r === 'object' ? r : { error: 'No answer came.', code: 'failed' };
         } catch (e) {
           return { error: (e && e.message) || 'No answer came.', code: 'failed' };
@@ -519,16 +543,16 @@ function connectHost(options = {}) {
       } } : {}),
       /* Pauses or resumes its prompt suggestions, where its engine's conversation makes them (the snap's `suggests`). */
       ...(p.snap.suggests ? { pauseSuggestions(paused) {
-        c.request('pauseSuggestions', { key: p.key, paused: paused === true }).catch(() => {});
+        p.ask('pauseSuggestions', { paused: paused === true }).catch(() => {});
       } } : {}),
       /* Starts the conversation's program before its first message, where its engine's conversation can (the snap's
          `starts`). */
-      ...(p.snap.starts ? { async start() { await p.live(); await c.request('start', { key: p.key }); } } : {}),
+      ...(p.snap.starts ? { async start() { await p.live(); await p.ask('start'); } } : {}),
       /* Stops one item of what the conversation left running, where its engine's conversation can (the snap's `stops`):
          { ok, said }. */
       ...(p.snap.stops ? { async stopBackground(id) {
         await p.live();
-        const r = await c.request('stopBackground', { key: p.key, id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
+        const r = await p.ask('stopBackground', { id: String(id || '') }).catch((e) => ({ ok: false, said: (e && e.message) || 'It could not be stopped.' }));
         return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
       } } : {}),
       /* The messages its program keeps queued, which it can take back or send at once, where its engine's conversation
@@ -536,7 +560,7 @@ function connectHost(options = {}) {
       ...(p.snap.takesBack ? {
         async queued() {
           try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return []; throw e; }
-          const r = await c.request('queued', { key: p.key }).catch(() => []);
+          const r = await p.ask('queued').catch(() => []);
           return Array.isArray(r) ? r : [];
         },
         queueActions() {
@@ -545,22 +569,22 @@ function connectHost(options = {}) {
         },
         async takeBack(messageId) {
           await p.live();
-          return (await c.request('takeBack', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+          return (await p.ask('takeBack', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
         async sendNow(messageId) {
           await p.live();
-          return (await c.request('sendNow', { key: p.key, messageId: String(messageId || '') }).catch(() => false)) === true;
+          return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
       respondQuestion(requestId, answer) {
         if (!open.has(requestId)) return false;
         open.delete(requestId);
-        c.request('respondQuestion', { key: p.key, requestId, answer: plain(answer) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        p.ask('respondQuestion', { requestId, answer: plain(answer) }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       async reload() {
         await p.live();
-        const r = await c.request('reload', { key: p.key });
+        const r = await p.ask('reload');
         p.epoch = r.epoch;
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
@@ -589,7 +613,7 @@ function connectHost(options = {}) {
        host, and each field is read from the latest snap. */
     for (const name of Array.isArray(p.snap.calls) ? p.snap.calls : []) {
       if (typeof name !== 'string' || name in conv) continue;
-      conv[name] = async (...args) => { await p.live(); return c.request('convCall', { key: p.key, name, args: plain(args) }); };
+      conv[name] = async (...args) => { await p.live(); return p.ask('convCall', { name, args: plain(args) }); };
     }
     for (const name of Object.keys(p.snap.fields && typeof p.snap.fields === 'object' ? p.snap.fields : {})) {
       if (name in conv) continue;
@@ -794,7 +818,9 @@ function connectHost(options = {}) {
         if (e) owner.set(id, e);
         return e === eid;
       },
-      listSessions: async (opts) => own(await backend.listSessions(opts)),
+      /* `opts.engines`, when given, names the engines whose rows the caller wants: the others' views do not ask the
+         host, which passes it on to its engines (an engine named in none may answer without starting its program). */
+      listSessions: async (opts) => (opts && Array.isArray(opts.engines) && !opts.engines.includes(eid) ? [] : own(await backend.listSessions(opts))),
       onDidChangeSessions: backend.onDidChangeSessions,
       createSession: (cwd, opts = {}) => backend.createSession(cwd, { ...opts, engine: eid }),
       session: backend.session,
