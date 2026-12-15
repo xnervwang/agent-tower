@@ -122,7 +122,7 @@ async function run(t) {
     check(!!open && open.detail === 'OpenCode exited (SIGKILL)', 'Details opens to what the engine said', open);
     await page.mouse.move(2, 450);
     await shot('r3-exit-box', { features: ['program quit box'],
-      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off and has no line of figures under it, and there is no red error row.',
+      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off, with no line of figures under it and no red error row after it (the red row above belongs to the turn before).',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   await send('Say: back again');
