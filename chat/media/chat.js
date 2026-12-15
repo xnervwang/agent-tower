@@ -7894,8 +7894,8 @@
     attachBtn.hidden = CX ? !caps.images : !C.addMenu({ images: caps.images, files: caps.files }).length;
     /* Whether what "+" attaches includes images, which shows only in its menu. */
     attachBtn.dataset.images = caps.images ? 'true' : 'false';
-    /* An OpenCode page has / and its hint only while OpenCode offers commands, as OpenCode Agent Plus has them; the
-       page's own commands still come with a typed /. */
+    /* An OpenCode page has / and its hint only while OpenCode offers commands of its own; the page's own commands
+       still come with a typed /. */
     const anyCommand = AGENT === 'OpenCode' ? commands.length > 0 : slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');

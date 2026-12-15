@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The / button and the box's "/ for commands": on an OpenCode page only while OpenCode offers commands, as OpenCode
- * Agent Plus has them; on the other pages whenever the / list has a row, the page's own commands included.
+ * The / button and the box's "/ for commands": on an OpenCode page only while OpenCode offers commands of its own; on
+ * the other pages whenever the / list has a row, the page's own commands included; never on a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
