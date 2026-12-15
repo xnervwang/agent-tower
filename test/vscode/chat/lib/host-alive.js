@@ -1,0 +1,153 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A conversation whose agent goes on in the conversation host (agentTower.chat.runInBackground) after its tab closed
+ * counts as open, on the fake backend. Two conversations, "Alive lead" and "Alive docs"; a turn runs in Alive docs when
+ * its tab closes. Agent Tower's openConversation, which a conversation link, the arrow on a Conversations row and a
+ * notice's Open run, opens its tab again in this window at once, asking no other window first, and the page has the
+ * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
+ * a turn without its tab coming back, a supervisor's model change applies to it at once, Alive lead as its supervisor
+ * sees it open in managedBy() and passes it a message with supervise_relay. Once Stop Background Conversations has
+ * stopped the host, openConversation goes the way it went before: it asks the other windows first, then opens the
+ * conversation here. The setting goes back off.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+const SCHEME = 'agenttowerchat-session:/';
+const EDITOR = '#workbench\\.parts\\.editor';
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris } = t;
+  const { setting } = require('./window').helpers(call);
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const d = dirs(path.join(home, '.agent-tower'));
+  const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  const inFront = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";');
+  const held = async (id) => ((await askHost('conversations', { d }).catch(() => null)) || []).filter((c) => c.id === id);
+  const shownHere = async (id) => ((await chatUris()) || []).some((u) => u.startsWith(`${SCHEME}${id}`));
+  const closeTab = async (id) => {
+    await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', id).catch(() => {});
+    return until(async () => { const h = await held(id); return !(await shownHere(id)) && h.length === 1 && h[0].attached === 0 ? h : null; }, 20000);
+  };
+  /* What the fake backend recorded of conversation `id` (chat/test/vscode/fake-backend.js). */
+  const said = (id) => {
+    try { return JSON.stringify((((JSON.parse(fs.readFileSync(path.join(chatHome, 'fake-backend.json'), 'utf8')).sessions || {})[id] || {}).events) || []); } catch (_) { return ''; }
+  };
+  /* The requests this window wrote to the other windows to open a conversation (src/window-open.js). */
+  const shared = await call('const p = require("path"), os = require("os"); return process.env.AGENT_WORK_PLAN_HOME || p.join(os.homedir(), ".agent-work-plan");');
+  const openRequests = () => { try { return fs.readdirSync(path.join(shared, 'open')).filter((n) => /\.(json|gone|taken|done)$/.test(n)); } catch (_) { return []; } };
+  const notOpenToasts = () => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).filter((x) => /is not open in any VS Code window/.test(x)));
+  const done = async () => { await setting('agentTower.chat.runInBackground', false); await reloaded(); };
+
+  // A1. The setting on, after a reload.
+  await setting('agentTower.chat.runInBackground', true);
+  await reloaded();
+  check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
+
+  // A2. Two conversations, named.
+  const say = async (f, text) => { await f.fill('#input', text); await f.press('#input', 'Enter'); };
+  const idle = (f) => until(() => f.evaluate(() => document.body.dataset.status === 'idle' || null), 30000);
+  const fresh = async (title) => {
+    const known = (await chatUris()) || [];
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const id = await until(async () => { const x = await inFront(); return x && !known.some((u) => u.startsWith(`${SCHEME}${x}`)) ? x : null; }, 15000) || '';
+    const f = id ? await frameWith(page, '#input', 30000, id) : null;
+    if (!f) return { id, f };
+    await say(f, 'Reply with only the word ready.');
+    await idle(f);
+    await ext('return api.test.rename(arg.id, arg.title);', { id, title });
+    return { id, f };
+  };
+  const lead = await fresh('Alive lead');
+  const docs = await fresh('Alive docs');
+  check(!!lead.f && !!docs.f && lead.id !== docs.id, 'two conversations open in the host, Alive lead and Alive docs', { lead: lead.id, docs: docs.id });
+  if (!lead.f || !docs.f) { await done(); return; }
+  const OC = (await ext('return api.test.source.id;')) || 'opencode';
+  const D = docs.id, L = lead.id;
+
+  // A3. A turn runs in Alive docs, and its tab closes: the host goes on with it, no window on it.
+  await say(docs.f, 'Wait 15 seconds, then reply with only the word survived.');
+  await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'working' ? h : null; }, 15000);
+  const away = await closeTab(D);
+  check(!!away && away[0].state === 'working', 'with its tab closed the host goes on with its turn, and no window shows it', away || await held(D));
+
+  // A4. openConversation opens its tab again here at once, asking no other window, and its page has the reply.
+  const asked = openRequests().length;
+  const at = Date.now();
+  call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive docs" });`, D).catch(() => {});
+  const back = await until(() => shownHere(D), 10000);
+  const took = Date.now() - at;
+  check(!!back && took < 4000 && openRequests().length === asked && !(await notOpenToasts()).length,
+    'a link to it opens its tab again in this window at once, asking no other window and saying nothing about it not being open', { back, took, requests: openRequests().length - asked });
+  const g = back ? await frameWith(page, '#input', 30000, D) : null;
+  const reply = g ? await until(() => g.evaluate(() => [...document.querySelectorAll('#log .msg.reply')].some((r) => /survived/.test(r.textContent)) || null), 40000) : null;
+  check(!!reply, 'and its page has the reply of the turn that went on while its tab was closed');
+  await page.mouse.move(2, 450);
+  await shot('ha1-reopened', { part: EDITOR, features: ['host-alive'],
+    expect: 'The "Alive docs" chat tab in front, opened again from a link after its tab was closed during a turn. Its page shows "Reply with only the word ready." with the reply "ready", then "Wait 15 seconds, then reply with only the word survived." with the reply "survived". No notice saying the conversation is not open, and no error.' });
+
+  // A5. Its tab closed again: a message through deliver() reaches it and starts a turn; its tab does not come back.
+  await closeTab(D);
+  const sent = await call(`${CORE} return ap.deliver({ sourceId: ${JSON.stringify(OC)}, sessionId: arg, text: "Reply with only the word delivered." });`, D, 60000).catch((e) => ({ outcome: 'threw', reason: String(e) }));
+  const replied = await until(() => (/delivered/.test(said(D)) ? true : null), 30000);
+  check(!!sent && sent.outcome === 'submitted' && !!replied && !(await shownHere(D)),
+    'a message delivered to it with its tab closed is submitted, it replies, and its tab stays closed', { sent, replied, shown: await shownHere(D) });
+
+  // A6. A supervisor's model change applies to it now.
+  await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'stopped' && h[0].attached === 0 ? h : null; }, 30000);
+  const mAt = Date.now();
+  const changed = await call(`${CORE} return ap.setModel({ sourceId: ${JSON.stringify(OC)}, sessionId: arg.id, model: "fake/fake-large", effort: "", by: { key: arg.by, title: "Alive lead" } });`, { id: D, by: `${OC}:${L}` }, 60000).catch((e) => ({ outcome: 'threw', reason: String(e) }));
+  check(!!changed && changed.outcome === 'set' && !/when it opens/.test(changed.reason || '') && Date.now() - mAt < 4000 && !(await shownHere(D)),
+    'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: Date.now() - mAt });
+
+  // A7. Alive lead supervises it: managedBy() has it open, and supervise_relay passes it a message.
+  const data = path.join(shared, 'supervisors');
+  fs.mkdirSync(data, { recursive: true });
+  const tableFile = path.join(data, 'stewards.json');
+  const writeTable = (x) => { fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify(x)); fs.renameSync(`${tableFile}.tmp`, tableFile); };
+  const leadKey = `${OC}:${L}`, docsKey = `${OC}:${D}`;
+  writeTable({ version: 5, stewards: { [leadKey]: { manages: [docsKey], at: Date.now(), title: 'Alive lead', names: { [docsKey]: 'Alive docs' }, paths: {} } },
+    leads: { [docsKey]: { lead: leadKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} });
+  const managed = await until(async () => {
+    const m = await call(`${CORE} return ap.managedBy(${JSON.stringify(OC)}, arg);`, L).catch(() => null);
+    const row = m && Array.isArray(m.leads) ? m.leads.find((x) => x.sessionId === D) : null;
+    return row && row.open === true ? m : null;
+  }, 30000);
+  check(!!managed, 'Alive lead sees Alive docs open among the conversations it leads, though no window shows it', managed);
+  const lf = await frameWith(page, '#input', 5000, L) || (await (async () => {
+    await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
+    return frameWith(page, '#input', 30000, L);
+  })());
+  if (lf) await say(lf, `Use the supervise_relay tool to pass ${docsKey} this message: Reply with only the word relayed.`);
+  const relayed = await until(() => (/relayed/.test(said(D)) ? true : null), 60000);
+  check(!!relayed && !(await shownHere(D)), 'supervise_relay passes it the message, which it answers, its tab still closed', { relayed });
+  writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
+
+  // A8. Once the host is stopped, openConversation goes the way it did before: the other windows first, then here.
+  const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
+  call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
+  if (await until(async () => (/background/.test(await dialog()) ? true : null), 15000)) {
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
+  }
+  const stopped = await until(async () => (await askHost('conversations', { d }).catch(() => null)) === null || null, 30000);
+  check(!!stopped, 'Stop Background Conversations stops the host');
+  await closeTab(D).catch(() => null);
+  await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', D).catch(() => {});
+  const before = openRequests().length;
+  call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive docs" });`, D).catch(() => {});
+  const wrote = await until(() => (openRequests().length > before ? true : null), 10000);
+  const again = await until(() => shownHere(D), 30000);
+  check(!!wrote && !!again, 'with the host stopped, a link to it asks the other windows first and then opens it here, as before', { wrote, again });
+
+  await done();
+}
+
+module.exports = { run };
