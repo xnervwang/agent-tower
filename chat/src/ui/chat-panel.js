@@ -180,6 +180,8 @@ const forkMarks = require('./fork-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
+/* The open diffs whose tab has Allow in This Project (publishDiffs). */
+const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
 /* The right sides of the diffs whose changes can be accepted or rejected one at a time (diff-review.js). */
 const REVIEW_DIFFS_KEY = 'agentTower.chat.reviewDiffs';
 /* The tools whose requests' diffs a Claude Code conversation reviews one change at a time. */
@@ -339,6 +341,10 @@ let diffKeyVscode = null;
 let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
+  /* Allow in This Project only on the diffs of agents other than Claude Code, whose diff has Claude Code's two answers:
+     its grant is named on the request's card, not by this button. */
+  const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
   if (under !== reviewsShown) {

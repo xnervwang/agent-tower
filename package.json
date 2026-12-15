@@ -856,7 +856,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "false"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -864,7 +864,7 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "false"
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
@@ -1095,7 +1095,7 @@
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
           "group": "navigation@2"
         },
         {
@@ -1920,14 +1920,14 @@
         "agentTower.chat.workPlanOfferMinTurns": {
           "type": "integer",
           "default": 3,
-          "minimum": 0,
+          "minimum": 1,
           "scope": "application",
           "markdownDescription": "How many messages you must have sent before a conversation without a work plan is offered one. Used by the work plan plugin of every agent."
         },
         "agentTower.chat.workPlanOfferMinToolCalls": {
           "type": "integer",
           "default": 25,
-          "minimum": 0,
+          "minimum": 1,
           "scope": "application",
           "markdownDescription": "How many tool calls one turn must make before that offer (`#agentTower.chat.workPlanOfferMinTurns#`)."
         },

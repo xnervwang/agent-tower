@@ -18,7 +18,8 @@ const DEFAULTS = Object.freeze({ offerMinTurns: 3, offerMinToolCalls: 25, quietW
 
 function offerValues(vscode) {
   const cfg = vscode.workspace.getConfiguration('agentTower.chat');
-  const count = (name, d) => { const v = cfg.get(name, d); return Number.isInteger(v) && v >= 0 ? v : d; };
+  /* At least 1, as the plugin's hooks take them (plan_common.py); a 0 would be read as no setting there. */
+  const count = (name, d) => { const v = cfg.get(name, d); return Number.isInteger(v) && v >= 1 ? v : d; };
   const quiet = cfg.get('workPlanQuietWhenReplyMatches', DEFAULTS.quietWhenReplyMatches);
   return {
     offerMinTurns: count('workPlanOfferMinTurns', DEFAULTS.offerMinTurns),
