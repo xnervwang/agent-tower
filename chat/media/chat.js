@@ -2941,6 +2941,9 @@
     entry.diffBox.hidden = !(change && entry.diffShown);
     placeChanges();
   }
+  /* The words of a plan card's Copy and Download: on Codex's page its own. */
+  const PLAN_COPY = AGENT === 'Codex' ? 'Copy' : 'Copy the plan';
+  const PLAN_SAVE = AGENT === 'Codex' ? 'Download plan' : 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
      where Codex first sent it. */
   const endedTurns = new Set();
@@ -2967,16 +2970,16 @@
     entry.state = el('span', 'plan-state');
     entry.copyBtn = el('button', 'plan-act plan-copy');
     entry.copyBtn.type = 'button';
-    entry.copyBtn.title = 'Copy the plan';
-    entry.copyBtn.setAttribute('aria-label', 'Copy the plan');
+    entry.copyBtn.title = PLAN_COPY;
+    entry.copyBtn.setAttribute('aria-label', PLAN_COPY);
     entry.copyBtn.append(icon('copy'));
     entry.foldBtn = el('button', 'plan-act plan-fold');
     entry.foldBtn.type = 'button';
     entry.foldBtn.append(icon('chevron-up'));
     entry.saveBtn = el('button', 'plan-act plan-save');
     entry.saveBtn.type = 'button';
-    entry.saveBtn.title = 'Download the plan as PLAN.md';
-    entry.saveBtn.setAttribute('aria-label', 'Download the plan as PLAN.md');
+    entry.saveBtn.title = PLAN_SAVE;
+    entry.saveBtn.setAttribute('aria-label', PLAN_SAVE);
     entry.saveBtn.append(icon('desktop-download'));
     top.append(entry.label, entry.state, entry.saveBtn, entry.copyBtn, entry.foldBtn);
     entry.body = el('div', 'md plan-md');
@@ -2991,7 +2994,11 @@
       api.postMessage({ type: 'copy', text: (entry.item && entry.item.text) || '' });
       entry.copyBtn.classList.add('copied');
       entry.copyBtn.replaceChildren(icon('check'));
-      setTimeout(() => { entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy')); }, 1500);
+      if (AGENT === 'Codex') { entry.copyBtn.title = 'Copied'; entry.copyBtn.setAttribute('aria-label', 'Copied'); }
+      setTimeout(() => {
+        entry.copyBtn.classList.remove('copied'); entry.copyBtn.replaceChildren(icon('copy'));
+        entry.copyBtn.title = PLAN_COPY; entry.copyBtn.setAttribute('aria-label', PLAN_COPY);
+      }, AGENT === 'Codex' ? 2000 : 1500);
     });
     entry.saveBtn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'savePlan', text: (entry.item && entry.item.text) || '' }); });
     entry.foldBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.planFolded = !entry.planFolded; paintPlan(entry); });
@@ -3007,6 +3014,7 @@
        title, its first heading without a leading "Plan:". */
     const heading = AGENT === 'Claude Code' && NEW_LOOK ? (/^\s*#{1,6}\s+(.+)$/m.exec(item.text || '') || [])[1] : '';
     put(entry.label, AGENT === 'Claude Code' && NEW_LOOK ? `Claude’s plan${heading ? ` ${heading.replace(/^Plan:\s*/i, '').trim()}` : ''}` : h.title);
+    entry.label.classList.toggle('cx-shimmer', AGENT === 'Codex' && h.writing);
     put(entry.state, h.state);
     if ((item.text || '') !== entry.text) {
       entry.text = item.text || '';
@@ -3022,6 +3030,8 @@
     entry.el.classList.toggle('plan-whole', !!entry.planWhole);
     entry.body.hidden = folded;
     entry.saveBtn.hidden = !caps.savePlan || !(entry.item && entry.item.text) || (entry.item && entry.item.state === 'running');
+    /* Codex's page has no Copy on a plan still being written. */
+    entry.copyBtn.hidden = AGENT === 'Codex' && !!entry.item && entry.item.state === 'running';
     entry.foldBtn.replaceChildren(icon(folded ? 'chevron-down' : 'chevron-up'));
     entry.foldBtn.title = folded ? 'Show the plan' : 'Fold the plan to its title';
     entry.foldBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');

@@ -5613,6 +5613,13 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
+/* A plan Codex still writes is headed Writing plan in the shimmer of Codex's live line (codex-timeline.css cx-shimmer),
+   its own colour giving way to that light. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .plan-card .plan-title.cx-shimmer {
+    color: transparent;
+  }
+}
 /* Review mode under a message, as Codex's page writes it there: small words in the description colour, no box. */
 .wake-badge.review-badge {
   padding: 0;
