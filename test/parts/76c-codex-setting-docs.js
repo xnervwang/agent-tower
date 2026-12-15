@@ -64,6 +64,12 @@ module.exports = async ({ eq, root }) => {
   }
 
   {
+    const row = rowOf(doc('skill-search.md'), "| Codex in Agent Tower's [chat pages](chat.md) |");
+    eq([/after its first turn/.test(row), /before its first turn/.test(row), /once a minute/.test(row)], [false, true, true],
+      'the skill search chapter says a Codex conversation\'s skill list is written before its first turn and looked at again each minute');
+  }
+
+  {
     const ring = rowOf(doc('chat.md'), '| The context ring |');
     eq(/work plan/.test(ring) && /since the last compaction/.test(ring), true, 'the context ring\'s hover is said to give what the work plan added since the last compaction');
   }
