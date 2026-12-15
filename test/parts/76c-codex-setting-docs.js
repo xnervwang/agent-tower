@@ -31,8 +31,11 @@ module.exports = async ({ eq, root }) => {
     const said = props['agentTower.chat.codex.wakeUps'].markdownDescription;
     eq(['set_wakeup', 'seven days', '**Agent Tower: Show Status**', 'pauses until another turn starts', '#agentTower.chat.runInBackground#']
       .filter((w) => !said.includes(w)), [], 'the wake-up setting says how they are set, that a stopped one waits for a turn, that they expire and where they are listed');
-    eq([/open in this window/.test(said), /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)], [false, true],
-      'and sends them to the conversations Agent Tower has open, which in the background process outlive their tab');
+    eq([/a VS Code window shows it/.test(said), /pause until a window shows it again/.test(said), /stays open in the background process/.test(said),
+      /Used only while `#agentTower\.tokenMode#` is Custom\.$/.test(said)], [true, true, false, true],
+      'and sends them only to a conversation a window shows, the background process keeping it or not, as Codex\'s engine does');
+    const row = rowOf(doc('token-costs.md'), '| Wake-ups (Codex conversations) |');
+    eq(/while a VS Code window shows the conversation/.test(row), true, 'the token chapter\'s wake-up row says the same');
   }
 
   {
