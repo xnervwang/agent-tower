@@ -43,7 +43,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the window runs the supervisors over Agent Tower\'s folder and shows the panel');
     const front = { sourceId: 'codex', sessionId: X1 };
     const m0 = viewModule.model(svc, front);
-    eq([m0.why, m0.front.title, m0.groups.map((g) => [g.label, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],
+    eq([m0.why, m0.front.title, m0.groups.map((g) => [g.name, g.rows.map((r) => [r.title, r.ticked])])], ['', 'Codex supervisor', [['Codex', [['Port the parser', false]]]]],
       'with a conversation that can supervise in front, the panel lists the other open conversations by agent, none ticked');
     const f = views()._parts.focus;
     f.sourceId = 'codex'; f.sessionId = X1;
@@ -53,7 +53,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([b.api.stewardsOf('codex', X2).map((s) => [s.sessionId, s.lead, s.title]), b.api.stewardOf('codex', X2)],
       [[[X1, true, 'Codex supervisor']], { sourceId: 'codex', sessionId: X1 }], 'the core\'s stewardsOf() and stewardOf() answer from Agent Tower\'s table');
     const html = viewModule.body(m1);
-    eq([/<h2>Supervisor: Codex supervisor<\/h2>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role">Lead<\/span>/.test(html)], [true, true, true],
+    eq([/Managed by <\/span><b><span class="t">Codex supervisor<\/span>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role lead"[^>]*>Lead<\/span>/.test(html)], [true, true, true],
       'the panel draws the supervisor, the ticked row and its role');
     await sup.view().act({ type: 'switch', which: 'new', on: true });
     eq(!!svc.state().table[`codex:${X1}`].newSince, true, 'a switch in the panel turns New conversations on');

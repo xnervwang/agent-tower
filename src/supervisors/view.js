@@ -4,17 +4,21 @@
 
 'use strict';
 /*
- * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors. It is about the conversation
- * in front (the one the Work plan view shows), of any agent: it lists the other conversations Agent Tower knows on this
- * machine, one group per agent, those a VS Code window shows first and the others after them, the most recent first,
- * each saying how long ago it was active, with an envelope when it has a reply the user has not seen, and its title a
- * link that opens it; the ticked rows are what the conversation in front manages. It shows what
- * the supervisors service has (src/supervisors/service.js) and hands it what the user does: a tick, the two switches,
- * Select all and Clear, unticking the conversations no window shows, and making the conversation in front the lead of
- * one it observes. Everything it draws comes from model(), which the tests read too.
+ * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors, drawn as Claude Code Plus
+ * draws its own. It is about the conversation in front (the one the Work plan view shows), of any agent: a heading
+ * "Managed by <title>: N" with the two switches and Select all and Clear, then the other conversations that are open
+ * (a window shows them or their agent goes on in the conversation host), those a VS Code window shows grouped by that
+ * window, the one that shows the conversation in front first, the others by agent; each group with a box that ticks
+ * it whole and how many of it are ticked. A ticked row says what its plan has in progress and how many questions it
+ * asks the user, and its role, Lead or Observer; the ticked conversations that are not open are counted, with a button
+ * that unticks them. Each row says how long ago it was active, with an envelope when it has a reply the user has not
+ * seen, an eye listing the other supervisors that manage it, and its title a link that opens it. It shows what the
+ * supervisors service has (src/supervisors/service.js) and hands it what the user does. Everything it draws comes from
+ * model(), which the tests read too.
  *
  * A conversation can be a supervisor when its source gives it the supervisor's tools (`supervises` in the core's list);
- * one that a supervisor manages cannot until every supervisor that manages it unticks it.
+ * one that a supervisor manages cannot until every supervisor that manages it unticks it, and its panel shows the list
+ * greyed out with who leads and observes it.
  */
 const crypto = require('crypto');
 const keys = require('./keys');
@@ -23,9 +27,14 @@ const table = require('./table');
 const titleMarks = require('../title-marks');
 const envelope = require('../envelope');
 const processLines = require('../process-lines');
+const path = require('path');
+const notices = require('./notices');
+const windowEntries = require('../../chat/src/shared/window-entries');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
+/* What the heading names a conversation in front that has no title yet. */
+const UNTITLED = 'this new conversation';
 
 /* How long ago a row's conversation was active: '' when its time is not known. */
 function agoOf(ms, at) {
@@ -40,113 +49,222 @@ function agoOf(ms, at) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
-/* What a managed conversation a window shows is doing, as Claude Code Plus's Supervisor panel words it. */
+const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
+/* What a managed conversation is doing, as Claude Code Plus's Supervisor panel words it. */
 const STATE = { working: 'working', background: 'running background work', waiting: 'waiting for you' };
 const stateOf = (c) => STATE[c.activity] || (c.unseen ? 'finished, not read yet' : 'idle');
 const ENVELOPE_TEXT = 'Reply not read yet';
 /* A process's start, as the session list's hover writes it. */
 const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
+/* The hover words of the panel's controls, as Claude Code Plus's panel has them. */
+const quoted = (name, id) => (name && name !== id ? `"${name}"` : id);
+const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it';
+function observerWhy(r) {
+  const lead = r.lead ? quoted(r.lead.name, r.lead.key) : '';
+  if (r.pending && r.pending.mine) return `Being handed over to this supervisor; it leads it once ${lead || 'the lead'} has sent its hand-over note`;
+  if (r.pending) return `Led by ${lead}, which is handing it over to ${quoted(r.pending.name, r.pending.to)}; this supervisor only observes it`;
+  return lead ? `Led by ${lead}; this supervisor only observes it and does not act on it` : 'No supervisor leads it now; this supervisor only observes it';
+}
+function takeWhy(r) {
+  if (r.pending) return r.pending.mine ? observerWhy(r) : `It is being handed over to ${quoted(r.pending.name, r.pending.to)}`;
+  return r.lead ? `Makes this supervisor its lead once you confirm; ${quoted(r.lead.name, r.lead.key)} then observes it` : 'Makes this supervisor its lead once you confirm';
+}
+const STALE_WHY = 'Reload the window first: it runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so a change made here would not be saved';
+const MANAGED_WHY = 'Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor\'s list';
+const SUPERVISOR_WHY = 'This conversation is a supervisor, and a supervisor is not managed by another';
+const FULL_WHY = 'In use: open, at work, waiting for you, or put on the list in the last hour.';
+const ALL_WHY = 'Ticks every conversation listed and every one opened later. Supervisors are never ticked.';
+const NEW_WHY = 'Ticks every conversation that starts from now on, except supervisors. Conversations open now keep their ticks.';
+/* An eye at the row's text size, in the colour of the text around it (.eyes sets a fainter one). */
+const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
+  + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
+  + '<circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>';
+const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
+
+/* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
+const windowLabel = (w) => String((w && w.name) || '').replace(/\s*\[[^\]]*\]\s*$/, '')
+  || (w && Array.isArray(w.folders) && w.folders[0] ? path.basename(String(w.folders[0])) : 'Window with no folder');
+
 /*
  * What the panel shows for the conversation `front` ({ sourceId, sessionId } or null), from the service `svc`:
- *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', managers: [title], all, newer, groups:
- *     [{ label, rows: [{ key, title, dot, ticked, role, leadTitle, supervisor, others, open, ago, unseen, state, processes,
- *     processesText }] }], count, closed, full }
- * `ago` says how long ago the conversation was active ('5m ago'), '' when that is not known; `unseen` whether it has a
- * reply not read yet, which the row shows as `envelope` (the theme's form of it, opts.envelope); `state` what a ticked
- * one a window shows is doing; `processes` how many processes have it open when more than one, as Claude Code Plus's
- * panel marks it, and `processesText` the hover that names each of them (src/process-lines.js).
+ *   { front: { key, title } | null, why: '' | 'none' | 'cannot' | 'managed', ledBy: { lead, observers } | null, all, newer,
+ *     count, closed, observed, full, stale, groups: [{ key, name, rows: [row] }] }
+ * As in Claude Code Plus's panel: only the conversations open are listed (opts.isOpen, a window shows it or its agent
+ * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
+ * conversations a VS Code window shows by that window (opts.windows, the window entries beside the table), the one
+ * that shows the conversation in front first, then the others by agent. For a conversation another supervisor manages
+ * (`why` 'managed') the list is drawn with every control greyed out, and `ledBy` names its lead and observers.
+ * A row: { key, title, dot, ticked, role, lead: { key, name } | null, pending: { to, name, mine } | null, supervisor,
+ * unseen, state, doing, questions, ago, eyes: [{ key, name, lead }], processes, processesText }; `doing` and `questions`
+ * are what a ticked one's plan has in progress and asks the user (opts.planOf).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', managers: [], all: false, newer: false, groups: [], count: 0, closed: 0, full: false,
+  const out = { front: null, why: 'none', ledBy: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
     envelope: opts.envelope || envelope.COLOUR };
   if (!svc || !front || !front.sourceId || !front.sessionId) return out;
   const key = keys.keyOf(front.sourceId, front.sessionId);
   if (!key) return out;
   const list = svc.sessions();
   const me = list.find((c) => c.key === key);
-  out.front = { key, title: plain((me && me.title) || svc.titleOf(key)) || key };
+  out.front = { key, title: plain((me && me.title) || svc.titleOf(key)) };
   const st = svc.state(), t = st.table;
   const mine = t[key];
+  const nameOf = (k) => plain(svc.titleOf(k)) || k;
   const managers = table.stewardsOf(t, key);
-  if (!mine && managers.length) { out.why = 'managed'; out.managers = managers.map((s) => plain(svc.titleOf(s)) || s); return out; }
-  if (!mine && !(me && me.supervises)) { out.why = 'cannot'; return out; }
-  out.why = '';
+  try { out.stale = !!svc.dir && table.newer(svc.dir) > 0; } catch (_) { out.stale = false; }
+  if (!mine && managers.length) {
+    out.why = 'managed';
+    const lead = leads.leadNow(t, st.leads, key, managers);
+    out.ledBy = { lead: lead ? { key: lead, name: nameOf(lead) } : null, observers: managers.filter((s) => s !== lead).map((s) => ({ key: s, name: nameOf(s) })) };
+  } else if (!mine && !(me && me.supervises)) { out.why = 'cannot'; return out; } else out.why = '';
   out.all = !!(mine && mine.all);
   out.newer = !!(mine && mine.newSince);
   out.count = mine ? mine.manages.length : 0;
-  const open = new Set(list.filter((c) => c.open).map((c) => c.key));
+  const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => c.open === true;
+  const open = new Set(list.filter((c) => isOpen(c)).map((c) => c.key));
   out.closed = mine ? mine.manages.filter((k) => !open.has(k)).length : 0;
+  out.observed = mine ? mine.manages.filter((k) => leads.roleOf(t, st.leads, key, k) === 'observer').length : 0;
   out.full = !!(mine && table.fullReason(mine)) && !svc.roomOf(key).length;
-  const groups = new Map();
   const nowMs = typeof svc.now === 'function' ? svc.now() : Date.now();
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
-  const others = list.filter((x) => x.key !== key).sort((a, b) => (!!b.open - !!a.open) || (a.open ? 0 : activeAt(b) - activeAt(a)));
-  for (const c of others.slice(0, MAX_ROWS)) {
+  const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
+  const rows = [];
+  for (const c of list.filter((x) => x.key !== key && open.has(x.key)).slice(0, MAX_ROWS)) {
     const ticked = !!mine && table.manages(t, key, c.key);
     const role = ticked ? leads.roleOf(t, st.leads, key, c.key) || (out.all ? (leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key)) === key ? 'lead' : 'observer') : '') : '';
     const lead = leads.leadNow(t, st.leads, c.key, table.stewardsOf(t, c.key));
-    const others = table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => plain(svc.titleOf(s)) || s);
+    const e = st.leads[c.key];
+    const pending = e && e.pending && e.pending.to ? { to: e.pending.to, name: nameOf(e.pending.to), mine: e.pending.to === key } : null;
     const label = c.label || keys.labelOf(c.key) || c.sourceId;
     const procs = processLines.processLines(label, c.procs, stampOf);
-    const row = { key: c.key, title: plain(c.title) || c.sessionId, dot: c.open ? DOT[c.activity] || '' : '', ticked, role, supervisor: !!t[c.key],
-      leadTitle: lead && lead !== key ? plain(svc.titleOf(lead)) || lead : '', others, open: !!c.open, ago: agoOf(nowMs - activeAt(c), activeAt(c)),
-      unseen: c.unseen === true, state: ticked && c.open ? stateOf(c) : '', processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n') };
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label).push(row);
+    const plan = ticked ? planOf(c.plan) : null;
+    rows.push({ key: c.key, title: plain(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+      lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
+      eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
+      ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
+      doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
+      processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n') });
   }
-  for (const [label, rows] of groups) {
-    /* Ticked first; then the open ones by title and the others in the order above, the most recent first. */
-    const at = new Map(rows.map((r, i) => [r.key, i]));
-    rows.sort((a, b) => (b.ticked - a.ticked) || (b.open - a.open) || (a.open ? a.title.localeCompare(b.title) : at.get(a.key) - at.get(b.key)));
-    out.groups.push({ label, rows });
+  /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. */
+  const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
+  const frontWin = wins.find((w) => w.sessions.includes(key));
+  const groups = new Map();
+  for (const r of rows) {
+    const w = wins.find((x) => x.sessions.includes(r.key));
+    const gk = w ? `w:${w.pid}` : `s:${r.label}`;
+    if (!groups.has(gk)) groups.set(gk, { key: gk, name: w ? windowLabel(w) : r.label, rank: w ? (w === frontWin ? 0 : 1) : 2, rows: [] });
+    groups.get(gk).rows.push(r);
   }
+  for (const g of groups.values()) {
+    g.rows.sort((a, b) => (b.ticked - a.ticked) || a.title.localeCompare(b.title));
+    out.groups.push(g);
+  }
+  out.groups.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  for (const g of out.groups) delete g.rank;
   return out;
 }
 
-/* The panel's body for `m`, a model(). */
+/* The panel's body for `m`, a model(). While this window may not write the supervisors' list (`stale`), or the
+   conversation in front is managed by another supervisor, every control that would change its list is greyed out
+   with the reason on its hover. A disabled control gets no pointer events, so the hover is on a wrapper. */
 function body(m) {
-  if (m.why === 'none') return '<p class="note">Bring a conversation to the front to choose the conversations it manages as their supervisor.</p>';
-  const head = `<h2>Supervisor: ${esc(m.front.title)}</h2>`;
-  if (m.why === 'cannot') return `${head}<p class="note">This conversation cannot be a supervisor: its extension does not give it the supervisor's tools.</p>`;
-  if (m.why === 'managed') {
-    return `${head}<p class="note">${esc(m.managers.join(', '))} ${m.managers.length === 1 ? 'manages' : 'manage'} this conversation, so it cannot be a supervisor `
-      + 'until every supervisor that manages it unticks it in its own Supervisor panel.</p>';
+  if (m.why === 'none') return '<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>';
+  if (m.why === 'cannot') return `<p class="empty">"${esc(m.front.title || UNTITLED)}" cannot be a supervisor: its extension does not give it the supervisor's tools.</p>`;
+  const lockWhy = m.stale ? STALE_WHY : m.why === 'managed' ? MANAGED_WHY : '';
+  const locked = !!lockWhy;
+  const wrap = (why, html) => (why ? `<span class="box" title="${esc(why)}">${html}</span>` : html);
+  const named = (e) => `<a href="#" data-open="${esc(e.key)}">${esc(e.name)}</a>`;
+  const role = (r) => (r.role ? `<span class="role ${r.role}" title="${esc(r.role === 'lead' ? LEAD_WHY : observerWhy(r))}">${r.role === 'lead' ? 'Lead' : 'Observer'}</span>`
+    : '<span class="role"></span>');
+  const take = (r) => `<span class="take" title="${esc(locked ? lockWhy : takeWhy(r))}"><button data-lead="${esc(r.key)}"${r.pending || locked ? ' disabled' : ''}>Lead it from here</button></span>`;
+  const eyeList = (eyes) => {
+    const lead = eyes.find((e) => e.lead), rest = eyes.filter((e) => !e.lead);
+    return (lead ? `<span class="poplead">${named(lead)}<span class="tag">lead</span></span>` : '')
+      + (rest.length ? `<span class="popsub">also observing</span>${rest.map(named).join('')}` : '');
+  };
+  const row = (r) => {
+    const why = r.supervisor ? SUPERVISOR_WHY : lockWhy;
+    const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
+    const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
+    const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
+    const when = `<span class="when">${esc(r.ago)}</span>`;
+    const eyes = r.eyes.length ? `<span class="eyes" tabindex="0" aria-label="${esc(`${eyesText(r.eyes.length)}: ${r.eyes.map((e) => e.name + (e.lead ? ' (lead)' : '')).join(', ')}`)}">${EYE}<span class="n">${r.eyes.length}</span>`
+      + `<span class="pop"><span class="pophead">${esc(eyesText(r.eyes.length))}</span>${eyeList(r.eyes)}</span></span>` : '';
+    const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
+      + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
+    return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
+      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
+      + `${env}${twice}${managed}${when}${eyes}</li>`;
+  };
+  const group = (g) => {
+    const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
+    const why = !free ? 'Every conversation here is a supervisor' : lockWhy;
+    const box = `<input type="checkbox" data-group="${esc(g.key)}"${on && on === free ? ' checked' : ''}${m.all || !free || locked ? ' disabled' : ''}${on && on < free ? ' data-mixed="1"' : ''}`
+      + `${why ? '' : ` title="${esc(`Every conversation in ${g.name} that is not a supervisor`)}"`}>`;
+    return `<div class="group"><label class="ghead"${why ? ` title="${esc(why)}"` : ''}>${box}<span class="gname">${esc(g.name)}</span>`
+      + `<span class="count">${on}/${g.rows.length}</span></label><ul>${g.rows.map(row).join('')}</ul></div>`;
+  };
+  const lines = [];
+  if (m.ledBy) {
+    lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
-  const sw = (which, on, label) => `<label class="switch"><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}> ${esc(label)}</label>`;
-  const lines = [head, '<div class="bar">', sw('all', m.all, 'All, including new ones'), sw('new', m.newer, 'New conversations'),
-    `<button data-act="selectAll"${m.all ? ' disabled' : ''}>Select all</button>`, `<button data-act="clear"${m.all ? ' disabled' : ''}>Clear</button>`, '</div>',
-    `<p class="count">Manages ${m.count}${m.closed ? `, ${m.closed} not open` : ''}${m.closed ? ' <button data-act="untickClosed">Untick those not open</button>' : ''}</p>`];
-  if (m.full) lines.push('<p class="note">This supervisor\'s list is full, and every conversation on it is in use or joined it in the last hour; untick one to add another.</p>');
-  if (!m.groups.length) lines.push('<p class="note">Agent Tower lists no other conversation on this machine.</p>');
-  for (const g of m.groups) {
-    lines.push(`<h3>${esc(g.label)}</h3><ul>`);
-    for (const r of g.rows) {
-      const disabled = m.all || r.supervisor;
-      const role = r.role === 'lead' ? '<span class="role">Lead</span>' : r.role === 'observer'
-        ? `<span class="role" title="${esc(r.leadTitle ? `${r.leadTitle} leads it` : 'No supervisor leads it')}">Observer</span>` : '';
-      const take = r.role === 'observer' ? ` <button data-lead="${esc(r.key)}">Lead it from here</button>` : '';
-      const eye = r.others.length ? ` <span class="eye" title="${esc(`Also managed by ${r.others.join(', ')}`)}">👁 ${r.others.length}</span>` : '';
-      const env = r.unseen ? ` <span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
-      const twice = r.processes ? ` <span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
-      const said = [r.open ? r.state : 'not open', r.ago].filter(Boolean).join(' · ');
-      lines.push(`<li><label><input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${disabled ? ' disabled' : ''}>`
-        + ` <span class="dot ${r.dot}"></span>${role} <a class="title" href="#" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.title)}</a>${env}${twice}${r.supervisor ? ' <span class="dim">a supervisor</span>' : ''}`
-        + `${said ? ` <span class="dim">${esc(said)}</span>` : ''}</label>${take}${eye}</li>`);
-    }
-    lines.push('</ul>');
+  const notOpen = m.closed ? `, <span class="not-open" title="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
+  const crown = m.count || m.all || m.newer ? `<span class="crown"> ${titleMarks.CROWN}</span>` : '';
+  const sw = (which, on, label, why) => `<label class="every" title="${esc(locked ? lockWhy : why)}"><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
+  lines.push(`<div class="head"><span class="who" title="The conversation whose list this is"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
+    + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
+    + sw('all', m.all, 'All, including new ones', ALL_WHY) + sw('new', m.newer, 'New conversations', NEW_WHY)
+    + `<span class="acts"${locked ? ` title="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
+    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span></div>`);
+  if (m.stale) {
+    lines.push('<p class="stale">This window runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so ticks made here cannot be saved '
+      + `and the boxes are greyed out${m.all ? '; new conversations are not added to this supervisor either' : ''}. <button data-act="reload">Reload Window</button></p>`);
   }
+  if (m.ledBy) {
+    const by = [m.ledBy.lead].concat(m.ledBy.observers).filter(Boolean);
+    lines.push(`<p class="stale">This conversation is managed by ${by.map(named).join(', ') || 'another supervisor'}, so it cannot be a supervisor and the boxes here are `
+      + `greyed out. To make it one, untick it in the Supervisor panel of ${by.length > 1 ? 'each of them' : 'that supervisor'}, or ask a supervisor, in its own `
+      + 'conversation, to move conversations to it.</p>');
+  }
+  if (m.full) lines.push(`<p class="full" title="${esc(FULL_WHY)}">This list is full at ${table.MAX_MANAGED} conversations, all of them in use; untick one first.</p>`);
+  if (m.closed) {
+    lines.push(`<p class="away">${m.closed} ticked conversation${m.closed === 1 ? ' is' : 's are'} not open, so ${m.closed === 1 ? 'it is' : 'they are'} not listed below. `
+      + wrap(lockWhy, `<button data-act="untickClosed"${locked ? ' disabled' : ''}>Untick ${m.closed === 1 ? 'it' : 'them'}</button>`) + '</p>');
+  }
+  lines.push(m.groups.length ? m.groups.map(group).join('') : '<p class="empty">No other conversation is open.</p>');
   return lines.join('\n');
 }
 
-const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:0 8px}
-h2{font-size:1.05em;margin:.5em 0 .3em}h3{font-size:.95em;margin:.5em 0 .1em;opacity:.8}p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
-li{display:flex;align-items:center;gap:.4em;padding:1px 0}.bar{display:flex;flex-wrap:wrap;gap:.8em;align-items:center}
-.note,.count,.dim,.eye{opacity:.75}.twice{color:var(--vscode-errorForeground,#f14c4c)}.role{font-size:.85em;border:1px solid var(--vscode-panel-border,#8884);border-radius:3px;padding:0 4px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%}.dot.working{background:var(--vscode-charts-green,#3c3)}
-.dot.background{border:2px solid var(--vscode-charts-green,#3c3);width:5px;height:5px}.dot.waiting{background:var(--vscode-charts-red,#c33)}
-button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:1px 8px;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}a.title{color:inherit;text-decoration:none}a.title:hover{text-decoration:underline}`;
+const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
+p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
+.who{display:flex;align-items:baseline;flex:1 1 14em;min-width:0;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .crown{flex:0 0 auto}
+.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
+button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
+.every{display:flex;align-items:center;gap:4px;white-space:nowrap}.every:has(input:disabled){opacity:.6}input:disabled{pointer-events:none}
+.box{display:inline-flex}.box input:disabled,.ghead[title] input:disabled{opacity:.4}
+.role{flex:0 0 4.6em;font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role.lead{font-weight:600;color:var(--vscode-charts-orange,#d18616)}.role.observer{color:var(--vscode-charts-green,#89d185)}
+body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:color-mix(in srgb,var(--vscode-charts-orange,#d18616) 70%,#000)}
+.take{flex:0 0 auto;display:inline-flex}.take button{padding:0 6px;border:1px solid color-mix(in srgb,var(--vscode-foreground) 30%,transparent)}.take button:disabled{pointer-events:none}
+.led{margin:0 0 6px;opacity:.85;overflow-wrap:anywhere}.led a,.stale a,.eyes .pop a{color:var(--vscode-textLink-foreground);text-decoration:none}
+.eyes{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;color:color-mix(in srgb,var(--vscode-foreground) 60%,transparent);cursor:default}
+.eyes .pop{display:none;position:absolute;right:0;top:100%;z-index:10;flex-direction:column;gap:2px;padding:6px 8px;border-radius:4px;width:max-content;max-width:calc(100cqw - 16px);white-space:normal;
+background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
+.eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
+.row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed){opacity:.7}
+.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
+.twice{color:var(--vscode-errorForeground,#f14c4c)}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
+.dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
+.dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
+.env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
+.group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
+@container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
+.row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(13px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -154,10 +272,14 @@ function shell(content, nonce, cspSource) {
 <style>${STYLE}</style></head><body><div id="body">${content}</div>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') document.getElementById('body').innerHTML = e.data.html; });
+/* A group's box shows a part of its conversations ticked as neither ticked nor clear, which only a property can say. */
+const mixed = () => { for (const b of document.querySelectorAll('input[data-mixed]')) b.indeterminate = true; };
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { document.getElementById('body').innerHTML = e.data.html; mixed(); } });
+mixed();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.key) vscode.postMessage({ type: 'tick', key: t.dataset.key, on: t.checked });
+  else if (t.dataset.group) vscode.postMessage({ type: 'group', key: t.dataset.group, on: t.checked });
   else if (t.dataset.switch) vscode.postMessage({ type: 'switch', which: t.dataset.switch, on: t.checked });
 });
 document.addEventListener('click', (e) => {
@@ -171,10 +293,13 @@ document.addEventListener('click', (e) => {
 </script></body></html>`;
 }
 
-/* deps: vscode, host, front() -> { sourceId, sessionId }, service() -> the supervisors service or null, say(line). */
-function create({ vscode, front, service, say = () => {} }) {
+/* deps: vscode, host, front() -> { sourceId, sessionId }, service() -> the supervisors service or null, say(line),
+   isOpen(row) (optional: whether a row of the session table is open, src/host.js openAnywhere; its `open` otherwise). */
+function create({ vscode, front, service, say = () => {}, isOpen }) {
   let view = null, shown = null;
-  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode) });
+  const svcDir = () => { const s = service(); return s && s.dir ? s.dir : ''; };
+  const windows = () => { try { return svcDir() ? windowEntries.others(svcDir(), { self: -1 }).filter((w) => w.drawn !== false) : []; } catch (_) { return []; } };
+  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null) });
   const paint = () => {
     if (!view || !view.visible) return;
     const html = body(m());
@@ -191,28 +316,46 @@ function create({ vscode, front, service, say = () => {} }) {
     const me = f ? keys.keyOf(f.sourceId, f.sessionId) : '';
     if (!svc || !me || !msg || typeof msg !== 'object') return;
     const cur = m();
-    if (cur.why) return;
+    if (cur.why === 'none' || cur.why === 'cannot') return;
+    const rows = cur.groups.flatMap((g) => g.rows);
     if (msg.type === 'open' && typeof msg.key === 'string') {
-      const p = keys.parse(msg.key), row = cur.groups.flatMap((g) => g.rows).find((r) => r.key === msg.key);
-      if (p && row) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId: p.sourceId, sessionId: p.sessionId, title: row.title })).catch(() => {});
+      /* A row, a supervisor its eye lists, or one that manages the conversation in front. */
+      const named = rows.find((r) => r.key === msg.key) || rows.flatMap((r) => r.eyes).find((e) => e.key === msg.key)
+        || (cur.ledBy ? [cur.ledBy.lead].concat(cur.ledBy.observers).filter(Boolean).find((e) => e.key === msg.key) : null);
+      const p = keys.parse(msg.key);
+      if (p && named) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId: p.sourceId, sessionId: p.sessionId, title: named.title || named.name || '' })).catch(() => {});
       return;
     }
+    if (msg.type === 'reload') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.reloadWindow')).catch(() => {}); return; }
+    /* Nothing changes the list of a conversation another supervisor manages, nor one this window cannot save. */
+    if (cur.why === 'managed' || cur.stale) return;
     /* The service's panel calls answer at once in a window that keeps the supervisors, and as a promise when the
        conversation host keeps them (src/supervisors/window.js). */
     if (msg.type === 'tick' && typeof msg.key === 'string') {
       const r = await svc.panel.tick(me, msg.key, msg.on === true);
       if (r && (r.outcome === 'full' || r.outcome === 'failed')) vscode.window.showInformationMessage(`Not ticked: ${r.reason}.`);
+    } else if (msg.type === 'group' && typeof msg.key === 'string') {
+      const g = cur.groups.find((x) => x.key === msg.key);
+      const free = g ? g.rows.filter((r) => !r.supervisor) : [];
+      if (msg.on === true) await svc.panel.selectAll(me, free.filter((r) => !r.ticked).map((r) => r.key));
+      else for (const r of free.filter((x) => x.ticked)) await svc.panel.tick(me, r.key, false);
     } else if (msg.type === 'switch' && (msg.which === 'all' || msg.which === 'new')) await svc.panel.setSwitch(me, msg.which, msg.on === true);
-    /* Select all ticks the rows a window shows, not every conversation listed below them. */
-    else if (msg.type === 'selectAll') await svc.panel.selectAll(me, cur.groups.flatMap((g) => g.rows).filter((r) => !r.supervisor && r.open).map((r) => r.key));
+    /* Select all ticks the rows listed, which are the open ones. */
+    else if (msg.type === 'selectAll') await svc.panel.selectAll(me, rows.filter((r) => !r.supervisor).map((r) => r.key));
     else if (msg.type === 'clear') await svc.panel.clear(me);
     else if (msg.type === 'untickClosed') await svc.panel.untickClosed(me);
     else if (msg.type === 'lead' && typeof msg.key === 'string') {
-      const row = cur.groups.flatMap((g) => g.rows).find((r) => r.key === msg.key);
-      const take = 'Take Over';
-      const pick = await vscode.window.showWarningMessage(`Make "${cur.front.title}" the lead supervisor of "${row ? row.title : msg.key}"?`
-        + (row && row.leadTitle ? ` ${row.leadTitle} hands it over first, or within 10 minutes it changes hands without a note.` : ''), { modal: true }, take);
-      if (pick === take) await svc.panel.leadFromHere(me, msg.key);
+      const row = rows.find((r) => r.key === msg.key);
+      if (!row || row.pending) return;
+      const front2 = cur.front.title || UNTITLED, title = row.title;
+      const take = 'Take over';
+      const pick = await vscode.window.showWarningMessage(`Have "${front2}" lead "${title}"? `
+        + (row.lead ? `It is led by "${row.lead.name}" now; that one becomes an observer.` : 'No supervisor leads it now.'), { modal: true }, take);
+      if (pick === take) {
+        const r = await svc.panel.leadFromHere(me, msg.key);
+        if (r && r.outcome === 'pending') vscode.window.showInformationMessage(`"${row.lead ? row.lead.name : 'Its lead'}" hands "${title}" over first; the lead changes once its note is sent, or in 10 minutes.`);
+        else if (r && r.outcome === 'refused') vscode.window.showWarningMessage(`"${front2}" was not made the lead of "${title}": ${r.reason}.`);
+      }
     }
     shown = shown === null ? null : '';
     paint();

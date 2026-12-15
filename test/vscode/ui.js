@@ -4652,7 +4652,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
     const frameOf = (title) => until(async () => {
       for (const f of page.frames()) {
-        try { if (await f.evaluate((t) => { const h = document.querySelector('#body h2'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
+        try { if (await f.evaluate((t) => { const h = document.querySelector('#body .who .t'); return !!h && h.textContent === t; }, title)) return f; } catch (_) { /* not that frame */ }
       }
       return null;
     }, 20000, 300);
@@ -4669,24 +4669,24 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       /* Room for the whole list in the pictures; put back at the end. */
       roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
       if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-      const f = await frameOf('Supervisor: Release supervisor');
+      const f = await frameOf('Release supervisor');
       check(!!f, 'the Supervisor panel opens in the bottom panel about the conversation in front', f ? 'found' : 'no frame');
       if (!f) return;
-      const rows = () => f.evaluate(() => [...document.querySelectorAll('li')].map((li) => ({ title: li.querySelector('.title').textContent,
-        ticked: li.querySelector('input').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
+      const rows = () => f.evaluate(() => [...document.querySelectorAll('li.row')].map((li) => ({ title: li.querySelector('.name').textContent,
+        ticked: li.querySelector('input[data-key]').checked, role: (li.querySelector('.role') || { textContent: '' }).textContent })));
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
-        'it lists the other two open conversations under their agent, none ticked', before);
-      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its view starts with the heading Supervisor: Release supervisor, then two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and a line Manages 0. Under a heading Codex are two rows, Docs pass and Port the parser, each with an unticked checkbox and, in grey after its title, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
+        'it lists the other two open conversations under the window that shows them, none ticked', before);
+      await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Managed by Release supervisor: 0, followed on the same line, or the next where it is narrow, by two switches, All, including new ones and New conversations, both off, and the buttons Select all and Clear. Under it a group headed by this VS Code window\'s name, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
       const stewards = await call(`${API} return api.stewardsOf('codex', 'svp-a');`);
       check(!!after && sameList((stewards || []).map((s) => [s.sessionId, s.lead, s.title]), [['svp-lead', true, 'Release supervisor']]),
         'a tick in the panel makes the conversation in front its lead supervisor, which the core\'s stewardsOf() reports', { after, stewards });
-      const count = await f.evaluate(() => document.querySelector('.count').textContent);
-      check(/^Manages 1/.test(count), 'and the line under the switches counts it', count);
-      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: Port the parser is now ticked and has a small Lead label after its dot; Docs pass is unticked; the line under the switches reads Manages 1.' },
+      const count = await f.evaluate(() => document.querySelector('.who').textContent);
+      check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
+      await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the first line now reads Managed by Release supervisor 👑: 1, the crown after the title. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       await f.click('button[data-act="clear"]');
       await until(async () => (await rows()).every((r) => !r.ticked), 15000, 300);
