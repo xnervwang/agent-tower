@@ -5478,14 +5478,15 @@ body:not(.focus-view) .focus-line {
 /* ---------- narrow log ---------- */
 
 /* In a narrow log the time and figures would leave the first lines of a message only a sliver of room before they wrap
-   to the left edge. */
+   to the left edge. Your messages on a Claude Code or OpenCode page keep their time at the start of their first line,
+   as Claude Code Plus writes it in any width and as their pinned copy has it. */
 @container (max-width: 600px) {
-  .tl > .meta, .msg.user .meta {
+  .tl > .meta, body[data-agent="Codex"] .msg.user .meta {
     float: none;
     display: block;
     margin-right: 0;
   }
-  .msg.user .meta {
+  body[data-agent="Codex"] .msg.user .meta {
     line-height: 16px;
   }
 }

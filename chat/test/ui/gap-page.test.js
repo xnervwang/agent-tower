@@ -549,7 +549,8 @@ test('in a light theme the times are lighter; an open request has a paler frame;
   assert.match(CSS, /#rail \{\s*--rail-h: 166px;\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge, as Claude Code Plus draws it');
   assert.match(CSS, /\.rail-btn \{[^}]*border-right: none;\s*border-radius: 3px 0 0 3px;/, 'each button is flat on the edge side');
   assert.match(CSS, /container-type: inline-size;/);
-  assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta, \.msg\.user \.meta \{\s*float: none;\s*display: block;/, 'in a narrow log the time takes a line of its own');
+  assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta, body\[data-agent="Codex"\] \.msg\.user \.meta \{\s*float: none;\s*display: block;/,
+    "in a narrow log the time takes a line of its own, but your message's on a Claude Code or OpenCode page");
   assert.match(CSS, /\.perm-actions button\.diff \{\s*justify-content: flex-start;\s*border-color: transparent;/, 'View diff has no separate frame beside the highlighted answer');
 });
 
