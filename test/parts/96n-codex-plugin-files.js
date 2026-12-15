@@ -76,6 +76,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const stale = SKILLS.filter((n) => read(`${ROOT}/agent-work-plan/skills/${n}/SKILL.md`).toString('utf8')
     !== render(read(`shared/plugin/skills/${n}/SKILL.md`).toString('utf8'), read(`chat/codex-skill-fills/${n}-skill.txt`).toString('utf8')));
   eq(stale, [], 'each skill is its shared template filled from chat/codex-skill-fills');
+  {
+    const sup = read(`${ROOT}/agent-work-plan/skills/supervisor/SKILL.md`).toString('utf8');
+    eq([/sends this notice for Claude Code, Codex and OpenCode conversations/.test(sup), /an OpenCode conversation "has been idle/.test(sup)], [true, false],
+      'the supervisor skill says a waiting row\'s notice comes for all three agents\' conversations, not only OpenCode\'s');
+    eq([/archive conversations, move conversations to another supervisor, or put a suggested answer/.test(sup), /No supervisor can move conversations/.test(sup)], [true, false],
+      'and lists moving conversations to another supervisor among what only a Claude Code supervisor does');
+  }
   const all = [];
   const walk = (rel) => {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
