@@ -120,6 +120,14 @@ function sessionOf(raw) {
     return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0,
       ...(sources.get(p, 'idle') === true ? { idle: true } : {}) };
   }).filter((p) => Number.isInteger(p.pid) && p.pid > 0);
+  /* The background work its engine follows, [{ key, running, why }], `why` only on one that ended without finishing;
+     absent when the source does not list it. */
+  const workList = Array.isArray(g('work')) ? g('work').slice(0, 20).map((w) => {
+    const key = sources.get(w, 'key'), running = sources.get(w, 'running'), why = sources.get(w, 'why');
+    return typeof key === 'string' && key && key.length <= 200 && typeof running === 'boolean'
+      ? Object.assign({ key, running }, !running && typeof why === 'string' && why ? { why: why.slice(0, 300) } : {}) : null;
+  }).filter(Boolean) : null;
+  if (workList) c.work = workList;
   return Object.assign(c, {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',

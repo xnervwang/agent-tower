@@ -1651,7 +1651,8 @@ function create(host, opts = {}) {
     try {
       supervisorsHere = keep(require('./supervisors/window').create({ vscode, host, showsHere, home: opts.home,
         view: opts.supervisorPanel !== false, front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
-        procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; } }));
+        procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; },
+        workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; } }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

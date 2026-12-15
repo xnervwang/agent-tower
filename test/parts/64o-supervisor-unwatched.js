@@ -12,10 +12,11 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { boot } = require('../boot');
 
 const SUP = '64eeeeee-0000-4000-8000-0000000000f1', M = '64eeeeee-0000-4000-8000-0000000000f2';
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, tmp, root, wait }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const MIN = 60000;
@@ -54,4 +55,28 @@ module.exports = async ({ eq, tmp, root }) => {
     (await run({ work: undefined })).counts],
   [[0], [0], [0], [0], [0]], 'none while its background work runs, while an alarm will wake it, while a chat page shows it, or when its engine does not report its background work');
   eq((await run({}, [[31, 1]], [{ title: 'Ask the user', state: 'waiting', waitingOn: 'user' }])).counts, [0], 'a row waiting on the user is not one of these');
+
+  /* ── Its background work, from its source to the supervisors ── */
+  const L = require(path.join(root, 'src', 'session-list.js'));
+  const work = [{ key: 'bg-1', running: true }, { key: 'job-2', running: false, why: 'claude -p job "tests" ended without finishing' },
+    { key: '', running: true }, { key: 'x', running: 'yes' }, { key: 'job-3', running: true, why: 'not kept on one that runs' }];
+  eq([L.sessionOf({ sessionId: 'a1', title: 'T', work }).work, 'work' in L.sessionOf({ sessionId: 'a1', title: 'T' })],
+    [[{ key: 'bg-1', running: true }, { key: 'job-2', running: false, why: 'claude -p job "tests" ended without finishing' }, { key: 'job-3', running: true }], false],
+    'a conversation\'s background work is kept as its source lists it, and is not there when the source lists none');
+  {
+    let made = null;
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+      views: (host, o) => { made = require(path.join(root, 'src', 'views.js')).create(host, o); return made; },
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
+    const rows = () => [{ sessionId: 'Conv0001', title: 'Build', cwd: '/w', running: true, activity: 'stopped', lastActiveAt: 1000, work: work.slice(0, 1) }];
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows', 'sessions'],
+      listConversations: async () => rows(), listSessions: async () => ({ sessions: rows(), cursor: null }), onDidChangeSessions: () => ({ dispose() {} }),
+      shows: () => false, canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    const svc = () => made && made._parts.supervisors().service();
+    for (let i = 0; i < 250 && !(svc() && svc().sessions().length && svc().sessions()[0].work); i++) await wait(20);
+    eq(svc().sessions().map((c) => c.work), [[{ key: 'bg-1', running: true }]], 'and reaches the session table the supervisors in a window read');
+    listen.dispose();
+    b.close();
+  }
 };
