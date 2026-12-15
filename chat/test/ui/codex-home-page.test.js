@@ -372,3 +372,54 @@ test('the information and chime buttons give up the row once a pill leaves less 
   p.win.fire('resize');
   assert.equal(where(), 'homeTools', 'and back with room');
 });
+
+test('the "@" menu\'s Files says the files could not be searched, and is left out once none match; a plugin has its own icon', () => {
+  const CX = require('../../media/codex-composer.js');
+  const hint = CX.filesHint;
+  const plus = CX.plusItems;
+  /* The words and rows a conversation's page gives them: Files' hint with the search's error, none once none match;
+     a plugin's row with its icon where the host gives a data: address. */
+  CX.filesHint = (query, loading, error) => (!String(query || '') ? 'Type to search for files' : loading ? 'Searching files…' : error ? 'Unable to search files' : '');
+  CX.plusItems = (o) => plus(o).map((it) => (it.kind === 'plugin' ? { ...it, iconImage: 'data:image/png;base64,AAAA' } : it));
+  try {
+    const p = homePage();
+    p.codex();
+    const files = () => p.$('homePop').querySelectorAll('.home-hint').map((h) => h.textContent);
+    p.type('@bud');
+    const ask = p.sent.filter((m) => m.type === 'homeFiles').pop();
+    p.home.onMessage({ type: 'homeFiles', seq: ask.seq, query: 'bud', files: [], error: 'the search failed' });
+    assert.ok(files().includes('Unable to search files'), 'the search\'s error');
+    p.type('@budg');
+    const again = p.sent.filter((m) => m.type === 'homeFiles').pop();
+    p.home.onMessage({ type: 'homeFiles', seq: again.seq, query: 'budg', files: [] });
+    assert.ok(!p.$('homePop').querySelectorAll('.home-group').some((g) => g.textContent === 'Files'), 'no Files group once none match');
+    p.home.onMessage({ type: 'homePlugins', plugins: [{ name: 'Work plan', description: 'A tree', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://x' }, icon: 'data:image/png;base64,AAAA' }] });
+    p.box.value = '';
+    p.$('homeAdd').click();
+    const row = p.$('homePop').querySelectorAll('.home-item').find((b) => b.textContent.startsWith('Work plan'));
+    const img = row.querySelector('img');
+    assert.ok(img && img.classList.contains('home-plugin-icon'), 'its own icon');
+    assert.equal(img.getAttribute('src'), 'data:image/png;base64,AAAA');
+    assert.match(read('media', 'codex-composer.css'), /\.home-plugin-icon \{[^}]*width: 16px;[^}]*height: 16px;/);
+  } finally {
+    CX.filesHint = hint;
+    CX.plusItems = plus;
+  }
+});
+
+test('Backspace at the start of the box turns plan mode off, as in Codex\'s composer, and only there', () => {
+  const p = homePage();
+  p.codex();
+  p.type('/');
+  pick(p, '.home-item', 'Plan mode').click();
+  assert.ok(!p.$('homePlan').hidden);
+  p.type('words', 3);
+  p.key('Backspace');
+  assert.ok(!p.$('homePlan').hidden, 'not with the caret in the words');
+  p.type('', 0);
+  p.key('Backspace', { ctrlKey: true });
+  assert.ok(!p.$('homePlan').hidden, 'nor with a modifier');
+  const ev = p.key('Backspace');
+  assert.ok(p.$('homePlan').hidden && ev.defaultPrevented, 'at the start, plan mode goes');
+  assert.equal(p.box.placeholder, 'Do anything');
+});

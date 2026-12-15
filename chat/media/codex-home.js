@@ -13,13 +13,15 @@
  *   "+" and "@"            one menu, as on a conversation's page: Add (Files and folders, Goal, Plan mode), Plugins
  *                          (Codex's for the window's folder, asked of the host the first time, homePlugins), and Files,
  *                          whose row puts an @ in the box; with words after an @, the rows whose name holds them and the
- *                          files found for them (homeFiles), a file picked going in as @<path>; "+"'s hover "Add files
- *                          and more" with its @ key
+ *                          files found for them (homeFiles, or why they could not be searched), a file picked going in
+ *                          as @<path>; a plugin by its own icon where the host gives one; "+"'s hover "Add files and
+ *                          more" with its @ key
  *   the approval mode      its menu with Codex's question and Learn more; Full access only once Codex's "Turn on Full
  *                          Access?" dialog is confirmed
  *   Goal and plan mode     the words of the message become the new conversation's goal, Goal turning plan mode off:
  *                          the goal placeholder, or plan mode's while it is on, and a pill in the toolbar for each
- *                          ("Goal", "Plan"), its icon an × under the pointer, a click turning it off
+ *                          ("Goal", "Plan"), its icon an × under the pointer, a click turning it off; Backspace at the
+ *                          start of the box turns plan mode off
  *   the model button       "5.5 High", the model and effort the new conversation runs; its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
  *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
@@ -703,14 +705,24 @@
         if (it.file && it.rel && it.rel !== it.name) words.append(node('span', 'home-desc', it.rel.slice(0, Math.max(0, it.rel.length - it.name.length - 1))));
         else if (it.description) words.append(node('span', 'home-desc', it.description));
         if (it.hint) b.append(words);
-        else b.append(svg(iconOf(it)), words);
+        else if (it.iconImage) {
+          /* A plugin's own icon where the host gives one (a data: address), as on a conversation's page. */
+          const img = node('img', 'home-plugin-icon');
+          img.setAttribute('src', it.iconImage);
+          img.setAttribute('alt', '');
+          b.append(img, words);
+        } else b.append(svg(iconOf(it)), words);
         /* MCP opens a list of its own, as its row's arrow says. */
         if (it.submenu) b.append(node('span', 'home-sub', '›'));
         b.addEventListener('mousedown', (e) => e.preventDefault());
         b.addEventListener('click', () => accept(it));
         pop.append(b);
       });
-      if (menu.kind === 'at' && !items.some((it) => it.file)) pop.append(node('div', 'home-group', 'Files'), node('div', 'home-hint', CC.filesHint(menu.token.query, menu.loading)));
+      /* Files says to type, that it is looking, or that the files could not be searched; nothing once none match. */
+      if (menu.kind === 'at' && !items.some((it) => it.file)) {
+        const hint = CC.filesHint(menu.token.query, menu.loading, menu.error);
+        if (hint) pop.append(node('div', 'home-group', 'Files'), node('div', 'home-hint', hint));
+      }
       if (H.plugins === null && menu.kind !== 'slash') pop.append(node('div', 'home-group', 'Plugins'), node('div', 'home-hint', 'Loading plugins…'));
       place(menu.kind === 'plus' ? addBtn : form, true);
     }
@@ -727,12 +739,12 @@
     function openAt(token) {
       askPlugins();
       const q = token.query;
-      if (q && H.foundFor !== q) { H.foundFor = q; H.found = null; api.postMessage({ type: 'homeFiles', seq: ++seq, query: q }); }
+      if (q && H.foundFor !== q) { H.foundFor = q; H.found = null; H.foundError = ''; api.postMessage({ type: 'homeFiles', seq: ++seq, query: q }); }
       const files = q && H.foundFor === q ? H.found : null;
       const items = CC.atItems(rowsNow(), q, files || []);
       const index = menu && menu.kind === 'at' ? Math.min(menu.index, Math.max(0, items.filter((x) => !x.hint).length - 1)) : 0;
       if (!menu || menu.kind !== 'at') { closePop(false); show(null, 'home-menu', true, false); }
-      menu = { kind: 'at', items: items.filter((x) => !x.hint), token, index, loading: !!q && files === null };
+      menu = { kind: 'at', items: items.filter((x) => !x.hint), token, index, loading: !!q && files === null, error: q && H.foundFor === q ? H.foundError || '' : '' };
       drawMenu();
     }
     function openSlash(token) {
@@ -1171,6 +1183,13 @@
     box.addEventListener('click', onInput);
     /* The caret moved back into a "/" or an "@" by the keys opens its menu again, as in Codex's composer. */
     box.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) onInput(); });
+    /* Backspace with the caret at the start of the box turns plan mode off, as in Codex's composer. */
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Backspace' || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !H.codex || !H.plan || box.selectionStart !== 0 || box.selectionEnd !== 0) return;
+      e.preventDefault();
+      H.plan = false;
+      paint();
+    });
     /* While a menu is open, the keys move in it: Up, Down, Enter or Tab to pick, Esc to close. */
     document.addEventListener('keydown', (e) => {
       if (pop.hidden) return;
@@ -1247,6 +1266,7 @@
       if (m.type === 'homeFiles') {
         if (typeof m.query !== 'string' || m.query !== H.foundFor) return true;
         H.found = (Array.isArray(m.files) ? m.files : []).filter((f) => f && typeof f.path === 'string' && typeof f.rel === 'string').slice(0, 50);
+        H.foundError = typeof m.error === 'string' ? m.error.slice(0, 400) : '';
         if (menu && menu.kind === 'at') openAt(menu.token);
         return true;
       }

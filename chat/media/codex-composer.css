@@ -576,6 +576,14 @@ body.vscode-high-contrast-light .cx-fa-confirm {
     display: none;
   }
 }
+/* A plugin's own icon in the home page's "+" and "@" menu, in the place of the menu's 16px icons. */
+.home-plugin-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+}
 /* The hovers Codex centres by its footer's buttons, in its tooltip's box: 16px round, 5px by 12px inside, its words at
    12px on 18px lines (IDE context's and Goal's set closer) and centred, one line with a key laid out in a row; up to
    320px wide; they take no pointer, as a conversation's page's hovers. */
