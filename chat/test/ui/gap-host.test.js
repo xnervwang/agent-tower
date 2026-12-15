@@ -513,5 +513,5 @@ test('a message without text sent during a turn is queued with what it carries',
   p.extraOf = () => ({ images: [{ mediaType: 'image/png', data: 'AAAA', name: 'a.png' }] });
   p.showError = () => {};
   p.onMessage({ type: 'send', text: '', images: [{ mediaType: 'image/png', data: 'AAAA' }] });
-  assert.deepEqual(dispatched, [{ type: 'ui.queued', text: '', images: 1, selections: 0 }]);
+  assert.deepEqual(dispatched, [{ type: 'ui.queued', text: '', images: 1, documents: 0, selections: 0 }]);
 });

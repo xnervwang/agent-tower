@@ -4559,6 +4559,34 @@ body.vscode-high-contrast .menu-item.active {
   height: 22px;
   padding: 0;
 }
+/* A PDF or a text file is the same chip with a file's icon in place of the thumbnail. */
+.att-chip.att-document {
+  box-sizing: border-box;
+  height: 24px;
+  gap: 4px;
+  padding: 0 0 0 5px;
+  border-color: transparent;
+  border-radius: 4px;
+  background: var(--at-fill-control);
+}
+.att-chip.att-document:hover {
+  background: var(--at-fill-hover);
+}
+.att-chip.att-document .codicon {
+  font-size: 14px;
+  color: var(--muted);
+}
+.att-chip.att-document .att-name {
+  font-size: 11px;
+}
+.att-chip.att-document .att-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+}
 
 #infoBox {
   position: absolute;

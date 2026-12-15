@@ -29,7 +29,8 @@
  * The userMessage event of a replayed user message has the `messageId` OpenCode gave it; a live one has none, since
  * session/prompt answers with no id.
  *
- * A user message's images and files come back in a replay as image and resource_link chunks of the same messageId; a
+ * A user message's images and files come back in a replay as image and resource_link chunks of the same messageId, and
+ * a PDF or a text file sent with it (index.js documentBlocks()) as a resource chunk of its data under a file:// name; a
  * file whose text was sent along comes back as part of the text, the way OpenCode wrote it for the model: a line
  * `[<absolute path>:<first line>]` and the text after it. Such parts are taken off the replayed text and named as
  * selections again.
@@ -239,10 +240,21 @@ function imageAttachment(name, mediaType, data) {
   return a;
 }
 
-/* A user message's attachment as the chat page names it, from a replayed chunk. */
+/* A user message's attachment as the chat page names it, from a replayed chunk: a resource of a PDF or of text is a
+   document, named by the last part of its name, without its data (src/engines/contract.js Attachment). */
 function attachmentOf(content) {
   if (!content || typeof content !== 'object') return null;
   if (content.type === 'image') return imageAttachment('image', content.mimeType, content.data);
+  if (content.type === 'resource' && content.resource && typeof content.resource === 'object') {
+    const r = content.resource;
+    const type = String(r.mimeType || '').toLowerCase();
+    if (type !== 'application/pdf' && !type.startsWith('text/')) return null;
+    const uri = typeof r.uri === 'string' ? r.uri : '';
+    let name = uri.replace(/[?#].*$/, '').split(/[\\/]/).pop() || '';
+    try { name = decodeURIComponent(name); } catch (_) { /* as it is */ }
+    const size = typeof r.blob === 'string' ? Buffer.byteLength(r.blob, 'base64') : typeof r.text === 'string' ? Buffer.byteLength(r.text, 'utf8') : 0;
+    return { kind: 'document', name: name || 'Document', mediaType: type === 'application/pdf' ? type : 'text/plain', size };
+  }
   if (content.type === 'resource_link' && typeof content.uri === 'string') {
     const p = pathOfUri(content.uri);
     return { kind: 'file', name: String(content.name || (p ? p.split(/[\\/]/).pop() : content.uri)), path: p };

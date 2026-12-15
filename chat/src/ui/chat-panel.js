@@ -502,6 +502,52 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
+/* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
+   page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
+   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here. */
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const base64Bytes = (b64) => Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+const documentName = (name) => String(name || '').split(/[\\/]/).pop().slice(0, 200) || 'Document';
+function documentsOf(list, takes) {
+  const out = [];
+  const sizes = [];
+  for (const d of Array.isArray(list) ? list : []) {
+    if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !takes || takes[d.kind] !== true) continue;
+    if (typeof d.data !== 'string' || !d.data || d.data.length % 4 !== 0 || !BASE64.test(d.data)) continue;
+    const size = base64Bytes(d.data);
+    if (!size || pageLogic.documentFits(size, sizes)) continue;
+    sizes.push(size);
+    out.push({ kind: d.kind, name: documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data });
+  }
+  return out;
+}
+
+/* A file Attach file picked as the page takes a PDF or a text file (media/composer.js attachKind, readsAsText), where
+   the agent takes that kind: { kind, name, size, data }, with no `data` for an empty file or one past the limits
+   beside those already read (`sizes`), whose note the page gives; null for any other file. */
+async function pickedDocument(file, takes, sizes) {
+  if (!takes || (takes.pdf !== true && takes.text !== true)) return null;
+  let st = null;
+  try { st = await fs.promises.stat(file); } catch (_) { return null; }
+  if (!st.isFile()) return null;
+  const name = path.basename(file);
+  let kind = pageLogic.attachKind(path.extname(file).toLowerCase() === '.pdf' ? 'application/pdf' : '', name);
+  if (kind === 'unsupported' && takes.text === true && st.size > 0) {
+    let start = null;
+    try {
+      const h = await fs.promises.open(file, 'r');
+      try { const b = Buffer.alloc(Math.min(st.size, pageLogic.SNIFF_BYTES)); const { bytesRead } = await h.read(b, 0, b.length, 0); start = b.subarray(0, bytesRead); } finally { await h.close(); }
+    } catch (_) { start = null; }
+    if (start && pageLogic.readsAsText(new Uint8Array(start.buffer, start.byteOffset, start.length))) kind = 'text';
+  }
+  if ((kind !== 'pdf' && kind !== 'text') || takes[kind] !== true) return null;
+  if (!st.size || pageLogic.documentFits(st.size, sizes)) return { kind, name, size: st.size };
+  let bytes = null;
+  try { bytes = await fs.promises.readFile(file); } catch (_) { return null; }
+  sizes.push(bytes.length);
+  return { kind, name, size: bytes.length, data: bytes.toString('base64') };
+}
+
 /* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
    ExitPlanMode once took them; '' for each it does not have. */
 function planInput(input) {
@@ -1711,16 +1757,19 @@ ${hl}<script src="${media('kit.js')}"></script>
   }
 
   /* Attach file of the page's "+": files picked in VS Code's open dialog, an image (when the agent takes images) as an
-     image attachment, as one pasted or dropped, and any other file as the @ reference a dropped one gets, which the
-     agent reads. */
+     image attachment, as one pasted or dropped, a PDF or a text file (when the agent takes that kind) as a dropped one
+     goes, and any other file as the @ reference a dropped one gets, which the agent reads. */
   async pickAttachments() {
     const w = this.vscode && this.vscode.window;
     if (!w || typeof w.showOpenDialog !== 'function') return;
     const uris = await w.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
     if (this.disposed) return;
     const picked = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
-    const takesImages = this.read('attachments', {}).images === true;
+    const takes = this.read('attachments', {});
+    const takesImages = takes.images === true;
     const images = [];
+    const documents = [];
+    const sizes = [];
     const paths = [];
     for (const p of picked) {
       const type = takesImages ? PICKED_IMAGE_TYPES[path.extname(p).toLowerCase()] : '';
@@ -1728,10 +1777,13 @@ ${hl}<script src="${media('kit.js')}"></script>
       if (type) {
         try { if (fs.statSync(p).size <= MAX_PICKED_IMAGE_BYTES) bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; }
       }
-      if (bytes) images.push({ name: path.basename(p), dataUrl: `data:${type};base64,${bytes.toString('base64')}` });
+      if (bytes) { images.push({ name: path.basename(p), dataUrl: `data:${type};base64,${bytes.toString('base64')}` }); continue; }
+      const doc = await pickedDocument(p, takes, sizes);
+      if (this.disposed) return;
+      if (doc) documents.push(doc);
       else paths.push(p);
     }
-    if (images.length) this.post({ type: 'attachPicked', images });
+    if (images.length || documents.length) this.post({ type: 'attachPicked', images, ...(documents.length ? { documents } : {}) });
     if (!paths.length) return;
     if (!this.addFiles) { this.post({ type: 'note', text: 'This agent takes images only.' }); return; }
     const r = await this.addFiles(paths);
@@ -1931,6 +1983,7 @@ ${hl}<script src="${media('kit.js')}"></script>
   postCaps() {
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
+      pdf: a.pdf === true, text: a.text === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
@@ -2208,11 +2261,12 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.post({ type: 'planBar', summary });
   }
 
-  /* Builds send()'s `extra` (contracts.js) from the page's images, @-files and selections, dropping malformed and
-     duplicate entries and anything over the limits. */
+  /* Builds send()'s `extra` (contracts.js) from the page's images, PDF and text files, @-files and selections, dropping
+     malformed and duplicate entries and anything over the limits. */
   extraOf(msg) {
     const images = (Array.isArray(msg.images) ? msg.images : []).filter((i) => i && typeof i.data === 'string' && /^image\/[\w.+-]+$/.test(String(i.mediaType || ''))
       && Math.floor(i.data.length * 3 / 4) <= MAX_IMAGE_BYTES).slice(0, MAX_IMAGES).map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }));
+    const documents = documentsOf(msg.documents, this.read('attachments', {}));
     const files = [];
     for (const f of Array.isArray(msg.files) ? msg.files : []) {
       if (f && typeof f.path === 'string' && path.isAbsolute(f.path) && !files.some((x) => x.path === f.path && x.text === undefined)) {
@@ -2240,6 +2294,7 @@ ${hl}<script src="${media('kit.js')}"></script>
     this.addContext(msg.context, files);
     const out = {};
     if (images.length) out.images = images;
+    if (documents.length) out.documents = documents;
     if (files.length) out.files = files.slice(0, MAX_FILES);
     const mentions = this.codexComposer ? codexMentions(msg.mentions) : [];
     if (mentions.length) out.mentions = mentions;
@@ -2454,15 +2509,15 @@ ${hl}<script src="${media('kit.js')}"></script>
           break;
         }
         const ide = this.ideContextText();
-        /* Without text, a message goes when the user attached something to it: images or a selection added with its
-           button. The file or selection the editor offers on its own does not count. */
-        const attached = (extra.images && extra.images.length) || (Array.isArray(msg.selections) && msg.selections.length);
+        /* Without text, a message goes when the user attached something to it: images, PDF or text files, or a selection
+           added with its button. The file or selection the editor offers on its own does not count. */
+        const attached = (extra.images && extra.images.length) || (extra.documents && extra.documents.length) || (Array.isArray(msg.selections) && msg.selections.length);
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
         const queued = this.state.status !== 'idle';
         if (queued) {
-          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });

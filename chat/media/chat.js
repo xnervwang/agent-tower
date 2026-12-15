@@ -6,13 +6,13 @@
 /*
  * The chat page. It draws the items and head that src/ui/chat-panel.js posts (shapes in src/ui/view-model.js) and
  * sends back what the user does. It keeps no conversation state of its own beyond the draft in the input, which
- * survives the page being unloaded while hidden, and the attachments waiting for the next message (images,
- * selections, files picked with @), which do not.
+ * survives the page being unloaded while hidden, and the attachments waiting for the next message (images, PDF and
+ * text files, selections, files picked with @), which do not.
  *
  * Messages in:  reset { items, head, shift? }, update { items, head }, models { models, current, error },
  *               options { options: [{ id, name, value, values: [{ value, name, description? }] }] },
  *               commands { commands: [{ name, description }] },
- *               caps { images, files, selection, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
+ *               caps { images, files, selection, pdf, text, rewind, info, replyImages, connect, forkFrom, detached, denyMessage,
  *               earlier, compact, implementPlan, savePlan, branch, cwd, rewindModes, codeRewind }, ideContext { shown, on },
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
@@ -24,7 +24,7 @@
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
  *               host's `now`.
- * Messages out: ready { tz }, send { text, images?, files?, ranges?, selections?, context? }, abort, permission
+ * Messages out: ready { tz }, send { text, images?, documents?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
@@ -1091,14 +1091,6 @@
     return out;
   }
 
-  /* The note shown for dropped files the page cannot attach. It names at most three and counts the rest. */
-  function dropRefused(names, atFiles) {
-    const list = (Array.isArray(names) ? names : []).map((n) => String(n || 'a file'));
-    if (!list.length) return '';
-    const shown = list.length > 3 ? `${list.slice(0, 3).join(', ')} and ${list.length - 3} more` : list.join(', ');
-    return `Could not attach ${shown}. Only images can be attached${atFiles ? '; use @ for a file in this project' : ''}.`;
-  }
-
   /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex. */
   const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec)$/i;
   const isShell = (name) => SHELLS.test(String(name || ''));
@@ -1316,11 +1308,11 @@
   }
 
   /* The card of something that went with a message, as Codex's own page draws a message's attachments: `name`, the
-     file's name or Image; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
+     file's name, Image, or Document for a PDF or text file sent without one; `label`, its type and for a selection its lines (MD · 3-6); `icon`; `path`, which a click
      opens; `thumb`, the image file a picture's card shows small, when the agent names one by an absolute path; `line`,
      the first line of a selection. A selection that comes with its `startLine` and `endLine` (Claude's) is named as
      Claude Code's own panel names it, name#from-to, or name#line for one line. */
-  const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file' });
+  const ATT_ICONS = Object.freeze({ image: 'file-media', selection: 'list-selection', file: 'file', document: 'file' });
   function attachmentCard(a, { type = true } = {}) {
     const kind = a && typeof a.kind === 'string' ? a.kind : 'file';
     const raw = String((a && a.name) || '');
@@ -1330,6 +1322,7 @@
     const m = kind === 'selection' ? /^(.*?):(\d{1,7}(?:-\d{1,7})?)$/.exec(raw) : null;
     if (m) { name = m[1]; lines = m[2]; }
     if (kind === 'image' && (!name || name === 'image')) name = 'Image';
+    if (kind === 'document' && !name) name = 'Document';
     const ext = /\.([A-Za-z0-9]{1,8})$/.exec(name);
     const from = kind === 'selection' && !m && a && Number(a.startLine) > 0 ? Math.floor(Number(a.startLine)) : 0;
     const to = from ? Math.max(from, Math.floor(Number(a.endLine) || from)) : 0;
@@ -1751,7 +1744,7 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
   }
 
-  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, dropRefused, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
+  return { figuresInto, focusDoing, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, focusLineWords, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, bareOver, ctxAskLine, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, implementsPlan, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewFindingsText, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines };
 }));
 
 (function () {
@@ -1948,7 +1941,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
+  let caps = { images: false, files: false, selection: false, pdf: false, text: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   let lastModels = null;
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
@@ -1962,6 +1955,8 @@
   let commands = [];
   let selectionLabel = '';
   const images = [];
+  /* The PDF and text files going with the next message: { id, kind: 'pdf' | 'text', name, mediaType, data, size }. */
+  const documents = [];
   /* The pictures of the messages this page sent, kept in memory only (keepSentPictures): those not drawn yet, and
      those taken by the messages they went with, for at most SENT_PICTURES_FOR of them. */
   const SENT_PICTURES_KEPT = 4;
@@ -7366,8 +7361,8 @@
 
   /* ---------- head ---------- */
 
-  /* What the user attached to the message: images, and selections added with their button. */
-  const attached = () => images.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
+  /* What the user attached to the message: images, PDF and text files, and selections added with their button. */
+  const attached = () => images.length > 0 || documents.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
   function paintSend() {
     const busy = !!head && head.status !== 'idle';
     const typed = !!input.value.trim() || attached();
@@ -9625,7 +9620,7 @@
   }
   function placeholder() {
     const hints = [];
-    attachBtn.hidden = CX ? !caps.images : !C.addMenu({ images: caps.images, files: caps.files }).length;
+    attachBtn.hidden = CX ? !caps.images : !C.addMenu(takes()).length;
     /* Whether what "+" attaches includes images, which shows only in its menu. */
     attachBtn.dataset.images = caps.images ? 'true' : 'false';
     /* An OpenCode page has / and its hint only while OpenCode offers commands of its own; the page's own commands
@@ -9652,6 +9647,7 @@
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
     if (caps.images) more.push('paste or drop images');
+    if (caps.pdf || caps.text) more.push(`paste or drop ${caps.pdf && caps.text ? 'PDF and text' : caps.pdf ? 'PDF' : 'text'} files`);
     const mac = /Mac/.test(navigator.platform || '');
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
@@ -9758,6 +9754,17 @@
       chip.title = img.name;
       chips.push(chip);
     }
+    /* A PDF or a text file is a card of its name, as Claude Code's panel draws one. */
+    for (const doc of documents) {
+      const chip = el('span', 'att-chip att-document');
+      const x = el('button', 'att-remove', '×');
+      x.type = 'button';
+      x.title = 'Remove this file';
+      x.dataset.remove = `doc:${doc.id}`;
+      chip.title = doc.name;
+      chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      chips.push(chip);
+    }
     for (const sel of selections) {
       const chip = el('span', 'att-chip att-selection');
       const x = el('button', 'att-remove', '×');
@@ -9794,6 +9801,54 @@
     reader.readAsDataURL(file);
   }
 
+  /* What the agent takes from the computer, for "+", the notes and the files dropped, pasted or picked. */
+  const takes = () => ({ images: caps.images, files: caps.files, pdf: caps.pdf, text: caps.text });
+  /* The sizes of the documents going with the message and of those being read, which the limits count. */
+  const documentsReading = [];
+  const heldDocuments = () => [...documents.map((d) => d.size), ...documentsReading];
+  /* Reads PDF or text file `file` (`kind`) into a card, or says which of `refused` (attachRefusal's lists) it goes in. */
+  function addDocument(file, kind, refused) {
+    const name = String(file.name || 'Document').slice(0, 200);
+    if (!file.size) { refused.empty.push(name); return; }
+    const over = C.documentFits(file.size, heldDocuments());
+    if (over) { refused[over].push(name); return; }
+    const reader = new FileReader();
+    documentsReading.push(file.size);
+    const done = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
+    reader.onerror = () => { done(); showNote(`Couldn’t attach ${name}. It could not be read.`); };
+    reader.onload = () => {
+      done();
+      const at = String(reader.result || '').indexOf(',');
+      const data = at >= 0 ? String(reader.result).slice(at + 1) : '';
+      if (!data) { showNote(`Couldn’t attach ${name}. It could not be read.`); return; }
+      documents.push({ id: ++attSeq, kind, name, mediaType: kind === 'pdf' ? 'application/pdf' : 'text/plain', data, size: file.size });
+      renderAttachments();
+    };
+    reader.readAsDataURL(file);
+  }
+  /* Files dropped, pasted or picked on the page, told apart as Claude Code's panel does (C.attachKind): an image goes as
+     an image, a PDF or a text file as a card where the agent takes them, a file of another type whose start reads as
+     text as a text file, and any other is named in a note under the box with those that are empty or too large. */
+  async function addFiles(list) {
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [] };
+    for (const file of Array.from(list || [])) {
+      if (!file) continue;
+      let kind = C.attachKind(file.type, file.name);
+      if (kind === 'unsupported' && caps.text) {
+        let start = null;
+        try { start = new Uint8Array(await file.slice(0, C.SNIFF_BYTES).arrayBuffer()); } catch (_) { start = null; }
+        if (start && C.readsAsText(start)) kind = 'text';
+      }
+      if (kind === 'image' && caps.images) {
+        if (!file.size) refused.empty.push(String(file.name || 'image'));
+        else addImageFile(file);
+      } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused);
+      else refused.unsupported.push(String(file.name || 'a file'));
+    }
+    const note = C.attachRefusal(refused, takes());
+    if (note) showNote(note);
+  }
+
   attachEl.addEventListener('click', (e) => {
     const x = e.target.closest('button[data-remove]');
     /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
@@ -9801,7 +9856,7 @@
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
-    const list = kind === 'img' ? images : selections;
+    const list = kind === 'img' ? images : kind === 'doc' ? documents : selections;
     const i = list.findIndex((a) => String(a.id) === id);
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
@@ -9819,7 +9874,7 @@
     if (menu && menu.kind === 'plus') closeMenu(); else openPlus();
   });
   function openAdd() {
-    const items = C.addMenu({ images: caps.images, files: caps.files });
+    const items = C.addMenu(takes());
     if (!items.length) return;
     menu = { kind: 'add', items, index: 0, token: { start: input.selectionStart, end: input.selectionEnd, query: '' } };
     renderMenu();
@@ -9843,8 +9898,25 @@
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     addImageFile(new File([bytes], String(img.name || 'image').slice(0, 200), { type: m[1] }));
   }
+  /* PDF and text files Attach file picked, which the extension read (pickAttachments): `data` the file's base64, left
+     out of one that is empty or too large, which the note then names. */
+  function addPickedDocuments(list) {
+    const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [] };
+    for (const d of Array.isArray(list) ? list : []) {
+      if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !caps[d.kind]) continue;
+      const name = String(d.name || 'Document').slice(0, 200);
+      const size = Number(d.size) || 0;
+      if (!size) { refused.empty.push(name); continue; }
+      const over = C.documentFits(size, heldDocuments());
+      if (over || typeof d.data !== 'string' || !d.data) { refused[over || 'tooLarge'].push(name); continue; }
+      documents.push({ id: ++attSeq, kind: d.kind, name, mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data, size });
+    }
+    renderAttachments();
+    const note = C.attachRefusal(refused, takes());
+    if (note) showNote(note);
+  }
   attachFile.addEventListener('change', () => {
-    [...(attachFile.files || [])].filter((f) => /^image\//.test(f.type)).forEach(addImageFile);
+    addFiles([...(attachFile.files || [])]);
     attachFile.value = '';
     input.focus();
   });
@@ -9852,10 +9924,13 @@
   input.addEventListener('paste', (e) => {
     if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
-    const files = items.filter((i) => i.kind === 'file' && /^image\//.test(i.type)).map((i) => i.getAsFile()).filter(Boolean);
+    const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) return;
-    if (!e.clipboardData.getData('text/plain')) e.preventDefault();
-    files.forEach(addImageFile);
+    /* Pictures pasted with words (an office program gives a picture of what it copied) go with the words, and of them
+       only the images the page sends; any other file goes as a dropped one does, in place of the words. */
+    const withWords = files.every((f) => /^image\//.test(f.type)) && !!e.clipboardData.getData('text/plain');
+    if (!withWords) e.preventDefault();
+    addFiles(withWords ? files.filter((f) => C.attachKind(f.type, f.name) === 'image') : files);
   });
   /* A drop anywhere on the page goes with the message, as on the Claude Code panel: files VS Code drags (from the
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
@@ -9864,7 +9939,7 @@
      or is dropped, and at the pointer's next move after a cancelled drag. */
   const takesDrag = (dt) => {
     const k = P.dragKinds(dt && dt.types);
-    return (k.files && caps.images) || (k.resources && caps.files);
+    return (k.files && (caps.images || caps.pdf || caps.text)) || (k.resources && caps.files);
   };
   const setCover = (on) => { if (dropCover.hidden === on) dropCover.hidden = !on; };
   const dragMoves = (e) => { if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true); };
@@ -9890,10 +9965,7 @@
     const files = [...(dt.files || [])];
     if (!files.length) return;
     e.preventDefault();
-    const isImage = (f) => /^image\//.test(f.type);
-    files.filter(isImage).forEach(addImageFile);
-    const others = files.filter((f) => !isImage(f));
-    if (others.length) showNote(P.dropRefused(others.map((f) => f.name), caps.files));
+    addFiles(files);
     input.focus();
   });
 
@@ -10507,6 +10579,7 @@
     const ranges = [...named.filter((f) => f.startLine).map((f) => ({ path: f.path, name: f.name, startLine: f.startLine, endLine: f.endLine })), ...(CM ? CM.rangeFiles() : [])];
     const auto = autoItem();
     if (images.length) msg.images = images.map((i) => ({ mediaType: i.mediaType, data: i.data, name: i.name }));
+    if (documents.length) msg.documents = documents.map((d) => ({ kind: d.kind, name: d.name, mediaType: d.mediaType, data: d.data }));
     if (images.length && !CM) keepSentPictures(msg.text, images.map((i) => i.url));
     if (files.length) msg.files = files;
     if (ranges.length) msg.ranges = ranges;
@@ -10521,6 +10594,7 @@
     if (CM) CM.sent();
     input.value = '';
     images.length = 0;
+    documents.length = 0;
     selections.length = 0;
     picked = [];
     dropped.clear();
@@ -11448,12 +11522,13 @@
       if (document.activeElement === input) updateMenu();
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
-      caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
+      caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       caps.sideQuestion = m.sideQuestion === true;
+      attachFile.accept = caps.pdf || caps.text ? '' : 'image/*';
       if (head) paintQueued(head);
       for (const e of nodes.values()) if (e.plan) paintPlan(e);
       /* agentTower.chat.replyImages changed: the replies drawn so far show their images, or their words and paths. */
@@ -11533,6 +11608,7 @@
       }
     } else if (m.type === 'attachPicked') {
       for (const img of Array.isArray(m.images) ? m.images.slice(0, MAX_IMAGES) : []) addPickedImage(img);
+      if (Array.isArray(m.documents)) addPickedDocuments(m.documents);
     } else if (m.type === 'reviewBranches') {
       if (!menu || menu.kind !== 'review' || m.seq !== branchSeq) return;
       reviewState = { branches: (Array.isArray(m.branches) ? m.branches : []).filter((b) => typeof b === 'string' && b).slice(0, 101), loading: false, error: m.error === true };

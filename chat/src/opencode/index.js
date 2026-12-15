@@ -25,7 +25,8 @@
  * The mode and effort that OpenCode lists for a session are read with options() and set with setOption().
  *
  * The rest is used when OpenCode announces it, whatever its version. Slash commands come in available_commands_update
- * (commands()), and images and embedded files are sent as promptCapabilities allow (attachments()). Compaction updates
+ * (commands()), and images and embedded files are sent as promptCapabilities allow (attachments()); a PDF or a text file
+ * sent with a message is an embedded resource, which 2.4.1 takes as a file of its data (documentBlocks()). Compaction updates
  * need the client capability session.compaction, and a subagent's progress comes in child_update. The question tool
  * asks with elicitation/create forms once the client declares elicitation.form (respondQuestion()); answering one with
  * cancel or decline makes 2.4.1 end the turn as cancelled.
@@ -152,6 +153,41 @@ function fileBlocks(files, embedded) {
       prompt.push({ type: 'resource_link', uri, name, ...(mime ? { mimeType: mime } : {}) });
       shown.push({ kind: 'file', name, path: f.path });
     }
+  }
+  return { prompt, shown };
+}
+
+/* The text of text file `bytes` as Claude Code's panel reads one: UTF-16 by its byte order mark, else UTF-8, unless the
+   bytes look like a one-byte encoding (more lone high bytes than UTF-8 sequences, and none of the bytes windows-1252
+   leaves out nor four high letters in a row), read then as windows-1252. */
+const UTF8_RUN = /[\xc2-\xf4][\x80-\xbf]{1,3}/g;
+const NOT_1252 = /[\x81-\x83\x86-\x90\x98\x9b\x9d\x9f]|[\xa0-\xff]{4}/;
+function documentText(bytes) {
+  const code = bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
+  if (code !== 'utf-8') return new TextDecoder(code).decode(bytes);
+  const raw = bytes.toString('latin1');
+  const runs = (raw.match(UTF8_RUN) || []).length;
+  const lone = (raw.replace(UTF8_RUN, '').match(/[\x80-\xff]/g) || []).length;
+  return new TextDecoder(lone > runs && !NOT_1252.test(raw) ? 'windows-1252' : 'utf-8').decode(bytes);
+}
+
+/* The ACP blocks of the PDF and text files sent with a message (contract.js DocumentAttachment), and what the page shows
+   for them: each an embedded resource of its bytes, named by its file's name, which OpenCode 2.4.1 takes as a file of
+   its data with that name (`Wh()`), a PDF as the file and a text file as its words in UTF-8; none where OpenCode takes
+   no embedded context. */
+function documentBlocks(documents, embedded) {
+  const prompt = [];
+  const shown = [];
+  if (!embedded) return { prompt, shown };
+  for (const d of Array.isArray(documents) ? documents : []) {
+    if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || typeof d.data !== 'string' || !d.data) continue;
+    const name = String(d.name || '').split(/[\\/]/).pop() || 'Document';
+    const bytes = Buffer.from(d.data, 'base64');
+    if (!bytes.length) continue;
+    const mimeType = d.kind === 'pdf' ? 'application/pdf' : 'text/plain';
+    const blob = d.kind === 'pdf' ? d.data : Buffer.from(documentText(bytes), 'utf8').toString('base64');
+    prompt.push({ type: 'resource', resource: { uri: name, mimeType, blob } });
+    shown.push({ kind: 'document', name, mediaType: mimeType, size: bytes.length });
   }
   return { prompt, shown };
 }
@@ -1325,8 +1361,8 @@ function createOpenCode(opts = {}) {
         subs.add(listener);
         return () => { subs.delete(listener); };
       },
-      /* Resolves with the turnEnd event once this message's turn is over; never rejects. `extra` is { images, files },
-         or an array taken as the images. */
+      /* Resolves with the turnEnd event once this message's turn is over; never rejects. `extra` is { images, documents,
+         files }, or an array taken as the images. */
       send(text, extra) {
         const x = Array.isArray(extra) ? { images: extra } : (extra && typeof extra === 'object' ? extra : {});
         /* A message of images alone has no text block. */
@@ -1338,6 +1374,9 @@ function createOpenCode(opts = {}) {
           prompt.push({ type: 'image', mimeType: mediaType, data: img.data });
           attachments.push(mapper.imageAttachment(typeof img.name === 'string' && img.name ? img.name : 'image', mediaType, img.data));
         }
+        const documents = documentBlocks(x.documents, promptCaps.embeddedContext === true);
+        prompt.push(...documents.prompt);
+        attachments.push(...documents.shown);
         const files = fileBlocks(x.files, promptCaps.embeddedContext === true);
         prompt.push(...files.prompt);
         attachments.push(...files.shown);
@@ -1478,9 +1517,12 @@ function createOpenCode(opts = {}) {
       },
       /* The slash commands OpenCode offers this conversation, as it last listed them: [{ name, description }]. */
       commands() { return h.commandList.slice(); },
-      /* What a message may carry besides text: images when OpenCode's promptCapabilities allow them, files and
-         selections always. */
-      attachments() { return { images: promptCaps.image === true, files: true, selection: true }; },
+      /* What a message may carry besides text: images when OpenCode's promptCapabilities allow them, PDF and text
+         files when they allow embedded context (documentBlocks()), files and selections always. */
+      attachments() {
+        const embedded = promptCaps.embeddedContext === true;
+        return { images: promptCaps.image === true, files: true, selection: true, pdf: embedded, text: embedded };
+      },
       /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window). */
       history() { return Promise.resolve(h.events.slice()); },
       checkBackground() { checkBackground(); },
@@ -2327,4 +2369,4 @@ function createOpenCode(opts = {}) {
 /* Each conversation sends `pending` (src/engines/contract.js) with its background commands and subagents. */
 const REPORTS_PENDING = true;
 
-module.exports = { createOpenCode, REPORTS_PENDING, INITIALIZE_TIMEOUT_MS, modelValue, bedrockHelp, fileBlocks, parseCredentials, parsePaths, processAlive, OpenCodeError: server.OpenCodeError };
+module.exports = { createOpenCode, REPORTS_PENDING, INITIALIZE_TIMEOUT_MS, modelValue, bedrockHelp, fileBlocks, documentBlocks, documentText, parseCredentials, parsePaths, processAlive, OpenCodeError: server.OpenCodeError };

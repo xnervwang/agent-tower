@@ -87,6 +87,10 @@ test('replies with what a message carried and shows the attachments on it, as th
   assert.match(got.lines.join('\n'), /square\.png \(image\/png\) is a blue image/);
   assert.match(got.lines.join('\n'), /notes\.txt reads: Some notes\./);
   assert.match(got.lines.join('\n'), /The selection c\.txt:2 reads: The colour is MAGENTA\./);
+  const docs = received({ documents: [{ kind: 'pdf', name: 'r.pdf', data: Buffer.from('%PDF-1.4').toString('base64') },
+    { kind: 'text', name: 'NOTES', data: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Plain notes.', 'utf16le')]).toString('base64') }] });
+  assert.deepEqual(docs.attachments, [{ kind: 'document', name: 'r.pdf', mediaType: 'application/pdf', size: 8 }, { kind: 'document', name: 'NOTES', mediaType: 'text/plain', size: 26 }]);
+  assert.deepEqual(docs.lines, ['r.pdf is a PDF of 8 bytes.', 'NOTES reads: Plain notes.'], 'a PDF by its size, a text file by its words, read by its byte order mark');
 });
 
 test('a turn writes files once allowed; rewinding stages the earlier contents, Cancel puts back what the turn wrote, and Rewind drops the turn', async () => {
