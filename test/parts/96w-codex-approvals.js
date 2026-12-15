@@ -140,8 +140,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         status: 'denied', risk_level: 'high', user_authorization: 'low', rationale: 'Deleting files outside the workspace was not asked for.',
         action: { type: 'command', source: 'unified_exec', command: "/bin/bash -lc 'rm -rf /tmp/cache'", cwd: '/w' } } },
       'Codex is sent its own account of the assessment, in the snake case it reads back');
-      eq([evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewApproval').map((e) => e.title), conv.deniedReviews().length], [['Approval recorded'], 0],
-        'a row says the approval is recorded, and the action is no longer waiting for one');
+      eq([evs.some((e) => e.type === 'other' && e.kind === 'autoReviewApproval'), conv.deniedReviews().length], [false, 0],
+        'no row is added for the approval, which Codex\'s panel says in a toast, and the action is no longer waiting for one');
       let refused = '';
       try { await conv.approveDenied('rv-1'); } catch (e) { refused = e.message; }
       eq(!!refused, true, 'a review it no longer knows is refused');

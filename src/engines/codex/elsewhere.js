@@ -72,9 +72,10 @@ const WATCH_FAST_MS = 2000;
 const FAST_FOR_MS = 120000;
 const WATCH_SLOW_MS = 15000;
 const WATCH_FOR_MS = 8 * 3600 * 1000;
-/* The lock list read for one listing serves every row of it. */
+/* The lock list read for one listing serves every row of it. The listed rows are looked at again every LIST_SCAN_MS,
+   from the lock list of the reading the machine's windows share (background.js). */
 const SNAPSHOT_MS = 1000;
-const LIST_SCAN_MS = 15000;
+const LIST_SCAN_MS = 12000;
 const LIST_IDLE_MS = 10 * 60 * 1000;
 /* The lock files that change within this time are told together. */
 const LOCK_SETTLE_MS = 150;
@@ -204,14 +205,22 @@ function create(api) {
 
   /* ── listed rows ── */
   let snap = null;
-  /* The lock list and the lock files now, read once for a listing: the list is read only while some lock file exists. */
+  /* The part that reads /proc for what conversations left running, whose reading keeps the lock list. */
+  const leftPart = () => (api.features || []).find((x) => x && typeof x.lockList === 'function' && typeof x.renewReading === 'function') || null;
+  /* The lock list and the lock files now, read once for a listing: the list is read only while some lock file exists,
+     and taken from the machine's shared reading while that is young enough and was made while one did. */
   function snapshot() {
     if (snap && Date.now() - snap.at < SNAPSHOT_MS) return snap;
     const opts = optsFor(null);
     let files = new Set();
     try { files = new Set(fs.readdirSync(path.join(opts.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), H.LOCK_DIR)).map((n) => n.replace(/\.lock$/i, '').toLowerCase())); } catch (_) { files = new Set(); }
     let text = null;
-    if (sees()) { try { text = files.size ? fs.readFileSync(path.join(proc, 'locks'), 'utf8') : ''; } catch (_) { text = null; } }
+    if (sees()) {
+      const part = files.size ? leftPart() : null;
+      const shared = part ? part.lockList() : null;
+      if (shared && typeof shared.text === 'string') text = shared.text;
+      else { try { text = files.size ? fs.readFileSync(path.join(proc, 'locks'), 'utf8') : ''; } catch (_) { text = null; } }
+    }
     snap = { at: Date.now(), files, text, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
     return snap;
   }
@@ -251,6 +260,9 @@ function create(api) {
     if (scanTimer || stopped || Date.now() - listedAt > LIST_IDLE_MS) return;
     scanTimer = setTimeout(async () => {
       scanTimer = null;
+      const part = leftPart();
+      if (part) await Promise.resolve().then(() => part.renewReading()).catch(() => {});
+      if (stopped) return;
       snap = null;
       const sn = snapshot();
       for (const [id, was] of [...listed]) {
@@ -407,4 +419,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, sizeText };
+module.exports = { create, sizeText, LIST_SCAN_MS };

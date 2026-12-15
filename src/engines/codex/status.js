@@ -12,24 +12,29 @@
  *                         answer gave, the model provider Codex's config says, how many conversations are open on it.
  *                         A channel with no app-server running says what it would start, with which CODEX_HOME
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
- *                         (agent-work-plan@agent-tower), which version Codex's plugin cache holds, whether that copy
- *                         is the one Agent Tower ships, and the same plugin from any other marketplace config.toml names
+ *                         (agent-work-plan@agent-tower), or the token mode unloaded it, which version Codex's plugin
+ *                         cache holds, whether that copy is the one Agent Tower ships (with the version it ships) and
+ *                         was fitted to the Python found now, and the same plugin from any other marketplace
+ *                         config.toml names
  *   the state database    for each CODEX_HOME, the state_<n>.sqlite Codex keeps there, the newest when there are several
- *   the account           for each CODEX_HOME with an app-server running here, the model provider its config.toml signs
- *                         in with, by the name config.toml gives it
- *   waiting for you       the conversations open in this window that wait for an approval or an answer
+ *   the account           for each CODEX_HOME, the model provider its config.toml signs in with, by the name config.toml
+ *                         gives it: as the running app-server's config/read gives it, else read from config.toml itself
+ *                         (the profile named at its top or by the channel's --profile, as Codex reads them)
+ *   waiting for you       the conversations open in this window that wait for the user: how many requests each has for
+ *                         the user to decide, and how many Codex will answer by itself once their time is up
  *   the other parts       the lines each part of the engine gives with status() (features.js), in their order
  *
  * Nothing is started unless opts.start is true, which starts the default channel's app-server first, so that its line
  * names the version it runs or why it did not start. Without it, Show Status in a window that has not used Codex
- * starts no process.
+ * starts no app-server. The Python the plugin's copy is checked against is opts.python when given (null for none), else
+ * the one found now (plugin.js findPython; ctx.findPython for tests), within the same wait as a part's status().
  *
  * statusRows is called as a method of the engine: the program comes from the engine's own program().
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { isOtherCopy } = require('./plugin-names');
+const { isOtherCopy, planDir } = require('./plugin-names');
 const { providerOf } = require('./account');
 
 const PLUGIN = 'agent-work-plan';
@@ -148,6 +153,69 @@ function pluginLoadState(home, id = PLUGIN_ID) {
   return state;
 }
 
+/* A plain value of a TOML line: a string, an integer or a boolean; undefined for any other shape. */
+function plainValue(raw) {
+  const v = String(raw).trim();
+  if (v.startsWith('"')) { const m = /^"((?:[^"\\]|\\.)*)"/.exec(v); try { return m ? JSON.parse(`"${m[1]}"`) : undefined; } catch (_) { return undefined; } }
+  if (v.startsWith("'")) { const m = /^'([^']*)'/.exec(v); return m ? m[1] : undefined; }
+  const bare = v.replace(/\s+#.*$/, '').trim();
+  if (bare === 'true' || bare === 'false') return bare === 'true';
+  if (/^[+-]?\d[\d_]*$/.test(bare)) return Number(bare.replace(/_/g, ''));
+  return undefined;
+}
+
+/*
+ * The model provider config.toml in `home` has Codex use, read without a TOML parser, as config/read would give the
+ * part of it providerOf (account.js) reads: { model_provider, model_providers: { <id>: { name, region, aws: { region } } } }.
+ * The profile named by `profile`, else at config.toml's top, gives its own model_provider, as Codex reads it.
+ */
+function providerConfigIn(home, profile = '') {
+  let text;
+  try { text = fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { text = ''; }
+  const tables = new Map([['[]', {}]]);
+  let table = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const head = /^\[\s*([^[\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
+    if (head) { table = keyParts(head[1]) || ['\0']; continue; }
+    if (line.startsWith('[')) { table = ['\0']; continue; }
+    const at = assignmentAt(line);
+    const key = at < 0 ? null : keyParts(line.slice(0, at));
+    if (!key) continue;
+    const full = table.concat(key);
+    const value = plainValue(line.slice(at + 1));
+    if (value === undefined) continue;
+    const where = JSON.stringify(full.slice(0, -1));
+    if (!tables.has(where)) tables.set(where, {});
+    tables.get(where)[full[full.length - 1]] = value;
+  }
+  const top = tables.get('[]') || {};
+  const named = profile || (typeof top.profile === 'string' ? top.profile : '');
+  const own = named ? tables.get(JSON.stringify(['profiles', named])) || {} : {};
+  const id = typeof own.model_provider === 'string' ? own.model_provider : typeof top.model_provider === 'string' ? top.model_provider : '';
+  const config = id ? { model_provider: id } : {};
+  if (id) {
+    const p = tables.get(JSON.stringify(['model_providers', id])) || {};
+    const aws = tables.get(JSON.stringify(['model_providers', id, 'aws'])) || {};
+    config.model_providers = { [id]: { ...p, ...(Object.keys(aws).length ? { aws } : {}) } };
+  }
+  return config;
+}
+
+/* The profile a channel's arguments name (`--profile <name>`, `-p <name>` or `--profile=<name>`), or ''. */
+function profileOfArgs(args) {
+  const list = Array.isArray(args) ? args.map(String) : [];
+  for (let i = 0; i < list.length; i++) {
+    if ((list[i] === '--profile' || list[i] === '-p') && list[i + 1]) return list[i + 1];
+    if (list[i].startsWith('--profile=')) return list[i].slice('--profile='.length);
+  }
+  return '';
+}
+
+/* The account line's words for a provider (account.js providerOf). */
+const providerWords = (named) => (named.region ? `${named.name} · ${named.region}` : named.name);
+
 /* The versions of `plugin` from `marketplace` in Codex's plugin cache of `home`: the folders there that hold a plugin
    manifest, in order. */
 function cachedVersions(home, marketplace = MARKETPLACE, plugin = PLUGIN) {
@@ -190,14 +258,16 @@ function marketplaceSource(home) {
 
 /*
  * How Codex's copy of the plugin in `home` stands against the one Agent Tower ships (plugin.js installState, which
- * compares the version and the digest of its files): against the plugin's tree beside this engine, or, where the engine
- * runs without that tree (the conversation host's copy of the engine holds none), against the copy Agent Tower staged
- * for Codex to install from, whose digest file holds the digest of the tree it was staged from. Null when there is
- * nothing to compare with.
+ * compares the version and the digest of its files, and, with `python` (findPython's answer, null for none), what the
+ * copy was fitted to): against the plugin's tree beside this engine, or, where the engine runs without that tree (the
+ * conversation host's copy of the engine holds none), against the copy Agent Tower staged for Codex to install from,
+ * whose digest file holds the digest of the tree it was staged from. Null when there is nothing to compare with.
+ * `platform` and `machine` stand for this system and this machine, for the checks.
  */
-function shippedState(home, source) {
+function shippedState(home, source, { python, platform = process.platform, machine } = {}) {
   const plugin = require('./plugin');
-  try { return plugin.installState(home, source ? { source } : {}); } catch (_) { /* no plugin tree here */ }
+  const fit = { ...(python !== undefined ? { python } : {}), platform, ...(machine ? { machine } : {}) };
+  try { return plugin.installState(home, { ...(source ? { source } : {}), ...fit }); } catch (_) { /* no plugin tree here */ }
   const staged = marketplaceSource(home);
   if (!staged) return null;
   let want = '', digest = '';
@@ -212,22 +282,32 @@ function shippedState(home, source) {
   else if (!versions.includes(want)) why = 'other version';
   else {
     const have = plugin.installedDigest(home, want);
-    why = !have ? 'no digest' : have !== digest ? 'files differ' : 'current';
+    const others = () => platform !== 'win32' && plugin.othersHavePython(home, machine || require('../../../chat/src/claude-workplan/pythons').machineName());
+    why = !have ? 'no digest' : have !== digest ? 'files differ'
+      : python !== undefined && plugin.installedFit(home, want) !== plugin.fitOf(python, { platform, othersHavePython: others() }) ? 'python differs' : 'current';
   }
   return { current: why === 'current', why, versions, want };
 }
 
+/* What a copy that is not the one Agent Tower ships is, for the plugin's line. */
+const WHY_WORDS = { 'python differs': 'files fitted to another Python than the one found now, reinstall to update it' };
+
 /* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (shippedState), as words for the plugin's
-   line; '' when there is no copy to compare. `source` is the plugin's tree to compare with, plugin.js SOURCE when not
-   given. */
-function copyWords(home, source) {
-  const st = shippedState(home, source);
+   line, with the version Agent Tower ships; '' when there is no copy to compare. `source` is the plugin's tree to
+   compare with, plugin.js SOURCE when not given; `fit` is { python, platform, machine } as shippedState takes them. */
+function copyWords(home, source, fit = {}) {
+  const st = shippedState(home, source, fit);
   if (!st || !st.versions.length) return '';
-  return st.current ? '; the same as the copy Agent Tower ships' : `; NOT the copy Agent Tower ships (${st.why}: Agent Tower ships ${st.want})`;
+  return st.current ? `; the same as the copy Agent Tower ships (${st.want})`
+    : `; NOT the copy Agent Tower ships (${WHY_WORDS[st.why] || st.why}: Agent Tower ships ${st.want})`;
 }
 
-/* The plugin's line for CODEX_HOME `home`; `opts.source` as copyWords takes it. */
-function pluginLine(home, { source } = {}) {
+/* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin (plugin.js). */
+const UNLOADED_MARKER = 'unloaded-by-token-mode';
+
+/* The plugin's line for CODEX_HOME `home`; `opts.source` as copyWords takes it, and `opts.python`, `opts.platform` and
+   `opts.machine` as shippedState takes them. */
+function pluginLine(home, { source, python, platform, machine } = {}) {
   const state = pluginLoadState(home, PLUGIN_ID);
   const versions = cachedVersions(home);
   const held = versions.length ? ` ${versions.join(', ')}` : '';
@@ -235,13 +315,15 @@ function pluginLine(home, { source } = {}) {
   if (state === 'loaded') {
     what = versions.length ? `loaded (${PLUGIN_ID}${held})` : `config.toml loads ${PLUGIN_ID}, but Codex's plugin cache holds no copy of it`;
   } else if (state === 'not loaded') {
-    what = `INSTALLED BUT NOT LOADED (config.toml sets enabled = false for ${PLUGIN_ID}${held ? `; the cache holds${held}` : ''})`;
+    what = fs.existsSync(path.join(planDir(home), UNLOADED_MARKER))
+      ? `not loaded, as the Interface features token mode has it (${PLUGIN_ID}${held})`
+      : `INSTALLED BUT NOT LOADED (config.toml sets enabled = false for ${PLUGIN_ID}${held ? `; the cache holds${held}` : ''})`;
   } else {
     what = versions.length
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
-  if (state !== 'no entry') what += copyWords(home, source);
+  if (state !== 'no entry') what += copyWords(home, source, { ...(python !== undefined ? { python } : {}), ...(platform ? { platform } : {}), ...(machine ? { machine } : {}) });
   const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
   const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
   const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
@@ -262,6 +344,19 @@ function stateDbOf(home) {
 
 /* What a conversation waiting for the user waits for, from its waitingKind. */
 const WAIT_WORDS = { permission: 'an approval', question: 'a question', elicitation: 'a form to fill in' };
+
+/* `conv`'s line of "waiting for you", or '' when it waits for nothing: what it waits for, how many of its requests are
+   for the user to decide, and how many Codex will answer by itself once their time is up (`n`, from its events; a
+   conversation waiting with no request of its own, as for the questions in a reply, has one to decide). */
+function waitingWords(conv, n) {
+  const soon = (n && n.soon) || 0;
+  const waiting = conv.status === 'waiting';
+  const decide = (n && n.decide) || (waiting ? 1 : 0);
+  if (!decide && !soon) return '';
+  const title = String(conv.title || conv.id).split('\n')[0].slice(0, 80);
+  const kind = waiting ? `${WAIT_WORDS[conv.waitingKind] || 'a request'}; ` : '';
+  return `${title} (${kind}${decide} to decide${soon ? `, ${soon} Codex will answer itself` : ''})`;
+}
 
 /* `p`, or a rejection once `ms` have gone by without it settling. */
 function within(p, ms) {
@@ -292,7 +387,34 @@ function create(api) {
   };
   /* The CODEX_HOME a channel's app-server runs with when it has not said. */
   const homeOf = (c) => (c.env && c.env.CODEX_HOME) || baseEnv.CODEX_HOME || path.join(userHome(), '.codex');
+  /* Each open conversation's requests waiting for an answer, by request id: whether the user has to decide it (a
+     request Codex answers by itself when its time is up comes with blocking false). */
+  const requests = new WeakMap();
+  const countsOf = (conv) => {
+    const m = requests.get(conv);
+    if (!m) return null;
+    let decide = 0, soon = 0;
+    for (const d of m.values()) { if (d) decide++; else soon++; }
+    return { decide, soon };
+  };
+  /* The Python the plugin's copy is checked against: opts.python, else the one found now; undefined when the search
+     does not answer in time. */
+  const pythonFor = async (opts) => {
+    if (opts && opts.python !== undefined) return opts.python;
+    const find = typeof ctx.findPython === 'function' ? ctx.findPython : () => require('./plugin').findPython({ storage: ctx.storageDir });
+    try { return await within(Promise.resolve().then(find), waitMs); } catch (e) { api.log(`status: looking for Python: ${e.message}`); return undefined; }
+  };
   const self = {
+    conversation(conv) {
+      const m = new Map();
+      requests.set(conv, m);
+      conv.on((ev) => {
+        if ((ev.type === 'permission' || ev.type === 'question') && ev.requestId !== undefined) m.set(String(ev.requestId), ev.blocking !== false);
+        else if ((ev.type === 'permissionSettled' || ev.type === 'questionSettled') && ev.requestId !== undefined) m.delete(String(ev.requestId));
+        else if (ev.type === 'turnEnd') m.clear();
+      });
+      return {};
+    },
     engine: {
       async statusRows(opts = {}) {
         const startError = new Map();
@@ -315,8 +437,11 @@ function create(api) {
            been started again by asking for it. */
         const own = api.ownServers();
         const handles = new Map(own.map((o) => [o.name, api.server(o.name)]));
+        const python = await pythonFor(opts);
         const homes = [];
         const providers = new Map();
+        /* The profile each CODEX_HOME's first channel names, for an account read from config.toml. */
+        const profiles = new Map();
         const channels = channelList();
         const rows = await Promise.all(channels.map(async (c, i) => {
           const label = `Codex channel ${JSON.stringify(c.name)}${i === 0 ? ' (default)' : ''}`;
@@ -325,12 +450,13 @@ function create(api) {
             const info = running.info || {};
             const home = info.codexHome || homeOf(c);
             homes.push([i, home]);
+            if (!profiles.has(home)) profiles.set(home, profileOfArgs(c.args));
             let provider = '';
             try {
               const r = await within(handles.get(c.name).then((h) => h.request('config/read', {}, { timeoutMs: waitMs })), waitMs);
               provider = String((r && r.config && r.config.model_provider) || '');
               const named = r && r.config ? providerOf(r.config) : null;
-              if (named && !providers.has(home)) providers.set(home, named.region ? `${named.name} · ${named.region}` : named.name);
+              if (named && !providers.has(home)) providers.set(home, providerWords(named));
             } catch (e) { api.log(`status: config/read on channel ${c.name}: ${e.message}`); }
             const open = [...api.open.values()].filter((conv) => conv._channel === c.name).length;
             const version = versionOf(info.userAgent);
@@ -339,6 +465,7 @@ function create(api) {
               + `${info.userAgent ? ` (user agent: ${info.userAgent})` : ''}`;
           }
           homes.push([i, homeOf(c)]);
+          if (!profiles.has(homeOf(c))) profiles.set(homeOf(c), profileOfArgs(c.args));
           if (startError.has(c.name)) {
             const why = startError.get(c.name);
             return /^codex app-server /.test(why) ? `${label}: ${why}` : `${label}: app-server did not start: ${why}`;
@@ -352,12 +479,13 @@ function create(api) {
         for (const [, home] of homes.sort((a, b) => a[0] - b[0])) {
           if (seen.has(home)) continue;
           seen.add(home);
-          lines.push(pluginLine(home));
+          lines.push(pluginLine(home, python !== undefined ? { python } : {}));
           lines.push(`Codex state database in ${home}: ${stateDbOf(home) || '(not found)'}`);
-          if (providers.has(home)) lines.push(`Codex account in ${home}: ${providers.get(home)} (the model provider in config.toml)`);
+          const account = providers.get(home) || providerWords(providerOf(providerConfigIn(home, profiles.get(home) || '')));
+          lines.push(`Codex account in ${home}: ${account} (the model provider in config.toml)`);
         }
-        const waiting = [...api.open.values()].filter((c) => c && c.status === 'waiting');
-        lines.push(`Codex waiting for you: ${waiting.length ? waiting.map((c) => `${String(c.title || c.id).split('\n')[0].slice(0, 80)} (${WAIT_WORDS[c.waitingKind] || 'a request'})`).join(', ') : 'nothing'}`);
+        const waiting = [...api.open.values()].map((c) => (c ? waitingWords(c, countsOf(c)) : '')).filter(Boolean);
+        lines.push(`Codex waiting for you: ${waiting.length ? waiting.join(', ') : 'nothing'}`);
 
         const parts = api.features.filter((f) => f && f !== self && typeof f.status === 'function');
         const answers = await Promise.all(parts.map((f) => within(Promise.resolve().then(() => f.status()), waitMs)
@@ -370,4 +498,5 @@ function create(api) {
   return self;
 }
 
-module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, stateDbOf, shown, PLUGIN_ID };
+module.exports = { create, pluginLoadState, otherCopiesIn, cachedVersions, versionOf, pluginLine, stateDbOf, shown, providerConfigIn, profileOfArgs,
+  waitingWords, PLUGIN_ID };

@@ -21,7 +21,8 @@
  *
  * The engine gets:
  *   goalOf(id)                Promise of the conversation's Goal, read anew, or null when it has none
- *   setGoal(id, { objective?, status?, tokenBudget? })   Promise of the Goal after the change
+ *   setGoal(id, { objective?, status?, tokenBudget?, edit? })   Promise of the Goal after the change; `edit` for the
+ *                                              user's edit of the goal, which adds no message
  *   pauseGoal(id), resumeGoal(id)   Promise of the Goal after making it paused or active
  *   clearGoal(id)             Promise of whether there was a goal to clear
  * Each conversation gets goal() (its Goal as last known, null before the first read or without one), readGoal(),
@@ -44,8 +45,9 @@
  * with no message in it. So the open conversation gets the objective as a userMessage { goal: true } when the change is
  * made, before that turn, as Codex's panel shows the objective as a message of the user's marked "Sent as goal" and then
  * the turns toward it. Codex does not record it, so a replay has the turn without it. In a new conversation Codex's
- * panel first sends the message "/goal <objective>" and then sets the goal: that message already is the user's, so the
- * objective is not given again.
+ * panel first sends the message "/goal <objective>" and then sets the goal: that message already is the user's, shown
+ * live and read back as the objective marked as the goal, so the objective is not given again. Nor is it when the
+ * user edits the goal (setGoal with `edit`), as Codex's edit box saves the goal without adding a message.
  *
  * Codex keeps a goal that spent its token budget stopped: asked to make it active, it answers with the goal still
  * budgetLimited and starts no turn. So such a goal offers no Resume, and resumeGoal() on one is refused. Codex's panel
@@ -286,7 +288,8 @@ function create(api) {
     const r = await change(String(id), 'thread/goal/set', params, done, how);
     const goal = goalFrom(r && r.goal);
     noteAndTell(String(id), goal);
-    const conv = params.objective !== undefined && params.objective.trim() && goal && goal.status === 'active' ? api.open.get(String(id)) : null;
+    /* An edit of the goal adds no message, as Codex's edit box saves without one. */
+    const conv = wish.edit !== true && params.objective !== undefined && params.objective.trim() && goal && goal.status === 'active' ? api.open.get(String(id)) : null;
     const begun = conv && GOAL_MESSAGE.exec(lastSaid.get(String(id)) || '');
     if (conv && typeof conv._emit === 'function' && !(begun && begun[1].trim() === params.objective.trim())) {
       conv._emit({ type: 'userMessage', text: params.objective, at: Date.now(), goal: true });
@@ -321,7 +324,8 @@ function create(api) {
     engine,
     conversation(conv) {
       const id = conv.id;
-      if (typeof conv.on === 'function') conv.on((ev) => { if (ev && ev.type === 'userMessage') lastSaid.set(String(id), String(ev.text || '')); });
+      /* A goal's first turn is shown as its objective marked as the goal (mapper.js goalShown). */
+      if (typeof conv.on === 'function') conv.on((ev) => { if (ev && ev.type === 'userMessage') lastSaid.set(String(id), `${ev.goal ? '/goal ' : ''}${String(ev.text || '')}`); });
       let l = listeners.get(id);
       if (!l || l.conv !== conv) { l = { conv, fns: new Set() }; listeners.set(id, l); }
       l.fns.add((goal) => {

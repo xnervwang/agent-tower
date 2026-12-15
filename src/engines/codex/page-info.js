@@ -54,12 +54,12 @@
  * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
  * another writes it gets the whole of one or the other.
  *
- * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, file? }), is judged as Codex
+ * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is judged as Codex
  * Plus's meter judges it, against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
  * model_context_window as it loaded the conversation, else 'config' when config.toml has one for the conversation's
  * folder (its own, a project's .codex/config.toml, or a -c of the channel's; `file` names the file when there is one),
  * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%:
- * the one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked`. When the window
+ * the one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked` and `most` true. When the window
  * reported is none the source can give (Codex loaded the conversation before config.toml changed, say), or config.toml
  * has not been read yet for the folder, there is no contextWindowFrom. The folder's config.toml is read before a
  * conversation there is started or opened (windows.prepare), so that the count Codex sends as it loads one has it.
@@ -89,6 +89,7 @@ const KEEP = 500;
 const FILES_KEPT = 8;
 /* The rows of an account part (accountInfo) that say whose account it is, joined into the box's Account row. */
 const ACCOUNT_LABELS = /^(account|sign-in|signed in|email|plan)$/i;
+const { NOT_KNOWN } = require('./account');
 const WORTH = /"(?:turn_context|task_started|token_count)"/;
 const WINDOWS_FILE = 'codex-windows.json';
 /* Where index.js keeps the mode picked for a new conversation, and the config.toml keys that say how Codex asks. */
@@ -158,7 +159,7 @@ function windowFrom(reported, sent, folder) {
   const named = file ? { file } : {};
   if (reportedOf(asked) === win) return { kind, value: asked, ...named };
   /* Codex caps a window at the model's maximum. */
-  if (asked > fullOf(win)) return { kind, value: fullOf(win), asked, ...named };
+  if (asked > fullOf(win)) return { kind, value: fullOf(win), asked, most: true, ...named };
   return null;
 }
 
@@ -428,7 +429,9 @@ function create(api) {
       let r = null;
       try { r = await fn(id); } catch (e) { api.log(`accountInfo for the information box: ${e.message}`); }
       const rows = r && Array.isArray(r.rows) ? r.rows : [];
-      const value = rows.filter((x) => x && ACCOUNT_LABELS.test(String(x.label || '')) && x.value != null && String(x.value)).map((x) => String(x.value)).join(', ');
+      /* A sign-in not known yet names no account. */
+      const value = rows.filter((x) => x && ACCOUNT_LABELS.test(String(x.label || '')) && x.value != null && String(x.value) && String(x.value) !== NOT_KNOWN)
+        .map((x) => String(x.value)).join(', ');
       if (value) return value;
     }
     return '';

@@ -199,7 +199,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       try {
         const there = byId(await other.listSessions({ folders: [proj] })).get(P) || {};
         eq([row.hover, row.leftRunning, there.hover, there.leftRunning],
-          [['A command it detached is still running: /bin/bash nightly.sh'], { detached: 1, codexExec: 0 }, ['A command it detached is still running: /bin/bash nightly.sh'], { detached: 1, codexExec: 0 }],
+          [['A command it detached is still running'], { detached: 1, codexExec: 0, workers: 0, sessions: 0, commands: 0 }, ['A command it detached is still running'], { detached: 1, codexExec: 0, workers: 0, sessions: 0, commands: 0 }],
           'a conversation open in no window here has its row say what it left running, and another window takes the reading this one shared rather than reading /proc itself');
       } finally { await other.dispose(); }
     });
@@ -286,7 +286,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const bg = await until(() => evs.find((e) => e.type === 'background' && e.status === 'running' && e.pid), 3000);
       const work = conv.backgroundWork();
       const row = byId(await engine.listSessions({ folders: [proj] })).get(conv.id) || {};
-      eq([bg && bg.pid, work.map((w) => [w.id, w.pid]), row.hover], [FP(7201), [['lc1', FP(7201)]], ['A background command is still running: sleep 30; echo late']],
+      eq([bg && bg.pid, work.map((w) => [w.id, w.pid]), row.hover], [FP(7201), [['lc1', FP(7201)]], ['A background command is still running']],
         'Codex names no process for it, and the one it runs for this conversation under its app-server is found; the conversation\'s row says what it left running');
       const status = (await engine.statusRows()).find((l) => /^Commands Codex still runs/.test(l)) || '';
       const stopped = await conv.stopBackground('lc1');

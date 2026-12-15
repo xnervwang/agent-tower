@@ -47,6 +47,8 @@ module.exports = [
   require('./pending'),
   require('./session-list'),
   require('./background'),
+  /* The mode menu's choices from Codex's permission profiles and requirements. */
+  require('./permission-picks'),
   /* Everything a conversation left running, stopped at once when the user stops the background conversations. */
   require('./stop-left'),
   require('./native'),
@@ -54,6 +56,8 @@ module.exports = [
   require('./supervisor-choice'),
   /* The skill list beside each open conversation's plan, for the plugin's skill search. */
   require('./skill-list'),
+  /* The skills list budget and the skills turned off, written into Codex's config.toml. */
+  require('./skill-settings'),
   /* Approvals asked for in another window or in the terminal interface, from the plugin's marks. */
   require('./waiting-marks'),
   /* Forking from a turn or before a message, and rewinding to before a message. */
@@ -66,6 +70,8 @@ module.exports = [
   require('./context-window'),
   /* A sub-agent's conversation opened in its own tab: unloaded when Codex will not resume it, and naming its parent. */
   require('./subagent-open'),
+  /* A sub-agent card's role, spawn model and latest turn's lines, heard before subagents.js tells of a change. */
+  require('./subagent-cards'),
   /* Each open conversation's sub-agents for its agent map, the finished ones too, with what each is doing. */
   require('./subagents'),
   /* The end of a sub-agent a stop interrupted after its parent's turn was over, which Codex reports no item of. */
@@ -77,6 +83,8 @@ module.exports = [
   /* Codex's own settings and information: skills for `$`, MCP servers, hooks, plugins, AGENTS.md and memories,
      config.toml, signing out and feedback. */
   require('./settings'),
+  /* The apps a conversation can use, for `$` after the skills. */
+  require('./app-list'),
   /* What the model list offers a signed-in account: the persistent effort, and a retiring model's replacement. */
   require('./model-offers'),
   /* Whether each channel's Codex is the build the engine's protocol was checked against. */

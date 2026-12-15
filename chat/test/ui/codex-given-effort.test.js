@@ -48,7 +48,8 @@ test('the host sends the effort once the page has loaded, and again when the con
   const listeners = new Set();
   let effort = 'ultra';
   const conversation = { id: 'th1', cwd: '/w', givenEffort: async () => effort, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
-  const c = host.createCodexChrome({ conversation, engine: () => null, post: (m) => posts.push(m), vscode: {} });
+  /* The effort's messages alone: the page hears where its folder is as it loads as well. */
+  const c = host.createCodexChrome({ conversation, engine: () => null, post: (m) => { if (m.type === 'cxChromeEffort') posts.push(m); }, vscode: {} });
   const settle = () => new Promise((r) => setImmediate(r));
   c.ready();
   await settle();
@@ -68,7 +69,7 @@ test('the host sends the effort once the page has loaded, and again when the con
   assert.equal(listeners.size, 1, 'one listener however often the page loads');
   c.dispose();
   assert.equal(listeners.size, 0);
-  const none = host.createCodexChrome({ conversation: { id: 'th2' }, engine: () => null, post: (m) => posts.push(m), vscode: {} });
+  const none = host.createCodexChrome({ conversation: { id: 'th2' }, engine: () => null, post: (m) => { if (m.type === 'cxChromeEffort') posts.push(m); }, vscode: {} });
   none.ready();
   await settle();
   assert.equal(posts.length, 3, 'a conversation without givenEffort() sends nothing');

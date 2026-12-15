@@ -59,7 +59,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const homeB = tmp('codex-status-home-b');
     fs.writeFileSync(path.join(homeA, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
     fs.mkdirSync(path.join(homeA, 'plugins', 'cache', 'agent-tower', 'agent-work-plan', '0.3.0', '.codex-plugin'), { recursive: true });
-    fs.writeFileSync(path.join(homeB, 'config.toml'), '[plugins."agent-work-plan@elsewhere"]\nenabled = true\n[plugins."agent-work-plan@off-too"]\nenabled = false\n');
+    fs.writeFileSync(path.join(homeB, 'config.toml'), 'model_provider = "top-level"\n[profiles.b]\nmodel_provider = "amazon-bedrock"\n[model_providers.amazon-bedrock.aws]\nregion = "us-west-2"\n'
+      + '[plugins."agent-work-plan@elsewhere"]\nenabled = true\n[plugins."agent-work-plan@off-too"]\nenabled = false\n');
     for (const n of ['state_5.sqlite', 'state_12.sqlite', 'state_7.sqlite', 'state_x.sqlite', 'goals_9.sqlite']) fs.writeFileSync(path.join(homeB, n), '');
     const channels = () => [
       { name: 'One', program: process.execPath, args: [fake], env: { CODEX_HOME: homeA, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_PROVIDER: 'test-provider', FAKE_CODEX_PROVIDER_NAME: 'Test Provider' } },
@@ -79,7 +80,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     /* How long a part, and the app-server's config/read, may take: the part that never answers waits this long, and the
        stand-in app-server's answer has to come within it on a slow machine. */
     const WAIT = 1000;
-    const engine = createEngine({ channels, env: { PATH: bin }, home: tmp('codex-status-userhome'), version: '9.9.9', statusWaitMs: WAIT });
+    const engine = createEngine({ channels, env: { PATH: bin }, home: tmp('codex-status-userhome'), version: '9.9.9', statusWaitMs: WAIT, findPython: () => null });
     try {
       const before = await engine.statusRows();
       eq(before.slice(0, 3), [
@@ -87,14 +88,16 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         `Codex channel "One" (default): no app-server started in this window; it would run ${process.execPath} ${fake} app-server with CODEX_HOME ${homeA}`,
         `Codex channel "Two": no app-server started in this window; it would run ${path.join(bin, exe)} --profile b app-server with CODEX_HOME ${homeB}`,
       ], 'before anything runs, the lines name the program found and what each channel would start, and with which CODEX_HOME');
-      eq(before.slice(3, 7), [
+      eq(before.slice(3, 9), [
         `Codex work plan plugin in ${homeA}: loaded (${ID} 0.3.0); NOT the copy Agent Tower ships (other version: Agent Tower ships ${shipped})`,
         `Codex state database in ${homeA}: (not found)`,
+        `Codex account in ${homeA}: OpenAI (ChatGPT sign-in or an API key) (the model provider in config.toml)`,
         `Codex work plan plugin in ${homeB}: not installed (config.toml has no [plugins."${ID}"]); agent-work-plan@elsewhere, the same plugin from another marketplace, is loaded there instead`,
         `Codex state database in ${homeB}: ${path.join(homeB, 'state_12.sqlite')}`,
-      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names the copy from another marketplace that Codex loads, and which state database Codex keeps there, the newest');
-      eq(before[7], 'Codex waiting for you: nothing', 'with no conversation open, nothing waits for the user');
-      eq(before.slice(8), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
+        `Codex account in ${homeB}: Amazon Bedrock · us-west-2 (the model provider in config.toml)`,
+      ], 'each CODEX_HOME says whether its config.toml has Codex load the plugin, and names the copy from another marketplace that Codex loads, which state database Codex keeps there, the newest, and, with no app-server started, the model provider read from config.toml, the channel\'s --profile choosing its own');
+      eq(before[9], 'Codex waiting for you: nothing', 'with no conversation open, nothing waits for the user');
+      eq(before.slice(10), ['Codex wake-ups: none set', 'Codex commands left running: none', 'second line',
         'Codex: a part of the engine gave no status: broken', `Codex: a part of the engine gave no status: no answer within ${WAIT} ms`, 'Codex last: kept'],
       'the other parts\' lines follow in their order, a string split into lines and anything not a string left out, and one that fails or does not answer says so');
 
@@ -108,8 +111,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       eq(after.filter((l) => l.startsWith('Codex channel "Two"')).length === 1 && after.some((l) => l.startsWith('Codex channel "Two": no app-server')), true,
         'and a channel that has not started still says so');
       eq([after.filter((l) => l.startsWith('Codex account in ')), after.find((l) => l.startsWith('Codex waiting for you:'))],
-        [[`Codex account in ${homeA}: Test Provider (the model provider in config.toml)`], 'Codex waiting for you: nothing'],
-        'a running app-server\'s CODEX_HOME names the model provider its config.toml signs in with; one not started names none; an idle conversation waits for nothing');
+        [[`Codex account in ${homeA}: Test Provider (the model provider in config.toml)`, `Codex account in ${homeB}: Amazon Bedrock · us-west-2 (the model provider in config.toml)`],
+          'Codex waiting for you: nothing'],
+        'a running app-server\'s CODEX_HOME names the model provider its config/read gives; one not started names the one in its config.toml; an idle conversation waits for nothing');
       conv.dispose();
     } finally {
       await engine.dispose();
@@ -131,8 +135,63 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const part = status.create(api);
     const lines = await part.engine.statusRows.call({ program: () => '' });
     eq(lines.find((l) => l.startsWith('Codex waiting for you:')),
-      'Codex waiting for you: Import the statements (an approval), c (a question)',
-      'the open conversations waiting for an approval or an answer are named, by title or else by id, with what each waits for');
+      'Codex waiting for you: Import the statements (an approval; 1 to decide), c (a question; 1 to decide)',
+      'the open conversations waiting for an approval or an answer are named, by title or else by id, with what each waits for and how many to decide');
+  }
+
+  /* ── how many requests each waits for: for the user to decide, and those Codex answers by itself ── */
+  {
+    const leftovers = path.join(root, 'test', 'fake-codex', 'leftovers.js');
+    const engine = createEngine({ channels: () => [{ name: 'L', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: leftovers, CODEX_HOME: tmp('codex-status-wait-home') } }],
+      env: process.env, home: tmp('codex-status-wait-user'), statusWaitMs: 1000, findPython: () => null });
+    try {
+      const seen = (c, type) => new Promise((resolve) => { const off = c.on((ev) => { if (ev.type === type) { if (typeof off === 'function') off(); resolve(ev); } }); });
+      const a = await engine.createSession('/w');
+      const b = await engine.createSession('/w');
+      const asked = seen(a, 'permission');
+      a.send('edit-choice');
+      await asked;
+      const later = seen(b, 'question');
+      b.send('nonblocking');
+      await later;
+      const line = (await engine.statusRows()).find((l) => l.startsWith('Codex waiting for you:'));
+      eq(line, `Codex waiting for you: ${String(a.title || a.id)} (an approval; 1 to decide), ${String(b.title || b.id)} (0 to decide, 1 Codex will answer itself)`,
+        'an approval is one for the user to decide, and a question Codex answers by itself when its time is up is counted apart');
+      a.dispose(); b.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── the plugin's line: the version shipped, the Python found now, and the token mode ── */
+  {
+    const plugin = require(path.join(dir, 'plugin.js'));
+    const names = require(path.join(dir, 'plugin-names.js'));
+    const home = tmp('codex-status-plugin-home');
+    const stage = path.join(tmp('codex-status-plugin-stage'), 'codex');
+    plugin.stageMarketplace(stage, { python: null, platform: 'linux' });
+    const cache = path.join(names.cacheDir(home), shipped);
+    fs.mkdirSync(path.dirname(cache), { recursive: true });
+    fs.cpSync(path.join(stage, 'agent-work-plan'), cache, { recursive: true });
+    fs.writeFileSync(path.join(home, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
+    const at = { platform: 'linux', machine: 'machine-one' };
+    eq([status.pluginLine(home, { ...at, python: null }), status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON })],
+      [`Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`,
+        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); NOT the copy Agent Tower ships (files fitted to another Python than the one found now, reinstall to update it: Agent Tower ships ${shipped})`],
+      'Codex\'s copy names the version Agent Tower ships when it is that copy, and a copy fitted with no Python is not current once a Python is found');
+    const e2 = createEngine({ channels: () => [{ name: 'P', program: path.join(tmp('codex-status-plugin-none'), 'codex'), args: [], env: { CODEX_HOME: home } }],
+      env: { PATH: '' }, home: tmp('codex-status-plugin-user'), platform: 'linux', findPython: () => plugin.SHIPPED_PYTHON });
+    try {
+      const rows = await e2.statusRows();
+      eq(rows.find((l) => l.startsWith('Codex work plan plugin in ')), status.pluginLine(home, { python: plugin.SHIPPED_PYTHON }),
+        'Show Status checks the copy against the Python found now');
+    } finally { await e2.dispose(); }
+    fs.writeFileSync(path.join(home, 'config.toml'), `[plugins."${ID}"]\nenabled = false\n`);
+    const before = status.pluginLine(home, { ...at, python: null });
+    fs.mkdirSync(names.planDir(home), { recursive: true });
+    fs.writeFileSync(path.join(names.planDir(home), plugin.UNLOADED_MARKER), 'now\n');
+    eq([before.split(': ').slice(1).join(': ').split(';')[0], status.pluginLine(home, { ...at, python: null })],
+      [`INSTALLED BUT NOT LOADED (config.toml sets enabled = false for ${ID}`,
+        `Codex work plan plugin in ${home}: not loaded, as the Interface features token mode has it (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`],
+      'a plugin config.toml does not load is a fault to fix, unless the token mode unloaded it, which the line says');
   }
 
   /* ── starting the default channel's app-server for the lines ── */

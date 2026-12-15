@@ -46,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra } }],
     env: process.env, proc, codexSettings: () => ({ detachedEndNotices: false }),
     timers: { setInterval: () => ({ unref() {} }), clearInterval: () => {} },
-    kill: (pid, sig) => { killed.push(`${pid}:${sig}`); if (sig === 'SIGTERM') drop(pid); }, wait: async () => {},
+    kill: (pid, sig) => { killed.push(`${pid}:${sig}`); if (sig === 'SIGTERM') drop(Math.abs(pid)); }, wait: async () => {},
   });
   const open = async (text = 'agent work: spawn') => {
     const conv = await engine.createSession('/w', {});
@@ -162,8 +162,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       [[[FP(40), one.child], [FP(41), '']], [[FP(42), grand]]],
       'detached() lists the commands its sub-agents left running outside Codex with its own, each with the sub-agent\'s thread');
     const left = await one.conv.stopAllLeftRunning();
-    eq([left, killed.slice().sort(), fs.existsSync(path.join(proc, String(FP(42))))], [{ ok: true, said: '' }, [`${FP(40)}:SIGTERM`, `${FP(41)}:SIGTERM`], true],
-      'stopAllLeftRunning() stops those as its own; a codex exec a sub-agent started goes on');
+    eq([left, killed.slice().sort(), fs.existsSync(path.join(proc, String(FP(42))))], [{ ok: true, said: '' }, [`-${FP(40)}:SIGTERM`, `-${FP(41)}:SIGTERM`], true],
+      'stopAllLeftRunning() stops those as its own, each by its process group; a codex exec a sub-agent started goes on');
 
     for (const c of [one.conv, other.conv, held.conv, again]) c.dispose();
     if (!fs.existsSync(log)) bad('the stand-in wrote no request log');

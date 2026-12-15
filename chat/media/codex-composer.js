@@ -5,17 +5,24 @@
 'use strict';
 /*
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
- * Plugins group of the "+" menu, the /status box, the Share feedback dialog, the Speed rows of the model popup, the
- * banner of a retiring model and the card of a connector or plugin Codex suggests; and around approvals, the Open link
- * of a server's Action required card, which opens its page first, the suggestion of Approve for me with its two
- * buttons, the banner over the message box of a turn Codex stopped for a cybersecurity request or as a precaution, the
- * list of /approve, the rows of automatic review folded into each turn's Worked for, and the agent map's Background
- * processes with Stop all background terminals. The host's side is
+ * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
+ * Chat memories box of /memories, Persistent mode's list of models, the Speed rows of the model popup, the banners of
+ * a retiring model and of the account's usage, and the card of a connector or plugin Codex suggests; and around
+ * approvals, the Open link of a server's Action required card, which opens its page first, the suggestion of Approve
+ * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
+ * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, the list of /approve, the rows of
+ * automatic review folded into each turn's Worked for, and the agent map's Background processes with Stop all
+ * background terminals. The host's side is
  * chat/src/host/codex-composer.js. The page loads it as window.CodexComposer; chat.js creates it for a Codex page
  * only, and asks it for the rows of the `$` and "+" menus, which it draws in its own list over the message box.
  *
  * A skill picked from the list is written into the message as `$<name>`, a plugin as `@<name>`; each still in the text
  * when the message goes, or a `$<name>` of a listed skill typed by hand, goes with it as its mention.
+ *
+ * As on Codex's page, the `$` list has the apps Codex can use after the skills, and the "@" menu ranks its plugins
+ * (each with its own icon where it has one) by the words typed, lists the conversation's agents (codex-agents.js, which
+ * also draws the background agents panel over the message box) and, once words follow the @, the skills; Review hooks
+ * among the box's tools is codex-hooks.js's. Each part says what Codex's says while it loads, fails or finds nothing.
  */
 (function (root, factory) {
   const api = factory();
@@ -60,18 +67,31 @@
     return false;
   }
 
-  /* The token a picked skill or plugin stands as in the text. */
-  const tokenOf = (m) => (m.kind === 'plugin' ? `@${m.name}` : `$${m.name}`);
+  /* The token a picked skill, app, plugin or agent stands as in the text. */
+  const tokenOf = (m) => (m.kind === 'plugin' || m.kind === 'agent' ? `@${m.name}` : `$${m.name}`);
+
+  /* How well `word` answers `query`, as Codex's lists rank their rows: 3 when it starts with it, 2 when a word in it
+     does, 1 when it holds it elsewhere, 0 when not; case aside. */
+  function matchScore(word, query) {
+    const w = String(word || '').toLowerCase();
+    const q = String(query || '').trim().toLowerCase();
+    if (!q || !w) return 0;
+    if (w.startsWith(q)) return 3;
+    const at = w.indexOf(q);
+    if (at < 0) return 0;
+    return /[\s\-_:/.@]/.test(w.charAt(at - 1)) ? 2 : 1;
+  }
+  const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
   /*
    * The mentions that go with `text`: each picked one whose token is still in it, and each listed skill typed as
-   * `$<name>`; once each.
+   * `$<name>`; once each. An agent picked from the "@" menu stays in the words alone, as @<name>.
    */
   function mentionsIn(text, picked, skills) {
     const out = [];
     const add = (m) => {
-      if (!m || !m.name || !m.path || out.some((x) => x.kind === m.kind && x.path === m.path)) return;
-      out.push({ kind: m.kind === 'plugin' ? 'plugin' : 'skill', name: m.name, path: m.path });
+      if (!m || !m.name || !m.path || m.kind === 'agent' || out.some((x) => x.kind === m.kind && x.path === m.path)) return;
+      out.push({ kind: m.kind === 'plugin' || m.kind === 'app' ? m.kind : 'skill', name: m.name, path: m.path });
     };
     for (const m of Array.isArray(picked) ? picked : []) if (m && hasToken(text, tokenOf(m))) add(m);
     for (const s of Array.isArray(skills) ? skills : []) if (s && s.mention && hasToken(text, `$${s.mention.name}`)) add(s.mention);
@@ -95,26 +115,86 @@
     else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
     if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
     if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
+    /* A plugin's row has the plugin's own icon where it has one (a data: URL from the host), else Codex's mark. */
     for (const p of Array.isArray(plugins) ? plugins : []) {
-      if (p && p.mention && p.name) out.push({ kind: 'plugin', group: 'Plugins', name: p.name, description: p.description || '', icon: 'extensions', mention: p.mention });
+      if (p && p.mention && p.name) {
+        out.push({ kind: 'plugin', group: 'Plugins', name: p.name, description: p.description || '', icon: 'extensions', mention: p.mention,
+          ...(typeof p.icon === 'string' && /^data:image\//.test(p.icon) ? { iconImage: p.icon } : {}),
+          ...(Array.isArray(p.keywords) ? { keywords: p.keywords.filter((k) => typeof k === 'string') } : {}), ...(p.id ? { pluginId: String(p.id) } : {}) });
+      }
     }
     if (a.files) out.push({ kind: 'action', id: 'search', group: 'Files', name: 'Type to search for files', description: '', icon: 'search', hint: true });
     return out;
   }
 
+  /* The plugins of the "@" menu for words typed after the @, as Codex's ranks them: those whose names (its name, its
+     plugin's, @<name>) or keywords answer the words, by how well the names do, then the keywords, then by name. */
+  function rankPlugins(rows, query) {
+    const q = String(query || '').trim();
+    if (!q) return rows;
+    return rows.map((it, i) => ({ it, i,
+      name: Math.max(0, ...[it.name, `@${it.name}`, String(it.pluginId || '').split('@')[0]].map((w) => matchScore(w, q))),
+      keyword: Math.max(0, ...(it.keywords || []).map((w) => matchScore(w, q))) }))
+      .filter((x) => x.name > 0 || x.keyword > 0)
+      .sort((a, b) => b.name - a.name || b.keyword - a.keyword || byText(a.it.name, b.it.name) || a.i - b.i).map((x) => x.it);
+  }
+
+  /* The Agents section of the "@" menu, as Codex's lists the live agents of the conversation: each sub-agent with a
+     name, by its name and role; without words at most AGENTS_SHOWN, with words those whose name, @<name>, role or state
+     (Thinking, Waiting, Done) answers them, the best first. `agents` are codex-agents.js's: [{ id, name, role, status }]. */
+  const AGENTS_SHOWN = 5;
+  const AGENT_STATES = Object.freeze({ active: 'Thinking', waiting: 'Waiting', done: 'Done' });
+  function agentItems(agents, query) {
+    const q = String(query || '').trim();
+    const list = (Array.isArray(agents) ? agents : []).filter((a) => a && a.id && String(a.name || '').trim());
+    const shown = !q ? list.slice(0, AGENTS_SHOWN) : list.map((a, i) => ({ a, i,
+      s: Math.max(matchScore(a.name, q), matchScore(`@${a.name}`, q), matchScore(a.role || '', q), matchScore(AGENT_STATES[a.status] || '', q)) }))
+      .filter((x) => x.s > 0).sort((x, y) => y.s - x.s || byText(x.a.name, y.a.name) || x.i - y.i).map((x) => x.a);
+    return shown.map((a) => ({ kind: 'agent', group: 'Agents', name: String(a.name).trim().replace(/^@/, ''), description: a.role || '',
+      agent: { id: String(a.id), name: String(a.name).trim().replace(/^@/, '') } }));
+  }
+
+  /* The Skills section of the "@" menu once words follow the @, as Codex's: the skills whose name, shown name or
+     @<shown name> holds the words, the best first, without where each comes from. */
+  function atSkills(skills, query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return [];
+    return (Array.isArray(skills) ? skills : []).filter((s) => s && s.name && s.mention).map((s, i) => {
+      const shown = s.title || s.name;
+      const words = [s.name, shown, `@${shown}`];
+      return { s, i, shown, hit: words.some((w) => String(w).toLowerCase().includes(q)), score: Math.max(...words.map((w) => matchScore(w, q))) };
+    }).filter((x) => x.hit).sort((a, b) => b.score - a.score || byText(a.shown, b.shown) || a.i - b.i)
+      .map(({ s }) => ({ kind: 'skill', group: 'Skills', name: s.name, title: s.title || s.name, description: s.description || '', mention: s.mention }));
+  }
+
   /*
    * The "@" menu's rows: the "+" menu's, as Codex's composer opens the same menu for @. With words typed after the @,
-   * the Add and Plugins rows whose name holds them, then the files found, under Files; without words no files, the
-   * Files group only saying to type (filesHint).
+   * the Add rows whose name holds them and the plugins that answer them, best first; then the conversation's agents
+   * (also without words), the skills that answer the words, and the files found, under Files; without words no skills
+   * and no files, the Files group only saying to type (filesHint). `more` is { agents, skills }.
    */
-  function atItems(plus, query, files) {
+  function atItems(plus, query, files, more = {}) {
     const q = String(query || '').toLowerCase();
-    const head = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files' && (!q || String(it.name || '').toLowerCase().includes(q)));
-    if (!q) return head;
-    return [...head, ...(Array.isArray(files) ? files : []).filter((f) => f && f.path).map((f) => ({ ...f, file: true, group: 'Files' }))];
+    const rows = (Array.isArray(plus) ? plus : []).filter((it) => it && it.group !== 'Files');
+    const head = [...rows.filter((it) => it.group !== 'Plugins' && (!q || String(it.name || '').toLowerCase().includes(q))), ...rankPlugins(rows.filter((it) => it.group === 'Plugins'), q)];
+    const m = more && typeof more === 'object' ? more : {};
+    const agents = agentItems(m.agents, q);
+    if (!q) return [...head, ...agents];
+    return [...head, ...agents, ...atSkills(m.skills, q), ...(Array.isArray(files) ? files : []).filter((f) => f && f.path).map((f) => ({ ...f, file: true, group: 'Files' }))];
   }
-  /* What the "@" menu's Files group says while it lists no file. */
-  const filesHint = (query, loading) => (!String(query || '') ? 'Type to search for files' : loading ? 'Looking for files…' : 'No files match');
+  /* What the "@" menu's Files group says while it lists no file, as Codex's: to type, that it searches, that it could
+     not; nothing once a search found none, and the group is then left out. */
+  const filesHint = (query, loading, error) => (!String(query || '') ? 'Type to search for files' : loading ? 'Searching files…' : error ? 'Unable to search files' : '');
+
+  /* The `$` list's words, as Codex's says them while it lists nothing: loading, could not load (with Try again), none. */
+  const SKILL_WORDS = Object.freeze({ loading: 'Loading skills and plugins…', none: 'No skills or apps found', failed: 'Couldn’t load skills.', retry: 'Try again' });
+
+  /* The apps Codex can use (the `apps` of the host's 'codexSkills' answer), as the `$` list has them after the skills:
+     by name, each with its developer where the skills have their source. */
+  function appItems(apps, query) {
+    return filterSkills((Array.isArray(apps) ? apps : []).filter((a) => a && a.name && a.mention), query)
+      .map((a) => ({ kind: 'app', name: a.name, title: a.name, description: a.description || '', source: a.developer || '', mention: a.mention }));
+  }
 
   /* Text and caret after putting `insert` at `token` (a span of the text): with a space after it unless one follows,
      and a space before it when the text before it does not end in one. */
@@ -127,28 +207,48 @@
     return { text: head + add + rest, caret: head.length + add.length };
   }
 
-  /* 258000 as "258K", 1050000 as "1.05M", as Codex's /status writes the window. */
+  /* The context window in thousands, as Codex's /status writes it: 258000 as "258K", 1050000 as "1,050K"; one under
+     500 tokens as its number. */
   function kfmt(n) {
     const v = Number(n) || 0;
-    if (v >= 1e6) return `${(v / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
-    if (v >= 1e3) return `${Math.round(v / 1e3)}K`;
-    return String(Math.round(v));
+    const k = Math.round(v / 1e3);
+    return k > 0 ? `${k.toLocaleString('en-US')}K` : Math.round(v).toLocaleString('en-US');
   }
 
-  /* When a limit resets, as "14:30" for today and "14:30 on Dec 15" for another day, in the page's time zone. */
+  /* When a limit resets, as Codex's /status says it: "now" once it is due, the time of day ("2:30 PM") within a day,
+     else the day ("Dec 15"), in the page's time zone. */
   function resetText(ms, now = Date.now()) {
+    if (!(Number(ms) > 0)) return '';
+    const secs = Math.floor((ms - now) / 1000);
+    if (secs <= 0) return new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' }).format(0, 'second');
+    const d = new Date(ms);
+    if (secs < 86400) return new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(d);
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
+  }
+
+  /* A usage banner's reset, as Codex writes its {time}: the time of day ("2:30 PM") on the same calendar day, else
+     the day and the time ("Dec 16, 2026, 9:00 AM"), in the page's time zone. */
+  function upsellTime(ms, now = Date.now()) {
     if (!(Number(ms) > 0)) return '';
     const d = new Date(ms);
     const n = new Date(now);
-    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-    const same = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
-    return same ? time : `${time} on ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return d.toLocaleTimeString('en-US', { timeStyle: 'short' });
+    return d.toLocaleString('en-US', { timeStyle: 'short', dateStyle: 'medium' });
   }
+  /* Whether a usage banner put away for one reset (epoch milliseconds, or null for none) is the one for another, as
+     Codex takes resets within five seconds of each other for the same. */
+  const upsellSameReset = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(Number(a) - Number(b)) <= 5000);
+
+  /* How many of a conversation's subagents the /status box lists before its +N, as Codex's lists them. */
+  const STATUS_CHATS_SHOWN = 5;
+  /* How little of a limit may be left before its bar takes the warning colour, as on Codex's /status. */
+  const STATUS_LOW = 10;
 
   /*
-   * The /status box's rows as Codex's /status writes them: Session/Chat (Session and Chats apart when the conversation
-   * has subagents), Context, then each rate-limit window with what is left and when it resets, another limit's under
-   * its heading; "Rate limit: Unavailable" without any, its reason the row's tooltip.
+   * The /status box's rows as Codex's /status writes them: Session/Chat, or Session and its subagents under Chat (one)
+   * or Chats (more), one under the other; Context; then each rate-limit window with what is left and when it resets,
+   * another limit's under its heading; "Rate limit: Unavailable" without any, its reason the row's tooltip, and then,
+   * when Codex warns of a limit, its Alert after a gap.
    */
   function statusRows(st, now = Date.now()) {
     const s = st && typeof st === 'object' ? st : {};
@@ -156,7 +256,7 @@
     const subs = Array.isArray(s.threadIds) ? s.threadIds.filter(Boolean) : [];
     if (subs.length) {
       rows.push({ kind: 'text', label: 'Session:', value: s.sessionId || '' });
-      rows.push({ kind: 'text', label: 'Chats:', value: subs.slice(0, 3).join(', ') + (subs.length > 3 ? ` +${subs.length - 3}` : '') });
+      rows.push({ kind: 'ids', label: subs.length === 1 ? 'Chat:' : 'Chats:', ids: subs, shown: STATUS_CHATS_SHOWN });
     } else rows.push({ kind: 'text', label: 'Session/Chat:', value: s.sessionId || '' });
     const c = s.context;
     if (c && c.window > 0) {
@@ -172,8 +272,11 @@
       rows.push({ kind: 'bar', label: `${l.label}:`, left, value: `${left}% left`, detail: when ? `resets ${when}` : 'reset time unavailable' });
     }
     if (!limits.length) rows.push({ kind: 'text', label: 'Rate limit:', value: 'Unavailable', title: s.why || '' });
-    if (s.reached) rows.push({ kind: 'text', label: 'Usage:', value: s.reached, warn: true });
-    if (s.spendCapReached) rows.push({ kind: 'text', label: 'Spend cap:', value: 'Reached', warn: true });
+    const a = s.alert && typeof s.alert === 'object' ? s.alert : null;
+    if (a && !limits.length && Number.isFinite(Number(a.remainingPercent))) {
+      rows.push({ kind: 'spacer' });
+      rows.push({ kind: 'text', label: 'Alert:', value: `${Math.round(Number(a.remainingPercent))}% left on ${a.window || 'Rate limit'}` });
+    }
     return rows;
   }
 
@@ -189,26 +292,31 @@
     plus: '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     check: '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     close: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    copy: '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   });
 
   /*
    * The Share feedback dialog as Codex's draws it, built the same on a conversation's page and on the sidebar's home
    * page (codex-home.js) and drawn by the same rules, the "Share feedback dialog" part of codex-composer.css, which the
    * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
-   * Codex's logs go too, a line, the fine print with Learn more, and Submit. send({ classification, reason,
-   * includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed() once the
-   * dialog is gone, by ×, Escape, a click beside it, or done() with an answer that went. Returns { cover, focus(),
-   * close(), done(r) }; `cover` is for the page to add, and done takes the host's answer: { ok } closes the dialog,
-   * { cancelled } leaves it as it was, { error } says it in the dialog.
+   * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
+   * it does not close it and the page under it stays usable; its title moves it, its corner sizes it (the stylesheet),
+   * a kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
+   * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
+   * once the dialog is gone, by ×, Escape, or done() with an answer that went; copy(text) and open(url), when given,
+   * copy the report's ID and open a link of the box it turns into. Returns { cover, focus(), close(), done(r) };
+   * `cover` is for the page to add, and done takes the host's answer: { ok, feedbackId } turns the dialog into Codex's
+   * Feedback submitted box (feedbackResult), { ok } without an ID closes it, { cancelled } leaves it as it was,
+   * { error } says it in the dialog.
    */
-  function feedbackDialog({ kinds, send, learn, closed }) {
+  function feedbackDialog({ kinds, send, learn, closed, copy, open }) {
     const W = FEEDBACK_WORDS;
     const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const mark = (cls, name) => { const s = make('span', cls); s.innerHTML = FEEDBACK_ICONS[name]; return s; };
     const cover = make('div', 'cx-fb-cover');
     const box = make('div', 'cx-fb');
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-modal', 'false');
     box.setAttribute('aria-label', W.title);
     const x = make('button', 'cx-fb-x');
     x.type = 'button';
@@ -238,8 +346,29 @@
     const submit = make('button', 'cx-fb-submit', W.submit);
     submit.type = 'button';
     foot.append(submit);
-    box.append(make('h2', 'cx-fb-title', W.title), x, chips, text, logs, make('div', 'cx-fb-rule'), fine, error, foot);
+    const title = make('h2', 'cx-fb-title', W.title);
+    box.append(title, x, chips, text, logs, make('div', 'cx-fb-rule'), fine, error, foot);
     cover.append(box);
+    /* Its title moves it, as Codex's: dragged with the main button, the dialog follows the pointer. */
+    let moved = { x: 0, y: 0 };
+    title.addEventListener('pointerdown', (e) => {
+      if (!e || e.button !== 0 || e.isPrimary === false) return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      const from = { x: e.clientX - moved.x, y: e.clientY - moved.y };
+      const move = (ev) => {
+        moved = { x: ev.clientX - from.x, y: ev.clientY - from.y };
+        if (box.style) box.style.transform = `translate(${moved.x}px, ${moved.y}px)`;
+      };
+      const up = () => {
+        title.removeEventListener('pointermove', move);
+        title.removeEventListener('pointerup', up);
+        title.removeEventListener('pointercancel', up);
+      };
+      if (typeof title.setPointerCapture === 'function' && e.pointerId !== undefined) { try { title.setPointerCapture(e.pointerId); } catch (_) { /* gone */ } }
+      title.addEventListener('pointermove', move);
+      title.addEventListener('pointerup', up);
+      title.addEventListener('pointercancel', up);
+    });
     let kind = '';
     let busy = false;
     let shut = false;
@@ -258,7 +387,7 @@
       c.dataset.kind = k.id;
       c.setAttribute('role', 'radio');
       c.append(mark('cx-fb-ico', 'plus'), make('span', '', k.label));
-      c.addEventListener('click', () => { kind = kind === k.id ? '' : k.id; paint(); });
+      c.addEventListener('click', () => { kind = k.id; paint(); });
       chips.append(c);
     }
     const close = () => {
@@ -279,7 +408,12 @@
     more.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); follow(); } });
     x.addEventListener('click', close);
     text.addEventListener('input', paint);
-    cover.addEventListener('mousedown', (e) => { if (e.target === cover && !busy) close(); });
+    /* Cmd+Enter in the details submits, as in Codex's. */
+    text.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.metaKey) return;
+      e.preventDefault();
+      submit.click();
+    });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } });
     paint();
     return {
@@ -288,11 +422,78 @@
       close,
       done(r) {
         busy = false;
+        if (r && r.ok && typeof r.feedbackId === 'string') { feedbackResult(box, r.feedbackId, { close, copy, open, make, mark }); return; }
         if (r && r.ok) { close(); return; }
         error.textContent = r && !r.cancelled ? String(r.error || '') : '';
         paint();
       },
     };
+  }
+
+  /* The words of Codex's Feedback submitted box, and where its two links go. */
+  const FEEDBACK_DONE = Object.freeze({ title: 'Feedback submitted', before: 'Feedback submitted. If the problem persists, please ', issue: 'open a GitHub issue',
+    between: ' or mention this id in an ', existing: 'existing open issue', after: ':', id: 'Feedback ID', copy: 'Copy feedback ID', dismiss: 'Dismiss' });
+  const FEEDBACK_ISSUES = 'https://github.com/openai/codex/issues';
+  /* A new issue's page, with the report's ID in its steps, as Codex's box links it. */
+  const feedbackIssueUrl = (id) => `${FEEDBACK_ISSUES}/new?template=2-extension.yml${id ? `&steps=${encodeURIComponent(`Feedback ID: ${id}`)}` : ''}`;
+
+  /*
+   * The dialog `box` turned into Codex's Feedback submitted box: a check and its title; what to do if the problem
+   * persists, with its links to open a GitHub issue and to the open issues; the report's ID in a box with Copy feedback
+   * ID, when Codex gave one; and Dismiss, which closes it, as × and Escape still do.
+   */
+  function feedbackResult(box, id, { close, copy, open, make, mark }) {
+    const W = FEEDBACK_DONE;
+    const go = (a, href) => {
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      if (typeof open === 'function') a.addEventListener('click', (e) => { e.preventDefault(); open(href); });
+    };
+    const head = make('div', 'cx-fb-done-head');
+    const tick = mark('cx-fb-done-mark', 'check');
+    head.append(tick, make('h2', 'cx-fb-title', W.title));
+    head.lastChild.setAttribute('aria-live', 'polite');
+    const x = make('button', 'cx-fb-x');
+    x.type = 'button';
+    x.title = FEEDBACK_WORDS.close;
+    x.setAttribute('aria-label', FEEDBACK_WORDS.close);
+    x.append(mark('cx-fb-ico', 'close'));
+    x.addEventListener('click', close);
+    const words = make('p', 'cx-fb-done-text');
+    const issue = make('a', 'cx-fb-learn', W.issue);
+    go(issue, feedbackIssueUrl(id));
+    const existing = make('a', 'cx-fb-learn', W.existing);
+    go(existing, FEEDBACK_ISSUES);
+    words.append(W.before, issue, W.between, existing, W.after);
+    const parts = [head, x, words];
+    if (id) {
+      const idBox = make('div', 'cx-fb-id');
+      const label = make('div', 'cx-fb-id-words');
+      label.append(make('div', 'cx-fb-id-label', W.id), make('code', 'cx-fb-id-value', id));
+      const cp = make('button', 'cx-fb-copy');
+      cp.type = 'button';
+      cp.title = W.copy;
+      cp.setAttribute('aria-label', W.copy);
+      cp.append(mark('cx-fb-ico', 'copy'));
+      cp.addEventListener('click', () => {
+        if (typeof copy === 'function') copy(id);
+        else if (typeof navigator === 'object' && navigator.clipboard) Promise.resolve(navigator.clipboard.writeText(id)).catch(() => {});
+        cp.replaceChildren(mark('cx-fb-ico', 'check'));
+      });
+      idBox.append(label, cp);
+      parts.push(idBox);
+    }
+    const foot = make('div', 'cx-fb-foot');
+    const dismiss = make('button', 'cx-fb-submit', W.dismiss);
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', close);
+    foot.append(dismiss);
+    parts.push(foot);
+    box.classList.add('cx-fb-done');
+    box.setAttribute('aria-label', W.title);
+    box.replaceChildren(...parts);
+    dismiss.focus();
   }
 
   /* The conversation's options with Codex's persistent effort named as its composer names it. */
@@ -305,17 +506,18 @@
   function upgradeTitle(u, now = Date.now()) {
     if (!u) return '';
     if (u.hasRetired || (u.retirementAt && u.retirementAt <= now)) return `${u.modelName} was retired`;
-    if (u.retirementAt) return `${u.modelName} retires on ${new Date(u.retirementAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+    if (u.retirementAt) return `${u.modelName} retires on ${new Date(u.retirementAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
     return `${u.modelName} is retiring`;
   }
 
-  /* What a suggestion card's buttons say, as Codex's composer has them: the button that opens where it is installed or
-     connected, and the line after it. */
+  /* What a suggestion card says, as Codex's composer has it: its title is the tool's name; the button that opens where
+     it is connected or installed says Connect, or Enable for one to switch on; once that is pressed, a suggestion to
+     install says what to do next in place of the title (`after`), '' for one to enable. */
   function suggestionWords(sg) {
     const name = sg && sg.name ? sg.name : 'it';
-    const open = sg && sg.action === 'enable' ? 'Enable' : sg && sg.kind === 'plugin' ? 'Install' : 'Connect';
-    const after = sg && sg.kind === 'plugin' ? `Click Continue when you're done installing the ${name} plugin` : `Click Continue when you're done connecting ${name}`;
-    return { open, after, title: sg && sg.kind === 'plugin' ? `Codex suggests the ${name} plugin` : `Codex suggests connecting ${name}` };
+    const enable = !!(sg && sg.action === 'enable');
+    const after = enable ? '' : sg && sg.kind === 'plugin' ? `Click Continue when you're done installing the ${name} plugin` : `Click Continue when you're done connecting ${name}`;
+    return { open: enable ? 'Enable' : 'Connect', after, title: name };
   }
 
   /* An address a server's Action required card may open: an https URL with nothing around it, else ''. */
@@ -330,23 +532,42 @@
   function nudgeText(t) {
     return String(t || '').replace(/\s*Approve for me is in the approval mode menu\.\s*$/, '').trim();
   }
+  /* The link the suggestion's words end with, as Codex's card has it. */
+  const NUDGE_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing/auto-review';
+  const NUDGE_LEARN_WORDS = 'Learn more.';
+  /* How close to now a row's time is for the row to count as just come, rather than drawn again from the log. */
+  const FRESH_MS = 10000;
+
+  /* The row of a reply Codex holds back for a safety check, in Codex's words. Its Learn more goes where the safety
+     banners' Learn more goes, from the same setting of Codex's panel. */
+  const BUFFERING_KIND = 'model/safetyBuffering/updated';
+  const BUFFERING_WORDS = Object.freeze({ title: 'Giving this request a little extra thought',
+    text: "If you'd rather not wait, retry with a faster model. It may be less capable of handling complex requests.", learn: 'Learn more',
+    retry: 'Retry', dismiss: 'Dismiss', thisTime: 'This time', never: 'Don’t show again' });
+  const BUFFERING_LEARN = 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview';
 
   /* The turns Codex stops for a safety reason that its panel tells of in a banner over the message box, with the
-     links of its words. Learn more of a precaution goes to the help article Codex's panel opens. */
+     links of its words. Learn more of a precaution goes to the help article Codex's panel opens. A cybersecurity or
+     biology one has × (Dismiss safety banner), which puts it away for that turn; a biology one has Codex's own title,
+     with its straight apostrophe. */
   const STOP_BANNERS = Object.freeze({
     cyberPolicy: { icon: 'shield', links: { 'apply for Daybreak': 'https://chatgpt.com/cyber' },
-      learn: 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview', buttons: ['feedback', 'learn'] },
+      learn: 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview', buttons: ['feedback', 'learn'], dismiss: true },
+    bioPolicy: { icon: 'shield', title: "This content can't be shown",
+      links: { 'blog post': 'https://openai.com/index/preparing-for-future-ai-capabilities-in-biology/', 'Model Spec': 'https://openai.com/index/introducing-the-model-spec/' },
+      learn: 'https://help.openai.com/en/articles/20001326', buttons: ['feedback', 'learn'], dismiss: true },
     misalignmentPolicyViolation: { icon: 'comment-discussion', learn: 'https://help.openai.com/articles/20001509', inline: true, buttons: ['new'], closes: true },
   });
 
   /* The banner the conversation shows now: the latest of those stops when no message of the user's came after it, as
-     { kind, item }; else null. `items` are the log's items in order. */
-  function stopBanner(items) {
+     { kind, item }; else null. `items` are the log's items in order; a stop whose banner was dismissed (its id in
+     `dismissed`) still ends the one before it. */
+  function stopBanner(items, dismissed) {
     let out = null;
     for (const it of Array.isArray(items) ? items : []) {
       if (!it) continue;
       if (it.kind === 'user') out = null;
-      else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = { kind: it.otherKind, item: it };
+      else if (it.kind === 'other' && STOP_BANNERS[it.otherKind]) out = dismissed && dismissed.has(it.id) ? null : { kind: it.otherKind, item: it };
     }
     return out;
   }
@@ -396,9 +617,17 @@
   /* The agent map's section of the commands Codex still runs after their turn, as Codex's overview panel names it. */
   const TERMINALS_NOTE = 'The commands Codex still runs after their turn. Stop all background terminals, on a card, stops every one of them; '
     + 'Stop stops that one. Click one to show it in the conversation.';
+  /* What the page says when they could not all be stopped, as Codex's panel says it. */
+  const STOP_ALL_FAILED = 'Unable to stop background terminals';
 
   /* What /approve's list says above the denied actions, in Codex's words. */
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
+
+  /* The Chat memories box of /memories, in Codex's words for a conversation that has started. */
+  const MEMORY_WORDS = Object.freeze({ title: 'Chat memories', subtitle: 'These switches apply to the current chat',
+    subtitleNew: 'These switches apply to the chat started from this composer', use: 'Use memories',
+    useDesc: "Let ChatGPT bring existing memories into this chat's context", useStarted: 'Cannot be changed after conversation has started',
+    generate: 'Generate memories', generateDesc: 'Allow ChatGPT to use this chat when creating new memories later', done: 'Done' });
 
   /* ---------- the page part ---------- */
 
@@ -413,20 +642,36 @@
     const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
     /* The prompt to reconnect an MCP server whose sign-in expired (codex-mcp-reauth.js). */
     const reauth = typeof self !== 'undefined' && self.CodexMcpReauth ? self.CodexMcpReauth.create(deps) : null;
+    /* The conversation's sub-agents, for the "@" menu's Agents and the background agents panel (codex-agents.js). */
+    const agentsPart = typeof self !== 'undefined' && self.CodexAgents ? self.CodexAgents.create(deps) : null;
+    /* Review hooks in the message box's tools (codex-hooks.js). */
+    const hooks = typeof self !== 'undefined' && self.CodexHooks ? self.CodexHooks.create(deps) : null;
     let skills = null;
     let skillsError = '';
     let skillsSeq = 0;
     let skillsAsked = 0;
+    let apps = null;
     let plugins = null;
     let pluginsSeq = 0;
     let pluginsAsked = 0;
     let picked = [];
     let speeds = { available: false, tiers: [], selected: null };
+    /* /approve's list while it is open, and the rows it was last drawn with. */
+    let approveMenu = null;
+    let approveRows = [];
 
     const askSkills = () => {
       if (skillsAsked && skillsAsked === skillsSeq) return;
       skillsAsked = ++skillsSeq;
       api.postMessage({ type: 'codexSkills', seq: skillsSeq });
+    };
+    /* Try again under "Couldn’t load skills.": the list is asked for once more. */
+    const retrySkills = () => {
+      skills = null;
+      skillsError = '';
+      skillsAsked = 0;
+      askSkills();
+      deps.refresh('skill');
     };
     const askPlugins = () => {
       if (pluginsAsked && pluginsAsked === pluginsSeq) return;
@@ -436,9 +681,10 @@
 
     /* ---- the `$` and "+" menus ---- */
 
+    /* The `$` list: the skills, then the apps Codex can use, that answer the words after the `$`. */
     function skillMenu(token) {
       if (skills === null) askSkills();
-      const items = filterSkills(skills || [], token.query).map((s) => ({ kind: 'skill', ...s }));
+      const items = [...filterSkills(skills || [], token.query).map((s) => ({ kind: 'skill', ...s })), ...appItems(apps || [], token.query)];
       return { items, loading: skills === null, error: skills === null ? '' : skillsError };
     }
     const adds = () => (typeof deps.adds === 'function' ? deps.adds() : null);
@@ -446,61 +692,121 @@
       if (plugins === null) askPlugins();
       return { items: plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), loading: plugins === null };
     }
-    /* The "@" menu's rows for `query`, with the files found for it (null while they are looked for). */
+    /* The "@" menu's rows for `query`, with the files found for it (null while they are looked for), the conversation's
+       agents and, once words follow the @, its skills. */
     function atMenuItems(query, files) {
       if (plugins === null) askPlugins();
-      return atItems(plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), query, files);
+      if (String(query || '').trim() && skills === null) askSkills();
+      return atItems(plusItems({ images: deps.images(), plugins: plugins || [], adds: adds() }), query, files,
+        { agents: agentsPart ? agentsPart.list() : [], skills: skills || [] });
     }
 
-    /* The rows of an open `$`, "+" or /approve menu ({ kind, items, index, token, loading, error }), drawn as chat.js
-       draws its own: a row per item, the group names of the "+" menu above their rows, and /approve's words above its
-       denied actions, each with why it was denied, as Codex's composer lists them. */
+    /* The rows of an open `$`, "+", /approve or Persistent mode menu ({ kind, items, index, token, loading, error }),
+       drawn as chat.js draws its own: a row per item, the group names of the "+" menu above their rows, /approve's words
+       above its denied actions, each with why it was denied, as Codex's composer lists them; while one is being
+       approved, it says so and every row waits. Persistent mode's lists the models that take its effort by name. */
     function rows(menu) {
       const out = [];
       if (menu.kind === 'approve') {
         out.push(el('div', 'cx-menu-note', APPROVE_WORDS));
         menu.items.forEach((it, i) => {
-          const row = el('div', `menu-item approve${i === menu.index ? ' active' : ''}`);
+          const busy = !!menu.recording;
+          const row = el('div', `menu-item approve${i === menu.index ? ' active' : ''}${busy ? ' disabled' : ''}`);
           row.dataset.index = String(i);
           row.setAttribute('role', 'option');
-          row.append(el('span', 'menu-name', it.action || 'Action'), el('span', 'menu-desc', it.rationale || 'Auto-review did not include a rationale'));
-          row.title = [it.action, it.riskLevel ? `Risk: ${it.riskLevel}` : ''].filter(Boolean).join('\n');
+          if (busy) row.setAttribute('aria-disabled', 'true');
+          row.append(el('span', 'menu-name', it.action || 'Action'),
+            el('span', 'menu-desc', menu.recording === it.reviewId ? 'Recording approval…' : it.rationale || 'Auto-review did not include a rationale'));
+          out.push(row);
+        });
+        approveRows = out;
+        return out;
+      }
+      if (menu.kind === 'persistent') {
+        menu.items.forEach((it, i) => {
+          const row = el('div', `menu-item plus${i === menu.index ? ' active' : ''}`);
+          row.dataset.index = String(i);
+          row.setAttribute('role', 'option');
+          row.append(el('span', 'menu-name', it.name || it.model));
           out.push(row);
         });
         return out;
       }
       const q = menu.kind === 'skill' || menu.kind === 'at' ? menu.token.query : '';
       const grouped = menu.kind === 'plus' || menu.kind === 'at';
+      /* While the skills are read, the "@" menu's Skills section says so, before Files. */
+      const skillsWait = menu.kind === 'at' && !!String(q || '').trim() && skills === null;
+      let waitShown = false;
+      const showWait = () => { if (skillsWait && !waitShown) { waitShown = true; out.push(el('div', 'model-group-label', 'Skills'), el('div', 'menu-empty', 'Loading skills…')); } };
       menu.items.forEach((it, i) => {
+        if (it.group === 'Files') showWait();
         if (grouped && (i === 0 || it.group !== menu.items[i - 1].group)) out.push(el('div', 'model-group-label', it.group));
         const row = el('div', `menu-item ${menu.kind === 'skill' ? 'skill' : 'plus'}${i === menu.index ? ' active' : ''}${it.hint ? ' cx-menu-hint' : ''}`);
         row.dataset.index = String(i);
         row.setAttribute('role', 'option');
         if (it.file) row.append(icon(it.folder ? 'folder' : 'file'), deps.matchName('', it.name, q), el('span', 'menu-desc', it.rel === it.name ? '' : it.rel));
         else if (menu.kind === 'skill') {
-          row.append(icon('package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''), el('span', 'menu-source', it.source || ''));
+          row.append(icon(it.kind === 'app' ? 'plug' : 'package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''), el('span', 'menu-source', it.source || ''));
           row.title = `$${it.mention.name}${it.description ? `\n${it.description}` : ''}`;
+        } else if (it.kind === 'agent') {
+          row.append(agentsPart ? agentsPart.mark(it.agent.id) : icon('hubot'), deps.matchName('', it.name, q), el('span', 'menu-desc', it.description || ''));
+        } else if (it.kind === 'skill') {
+          /* A skill in the "@" menu is named and described, without where it comes from. */
+          row.append(icon('package'), deps.matchName('', it.title || it.name, q), el('span', 'menu-desc', it.description || ''));
+          row.title = `$${it.mention.name}`;
         } else if (it.hint) row.append(el('span', 'menu-name', it.name));
-        else row.append(icon(it.icon || 'add'), deps.matchName('', it.name, menu.kind === 'at' ? q : ''), el('span', 'menu-desc', it.description || ''));
+        else {
+          let mark = icon(it.icon || 'add');
+          if (it.iconImage) {
+            mark = el('img', 'cx-plugin-icon');
+            mark.setAttribute('src', it.iconImage);
+            mark.setAttribute('alt', '');
+          }
+          row.append(mark, deps.matchName('', it.name, menu.kind === 'at' ? q : ''), el('span', 'menu-desc', it.description || ''));
+        }
         out.push(row);
       });
+      showWait();
       if (menu.kind === 'at' && !menu.items.some((it) => it.file)) {
-        out.push(el('div', 'model-group-label', 'Files'), el('div', 'menu-empty cx-menu-hint', filesHint(menu.token.query, menu.loading)));
+        const hint = filesHint(menu.token.query, menu.loading, menu.error);
+        if (hint) out.push(el('div', 'model-group-label', 'Files'), el('div', 'menu-empty cx-menu-hint', hint));
       }
+      /* Nothing at all answers the words: the menu says so, as Codex's says it. */
+      if (menu.kind === 'at' && !out.length) out.push(el('div', 'menu-empty', 'No results'));
       if (menu.kind === 'plus' && menu.loading) {
         out.push(el('div', 'model-group-label', 'Plugins'), el('div', 'menu-empty', 'Loading plugins…'));
       }
       if (menu.kind === 'skill' && !menu.items.length) {
-        if (menu.loading) out.push(el('div', 'menu-empty', 'Looking for skills…'));
-        else if (menu.error) out.push(el('div', 'menu-empty', `Codex could not list its skills: ${menu.error}`));
+        if (menu.loading) out.push(el('div', 'menu-empty', SKILL_WORDS.loading));
+        else if (menu.error) {
+          const box = el('div', 'menu-empty cx-menu-failed');
+          const again = el('button', 'cx-text-btn cx-menu-retry', SKILL_WORDS.retry);
+          again.type = 'button';
+          /* The message box keeps the focus, and the list stays where it is. */
+          again.addEventListener('mousedown', (e) => { if (e && e.preventDefault) e.preventDefault(); });
+          again.addEventListener('click', () => retrySkills());
+          box.append(el('span', '', SKILL_WORDS.failed), ' ', again);
+          out.push(box);
+        } else out.push(el('div', 'menu-empty', SKILL_WORDS.none));
       }
       return out;
     }
 
     /* Picks item `it` of an open menu: the text and caret to put in the box, or null when the item did its own thing. */
     function accept(menu, it, text) {
+      /* A pick in /approve's list leaves it open, as Codex's does, until Codex has answered (codexApproveDone): chat.js
+         closes the list once a pick is made, so it is drawn again at once. */
       if (menu.kind === 'approve') {
-        if (it && it.reviewId) api.postMessage({ type: 'codexApproveDenied', reviewId: it.reviewId });
+        if (!menu.recording && it && it.reviewId) {
+          menu.recording = it.reviewId;
+          api.postMessage({ type: 'codexApproveDenied', reviewId: it.reviewId });
+        }
+        approveMenu = menu;
+        Promise.resolve().then(() => { if (approveMenu === menu && typeof deps.openMenu === 'function') deps.openMenu(menu); });
+        return null;
+      }
+      if (menu.kind === 'persistent') {
+        if (it && it.model) api.postMessage({ type: 'codexUsePersistent', model: it.model });
         return null;
       }
       /* A file found by the "@" menu goes in as chat.js puts one, @<path>, a folder as @<folder>/, and is picked there. */
@@ -526,6 +832,11 @@
         else if (it.id === 'goal' && typeof deps.setGoal === 'function') deps.setGoal();
         else if (it.id === 'plan' && typeof deps.togglePlan === 'function') deps.togglePlan();
         return bare;
+      }
+      /* An agent goes in as @<its name>, as Codex's composer tags it. */
+      if (it.kind === 'agent' && it.agent) {
+        if (agentsPart) agentsPart.tagged(it.agent);
+        return insertAt(text, menu.token, `@${it.agent.name}`);
       }
       if (menu.kind === 'at' && it.mention) {
         const m = it.mention;
@@ -553,42 +864,183 @@
     /* Laid out as Codex's composer lays out its banners (codex-composer.css): in a row where the banner is 434 pixels
        wide or more, the icon, the words, Switch now and dismiss; in a narrower one, as in the sidebar, the icon over the
        words, Switch now across the banner's width under them and dismiss in its top right corner. The wrapper is the
-       container the width is measured on. */
+       container the width is measured on. Its icon is the warning one, in the warning colour, as Codex's for a model
+       from its catalog. The × and Switch now are kept by the host for every conversation (codexUpgradeDecided), which
+       sends no banner for that pair of models again. */
     let banner = null;
-    const dismissed = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpgradeDismissed) ? st.cxUpgradeDismissed : []; };
     function showUpgrade(u) {
       if (banner) banner.remove();
       banner = null;
-      if (!u || dismissed().includes(`${u.model}>${u.replacement.model}`)) return;
+      if (!u) return;
+      const decide = () => api.postMessage({ type: 'codexUpgradeDecided', model: u.model, replacement: u.replacement.model });
       const wrap = el('div', 'cx-upgrade-wrap');
       const box = el('div', 'cx-upgrade');
       box.setAttribute('role', 'status');
       const body = el('div', 'cx-upgrade-body');
       const visual = el('div', 'cx-upgrade-visual');
-      visual.append(icon('info'));
+      visual.append(icon('warning'));
       const text = el('div', 'cx-upgrade-text');
       text.append(el('div', 'cx-upgrade-title', upgradeTitle(u)), el('div', 'cx-upgrade-desc', `This conversation will automatically switch to ${u.replacement.displayName}`));
       body.append(visual, text);
       const acts = el('div', 'cx-upgrade-acts');
       const now = el('button', 'primary', 'Switch now');
       now.type = 'button';
-      now.addEventListener('click', () => api.postMessage({ type: 'setModel', id: `codex/${u.replacement.model}` }));
+      now.addEventListener('click', () => { api.postMessage({ type: 'setModel', id: `codex/${u.replacement.model}` }); decide(); });
       acts.append(now);
       const x = el('button', 'cx-icon-btn cx-upgrade-x');
       x.type = 'button';
       x.title = 'Dismiss';
       x.setAttribute('aria-label', 'Dismiss model upgrade banner');
       x.append(icon('close'));
-      x.addEventListener('click', () => {
-        const st = api.getState() || {};
-        api.setState({ ...st, cxUpgradeDismissed: [...dismissed(), `${u.model}>${u.replacement.model}`].slice(-20) });
-        showUpgrade(null);
-      });
+      x.addEventListener('click', () => { decide(); showUpgrade(null); });
       box.append(body, acts, x);
       wrap.append(box);
       deps.dock.insertBefore(wrap, deps.form);
       banner = wrap;
     }
+
+    /* ---- the usage banner Codex's backend gives ---- */
+
+    /* As Codex's composer draws a rateLimitUpsell over the message box: its usage icon, its title and words ({time}
+       written as the limit's reset, as Codex writes it there), the links of its words, its buttons (a link's opens it
+       in the browser, New chat starts one; the ones that need ChatGPT's own pages open their address when the backend
+       gives one), and × (Dismiss usage banner) when it may be dismissed, which puts away what the host's `dismissal`
+       names: with the backend's policy that banner for its scope, else that kind of banner for the reset it names. */
+    let upsellBox = null;
+    const upsellGone = () => { const st = api.getState() || {}; return Array.isArray(st.cxUpsellDismissed) ? st.cxUpsellDismissed.filter((d) => d && typeof d.key === 'string') : []; };
+    const upsellDismissed = (d) => !!d && upsellGone().some((g) => g.key === d.key && upsellSameReset(g.resetAt, d.resetAt));
+    function withLinks(text) {
+      const out = [];
+      const re = /\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g;
+      let at = 0;
+      let m;
+      while ((m = re.exec(text))) { out.push(text.slice(at, m.index), link(m[1], m[2])); at = m.index + m[0].length; }
+      out.push(text.slice(at));
+      return out.filter((x) => x !== '');
+    }
+    function showUpsell(u) {
+      if (upsellBox) upsellBox.remove();
+      upsellBox = null;
+      if (!u || upsellDismissed(u.dismissal)) return;
+      const when = u.resetAt ? upsellTime(u.resetAt, typeof deps.now === 'function' ? deps.now() : Date.now()) : '';
+      const fill = (t) => (when ? String(t || '').split('{time}').join(when) : String(t || ''));
+      const box = el('div', 'cx-upsell');
+      box.setAttribute('role', 'status');
+      const words = el('div', 'cx-upsell-words');
+      if (u.title) words.append(el('div', 'cx-upsell-title', fill(u.title)));
+      const desc = el('div', 'cx-upsell-desc');
+      desc.append(...withLinks(u.markdown ? u.markdown : fill(u.description)));
+      words.append(desc);
+      const inline = new Set();
+      if (u.markdown) for (const m of u.markdown.matchAll(/\]\((https:\/\/[^)\s]+)\)/g)) inline.add(m[1]);
+      const acts = el('div', 'cx-upsell-acts');
+      const ctas = u.ctas.filter((c) => !(c.url && inline.has(c.url)) && (c.action === 'new_chat' || c.url));
+      const primary = ctas.findIndex((c) => c.action !== 'new_chat');
+      ctas.forEach((c, i) => {
+        const b = el('button', i === primary ? 'primary' : 'secondary', c.label);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          if (c.action === 'new_chat') api.postMessage({ type: 'pageCommand', name: 'new' });
+          else api.postMessage({ type: 'openLink', href: c.url });
+        });
+        acts.append(b);
+      });
+      if (u.dismissible && u.dismissal && typeof u.dismissal.key === 'string') {
+        const x = el('button', 'cx-icon-btn cx-upsell-x');
+        x.type = 'button';
+        x.title = 'Dismiss';
+        x.setAttribute('aria-label', 'Dismiss usage banner');
+        x.append(icon('close'));
+        x.addEventListener('click', () => {
+          const st = api.getState() || {};
+          api.setState({ ...st, cxUpsellDismissed: [...upsellGone(), { key: u.dismissal.key, resetAt: u.dismissal.resetAt ?? null }].slice(-20) });
+          showUpsell(null);
+        });
+        acts.append(x);
+      }
+      box.append(icon('dashboard'), words, acts);
+      deps.dock.insertBefore(box, deps.form);
+      upsellBox = box;
+    }
+
+    /* ---- the Chat memories box of /memories ---- */
+
+    /* As Codex's composer has it: its title and what the switches apply to; Use memories, which cannot change once the
+       conversation has started (`started`); Generate memories, which Codex sets for this conversation
+       (codexMemoryMode), each waiting while it is set; and Done. Escape and a click beside it close it too. */
+    let memBox = null;
+    function closeMemories() {
+      if (!memBox) return;
+      memBox.cover.remove();
+      memBox = null;
+      deps.input.focus();
+    }
+    function memorySwitch(on, disabled) {
+      const b = el('button', `cx-switch${on ? ' on' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.disabled = !!disabled;
+      b.append(el('span', 'cx-switch-thumb'));
+      return b;
+    }
+    function memoryRow(label, desc, sw) {
+      const row = el('div', 'cx-mem-row');
+      const words = el('div', 'cx-mem-words');
+      words.append(el('div', 'cx-mem-label', label), el('div', 'cx-mem-desc', desc));
+      sw.setAttribute('aria-label', label);
+      row.append(words, sw);
+      return row;
+    }
+    function openMemories(m) {
+      closeMemories();
+      const W = MEMORY_WORDS;
+      const cover = el('div', 'cx-fb-cover');
+      const box = el('div', 'cx-fb cx-mem');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', W.title);
+      const head = el('div', 'cx-mem-head');
+      const words = el('div', 'cx-mem-heading');
+      const started = m.started !== false;
+      words.append(el('h2', 'cx-fb-title', W.title), el('div', 'cx-mem-sub', started ? W.subtitle : W.subtitleNew));
+      head.append(icon('book'), words);
+      const use = memorySwitch(m.use !== false, started);
+      const gen = memorySwitch(m.generate !== false, false);
+      const flip = (sw, msg) => sw.addEventListener('click', () => {
+        if (sw.disabled) return;
+        const want = sw.getAttribute('aria-checked') !== 'true';
+        sw.disabled = true;
+        sw.classList.toggle('on', want);
+        sw.setAttribute('aria-checked', want ? 'true' : 'false');
+        api.postMessage({ type: 'codexMemoryMode', ...msg(want) });
+      });
+      flip(gen, (want) => ({ enabled: want }));
+      if (!started) flip(use, (want) => ({ use: want }));
+      const rows = el('div', 'cx-mem-rows');
+      rows.append(memoryRow(W.use, started ? W.useStarted : W.useDesc, use), memoryRow(W.generate, W.generateDesc, gen));
+      const foot = el('div', 'cx-fb-foot');
+      const done = el('button', 'secondary', W.done);
+      done.type = 'button';
+      done.addEventListener('click', closeMemories);
+      foot.append(done);
+      box.append(head, rows, foot);
+      cover.append(box);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeMemories(); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMemories(); } });
+      memBox = { cover, gen, use, started };
+      document.body.append(cover);
+      done.focus();
+    }
+    function memoriesDone(m) {
+      if (!memBox) return;
+      const show = (sw, on, fixed) => { sw.disabled = fixed; sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); };
+      show(memBox.gen, m.generate !== false, false);
+      if (typeof m.use === 'boolean') show(memBox.use, m.use, memBox.started || m.started === true);
+    }
+
+    /* A note in the toasts' place at the top of the page: green for 'success', red for 'danger'. */
+    const toast = (text, level) => { if (reauth && typeof reauth.toast === 'function') reauth.toast(text, level); else deps.showNote(text); };
 
     /* ---- a connector or plugin Codex suggests ---- */
 
@@ -626,7 +1078,7 @@
       };
       entry.open.addEventListener('click', () => {
         api.postMessage({ type: 'openLink', href: entry.item.suggestion.installUrl });
-        entry.hint.textContent = words.after;
+        if (words.after) entry.heading.lastChild.textContent = words.after;
         entry.submit.classList.add('primary');
         entry.open.classList.remove('primary');
       });
@@ -665,15 +1117,19 @@
 
     /* ---- the suggestion of Approve for me ---- */
 
-    /* Its row, as Codex's panel draws it over the message box: the question, why, Keep manual approvals and Approve
-       for me. Approve for me puts the conversation in that mode; Keep manual approvals tells the host, which keeps it
-       for every conversation, and the suggestion is not shown again. Once chosen, or while the conversation is in
-       Approve for me mode, the row says what was chosen. */
+    /* Its row, as Codex's panel draws it over the message box: the question, why with Learn more., Keep manual
+       approvals and Approve for me ⏎, which takes the focus as the row appears, so Enter chooses it. Approve for me
+       puts the conversation in that mode; Keep manual approvals tells the host, which keeps it for every conversation,
+       and the suggestion is not shown again. Once one is chosen, or while the conversation is in Approve for me mode,
+       the row is gone, as Codex's card is. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
-    const ownsOther = (item) => !!item && item.kind === 'other' && item.otherKind === NUDGE_KIND;
+    const ownsOther = (item) => !!item && item.kind === 'other' && (item.otherKind === NUDGE_KIND || item.otherKind === BUFFERING_KIND);
+    /* A row that appears now, rather than one drawn again from the log, takes the focus. */
+    const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
     function createOther(entry, item) {
+      if (item.otherKind === BUFFERING_KIND) { createBuffering(entry, item); return; }
       entry.cxOwn = true;
       entry.el = el('div', 'cx-nudge');
       const meta = el('div', 'meta');
@@ -688,36 +1144,107 @@
       keep.type = 'button';
       const approve = el('button', 'primary', 'Approve for me');
       approve.type = 'button';
+      approve.append(el('kbd', 'cx-key', '⏎'));
       keep.addEventListener('click', () => { entry.cxChoice = 'keep'; api.postMessage({ type: 'codexNudgeOff' }); paintNudge(entry); });
-      approve.addEventListener('click', () => { entry.cxChoice = 'approve'; api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' }); paintNudge(entry); });
+      approve.addEventListener('click', () => {
+        entry.cxChoice = 'approve';
+        api.postMessage({ type: 'setOption', id: 'mode', value: 'auto-review' });
+        api.postMessage({ type: 'codexNudgeDismiss' });
+        paintNudge(entry);
+        deps.input.focus();
+      });
       entry.actions.append(keep, approve);
-      entry.result = el('div', 'perm-result');
-      entry.el.append(meta, head, entry.text, entry.actions, entry.result);
+      entry.approve = approve;
+      entry.el.append(meta, head, entry.text, entry.actions);
       nudges.add(entry);
       fillOther(entry, item);
+      if (fresh(item) && !entry.el.hidden) setTimeout(() => { if (!entry.el.hidden) approve.focus(); }, 0);
     }
     function fillOther(entry, item) {
+      if (entry.buffering) { fillBuffering(entry, item); return; }
       entry.item = item;
       if (typeof deps.stamp === 'function') entry.time.textContent = deps.stamp(item.at);
       entry.title.textContent = item.title || 'Want fewer approval prompts?';
-      entry.text.textContent = nudgeText(item.text);
+      const words = nudgeText(item.text);
+      entry.text.replaceChildren(...(words ? [words, ' '] : []), link(NUDGE_LEARN_WORDS, NUDGE_LEARN));
       paintNudge(entry);
     }
     function paintNudge(entry) {
       const chosen = entry.cxChoice || (mode === 'auto-review' ? 'approve' : '');
-      entry.el.hidden = nudgeOff && !entry.cxChoice;
-      entry.actions.hidden = !!chosen;
-      entry.result.textContent = chosen === 'approve' ? 'Approve for me' : chosen === 'keep' ? 'Keep manual approvals' : '';
-      entry.el.classList.toggle('settled', !!chosen);
+      entry.el.hidden = !!chosen || nudgeOff;
     }
     /* A row the page has let go of (its log was drawn again) is forgotten. */
     const paintNudges = () => {
       for (const e of nudges) {
         if (e.el.isConnected) e.seen = true;
         else if (e.seen) { nudges.delete(e); continue; }
-        paintNudge(e);
+        if (e.buffering) paintBuffering(e); else paintNudge(e);
       }
     };
+
+    /* ---- the row of a reply Codex holds back for a safety check ---- */
+
+    /* As Codex's panel draws it while the turn runs: its title; with a faster model to retry with, why one might and
+       Learn more; Retry, which the host asks about before it stops the turn and sends its message again with that
+       model; and Dismiss, with This time (this turn's row) and Don’t show again (kept by the host for every
+       conversation). Gone once the turn is over. */
+    let buffering = { retry: false, off: false };
+    const bufferingDismissed = new Set();
+    function fasterOf(item) {
+      try { const d = typeof item.detail === 'string' && item.detail ? JSON.parse(item.detail) : item.detail; return d && typeof d.fasterModel === 'string' ? d.fasterModel.trim() : ''; } catch (_) { return ''; }
+    }
+    const turnOf = (item) => String(item && item.id || '').replace(/^buffering:/, '') || String(item && item.turn || '');
+    function createBuffering(entry, item) {
+      entry.cxOwn = true;
+      entry.buffering = true;
+      entry.el = el('div', 'cx-nudge cx-buffering');
+      entry.el.setAttribute('role', 'status');
+      const head = el('div', 'cx-nudge-head');
+      head.append(icon('warning'), el('span', 'cx-nudge-title', BUFFERING_WORDS.title));
+      entry.text = el('div', 'cx-nudge-text');
+      entry.actions = el('div', 'cx-nudge-actions');
+      entry.retryBtn = el('button', 'primary', BUFFERING_WORDS.retry);
+      entry.retryBtn.type = 'button';
+      entry.retryBtn.addEventListener('click', () => {
+        const model = fasterOf(entry.item);
+        if (model) api.postMessage({ type: 'codexRetryBuffered', turnId: turnOf(entry.item), model });
+      });
+      const dismiss = el('button', 'secondary cx-menu-btn', BUFFERING_WORDS.dismiss);
+      dismiss.type = 'button';
+      dismiss.setAttribute('aria-haspopup', 'menu');
+      dismiss.append(icon('chevron-down'));
+      const menu = el('div', 'cx-pop-menu');
+      menu.setAttribute('role', 'menu');
+      menu.hidden = true;
+      const option = (words, fn) => {
+        const b = el('button', 'menu-item', words);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.addEventListener('click', () => { menu.hidden = true; fn(); });
+        return b;
+      };
+      menu.append(el('div', 'model-group-label', BUFFERING_WORDS.dismiss),
+        option(BUFFERING_WORDS.thisTime, () => { bufferingDismissed.add(entry.item.id); paintBuffering(entry); }),
+        option(BUFFERING_WORDS.never, () => { buffering = { ...buffering, off: true }; api.postMessage({ type: 'codexBufferingOff' }); paintNudges(); }));
+      dismiss.addEventListener('click', () => { menu.hidden = !menu.hidden; dismiss.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true'); });
+      const wrap = el('span', 'cx-menu-wrap');
+      wrap.append(dismiss, menu);
+      entry.actions.append(entry.retryBtn, wrap);
+      entry.el.append(head, entry.text, entry.actions);
+      nudges.add(entry);
+      fillBuffering(entry, item);
+    }
+    function fillBuffering(entry, item) {
+      entry.item = item;
+      paintBuffering(entry);
+    }
+    function paintBuffering(entry) {
+      const item = entry.item;
+      const canRetry = buffering.retry && !!fasterOf(item);
+      entry.el.hidden = item.state !== 'running' || buffering.off || bufferingDismissed.has(item.id);
+      entry.text.replaceChildren(...(canRetry ? [BUFFERING_WORDS.text, ' '] : []), link(BUFFERING_WORDS.learn, BUFFERING_LEARN));
+      entry.retryBtn.hidden = !canRetry;
+    }
 
     /* ---- the banner of a turn stopped for a safety reason ---- */
 
@@ -726,6 +1253,8 @@
        stop's own row stays in the log, folded away while the banner tells of it. */
     let stopBox = null;
     let stopRow = null;
+    /* The stops whose banner the user dismissed, by their row's id: for that turn, as Codex's × puts it away. */
+    const stopsDismissed = new Set();
     function link(text, href) {
       const a = el('a', 'cx-link', text);
       a.setAttribute('href', href);
@@ -761,7 +1290,7 @@
       const desc = el('div', 'cx-stop-desc');
       desc.append(wordsWithLinks(b.item.text, how.links));
       if (how.inline) desc.append(' ', link('Learn more', how.learn));
-      text.append(el('div', 'cx-stop-title', b.item.title || ''), desc);
+      text.append(el('div', 'cx-stop-title', how.title || b.item.title || ''), desc);
       const acts = el('div', 'cx-stop-acts');
       let feedback = null;
       for (const k of how.buttons) {
@@ -773,6 +1302,15 @@
         });
         if (k === 'feedback') feedback = btn;
         acts.append(btn);
+      }
+      if (how.dismiss) {
+        const x = el('button', 'cx-icon-btn cx-stop-x');
+        x.type = 'button';
+        x.title = 'Dismiss';
+        x.setAttribute('aria-label', 'Dismiss safety banner');
+        x.append(icon('close'));
+        x.addEventListener('click', () => { stopsDismissed.add(b.item.id); paintTimeline(); deps.input.focus(); });
+        acts.append(x);
       }
       box.append(icon(how.icon), text, acts);
       deps.dock.insertBefore(box, deps.form);
@@ -858,13 +1396,15 @@
        automatic review, unless the page folds each turn's whole work (deps.ownFolds), automatic review's rows with it. */
     function paintTimeline() {
       const entries = typeof deps.entries === 'function' ? deps.entries() : [];
-      const b = stopBanner(entries.map((e) => e && e.item));
+      const b = stopBanner(entries.map((e) => e && e.item), stopsDismissed);
       showStop(b);
       const row = b ? entries.find((e) => e && e.item === b.item) : null;
       if (stopRow && stopRow !== row && stopRow.el) stopRow.el.classList.remove('cx-in-banner');
       if (row && row.el) row.el.classList.add('cx-in-banner');
       stopRow = row;
       placeFolds(typeof deps.ownFolds === 'function' && deps.ownFolds() ? [] : entries);
+      /* The background agents panel follows the log: which sub-agents the latest turn started, and what waits. */
+      if (agentsPart) agentsPart.paint(entries);
     }
 
     /* ---- the agent map's Background processes ---- */
@@ -919,6 +1459,31 @@
       closeStatus();
       deps.input.focus();
     }, true);
+    /* A row's ids one under the other, the first STATUS_CHATS_SHOWN of them, then +N, which shows the rest and folds
+       them away again, as Codex's /status lists the subagents. */
+    function statusIds(r) {
+      const box = el('span', 'cx-status-ids');
+      const list = el('span', `cx-status-idlist${r.ids.length > 1 ? ' many' : ''}`);
+      box.append(list);
+      let open = false;
+      const more = r.ids.length - r.shown;
+      const btn = more > 0 ? el('button', 'cx-text-btn cx-status-more') : null;
+      const paint = () => {
+        list.replaceChildren(...(open ? r.ids : r.ids.slice(0, r.shown)).map((id) => el('span', 'cx-status-id', id)));
+        if (!btn) return;
+        btn.replaceChildren(...(open ? [] : [el('span', '', `+${more.toLocaleString('en-US')}`)]), icon('chevron-right'));
+        btn.classList.toggle('open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Collapse chat list' : `Show ${more} more chat${more === 1 ? '' : 's'}`);
+      };
+      if (btn) {
+        btn.type = 'button';
+        btn.addEventListener('click', () => { open = !open; paint(); });
+        box.append(btn);
+      }
+      paint();
+      return box;
+    }
     function showStatus(m) {
       closeStatus();
       const box = el('div', 'cx-status');
@@ -936,11 +1501,17 @@
         const grid = el('div', 'cx-status-rows');
         for (const r of statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())) {
           if (r.kind === 'section') { grid.append(el('div', 'cx-status-section', r.label)); continue; }
+          if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); grid.append(gap); continue; }
           const label = el('span', 'cx-status-label', r.label);
           const value = el('span', `cx-status-value${r.warn ? ' warn' : ''}`);
+          if (r.kind === 'ids') {
+            value.append(statusIds(r));
+            grid.append(label, value);
+            continue;
+          }
           if (r.kind === 'bar') {
             const track = el('span', 'cx-status-track');
-            const fill = el('span', `cx-status-fill${r.left <= 20 ? ' low' : ''}`);
+            const fill = el('span', `cx-status-fill${r.left <= STATUS_LOW ? ' low' : ''}`);
             fill.style.width = `${r.left}%`;
             track.append(fill);
             track.setAttribute('role', 'img');
@@ -967,6 +1538,8 @@
         send: (o) => api.postMessage({ type: 'codexFeedback', action: 'send', ...o }),
         learn: () => api.postMessage({ type: 'codexOpenUrl', url: FEEDBACK_LEARN }),
         closed: () => { if (dialog === d) dialog = null; deps.input.focus(); },
+        copy: (text) => api.postMessage({ type: 'copy', text }),
+        open: (url) => api.postMessage({ type: 'codexOpenUrl', url }),
       });
       dialog = d;
       document.body.append(d.cover);
@@ -984,7 +1557,7 @@
       rows,
       accept,
       /* The menus this part draws in chat.js's list; the "@" menu is the "+" menu's, with the files found. */
-      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'at',
+      owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'persistent' || kind === 'at',
       speedRows,
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
          for me shows. */
@@ -1008,9 +1581,10 @@
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
         picked = [];
+        if (agentsPart) agentsPart.sent();
         return out;
       },
-      marks: () => marksOf(picked),
+      marks: () => [...marksOf(picked), ...(agentsPart ? agentsPart.marks() : [])],
       undoMount: (entry) => { if (undo) undo.mount(entry); },
       undoFill: (entry, item) => { if (undo) undo.fill(entry, item); },
       undoTurns: (ended) => { if (undo) undo.turns(ended); },
@@ -1018,40 +1592,67 @@
       onMessage(m) {
         if (undo && undo.onMessage(m)) return;
         if (reauth && reauth.onMessage(m)) return;
+        if (agentsPart && agentsPart.onMessage(m)) { deps.refresh('at'); return; }
+        if (hooks && hooks.onMessage(m)) return;
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];
           skillsError = typeof m.error === 'string' ? m.error : '';
+          apps = Array.isArray(m.apps) ? m.apps.filter((a) => a && a.name && a.mention) : [];
           deps.refresh('skill');
+          deps.refresh('at');
         } else if (m.type === 'codexPlugins') {
           if (m.seq !== pluginsSeq) return;
           plugins = Array.isArray(m.plugins) ? m.plugins.filter((p) => p && p.name && p.mention) : [];
           deps.refresh('plus');
         } else if (m.type === 'codexStale') {
-          if (m.what === 'skills') { skills = null; skillsAsked = 0; deps.refresh('skill'); }
+          if (m.what === 'skills' || m.what === 'apps') { skills = null; apps = null; skillsAsked = 0; deps.refresh('skill'); }
           if (m.what === 'plugins') { plugins = null; pluginsAsked = 0; deps.refresh('plus'); }
         } else if (m.type === 'codexSpeeds') {
           speeds = { available: m.available === true, selected: typeof m.selected === 'string' && m.selected ? m.selected : null,
             tiers: (Array.isArray(m.tiers) ? m.tiers : []).filter((t) => t && t.id).map((t) => ({ id: String(t.id), name: String(t.name || t.id), description: String(t.description || '') })) };
         } else if (m.type === 'codexUpgrade') {
           showUpgrade(m.upgrade && m.upgrade.replacement ? m.upgrade : null);
+        } else if (m.type === 'codexUpsell') {
+          showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
+        } else if (m.type === 'codexBuffering') {
+          buffering = { retry: m.retry === true, off: m.off === true };
+          paintNudges();
+        } else if (m.type === 'codexToast') {
+          if (typeof m.text === 'string' && m.text) toast(m.text, m.level === 'success' ? 'success' : 'danger');
+        } else if (m.type === 'codexApproveDone') {
+          toast(String(m.text || (m.ok ? 'Approval recorded' : 'Could not record auto-review approval')), m.ok ? 'success' : 'danger');
+          const menu = approveMenu;
+          if (!menu || menu.recording !== m.reviewId) return;
+          menu.recording = null;
+          const open = approveRows.length > 0 && approveRows[approveRows.length - 1].isConnected;
+          if (m.ok) approveMenu = null;
+          if (open && typeof deps.openMenu === 'function') deps.openMenu(m.ok ? null : menu);
+        } else if (m.type === 'codexPersistentModels') {
+          const items = (Array.isArray(m.models) ? m.models : []).filter((x) => x && typeof x.model === 'string' && x.model);
+          if (items.length && typeof deps.openMenu === 'function') deps.openMenu({ kind: 'persistent', items, index: 0 });
+        } else if (m.type === 'codexMemoriesOpen') {
+          openMemories(m);
+        } else if (m.type === 'codexMemoriesDone') {
+          memoriesDone(m);
         } else if (m.type === 'codexStatus') {
           showStatus(m);
         } else if (m.type === 'codexFeedbackOpen') {
           openFeedback(m);
         } else if (m.type === 'codexDenials') {
           const items = (Array.isArray(m.denials) ? m.denials : []).filter((d) => d && d.reviewId);
+          approveMenu = null;
           if (items.length && typeof deps.openMenu === 'function') deps.openMenu({ kind: 'approve', items, index: 0 });
         } else if (m.type === 'codexStopAllDone') {
           stoppingAll = '';
           for (const x of stopAllButtons) { if (x.isConnected) paintStopAll(x); else stopAllButtons.delete(x); }
-          if (m.ok !== true) deps.showNote(`Unable to stop background terminals${m.said ? `: ${m.said}` : ''}`);
+          /* Codex's words alone; why it failed is in the extension's log. */
+          if (m.ok !== true) deps.showNote(STOP_ALL_FAILED);
         } else if (m.type === 'codexNudge') {
           nudgeOff = m.off === true;
           paintNudges();
         } else if (m.type === 'codexFeedbackDone') {
           if (dialog) dialog.done(m);
-          if (m.ok && m.said) deps.showNote(m.said);
         }
       },
     };
@@ -1065,6 +1666,8 @@
     return h && !/\s$/.test(h) ? `${h} ${t}` : h + t;
   }
 
-  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
-    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, create };
+  return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
+    upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, STATUS_LOW, STATUS_CHATS_SHOWN,
+    NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
+    matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED };
 }));

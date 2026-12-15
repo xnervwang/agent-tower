@@ -74,12 +74,15 @@ test('the page writes a call\'s figures at the end of its time line, in a span t
   assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.callFigures\) callFiguresInto\(e, e\.item\);/, 'written again when a setting changes');
 });
 
-test("a call's time line shows on every agent's page, its figures after its delay, and turnFigures hides them", () => {
+test("a call's time line shows on Claude Code's and OpenCode's pages, its figures after its delay, and turnFigures hides them; not on Codex's", () => {
   assert.match(CSS, /\n\.call-figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--small\);\n\s*color: var\(--faint\);/, "in the times' ink");
   assert.match(CSS, /body:not\(\.cx-tl\):not\(\[data-off~="timestamps"\]\) \.elapsed \+ \.call-figures::before \{\n\s*content: ' \\00b7  ';/, '"3s · ctx 2%"');
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.call-figures,/);
   const hide = CSS.indexOf('body:not([data-agent="Codex"]) .tl:not(.msg.reply) > .meta,');
   const show = CSS.indexOf('body:not([data-agent="Codex"]) .tool.tl:not(.msg.reply) > .meta {\n  display: block;');
   assert.ok(hide > 0 && show > hide, "Claude Code's and OpenCode's pages keep the time line over a call, and only there");
-  assert.match(CODEX_CSS, /body\.cx-tl:not\(\[data-off~="turnFigures"\]\) #log \.tool\.cx-call > \.meta:has\(> \.call-figures:not\(:empty\)\) \{\n\s*display: block;/, "and Codex's, where a call has figures");
+  /* Codex's page draws no line over a call, in any setting: its call figures included. */
+  assert.match(CODEX_CSS, /body\.cx-tl #log \.tool\.cx-call > \.meta,/, "Codex's page hides the line over a call");
+  const shown = /([^{}]*)\{[^}]*display:\s*(?:block|flex|inline)[^}]*\}/g;
+  for (const m of CODEX_CSS.matchAll(shown)) assert.ok(!/\.tool\.cx-call\s*>\s*\.meta/.test(m[1]), `no rule shows it again: ${m[1].trim()}`);
 });

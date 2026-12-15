@@ -46,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g1', status: 'completed', savedPath: '/w/.codex/fox.png' }),
       mapper.toolResultOf({ type: 'imageGeneration', id: 'g2', status: 'failed', failure: { message: 'The prompt was refused' } }),
       mapper.toolResultOf({ type: 'mcpToolCall', id: 'm1', server: 'db', tool: 'q', status: 'completed', result: { content: [], structuredContent: { rows: 2 } } }),
-    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false, display: { image: { path: '/w/.codex/fox.png' } } }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false }],
+    ], [{ id: 'g1', content: '/w/.codex/fox.png', isError: false, display: { image: { path: '/w/.codex/fox.png' } } }, { id: 'g2', content: 'The prompt was refused', isError: true }, { id: 'm1', content: '{"rows":2}', isError: false, display: { mcp: { content: [], structuredContent: { rows: 2 } } } }],
     'a generated image\'s result is where Codex saved it or why it failed, and an MCP tool that answers with structured content alone shows that');
     const got = [];
     const m = mapper.createLiveMapper((ev) => got.push(ev), { now: () => 5 });
@@ -99,8 +99,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = conv.send('edit-choice');
       await until(() => evs.some((e) => e.type === 'permission'));
       const ask = evs.find((e) => e.type === 'permission');
-      eq([ask.request.choices.map((c) => c.id), /under \/w\/src for the rest of the conversation/.test(ask.request.detail)],
-        [['accept', 'acceptForSession', 'decline', 'cancel'], true], 'a file change offers Codex\'s four answers, and says when Codex asks to write anywhere under a folder');
+      eq([ask.request.choices.map((c) => c.id), /under \/w\/src for the rest of the conversation/.test(ask.request.detail || '')],
+        [['accept', 'acceptForSession', 'decline', 'cancel'], false], 'a file change offers Codex\'s four answers, and, as Codex\'s panel, says nothing of a folder Codex asks to write anywhere under');
       conv.respondPermission(ask.requestId, 'cancel');
       await end;
       eq([replyOf(evs), evs.find((e) => e.type === 'permissionSettled')], ['The file change was told cancel.', { type: 'permissionSettled', requestId: ask.requestId, decision: 'deny', choice: 'cancel' }],
@@ -204,11 +204,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await kept.dispose(); }
   });
 
-  await section('the Sign in link', async () => {
+  await section('no Sign in link', async () => {
     const account = require(path.join(dir, 'account.js'));
     const out = { read: true, account: null, requiresOpenaiAuth: true };
-    eq([account.viewOf({ state: out }).links[0].arguments, account.viewOf({ state: out, channel: 'Work' }).links[0].arguments], [['codex'], ['codex', 'Work']],
-      'Sign in names Codex, and the channel when there is more than one, so that it opens without asking which');
+    eq([account.viewOf({ state: out }).links, account.viewOf({ state: out, channel: 'Work' }).links], [[], []],
+      'signed out, the part has no Sign in link of its own, as Codex\'s own list block has none');
   });
 
   await section('the work plan plugin', async () => {
@@ -220,8 +220,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     fs.mkdirSync(path.join(copy, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), `${plugin.sourceDigest()}\n${plugin.SHIPPED}\n`);
     fs.writeFileSync(path.join(home, 'config.toml'), '[plugins."agent-work-plan@agent-tower"]\nenabled = true\n');
-    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-tower ${want}); the same as the copy Agent Tower ships`,
-      'Show Status says when the copy Codex loads is the one Agent Tower ships');
+    eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-tower ${want}); the same as the copy Agent Tower ships (${want})`,
+      'Show Status says when the copy Codex loads is the one Agent Tower ships, and which version that is');
     fs.writeFileSync(path.join(copy, plugin.DIGEST_FILE), 'another digest\npython3\n');
     eq(status.pluginLine(home), `Codex work plan plugin in ${home}: loaded (agent-work-plan@agent-tower ${want}); NOT the copy Agent Tower ships (files differ: Agent Tower ships ${want})`,
       'and when it is not, why');
@@ -277,6 +277,70 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const got = await listed(agentTowerHome);
     eq(got && [got.format, got.agent, got.fits, got.skills], [1, 'codex', true, [{ name: 'deploy', path: md }]],
       'each open conversation gets its usable skills beside its plan, with whether Codex shows them whole');
+
+    /* An engine of its own for each case, with the stand-in's answers in `more` and its context in `ctx`; fn(engine,
+       conversation, file of its list). */
+    const planDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower');
+    const withConv = async (more, ctx, fn) => {
+      const e = createEngine({ channels: () => [channel({ ...env, ...more })], env: process.env, agentTowerHome, skillListTiming: { tickMs: 0 }, ...ctx });
+      try {
+        const conv = await e.createSession('/w');
+        const file = path.join(planDir, `${conv.id}.skills`);
+        /* The stand-in gives the same id to the first conversation of each app-server: an earlier case's list goes. */
+        try { fs.unlinkSync(file); } catch (_) { /* none */ }
+        await fn(e, conv, file);
+      } finally { await e.dispose(); }
+    };
+    const readList = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+    const writePluginConfig = (c) => { fs.mkdirSync(planDir, { recursive: true }); fs.writeFileSync(path.join(planDir, 'config.json'), JSON.stringify(c)); };
+    for (const [c, why] of [[{ enabled: false, unloaded: false }, 'the token mode or its switch turns the work plan off'], [{ enabled: false, unloaded: true }, 'Interface features unloads the plugin']]) {
+      writePluginConfig(c);
+      await withConv({}, {}, async (e, conv, file) => {
+        eq([await e._writeSkillList(conv.id), fs.existsSync(file)], [null, false], `no skill list is written while ${why}`);
+      });
+    }
+    writePluginConfig({ enabled: true, unloaded: false });
+    await withConv({}, { codexSettings: () => ({ trusted: false }) }, async (e, conv, file) => {
+      eq([await e._writeSkillList(conv.id), fs.existsSync(file)], [null, false], 'nor while the window\'s workspace is not trusted');
+    });
+    await withConv({}, {}, async (e, conv, file) => {
+      eq(!!(await e._writeSkillList(conv.id)) && readList(file).fits, true, 'and one is written once the plugin\'s settings have the work plan on');
+    });
+
+    /* Before the first turn Codex keeps no rollout: the list is judged from config.toml. */
+    await withConv({ FAKE_CODEX_ROLLOUT: '', FAKE_CODEX_CONFIG: JSON.stringify({ ...shown, skills: { max_context_tokens: 1000 } }) }, {}, async (e, conv, file) => {
+      const r = await e._writeSkillList(conv.id);
+      const l = readList(file);
+      eq([!!r, l && l.fits, l && /Codex's 1000 tokens/.test(l.why)], [true, true, true], 'a conversation with no rollout yet gets its list, judged from config.toml');
+    });
+
+    /* The last list Codex gave lies more than 4 MB before the rollout's end. */
+    const longRollout = path.join(tmp('codex-leftovers-long-rollout'), 'rollout.jsonl');
+    const filler = `${JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: 'x'.repeat(1000) } })}\n`;
+    fs.writeFileSync(longRollout, `${line(`- deploy: Deploys... (file: ${md})`)}\n${filler.repeat(Math.ceil((4.5 * 1024 * 1024) / filler.length))}`);
+    await withConv({ FAKE_CODEX_ROLLOUT: longRollout, FAKE_CODEX_CONFIG: JSON.stringify({ ...shown, skills: { max_context_tokens: 1000 } }) }, {}, async (e, conv, file) => {
+      await e._writeSkillList(conv.id);
+      const l = readList(file);
+      eq(l && [l.fits, /the list Codex last gave the model shortens/.test(l.why)], [false, true],
+        'the last list Codex gave is found however far before the rollout\'s end it is, and decides');
+    });
+
+    /* A conversation left idle is looked at again a minute after the last look. */
+    const idleRollout = path.join(tmp('codex-leftovers-idle-rollout'), 'rollout.jsonl');
+    fs.writeFileSync(idleRollout, `${line(`- deploy: Deploys the site (file: ${md})`)}\n`);
+    let clock = Date.now();
+    await withConv({ FAKE_CODEX_ROLLOUT: idleRollout }, { now: () => clock }, async (e, conv, file) => {
+      await e._writeSkillList(conv.id);
+      const first = readList(file);
+      fs.appendFileSync(idleRollout, `${line(`- deploy: Deploys... (file: ${md})`)}\n`);
+      clock += 30000;
+      await e._skillListPass();
+      const early = readList(file);
+      clock += 31000;
+      await e._skillListPass();
+      const later = readList(file);
+      eq([first.fits, early.fits, later.fits], [true, true, false], 'the timer looks at an idle conversation again once a minute has passed since the last look, and not before');
+    });
   });
 
   await section('an approval asked for in another window', async () => {

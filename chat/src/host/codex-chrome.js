@@ -8,12 +8,25 @@
  * them (chat/media/codex-chrome.js draws them):
  *
  *   Copy deeplink        the header's Copy menu: the conversation's link in the form Codex's own pages open,
- *                        codex://threads/<thread id>
+ *                        codex://threads/<thread id>; Copy as Markdown and Copy working directory there too, each
+ *                        written here and said to the page as written or not, for the words Codex's page says then
+ *   the Settings menu    how Codex is signed in (the engine's authState()), sent once the page has loaded and again
+ *                        each time the account changes, for the rows over Codex settings; Log out, Codex's Log out
+ *                        command for the conversation's channel; Sign in with ChatGPT, the sidebar's Codex page; and
+ *                        the user ID its email row copies
+ *   a reply's …          each turn's auto-review and memory citations (turnEnd's autoReview and memoryCitations), those
+ *                        of the conversation's record and those its pages heard, once the page has loaded, then each
+ *                        as its turn ends
  *   Keyboard shortcuts   the header's settings menu: VS Code's Keyboard Shortcuts editor, showing this extension's own
  *   Files and folders    the "+" and "@" menu: VS Code's open dialog, files and folders at once; an image picked goes
  *                        back to the page as an image, read here, and the rest as the paths the page adds as it adds
  *                        the files dropped on it
- *   MCP                  the slash menu's MCP submenu: Codex's MCP servers and whether each is on and signed in
+ *   MCP                  the slash menu's MCP submenu: the MCP servers of Codex's status list by name, whether each
+ *                        is on and how it signs in, as the home page's list has them (src/host/codex-cmds.js homeServers)
+ *   compact              a click on the meter: Codex compacts the conversation, and the page hears whether it started
+ *   where                Work locally: whether the conversation's folder is in a git repository, and its branch
+ *   Recent models        the slash menu's Model: the combinations the conversation's turns ran with
+ *                        (src/host/codex-recent-models.js), kept as each turn starts
  *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
  *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
  *                        conversation's options, model or turn change it
@@ -26,17 +39,29 @@
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
  * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS).
  *
- * The page asks with 'cxChromeCopyLink', 'cxChromeShortcuts', 'cxChromePick' and 'cxChromeMcp' { seq }, and hears
- * 'cxChromeCopied', 'cxChromePicked' { paths, images: [{ name, dataUrl }] },
- * 'cxChromeMcp' { seq, servers: [{ name, state, how }], error? }, 'cxChromeEffort' { effort } ('' for none) and
- * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } }.
+ * The page asks with 'cxChromeCopyLink', 'cxChromeCopy' { what: 'markdown' | 'userId', text }, 'cxChromeCopyCwd',
+ * 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeShortcuts', 'cxChromePick', 'cxChromeMcp' { seq }, 'cxChromeCompact'
+ * { seq } and 'cxChromeRecent' { seq }, and hears 'cxChromeCopied' { what, ok } (`ok` left out for a link copied),
+ * 'cxChromeAuth' { read, kind, required, email, userId, plan, workspace }, 'cxChromeTurnExtras' { turns: [{ turnId,
+ * autoReview?, memoryCitations? }] }, 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq,
+ * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
+ * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch },
+ * 'cxChromeEffort' { effort } ('' for none) and 'cxChromeDefault' { set: ['model:effort'], model, effort, names:
+ * { model: name } }.
  */
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
+const { createGitInfo } = require('./git-info');
+const { inRepository } = require('../../../src/engines/codex/review-init');
+const { createRecentModels } = require('./codex-recent-models');
 
 const MAX_PICKED = 50;
+/* The Settings menu's Log out, the command Codex's own Log out is here (src/host/codex-commands.js), and its Sign in
+   with ChatGPT, which shows the sidebar's Codex page, where the sign-in is. */
+const LOG_OUT = `${brand.prefix}.logOutOfCodex`;
+const SIGN_IN = `${brand.prefix}.sidebar.focus`;
 /* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
    larger one goes as a file. */
 const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
@@ -54,24 +79,66 @@ function deeplinkOf(id) {
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 /* A server of the engine's mcpServers() as the submenu lists it: its name, whether it is on, and how it signs in, in the
-   words of Codex's own MCP status. */
+   words of Codex's own MCP status, which says a server whose sign-in it does not know supports none. */
 function serverForPage(s) {
   if (!s || !str(s.name)) return null;
   const on = s.enabled !== false && s.disabled !== true;
   const auth = str(s.authStatus || s.auth, 40);
   const how = auth === 'oAuth' || auth === 'oauth' ? 'Authenticated (OAuth)' : auth === 'bearerToken' || auth === 'token' ? 'Authenticated (API key)'
-    : auth === 'notLoggedIn' || auth === 'loggedOut' ? 'Not authenticated' : auth === 'unsupported' ? 'Auth unsupported' : '';
+    : auth === 'notLoggedIn' || auth === 'loggedOut' ? 'Not authenticated' : auth === 'unsupported' || auth === 'unknown' || !auth ? 'Auth unsupported' : '';
   return { name: str(s.name), state: on ? 'Enabled' : 'Disabled', how };
 }
 
 /* The longest effort name sent to the page; Codex's are a word. */
 const MAX_EFFORT = 40;
 
+/* How Codex is signed in, for the header's Settings menu, as the page's 'cxChromeAuth': from the engine's authState()
+   ({ authMethod, openAIAuth, requiresAuth, email, planType, workspace, userId }), or null before it answers; every
+   field checked. */
+const AUTH_KINDS = Object.freeze({ apikey: 'apiKey', apiKey: 'apiKey', chatgpt: 'chatgpt', personalAccessToken: 'personalAccessToken', amazonBedrock: 'amazonBedrock', gcp: 'gcp' });
+function authForPage(state) {
+  const s = state && typeof state === 'object' ? state : null;
+  const or = (v, n = 200) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+  const kind = s && Object.prototype.hasOwnProperty.call(AUTH_KINDS, s.authMethod) ? AUTH_KINDS[s.authMethod] : '';
+  return { type: 'cxChromeAuth', read: !!s, kind, openAIAuth: !!(s && s.openAIAuth), required: !!s && s.requiresAuth !== false,
+    email: s ? or(s.email) : null, userId: s ? or(s.userId) : null, plan: s ? or(s.planType, 40) : null, workspace: s ? or(s.workspace) : null };
+}
+
+/* The turns of `events` (a conversation's, replayed or live) that ended with an auto-review or with memory citations
+   (turnEnd's `autoReviewStats` and `memoryCitations`), for a reply's … menu: [{ turnId, autoReview?, memoryCitations? }].
+   The turn's skills, which turnEnd also gives, are left out: Codex's page draws no Skills row there. */
+const MAX_TURN_EXTRAS = 2000;
+function turnExtrasOf(events) {
+  const out = [];
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (!ev || ev.type !== 'turnEnd' || typeof ev.turnId !== 'string' || !ev.turnId) continue;
+    const review = ev.autoReviewStats && typeof ev.autoReviewStats === 'object' ? ev.autoReviewStats : null;
+    const cites = Array.isArray(ev.memoryCitations) && ev.memoryCitations.length ? ev.memoryCitations : null;
+    if (!review && !cites) continue;
+    out.push({ turnId: ev.turnId, ...(review ? { autoReview: review } : {}), ...(cites ? { memoryCitations: cites } : {}) });
+  }
+  return out.slice(-MAX_TURN_EXTRAS);
+}
+/* The turns of each conversation those of its pages heard live, by conversation id, so that another page of it, opened
+   later, has them too; the conversation's own record holds only what came before it opened. */
+const heardExtras = new Map();
+const MAX_HEARD = 50;
+function noteHeard(id, turns) {
+  if (!id || !turns.length) return;
+  const had = heardExtras.get(id) || [];
+  heardExtras.delete(id);
+  heardExtras.set(id, [...had.filter((t) => !turns.some((x) => x.turnId === t.turnId)), ...turns].slice(-MAX_TURN_EXTRAS));
+  while (heardExtras.size > MAX_HEARD) heardExtras.delete(heardExtras.keys().next().value);
+}
+
 /*
- * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log }. Returns { onMessage(msg), ready(),
- * dispose() }: onMessage is true for a message of this part's, ready() is called once the page has loaded.
+ * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log, memo (the extension's global state,
+ * which keeps Recent models), tiers() (the speeds the account has for the conversation's model, [{ id, name }], and
+ * which is in use: { tiers, selected }), git (src/host/git-info.js, made here when not given) }. Returns
+ * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
+ * page has loaded.
  */
-function createCodexChrome({ conversation, engine, post, vscode, log = () => {} } = {}) {
+function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
   let disposed = false;
   const say = (msg) => { if (disposed) return; try { post(msg); } catch (_) { /* the page has gone */ } };
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -83,7 +150,69 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     try {
       await vscode.env.clipboard.writeText(link);
       say({ type: 'cxChromeCopied', what: 'deeplink' });
-    } catch (err) { log(`copy deeplink: ${messageOf(err)}`); }
+    } catch (err) { log(`copy deeplink: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what: 'deeplink', ok: false }); }
+  }
+  /* The header's Copy as Markdown and the Settings menu's user ID, and Copy working directory: written here, so that
+     the page can say whether they were, as Codex's page does. */
+  const COPIES = Object.freeze(['markdown', 'userId']);
+  async function copyText(what, text, max = 2000000) {
+    if (!COPIES.includes(what) || typeof text !== 'string' || !text) return;
+    try {
+      await vscode.env.clipboard.writeText(text.slice(0, max));
+      say({ type: 'cxChromeCopied', what, ok: true });
+    } catch (err) { log(`copy ${what}: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what, ok: false }); }
+  }
+  async function copyCwd() {
+    const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
+    if (!cwd) return;
+    try {
+      await vscode.env.clipboard.writeText(cwd);
+      say({ type: 'cxChromeCopied', what: 'cwd', ok: true });
+    } catch (err) { log(`copy working directory: ${messageOf(err)}`); say({ type: 'cxChromeCopied', what: 'cwd', ok: false }); }
+  }
+
+  /* How Codex is signed in, sent once the page has loaded and again each time the engine says the account changed. */
+  let authSent = '';
+  let offAuth = null;
+  let authSeq = 0;
+  async function sendAuth() {
+    const e = codex();
+    if (disposed || !e || typeof e.authState !== 'function') return;
+    const n = ++authSeq;
+    let state = null;
+    try { state = await e.authState({ sessionId: String((conversation && conversation.id) || '') }); } catch (err) { log(`Codex's sign-in: ${messageOf(err)}`); return; }
+    if (n !== authSeq || disposed) return;
+    const msg = authForPage(state);
+    const json = JSON.stringify(msg);
+    if (json === authSent) return;
+    authSent = json;
+    say(msg);
+  }
+  function followAuth() {
+    const e = codex();
+    if (offAuth || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
+    try { offAuth = e.onDidChangeAccountInfo(() => sendAuth()); } catch (_) { offAuth = null; }
+  }
+  /* The channel the conversation runs on, for Log out to sign out of. */
+  const channelOf = () => {
+    try { const o = (conversation && typeof conversation.options === 'function' ? conversation.options() || [] : []).find((x) => x && x.id === 'channel'); return o && typeof o.value === 'string' ? o.value : ''; } catch (_) { return ''; }
+  };
+  const run = (command, ...args) => Promise.resolve(vscode.commands.executeCommand(command, ...args)).catch((err) => log(`${command}: ${messageOf(err)}`));
+
+  /* Each turn's auto-review and memory citations (turnExtrasOf): those the conversation's record holds and those its
+     pages heard since, once the page has loaded, and each new one as its turn ends (heard by followEffort's listener). */
+  function sendTurnExtras() {
+    const id = String((conversation && conversation.id) || '');
+    const saved = conversation && conversation.saved && Array.isArray(conversation.saved.events) ? conversation.saved.events : [];
+    const known = turnExtrasOf(saved);
+    for (const t of heardExtras.get(id) || []) if (!known.some((x) => x.turnId === t.turnId)) known.push(t);
+    if (known.length) say({ type: 'cxChromeTurnExtras', turns: known.slice(-MAX_TURN_EXTRAS) });
+  }
+  function heardTurn(ev) {
+    const turns = turnExtrasOf([ev]);
+    if (!turns.length) return;
+    noteHeard(String((conversation && conversation.id) || ''), turns);
+    say({ type: 'cxChromeTurnExtras', turns });
   }
 
   async function pick() {
@@ -111,17 +240,61 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     if (paths.length || images.length) say({ type: 'cxChromePicked', paths, images });
   }
 
+  /* The servers as the home page's MCP list has them (homeServers, read when it is first needed: that file loads this
+     one). */
   async function mcp(seq) {
     const e = codex();
     if (!e || typeof e.mcpServers !== 'function') { say({ type: 'cxChromeMcp', seq, servers: [], error: 'Codex has not started in this window' }); return; }
     try {
       const sessionId = String((conversation && conversation.id) || '');
       const r = await e.mcpServers({ sessionId, cwd: (conversation && conversation.cwd) || '' });
-      const servers = (r && Array.isArray(r.servers) ? r.servers : []).map(serverForPage).filter(Boolean).slice(0, MAX_SERVERS);
+      const servers = require('./codex-cmds').homeServers(r && r.servers).slice(0, MAX_SERVERS);
       say({ type: 'cxChromeMcp', seq, servers });
     } catch (err) {
       say({ type: 'cxChromeMcp', seq, servers: [], error: messageOf(err).slice(0, 400) });
     }
+  }
+
+  /* A click on the meter: Codex is asked to compact, and the page hears whether it started or why it did not. The
+     engine says a request Codex refused with a failed compaction, which it also draws in the log; one at a time. */
+  let compacting = false;
+  async function compact(seq) {
+    if (compacting) return;
+    if (!conversation || typeof conversation.compact !== 'function') { say({ type: 'cxChromeCompacted', seq, outcome: 'failed', reason: 'This conversation cannot be compacted' }); return; }
+    compacting = true;
+    let failed = null;
+    let off = null;
+    try {
+      if (typeof conversation.on === 'function') {
+        const o = conversation.on((ev) => { if (ev && ev.type === 'compaction' && ev.status === 'failed') failed = String(ev.error || ''); });
+        off = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
+      }
+      await conversation.compact();
+    } catch (err) { failed = messageOf(err); } finally {
+      compacting = false;
+      if (off) { try { off(); } catch (_) { /* gone */ } }
+    }
+    say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
+  }
+
+  /* Work locally: whether the folder is in a git repository, and the branch checked out there. */
+  const gitInfo = git || createGitInfo();
+  async function sendWhere() {
+    const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
+    let inRepo = false;
+    let branch = '';
+    try { inRepo = !!cwd && inRepository(cwd); } catch (_) { inRepo = false; }
+    if (inRepo) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
+    say({ type: 'cxChromeWhere', git: inRepo, branch });
+  }
+
+  /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
+  const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
+  const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
+  async function sendRecent(seq) {
+    let rows = [];
+    try { const t = speedsOf(); rows = await recent.rows(t && Array.isArray(t.tiers) ? t.tiers : null); } catch (err) { log(`recent models: ${messageOf(err)}`); }
+    say({ type: 'cxChromeRecent', seq, rows });
   }
 
   /* The effort as last sent, null before the page has had one; reads that overlap keep the last one asked for. */
@@ -144,10 +317,15 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
     if (listed) return;
     try { await conversation.setOption('effort', value); } catch (err) { say({ type: 'note', text: `Codex did not change the effort: ${messageOf(err)}` }); }
   }
+  /* The one listener on the conversation: the events that change its effort, and a turn's end for its extras. */
   function followEffort() {
     if (offConv || !conversation || typeof conversation.on !== 'function') return;
     try {
-      const o = conversation.on((ev) => { if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort(); });
+      const o = conversation.on((ev) => {
+        if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) sendEffort();
+        else if (ev && ev.type === 'turnEnd') heardTurn(ev);
+        if (ev && ev.type === 'turnStart') recent.record();
+      });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
   }
@@ -178,10 +356,16 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
       followEffort();
       sendEffort();
       sendDefault();
+      sendWhere();
+      authSent = '';
+      followAuth();
+      sendAuth();
+      sendTurnExtras();
     },
     dispose() {
       disposed = true;
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
+      if (offAuth) { try { offAuth.dispose(); } catch (_) { /* gone */ } offAuth = null; }
     },
     onMessage(msg) {
       if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('cxChrome')) return false;
@@ -191,9 +375,15 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {} 
       } else if (msg.type === 'cxChromePick') pick();
       else if (msg.type === 'cxChromeMcp') mcp(Number(msg.seq) || 0);
       else if (msg.type === 'cxChromeEffortPick') pickEffort(String(msg.value || ''));
+      else if (msg.type === 'cxChromeCompact') compact(Number(msg.seq) || 0);
+      else if (msg.type === 'cxChromeRecent') sendRecent(Number(msg.seq) || 0);
+      else if (msg.type === 'cxChromeCopy') copyText(String(msg.what || ''), msg.text);
+      else if (msg.type === 'cxChromeCopyCwd') copyCwd();
+      else if (msg.type === 'cxChromeLogOut') { const ch = channelOf(); run(LOG_OUT, ...(ch ? [{ channel: ch }] : [])); }
+      else if (msg.type === 'cxChromeSignIn') run(SIGN_IN);
       return true;
     },
   };
 }
 
-module.exports = { createCodexChrome, deeplinkOf, serverForPage };
+module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf };

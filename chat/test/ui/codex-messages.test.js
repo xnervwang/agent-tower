@@ -528,7 +528,7 @@ test('a Codex message\'s time is a line above it at the right, in the editor\'s 
   entry.box.append(clip);
   entry.el.append(entry.box, el('div', 'user-actions'));
   cm.userEntry(entry);
-  assert.deepEqual(entry.el.children.map((c) => c.className), ['meta', 'user-box', 'user-actions'], 'out of the box, above it');
+  assert.deepEqual(entry.el.children.map((c) => c.className), ['meta', 'cx-role-heading', 'user-box', 'user-actions'], 'out of the box, above it, then the heading a screen reader reads');
   assert.equal(entry.box.querySelector('.cx-head'), null, 'your own message has no line at its top');
   assert.match(PAGE, /paintSentGoal\(entry, item\);\n\s*if \(CM\) CM\.userEntry\(entry\);\n\s*if \(!resetting\) paintFold\(entry\);/);
 });
@@ -784,6 +784,38 @@ test('a Codex link to another conversation is underlined only on hover, with the
   assert.deepEqual([conv.getAttribute('title'), conv.dataset.tip], [null, 'Import bank statements · Codex · 2 hours ago']);
 });
 
+test('each message has the heading only a screen reader reads before it, as Codex\'s panel: You said: and ChatGPT said:, which takes the focus', () => {
+  assert.deepEqual(M.ROLE_WORDS, { user: 'You said:', assistant: 'ChatGPT said:' });
+  const cm = M.create({ el, icon });
+  const entry = { el: el('div', 'msg user'), item: { kind: 'user', text: 'x' } };
+  entry.box = el('div', 'user-box');
+  entry.meta = el('div', 'meta');
+  entry.el.append(entry.meta, entry.box);
+  cm.userEntry(entry);
+  cm.userEntry(entry);
+  const mine = entry.el.children[1];
+  assert.deepEqual([entry.el.children.length, mine.tagName, mine.textContent, mine.getAttribute('data-conversation-role'), mine.getAttribute('tabindex')],
+    [3, 'H4', 'You said:', 'user', null], 'once, before the message, after its time');
+  const reply = el('div', 'msg reply tl');
+  const meta = el('div', 'meta');
+  const body = el('div', 'md');
+  reply.append(meta, body);
+  cm.fileLinks(body);
+  cm.fileLinks(body);
+  const said = reply.children[1];
+  assert.deepEqual([reply.children.length, said.tagName, said.textContent, said.getAttribute('data-conversation-role'), said.getAttribute('tabindex'), said.className],
+    [3, 'H4', 'ChatGPT said:', 'assistant', '-1', 'cx-role-heading'], 'a reply\'s, before its words, focusable by the page alone');
+  const plan = el('div', 'plan-card');
+  const planBody = el('div', 'md');
+  plan.append(planBody);
+  cm.fileLinks(planBody);
+  assert.equal(plan.children.length, 1, 'Markdown that is not a reply has none');
+  const withHeading = { querySelector: (sel) => (sel === '[data-conversation-role="assistant"]' ? said : null) };
+  const without = { querySelector: () => null };
+  assert.equal(M.latestReplyHeading([withHeading, without]), said, 'the latest reply that has one');
+  assert.equal(M.latestReplyHeading([]), null);
+  assert.match(CSS, /\.cx-role-heading \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);[^}]*user-select: none;/, 'out of sight and out of a selection');
+});
 
 test('on Codex\'s page a path in a reply\'s words and a name taken for an address stay text, as Codex\'s page leaves them', () => {
   const fn = PAGE.slice(PAGE.indexOf('  function linkFiles(target) {'), PAGE.indexOf('  /* The file of a read, edit or write row;'));

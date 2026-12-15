@@ -84,7 +84,8 @@ const COPIED = Object.freeze([
   'chat/src/host/agent-map.js',
   'chat/src/host/plan-asks.js',
   'chat/src/host/detached.js',
-  /* The latest reply file beside each plan, which the host writes too (host-replies.js); it reads messages with
+  /* The latest reply file beside each plan, which the host writes too (host-replies.js), and the Codex engine for a
+     conversation no window has open (src/engines/codex/reply-unopened.js); it reads messages with
      chat/src/ui/view-model.js, listed above. */
   'chat/src/host/reply-file.js',
   /* Agent Tower's side of the work plan in Claude Code, whose injections.js (the work plan's share of a conversation's

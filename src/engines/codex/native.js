@@ -81,7 +81,7 @@ const OWN_ANSWER_WORDS = 'No, and tell Codex what to do differently';
    options, isOther }]): { questions (those with an id), schema, message (the questions, a line each), own (a Map of a
    question's id to its own-answer box) }. A question's options, each with its description, as Codex's panel lists them;
    with isOther (Codex sets it by default) a box for an answer of the user's own as well, as that panel draws one under
-   the options. */
+   the options. No question is required: Codex's panel lets each one be skipped and sends the answers of the others. */
 function userInputFormOf(list) {
   const questions = (Array.isArray(list) ? list : []).filter((q) => q && q.id);
   const properties = {};
@@ -100,7 +100,7 @@ function userInputFormOf(list) {
     properties[box] = { type: 'string', title: properties[q.id].title, description: OWN_ANSWER_WORDS };
     own.set(q.id, box);
   }
-  const schema = { type: 'object', properties, required: questions.map((q) => String(q.id)) };
+  const schema = { type: 'object', properties };
   const message = questions.map((q) => q.question).filter(Boolean).join('\n');
   return { questions, schema, message, own };
 }
@@ -182,6 +182,26 @@ function hookRunOf(run) {
 }
 /* The most hook runs a turn keeps for its end. */
 const HOOK_RUNS_KEPT = 200;
+/* The most reviews, memory citations and skills a turn keeps for its end. */
+const FIGURES_KEPT = 200;
+
+/* The command a review's row in Codex's panel's Auto-review stats names: a command or a program's call as it is, the
+   address of a network access; null for another action, which those stats leave out. */
+function statsCommandOf(action) {
+  const a = action && typeof action === 'object' ? action : {};
+  if (a.type === 'command') return typeof a.command === 'string' ? a.command : null;
+  if (a.type === 'execve') return [a.program, ...(Array.isArray(a.argv) ? a.argv : [])].filter((x) => x != null).join(' ');
+  if (a.type === 'networkAccess') return typeof a.target === 'string' && a.target ? a.target : null;
+  return null;
+}
+/* A skill's folder and name from a path Codex reads or a message names: the folder of its SKILL.md. */
+function skillOf(p) {
+  const where = String(p || '').replace(/[\\/]+$/, '');
+  if (!where) return null;
+  const root = /[\\/]SKILL\.md$/.test(where) ? where.replace(/[\\/]SKILL\.md$/, '') : where;
+  const name = root.split(/[\\/]/).pop();
+  return root && name ? { name, path: root } : null;
+}
 
 /*
  * Turn-level notifications that show nothing: deltas and progress, and what other parts of the engine already handle
@@ -202,6 +222,13 @@ const QUIET_NOTICES = new Set([
  * [{ id, eventName, source, status, statusMessage, entries: [{ kind, text }], durationMs }], Codex's own names for the
  * event, source, status and output kinds (status 'completed', 'blocked', 'failed' or 'stopped'; kind 'warning', 'stop',
  * 'feedback', 'context' or 'error'), statusMessage null when the hook gives none.
+ *
+ * noteItem(item, turnId) hears each item a turn completed, and figures(turnId) gives, for its end, what Codex's panel
+ * lists beside the reply: `autoReviewStats`, the turn's reviewed commands as that panel counts them ({ acceptedCount,
+ * rejectedCount, totalDurationMs, commands: [{ command, decision: 'accepted' | 'rejected', durationMs, rationale }] },
+ * each review with its start and end and a command it can name); `memoryCitations`, the memories its replies cited
+ * ([{ path, lineStart, lineEnd, note }]); `skills`, the skills it used, picked in a message or read by a command
+ * ([{ name, path }], by folder). Each is left out when the turn has none.
  */
 function createTracker() {
   let review = null;
@@ -210,6 +237,66 @@ function createTracker() {
   const diffs = new Map();
   /* Turn id -> its finished hook runs, by run id and start, in the order they finished. */
   const hookRunsByTurn = new Map();
+  /* Turn id -> { reviews (by review id), citations (by place), skills (by folder) }. */
+  const figuresByTurn = new Map();
+  const figuresOf = (turnId) => {
+    const key = String(turnId || '');
+    if (!figuresByTurn.has(key)) figuresByTurn.set(key, { reviews: new Map(), citations: new Map(), skills: new Map() });
+    return figuresByTurn.get(key);
+  };
+  const keepIn = (map, key, value) => { if (map.has(key) || map.size < FIGURES_KEPT) map.set(key, value); };
+  function noteReview(turnId, p) {
+    if (!p || !p.reviewId) return;
+    const r = p.review && typeof p.review === 'object' ? p.review : {};
+    keepIn(figuresOf(turnId).reviews, String(p.reviewId), { status: String(r.status || ''), rationale: typeof r.rationale === 'string' ? r.rationale : null,
+      startedAtMs: Number.isFinite(Number(p.startedAtMs)) && p.startedAtMs !== null ? Number(p.startedAtMs) : null,
+      completedAtMs: Number.isFinite(Number(p.completedAtMs)) && p.completedAtMs !== null ? Number(p.completedAtMs) : null, command: statsCommandOf(p.action) });
+  }
+  function noteItem(it, turnId) {
+    if (!it || typeof it !== 'object') return;
+    const f = figuresOf(turnId);
+    if (it.type === 'agentMessage' && it.memoryCitation && Array.isArray(it.memoryCitation.entries)) {
+      for (const e of it.memoryCitation.entries) {
+        if (!e || typeof e.path !== 'string' || !e.path) continue;
+        const c = { path: e.path, lineStart: Number(e.lineStart) || 0, lineEnd: Number(e.lineEnd) || 0, note: String(e.note == null ? '' : e.note) };
+        keepIn(f.citations, `${c.path}:${c.lineStart}-${c.lineEnd}:${c.note}`, c);
+      }
+    } else if (it.type === 'userMessage') {
+      for (const c of Array.isArray(it.content) ? it.content : []) {
+        const sk = c && c.type === 'skill' ? skillOf(c.path) : null;
+        if (sk) keepIn(f.skills, sk.path, sk);
+      }
+    } else if (it.type === 'commandExecution') {
+      for (const a of Array.isArray(it.commandActions) ? it.commandActions : []) {
+        const sk = a && a.type === 'read' && /(^|[\\/])SKILL\.md$/.test(String(a.path || '')) ? skillOf(a.path) : null;
+        if (sk) keepIn(f.skills, sk.path, sk);
+      }
+    }
+  }
+  /* What turn `turnId` gives its end beside the reply, which is then forgotten. */
+  function figures(turnId) {
+    const key = String(turnId || '');
+    const f = figuresByTurn.get(key);
+    figuresByTurn.delete(key);
+    if (!f) return {};
+    const out = {};
+    const commands = [];
+    let accepted = 0;
+    let rejected = 0;
+    let total = 0;
+    for (const r of f.reviews.values()) {
+      if (r.command == null || r.startedAtMs == null || r.completedAtMs == null) continue;
+      if (r.status !== 'approved' && r.status !== 'denied') continue;
+      const durationMs = Math.max(0, r.completedAtMs - r.startedAtMs);
+      if (r.status === 'approved') accepted++; else rejected++;
+      total += durationMs;
+      commands.push({ command: r.command, decision: r.status === 'approved' ? 'accepted' : 'rejected', durationMs, rationale: r.rationale });
+    }
+    if (commands.length) out.autoReviewStats = { acceptedCount: accepted, rejectedCount: rejected, totalDurationMs: total, commands };
+    if (f.citations.size) out.memoryCitations = [...f.citations.values()];
+    if (f.skills.size) out.skills = [...f.skills.values()].sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0));
+    return out;
+  }
   function noteHookRun(turnId, run) {
     if (!run || typeof run !== 'object') return;
     let runs = hookRunsByTurn.get(turnId);
@@ -320,11 +407,13 @@ function createTracker() {
           detail: detailOf({ eventName: summary.eventName, status: summary.status, source: summary.source, sourcePath: run.sourcePath, durationMs: summary.durationMs,
             statusMessage: summary.statusMessage, entries: summary.entries }) })];
       }
-      /* As Codex's panel words a review: how it went, then the action, what the outcome means and the rationale. */
+      /* As Codex's panel words a review: what the action was, how the review went and why, each apart for the page. */
       case 'item/autoApprovalReview/started':
       case 'item/autoApprovalReview/completed': {
         const r = approvals.reviewOf(method, { ...p, turnId: p.turnId || turnId });
-        return [other(method, r.title, at, { id: r.id, status: r.status, text: clip(r.text), detail: detailOf(r.detail) })];
+        if (method === 'item/autoApprovalReview/completed') noteReview(turnId, p);
+        return [other(method, r.title, at, { id: r.id, status: r.status, text: clip(r.text), detail: detailOf(r.detail), action: r.action, verdict: r.verdict,
+          explain: clip(r.explain), authorization: r.authorization, command: r.command })];
       }
       case 'autoApprovalReview/strictReviewRequired':
         return [other(method, 'Codex reviews every command in this turn before it runs', at, { id: `strictReview:${turnId}`, status: 'done' })];
@@ -368,40 +457,29 @@ function createTracker() {
     }
   }
 
-  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent, hookRuns };
+  return { item, questions, notice, reviewPrompt, rawReasoning: rawReasoningEvent, hookRuns, noteItem, figures };
 }
 
 /*
- * The choices a command approval offers, in Codex's order: those Codex lists, or else the four it takes for every
- * command with each rule it proposes between acceptForSession and decline. Each one's `id` is what respondPermission()
- * takes, `decision` the PermissionDecision it is closest to, and `answer` the decision Codex is sent. A rule (an exec
- * policy amendment, a network rule) is one Codex keeps in its own settings, so later matching commands run without
- * asking. Null for nothing Codex can be answered with.
+ * The choices a command approval offers, as Codex's panel offers them by the kind of request, whatever Codex lists
+ * (availableDecisions, which that panel does not read). A network approval (one with networkApprovalContext): Allow
+ * once, Allow this conversation, Always allow for the first rule Codex proposes that allows a host, Deny. Any other
+ * command: Allow once, Allow similar commands when Codex proposes a rule for the commands that start as this one does
+ * and that start fits on one line, Deny. Then Deny and stop the turn, which this page keeps. Each one's `id` is what
+ * respondPermission() takes, `decision` the PermissionDecision it is closest to, and `answer` the decision Codex is
+ * sent. A rule (an exec policy amendment, a network rule) is one Codex keeps in its own settings, so later matching
+ * commands run without asking. Null for nothing Codex can be answered with.
  */
-/* Codex's panel always offers Deny for a command and sends it as decline, which Codex takes when it does not list it
-   (it lists accept, a rule and cancel for a command it runs in a shell); it goes before cancel. */
-function withDecline(listed) {
-  if (listed.includes('decline')) return listed;
-  const at = listed.indexOf('cancel');
-  return at < 0 ? [...listed, 'decline'] : [...listed.slice(0, at), 'decline', ...listed.slice(at)];
-}
-
 function commandChoicesOf(p) {
   if (!p || typeof p !== 'object') return null;
-  const listed = Array.isArray(p.availableDecisions) && p.availableDecisions.length ? p.availableDecisions : null;
-  const prefix = Array.isArray(p.proposedExecpolicyAmendment) && p.proposedExecpolicyAmendment.length ? p.proposedExecpolicyAmendment.map(String) : null;
-  const rules = Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments.filter((a) => a && a.host && a.action) : [];
-  const decisions = listed ? withDecline(listed) : ['accept', 'acceptForSession', ...(prefix ? [{ acceptWithExecpolicyAmendment: { execpolicy_amendment: prefix } }] : []),
-    ...rules.map((r) => ({ applyNetworkPolicyAmendment: { network_policy_amendment: r } })), 'decline', 'cancel'];
-  /* "Always allow" names its host only when the card offers rules for more than one. */
-  const hosts = new Set(decisions.filter((d) => d && typeof d === 'object' && d.applyNetworkPolicyAmendment)
-    .map((d) => (d.applyNetworkPolicyAmendment.network_policy_amendment || {}).host));
-  const out = [];
-  for (const d of decisions) {
-    const c = choiceOf(d, hosts.size > 1);
-    if (c && !out.some((x) => x.id === c.id)) out.push(c);
+  if (p.networkApprovalContext) {
+    const rules = Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments.filter((a) => a && a.host && a.action) : [];
+    const allow = rules.find((r) => r.action === 'allow');
+    return ['accept', 'acceptForSession', ...(allow ? [{ applyNetworkPolicyAmendment: { network_policy_amendment: allow } }] : []), 'decline', 'cancel'].map((d) => choiceOf(d));
   }
-  return out.length ? out : null;
+  const prefix = Array.isArray(p.proposedExecpolicyAmendment) && p.proposedExecpolicyAmendment.length ? p.proposedExecpolicyAmendment.map(String) : null;
+  const oneLine = prefix && !/[\n\r]/.test(prefix.join(' '));
+  return ['accept', ...(oneLine ? [{ acceptWithExecpolicyAmendment: { execpolicy_amendment: prefix } }] : []), 'decline', 'cancel'].map((d) => choiceOf(d));
 }
 
 /* The command a command approval asks about, as Codex's panel names it: the commands Codex parsed out of the shell's
@@ -467,6 +545,24 @@ function permissionActionsOf(asked) {
   return out;
 }
 
+/* The paths a permissions request asks about, in the order permissionActionsOf() names them: those to view and edit,
+   to view, then to edit. */
+function permissionPathsOf(asked) {
+  const fsAsked = asked && typeof asked === 'object' && asked.fileSystem && typeof asked.fileSystem === 'object' ? asked.fileSystem : null;
+  if (!fsAsked) return [];
+  const read = new Set();
+  const write = new Set();
+  for (const e of Array.isArray(fsAsked.entries) ? fsAsked.entries : []) {
+    const where = e && pathOfEntry(e.path);
+    if (!where) continue;
+    if (e.access === 'read') read.add(where);
+    else if (e.access === 'write') write.add(where);
+  }
+  for (const r of Array.isArray(fsAsked.read) ? fsAsked.read : []) if (r) read.add(String(r));
+  for (const w of Array.isArray(fsAsked.write) ? fsAsked.write : []) if (w) write.add(String(w));
+  return [...[...read].filter((x) => write.has(x)), ...[...read].filter((x) => !write.has(x)), ...[...write].filter((x) => !read.has(x))];
+}
+
 /* A file system entry's path as Codex's panel writes it: the path, the glob, or the special place by its name. */
 function pathOfEntry(p) {
   if (!p || typeof p !== 'object') return '';
@@ -513,7 +609,7 @@ const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
 
 /*
  * How a question request waits, as { blocking, autoResolveMs, timeout, approval }: `blocking` false for one that is
- * answered without the user when nobody does, an input request that is not isBlocking or an elicitation with a
+ * answered without the user when nobody does, an input request that does not say isBlocking or an elicitation with a
  * countdown. Codex's panel answers those itself, and so does the engine (`timeout`: { ms, answer } to send then): an
  * input request with no answers after INPUT_AUTO_MS, unless Codex says it answers sooner (`autoResolveMs`), and an
  * elicitation with a decline when its countdown ends. `approval` ({ tool? }) marks Codex asking to approve an MCP
@@ -524,7 +620,8 @@ function questionWaitOf(method, p) {
   if (method === 'item/tool/requestUserInput') {
     const asks = Array.isArray(params.questions) ? params.questions : [];
     const ms = Number(params.autoResolutionMs);
-    const blocking = typeof params.isBlocking === 'boolean' ? params.isBlocking : !(ms > 0);
+    /* Only an input request that says isBlocking waits for the user, as Codex's panel takes it. */
+    const blocking = params.isBlocking === true;
     return { blocking, ...(!blocking ? { autoResolveMs: ms > 0 ? ms : INPUT_AUTO_MS, timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
       ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
   }
@@ -540,11 +637,11 @@ function questionWaitOf(method, p) {
 /*
  * One answer of a command approval in the words of Codex's own panel: Allow once, Allow this conversation, Allow
  * similar commands for a rule on a command's start and Always allow for a host, and Deny. Codex's panel has no answer
- * that stops the turn; this one keeps it, as Deny and stop the turn. A rule's description says that it outlives the
- * conversation: Codex writes it to its own rules, where that panel's tooltip says "for this conversation".
- * `named` puts a network rule's host in its label, for a card with rules for more than one host.
+ * that stops the turn; this one keeps it, as Deny and stop the turn. A command rule's description says that it
+ * outlives the conversation: Codex writes it to its own rules, where that panel's tooltip says "for this
+ * conversation". Always allow has no description, as on Codex's panel.
  */
-function choiceOf(d, named = false) {
+function choiceOf(d) {
   if (d === 'accept') return { id: 'accept', label: 'Allow once', decision: 'allowOnce', answer: d };
   if (d === 'acceptForSession') return { id: 'acceptForSession', label: 'Allow this conversation', decision: 'allowSession', answer: d };
   if (d === 'decline') return { id: 'decline', label: 'Deny', decision: 'deny', answer: d };
@@ -558,9 +655,7 @@ function choiceOf(d, named = false) {
   if (d && typeof d === 'object' && d.applyNetworkPolicyAmendment) {
     const r = d.applyNetworkPolicyAmendment.network_policy_amendment || {};
     const allow = r.action === 'allow';
-    const words = allow ? 'Always allow' : 'Always deny';
-    return { id: `applyNetworkPolicyAmendment:${r.action}:${r.host}`, label: named ? `${words} ${r.host}` : words,
-      description: `Codex adds this rule for ${r.host} to its own settings`, decision: allow ? 'allowSession' : 'deny', answer: d };
+    return { id: `applyNetworkPolicyAmendment:${r.action}:${r.host}`, label: allow ? 'Always allow' : 'Always deny', decision: allow ? 'allowSession' : 'deny', answer: d };
   }
   return null;
 }
@@ -604,5 +699,5 @@ function modelLabel(name) {
 }
 const REROUTED_WARNING = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
 
-module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionWords,
+module.exports = { modelLabel, create, createTracker, commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, permissionActionsOf, permissionPathsOf, permissionWords,
   questionWaitOf, INPUT_AUTO_MS, questionsOf, textListsQuestions, userInputFormOf, diffFiles, words, rawReasoningOf, other };

@@ -9,33 +9,46 @@
  *
  *   skillList(o)             the skills for `$` in the message box: skills/list for the folder, the ones Codex has on,
  *                            each with where it comes from as Codex's list says it; the same answer skill-list.js reads
- *                            for the list beside the plans
+ *                            for the list beside the plans. With `all` the ones Codex has off too, for the settings
+ *                            page's Skills; setSkillEnabled switches one with skills/config/write
  *   mcpServers(o)            MCP servers: config.toml's mcp_servers with mcpServerStatus/list (toolsAndAuthOnly, as Codex's
  *                            page asks), with the conversation's thread when one is named so that the state is the one
- *                            it runs with; setMcpServerEnabled writes mcp_servers.<name>.enabled with config/value/write
+ *                            it runs with; setMcpServerEnabled writes mcp_servers.<name>.enabled with config/value/write,
+ *                            writeMcpServer adds, changes or removes a server's entry with config/batchWrite as the form
+ *                            of Codex's page does, and loginMcpServer starts a server's OAuth sign-in
+ *                            (mcpServer/oauth/login), whose end comes as mcpServer/oauthLogin/completed;
+ *                            reloadMcpServers is the settings page's Restart extension (config/mcpServer/reload)
  *   hookList(o)              hooks/list for the folder; setHookState writes hooks.state."<key>".enabled and .trusted_hash
  *                            with config/batchWrite, reloading the user's config
- *   pluginList(o)            plugin/list of the local marketplaces for the folder; setPluginEnabled writes
- *                            plugins.<id>.enabled. An installed plugin that loads has the `mention` the message box sends
- *                            for it (the "+" menu's Plugins group)
+ *   pluginList(o)            plugin/list of the local marketplaces for the folder, with the marketplaces as Codex's
+ *                            Marketplace tab lists them and whether Codex's plugins feature is on; setPluginEnabled writes
+ *                            plugins.<id>.enabled; installCodexPlugin and uninstallCodexPlugin are plugin/install and
+ *                            plugin/uninstall, addMarketplace, removeMarketplace and upgradeMarketplace the three
+ *                            marketplace/ requests. An installed plugin that loads has the `mention` the message box sends
+ *                            for it (the "+" menu's Plugins group), and a plugin with an icon of its own its `icon`
  *   personalization(o)       <CODEX_HOME>/AGENTS.md and whether AGENTS.override.md overrides it, and Codex's memories:
  *                            the memories feature (experimentalFeature/list, with no thread as Codex's page lists it) and
  *                            config.toml's memories table, read with Codex's page's defaults; saveInstructions writes
  *                            AGENTS.md, setMemories writes the two
  *                            switches as that page does, resetMemories sends memory/reset
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
- *                            Codex's "Open config.toml" does before it opens the file
+ *                            Codex's "Open config.toml" does before it opens the file, with the configWarning
+ *                            notifications the channel's app-server sent, one for each summary and file, the last
+ *                            WARNINGS_KEPT of them
  *   signOut(o)               account/logout; the account part (account.js) hears account/updated and reads again
  *   serviceTiers(o)          the speeds Codex offers the conversation's model, or o.model's (model/list's serviceTiers, read with the
  *                            hidden models as Codex's page reads them) and the one in use: config.toml's service_tier (the
  *                            profile's when one is in use), "default" being standard speed, else the model's
- *                            defaultServiceTier. Codex's page offers speeds only for a ChatGPT or Amazon Bedrock sign-in.
+ *                            defaultServiceTier. Codex's page offers speeds only for a ChatGPT, personal access token or
+ *                            Amazon Bedrock sign-in, and none that the account's requirements turn off
+ *                            (configRequirements/read's featureRequirements fast_mode and ultrafast_mode).
  *                            setServiceTier writes service_tier with config/batchWrite as that page does ("default" for
  *                            standard) and, since reloading config.toml leaves the tier of a loaded conversation as it
  *                            was, gives it to each conversation open here on that channel with thread/settings/update,
  *                            for its next turns
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
- *   sendFeedback(o)          thread, which sends the report (and with includeLogs Codex's logs) to OpenAI, so a page asks
+ *   sendFeedback(o)          thread and the extension's version as the app_version tag, which sends the report (and with
+ *                            includeLogs Codex's logs) to OpenAI, so a page asks
  *                            the user first; saveFeedback(o) is feedback/save, the same report kept in a ZIP file on this
  *                            machine
  *   onDidChangeCodexSettings(fn)   fn({ what, channel, ... }) when Codex says its skills changed ('skills'), an MCP server
@@ -69,8 +82,22 @@ const MAX_PAGES = 20;
 const MEMORY_DEFAULTS = Object.freeze({ generate: true, use: true, disableOnExternalContext: false });
 const MEMORY_FEATURE = 'memories';
 /* The sign-ins Codex's page offers speeds for, and the value config.toml's service_tier takes for standard speed. */
-const TIER_ACCOUNTS = new Set(['chatgpt', 'amazonBedrock']);
+const TIER_ACCOUNTS = new Set(['chatgpt', 'personalAccessToken', 'amazonBedrock']);
 const STANDARD_TIER = 'default';
+/* The words Codex's page gives the two speeds it knows, whatever Codex's model list calls them. */
+const FAST_WORDS = Object.freeze({ name: 'Fast', description: '1.5x speed, increased usage' });
+const ULTRAFAST_WORDS = Object.freeze({ name: 'Ultrafast', description: 'The fastest available responses for latency-sensitive work' });
+/* The configWarning notifications kept for each channel. */
+const WARNINGS_KEPT = 20;
+/* The marketplaces Codex's Marketplace tab marks as built in, which it does not let the user upgrade or remove, by
+   the name it compares (lower case, each run of anything but a letter or a digit a "-"). */
+const BUILT_IN_MARKETPLACES = new Set(['codex-official', 'openai-bundled', 'openai-curated', 'openai-curated-remote', 'openai-primary-runtime']);
+const marketplaceKey = (name) => String(name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/* The plugins feature of Codex's page, on when experimentalFeature/list does not list it. */
+const PLUGINS_FEATURE = 'plugins';
+
+/* The fields of an MCP server's entry the form of Codex's page writes key by key. */
+const MAP_FIELDS = new Set(['env', 'http_headers', 'env_http_headers']);
 
 const table = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -94,6 +121,54 @@ function sourceOf(skill) {
   return { kind: 'local', label: 'Local file' };
 }
 
+/* A key path part as the MCP form of Codex's page quotes it. */
+const quoted = (k) => `"${String(k).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+const plainTable = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+
+/*
+ * The config/batchWrite edits of the MCP form of Codex's page for server `name`: the whole entry replaced when there was
+ * none before or there is none now (null removes it), else one edit for each field in `changed`, and for env,
+ * http_headers and env_http_headers one for each key of them that changed, unless the server changed between a
+ * command and a URL.
+ */
+function mcpEdits(name, value, previous, changed) {
+  if (previous === null || previous === undefined || value === null || value === undefined) return [{ keyPath: `mcp_servers.${name}`, value: value === undefined ? null : value, mergeStrategy: 'replace' }];
+  const before = plainTable(previous);
+  const after = plainTable(value);
+  const kindChanged = ('command' in before) !== ('command' in after);
+  const fields = Array.isArray(changed) ? changed : [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !same(before[k], after[k]));
+  const edits = [];
+  for (const f of fields) {
+    const at = `mcp_servers.${quoted(name)}.${quoted(f)}`;
+    if (kindChanged || !MAP_FIELDS.has(f)) { edits.push({ keyPath: at, value: after[f] === undefined ? null : after[f], mergeStrategy: 'replace' }); continue; }
+    const was = plainTable(before[f]);
+    const now = plainTable(after[f]);
+    for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+      if (k.length && !same(was[k], now[k])) edits.push({ keyPath: `${at}.${quoted(k)}`, value: now[k] === undefined ? null : now[k], mergeStrategy: 'replace' });
+    }
+  }
+  return edits;
+}
+
+/* The speed kind Codex's page knows a tier as: "fast" (also "priority"), "ultrafast", or null for another. */
+function tierKind(id, name = '') {
+  const n = String(name || '').trim().toLowerCase();
+  if (id === 'priority' || id === 'fast' || n === 'fast') return 'fast';
+  if (id === 'ultrafast' || n === 'ultrafast') return 'ultrafast';
+  return null;
+}
+
+/* Which of the two speeds the account's requirements leave on (configRequirements/read), as Codex's page reads them. */
+function speedsAllowed(answer) {
+  const req = answer && answer.requirements && typeof answer.requirements === 'object' ? answer.requirements : {};
+  const f = req.featureRequirements && typeof req.featureRequirements === 'object' ? req.featureRequirements : {};
+  const fast = f.fast_mode !== false;
+  const ultrafast = answer && answer.supportsIndependentSpeedModes === true ? f.ultrafast_mode !== false : fast && f.ultrafast_mode !== false;
+  return { fast, ultrafast };
+}
+const tierAllowed = (id, allowed) => id === STANDARD_TIER || id === 'flex' || allowed[tierKind(id) || 'fast'] !== false;
+
 const errorsOf = (list, at = 'path') => (Array.isArray(list) ? list : []).filter((e) => e && typeof e.message === 'string')
   .map((e) => ({ path: str(e[at]), message: e.message }));
 
@@ -102,18 +177,19 @@ const errorsOf = (list, at = 'path') => (Array.isArray(list) ? list : []).filter
  * is the one line the list shows (the short description when the skill has one), `longDescription` all of it, and
  * `mention` what the message box sends with the message, { kind: 'skill', name, path }.
  */
-function skillsOf(entry) {
+function skillsOf(entry, { all = false } = {}) {
   const out = [];
   const seen = new Set();
   for (const s of (entry && Array.isArray(entry.skills) ? entry.skills : [])) {
-    if (!s || s.enabled === false || !str(s.name) || !str(s.path)) continue;
+    if (!s || (s.enabled === false && !all) || !str(s.name) || !str(s.path)) continue;
     const key = `${s.name}\0${s.path}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const face = table(s.interface);
     const short = str(s.shortDescription) || str(s.short_description) || str(face.shortDescription);
     out.push({ name: s.name, displayName: str(face.displayName) || s.name, description: short || str(s.description), longDescription: str(s.description),
-      path: s.path, scope: str(s.scope) || 'user', pluginId: str(s.pluginId) || null, source: sourceOf(s), mention: { kind: 'skill', name: s.name, path: s.path } });
+      path: s.path, scope: str(s.scope) || 'user', pluginId: str(s.pluginId) || null, source: sourceOf(s), mention: { kind: 'skill', name: s.name, path: s.path },
+      enabled: s.enabled !== false });
   }
   return out;
 }
@@ -167,15 +243,38 @@ function pluginsOf(marketplaces) {
       const face = table(p.interface);
       const displayName = str(face.displayName) || str(p.name) || p.id;
       const loads = p.installed === true && p.enabled !== false;
+      const iconPath = str(face.composerIcon) || str(face.logo);
+      const iconUrl = str(face.composerIconUrl) || str(face.logoUrl);
       out.push({
         id: p.id, name: str(p.name), displayName, description: str(face.shortDescription) || str(face.longDescription),
         marketplace: str(m.name), marketplacePath: str(m.path) || null, installed: p.installed === true, enabled: p.enabled !== false,
         version: str(p.localVersion) || null, source: str(p.source && p.source.type), ours: p.id === names.PLUGIN_ID,
         mention: loads ? { kind: 'plugin', name: displayName, path: `plugin://${p.id}` } : null,
+        icon: iconPath || iconUrl ? { path: iconPath || null, url: iconUrl || null } : null,
       });
     }
   }
   return out;
+}
+
+/*
+ * The marketplaces of plugin/list's answer as Codex's Marketplace tab lists them: once each by name and file, by
+ * display name, each with its plugins' count, whether config.toml names it (`configured`, which it may remove),
+ * whether config.toml has it from Git (`git`, which it may upgrade), and whether it is one of Codex's own (`builtIn`).
+ */
+function marketplacesOf(list, config) {
+  const conf = table(table(config).marketplaces);
+  const byKey = new Map();
+  for (const m of Array.isArray(list) ? list : []) {
+    if (!m || !str(m.name)) continue;
+    const key = `${m.name}\0${str(m.path)}`;
+    if (byKey.has(key)) continue;
+    const own = conf[m.name] && typeof conf[m.name] === 'object' ? conf[m.name] : null;
+    byKey.set(key, { name: m.name, displayName: str(table(m.interface).displayName) || null, path: str(m.path) || null,
+      pluginCount: Array.isArray(m.plugins) ? m.plugins.length : 0, configured: !!own, git: !!own && str(own.source_type).toLowerCase() === 'git',
+      builtIn: BUILT_IN_MARKETPLACES.has(marketplaceKey(m.name)) });
+  }
+  return [...byKey.values()].sort((a, b) => ((a.displayName || '').trim() || a.name).localeCompare((b.displayName || '').trim() || b.name));
 }
 
 /* config.toml's memories table as Codex's page reads it. */
@@ -210,11 +309,18 @@ function overridden(r) {
   return { filePath: str(r && r.filePath), status: str(r && r.status) };
 }
 
-/* The speeds a model entry of model/list offers: its serviceTiers, or the ids of the older additionalSpeedTiers. */
+/* The speeds a model entry of model/list offers: its serviceTiers, or the ids of the older additionalSpeedTiers, named
+   as Codex's page names them: its own words for the fast and the ultrafast kinds, Codex's for any other. `kind` is
+   the kind ('fast', 'ultrafast' or null), whose icon Codex's page draws. */
 function tiersOf(m) {
   const list = m && Array.isArray(m.serviceTiers) && m.serviceTiers.length ? m.serviceTiers
     : (m && Array.isArray(m.additionalSpeedTiers) ? m.additionalSpeedTiers : []).map((id) => ({ id, name: id, description: '' }));
-  return list.filter((t) => t && str(t.id)).map((t) => ({ id: t.id, name: str(t.name) || t.id, description: str(t.description) }));
+  return list.filter((t) => t && str(t.id)).map((t) => {
+    const kind = tierKind(t.id, str(t.name));
+    if (kind === 'fast') return { id: t.id, name: FAST_WORDS.name, description: FAST_WORDS.description, kind };
+    if (kind === 'ultrafast') return { id: t.id, name: ULTRAFAST_WORDS.name, description: str(t.description) || ULTRAFAST_WORDS.description, kind };
+    return { id: t.id, name: str(t.name) || t.id, description: str(t.description), kind };
+  });
 }
 
 /* config.toml's speed as Codex resolves it: the profile's when one is in use. */
@@ -226,9 +332,14 @@ function savedTierOf(config) {
 }
 
 function create(api) {
+  const ctx = api.ctx || {};
+  /* The extension's version, which Codex's page sends with feedback as its app version. */
+  const version = String(ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })());
   const listeners = new Set();
   /* `${channel}\0${name}` -> the last startup state Codex reported for that MCP server. */
   const startups = new Map();
+  /* channel -> Map of `${summary}\0${path}` -> the configWarning its app-server sent last with them. */
+  const warnings = new Map();
   /* The speed each thread last reported in thread/settings/updated. */
   const threadTiers = new Map();
   const fire = (ev) => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { api.log(`settings listener: ${e.message}`); } } };
@@ -290,7 +401,16 @@ function create(api) {
       const r = await s.request('skills/list', { ...cwdsOf(cwd), ...(o && o.forceReload ? { forceReload: true } : {}) });
       const data = (r && Array.isArray(r.data)) ? r.data : [];
       const entry = data.find((e) => e && e.cwd === cwd) || data[0] || {};
-      return { skills: skillsOf(entry), errors: errorsOf(entry.errors) };
+      return { skills: skillsOf(entry, { all: !!(o && o.all === true) }), errors: errorsOf(entry.errors) };
+    },
+    /* Turns the skill at `path` on or off for the user, as Codex's Skills settings do: { effectiveEnabled }. */
+    async setSkillEnabled(o = {}) {
+      const file = str(o && o.path);
+      if (!file || !path.isAbsolute(file)) throw new Error('setSkillEnabled needs the absolute path of a skill');
+      const { s, channel } = await where(o);
+      const r = await s.request('skills/config/write', { path: file, enabled: o.enabled === true });
+      fire({ what: 'skills', channel });
+      return { effectiveEnabled: !!(r && r.effectiveEnabled) };
     },
 
     async mcpServers(o = {}) {
@@ -313,9 +433,46 @@ function create(api) {
       const c = table(cfg && cfg.config);
       const configured = table(c.mcp_servers || c.mcpServers);
       const byName = new Map(status.filter((x) => x && str(x.name)).map((x) => [x.name, x]));
-      const servers = Object.keys(configured).map((n) => serverOf(n, configured[n], byName.get(n), startups.get(`${channel}\0${n}`)));
-      for (const [n, st] of byName) if (!(n in configured)) servers.push(serverOf(n, null, st, startups.get(`${channel}\0${n}`)));
+      /* Each configured server with its entry as config.toml has it, which the form of Codex's page edits. */
+      const servers = Object.keys(configured).map((n) => ({ ...serverOf(n, configured[n], byName.get(n), startups.get(`${channel}\0${n}`)), config: table(configured[n]) }));
+      for (const [n, st] of byName) if (!(n in configured)) servers.push({ ...serverOf(n, null, st, startups.get(`${channel}\0${n}`)), config: null });
       return { servers };
+    },
+    /*
+     * `value` is the server's config.toml entry as the form leaves it, null to remove the server; `previous` the entry
+     * before (mcpServers()'s `config`), null or missing for a new server; `changedFields` the fields the form changed,
+     * found by comparing the two when missing. Written as Codex's page writes it, with no reload asked.
+     */
+    async writeMcpServer(o = {}) {
+      const name = str(o && o.name);
+      if (!name) throw new Error('writeMcpServer needs the name of an MCP server');
+      if (o.value !== null && (typeof o.value !== 'object' || Array.isArray(o.value))) throw new Error('writeMcpServer needs the server\'s entry, or null to remove it');
+      const edits = mcpEdits(name, o.value, o.previous === undefined ? null : o.previous, Array.isArray(o.changedFields) ? o.changedFields.filter((f) => typeof f === 'string') : null);
+      const { s, channel } = await where(o);
+      if (!edits.length) return { filePath: '', status: 'unchanged' };
+      const r = overridden(await s.request('config/batchWrite', { edits, filePath: str(o.filePath) || null, expectedVersion: null }));
+      fire({ what: 'mcpServers', channel, name });
+      return r;
+    },
+    /* Starts the OAuth sign-in of MCP server `name`: { authorizationUrl, loginId }, the address the user opens in the
+       browser; Codex reports the end as mcpServer/oauthLogin/completed. */
+    /* The settings page's Restart extension: Codex reads its MCP servers' configuration again. */
+    async reloadMcpServers(o = {}) {
+      const { s, channel } = await where(o);
+      await s.request('config/mcpServer/reload', undefined);
+      fire({ what: 'mcpServers', channel });
+      return {};
+    },
+    async loginMcpServer(o = {}) {
+      const name = str(o && o.name);
+      if (!name) throw new Error('loginMcpServer needs the name of an MCP server');
+      const { s } = await where(o);
+      const reg = o && o.clientRegistration && o.clientRegistration !== 'auto' ? o.clientRegistration : null;
+      const r = await s.request('mcpServer/oauth/login', { name, ...(reg ? { clientRegistration: reg } : {}) });
+      const url = str(r && r.authorizationUrl).trim();
+      /* Codex's page refuses an address it cannot open in the browser, as an empty one. */
+      if (!/^https?:\/\//i.test(url)) throw new Error(url ? 'Codex answered the MCP sign-in with an address that is not a web page' : 'Codex answered the MCP sign-in with no address to open');
+      return { authorizationUrl: url, loginId: str(r && r.loginId) || null };
     },
     async setMcpServerEnabled(o = {}) {
       const name = str(o && o.name);
@@ -354,8 +511,11 @@ function create(api) {
 
     async pluginList(o = {}) {
       const { s, cwd } = await where(o);
-      const r = await s.request('plugin/list', { ...cwdsOf(cwd), marketplaceKinds: ['local'] });
-      return { plugins: pluginsOf(r && r.marketplaces), errors: errorsOf(r && r.marketplaceLoadErrors, 'marketplacePath') };
+      const [r, cfg, list] = await Promise.all([s.request('plugin/list', { ...cwdsOf(cwd), marketplaceKinds: ['local'] }),
+        s.request('config/read', { includeLayers: false, ...(cwd ? { cwd } : {}) }).catch(() => null), features(s).catch(() => null)]);
+      const feature = Array.isArray(list) ? list.find((f) => f && f.name === PLUGINS_FEATURE) : null;
+      return { plugins: pluginsOf(r && r.marketplaces), errors: errorsOf(r && r.marketplaceLoadErrors, 'marketplacePath'),
+        featureEnabled: feature ? feature.enabled === true : true, marketplaces: marketplacesOf(r && r.marketplaces, cfg && cfg.config) };
     },
     async setPluginEnabled(o = {}) {
       const id = str(o && o.id);
@@ -364,6 +524,56 @@ function create(api) {
       const r = await batch(s, [{ keyPath: `plugins.${keyPart(id)}.enabled`, value: !!o.enabled, mergeStrategy: 'upsert' }]);
       fire({ what: 'plugins', channel, id });
       return r;
+    },
+    /* plugin/install of plugin `pluginName` from the marketplace at `marketplacePath` (or the remote one named):
+       { appsNeedingAuth, authPolicy }, the apps the plugin needs signed in to. */
+    async installCodexPlugin(o = {}) {
+      const pluginName = str(o && o.pluginName);
+      if (!pluginName) throw new Error('installCodexPlugin needs the name of a plugin');
+      const { s, channel } = await where(o);
+      const params = { pluginName };
+      if (str(o.marketplacePath)) params.marketplacePath = o.marketplacePath;
+      if (str(o.remoteMarketplaceName)) params.remoteMarketplaceName = o.remoteMarketplaceName;
+      if (str(o.installAttemptId)) params.installAttemptId = o.installAttemptId;
+      const r = await s.request('plugin/install', params);
+      fire({ what: 'plugins', channel, id: pluginName });
+      return { appsNeedingAuth: r && Array.isArray(r.appsNeedingAuth) ? r.appsNeedingAuth : [], authPolicy: (r && r.authPolicy) || null };
+    },
+    async uninstallCodexPlugin(o = {}) {
+      const id = str(o && o.id);
+      if (!id) throw new Error('uninstallCodexPlugin needs the id of a plugin');
+      const { s, channel } = await where(o);
+      await s.request('plugin/uninstall', { pluginId: id });
+      fire({ what: 'plugins', channel, id });
+      return {};
+    },
+    /* marketplace/add of `source` (a git address or a local path), at `refName` and with only `sparsePaths` when given. */
+    async addMarketplace(o = {}) {
+      const source = str(o && o.source).trim();
+      if (!source) throw new Error('addMarketplace needs where the marketplace comes from');
+      const { s, channel } = await where(o);
+      const params = { source };
+      if (str(o.refName)) params.refName = o.refName;
+      if (Array.isArray(o.sparsePaths) && o.sparsePaths.length) params.sparsePaths = o.sparsePaths.filter((x) => typeof x === 'string');
+      const r = await s.request('marketplace/add', params);
+      fire({ what: 'plugins', channel });
+      return r || {};
+    },
+    async removeMarketplace(o = {}) {
+      const name = str(o && o.name);
+      if (!name) throw new Error('removeMarketplace needs the name of a marketplace');
+      const { s, channel } = await where(o);
+      const r = await s.request('marketplace/remove', { marketplaceName: name });
+      fire({ what: 'plugins', channel });
+      return r || {};
+    },
+    /* marketplace/upgrade of marketplace `name`, or of every one without it: { selectedMarketplaces, upgradedRoots, errors }. */
+    async upgradeMarketplace(o = {}) {
+      const { s, channel } = await where(o);
+      const r = await s.request('marketplace/upgrade', { marketplaceName: str(o && o.name) || null });
+      fire({ what: 'plugins', channel });
+      return { selectedMarketplaces: r && Array.isArray(r.selectedMarketplaces) ? r.selectedMarketplaces : [], upgradedRoots: r && Array.isArray(r.upgradedRoots) ? r.upgradedRoots : [],
+        errors: r && Array.isArray(r.errors) ? r.errors : [] };
     },
 
     async personalization(o = {}) {
@@ -408,7 +618,7 @@ function create(api) {
     },
 
     async configFile(o = {}) {
-      const { s } = await where(o);
+      const { s, channel } = await where(o);
       const file = path.join(homeOf(s), 'config.toml');
       let exists = fs.existsSync(file);
       let created = false;
@@ -417,7 +627,7 @@ function create(api) {
         try { fs.writeFileSync(file, '', { flag: 'wx' }); created = true; } catch (e) { if (!e || e.code !== 'EEXIST') throw e; }
         exists = true;
       }
-      return { path: file, exists, created };
+      return { path: file, exists, created, warnings: [...(warnings.get(channel) || new Map()).values()] };
     },
 
     /* Signs the channel's Codex out of its account: for a caller holding the user's yes. */
@@ -431,11 +641,15 @@ function create(api) {
     /* { available, model, tiers: [{ id, name, description }], selected, saved, defaultTier, profile }: selected the tier
        in use, null for standard speed. */
     async serviceTiers(o = {}) {
-      const { s, threadId } = await where(o);
+      const { s, threadId, channel } = await where(o);
       const none = { available: false, model: null, tiers: [], selected: null, saved: null, defaultTier: null, profile: null };
       const acct = await s.request('account/read', {}).catch(() => null);
       const type = acct && acct.account ? str(acct.account.type) : '';
-      if (!TIER_ACCOUNTS.has(type)) return none;
+      /* A personal access token is named by account/updated's auth mode, which the account part keeps. */
+      const part = (Array.isArray(api.features) ? api.features : []).find((f) => f && f.engine && typeof f.engine._authModeOf === 'function');
+      const mode = part ? part.engine._authModeOf(channel) : null;
+      if (!TIER_ACCOUNTS.has(type) && mode !== 'personalAccessToken') return none;
+      const allowed = speedsAllowed(await s.request('configRequirements/read', {}).catch(() => null));
       const cfg = await s.request('config/read', { includeLayers: false, cwd: null });
       const config = table(cfg && cfg.config);
       const { profile, saved } = savedTierOf(config);
@@ -446,7 +660,7 @@ function create(api) {
       const m = (want ? list.find((x) => x && (x.model === want || x.id === want)) : null) || (want ? null : list.find((x) => x && x.isDefault)) || null;
       const defaultTier = m ? str(m.defaultServiceTier) || null : null;
       const selected = saved ? (saved === STANDARD_TIER ? null : saved) : defaultTier;
-      return { available: true, model: m ? str(m.model) || str(m.id) : want || null, tiers: tiersOf(m), selected, saved, defaultTier, profile };
+      return { available: true, model: m ? str(m.model) || str(m.id) : want || null, tiers: tiersOf(m).filter((t) => tierAllowed(t.id, allowed)), selected, saved, defaultTier, profile };
     },
     /* `tier` is a tier id, or null for standard speed. */
     async setServiceTier(o = {}) {
@@ -504,7 +718,7 @@ function create(api) {
     const reason = str(o && o.reason).trim();
     if (!reason) throw new Error('feedback needs its details, as Codex\'s dialog does');
     const threadId = str(o && o.sessionId);
-    return { classification, reason, threadId: threadId || null, includeLogs: o.includeLogs === true };
+    return { classification, reason, threadId: threadId || null, includeLogs: o.includeLogs === true, tags: { app_version: version } };
   }
 
   return {
@@ -519,14 +733,28 @@ function create(api) {
         while (threadTiers.size > 500) threadTiers.delete(threadTiers.keys().next().value);
         if (was !== undefined && was !== tier) fire({ what: 'serviceTier', channel: channel || '', threadId: p.threadId, tier: tier === STANDARD_TIER ? null : tier });
       }
+      else if (method === 'configWarning' && p && str(p.summary)) {
+        const ch = channel || '';
+        if (!warnings.has(ch)) warnings.set(ch, new Map());
+        const kept = warnings.get(ch);
+        const key = `${p.summary}\0${str(p.path)}`;
+        kept.delete(key);
+        const r = p.range && typeof p.range === 'object' ? p.range : null;
+        kept.set(key, { summary: p.summary, details: str(p.details) || null, path: str(p.path) || null, range: r });
+        while (kept.size > WARNINGS_KEPT) kept.delete(kept.keys().next().value);
+      }
+      else if (method === 'mcpServer/oauthLogin/completed' && p && str(p.name)) {
+        fire({ what: 'mcpServers', channel: channel || '', name: p.name, login: { success: p.success === true, error: str(p.error) || null, loginId: str(p.loginId) || null } });
+      }
       else if (method === 'mcpServer/startupStatus/updated' && p && str(p.name)) {
         const startup = { status: str(p.status), error: str(p.error) || null, threadId: str(p.threadId) || null };
         startups.set(`${channel || ''}\0${p.name}`, startup);
         fire({ what: 'mcpServers', channel: channel || '', name: p.name, ...startup });
       }
     },
-    dispose() { listeners.clear(); startups.clear(); threadTiers.clear(); },
+    dispose() { listeners.clear(); startups.clear(); threadTiers.clear(); warnings.clear(); },
   };
 }
 
-module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, memoryConfigOf, tiersOf, savedTierOf, STANDARD_TIER };
+module.exports = { create, FEEDBACK_KINDS, skillsOf, sourceOf, pluginWords, serverOf, hookOf, pluginsOf, marketplacesOf, memoryConfigOf, tiersOf, savedTierOf, mcpEdits, tierKind,
+  speedsAllowed, STANDARD_TIER };

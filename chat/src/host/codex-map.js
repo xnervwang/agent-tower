@@ -10,8 +10,9 @@
  *
  *   detached   the conversation's detached(): the commands that left Codex and its `codex exec`s, which carry the
  *              conversation's CODEX_THREAD_ID
- *   stop       a command Codex still runs after its turn goes to stopBackground(id); a detached command or a
- *              `codex exec` to stopDetached({ pid, startedAt }), which checks the process is still the one found
+ *   stop       a command Codex still runs after its turn goes to stopBackground(id); a detached command, a
+ *              `codex exec` or a `claude -p` worker to stopDetached({ pid, startedAt }), which checks the process is still
+ *              the one found; a `claude --bg` session to stopDetached({ pid, job }), which runs `claude stop <job>`
  *   mapExtras  the goal (goal(), and its Pause, Resume and Clear), the wake-up (the engine's wakeups(id) and
  *              removeWakeup(id)), its subagents (subagents(), every one Codex has not archived, with its nickname and
  *              dot), and their changes: onGoal, onDidChangeWakeups, onDidChangeSubagents, and onDidChangeLeftRunning,
@@ -40,9 +41,20 @@ function codexMap({ conversation: conv, engine = null, unread = null } = {}) {
   const stopsCommands = has(conv, 'stopBackground');
   const stopsProcesses = has(conv, 'stopDetached');
 
+  /* A `claude -p` worker the conversation started (kind claudeWorker) goes to stopDetached({ pid, startedAt }), which
+     checks the process is still the one found; a busy `claude --bg` session (kind claudeBg) to stopDetached({ pid, job }),
+     which runs `claude stop <job>`; a session without its job cannot be told apart and is not stopped. */
+  async function stopClaude(e) {
+    if (!stopsProcesses || (e.kind === 'claudeBg' && !e.job)) return { ok: false, said: NO_STOP };
+    const r = e.kind === 'claudeBg' ? await conv.stopDetached({ pid: Number(e.pid) || 0, job: String(e.job) })
+      : await conv.stopDetached({ pid: Number(e.pid) || 0, startedAt: Number(e.startMs) || 0 });
+    return { ok: !!(r && r.ok === true), said: String((r && r.said) || '') };
+  }
+
   async function stop(entry) {
     const e = entry && typeof entry === 'object' ? entry : {};
     let r = null;
+    if (e.kind === 'claudeWorker' || e.kind === 'claudeBg') return stopClaude(e);
     if (e.kind === 'command' && stopsCommands) r = await conv.stopBackground(String(e.id || ''));
     else if ((e.kind === 'detached' || e.kind === 'codexExec') && stopsProcesses) r = await conv.stopDetached({ pid: Number(e.pid) || 0, startedAt: Number(e.startMs) || 0 });
     else return { ok: false, said: NO_STOP };

@@ -67,7 +67,7 @@ test('the header as Codex\'s: a back button of its own, the title in 12px, names
 test('a read-only sub-agent\'s page has no message box, no line saying why, and takes no text for the box', () => {
   assert.deepEqual(CH.NO_BOX_TAKES, ['draftMessage', 'prefill', 'compose', 'focus']);
   assert.match(OWN, /if \(m\.type === 'readOnly'\) \{\n\s+noBox = m\.child === true;\n\s+document\.body\.classList\.toggle\('cx-child-ro', noBox\);/);
-  assert.match(OWN, /handles: \(type\) => \/\^cxChrome\[A-Z\]\/\.test\(String\(type \|\| ''\)\) \|\| \(noBox && NO_BOX_TAKES\.includes\(type\)\),/);
+  assert.match(OWN, /handles: \(type\) => \/\^cxChrome\[A-Z\]\/\.test\(String\(type \|\| ''\)\) \|\| type === 'find' \|\| \(noBox && NO_BOX_TAKES\.includes\(type\)\),/);
   assert.match(OWN, /if \(m\.type === 'draftMessage'\) \{ api\.postMessage\(\{ type: 'messageDrafted', id: m\.id, ok: false, noBox: true \}\); return; \}/);
   assert.match(OWN, /if \(m\.type === 'prefill'\) \{ api\.postMessage\(\{ type: 'prefilled', id: m\.id, ok: false, noBox: true \}\); return; \}/);
   for (const sel of ['#heldBar', '#composer', '.cx-where', '.cx-upgrade-wrap', '#queued', '#implementAsk']) {

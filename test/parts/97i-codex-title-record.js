@@ -9,8 +9,8 @@
  * (chat/src/host/engine-source.js): a new conversation's record goes from the placeholder to its first message and to
  * the name Codex makes up from it, as Codex's own; a later change is the user's; a record just written by a rename here
  * is left alone. Whether Codex named it within ten minutes of its start goes by the time Codex named it (the row's
- * namedAt), and by the time of the list read only for a row without one. A conversation with no record gets one as
- * Codex's own list records it: Codex's while Codex has not named it or named it that early, else the user's.
+ * namedAt); a name without that time is the user's, however young the conversation. A conversation with no record gets
+ * one as Codex's own list records it: Codex's while Codex has not named it or named it that early, else the user's.
  * Sub-agents and Claude Code's conversations get none.
  */
 const fs = require('fs');
@@ -23,6 +23,7 @@ const CHILD = '01a20000-0000-7000-8000-0000000f0004';
 const LATE = '01a20000-0000-7000-8000-0000000f0005';
 const UNNAMED = '01a20000-0000-7000-8000-0000000f0006';
 const NOTIME = '01a20000-0000-7000-8000-0000000f0007';
+const YOUNG = '01a20000-0000-7000-8000-0000000f0009';
 const SLOW = '01a20000-0000-7000-8000-0000000f0008';
 const CC = 'c1a0d000-1111-4222-8333-4444555500f1';
 
@@ -71,16 +72,17 @@ module.exports = async ({ eq, root, tmp }) => {
       row(LATE, 'Renamed by the user', { createdAt: old, named: true, namedAt: old + 30 * MIN }),
       row(UNNAMED, 'The first words, never named', { createdAt: old }),
       row(NOTIME, 'Named, no time known', { createdAt: old, named: true }),
+      row(YOUNG, 'Named a minute in, no time known', { createdAt: now - MIN, named: true }),
       row(CHILD, 'Hubble', { kind: 'subagent', parentId: NEW, createdAt: now - MIN })], { now });
     const got = (id) => { const r = records.read(id); return r && [r.title, r.by, r.at]; };
-    eq([got(FRESH), got(OLD), got(LATE), got(UNNAMED), got(NOTIME), records.read(CHILD)],
+    eq([got(FRESH), got(OLD), got(LATE), got(UNNAMED), got(NOTIME), got(YOUNG), records.read(CHILD)],
       [['Started in a terminal', 'extension', now - MIN], ['Named by Codex long ago', 'extension', old + 2 * MIN], ['Renamed by the user', 'user', old + 30 * MIN],
-        ['The first words, never named', 'extension', old], ['Named, no time known', 'user', now], null],
-      'a conversation with no record gets one as Codex\'s list records it: Codex\'s while unnamed or named within ten minutes of its start, the user\'s when named later or when the time is not known; a sub-agent gets none');
+        ['The first words, never named', 'extension', old], ['Named, no time known', 'user', now], ['Named a minute in, no time known', 'user', now], null],
+      'a conversation with no record gets one as Codex\'s list records it: Codex\'s while unnamed or named within ten minutes of its start, the user\'s when named later or when the time is not known, even a minute after the start; a sub-agent gets none');
     records.write(SLOW, { title: 'Started an hour ago, named now', by: 'extension', at: now - SETTLE_MS - 1000 });
     noteCodexTitles(records, [row(SLOW, 'Codex named it late', { createdAt: old, named: true })], { now });
-    eq(records.read(SLOW).by, 'user', 'without the time Codex named it, the start of the conversation decides: an hour after it, a new name is the user\'s');
-    eq(fs.readdirSync(dir).sort(), [NEW, FRESH, OLD, LATE, UNNAMED, NOTIME, SLOW].map((id) => `${id}.title.json`).sort(), 'and nothing else is written beside the plans');
+    eq(records.read(SLOW).by, 'user', 'without the time Codex named it, a new name is the user\'s');
+    eq(fs.readdirSync(dir).sort(), [NEW, FRESH, OLD, LATE, UNNAMED, NOTIME, YOUNG, SLOW].map((id) => `${id}.title.json`).sort(), 'and nothing else is written beside the plans');
   }
 
   /* ── wired to the Codex source ── */

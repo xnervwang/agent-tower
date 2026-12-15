@@ -8,8 +8,10 @@
  * (src/engines/codex/plugin-strays.js): while the extension whose global storage holds its marketplace is installed the
  * copy is left alone and this one holds back; once it is not, the copy's [plugins."<id>"] entry and its marketplace's
  * entry go, through Codex's config/batchWrite, with the trust given to its hooks and its files in Codex's cache left
- * where they are, and this extension's copy is then installed. A copy from a marketplace in no extension's folder goes
- * only once that folder is gone. Against the stand-in app-server with the answers for plugins (test/fake-codex/plugin.js).
+ * where they are, and this extension's copy is then installed. Its plans move into this copy's data folder, its own
+ * folder becomes a link to that one, and the link goes a week later. A copy config.toml sets not to be loaded whose
+ * extension is gone has its plans taken over by the next install, and a folder config.toml names no copy of is left
+ * alone. A copy from a marketplace in no extension's folder goes only once that folder is gone. Against the stand-in app-server with the answers for plugins (test/fake-codex/plugin.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -59,21 +61,64 @@ module.exports = async ({ eq, bad, tmp, root }) => {
 
       const kept = await engine.dropStrayPlugins({ installed: (id) => id === 'xnervwang.codex-plus' });
       const held = await engine.pluginStatus({});
-      eq([kept, held.others, /\[plugins\."agent-work-plan@codex-plus"\]/.test(config())], [{ dropped: [], left: [] }, ['agent-work-plan@codex-plus'], true],
+      eq([kept, held.others, /\[plugins\."agent-work-plan@codex-plus"\]/.test(config())], [{ dropped: [], left: [], moved: [] }, ['agent-work-plan@codex-plus'], true],
         'while the extension whose storage holds its marketplace is installed, the copy is left registered and this one holds back');
+
+      /* The plans that copy's hooks wrote, in its own data folder. */
+      const T1 = '01a2f000-0000-7000-8000-000000000001';
+      const oldData = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus');
+      const ours = path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower');
+      fs.mkdirSync(oldData, { recursive: true });
+      fs.writeFileSync(path.join(oldData, `${T1}.json`), '{"nodes":[{"title":"from the other copy"}]}');
+      fs.writeFileSync(path.join(oldData, `${T1}.title.json`), '{"title":"Old"}');
+      fs.writeFileSync(path.join(oldData, 'config.json'), '{"enabled":true}');
 
       const asked = requests().length;
       const r = await engine.dropStrayPlugins({ installed: () => false });
       const after = await engine.pluginStatus({});
-      eq([r, after.others, /\[plugins\."agent-work-plan@codex-plus"\]/.test(config()), /\[marketplaces\.codex-plus\]/.test(config()),
+      const dropAsked = requests().slice(asked).map((q) => q.method).filter((m) => m !== 'initialize');
+      eq([r.dropped, r.left, after.others, /\[plugins\."agent-work-plan@codex-plus"\]/.test(config()), /\[marketplaces\.codex-plus\]/.test(config()),
         /hooks\.state\."agent-work-plan@codex-plus:/.test(config()), fs.existsSync(cache)],
-      [{ dropped: ['agent-work-plan@codex-plus'], left: [] }, [], false, false, true, true],
+      [['agent-work-plan@codex-plus'], [], [], false, false, true, true],
       'once no installed extension keeps it, its plugin and marketplace entries go, and the trust in its hooks and its files in the cache stay');
-      eq(requests().slice(asked).map((q) => q.method).filter((m) => m !== 'initialize'), ['config/read', 'config/batchWrite', 'config/read', 'config/read'],
+      const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
+      eq([r.moved, read(path.join(ours, `${T1}.json`)), read(path.join(ours, `${T1}.title.json`)), fs.existsSync(path.join(ours, 'config.json')),
+        fs.lstatSync(oldData).isSymbolicLink(), fs.realpathSync(oldData) === fs.realpathSync(ours)],
+      [[{ id: 'agent-work-plan@codex-plus', copied: [T1], linked: true }], '{"nodes":[{"title":"from the other copy"}]}', '{"title":"Old"}', false, true, true],
+      'its plans move into this copy\'s data folder with their side files, its settings stay behind, and its folder becomes a link to this one');
+      const readCfg = async () => { const p = require(path.join(dir, 'plugin.js')); return p.withAppServer({ program: process.execPath, args: [fakeServer, 'app-server'], env: { ...process.env, ...env }, home }, (s) => p.readConfig(s)); };
+      const cfgNow = await readCfg();
+      const weekOn = Date.now() + strays.LINK_MS + 60e3;
+      eq([strays.dropOldLinks(home, cfgNow), fs.existsSync(oldData), strays.dropOldLinks(home, cfgNow, { now: weekOn }), fs.existsSync(oldData),
+        fs.existsSync(path.join(ours, strays.movedFile('codex-plus'))), read(path.join(ours, `${T1}.json`)) !== null],
+      [[], true, ['agent-work-plan@codex-plus'], false, false, true], 'the link stays for a week after the move and then goes, the plans staying');
+      eq(dropAsked, ['config/read', 'config/batchWrite', 'config/read', 'config/read'],
         'it is written with Codex\'s config/batchWrite and read back, with no plugin/uninstall or marketplace/remove');
+      /* A copy an uninstalled extension installed and the user had Codex stop loading, with its plans; and a folder
+         config.toml names no copy of, with a window's entry and a plan in it. */
+      const T2 = '01a2f000-0000-7000-8000-000000000002', T3 = '01a2f000-0000-7000-8000-000000000003';
+      const extras = makeTree(path.join(tmp('codex-strays-user2'), 'User', 'globalStorage', 'xnervwang.codex-extras', 'marketplace'), 'codex-extras');
+      const raw3 = await other();
+      await raw3.request('marketplace/add', { source: extras });
+      await raw3.request('plugin/install', { marketplacePath: path.join(extras, '.agents', 'plugins', 'marketplace.json'), pluginName: 'agent-work-plan' });
+      await raw3.request('config/batchWrite', { edits: [{ keyPath: 'plugins."agent-work-plan@codex-extras".enabled', value: false, mergeStrategy: 'upsert' }],
+        filePath: null, expectedVersion: null, reloadUserConfig: true });
+      await raw3.stop();
+      const left2 = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras');
+      fs.mkdirSync(path.join(left2, 'closed'), { recursive: true });
+      fs.writeFileSync(path.join(left2, `${T2}.json`), '{"nodes":[{"title":"older still"}]}');
+      fs.writeFileSync(path.join(left2, 'closed', `${T2}.json`), '{"nodes":[]}');
+      const unnamed = path.join(home, 'plugins', 'data', 'agent-work-plan-elsewhere');
+      fs.mkdirSync(path.join(unnamed, 'windows'), { recursive: true });
+      fs.writeFileSync(path.join(unnamed, 'windows', '123.json'), '{}');
+      fs.writeFileSync(path.join(unnamed, `${T3}.json`), '{"nodes":[{"title":"someone else\'s"}]}');
       const tree = makeTree(path.join(tmp('codex-strays-tree'), 'codex-plugin'), 'agent-tower');
       const installed = await engine.installPlugin({ source: tree, python: null, load: true });
       eq([installed.skipped || '', installed.loaded], ['', true], 'and this extension\'s copy is then installed and loaded');
+      eq([read(path.join(ours, `${T2}.json`)), read(path.join(ours, 'closed', `${T2}.json`)), fs.lstatSync(left2).isSymbolicLink(),
+        fs.lstatSync(unnamed).isSymbolicLink(), fs.existsSync(path.join(unnamed, 'windows', '123.json')), read(path.join(ours, `${T3}.json`))],
+      ['{"nodes":[{"title":"older still"}]}', '{"nodes":[]}', true, false, true, null],
+      'the install takes over the plans of a copy set not to be loaded whose extension is gone, and leaves a folder config.toml names no copy of as it is');
 
       const mine = makeTree(path.join(tmp('codex-strays-mine'), 'm'), 'mine');
       const raw2 = await other();
@@ -83,7 +128,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const own = await engine.dropStrayPlugins({ installed: () => false });
       fs.renameSync(mine, `${mine}.moved`);
       const gone = await engine.dropStrayPlugins({ installed: () => false });
-      eq([own, gone], [{ dropped: [], left: [] }, { dropped: ['agent-work-plan@mine'], left: [] }],
+      eq([own, gone], [{ dropped: [], left: [], moved: [] }, { dropped: ['agent-work-plan@mine'], left: [], moved: [] }],
         'a copy from a marketplace in no extension\'s folder stays while that folder is there, and goes once it is not');
     } finally { await engine.dispose(); }
   });

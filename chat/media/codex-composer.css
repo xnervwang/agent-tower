@@ -106,6 +106,48 @@
 .cx-status-fill.low {
   background: var(--vscode-editorWarning-foreground, var(--vscode-progressBar-background));
 }
+.cx-status-gap {
+  grid-column: 1 / -1;
+  height: 12px;
+}
+/* A conversation's subagents one under the other, the first five, then +N, which lists the others and folds them
+   away again. */
+.cx-status-ids {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.cx-status-idlist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cx-status-idlist.many {
+  flex: 1 1 auto;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.cx-status-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.cx-status-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.cx-status-more .codicon {
+  font-size: 10px;
+  transition: transform 0.2s;
+}
+.cx-status-more.open .codicon {
+  transform: rotate(90deg);
+}
 .cx-status-error {
   color: var(--vscode-errorForeground);
 }
@@ -178,7 +220,8 @@
    kinds as round chips at 14px; the details at 12px in a rounded box; the logs box drawn as Codex's 14px square; a
    line 16px from each side; the fine print at 12px with Learn more a link in it; and Submit, 28px high with room for
    the spinner Codex shows in it while sending. */
-/* Nothing dims or blurs the page under it, as under Codex's; the layer only takes a click beside the dialog. */
+/* Nothing dims or blurs the page under it, as under Codex's, and it is not modal: the layer only places the dialog,
+   and a click beside it goes to the page under it. The dialog's corner sizes it, down to Codex's least size. */
 .cx-fb-cover {
   position: fixed;
   inset: 0;
@@ -187,13 +230,18 @@
   align-items: center;
   justify-content: center;
   background: transparent;
+  pointer-events: none;
 }
 .cx-fb {
   position: relative;
   box-sizing: border-box;
   width: min(600px, 92vw);
+  min-width: min(16rem, 92%);
+  min-height: min(10rem, 100%);
   max-height: calc(100% - 32px);
   overflow-y: auto;
+  resize: both;
+  pointer-events: auto;
   margin: 0;
   padding: 20px;
   border: 0;
@@ -212,6 +260,8 @@
   font-size: 16px;
   line-height: 28px;
   font-weight: 600;
+  user-select: none;
+  touch-action: none;
 }
 .cx-fb-x {
   position: absolute;
@@ -390,7 +440,392 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The box the dialog turns into once the report went, as Codex's Feedback submitted box: a check and the title, what
+   to do if the problem persists with its links, the report's ID with its copy button, and Dismiss. */
+.cx-fb-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 28px;
+}
+.cx-fb-done-mark {
+  display: inline-flex;
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-fb-done-text {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.cx-fb-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.cx-fb-id-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+}
+.cx-fb-id-label {
+  color: var(--vscode-descriptionForeground);
+}
+.cx-fb-id-value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-fb-copy {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cx-fb-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-done .cx-fb-foot {
+  margin-top: 16px;
+}
+
+/* The home page's parts that come with this style (chat/src/host/chat-sidebar.js embeds it there), named by the home
+   page alone: Codex's Turn on Full Access? dialog in this dialog's box (codex-home.js askFullAccess) — the warning before
+   its title, its words in the description colour, a Cyber model's line in red, the three capabilities in a faint
+   rounded panel, each a 24px icon with its title at 14px over its line at 12px, and Cancel and Confirm, 36px round
+   buttons, Confirm red with the warning, over the page dimmed; the toolbar's Goal and Plan pills after a 1px rule, their
+   icon and IDE context's a round × under the pointer; and the hovers Codex centres by its footer's buttons, with its
+   keys. */
+.cx-fa-cover {
+  background: color-mix(in srgb, black 50%, transparent);
+}
+.cx-fa {
+  width: min(512px, calc(100vw - 44px));
+}
+.cx-fa-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cx-fa-mark,
+.cx-fa-ok-mark {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fa-text,
+.cx-fa-danger {
+  margin: 0 0 12px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  line-height: 21px;
+}
+.cx-fa-danger {
+  color: var(--vscode-errorForeground);
+  font-weight: 600;
+}
+.cx-fa-caps {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+.cx-fa-cap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.cx-fa-cap:first-child {
+  padding-top: 0;
+}
+.cx-fa-cap:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.cx-fa-cap-ico {
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.cx-fa-cap-words {
+  min-width: 0;
+}
+.cx-fa-cap-title {
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  line-height: 1.42857;
+  font-weight: 600;
+}
+.cx-fa-cap-desc {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.33333;
+}
+.cx-fa-learn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-fa-learn:hover {
+  text-decoration: underline;
+}
+.cx-fa-foot {
+  gap: 8px;
+  margin-top: 0;
+}
+.cx-fa-cancel,
+.cx-fa-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 9999px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.cx-fa-cancel {
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  color: var(--vscode-foreground);
+}
+.cx-fa-cancel:hover {
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.cx-fa-confirm {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
+}
+body.vscode-light .cx-fa-confirm,
+body.vscode-high-contrast-light .cx-fa-confirm {
+  color: var(--vscode-errorForeground);
+}
+.cx-fa-confirm:hover {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 24%, transparent);
+}
+/* Goal and plan mode as pills of the home toolbar: the icon and the words, 8px each side, the words cut at Codex's
+   widths (Goal's 112px, Plan's 64px); the icon alone, 28px, where the approval mode shows only its icon too. */
+#homeGoal.home-pill,
+#homePlan.home-pill {
+  width: auto;
+  padding: 0 8px;
+  gap: 4px;
+}
+#homePlan[hidden],
+.home-pill-rule[hidden] {
+  display: none;
+}
+.home-pill-rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.home-pill .home-x-mark,
+#homeIde .home-x-mark {
+  display: none;
+}
+.home-pill:hover .home-pill-ico,
+.home-pill:focus-visible .home-pill-ico,
+#homeIde:hover .home-ico,
+#homeIde:focus-visible .home-ico {
+  display: none;
+}
+.home-pill:hover .home-x-mark,
+.home-pill:focus-visible .home-x-mark {
+  display: inline-flex;
+}
+#homeIde:hover .home-x-mark,
+#homeIde:focus-visible .home-x-mark {
+  display: inline-flex;
+  margin-right: 4px;
+}
+@container home-fit (width < 1px) {
+  #homeIde:hover .home-x-mark,
+  #homeIde:focus-visible .home-x-mark {
+    margin-right: 0;
+  }
+}
+.home-pill .home-pill-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 112px;
+}
+#homePlan .home-pill-words {
+  max-width: 64px;
+}
+@media (max-width: 472px) {
+  #homeGoal.home-pill,
+  #homePlan.home-pill {
+    width: 28px;
+    padding: 0;
+  }
+  .home-pill .home-pill-words {
+    display: none;
+  }
+}
+/* A plugin's own icon in the home page's "+" and "@" menu, in the place of the menu's 16px icons. */
+.home-plugin-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+/* The hovers Codex centres by its footer's buttons, in its tooltip's box: 16px round, 5px by 12px inside, its words at
+   12px on 18px lines (IDE context's and Goal's set closer) and centred, one line with a key laid out in a row; up to
+   320px wide; they take no pointer, as a conversation's page's hovers. */
+.home-tip.home-tip-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border-radius: 16px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background));
+  box-shadow: 0 8px 18px color-mix(in srgb, black 20%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+.home-tip-center.home-tip-tight .home-tip-main,
+.home-tip-center.home-tip-tight .home-tip-sub {
+  line-height: 1.25;
+}
+.home-tip-center .home-tip-sub {
+  color: inherit;
+}
+.home-tip-main.home-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-tip-sub.home-tip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Codex's keyboard badge: in a hover's line of its own words (the @ of "+"), and drawn as a key (/ide). */
+.home-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  border: 0;
+  box-shadow: none;
+  font-family: var(--vscode-font-family);
+}
+.home-kbd-tooltip {
+  height: 18px;
+  margin-inline-end: -7px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+}
+.home-kbd-button {
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}
 /* ---- Share feedback dialog: end ---- */
+
+/* The Chat memories box of /memories, built over the feedback dialog's box: an icon by the title and what the switches
+   apply to, then each switch with its words, and Done. */
+.cx-mem-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cx-mem-head > .codicon {
+  margin-top: 3px;
+}
+.cx-mem-sub {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.cx-mem-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+}
+.cx-mem-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cx-mem-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cx-mem-desc {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.cx-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--vscode-input-border, var(--rule));
+  cursor: pointer;
+}
+.cx-switch.on {
+  background: var(--vscode-button-background);
+}
+.cx-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cx-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vscode-button-foreground, var(--vscode-foreground));
+  transition: left 0.15s;
+}
+.cx-switch.on .cx-switch-thumb {
+  left: 16px;
+}
+.cx-mem .cx-fb-foot button {
+  padding: 4px 14px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
 
 /* A retiring model's banner over the message box, as Codex's composer draws it: what is retiring, what the
    conversation will switch to, Switch now and dismiss. In a row while the banner is 434 pixels wide or more; in a
@@ -425,7 +860,7 @@
   justify-content: center;
   width: 32px;
   min-height: 32px;
-  color: var(--vscode-textLink-foreground);
+  color: var(--vscode-editorWarning-foreground);
 }
 .cx-upgrade-text {
   flex: 1 1 auto;
@@ -558,8 +993,55 @@
   font: inherit;
   cursor: pointer;
 }
-.cx-nudge.settled .cx-nudge-text {
+.cx-nudge-text a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Approve for me's key, as Codex's button shows ⏎. */
+.cx-key {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font: inherit;
+  font-size: 0.85em;
+}
+/* The row of a reply Codex holds back for a safety check: its Dismiss opens This time and Don’t show again. */
+.cx-buffering .cx-nudge-head .codicon {
   color: var(--muted);
+}
+.cx-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.cx-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-pop-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--vscode-menu-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+.cx-pop-menu .menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* The banner of a turn Codex stopped for a safety reason, over the message box as Codex's panel draws it: an icon,
@@ -605,8 +1087,58 @@
   font: inherit;
   cursor: pointer;
 }
+.cx-stop-x {
+  align-self: center;
+}
 .cx-in-banner {
   display: none;
+}
+
+/* The usage banner Codex's backend gives, over the message box as Codex's composer draws it: an icon, its title and
+   words with their links, its buttons and × at the right. */
+.cx-upsell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-upsell > .codicon {
+  flex: none;
+  color: var(--muted);
+}
+.cx-upsell-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.cx-upsell-title {
+  font-weight: 600;
+}
+.cx-upsell-desc {
+  color: var(--muted);
+}
+.cx-upsell a.cx-link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-upsell-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cx-upsell-acts button:not(.cx-icon-btn) {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* /approve's list: Codex's words above it, then each denied action over why it was denied. */
@@ -630,6 +1162,11 @@
 .menu-item.approve .menu-desc {
   max-width: 100%;
   white-space: normal;
+}
+/* While one is being approved, every row waits. */
+.menu-item.approve.disabled {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 /* Worked for: the line a turn's rows of automatic review fold into, as Codex's panel draws it: the time, a chevron,
@@ -756,16 +1293,32 @@ body.focus-view .cx-worked {
   max-height: 40vh;
   overflow-y: auto;
 }
+/* Each group's heading at the weight of Codex's, in its colour: Applied cleanly the text's, Skipped the muted one,
+   Conflicts red. */
 .cx-undo-heading {
   font-size: 0.95em;
+  font-weight: 500;
   color: var(--muted);
+}
+.cx-undo-heading.cx-undo-applied {
+  color: var(--vscode-foreground);
+}
+.cx-undo-heading.cx-undo-skipped {
+  color: var(--muted);
+}
+.cx-undo-heading.cx-undo-conflicts {
+  color: var(--vscode-errorForeground);
 }
 .cx-undo-paths {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
+/* A file's button: its name, cut short where it is long, and the link mark the pointer or the keys' focus shows. */
 .cx-undo-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   width: 100%;
   padding: 2px 4px;
   border: none;
@@ -774,13 +1327,25 @@ body.focus-view .cx-worked {
   color: var(--vscode-foreground);
   font: inherit;
   text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
 .cx-undo-path:hover {
   background: var(--vscode-list-hoverBackground);
+}
+.cx-undo-path-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-undo-path .codicon-link-external {
+  display: none;
+  flex: none;
+  font-size: 12px;
+}
+.cx-undo-path:hover .codicon-link-external,
+.cx-undo-path:focus-visible .codicon-link-external {
+  display: inline-block;
 }
 .cx-undo-dialog .cx-dialog-foot button.cx-undo-close {
   width: 100%;
@@ -820,4 +1385,275 @@ body.focus-view .cx-worked {
 }
 .cx-undo-toast .cx-icon-btn {
   color: inherit;
+}
+
+/* A plugin's own icon on its row of the "+" and "@" menus, the size of the codicon it stands for. */
+.cx-plugin-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+/* The `$` list when Codex could not list its skills: the words and Try again. */
+.cx-menu-failed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cx-menu-retry {
+  color: var(--vscode-textLink-foreground);
+}
+
+/* The background agents panel over the message box, as Codex's draws it (codex-agents.js): one line saying how many,
+   which opens to a row for each sub-agent the latest turn started, Stop all at the right. */
+.cx-agents {
+  margin-bottom: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  font-size: 12px;
+}
+.cx-agents-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+}
+.cx-agents-toggle {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-agents-toggle:hover {
+  color: var(--vscode-foreground);
+}
+.cx-agents-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-agents-lines {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cx-agents-lines .add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.cx-agents-lines .del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+.cx-agents-stop.busy {
+  opacity: 0.6;
+  cursor: default;
+}
+.cx-agents-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 4px 22px;
+}
+.cx-agents-list[hidden] {
+  display: none;
+}
+.cx-agents-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-agents-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-agents-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-agents-state {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.cx-agents-row .cx-agents-lines {
+  margin-left: auto;
+}
+/* A sub-agent at work shimmers, as on Codex's panel. */
+.cx-agents-state.working {
+  background: linear-gradient(90deg, var(--muted) 0%, var(--vscode-foreground) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cx-agents-shimmer 1.6s linear infinite;
+}
+@keyframes cx-agents-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Review hooks among the message box's tools, with Codex's yellow dot, and its dialog (codex-hooks.js). */
+.cx-hooks-btn {
+  position: relative;
+}
+.cx-hooks-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground));
+}
+.cx-hk-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vscode-editor-background) 40%, transparent);
+}
+.cx-hk {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(640px, 92vw);
+  max-height: min(680px, calc(100% - 4rem));
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-foreground);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  font-size: 13px;
+}
+.cx-hk-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cx-hk-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.cx-hk-row {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cx-hk-row:hover,
+.cx-hk-row.on {
+  background: var(--vscode-list-hoverBackground);
+}
+.cx-hk-row.on {
+  border-color: var(--vscode-focusBorder);
+}
+.cx-hk-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.cx-hk-name {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  user-select: none;
+  cursor: pointer;
+}
+.cx-hk-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-hk-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.cx-hk-badge.added {
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 18%, transparent);
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-hk-badge.changed {
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 18%, transparent);
+  color: var(--vscode-editorWarning-foreground);
+}
+.cx-hk-more.open .codicon {
+  transform: rotate(180deg);
+}
+.cx-hk-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 12px;
+  border-top: 1px solid var(--rule);
+}
+.cx-hk-detail[hidden] {
+  display: none;
+}
+.cx-hk-label {
+  color: var(--muted);
+}
+.cx-hk-value {
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family);
+}
+.cx-hk-error {
+  color: var(--vscode-errorForeground);
+}
+.cx-hk-error:empty {
+  display: none;
+}
+.cx-hk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cx-hk-later {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cx-hk-settings {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

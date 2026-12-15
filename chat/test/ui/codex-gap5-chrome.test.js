@@ -67,7 +67,7 @@ test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s 
   assert.match(read('media', 'codex-chrome.css'), /body\.cx-chrome #tools #ideCtx\.on \{\n\s+background: var\(--pill\);/, 'drawn as a plain control, not a lit switch');
   assert.equal(CH.IDE_OFF, 'Turn off IDE context');
   assert.deepEqual([CH.ideSlashWords(true), CH.ideSlashWords(false)], ['Turn IDE context off', 'Include current selection, open files, and other context from your IDE']);
-  assert.match(own, /if \(it\.name === 'ide'\) \{\n\s+const d = row\.querySelector\('\.menu-desc'\);\n\s+if \(d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);
+  assert.match(own, /const d = row\.querySelector\('\.menu-desc'\);\n[\s\S]*?if \(it\.name === 'ide' && d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);
   assert.match(own, /const focused = !!had && box\.contains\(had\) && \(had\.classList\.contains\('cx-effort-track'\) \|\| had\.classList\.contains\('cx-effort-persistent'\)\);\n[\s\S]*?\n\s+else box\.replaceChildren\(top, slide\);\n\s+if \(focused\) track\.focus\(\{ preventScroll: true \}\);/,
     'a step redraws the box and the slider keeps the focus, so the arrow keys go on to its end');
 });
@@ -107,7 +107,7 @@ test('the two buttons stay in the toolbar\'s row only while it has room for them
   assert.match(html, /#home\.codex\.home-two-lines #start \{ bottom: 35px; \}/, 'the send button staying on the row');
   assert.deepEqual([HOME.ROW_KEEP, HOME.ROW_AGAIN], [8, 16], 'the room Codex\'s composer keeps for them, and the more it wants to bring them back');
   const own = read('media', 'codex-home.js');
-  assert.match(own, /if \(toolsAt === 'row'\) \{\n\s+intoRow\(\);\n\s+const left = room\(\);\n\s+if \(left >= ROW_KEEP\) return;/, 'in the row while ROW_KEEP is left before the model');
+  assert.match(own, /if \(toolsAt === 'row'\) \{\n\s+intoRow\(\);\n\s+const left = room\(\);\n(\s+\/\*[^]*?\*\/\n)?\s+if \(left >= ROW_KEEP \+ TOOLS_GAP\) return;/, 'in the row while ROW_KEEP is left before the model');
   assert.match(own, /if \(free < 0 \|\| \(toolsNeed >= 0 && free < toolsNeed \+ ROW_KEEP \+ ROW_AGAIN\)\) return;/, 'back only with the room they took and ROW_AGAIN more, and not while the model shows only its icon');
   assert.match(own, /if \(w < 1\) return -1;/, 'no room once the model or IDE context shows only its icon');
   assert.match(own, /chips\.hidden = !list\.length;\n\s+placeTools\(\);/, 'placed again each time the toolbar is drawn');

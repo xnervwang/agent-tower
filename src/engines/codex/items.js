@@ -37,7 +37,8 @@
  *                              toolTitle?, invoking?, invoked? }. `serverTitle` is the app the call went through
  *                              (appContext.appName), else the server's name made readable as that page makes it
  *                              (titleOf: work_plan reads as "Work Plan"). `toolTitle` is the tool's title, else its
- *                              annotations' title, and `invoking` and `invoked` the words the tool's _meta gives for a
+ *                              annotations' title, else its name in words as that page writes a tool with no title
+ *                              (toolWordsOf: get_totals reads as "Get totals"), and `invoking` and `invoked` the words the tool's _meta gives for a
  *                              call running and one done (openai/toolInvocation/invoking and .../invoked), which that
  *                              page shows first while the call has not failed; all three as the app-servers of this
  *                              window last listed the tools (mcpServerStatus/list), none that only repeats the tool's name.
@@ -338,6 +339,48 @@ function titleOf(name) {
   }).join(' ');
 }
 
+/* A word as Codex's page writes it in any style: one of its capital words (a plural one with a small s), or a name it
+   spells its own way; null for any other. */
+function ownWord(w) {
+  const up = w.toUpperCase();
+  if (CAPITALS.has(up)) return up;
+  if (/s$/i.test(w) && CAPITALS.has(up.slice(0, -1))) return `${up.slice(0, -1)}s`;
+  return SPELLED.get(w.toLowerCase()) || null;
+}
+/* A name as a sentence, as Codex's page writes a tool's: `get_totals` reads as "Get totals", `list_gh_prs` as
+   "List GH PRs". */
+const sentenceOf = (name) => String(name || '').replace(/[_-]+/g, ' ').split(/\s+/).filter(Boolean)
+  .map((w, i) => ownWord(w) || (i ? w.toLowerCase() : w.slice(0, 1).toUpperCase() + w.slice(1).toLowerCase())).join(' ');
+
+/* The words of a name as Codex's page splits it to compare names: its runs of letters and digits, in lower case. */
+const tokensOf = (s) => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+/*
+ * A tool with no title named in words, as Codex's page names one: its name, less the words before it that name the app
+ * the call went through (appContext: its connector's id, with and without "connector_", and the app's name, each also
+ * followed by "mcp" and "mcp server"), as a sentence; the whole name when nothing else is left. The tool's name is the
+ * app's own name for it (appContext.actionName) when the call gives one.
+ */
+function toolWordsOf(tool, appContext = null) {
+  const name = String((appContext && typeof appContext.actionName === 'string' && appContext.actionName.trim()) || tool || '');
+  let words = tokensOf(name);
+  const id = appContext && appContext.connectorId ? String(appContext.connectorId) : '';
+  const heads = [];
+  if (id) {
+    for (const base of [appContext.appName || id, id, id.replace(/^connector[_-]/i, '')].map(tokensOf).filter((t) => t.length)) {
+      if (base[base.length - 1] === 'mcp') heads.push(base, [...base, 'server']);
+      else if (base[base.length - 2] === 'mcp' && base[base.length - 1] === 'server') heads.push(base, [...base, 'mcp']);
+      else heads.push(base, [...base, 'mcp'], [...base, 'mcp', 'server']);
+    }
+    heads.sort((a, b) => b.length - a.length);
+  }
+  for (;;) {
+    const head = words.length ? heads.find((h) => h.every((w, i) => words[i] === w)) : null;
+    if (!head) break;
+    words = words.slice(head.length);
+  }
+  return sentenceOf(words.length ? words.join(' ') : name);
+}
+
 /* What mcpServerStatus/list said of the servers' tools, kept for mcpOf, and the names they give themselves, kept for
    mcpServerTitleOf. */
 const serverTitles = new Map();
@@ -369,7 +412,8 @@ function mcpOf(server, tool, appContext = null) {
   const out = { server: String(server || ''), tool: String(tool || '') };
   out.serverTitle = words(appContext && appContext.appName) || titleOf(out.server);
   const t = (mcpTools.get(out.server) || new Map()).get(out.tool);
-  if (t && t.title) out.toolTitle = t.title;
+  const named = t && t.title ? t.title : toolWordsOf(out.tool, appContext);
+  if (named) out.toolTitle = named;
   if (t && t.invoking) out.invoking = t.invoking;
   if (t && t.invoked) out.invoked = t.invoked;
   return out;
@@ -462,4 +506,5 @@ function create(api) {
 }
 
 module.exports = { create, commandActionsOf, planUpdatesOf, turnChangesOf, diffTitleOf, shortPath, todosOf, indexName, indexTime, named, mcpOf, mcpServerTitleOf, learnMcp, titleOf,
+  sentenceOf, toolWordsOf,
   readMcpNames, waitMcpNames, generatedImageOf, imageFailureOf, MAX_BYTES, IMAGE_URL_MAX };

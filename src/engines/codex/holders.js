@@ -282,12 +282,22 @@ function tilde(folder, home = os.homedir()) {
 
 const readLinkOf = (file) => { try { return fs.readlinkSync(file); } catch (_) { return ''; } };
 
+/* The name /proc/<pid>/stat gives the process, or ''. */
+function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
+  try {
+    const st = String(readFile(path.join(proc, String(pid), 'stat'), 'utf8'));
+    const open = st.indexOf('('), close = st.lastIndexOf(')');
+    return open >= 0 && close > open ? st.slice(open + 1, close) : '';
+  } catch (_) { return ''; }
+}
+
 /*
  * Where holder `pid` of kind `kind` is, for the session list and for messages: { where, place }. `where` is a phrase
  * such as "the terminal interface on pts/3 in ~/proj"; `place` is the list row's `elsewhere` entry, { kind: 'vscode' |
  * 'terminal' | 'exec' | 'other', label, detail, running: false }, or null for a holder letting go. Another process's
  * turn cannot be seen from here (Codex reports a conversation another process has loaded as notLoaded), so `running`
- * is false.
+ * is false. An app-server under another editor window, Codex's own or this extension's, is "another VS Code window in
+ * <folder>", and a holder of no kind known here "<name> process <pid>".
  */
 function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLink = readLinkOf, home = os.homedir(), pids = [pid] } = {}) {
   const argv = argvOf(pid, { proc, readFile });
@@ -300,8 +310,8 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   const at = (k, label) => ({ kind: k, label: label.slice(0, LABEL_MAX), detail: detail.map((d) => d.slice(0, DETAIL_MAX)), running: false });
   switch (kind) {
     case 'exec': return { where: '`codex exec`', place: at('exec', `codex exec${inFolder}`) };
-    case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', 'Agent Tower in another VS Code window') };
-    case 'panel': return { where: 'Codex\'s panel in another editor window', place: at('vscode', 'Codex\'s panel in another VS Code window') };
+    case 'agentTower': return { where: 'Agent Tower in another window', place: at('vscode', `another VS Code window${inFolder}`) };
+    case 'panel': return { where: 'Codex\'s panel in another editor window', place: at('vscode', `another VS Code window${inFolder}`) };
     case 'panelHere': return { where: 'Codex\'s panel in this window', place: at('other', 'Codex\'s panel in this window') };
     case 'agentTowerGone': return { where: 'Agent Tower in a window that has reloaded or closed', place: null };
     case 'agentTowerLeaving': return { where: 'Agent Tower in another window, which has let it go', place: null };
@@ -314,7 +324,8 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
     else if (env.includes('TERM_PROGRAM=vscode')) detail.push('in a terminal of VS Code');
     return { where: `the terminal interface on ${tty[1]}${inFolder}`, place: at('terminal', `terminal ${tty[1]}${inFolder}`) };
   }
-  return { where: `another Codex process (pid ${pids.join(', ')})`, place: at('other', `codex process ${pid}`) };
+  const name = commOf(pid, { proc, readFile }) || path.basename(argv[0] || '') || 'process';
+  return { where: `another Codex process (pid ${pids.join(', ')})`, place: at('other', `${name} process ${pid}`) };
 }
 
 /*
@@ -345,7 +356,7 @@ function holderOfThread(threadId, opts = {}) {
   }
   /* A record names an extension host, not the app-server holding the lock, so its place has the host's pid. */
   const ofRecord = (rec, kind) => ({ pid: rec.pid, kind, leaving: LEAVING.includes(kind), where: placeOf(rec.pid, kind, { readFile: () => '', readLink: () => '' }).where,
-    place: kind === 'agentTower' ? { kind: 'vscode', label: 'Agent Tower in another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
+    place: kind === 'agentTower' ? { kind: 'vscode', label: 'another VS Code window', detail: [`extension host ${rec.pid}`], running: false } : null });
   for (const rec of readHostRecords(hosts)) {
     const mine = rec.pid === Number(hostPid);
     if (!mine && rec.open.includes(id)) return ofRecord(rec, !recordRuns(rec, alive, now, { waking }) ? 'agentTowerGone' : rec.stopping ? 'agentTowerLeaving' : 'agentTower');

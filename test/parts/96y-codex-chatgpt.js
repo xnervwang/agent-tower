@@ -49,17 +49,20 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const models = [
     { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', description: '', hidden: false, isDefault: true, inputModalities: ['text', 'image'],
       defaultReasoningEffort: 'medium', supportedReasoningEfforts: efforts('low', 'medium', 'high'),
-      serviceTiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' }, { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }],
+      serviceTiers: [{ id: 'fast', name: 'Quick', description: 'Some words of the model list' }, { id: 'ultrafast', name: 'Ultra', description: '' }, { id: 'flex', name: 'Flex', description: 'Slower, cheaper' }],
       defaultServiceTier: 'fast', upgrade: 'gpt-next',
       upgradeInfo: { model: 'gpt-next', upgradeCopy: 'Try GPT Next', modelLink: 'https://example.com/models/gpt-next', migrationMarkdown: null, retirementAt: RETIRES } },
     { id: 'gpt-next', model: 'gpt-next', displayName: 'GPT Next', description: '', hidden: false, isDefault: false, inputModalities: ['text'],
       defaultReasoningEffort: 'medium', supportedReasoningEfforts: efforts('low', 'medium', 'high', 'persistent'), serviceTiers: [], defaultServiceTier: null, upgrade: null, upgradeInfo: null },
     { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', description: '', hidden: false, isDefault: false, inputModalities: ['text'],
       defaultReasoningEffort: 'low', supportedReasoningEfforts: efforts('low', 'medium'), serviceTiers: [], defaultServiceTier: null, upgrade: null, upgradeInfo: null },
+    { id: 'gpt-locked', model: 'gpt-locked', displayName: 'GPT Locked', description: '', hidden: false, isDefault: false, inputModalities: ['text'], disabledReason: 'Upgrade your plan to use it',
+      defaultReasoningEffort: 'medium', supportedReasoningEfforts: efforts('medium', 'persistent'), serviceTiers: [], defaultServiceTier: null, upgrade: null, upgradeInfo: null },
   ];
+  const UPSELL = { banner_type: 'usage_limit', title: 'You are close to your limit', body: 'Add credits to keep going', actions: [{ action: 'add_credits', label: 'Add credits' }] };
   const chatgpt = {
     account: { account: { type: 'chatgpt', email: 'someone@example.com', planType: 'pro', workspaceName: null }, requiresOpenaiAuth: true, userId: 'user-1' },
-    rateLimits: { accountId: 'acct-1', rateLimits: main, rateLimitsByLimitId: { codex: main }, ordinaryUsageAllowed: true, rateLimitResetCredits: resets, rateLimitUpsell: null },
+    rateLimits: { accountId: 'acct-1', rateLimits: main, rateLimitsByLimitId: { codex: main }, ordinaryUsageAllowed: true, rateLimitResetCredits: resets, rateLimitUpsell: UPSELL },
     usage: { summary: { lifetimeTokens: 52340000, peakDailyTokens: 900000, currentStreakDays: 3, longestStreakDays: 9, longestRunningTurnSec: 1200 },
       dailyUsageBuckets: [{ startDate: '2026-12-12', tokens: 900 }, { startDate: '2026-12-13', tokens: 123456 }] },
     models,
@@ -79,9 +82,13 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         engine.accountInfo('');
         eq(await changed, 'changed', 'the account part is read');
         const v = engine.accountInfo('');
-        eq(rowsOf(v).filter((r) => /^(Credits|Usage resets):/.test(r)), ['Credits: 125.50', 'Usage resets: 2 available'],
-          'the account part says the credit balance and how many usage resets are available, which the background read gives without the resets\' details');
+        eq(rowsOf(v), ['Email: someone@example.com', 'Plan: Pro', 'Tokens today: 123,456', 'Tokens in all: 52,340,000'],
+          'the account part has the email, the plan and the tokens, and no credit balance, usage resets, limit or spend cap rows, as in Codex\'s list block');
         eq(sent(log, 'account/rateLimits/read').map((p) => p && p.excludeResetCreditDetails), [true], 'the background read leaves the reset credits\' details out');
+        eq([await engine.authState(''), await engine.rateLimitUpsell(''), (await engine.statusInfo('')).rateLimitUpsell], [
+          { channel: 'Test', authMethod: 'chatgpt', openAIAuth: 'chatgpt', requiresAuth: true, email: 'someone@example.com', planType: 'pro', planName: 'Pro', workspace: null, userId: null },
+          { channel: 'Test', upsell: UPSELL }, UPSELL],
+        'the page has the ChatGPT sign-in with its email and plan, and the usage banner the backend gave with the limits, as Codex gives it');
       });
 
       await section('Usage & billing', async () => {
@@ -98,7 +105,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         'the usage resets available, each with its title, when it was granted and when it expires');
         eq(u.tokens, { today: 123456, lifetime: 52340000, peakDaily: 900000, currentStreakDays: 3, longestStreakDays: 9,
           daily: [{ date: '2026-12-12', tokens: 900 }, { date: '2026-12-13', tokens: 123456 }] }, 'the tokens Codex counted for the account');
-        eq(u.links, [{ id: 'plans', label: 'View plans', url: 'https://chatgpt.com/pricing/' }], 'a personal plan links to the plans');
+        eq([u.links, u.rateLimitUpsell], [[{ id: 'plans', label: 'View plans', url: 'https://chatgpt.com/pricing/' }], UPSELL], 'a personal plan links to the plans, and the usage banner goes with it');
         eq([sent(log, 'account/rateLimits/read').slice(-1)[0], u.why], [{}, ''], 'Usage & billing reads the limits with the reset credits\' details');
       });
 
@@ -118,9 +125,21 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const c = await engine.createSession('/w');
       await section('the speed tiers', async () => {
         eq(await engine.serviceTiers({ sessionId: c.id }), { available: true, model: 'gpt-test',
-          tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' }, { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses' }],
+          tiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage', kind: 'fast' },
+            { id: 'ultrafast', name: 'Ultrafast', description: 'The fastest available responses for latency-sensitive work', kind: 'ultrafast' },
+            { id: 'flex', name: 'Flex', description: 'Slower, cheaper', kind: null }],
           selected: 'fast', saved: null, defaultTier: 'fast', profile: null },
-        'the speeds are the conversation\'s model\'s, and without one saved in config.toml the model\'s default is the one in use');
+        'the speeds are the conversation\'s model\'s, the fast and ultrafast ones named in the words of Codex\'s page, and without one saved in config.toml the model\'s default is the one in use');
+        const ids = async () => (await engine.serviceTiers({ sessionId: c.id })).tiers.map((t) => t.id);
+        await c._server.request('fake/chatgpt', { requirements: { requirements: { featureRequirements: { fast_mode: false } }, supportsIndependentSpeedModes: null } });
+        const shared = await ids();
+        await c._server.request('fake/chatgpt', { requirements: { requirements: { featureRequirements: { fast_mode: false } }, supportsIndependentSpeedModes: true } });
+        const apart = await ids();
+        await c._server.request('fake/chatgpt', { requirements: { requirements: { featureRequirements: { ultrafast_mode: false } }, supportsIndependentSpeedModes: true } });
+        const noUltra = await ids();
+        await c._server.request('fake/chatgpt', { requirements: { requirements: null } });
+        eq([shared, apart, noUltra, await ids()], [['flex'], ['ultrafast', 'flex'], ['fast', 'flex'], ['fast', 'ultrafast', 'flex']],
+          'a speed the account\'s requirements turn off is not offered: fast mode turns both off where Codex does not judge the two apart');
         eq(sent(log, 'model/list').slice(-1)[0], { includeHidden: true, cursor: null, limit: 100 }, 'the models are read with the hidden ones, as Codex\'s page reads them for the speed');
         const seen = [];
         const d = engine.onDidChangeCodexSettings((ev) => { if (ev.what === 'serviceTier') seen.push(ev); });
@@ -161,8 +180,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       });
 
       await section('the persistent effort', async () => {
-        eq(await engine.persistentModels({ sessionId: c.id }), { models: [{ id: 'gpt-next', model: 'gpt-next', displayName: 'GPT Next', current: false }] },
-          'the models that take the persistent effort are listed, for /persistent');
+        eq(await engine.persistentModels({ sessionId: c.id }), { models: [] },
+          'a ChatGPT sign-in has no /persistent: the efforts Codex\'s page shows for it are the backend\'s, which the app-server does not give, and its default set has no persistent');
         const was = c.getModel();
         const got = await c.usePersistent();
         const effort = (c.options().find((o) => o.id === 'effort') || {}).value;
@@ -232,7 +251,21 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         eq([u.signIn.kind, u.limits, u.credits, u.resets, u.tokens, u.links, u.why],
           ['apiKey', [], null, null, null, [], 'Codex reads usage and billing only for a ChatGPT sign-in'], 'an API key has no usage and billing of a ChatGPT plan');
         const s = await engine.serviceTiers({});
-        eq([s.available, s.tiers, s.selected], [false, [], null], 'nor speeds, which Codex\'s page offers only for a ChatGPT or Amazon Bedrock sign-in');
+        eq([s.available, s.tiers, s.selected], [false, [], null], 'nor speeds, which Codex\'s page offers only for a ChatGPT, personal access token or Amazon Bedrock sign-in');
+        eq(await engine.modelUpgrade({ model: 'gpt-test' }), null, 'nor the banner of a retiring model, which Codex\'s page shows only for a ChatGPT sign-in');
+        eq(await engine.persistentModels({ model: 'gpt-test' }), { models: [{ id: 'gpt-next', model: 'gpt-next', displayName: 'GPT Next', current: false }] },
+          'an API key has /persistent with the models that take the persistent effort, and not one Codex marks unavailable');
+        const c = await engine.createSession('/w');
+        await c._server.request('fake/chatgpt', { account: { account: null, requiresOpenaiAuth: false, userId: null } });
+        eq(await engine.persistentModels({ sessionId: c.id }), { models: [] }, 'a model provider that takes no OpenAI sign-in has no /persistent, as Codex\'s model commands are off then');
+        /* A personal access token: Codex names it by account/updated's auth mode. */
+        await c._server.request('fake/chatgpt', { account: { account: null, requiresOpenaiAuth: true, userId: 'user-9' } });
+        const changed = next(engine);
+        await c._server.request('fake/notify', { method: 'account/updated', params: { authMode: 'personalAccessToken', planType: 'pro' } });
+        await changed;
+        eq([(await engine.authState({ sessionId: c.id })).authMethod, (await engine.serviceTiers({ sessionId: c.id })).available], ['personalAccessToken', true],
+          'a personal access token is told to the page, and has the speeds, as Codex\'s page offers them for it');
+        c.dispose();
       });
     } finally { await engine.dispose(); }
   }

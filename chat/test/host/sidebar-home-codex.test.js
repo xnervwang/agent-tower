@@ -228,7 +228,7 @@ function cmdsMore({ conv = null } = {}) {
   const engine = {
     newConversationMode: async () => ({ mode: 'ask', modes: MODES }),
     newConversationModel: async (o) => ({ ...MODEL, asked: o }),
-    setGoal: async (id, g) => { goals.push([id, g]); },
+    setGoal: async (id, g) => { goals.push([id, g, { sentBefore: delivered.length }]); },
     pluginList: async (o) => ({ plugins: [{ id: 'agent-work-plan@x', description: 'A tree', mention: { kind: 'plugin', name: 'Work plan', path: 'plugin://agent-work-plan@x' } }], asked: o }),
   };
   const c = cmds.createCodexCmds({
@@ -258,7 +258,8 @@ test('the conversation the home page starts runs the model and effort picked; wi
   assert.deepEqual(goal.made, [{ engine: '', where: 'sidebar', model: 'codex/gpt-5.5', effort: 'low' }], 'the model and effort as it starts');
   goal.openNow('cx-1');
   await run;
-  assert.deepEqual([goal.goals, goal.delivered], [[['cx-1', { objective: 'Make every test pass', status: 'active' }]], []], 'the words are its goal, not a message');
+  assert.deepEqual([goal.delivered, goal.goals], [[['cx-1', '/goal Make every test pass']], [['cx-1', { objective: 'Make every test pass', status: 'active' }, { sentBefore: 1 }]]],
+    'as on Codex\'s page, the first message is "/goal <the words>", and the words are then set as its goal');
   goal.c.dispose();
 
   const msg = cmdsMore();
@@ -287,4 +288,20 @@ test('homeAsk answers the home page\'s plugins and files and turns IDE context',
   assert.equal(await h.c.homeAsk({ type: 'homeIde', on: false }), null);
   assert.deepEqual(h.ide.set, [false]);
   h.c.dispose();
+});
+
+test('a search for files that failed comes back with what went wrong, for the home page to say it could not search', async () => {
+  const h = cmdsMore();
+  const { c } = h;
+  c.dispose();
+  const failing = cmds.createCodexCmds({
+    vscode: { EventEmitter: Emitter, Uri: { file: (p) => ({ fsPath: p }) }, commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+      window: { tabGroups: { activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => ({ dispose() {} }) } },
+      workspace: { isTrusted: true, workspaceFolders: [{ uri: { fsPath: '/w' } }], getConfiguration: () => ({ get: (k, d) => d }), onDidChangeConfiguration: () => ({ dispose() {} }) } },
+    log: () => {}, sidebar: { current: () => '', onDidChangeLook: () => ({ dispose() {} }) }, newConversationId: async () => '', manager: { has: () => false, onDidChange: () => ({ dispose() {} }) },
+    deliver: () => {}, toFrontChat: async () => true, refsOfFiles: () => ({ refs: [], note: '' }), isChatTab: () => false, sessionOfUri: () => '', engineOf: () => 'codex', codexFound: () => true,
+    findFiles: async () => { throw new Error('ripgrep died'); },
+  });
+  assert.deepEqual(await failing.homeAsk({ type: 'homeFiles', seq: 5, query: 'bud' }), { type: 'homeFiles', seq: 5, query: 'bud', error: 'ripgrep died', files: [] });
+  failing.dispose();
 });
